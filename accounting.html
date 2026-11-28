@@ -1,0 +1,3428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공동주택 회계처리·전표분개 가이드</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --panel-2:#fafbfd; --ink:#182230; --muted:#5f6b7a;
+  --line:#e3e8ef; --line-2:#eef1f6;
+  --brand:#1b4f8a; --brand-2:#123a68; --brand-soft:#eaf2fb;
+  --accent:#0e7c66; --accent-soft:#e8f5f1;
+  --warn:#a8620a; --warn-soft:#fff6e5; --warn-line:#f3d9a4;
+  --danger:#b42318; --danger-soft:#fdf2f1; --danger-line:#f2c7c3;
+  --radius:14px;
+  --shadow:0 1px 2px rgba(16,24,40,.05), 0 10px 28px -16px rgba(16,24,40,.22);
+  --mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,'D2Coding','Nanum Gothic Coding',monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:13px;color:var(--ink)}
+h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:-.01em}
+table{border-collapse:collapse;width:100%}
+
+/* ── 상단 헤더 ───────────────────────────── */
+.topbar{
+  position:sticky; top:0; z-index:40;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:12px 22px; background:#fff; border-bottom:1px solid var(--line);
+  box-shadow:0 1px 0 rgba(16,24,40,.02), 0 6px 20px -18px rgba(16,24,40,.5);
+}
+.tb-left{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{
+  width:38px;height:38px;flex:0 0 38px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(150deg,var(--brand),#2a6bb5); color:#fff; font-size:19px;
+  box-shadow:0 4px 10px -4px rgba(27,79,138,.55);
+}
+.topbar h1{font-size:16px;line-height:1.25}
+.topbar .sub{font-size:11.5px;color:var(--muted);margin:1px 0 0}
+.tb-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ver-badge{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
+  background:var(--accent-soft); color:#0b5b4b; border:1px solid #c7e6dc;
+  font-size:11.5px;font-weight:600;white-space:nowrap;
+}
+.ver-badge .dot{width:7px;height:7px;border-radius:50%;background:#0e7c66;box-shadow:0 0 0 3px rgba(14,124,102,.14)}
+.ver-badge em{font-style:normal;font-weight:500;color:#3f7268}
+
+/* ── 탭 ─────────────────────────────────── */
+.tabs{
+  position:sticky; top:63px; z-index:35;
+  display:flex; gap:4px; padding:0 18px; background:rgba(244,246,249,.94);
+  backdrop-filter:blur(8px); border-bottom:1px solid var(--line); overflow-x:auto;
+}
+.tab{
+  border:0;background:transparent;padding:12px 14px 11px;border-bottom:2.5px solid transparent;
+  font-size:13.5px;font-weight:600;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:7px;
+}
+.tab .tab-sub{font-size:11px;font-weight:500;color:#93a0b1}
+.tab:hover{color:var(--brand)}
+.tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.tab.active .tab-sub{color:#5f86b4}
+
+main{max-width:1500px;margin:0 auto;padding:18px 18px 60px}
+.tabpane{display:none}
+.tabpane.active{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* ── 공통 패널 ───────────────────────────── */
+.panel{
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+  box-shadow:var(--shadow); padding:14px 15px;
+}
+.panel > h3{
+  font-size:12.5px;color:var(--brand-2);text-transform:none;letter-spacing:.01em;
+  display:flex;align-items:center;gap:7px;margin-bottom:11px;
+}
+.panel > h3 .num{
+  width:19px;height:19px;border-radius:6px;background:var(--brand-soft);color:var(--brand);
+  display:grid;place-items:center;font-size:11px;font-weight:700;
+}
+.hint{font-size:11.5px;color:var(--muted);line-height:1.5}
+
+/* ── 탭1 3단 레이아웃 ─────────────────────── */
+.finder{display:grid;grid-template-columns:250px 330px minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1240px){ .finder{grid-template-columns:230px minmax(0,1fr)} .p-cond{grid-column:2} }
+@media (max-width:900px){ .finder{grid-template-columns:1fr} .p-cond{grid-column:auto} .preset-list{max-height:280px} }
+
+/* 품목 목록 */
+.preset-search{position:relative;margin-bottom:8px}
+.preset-search input{
+  width:100%;padding:8px 10px 8px 29px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2);
+}
+.preset-search::before{content:'⌕';position:absolute;left:10px;top:6px;color:#98a4b3;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.chip{
+  border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 9px;font-size:11px;color:var(--muted);
+}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.preset-list{max-height:calc(100vh - 330px);min-height:280px;overflow:auto;padding-right:4px}
+.preset-item{
+  width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:9px;
+  padding:7px 9px 7px 8px;display:flex;gap:8px;align-items:flex-start;margin-bottom:2px;
+}
+.preset-item:hover{background:var(--panel-2);border-color:var(--line)}
+.preset-item.on{background:var(--brand-soft);border-color:#cfe0f4}
+.preset-item .ico{flex:0 0 20px;width:20px;text-align:center;font-size:14px;line-height:1.4;overflow:hidden}
+.preset-item > span:last-child{flex:1;min-width:0}
+.preset-item .nm{display:block;font-size:12.5px;font-weight:600;line-height:1.35}
+.preset-item .ct{display:block;font-size:10.5px;color:#8b97a6;margin-top:1px}
+.custom-box{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.custom-box label{font-size:11.5px;color:var(--muted);display:block;margin-bottom:5px}
+.custom-row{display:flex;gap:5px}
+.custom-row input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+
+/* 질문 */
+.q{margin-bottom:11px}
+.q:last-child{margin-bottom:0}
+.q-label{font-size:12px;font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:5px}
+.q-label .req{color:#b42318;font-size:9px}
+.q select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.q .q-help{font-size:10.5px;color:#8b97a6;margin-top:3px}
+.common-box{margin-top:12px;padding-top:11px;border-top:1px solid var(--line-2)}
+.common-box h4{font-size:11.5px;color:var(--brand-2);margin-bottom:8px}
+.field{margin-bottom:8px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+.field input,.field select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.field .unit{font-size:11px;color:#98a4b3;font-weight:400}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* ── 결과 ───────────────────────────────── */
+.result-col{display:flex;flex-direction:column;gap:13px;min-width:0}
+.res-head{
+  display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap;
+  padding-bottom:12px;border-bottom:1px solid var(--line-2);
+}
+.res-label{font-size:11px;color:var(--muted);letter-spacing:.02em}
+.res-acct{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--brand-2);margin:1px 0 2px;line-height:1.25}
+.res-path{font-size:11.5px;color:#7a8798}
+.res-tags{display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+.tag{
+  display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 10px;
+  font-size:11px;font-weight:600;border:1px solid transparent;white-space:nowrap;
+}
+.tag.brand{background:var(--brand-soft);color:var(--brand);border-color:#cfe0f4}
+.tag.ok{background:var(--accent-soft);color:#0b5b4b;border-color:#c7e6dc}
+.tag.warn{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-line)}
+.tag.danger{background:var(--danger-soft);color:var(--danger);border-color:var(--danger-line)}
+.tag.gray{background:#f1f3f7;color:#5b6675;border-color:var(--line)}
+.res-reason{font-size:12.5px;color:#39465a;line-height:1.62;margin:0}
+
+/* 경고 */
+.warns{display:flex;flex-direction:column;gap:6px}
+.warn-item{display:flex;gap:8px;padding:8px 10px;border-radius:9px;font-size:11.8px;line-height:1.5;border:1px solid}
+.warn-item.danger{background:var(--danger-soft);border-color:var(--danger-line);color:#7d1a12}
+.warn-item.warn{background:var(--warn-soft);border-color:var(--warn-line);color:#7a4708}
+.warn-item.info{background:#f3f7fd;border-color:#dbe7f7;color:#2c4a6e}
+.warn-item.ok{background:var(--accent-soft);border-color:#c7e6dc;color:#0b5b4b}
+.warn-item b{font-weight:700}
+.warn-item .wi{flex:0 0 auto}
+
+/* 비교 */
+.cmp-table{width:100%;font-size:11.8px}
+.cmp-table th{
+  text-align:left;font-size:10.5px;color:var(--muted);font-weight:600;padding:5px 7px;
+  background:var(--panel-2);border-bottom:1px solid var(--line);
+}
+.cmp-table td{padding:6px 7px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.cmp-table tr:last-child td{border-bottom:0}
+.cmp-table .if{color:#6b7787}
+.cmp-table .arw{color:#adb7c4;padding:0 2px}
+.cmp-table .ac{font-weight:600;color:var(--brand-2)}
+.sec-title{
+  font-size:12px;font-weight:700;color:var(--brand-2);margin:0 0 8px;
+  display:flex;align-items:center;gap:6px;
+}
+.sec-title .sm{font-size:10.5px;font-weight:500;color:#8b97a6}
+
+/* 분개표 */
+.stage{margin-bottom:12px}
+.stage:last-child{margin-bottom:0}
+.stage-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px}
+.stage-title{font-size:12px;font-weight:700;color:#243449}
+.stage-title .st-no{
+  display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px;background:#eef2f8;
+  color:#4a6280;font-size:10.5px;margin-right:5px;vertical-align:1px;
+}
+.stage-when{font-size:10.5px;color:#8b97a6}
+.jeonpyo{font-size:12px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.jeonpyo th{
+  background:var(--panel-2);font-size:10.5px;color:var(--muted);font-weight:600;padding:6px 8px;
+  text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.jeonpyo td{padding:7px 8px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.jeonpyo tr:last-child td{border-bottom:0}
+.jeonpyo .acct{font-weight:600}
+.jeonpyo .acct.dr{color:#1c4f86}
+.jeonpyo .acct.cr{color:#8c3a12}
+.jeonpyo .amt{font-family:var(--mono);text-align:right;white-space:nowrap;font-size:11.5px;letter-spacing:-.2px}
+.jeonpyo .memo{color:var(--muted);font-size:11px}
+.jeonpyo .side{display:inline-block;font-size:9.5px;padding:1px 4px;border-radius:4px;margin-right:4px;font-weight:700}
+.jeonpyo .side.dr{background:#e9f1fb;color:#1c4f86}
+.jeonpyo .side.cr{background:#fbf0e8;color:#8c3a12}
+.jeonpyo .empty{color:#c3cbd6}
+.stage-note{font-size:11px;color:#7a8798;margin:5px 0 0;line-height:1.5;padding-left:2px}
+
+/* 근거 */
+.basis-list{display:flex;flex-direction:column;gap:8px}
+.basis-card{
+  border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:8px;
+  padding:8px 11px;background:var(--panel-2);
+}
+.basis-card .bl{font-size:11px;font-weight:700;color:var(--brand-2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.basis-card .bl .doc{font-weight:500;color:#7a8798;font-size:10.5px}
+.basis-card .bt{font-size:11.5px;color:#45536a;margin-top:3px;line-height:1.55}
+.basis-card .bq{
+  font-size:11px;color:#6b7787;margin-top:4px;padding:5px 8px;background:#fff;border-radius:6px;
+  border:1px dashed var(--line);line-height:1.5;
+}
+
+/* 별표1 참고 */
+details.ltsm{
+  border:1px solid var(--line);border-radius:10px;background:var(--panel-2);padding:0;overflow:hidden;
+}
+details.ltsm > summary{
+  list-style:none;cursor:pointer;padding:9px 12px;font-size:11.8px;font-weight:700;color:var(--brand-2);
+  display:flex;align-items:center;gap:7px;
+}
+details.ltsm > summary::-webkit-details-marker{display:none}
+details.ltsm > summary::after{content:'▾';margin-left:auto;color:#9aa6b4;transition:.15s}
+details.ltsm[open] > summary::after{transform:rotate(180deg)}
+details.ltsm .ltsm-body{padding:0 12px 11px;border-top:1px solid var(--line)}
+.ltsm-table{font-size:11px;margin-top:8px}
+.ltsm-table th{font-size:10px;color:var(--muted);text-align:left;font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+.ltsm-table td{padding:4px 6px;border-bottom:1px solid var(--line-2)}
+.ltsm-table tr:last-child td{border-bottom:0}
+.ltsm-table .cyc{font-family:var(--mono);white-space:nowrap}
+.ltsm-note{font-size:10.8px;color:#7a8798;margin-top:7px;line-height:1.55}
+
+/* 액션 */
+.res-actions{display:flex;gap:8px;flex-wrap:wrap;padding-top:2px}
+.btn{
+  border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;font-size:12.5px;
+  font-weight:600;color:#33415a;display:inline-flex;align-items:center;gap:6px;transition:.13s;
+}
+.btn:hover{border-color:#c3cddb;background:#fbfcfe}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 14px -8px rgba(27,79,138,.8)}
+.btn.primary:hover{background:var(--brand-2)}
+.btn.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.accent:hover{filter:brightness(.94)}
+.btn.danger{color:var(--danger);border-color:#f0cfcb}
+.btn.danger:hover{background:var(--danger-soft)}
+.btn.sm{padding:5px 9px;font-size:11.5px;border-radius:7px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ── 탭2 비교표 ─────────────────────────── */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input[type=search],.toolbar select{
+  padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;
+}
+.toolbar input[type=search]{min-width:260px;flex:0 1 360px}
+.toolbar .sp{flex:1}
+.case-table{font-size:12px}
+.case-table thead th{
+  background:var(--panel-2);border-bottom:1px solid var(--line);padding:8px 9px;text-align:left;
+  font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;position:sticky;top:96px;
+}
+.case-table tbody tr{border-bottom:1px solid var(--line-2)}
+.case-table tbody tr:hover{background:#fcfdff}
+.case-table td{padding:9px;vertical-align:top}
+.case-table .c-item{font-weight:700;color:#22324a}
+.case-table .c-cat{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;background:#f1f4f9;color:#63708a;margin-top:3px}
+.side-card{border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:#fff}
+.side-card + .side-card{margin-top:6px}
+.side-card .sc-cond{font-size:10.5px;color:#7a8798;margin-bottom:2px}
+.side-card .sc-acct{font-size:12px;font-weight:700;color:var(--brand-2);line-height:1.35}
+.side-card .sc-note{font-size:10.5px;color:#8a6d3b;background:#fdf8ee;border:1px solid #f2e6cd;border-radius:6px;padding:3px 6px;margin-top:4px;line-height:1.45}
+.side-card .sc-go{margin-top:5px}
+.side-card .sc-go button{border:0;background:none;color:var(--brand);font-size:10.5px;font-weight:600;padding:0;text-decoration:underline}
+.case-table .c-point{font-size:11.5px;color:#4d5b70;line-height:1.5}
+.case-table .c-law{font-size:10.5px;color:#8b97a6;margin-top:3px}
+
+/* ── 탭3 기준관리 ───────────────────────── */
+.grid-2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:1080px){.grid-2,.grid-3{grid-template-columns:1fr}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+.stat .k{font-size:11px;color:var(--muted)}
+.stat .v{font-size:17px;font-weight:800;color:var(--brand-2);margin-top:2px;letter-spacing:-.02em}
+.stat .n{font-size:10.5px;color:#8b97a6;margin-top:2px}
+.law-row{border-bottom:1px solid var(--line-2);padding:9px 0}
+.law-row:last-child{border-bottom:0;padding-bottom:0}
+.law-row .ln{font-size:12.5px;font-weight:700;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.law-row .ld{font-size:10.5px;color:#7a8798;font-weight:500}
+.law-row ul{margin:4px 0 0;padding-left:15px}
+.law-row li{font-size:11.3px;color:#4d5b70;line-height:1.5;margin-bottom:1px}
+.edit-table{font-size:11.5px;width:100%}
+.edit-table th{font-size:10.5px;color:var(--muted);text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);font-weight:600}
+.edit-table td{padding:3px 4px;border-bottom:1px solid var(--line-2)}
+.edit-table input{width:100%;padding:5px 7px;border:1px solid transparent;border-radius:6px;background:transparent}
+.edit-table input:hover{border-color:var(--line);background:#fff}
+.edit-table input:focus{border-color:#9fc0e4;background:#fff;outline:none;box-shadow:0 0 0 3px rgba(27,79,138,.08)}
+.edit-table .idc{font-family:var(--mono);font-size:10px;color:#99a5b4}
+.edit-table .grp{font-size:10px;color:#7a8798}
+.scroll-y{max-height:460px;overflow:auto}
+.chlog{list-style:none;margin:0;padding:0}
+.chlog li{position:relative;padding:0 0 12px 16px;border-left:1px solid var(--line)}
+.chlog li:last-child{border-left-color:transparent;padding-bottom:0}
+.chlog li::before{
+  content:'';position:absolute;left:-4.5px;top:4px;width:8px;height:8px;border-radius:50%;
+  background:#fff;border:2px solid var(--brand);
+}
+.chlog .cv{font-size:11.8px;font-weight:700;color:var(--brand-2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chlog .cd{font-size:10.3px;color:#99a5b4;font-weight:500}
+.chlog .cs{font-size:11.3px;color:#4d5b70;margin-top:2px;line-height:1.5}
+
+/* ── 탭4 예시함 ─────────────────────────── */
+.vac-table{font-size:12px;table-layout:fixed}
+.vac-table th{
+  background:var(--panel-2);padding:8px 9px;text-align:left;font-size:10.8px;color:var(--muted);
+  border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap;
+}
+.vac-table td{padding:8px 9px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.vac-table th:nth-child(1){width:124px}
+.vac-table th:nth-child(2){width:24%}
+.vac-table th:nth-child(3){width:26%}
+.vac-table th:nth-child(4){width:108px;text-align:right}
+.vac-table th:nth-child(5){width:160px}
+.vac-table th:nth-child(6){width:166px}
+.vac-table .no{font-family:var(--mono);font-size:10.5px;color:#98a4b3}
+.vac-table .it{font-weight:600}
+.vac-table .ac{font-weight:600;color:var(--brand-2)}
+.vac-table .n{font-family:var(--mono);text-align:right;white-space:nowrap}
+.vac-table .acts{white-space:nowrap;text-align:right}
+.empty-state{
+  text-align:center;padding:44px 16px;color:#8b97a6;font-size:12.5px;
+}
+.empty-state .big{font-size:30px;margin-bottom:8px;opacity:.5}
+
+/* 상세 모달 */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(20,28,40,.42);z-index:70;display:none;
+  align-items:center;justify-content:center;padding:20px;
+}
+.modal-bg.on{display:flex}
+.modal{
+  background:#fff;border-radius:16px;max-width:820px;width:100%;max-height:88vh;overflow:auto;
+  box-shadow:0 30px 70px -20px rgba(10,18,30,.5);padding:18px 20px;
+}
+.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.modal-head h3{font-size:15px}
+.modal-close{border:0;background:#f1f3f7;border-radius:8px;width:28px;height:28px;color:#5b6675;font-size:15px}
+
+/* 토스트 */
+#toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:90;
+  background:#182230;color:#fff;padding:9px 16px;border-radius:10px;font-size:12.5px;
+  opacity:0;pointer-events:none;transition:.22s;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);
+}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+footer{
+  max-width:1500px;margin:0 auto;padding:0 20px 40px;font-size:11px;color:#98a4b3;line-height:1.7;
+}
+footer b{color:#7a8798}
+
+/* 모바일 */
+@media (max-width:760px){
+  .topbar{padding:10px 14px;gap:8px;flex-wrap:wrap}
+  .topbar h1{font-size:14px}
+  .topbar .sub{display:none}
+  .logo{width:32px;height:32px;flex:0 0 32px;font-size:16px;border-radius:9px}
+  .tb-right{gap:6px;min-width:0}
+  .ver-badge{font-size:10.5px;padding:5px 9px;white-space:normal;max-width:230px;line-height:1.35}
+  .ver-badge em{display:none}
+  .tabs{top:auto;position:sticky;top:0}
+  main{padding:12px 12px 40px}
+  .panel{padding:12px}
+  .res-acct{font-size:19px}
+  .jeonpyo{font-size:11px}
+  .jeonpyo th,.jeonpyo td{padding:6px}
+  .jeonpyo .memo{display:none}
+  .jeonpyo th:nth-child(5){display:none}
+  .toolbar input[type=search]{min-width:0;flex:1 1 100%}
+  .case-table .c-point{font-size:11px}
+  .grid3,.grid-3{grid-template-columns:1fr}
+  .finder{grid-template-columns:1fr}
+}
+@media (max-width:480px){
+  .case-table thead{display:none}
+  .case-table tbody tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  .case-table td{display:block;padding:3px 4px}
+  .vac-table th:nth-child(1),.vac-table td:nth-child(1){display:none}
+}
+
+/* 인쇄 */
+#printArea{display:none}
+@media print{
+  body{background:#fff;font-size:11px}
+  .topbar,.tabs,main,footer,#toast,.modal-bg{display:none !important}
+  #printArea{display:block !important;padding:0}
+  .pr-doc{margin-bottom:24px;page-break-inside:avoid}
+  .pr-title{font-size:16px;font-weight:800;margin-bottom:2px}
+  .pr-sub{font-size:10px;color:#555;margin-bottom:10px}
+  .pr-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;font-size:10px;margin-bottom:10px}
+  .pr-meta div{border-bottom:1px dotted #bbb;padding-bottom:2px}
+  .pr-meta .k{color:#666}
+  .jeonpyo th,.jeonpyo td{border-color:#999}
+  .jeonpyo{border:1px solid #999}
+  .stage-title{font-size:11px}
+  .stage-note{color:#444}
+  @page{margin:12mm}
+}
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#eef4ff">
+<meta name="color-scheme" content="light only">
+<link rel="icon" href="./icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="tb-left">
+    <div class="logo">🧾</div>
+    <div>
+      <h1>공동주택 회계처리 · 전표분개 가이드</h1>
+      <p class="sub">아파트 관리사무소 지출 전표 · 계정과목 판별 프로그램</p>
+    </div>
+  </div>
+  <div class="tb-right">
+    <span class="ver-badge" id="verBadge" title="현재 적용 중인 기준 버전">
+      <span class="dot"></span><span id="verText">기준팩 v2026.12.1</span><em id="verLaw">고시 제2023-300호</em>
+    </span>
+    <button class="btn sm" id="btnQuickPrint" title="현재 판별 결과를 인쇄">🖨 인쇄</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="t1">🔍 상황별 계정 판별 <span class="tab-sub">전표 분개기</span></button>
+  <button class="tab" data-tab="t2">⚖️ 헷갈리는 사례 비교</button>
+  <button class="tab" data-tab="t3">🔄 최신 기준 관리·업데이트</button>
+  <button class="tab" data-tab="t4">🗂️ 내 전표 예시함 <span class="tab-sub" id="vacCount">0</span></button>
+</nav>
+
+<main>
+  <!-- ══════════ 탭 1 ══════════ -->
+  <section class="tabpane active" id="tab-t1">
+    <div class="finder">
+      <aside class="panel p-preset">
+        <h3><span class="num">1</span> 거래 품목·유형</h3>
+        <div class="preset-search"><input id="presetSearch" type="search" placeholder="품목 검색 (LED, 감지기, 보험…)" autocomplete="off"></div>
+        <div class="chips" id="catChips"></div>
+        <div class="preset-list" id="presetList"></div>
+        <div class="custom-box">
+          <label for="customItem">목록에 없는 품목은 직접 입력</label>
+          <div class="custom-row">
+            <input id="customItem" placeholder="예: 형광등 20개, 정수기 임차료" autocomplete="off">
+            <button class="btn sm" id="btnCustom">찾기</button>
+          </div>
+        </div>
+      </aside>
+
+      <aside class="panel p-cond">
+        <h3><span class="num">2</span> 상황 조건</h3>
+        <div id="qArea"></div>
+        <div class="common-box">
+          <h4>지급·증빙 조건</h4>
+          <div class="field">
+            <label for="amt">금액 <span class="unit">(원, 부가세 포함 총액 기준)</span></label>
+            <input id="amt" type="text" inputmode="numeric" value="500,000" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="vat">부가세 방식</label>
+            <select id="vat">
+              <option value="exempt">면세 (총액을 비용으로)</option>
+              <option value="taxable">과세 (매입세액 공제)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pay">결제수단</label>
+            <select id="pay">
+              <option value="bank">보통예금 계좌이체</option>
+              <option value="ltsm_bank">장기수선충당예치금 계좌이체</option>
+              <option value="card">법인카드 (미지급금)</option>
+              <option value="credit">외상·세금계산서 (미지급금)</option>
+              <option value="cash">현금 (10만원 미만)</option>
+            </select>
+          </div>
+          <div class="field" id="whField">
+            <label for="wh">원천징수</label>
+            <select id="wh">
+              <option value="none">없음 (사업자·법인)</option>
+              <option value="biz">사업소득 3.3%</option>
+              <option value="other">기타소득 8.8%</option>
+              <option value="daily">일용근로소득</option>
+            </select>
+          </div>
+          <div class="grid2" id="periodFields" style="display:none">
+            <div class="field">
+              <label for="months">선급 월할 개월</label>
+              <input id="months" type="number" min="1" max="60" value="12">
+            </div>
+            <div class="field">
+              <label for="lifeYears">내용연수 (년)</label>
+              <input id="lifeYears" type="number" min="1" max="40" value="5">
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="result-col">
+        <div class="panel" id="resultCard">
+          <div class="res-head">
+            <div>
+              <div class="res-label">확정 계정과목</div>
+              <div class="res-acct" id="resAcct">—</div>
+              <div class="res-path" id="resPath">품목과 상황을 선택하면 판별 결과가 표시됩니다.</div>
+            </div>
+            <div class="res-tags" id="resTags"></div>
+          </div>
+          <p class="res-reason" id="resReason"></p>
+          <div class="warns" id="warnArea" style="margin-top:11px"></div>
+        </div>
+
+        <div class="panel" id="cmpPanel">
+          <div class="sec-title">동일 품목, 다른 상황 <span class="sm">조건 하나만 바뀌어도 계정이 달라집니다</span></div>
+          <div id="cmpArea"></div>
+        </div>
+
+        <div class="panel" id="corrPanel" style="display:none">
+          <div class="sec-title">정정 결재선 · 발견 시점별 절차 <span class="sm">회계처리기준 제16조 제4항 — 마감 전 / 고지 후 / 전년도</span></div>
+          <div id="corrArea"></div>
+        </div>
+
+        <div class="panel" id="entryPanel">
+          <div class="sec-title">단계별 전표 분개 <span class="sm">발생 → 지급 → 자산화·월할</span></div>
+          <div id="entriesArea"></div>
+        </div>
+
+        <div class="panel" id="basisPanel">
+          <div class="sec-title">근거 법령·조문</div>
+          <div class="basis-list" id="basisArea"></div>
+        </div>
+
+        <details class="ltsm" id="ltsmPanel">
+          <summary>📋 별표 1 장기수선계획 수립기준 대조 <span style="font-weight:500;color:#8b97a6;font-size:10.5px">(개정 2026. 7. 30.)</span></summary>
+          <div class="ltsm-body" id="ltsmArea"></div>
+        </details>
+
+        <div class="res-actions">
+          <button class="btn primary" id="btnCopy">📋 전표 복사</button>
+          <button class="btn accent" id="btnSave">💾 예시함에 저장</button>
+          <button class="btn" id="btnReset1">↺ 조건 초기화</button>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ══════════ 탭 2 ══════════ -->
+  <section class="tabpane" id="tab-t2">
+    <div class="panel" style="padding:16px 16px 6px">
+      <div class="toolbar">
+        <input type="search" id="caseSearch" placeholder="사례 검색 (예: 소화기, 방수, 보험료, 10만원)" autocomplete="off">
+        <select id="caseCat"><option value="">전체 카테고리</option></select>
+        <div class="sp"></div>
+        <span class="hint" id="caseCount">—</span>
+      </div>
+      <table class="case-table">
+        <thead>
+          <tr>
+            <th style="width:190px">품목 · 공사</th>
+            <th style="width:33%">상황 A → 계정</th>
+            <th style="width:33%">상황 B → 계정</th>
+            <th>판단 포인트</th>
+          </tr>
+        </thead>
+        <tbody id="caseBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══════════ 탭 3 ══════════ -->
+  <section class="tabpane" id="tab-t3">
+    <div class="grid-3" style="margin-bottom:14px">
+      <div class="stat"><div class="k">현재 적용 기준팩</div><div class="v" id="stVer">—</div><div class="n" id="stVerNote">—</div></div>
+      <div class="stat"><div class="k">내장 법령·기준</div><div class="v" id="stLaws">—</div><div class="n">회계처리기준 · 시행령 · 시행규칙 · 가이드라인 · 선정지침</div></div>
+      <div class="stat"><div class="k">저장된 전표 예시</div><div class="v" id="stVacs">—</div><div class="n" id="stStore">localStorage</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="panel">
+          <div class="sec-title">기준팩 내보내기 · 가져오기 <span class="sm">법령 개정 시 JSON만 교체하면 저장 전표는 그대로 유지됩니다</span></div>
+          <p class="hint" style="margin:0 0 10px">현재 계정과목·주의 기준·법령 메모를 JSON 파일로 내보내 보관하고, 개정된 기준팩을 가져와 적용할 수 있습니다. 가져오기 후 버전 이력에 자동 기록됩니다.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn primary" id="btnExport">⬇ 기준팩 JSON 내보내기</button>
+            <label class="btn" style="cursor:pointer">⬆ 기준팩 가져오기
+              <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+            </label>
+            <button class="btn danger" id="btnRestore">↺ 기본값으로 초기화</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-title">기준 버전 이력 (Changelog)</div>
+          <ul class="chlog" id="changelogList"></ul>
+        </div>
+
+        <div class="panel">
+          <div class="sec-title">내장 법령·기준 목록</div>
+          <div id="lawList"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="panel">
+          <div class="sec-title">주의 기준(임계값) 편집 <span class="sm">전표 판별 경고에 즉시 반영</span></div>
+          <div class="grid2">
+            <div class="field">
+              <label>현금 지출 한도 (원)</label>
+              <input id="thCash" type="number" min="0" step="1000">
+            </div>
+            <div class="field">
+              <label>경쟁입찰 기준 (원 · 부가세 제외)</label>
+              <input id="thBid" type="number" min="0" step="100000">
+            </div>
+            <div class="field">
+              <label>부가세율</label>
+              <input id="thVat" type="number" min="0" max="0.3" step="0.005">
+            </div>
+            <div class="field">
+              <label>사업소득 원천징수율</label>
+              <input id="thBiz" type="number" min="0" max="0.2" step="0.001">
+            </div>
+            <div class="field">
+              <label>기타소득 원천징수율</label>
+              <input id="thOther" type="number" min="0" max="0.2" step="0.001">
+            </div>
+            <div class="field">
+              <label>기본 내용연수 (년)</label>
+              <input id="thLife" type="number" min="1" max="40" step="1">
+            </div>
+          </div>
+          <p class="hint" style="margin:10px 0 0">선정지침 [별표 2] 제6호 — 공사·용역 금액이 <b>500만 원(부가세 제외) 이하</b>이면 2인 이상 견적서를 받아 수의계약할 수 있고, <b>초과하면 경쟁입찰(전자입찰)</b>이 원칙입니다(고시 제2024-196호, 2026년 현행). 판정은 입력한 총액을 부가세 제외 금액으로 환산해 비교합니다(과세 선택 시 총액 ÷ 1.1).</p>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button class="btn primary" id="btnSaveThresholds">기준 저장</button>
+            <span class="hint" style="align-self:center">저장 시 버전이 올라가고 이력에 남습니다.</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-title">계정과목 편집 <span class="sm">행을 클릭해 이름·경로를 고칠 수 있습니다</span></div>
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <input id="acctFilter" placeholder="계정 검색" style="flex:1;padding:6px 9px;border:1px solid var(--line);border-radius:8px">
+            <button class="btn sm" id="btnAddAcct">+ 추가</button>
+          </div>
+          <div class="scroll-y">
+            <table class="edit-table">
+              <thead><tr><th style="width:78px">ID</th><th style="width:38%">경로</th><th>계정명</th><th style="width:70px">구분</th></tr></thead>
+              <tbody id="acctEditBody"></tbody>
+            </table>
+          </div>
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+            <button class="btn primary" id="btnSaveAccts">계정과목 저장</button>
+            <span class="hint" id="acctEditNote"></span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-title">법령 메모 편집 <span class="sm">조문 해설·사내 기준을 덧붙이세요</span></div>
+          <div id="lawMemos"></div>
+          <div style="margin-top:10px"><button class="btn primary" id="btnSaveLaws">법령 메모 저장</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 탭 4 ══════════ -->
+  <section class="tabpane" id="tab-t4">
+    <div class="panel" style="padding:16px">
+      <div class="toolbar">
+        <input type="search" id="vacSearch" placeholder="품목·계정·적요 검색" autocomplete="off">
+        <div class="sp"></div>
+        <button class="btn sm" id="btnCsv">⬇ CSV 내보내기</button>
+        <button class="btn sm" id="btnPrintList">🖨 목록 인쇄</button>
+        <button class="btn sm danger" id="btnClearAll">전체 삭제</button>
+      </div>
+      <div id="vacArea"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <b>참고</b> · 이 프로그램은 「공동주택 회계처리기준」(국토교통부고시 제2023-300호), 「공동주택관리법 시행령」(대통령령 제36424호) 제23조·[별표 2], 「공동주택관리법 시행규칙」 [별표 1](개정 2026. 7. 30.), 중앙공동주택관리지원센터 「2025 장기수선계획 실무 가이드라인」, 「주택관리업자 및 사업자 선정지침」(고시 제2024-196호)을 기준으로 분개 예시를 제시합니다.
+  단지의 관리규약·회계프로그램·관할 지자체 해석에 따라 계정과목 운용이 달라질 수 있으므로, 최종 처리는 관리사무소장 확인을 거치세요. 모든 데이터는 이 브라우저에만 저장되며 외부로 전송되지 않습니다.
+</footer>
+
+<div id="toast"></div>
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<div id="printArea"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   공동주택 회계처리 · 전표분개 가이드  —  기준팩 v2026.12.1
+   ═══════════════════════════════════════════════════════════════ */
+/* ─────────────────────────────────────────────────────────────
+   1. 기본 기준팩 (DEFAULT_PACK)
+   ───────────────────────────────────────────────────────────── */
+const PACK_ID = 'apt-accounting-kr';
+
+const ACCOUNTS = [
+  // ── 일반관리비 ───────────────────────────────
+  {id:'gen_labor_salary', path:'일반관리비 〉 인건비', name:'급여', group:'일반관리비', note:'관리사무소 직원 급여'},
+  {id:'gen_labor_allow',  path:'일반관리비 〉 인건비', name:'제수당', group:'일반관리비', note:'시간외·휴일·연차수당 등'},
+  {id:'gen_labor_bonus',  path:'일반관리비 〉 인건비', name:'상여금', group:'일반관리비', note:''},
+  {id:'gen_labor_sever',  path:'일반관리비 〉 인건비', name:'퇴직금', group:'일반관리비', note:'퇴직급여충당부채 전입 포함'},
+  {id:'gen_labor_ins',    path:'일반관리비 〉 인건비', name:'4대보험료', group:'일반관리비', note:'사업주 부담분'},
+  {id:'gen_labor_welfare',path:'일반관리비 〉 인건비', name:'식대 등 복리후생비', group:'일반관리비', note:'식대·회식·경조사·명절 등'},
+  {id:'gen_office_supplies', path:'일반관리비 〉 제사무비', name:'일반사무용품비', group:'일반관리비', note:'사무용품·문구·토너'},
+  {id:'gen_office_print',    path:'일반관리비 〉 제사무비', name:'도서인쇄비', group:'일반관리비', note:'인쇄·신문·도서·전산프로그램 사용료'},
+  {id:'gen_office_travel',   path:'일반관리비 〉 제사무비', name:'여비교통비', group:'일반관리비', note:''},
+  {id:'gen_tax_elec',    path:'일반관리비 〉 제세공과금', name:'전기료', group:'일반관리비', note:'관리사무소 자체 사용분 (공용전기료는 사용료)'},
+  {id:'gen_tax_telecom', path:'일반관리비 〉 제세공과금', name:'통신료', group:'일반관리비', note:'업무용 전화·인터넷·무전기 전파료'},
+  {id:'gen_tax_post',    path:'일반관리비 〉 제세공과금', name:'우편료', group:'일반관리비', note:''},
+  {id:'gen_tax_etc',     path:'일반관리비 〉 제세공과금', name:'제세공과금 등', group:'일반관리비', note:'세금·공과금·등기·인지대 등'},
+  {id:'gen_uniform', path:'일반관리비', name:'피복비', group:'일반관리비', note:'관리사무소 직원 근무복 (미화·경비 제외)'},
+  {id:'gen_edu',     path:'일반관리비', name:'교육훈련비', group:'일반관리비', note:''},
+  {id:'gen_vehicle_fuel',   path:'일반관리비 〉 차량유지비', name:'연료비', group:'일반관리비', note:''},
+  {id:'gen_vehicle_repair', path:'일반관리비 〉 차량유지비', name:'수리비', group:'일반관리비', note:''},
+  {id:'gen_vehicle_ins',    path:'일반관리비 〉 차량유지비', name:'보험료', group:'일반관리비', note:''},
+  {id:'gen_vehicle_etc',    path:'일반관리비 〉 차량유지비', name:'기타 차량유지비', group:'일반관리비', note:'주차·통행·검사비 등'},
+  {id:'gen_mgmt_supplies',  path:'일반관리비 〉 그 밖의 부대비용', name:'관리용품구입비', group:'일반관리비', note:'기전실·경비실 사용 물품'},
+  {id:'gen_audit',          path:'일반관리비 〉 그 밖의 부대비용', name:'회계감사비', group:'일반관리비', note:'변호사·법무사·노무사 수임료 포함'},
+  {id:'gen_dep',            path:'일반관리비 〉 그 밖의 부대비용', name:'유형자산감가상각비', group:'일반관리비', note:''},
+  {id:'gen_misc',           path:'일반관리비 〉 그 밖의 부대비용', name:'잡비', group:'일반관리비', note:'송금수수료 등'},
+  // ── 공용관리비 ───────────────────────────────
+  {id:'clean',        path:'청소비', name:'청소비', group:'공용관리비', note:'청소용역·직영 청소원 인건비·청소용품'},
+  {id:'guard',        path:'경비비', name:'경비비', group:'공용관리비', note:'경비용역·직영 경비원 인건비·피복'},
+  {id:'disinfection', path:'소독비', name:'소독비', group:'공용관리비', note:''},
+  {id:'elev',         path:'승강기유지비', name:'승강기유지비', group:'공용관리비', note:'유지보수·부품·사고배상책임보험'},
+  {id:'homenet',      path:'지능형 홈네트워크 설비 유지비', name:'지능형홈네트워크설비유지비', group:'공용관리비', note:''},
+  {id:'repair',    path:'수선유지비', name:'수선비', group:'공용관리비', note:'장기수선계획 제외 공용부분 수선·보수'},
+  {id:'facility',  path:'수선유지비', name:'시설유지비', group:'공용관리비', note:'점검·검사 대행, 소화기 충약, 수질검사 등'},
+  {id:'safety',    path:'수선유지비', name:'안전점검비', group:'공용관리비', note:'건축물 안전점검'},
+  {id:'disaster',  path:'수선유지비', name:'재해예방비', group:'공용관리비', note:'소화기 구입, 제설제, 재난 예방'},
+  {id:'consign',   path:'위탁관리수수료', name:'위탁관리수수료', group:'공용관리비', note:''},
+  // ── 사용료 (관리비와 구분 고지) ─────────────────
+  {id:'use_elec',      path:'사용료 〉 개별사용료', name:'전기료', group:'사용료', note:'공용전기료·승강기 전기료 포함'},
+  {id:'use_water',     path:'사용료 〉 개별사용료', name:'수도료', group:'사용료', note:''},
+  {id:'use_gas',       path:'사용료 〉 개별사용료', name:'가스사용료', group:'사용료', note:''},
+  {id:'use_heat',      path:'사용료 〉 개별사용료', name:'난방비', group:'사용료', note:'지역난방 방식'},
+  {id:'use_hotwater',  path:'사용료 〉 개별사용료', name:'급탕비', group:'사용료', note:'지역난방 방식'},
+  {id:'use_septic',    path:'사용료 〉 개별사용료', name:'정화조오물수수료', group:'사용료', note:''},
+  {id:'use_waste',     path:'사용료 〉 개별사용료', name:'생활폐기물수수료', group:'사용료', note:''},
+  {id:'use_bldg_ins',  path:'사용료 〉 개별사용료', name:'건물보험료', group:'사용료', note:'단지 안의 건물 전체를 대상으로 하는 보험료'},
+  {id:'use_rep_office', path:'사용료 〉 개별사용료', name:'입주자대표회의 운영비', group:'사용료', note:''},
+  {id:'use_rep_election', path:'사용료 〉 개별사용료', name:'선거관리위원회 운영비', group:'사용료', note:''},
+  // ── 장기수선 / 관리외 ──────────────────────────
+  {id:'ltsm', path:'장기수선충당금', name:'장기수선충당금', group:'장기수선', note:'부채 계정 — 집행 시 차변 차감, 대변은 장기수선충당예치금'},
+  {id:'out_facility', path:'관리외비용', name:'복리시설 운영비', group:'관리외', note:''},
+  {id:'out_event',    path:'관리외비용', name:'주민행사비', group:'관리외', note:''},
+  {id:'out_etc',      path:'관리외비용', name:'잡비', group:'관리외', note:''},
+  // ── 자산 ────────────────────────────────────
+  {id:'inv_fuel',     path:'재고자산', name:'연료용 유류', group:'자산', note:''},
+  {id:'inv_tool',     path:'재고자산', name:'소모성 공구', group:'자산', note:''},
+  {id:'inv_material', path:'재고자산', name:'수선용 자재', group:'자산', note:''},
+  {id:'inv_med',      path:'재고자산', name:'재고약품', group:'자산', note:'보일러 청관제·수처리제 등'},
+  {id:'fa_equipment', path:'유형자산', name:'기계장치', group:'자산', note:''},
+  {id:'fa_tools',     path:'유형자산', name:'공구와기구', group:'자산', note:''},
+  {id:'fa_fixture',   path:'유형자산', name:'비품', group:'자산', note:''},
+  {id:'fa_vehicle',   path:'유형자산', name:'차량운반구', group:'자산', note:''},
+  {id:'acc_dep',      path:'유형자산', name:'감가상각누계액', group:'자산', note:'대변 계상'},
+  {id:'prepaid',      path:'선급비용', name:'선급비용', group:'자산', note:'1년분 보험료 등 선납분'},
+  {id:'vat_input',    path:'부가세대급금', name:'부가세대급금', group:'자산', note:'과세사업분 매입세액'},
+  {id:'cash',         path:'현금', name:'현금', group:'자산', note:''},
+  {id:'bank',         path:'보통예금', name:'보통예금', group:'자산', note:'관리비 운영계좌'},
+  {id:'bank_ltsm',    path:'장기수선충당예치금', name:'장기수선충당예치금', group:'자산', note:'장기수선충당금 전용 별도계좌'},
+  // ── 부채 / 참고 ───────────────────────────────
+  {id:'ap',      path:'미지급금', name:'미지급금', group:'부채', note:''},
+  {id:'ap_card', path:'미지급금', name:'신용카드 미지급금', group:'부채', note:'법인카드 사용분'},
+  {id:'ap_exp',  path:'미지급비용', name:'미지급비용', group:'부채', note:'발생주의 — 당월 발생·미지급분 계상'},
+  {id:'bank_misc', path:'보통예금', name:'보통예금(잡수입)', group:'자산', note:'관리외수익(잡수입) 전용 계좌'},
+  {id:'wt_income', path:'예수금', name:'소득세 예수금', group:'부채', note:''},
+  {id:'wt_local',  path:'예수금', name:'지방소득세 예수금', group:'부채', note:''},
+  {id:'none_unit', path:'—', name:'관리주체 회계처리 없음 (세대 부담)', group:'참고', note:'전용부분은 입주자 개별 부담'}
+];
+
+/* 별표 1 장기수선계획 수립기준 (시행규칙 [별표 1], 개정 2026. 7. 30.) */
+const LTSM_REF = [
+  {area:'1. 건물외부', cat:'가. 지붕', item:'방수', method:'전면수리', cycle:15, rate:100, note:'2024.12.27 통합'},
+  {area:'1. 건물외부', cat:'가. 지붕', item:'금속기와 잇기', method:'부분수리 5년 10% / 전면교체 20년 100%', cycle:'5/20', rate:'10/100', note:''},
+  {area:'1. 건물외부', cat:'나. 외부', item:'페인트칠', method:'전면도장', cycle:8, rate:100, note:''},
+  {area:'1. 건물외부', cat:'나. 외부', item:'돌 붙이기', method:'부분수리', cycle:25, rate:5, note:''},
+  {area:'1. 건물외부', cat:'다. 외부창·문', item:'출입문(자동문)', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'2. 건물내부', cat:'가. 내부', item:'내부 페인트칠', method:'전면도장', cycle:8, rate:100, note:''},
+  {area:'2. 건물내부', cat:'나. 바닥', item:'지하주차장 바닥', method:'부분수리 5년 10% / 전면교체 15년 100%', cycle:'5/15', rate:'10/100', note:''},
+  {area:'3. 전기·소화·승강기', cat:'다. 자동화재감지설비', item:'감지기', method:'전면교체', cycle:20, rate:100, note:'B타입: 1개 교체도 전면교체 단위'},
+  {area:'3. 전기·소화·승강기', cat:'다. 자동화재감지설비', item:'수신반', method:'전면교체', cycle:20, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'라. 소화설비', item:'소화펌프', method:'전면교체', cycle:20, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'라. 소화설비', item:'스프링클러 헤드', method:'전면교체', cycle:25, rate:100, note:'B타입: 헤드 1개도 전면교체 단위'},
+  {area:'3. 전기·소화·승강기', cat:'라. 소화설비', item:'소화수관(강관)', method:'전면교체', cycle:25, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'마. 승강기 및 인양기', item:'기계장치', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'마. 승강기 및 인양기', item:'와이어로프·시브', method:'전면교체', cycle:5, rate:100, note:'2026.7.30 용어 정비'},
+  {area:'3. 전기·소화·승강기', cat:'마. 승강기 및 인양기', item:'제어반', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'마. 승강기 및 인양기', item:'조속기', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'마. 승강기 및 인양기', item:'문 개폐(여닫는)장치', method:'전면교체', cycle:15, rate:100, note:'2026.7.30 용어 정비'},
+  {area:'3. 전기·소화·승강기', cat:'바. 기계식주차장', item:'기계식주차장(오토발렛 포함)', method:'기계장치 전면교체 15년 100% · 와이어로프·시브 5년 100% · 체인·스프로킷 5년 100% · 제어반 10년 100%', cycle:'15/5/5/10', rate:100, note:'2026.7.30 신설 · 오토발렛 주차장치 포함 단지 한정 · 2027.1.30까지 계획 반영'},
+  {area:'3. 전기·소화·승강기', cat:'사. 피뢰설비 및 옥외전등', item:'보안등', method:'전면교체', cycle:25, rate:100, note:'고휘도방전램프 또는 LED 보안등 적용'},
+  {area:'3. 전기·소화·승강기', cat:'사. 피뢰설비 및 옥외전등', item:'피뢰설비', method:'부분수선', cycle:10, rate:30, note:''},
+  {area:'3. 전기·소화·승강기', cat:'아. 통신 및 방송설비', item:'앰프 및 스피커', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'자. 보일러실 및 기계실', item:'동력반', method:'전면교체', cycle:20, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'차. 보안·방범시설', item:'감시반(모니터형)', method:'전면교체', cycle:5, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'차. 보안·방범시설', item:'녹화장치', method:'전면교체', cycle:5, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'차. 보안·방범시설', item:'영상정보처리기기 및 침입탐지시설', method:'전면교체', cycle:5, rate:100, note:'B타입: 카메라 1대도 전면교체 단위'},
+  {area:'3. 전기·소화·승강기', cat:'카. 지능형 홈네트워크 설비', item:'홈네트워크기기', method:'전면교체', cycle:10, rate:100, note:''},
+  {area:'3. 전기·소화·승강기', cat:'카. 지능형 홈네트워크 설비', item:'단지공용시스템 장비', method:'전면교체', cycle:20, rate:100, note:''},
+  {area:'4. 급수·가스·배수·환기', cat:'가. 급수설비', item:'급수펌프', method:'전면교체', cycle:10, rate:100, note:'B타입: 펌프 1대도 전면교체 단위'},
+  {area:'4. 급수·가스·배수·환기', cat:'가. 급수설비', item:'저수조(STS·합성수지)', method:'전면교체', cycle:25, rate:100, note:''},
+  {area:'4. 급수·가스·배수·환기', cat:'가. 급수설비', item:'급수관(강관)', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'4. 급수·가스·배수·환기', cat:'나. 가스설비', item:'가스배관', method:'부분수선', cycle:10, rate:10, note:'2024.12.27 부분수선 전환'},
+  {area:'4. 급수·가스·배수·환기', cat:'나. 가스설비', item:'밸브', method:'부분수선', cycle:10, rate:30, note:'2024.12.27 부분수선 전환'},
+  {area:'4. 급수·가스·배수·환기', cat:'다. 배수설비', item:'배수펌프', method:'전면교체', cycle:10, rate:100, note:''},
+  {area:'4. 급수·가스·배수·환기', cat:'다. 배수설비', item:'오배수관(주철)', method:'부분수선', cycle:10, rate:10, note:''},
+  {area:'4. 급수·가스·배수·환기', cat:'다. 배수설비', item:'오배수관(PVC)', method:'부분수선', cycle:10, rate:10, note:''},
+  {area:'5. 난방 및 급탕설비', cat:'가. 난방설비', item:'보일러', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'5. 난방 및 급탕설비', cat:'가. 난방설비', item:'순환펌프', method:'전면교체', cycle:10, rate:100, note:''},
+  {area:'5. 난방 및 급탕설비', cat:'가. 난방설비', item:'열교환기', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'5. 난방 및 급탕설비', cat:'나. 급탕설비', item:'급탕탱크', method:'전면교체', cycle:15, rate:100, note:''},
+  {area:'5. 난방 및 급탕설비', cat:'나. 급탕설비', item:'급탕관(강관)', method:'전면교체', cycle:10, rate:100, note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'아스팔트포장', item:'아스팔트포장', method:'부분수리 5년 10% / 전면수리 15년 100%', cycle:'5/15', rate:'10/100', note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'울타리', item:'울타리', method:'전면교체', cycle:20, rate:100, note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'어린이놀이시설', item:'어린이놀이시설', method:'부분수리 5년 10% / 전면교체 15년 100%', cycle:'5/15', rate:'10/100', note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'보도블록', item:'보도블록', method:'부분수리 5년 10% / 전면교체 15년 100%', cycle:'5/15', rate:'10/100', note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'정화조', item:'정화조', method:'부분수리', cycle:5, rate:15, note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'주차차단기', item:'주차차단기', method:'전면교체', cycle:10, rate:100, note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'조경시설물', item:'조경시설물', method:'부분수선', cycle:10, rate:10, note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'안내표지판', item:'안내표지판', method:'부분수선', cycle:10, rate:30, note:''},
+  {area:'6. 옥외 부대·복리시설', cat:'전기자동차 충전기', item:'전기자동차의 고정형 충전기', method:'부분수선 5년 10% / 전면교체 10년 100%', cycle:'5/10', rate:'10/100', note:'2024.12.27 신설 · 단지가 직접 설치·운영하는 경우만'},
+  {area:'7. 피난시설', cat:'피난시설', item:'방화문', method:'전면교체', cycle:15, rate:100, note:'2024.12.27 신설 · 공용부분에 설치된 경우만'},
+  {area:'7. 피난시설', cat:'피난시설', item:'옥상 비상문 자동개폐장치', method:'부분수선 5년 30% / 전면교체 15년 100%', cycle:'5/15', rate:'30/100', note:'2024.12.27 신설'}
+];
+
+const LAWS = [
+  {key:'회계처리기준', name:'공동주택 회계처리기준', doc:'국토교통부고시 제2023-300호', enforced:'2023. 6. 13.', role:'회계처리 원칙·자산·전표·결산',
+   changes:['제4조 복식부기·발생주의, 관리외수익 계속성','제16조 전표(입금·출금·대체)와 수정 절차','제24조 장기수선충당금 별도계좌 예치·관리','제25조 지출의 원칙 — 공급자 명의 계좌이체, 예외 3가지(여비·교통비 / 1건당 10만원 미만 / 신용·직불·체크카드)','제26조 지출원인행위결의서, 정례 확정경비는 생략 가능','제31~33조 재고자산(연료용 유류·소비성 공구·수선용 자재·재고약품), 계속기록법, 선입선출법·평균법','제34~38조 유형자산 — 예산 외 취득 시 입대의 승인, 정액법, 잔존가치 0','제46~47조 관리손익과 관리외손익 구분'],
+   memo:''},
+  {key:'시행령', name:'공동주택관리법 시행령', doc:'대통령령 제36424호', enforced:'2026. 7. 1.', role:'관리비 비목·비목별 세부명세',
+   changes:['제23조제1항 관리비 10개 비목(일반관리비·청소비·경비비·소독비·승강기유지비·지능형홈네트워크설비유지비·난방비·급탕비·수선유지비·위탁관리수수료)','제23조제2항 장기수선충당금은 관리비와 구분 징수','제23조제3항 사용료 등(전기·수도·가스·지역난방·정화조오물·생활폐기물·건물 전체 보험료·입대의 운영경비·선관위 운영경비)','[별표 2] 비목별 세부명세 — 인건비·제사무비·제세공과금·피복비·교육훈련비·차량유지비·그 밖의 부대비용 등'],
+   memo:''},
+  {key:'시행규칙', name:'공동주택관리법 시행규칙 [별표 1]', doc:'국토교통부령 제1606호', enforced:'2026. 7. 30.', role:'장기수선계획의 수립기준',
+   changes:['2026. 7. 30. 개정 — 3호 바목「기계식주차장(오토발렛 주차장치 포함 한정)」 신설(기계장치 15년·와이어로프·시브 5년·체인·스프로킷 5년·제어반 10년, 모두 100%)','2026. 7. 30. 개정 — 승강기·통신설비 공사종별 용어 정비(도어개폐장치 → 문 개폐(여닫는)장치, 쉬브 → 시브, 엠프 → 앰프)','경과조치 — 오토발렛 기계식주차장 설치 단지는 시행 후 6개월(2027. 1. 30. 전후) 내 계획 수립·조정','2024. 12. 27. 개정 — 지붕 방수·도장 공법 구분 통합, 가스배관·밸브 부분수선 전환, 피난시설(방화문·옥상비상문 자동개폐장치) 신설, 전기자동차 고정형 충전기 신설'],
+   memo:''},
+  {key:'가이드라인', name:'2025 장기수선계획 실무 가이드라인', doc:'중앙공동주택관리지원센터 (2025. 5. 20. 수정본)', enforced:'2025. 5. 20.', role:'전면수선 최소단위·소액지출 제도',
+   changes:['전면수선 최소단위 3유형 — A타입(공간적 구분: 동·특정 부위·지하주차장 층), B타입(기능적 구분: 감지기·스프링클러 헤드·CCTV 카메라·급수·배수펌프 등 독립 제품 1개 교체도 전면교체), C타입(단지 전체 단위: 차도·보도블록·울타리 등, 별표1에 부분수리가 있으면 부분보수도 장충금)','소액지출 제도 — 총론에 근거·대상·한도·절차를 정한 경우 요건 충족 시 장충금 집행·절차 간소화'],
+   memo:''},
+  {key:'선정지침', name:'주택관리업자 및 사업자 선정지침', doc:'국토교통부고시 제2024-196호', enforced:'2024. 4. 11.', role:'공사·용역·물품 공급자 선정',
+   changes:['공사·용역 금액이 500만 원(부가세 제외) 이하이면 2인 이상 견적서를 받아 수의계약 가능 — 초과 시 경쟁입찰(전자입찰) 원칙 (별표 2 제6호)','공업적으로 생산된 완제품(물품) 구입은 금액과 관계없이 수의계약 가능 (별표 2 제2호)','입찰공고·개찰·계약 체결 절차와 입주자대표회의 의결 요건(제4조 제4·5항)','재해복구·긴급 등 예외 사유(별표 2 제10호) 확인 필요'],
+   memo:''}
+];
+
+const THRESHOLDS = {
+  cashMax: 100000,      // 제25조 — 1건당 10만원 미만 현금 지출 예외
+  bidMin: 5000000,      // 선정지침 별표2 제6호 — 부가세 제외 500만원 초과 시 경쟁입찰(이하 2인 이상 견적 수의계약)
+  vatRate: 0.1,
+  whBiz: 0.033,         // 사업소득 3.3%
+  whOther: 0.088,       // 기타소득 8.8% (필요경비율 60% 전제)
+  lifeYears: 5
+};
+/* ─────────────────────────────────────────────────────────────
+   2. 실무 프리셋 30종 + 판별 규칙
+   규칙은 위에서부터 처음 맞는 것을 적용합니다. (when 비우면 기본값)
+   asset: expense(비용) / inventory(재고자산) / tangible(유형자산) / ltsm(장충금) / prepaid(선급) / none
+   ───────────────────────────────────────────────────────────── */
+const PRESETS = [
+{
+  id:'led', name:'전구·LED·안정기·조명기구', cat:'전기·조명', icon:'💡',
+  keywords:'전구 램프 LED 형광등 안정기 조명 등기구 보안등',
+  questions:[
+    {id:'place', label:'사용처', opts:[['office','관리사무소'],['guard','경비실·기전실'],['common','공용부 (계단·복도·지하주차장)'],['outdoor','옥외·단지 내 보안등']]},
+    {id:'scope', label:'구입·교체 형태', showIf:{q:'place', v:['common']}, opts:[['part','램프·안정기 등 소모성 부품 교체'],['fixture','조명기구 1개 교체'],['whole','구역 전체 조명 교체'],['stock','대량 구입 후 창고 보관']]},
+    {id:'outType', label:'보안등 교체 범위', showIf:{q:'place', v:['outdoor']}, opts:[['lamp','램프만 교체'],['body','기구 전면교체']]}
+  ],
+  rules:[
+    {when:{place:'office'}, acct:'gen_office_supplies', tag:'관리비', why:'관리사무소에서 사용하는 전구·램프는 일반관리비 제사무비의 일반사무용품비로 처리합니다.'},
+    {when:{place:'guard'}, acct:'gen_mgmt_supplies', tag:'관리비', why:'기전실·경비실에서 사용하는 물품은 일반관리비 그 밖의 부대비용(관리용품구입비)으로 처리합니다.'},
+    {when:{place:'outdoor', outType:'body'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'보안등은 별표 1 제3호 사목 2)에 전면교체 25년·100%로 정해져 있어 장기수선충당금으로 집행합니다.', note:'별표1 비고 — 고휘도방전램프 또는 LED 보안등을 적용합니다.'},
+    {when:{place:'outdoor'}, acct:'repair', tag:'관리비', why:'보안등의 램프·부품만 교체하는 것은 별표 1의 전면교체 단위에 이르지 않는 소모성 보수로 보아 수선유지비(수선비)로 처리합니다.'},
+    {when:{place:'common', scope:'stock'}, acct:'inv_material', asset:'inventory', useAcct:'repair', tag:'자산', why:'수선용 자재를 대량으로 사 두고 창고에 보관하는 경우는 재고자산(수선용 자재)으로 입고하고, 사용할 때 수선유지비로 대체합니다.'},
+    {when:{place:'common'}, acct:'repair', tag:'관리비', why:'공용부 조명의 램프·안정기 교체는 별표 1에 해당 항목이 없어 수선유지비(수선비)로 처리합니다. 조명기구 전체를 바꾸는 경우에도 일반적으로 수선비 대상입니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제31조·제33조', text:'수선용 자재는 재고자산으로 보아 계속기록법으로 입·출고를 기록하고, 출고 시 비용으로 인식합니다.'},
+    {law:'시행령', art:'[별표 2]', text:'관리사무소 사용 물품은 일반관리비 제사무비(일반사무용품비), 기전·경비실 사용 물품은 그 밖의 부대비용(관리용품구입비)에 해당합니다.'},
+    {law:'시행규칙', art:'[별표 1] 제3호 사목', text:'보안등은 전면교체 25년·100%로 장기수선계획에 반영합니다.'}
+  ],
+  ltsmKeys:['보안등']
+},
+{
+  id:'cctv', name:'CCTV·녹화기·감시반', cat:'전기·조명', icon:'📹',
+  keywords:'CCTV 카메라 녹화기 DVR NVR 감시반 모니터 HDD 영상정보처리기기 침입탐지',
+  questions:[
+    {id:'kind', label:'교체 대상', opts:[['camera','카메라 1대 교체·추가'],['recorder','녹화기(DVR·NVR) 교체'],['monitor','감시반·모니터 교체'],['hdd','저장장치(HDD) 등 소모품'],['system','노후 시스템 전체 교체'],['install','신규 설치·증설 공사']]}
+  ],
+  rules:[
+    {when:{kind:'hdd'}, acct:'repair', tag:'관리비', why:'HDD·케이블·커넥터 등 소모성 부품은 별표 1의 전면교체 대상이 아니므로 수선유지비(수선비)로 처리합니다.'},
+    {when:{kind:'camera'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'영상정보처리기기는 별표 1 제3호 차목 3)에 전면교체 5년·100%로 정해져 있습니다. 2025 실무 가이드라인 B타입에 따라 카메라 1대 교체도 전면교체 최소단위에 해당합니다.'},
+    {when:{kind:'recorder'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'녹화장치는 별표 1 제3호 차목 2)에 전면교체 5년·100%로 정해져 있어 장기수선충당금으로 집행합니다.'},
+    {when:{kind:'monitor'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'감시반(모니터형)은 별표 1 제3호 차목 1)에 전면교체 5년·100%로 정해져 있습니다.'},
+    {when:{kind:'system'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'감시반·녹화장치·영상정보처리기기를 함께 교체하는 노후 시스템 교체는 별표 1 항목의 전면교체로 보아 장기수선충당금으로 집행합니다.', note:'계약금액이 500만 원(부가세 제외)을 넘으면 사업자 선정지침상 경쟁입찰 대상입니다(별표 2 제6호).'},
+    {when:{kind:'install'}, acct:'fa_equipment', asset:'tangible', tag:'자산', why:'기존 설비의 수선이 아니라 새로 증설·설치하는 설비는 유형자산(기계장치)으로 취득하고 감가상각합니다.', note:'예산 외 취득이면 입주자대표회의 승인이 필요합니다(제34조).'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제3호 차목', text:'감시반(모니터형)·녹화장치·영상정보처리기기 및 침입탐지시설은 모두 전면교체 5년·100%입니다.'},
+    {law:'가이드라인', art:'전면수선 최소단위 B타입', text:'CCTV 카메라처럼 독립 제품 1개를 교체해도 기능적으로 전면교체에 해당하면 장충금 집행 대상으로 봅니다.'},
+    {law:'회계처리기준', art:'제34조·제36조', text:'예산 외 유형자산 취득은 입대의 승인을 받고, 정액법·잔존가치 0으로 감가상각합니다.'}
+  ],
+  ltsmKeys:['감시반','녹화장치','영상정보처리기기']
+},
+{
+  id:'elevator', name:'승강기 부품·보수·검사', cat:'기계·설비', icon:'🛗',
+  keywords:'승강기 엘리베이터 와이어로프 시브 제어반 도어롤러 조속기 유지보수 검사',
+  questions:[
+    {id:'kind', label:'지출 성격', opts:[['maint','유지보수·점검 용역료(월정액)'],['part','도어롤러·센서 등 소모성 부품 교체'],['major','와이어로프·제어반·기계장치 등 주요부품 교체'],['inspect','정기검사·안전검사 수수료'],['power','승강기 운행 전기료']]}
+  ],
+  rules:[
+    {when:{kind:'maint'}, acct:'elev', tag:'관리비', why:'승강기 유지보수 용역료는 승강기유지비로 처리합니다.'},
+    {when:{kind:'part'}, acct:'elev', tag:'관리비', why:'승강기 효율을 높이거나 고장 발생 시 드는 비용은 실무에서 수선유지비로 처리하는 경우가 많지만, 승강기유지비로 처리하는 것이 타당합니다(회계처리기준 해설서).', note:'단지 회계프로그램·관리규약에서 정한 비목을 매년 동일하게 유지하세요.'},
+    {when:{kind:'major'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'와이어로프·시브 5년, 제어반·조속기·문 개폐장치·기계장치 15년으로 별표 1 제3호 마목에 정해져 있어 장기수선충당금으로 집행합니다.'},
+    {when:{kind:'inspect'}, acct:'facility', tag:'관리비', why:'승강기 안전점검·검사 수수료는 수선유지비의 시설유지비(승강기안전점검비용)로 처리합니다.'},
+    {when:{kind:'power'}, acct:'use_elec', tag:'사용료', why:'승강기 운행 전기료는 승강기유지비가 아니라 사용료 중 전기료로 처리합니다.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제3호 마목', text:'기계장치·제어반·조속기·문 개폐장치 15년, 와이어로프·시브 5년, 모두 전면교체 100%입니다.'},
+    {law:'시행령', art:'[별표 2]', text:'승강기유지비에는 용역금액, 직영 시 자재·인건비가 포함되며 전기료는 사용료로 구분합니다.'},
+    {law:'회계처리기준', art:'해설서', text:'승강기 고장·효율 개선 비용은 수선유지비가 아니라 승강기유지비로 처리하는 것이 타당합니다.'}
+  ],
+  ltsmKeys:['승강기']
+},
+{
+  id:'fire', name:'감지기·스프링클러·소화기', cat:'소방·피난', icon:'🧯',
+  keywords:'소방 감지기 스프링클러 소화기 소화전 수신반 소화펌프 소화수관 충약 점검',
+  questions:[
+    {id:'kind', label:'품목·작업', opts:[['detector','감지기 1개 교체'],['sprinkler','스프링클러 헤드 교체'],['receiver','수신반 교체'],['ext_buy','소화기 신규 구입'],['ext_refill','소화기 충약'],['detector_check','감지기 점검·청소(소모품)'],['inspect','소방시설 점검·정밀점검 대행'],['pipe','소화펌프·소화수관 교체']]}
+  ],
+  rules:[
+    {when:{kind:'detector'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'감지기는 별표 1 제3호 다목 1)에 전면교체 20년·100%로 정해져 있습니다. 가이드라인 B타입에 따라 감지기 1개 교체도 전면교체 최소단위로 보아 장충금으로 집행합니다.'},
+    {when:{kind:'sprinkler'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'스프링클러 헤드는 별표 1 제3호 라목 2)에 전면교체 25년·100%로 정해져 있고, 헤드 1개 교체도 B타입 전면교체 단위입니다.'},
+    {when:{kind:'receiver'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'자동화재감지설비 수신반은 별표 1 제3호 다목 2)에 전면교체 20년·100%로 정해져 있습니다.'},
+    {when:{kind:'ext_buy'}, acct:'disaster', tag:'관리비', why:'소화기 신규 구입은 재난·재해 예방을 위한 지출로 보아 수선유지비의 재해예방비로 처리합니다.', note:'단지에 따라 시설유지비 또는 장기수선충당금으로 처리하는 경우도 있으니 매년 동일하게 유지하세요.'},
+    {when:{kind:'ext_refill'}, acct:'facility', tag:'관리비', why:'소화기 충약은 시설 유지·점검 비용으로 보아 수선유지비의 시설유지비로 처리합니다.'},
+    {when:{kind:'detector_check'}, acct:'facility', tag:'관리비', why:'감지기 점검·청소 등 소모성 정비는 시설유지비로 처리합니다.'},
+    {when:{kind:'inspect'}, acct:'facility', tag:'관리비', why:'소방시설 점검·정밀점검 대행료는 수선유지비의 시설유지비(소방안전관리비)로 처리합니다.'},
+    {when:{kind:'pipe'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'소화펌프 20년, 소화수관(강관) 25년 전면교체로 별표 1 제3호 라목에 정해져 있어 장기수선충당금으로 집행합니다.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제3호 다목·라목', text:'감지기·수신반 20년, 소화펌프 20년, 스프링클러 헤드·소화수관 25년 전면교체 100%입니다.'},
+    {law:'가이드라인', art:'전면수선 최소단위 B타입', text:'감지기·스프링클러 헤드처럼 독립 제품 1개 교체도 전면교체로 봅니다.'},
+    {law:'시행령', art:'[별표 2]', text:'소화기 충약·안전점검은 수선유지비(시설유지비), 재해 예방 지출은 재해예방비에 해당합니다.'}
+  ],
+  ltsmKeys:['감지기','스프링클러','소화펌프','소화수관','수신반']
+},
+{
+  id:'waterproof', name:'방수·도장 공사', cat:'공사', icon:'🏗️',
+  keywords:'방수 도장 페인트 옥상 지붕 외벽 계단실 지하주차장 바닥 돌붙이기 균열 보수',
+  questions:[
+    {id:'area', label:'공사 부위', opts:[['roof','옥상·지붕 방수'],['outerwall','외벽 도장'],['inner','계단실·복도 내부 도장'],['parking','지하주차장 바닥 방수·도장'],['stone','외벽 돌붙이기']]},
+    {id:'scope', label:'시공 범위', opts:[['full','전면 시공 (동·구역 전체)'],['part','부분 보수 (면적 10% 내외)'],['spot','국소 응급 보수 (누수 부위만)']]}
+  ],
+  rules:[
+    {when:{scope:'spot'}, acct:'repair', tag:'관리비', why:'누수 부위만 때우는 국소 응급 보수는 장기수선계획의 수선주기에 따른 공사로 보기 어려워 수선유지비(수선비)로 처리합니다.'},
+    {when:{scope:'part', area:'parking'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'지하주차장 바닥은 별표 1 제2호 나목에 부분수리 5년·10%가 함께 정해져 있어, 부분 보수도 장기수선계획에 반영되어 있으면 장충금으로 집행합니다(가이드라인 C타입).'},
+    {when:{scope:'part', area:'stone'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'외벽 돌붙이기는 별표 1 제1호 나목 1)에 부분수리 25년·5%가 정해져 있어 부분 보수도 장충금 집행 대상이 될 수 있습니다.'},
+    {when:{scope:'full'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'옥상 방수 전면수리 15년, 외벽·내부 도장 전면도장 8년으로 별표 1에 정해져 있어 장기수선충당금으로 집행합니다.', note:'전면수선 최소단위는 동 단위·특정 부위 단위(A타입)로 판단합니다.'},
+    {when:{scope:'part'}, acct:'repair', tag:'관리비', why:'옥상 방수·도장은 별표 1에 전면 시공만 정해져 있어, 부분 보수는 단지가 판단합니다. 장기수선계획에 반영하지 않은 부분 보수라면 수선유지비로 처리하고, 반영했다면 장충금으로 집행할 수 있습니다.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제1호·제2호', text:'지붕 방수 전면수리 15년 100%, 외벽 페인트칠 전면도장 8년 100%, 내부 페인트칠 8년 100%, 지하주차장 바닥 부분수리 5년 10%·전면교체 15년 100%입니다.'},
+    {law:'가이드라인', art:'전면수선 최소단위 A·C타입', text:'A타입은 동·특정 부위·지하주차장 층 단위, C타입은 단지 전체 단위이며 별표 1에 부분수리가 있으면 부분보수도 장충금 대상입니다.'},
+    {law:'선정지침', art:'별표 2 제6호 — 공사 500만원(부가세 제외) 초과', text:'공사 금액이 500만 원(부가세 제외)을 초과하면 경쟁입찰(전자입찰)과 입주자대표회의 의결 절차를 확인해야 합니다. 이하이면 2인 이상 견적서를 받아 수의계약할 수 있습니다.'}
+  ],
+  ltsmKeys:['방수','페인트칠','지하주차장','돌 붙이기']
+},
+{
+  id:'pump', name:'급수·배수 펌프·배관', cat:'기계·설비', icon:'💧',
+  keywords:'급수펌프 배수펌프 부스터 저수조 급수관 오배수관 배관 누수 가스배관 밸브',
+  questions:[
+    {id:'kind', label:'대상·작업', opts:[['pump_full','급수·배수펌프 전면교체'],['pump_part','임펠러·베어링 등 부품 교체'],['pipe_full','급수관·오배수관 전면 교체'],['water_part','급수관 부분 보수'],['drain_part','오배수관 부분 보수'],['gas_part','가스배관·밸브 부분 보수'],['tank','저수조 교체·보수'],['emerg','응급 누수 복구']]}
+  ],
+  rules:[
+    {when:{kind:'pump_part'}, acct:'repair', tag:'관리비', why:'펌프 임펠러·베어링·메커니컬실 등 소모성 부품 교체는 별표 1 전면교체 단위에 이르지 않아 수선유지비(수선비)로 처리합니다.'},
+    {when:{kind:'emerg'}, acct:'repair', tag:'관리비', why:'응급 누수 복구는 계획된 수선공사가 아니라 일상 보수로 보아 수선유지비(수선비)로 처리합니다.'},
+    {when:{kind:'water_part'}, acct:'repair', tag:'관리비', why:'급수관은 별표 1에 전면교체만 정해져 있어 부분 보수는 수선유지비로 처리합니다(계획에 반영했다면 장충금 가능).'},
+    {when:{kind:'pump_full'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'급수펌프·배수펌프는 별표 1 제4호 가목 1)·다목 1)에 전면교체 10년·100%로 정해져 있습니다. B타입에 따라 펌프 1대 교체도 전면교체 단위입니다.'},
+    {when:{kind:'pipe_full'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'급수관(강관) 15년 전면교체로 별표 1 제4호 가목 3)에 정해져 있어 장충금으로 집행합니다.'},
+    {when:{kind:'drain_part'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'오배수관은 별표 1 제4호 다목에 부분수선 10년·10%가 정해져 있어, 계획에 반영된 부분 보수는 장충금으로 집행합니다.'},
+    {when:{kind:'gas_part'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'가스배관(10년 10%)·밸브(10년 30%)는 2024. 12. 27. 개정으로 부분수선 항목이 되어, 계획 반영 시 장충금 집행 대상입니다.'},
+    {when:{kind:'tank'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'저수조(STS·합성수지)는 별표 1 제4호 가목 2)에 전면교체 25년·100%로 정해져 있습니다.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제4호', text:'급수펌프·배수펌프 10년 100%, 저수조 25년, 급수관 15년, 오배수관 부분수선 10년 10%, 가스배관 10년 10%·밸브 10년 30%입니다.'},
+    {law:'가이드라인', art:'전면수선 최소단위 B타입', text:'급수·배수펌프는 독립 제품 1개 교체도 전면교체로 봅니다.'}
+  ],
+  ltsmKeys:['급수펌프','배수펌프','급수관','오배수관','저수조','가스배관','밸브']
+},
+{
+  id:'security', name:'보안등·주차차단기·옥외시설', cat:'전기·조명', icon:'🚧',
+  keywords:'보안등 옥외등 주차차단기 차단기 울타리 안내표지판 휀스',
+  questions:[
+    {id:'kind', label:'대상·작업', opts:[['light_lamp','보안등 램프·부품 교체'],['light_body','보안등 기구 전면교체'],['barrier_full','주차차단기 전체 교체'],['barrier_part','차단기 센서·리모컨·차단봉 부품'],['fence_full','울타리 전체 교체'],['fence_part','울타리 부분 보수'],['sign','안내표지판 교체·보수']]}
+  ],
+  rules:[
+    {when:{kind:'light_lamp'}, acct:'repair', tag:'관리비', why:'보안등 램프만 교체하는 것은 별표 1 전면교체 단위 이전의 소모성 보수로 보아 수선유지비로 처리합니다.'},
+    {when:{kind:'light_body'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'보안등 기구 전면교체는 별표 1 제3호 사목 2)에 25년·100%로 정해져 있어 장충금으로 집행합니다.'},
+    {when:{kind:'barrier_full'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'주차차단기는 별표 1 제6호 9)에 전면교체 10년·100%로 정해져 있습니다.'},
+    {when:{kind:'barrier_part'}, acct:'repair', tag:'관리비', why:'차단기 센서·리모컨·차단봉 등 부품 교체는 별표 1 전면교체 단위에 이르지 않아 수선유지비로 처리합니다.'},
+    {when:{kind:'fence_full'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'울타리는 별표 1 제6호 2)에 전면교체 20년·100%로 정해져 있습니다.'},
+    {when:{kind:'fence_part'}, acct:'repair', tag:'관리비', why:'울타리는 별표 1에 전면교체만 정해져 있어 부분 보수는 수선유지비로 처리합니다.'},
+    {when:{kind:'sign'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'안내표지판은 별표 1 제6호 11)에 부분수선 10년·30%로 정해져 있어 계획 반영 시 장충금 집행 대상입니다.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제3호 사목·제6호', text:'보안등 25년 100%, 주차차단기 10년 100%, 울타리 20년 100%, 안내표지판 부분수선 10년 30%입니다.'}
+  ],
+  ltsmKeys:['보안등','주차차단기','울타리','안내표지판']
+},
+{
+  id:'ev', name:'전기차 충전기 (직접 설치분)', cat:'전기·조명', icon:'🔌',
+  keywords:'전기차 충전기 EV 충전소 완속 급속 고정형 충전기',
+  questions:[
+    {id:'installed', label:'설치·운영 주체', opts:[['self','단지가 직접 설치·운영'],['private','민간사업자 설치·운영']]},
+    {id:'kind', label:'지출 성격', opts:[['replace_full','노후 충전기 전면교체'],['part','케이블·커넥터 등 부품 교체'],['install_new','신규 설치·증설']]}
+  ],
+  rules:[
+    {when:{installed:'private'}, acct:'out_etc', tag:'관리외', why:'민간사업자가 설치·운영하는 충전기는 관리주체의 수선 대상이 아닙니다. 단지가 부담하는 전기료·설치 협의 비용만 관리외비용으로 처리합니다.', note:'충전 수익 배분·전기료 정산은 계약서 기준을 확인하세요.'},
+    {when:{kind:'part'}, acct:'repair', tag:'관리비', why:'충전기 케이블·커넥터 등 부품 교체는 별표 1 전면교체 단위 이전의 보수로 보아 수선유지비로 처리합니다.'},
+    {when:{kind:'replace_full'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'전기자동차 고정형 충전기는 2024. 12. 27. 별표 1 제6호 12)에 신설되어 전면교체 10년·100%(부분수선 5년·10%)로 집행합니다. 단지가 직접 설치·운영하는 경우만 해당합니다.'},
+    {when:{kind:'install_new'}, acct:'fa_equipment', asset:'tangible', tag:'자산', why:'신규 설치·증설은 기존 설비의 수선이 아니라 자산 취득이므로 유형자산(기계장치)으로 계상하고 감가상각합니다.', note:'예산 외 취득 시 입대의 승인(제34조), 계약금액이 500만 원(부가세 제외)을 넘으면 경쟁입찰 절차를 확인하세요.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제6호 12)', text:'전기자동차의 고정형 충전기 — 부분수선 5년 10%, 전면교체 10년 100%. 공동주택에서 직접 설치하여 운영·관리하는 경우만 해당합니다.'}
+  ],
+  ltsmKeys:['전기자동차']
+},
+{
+  id:'firedoor', name:'방화문·옥상비상문 개폐장치', cat:'소방·피난', icon:'🚪',
+  keywords:'방화문 비상문 옥상 자동개폐장치 피난시설 현관문',
+  questions:[
+    {id:'kind', label:'대상', opts:[['firedoor_common','공용부 방화문 교체'],['firedoor_unit','세대 현관 방화문 교체'],['rooftop','옥상 비상문 자동개폐장치 전면교체'],['rooftop_part','옥상 비상문 자동개폐장치 부분수선']]}
+  ],
+  rules:[
+    {when:{kind:'firedoor_unit'}, acct:'none_unit', asset:'none', tag:'해당없음', why:'세대 현관 방화문은 전용부분으로 입주자가 부담합니다. 관리주체 회계에서 비용으로 계상하지 않습니다.', note:'단지가 공사를 대행하고 비용만 세대에 부과하는 경우 예수금·미수금으로 정산합니다.'},
+    {when:{kind:'rooftop_part'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'옥상 비상문 자동개폐장치는 별표 1 제7호 2)에 부분수선 5년·30%, 전면교체 15년·100%로 정해져 있습니다(2024. 12. 27. 신설).'},
+    {when:{kind:'rooftop'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'옥상 비상문 자동개폐장치 전면교체는 별표 1 제7호 2)에 15년·100%로 정해져 있습니다.'},
+    {when:{kind:'firedoor_common'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'공용부분에 설치된 방화문은 별표 1 제7호 1)에 전면교체 15년·100%로 정해져 있습니다(2024. 12. 27. 신설).'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제7호', text:'피난시설 — 방화문 전면교체 15년 100%(공용부분 설치분), 옥상 비상문 자동개폐장치 부분수선 5년 30%·전면교체 15년 100%입니다.'}
+  ],
+  ltsmKeys:['방화문','옥상 비상문']
+},
+{
+  id:'supplies', name:'청소용품·제설제·재고자재', cat:'소모품·사무', icon:'🧴',
+  keywords:'청소용품 세제 쓰레기봉투 제설제 염화칼슘 수선자재 청관제 약품 생수 정수기 소모품',
+  questions:[
+    {id:'item', label:'품목', opts:[['clean','청소용품·세제·쓰레기봉투'],['snow','제설제·염화칼슘·제설도구'],['repair_mat','수선용 자재·소모성 공구'],['medicine','청관제·수처리 약품'],['water','생수·정수기 임차료']]},
+    {id:'place', label:'사용 부서', opts:[['office','관리사무소'],['guard','경비실·기전실'],['clean','청소·미화'],['common','공용부 수선용']]},
+    {id:'storage', label:'구입 형태', opts:[['now','바로 사용'],['stock','대량 구입 후 창고 보관']]}
+  ],
+  rules:[
+    {when:{storage:'stock'}, acct:'inv_material', asset:'inventory', useAcct:'repair', tag:'자산', why:'일정 기간 보관하며 사용하는 수선용 자재는 재고자산으로 입고하고, 실제 사용분만 비용으로 대체합니다(계속기록법·선입선출법 또는 평균법).'},
+    {when:{item:'medicine'}, acct:'inv_med', asset:'inventory', useAcct:'repair', tag:'자산', why:'보일러 청관제 등 재고약품은 회계처리기준 제31조 제4호의 재고자산입니다. 입고 시 자산, 투입 시 수선유지비로 대체합니다.'},
+    {when:{item:'snow'}, acct:'disaster', tag:'관리비', why:'제설제·염화칼슘은 재난·재해 예방 지출로 보아 수선유지비의 재해예방비로 처리합니다.', note:'표준분류는 제설용품을 재해예방비와 관리용품구입비 양쪽으로 예시하고 있어, 단지가 정한 기준을 매년 동일하게 적용하는 것이 중요합니다.'},
+    {when:{place:'clean'}, acct:'clean', tag:'관리비', why:'직영 청소업무에 쓰는 청소용품은 청소비로 처리합니다.'},
+    {when:{place:'guard'}, acct:'gen_mgmt_supplies', tag:'관리비', why:'경비실·기전실에서 사용하는 물품은 일반관리비 그 밖의 부대비용(관리용품구입비)으로 처리합니다.'},
+    {when:{place:'office'}, acct:'gen_office_supplies', tag:'관리비', why:'관리사무소에서 사용하는 사무용 소모품은 일반관리비 제사무비(일반사무용품비)로 처리합니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제31조~제33조', text:'재고자산은 연료용 유류·소비성 공구·수선용 자재·재고약품 및 그 밖의 재고물품이며, 계속기록법과 선입선출법·평균법으로 관리합니다.'},
+    {law:'시행령', art:'[별표 2]', text:'청소비에는 직영 청소원의 인건비·피복비·청소용품비가 포함되고, 관리용품구입비는 기전·경비실 사용 물품입니다.'}
+  ]
+},
+{
+  id:'office', name:'사무용품·인쇄·토너·전산', cat:'소모품·사무', icon:'🖇️',
+  keywords:'사무용품 문구 토너 복사용지 인쇄 현수막 고지서 도서 신문 프로그램 사용료 복사기 컴퓨터 노트북',
+  questions:[
+    {id:'kind', label:'품목·용역', opts:[['supplies','사무용품·토너·문구'],['print','인쇄·현수막·고지서 제작'],['book','도서·신문 구독'],['software','회계·전산 프로그램 사용료'],['device','복사기·컴퓨터 등 기기 구입']]}
+  ],
+  rules:[
+    {when:{kind:'device', amountLt:200000}, acct:'gen_office_supplies', tag:'관리비', why:'20만 원 미만의 소액 사무기기는 자산으로 보지 않고 일반사무용품비로 처리합니다.'},
+    {when:{kind:'device'}, acct:'fa_fixture', asset:'tangible', tag:'자산', why:'1년 이상 사용하는 복사기·컴퓨터·노트북은 유형자산(비품)으로 취득하고 정액법으로 감가상각합니다.', note:'예산 외 취득 시 입대의 승인(제34조), 내용연수는 입대의 의결로 정합니다(제36조).'},
+    {when:{kind:'print'}, acct:'gen_office_print', tag:'관리비', why:'인쇄비·고지서 제작비·현수막 등은 일반관리비 제사무비의 도서인쇄비로 처리합니다.'},
+    {when:{kind:'book'}, acct:'gen_office_print', tag:'관리비', why:'도서구입비·신문구독료는 도서인쇄비로 처리합니다.'},
+    {when:{kind:'software'}, acct:'gen_office_print', tag:'관리비', why:'회계·관리비 고지 프로그램 등 전산프로그램 사용료는 도서인쇄비로 처리합니다(별표 2 세부명세).'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2] 제사무비', text:'일반사무용품비, 도서인쇄비(전산프로그램 사용료·인쇄·신문구독 포함), 여비교통비로 구분합니다.'},
+    {law:'회계처리기준', art:'제34조~제36조', text:'유형자산은 취득원가로 계상하고 정액법·잔존가치 0으로 감가상각합니다.'}
+  ]
+},
+{
+  id:'uniform', name:'피복·안전화·작업복', cat:'소모품·사무', icon:'👕',
+  keywords:'피복 근무복 작업복 안전화 안전모 방한복 유니폼',
+  questions:[
+    {id:'who', label:'지급 대상', opts:[['office','관리사무소 직원'],['clean','청소·미화원'],['guard','경비원'],['safety','안전화·안전모 등 안전용품']]}
+  ],
+  rules:[
+    {when:{who:'clean'}, acct:'clean', tag:'관리비', why:'미화원의 피복비는 청소비에 포함합니다(별표 2).'},
+    {when:{who:'guard'}, acct:'guard', tag:'관리비', why:'경비원의 피복비는 경비비에 포함합니다(별표 2).'},
+    {when:{who:'safety'}, acct:'gen_uniform', tag:'관리비', why:'관리사무소 직·간접 인력의 안전화·안전모 등은 근무복 성격으로 보아 피복비로 처리합니다.', note:'청소·경비 인력의 안전용품은 각각 청소비·경비비로 구분하는 것이 세부명세에 맞습니다.'},
+    {when:{who:'office'}, acct:'gen_uniform', tag:'관리비', why:'관리사무소 직원의 동·하절기 근무복·작업복은 일반관리비 피복비로 처리합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2]', text:'피복비는 관리업무 수행을 위한 근무복·작업복 구입비이며, 미화원·경비원의 피복비는 청소비·경비비에 각각 포함합니다.'}
+  ]
+},
+{
+  id:'tools', name:'공구·비품·유형자산', cat:'자산·기타', icon:'🧰',
+  keywords:'공구 비품 유형자산 전동공구 청소기 양수기 순찰차 전동카트 노트북 감가상각',
+  questions:[
+    {id:'kind', label:'품목 성격', opts:[['consumable','소모성 공구 (드라이버·렌치·날)'],['toolset','전동공구·공구세트'],['equipment','청소기·양수기·발전기 등 기계'],['vehicle','순찰차·전동카트'],['it','노트북·태블릿·프린터']]},
+    {id:'life', label:'사용 기간', opts:[['long','1년 이상 계속 사용'],['short','1회성·1년 미만']]}
+  ],
+  rules:[
+    {when:{life:'short'}, acct:'gen_mgmt_supplies', tag:'관리비', why:'1년 미만 쓰고 폐기하는 소모성 공구·비품은 자산으로 계상하지 않고 관리용품구입비로 처리합니다.'},
+    {when:{kind:'vehicle'}, acct:'fa_vehicle', asset:'tangible', tag:'자산', why:'순찰차·전동카트는 유형자산(차량운반구)으로 취득하고 감가상각합니다.'},
+    {when:{kind:'it'}, acct:'fa_fixture', asset:'tangible', tag:'자산', why:'노트북·태블릿·프린터는 유형자산(비품)으로 취득합니다.'},
+    {when:{kind:'equipment'}, acct:'fa_equipment', asset:'tangible', tag:'자산', why:'청소기·양수기·발전기 등 기계류는 유형자산(기계장치)으로 취득합니다.'},
+    {when:{kind:'toolset'}, acct:'fa_tools', asset:'tangible', tag:'자산', why:'전동공구·공구세트는 1년 이상 사용하는 유형자산(공구와기구)으로 취득합니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제34조~제37조', text:'유형자산은 취득원가로 계상하고, 예산 외 취득은 입대의 승인을 받으며, 정액법·잔존가치 0으로 감가상각해 취득원가에서 감가상각누계액을 차감해 표시합니다.'},
+    {law:'회계처리기준', art:'제31조', text:'소비성 공구는 재고자산으로 분류될 수 있으므로, 대량 구입·보관하는 경우 재고자산으로 처리합니다.'}
+  ]
+},
+{
+  id:'insurance', name:'보험료 (건물·승강기·차량)', cat:'보험·사용료', icon:'🛡️',
+  keywords:'보험 보험료 화재보험 재난배상책임 승강기보험 자동차보험 선급비용 월할',
+  questions:[
+    {id:'kind', label:'보험 종류', opts:[['building','단지 건물 전체 화재·재난배상책임 보험'],['elevator','승강기 사고배상책임 보험'],['vehicle','관리용 차량 보험'],['facility','놀이시설 등 시설물 배상책임 보험']]},
+    {id:'period', label:'납부 방식', opts:[['annual','1년분 일괄 납부'],['monthly','월납']]}
+  ],
+  rules:[
+    {when:{kind:'building', period:'annual'}, acct:'use_bldg_ins', asset:'prepaid', tag:'사용료', why:'단지 안의 건물 전체를 대상으로 하는 보험료는 관리비가 아니라 사용료(개별사용료) 중 건물보험료입니다. 1년분을 먼저 납부하면 선급비용으로 계상하고 매월 월할로 비용을 인식합니다.', note:'관리비와 구분해 고지·부과해야 합니다(시행령 제23조 제3항 제7호).'},
+    {when:{kind:'building'}, acct:'use_bldg_ins', tag:'사용료', why:'건물 전체 대상 보험료는 사용료 중 건물보험료로 처리하며, 월납이면 납부 시 바로 비용으로 인식합니다.'},
+    {when:{kind:'elevator'}, acct:'elev', tag:'관리비', why:'승강기 사고배상책임 보험료는 승강기유지비로 처리합니다.'},
+    {when:{kind:'vehicle'}, acct:'gen_vehicle_ins', tag:'관리비', why:'관리용 차량 보험료는 일반관리비 차량유지비의 보험료로 처리합니다.'},
+    {when:{kind:'facility'}, acct:'facility', tag:'관리비', why:'어린이놀이시설 등 시설물 배상책임 보험료는 수선유지비의 시설유지비로 처리합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'제23조 제3항 제7호', text:'공동주택단지 안의 건물 전체를 대상으로 하는 보험료는 관리비가 아닌 사용료 등에 해당합니다.'},
+    {law:'회계처리기준', art:'제4조', text:'복식부기·발생주의 원칙에 따라 보험기간에 대응해 비용을 인식하므로, 선납분은 선급비용으로 계상하고 월할 대체합니다.'}
+  ],
+  exempt:true
+},
+{
+  id:'service', name:'외주 용역비 (청소·경비·소독·위탁)', cat:'인건비·용역', icon:'🤝',
+  keywords:'용역 청소용역 경비용역 소독 용역 승강기 유지보수 홈네트워크 위탁관리 생활폐기물 정화조 조경관리',
+  questions:[
+    {id:'kind', label:'용역 종류', opts:[['clean','청소용역'],['guard','경비용역'],['disinfection','소독용역'],['elevator','승강기 유지보수'],['homenet','홈네트워크 유지보수'],['consign','주택관리업자 위탁관리'],['waste','생활폐기물 수집·운반'],['septic','정화조 청소 대행'],['landscape','조경관리 용역'],['security_ops','방범·관제 용역']]}
+  ],
+  rules:[
+    {when:{kind:'clean'}, acct:'clean', tag:'관리비', why:'청소용역비는 청소비로 처리합니다.'},
+    {when:{kind:'guard'}, acct:'guard', tag:'관리비', why:'경비용역비는 경비비로 처리합니다.'},
+    {when:{kind:'disinfection'}, acct:'disinfection', tag:'관리비', why:'소독용역비는 소독비로 처리합니다.'},
+    {when:{kind:'elevator'}, acct:'elev', tag:'관리비', why:'승강기 유지보수 용역료는 승강기유지비로 처리합니다.'},
+    {when:{kind:'homenet'}, acct:'homenet', tag:'관리비', why:'지능형 홈네트워크 설비 유지·관리 비용은 지능형홈네트워크설비유지비로 처리합니다.'},
+    {when:{kind:'consign'}, acct:'consign', tag:'관리비', why:'주택관리업자에게 위탁한 경우 계약으로 정한 월간 비용은 위탁관리수수료로 처리합니다.'},
+    {when:{kind:'waste'}, acct:'use_waste', tag:'사용료', why:'생활폐기물 수수료는 관리비가 아니라 사용료 중 생활폐기물수수료로 처리합니다.'},
+    {when:{kind:'septic'}, acct:'use_septic', tag:'사용료', why:'정화조 청소 수수료는 사용료 중 정화조오물수수료입니다. 정화조 시설의 유지관리 대행비는 수선유지비로 구분합니다.'},
+    {when:{kind:'landscape'}, acct:'repair', tag:'관리비', why:'조경관리(제초·전정 등) 용역은 공용부분 유지관리 비용으로 보아 수선유지비로 처리합니다.'},
+    {when:{kind:'security_ops'}, acct:'guard', tag:'관리비', why:'방범·관제 용역은 경비업무에 해당해 경비비로 처리합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2]', text:'청소비·경비비·소독비·승강기유지비·지능형홈네트워크설비유지비·위탁관리수수료는 각각의 비목으로 구분합니다.'},
+    {law:'선정지침', art:'별표 2 제6호 — 용역 500만원(부가세 제외) 초과', text:'용역 금액이 500만 원(부가세 제외)을 초과하면 경쟁입찰로 공급자를 선정해야 합니다. 이하이면 2인 이상 견적서를 받아 수의계약할 수 있습니다(그 밖의 예외 사유는 별표 2 참조).'}
+  ]
+},
+{
+  id:'labor', name:'일용직·강사·프리랜서 수당', cat:'인건비·용역', icon:'👷',
+  keywords:'일용직 일당 강사 강사료 프리랜서 원천징수 사업소득 기타소득 3.3 8.8',
+  questions:[
+    {id:'kind', label:'지급 성격', opts:[['daily','일용직 근로자 일당'],['instructor_resident','입주민 프로그램 강사료'],['instructor_staff','직원 교육 강사료'],['freelancer_repair','수선·보수 인력(인적용역)'],['freelancer_etc','기타 인적용역·원고료']]}
+  ],
+  rules:[
+    {when:{kind:'daily'}, acct:'gen_labor_salary', tag:'관리비', whDefault:'daily', why:'일용직 근로자 일당은 일반관리비 인건비의 급여로 처리하고, 일용근로소득으로 원천징수합니다.', note:'일용근로소득은 (일급 − 15만 원) × 6%에서 세액공제 55%를 뺀 금액과 그 10%의 지방소득세를 원천징수합니다.'},
+    {when:{kind:'instructor_resident'}, acct:'out_event', tag:'관리외', whDefault:'other', why:'입주민 대상 프로그램 강사료는 입주자에게 부과하지 않는 비용으로 관리외비용(주민행사비)으로 처리합니다.', note:'기타소득 8.8%는 필요경비율 60%를 적용할 때의 실효세율입니다. 원고료 등 필요경비율이 다른 소득은 세액이 달라집니다.'},
+    {when:{kind:'instructor_staff'}, acct:'gen_edu', tag:'관리비', whDefault:'other', why:'직원 직무·법정교육 강사료는 일반관리비 교육훈련비로 처리합니다.'},
+    {when:{kind:'freelancer_repair'}, acct:'repair', tag:'관리비', whDefault:'biz', why:'수선·보수 인력에 지급하는 인적용역 대가는 수선유지비(수선비)로 처리하고 사업소득 3.3%를 원천징수합니다.'},
+    {when:{kind:'freelancer_etc'}, acct:'gen_misc', tag:'관리비', whDefault:'biz', why:'기타 인적용역 대가는 일반관리비 잡비로 처리하고 사업소득 3.3%를 원천징수합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2] 인건비', text:'급여·제수당·상여금·퇴직금·4대보험료·식대 등 복리후생비로 구분합니다.'},
+    {law:'회계처리기준', art:'제47조', text:'입주자등에게 부과하지 않는 비용은 관리외비용으로 처리합니다.'}
+  ],
+  exempt:true
+},
+{
+  id:'rep', name:'입대의·선관위 운영비', cat:'관리외·운영', icon:'🏛️',
+  keywords:'입주자대표회의 입대의 선거관리위원회 선관위 운영비 회의비 다과',
+  questions:[
+    {id:'body', label:'부과 주체', opts:[['rep','입주자대표회의'],['election','선거관리위원회']]},
+    {id:'kind', label:'지출 내용', opts:[['meeting','회의 다과·식사'],['supplies','사무용품·비품'],['print','인쇄·공고'],['travel','회의 참석 여비·교통비'],['event','선거 관리 비용']]}
+  ],
+  rules:[
+    {when:{body:'election'}, acct:'use_rep_election', tag:'사용료', why:'선거관리위원회 운영경비는 관리비가 아니라 사용료 중 선거관리위원회 운영비로 구분해 부과합니다.'},
+    {when:{body:'rep'}, acct:'use_rep_office', tag:'사용료', why:'입주자대표회의 운영경비는 관리비(일반관리비)가 아니라 사용료 중 입주자대표회의 운영비로 구분해 부과합니다.', note:'세입세출예산에서는 공동사용료 관으로 편성합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'제23조 제3항 제8호·제9호', text:'입주자대표회의 운영경비와 선거관리위원회 운영경비는 관리비와 구분되는 사용료 등에 해당합니다.'}
+  ],
+  exempt:true
+},
+{
+  id:'misc', name:'잡수입 지출 (주민행사·복리시설)', cat:'관리외·운영', icon:'🎉',
+  keywords:'잡수입 주민행사 체육대회 경로잔치 공동체 프로그램 복리시설 헬스장 독서실 경품 관리외비용',
+  questions:[
+    {id:'kind', label:'지출 성격', opts:[['event','주민행사·체육대회·경로잔치'],['community','공동체 프로그램·강좌'],['facility_op','복리시설 운영비 (헬스장·독서실 등)'],['gift','입주민 선물·경품'],['other','기타 관리외 비용']]}
+  ],
+  rules:[
+    {when:{kind:'event'}, acct:'out_event', tag:'관리외', why:'입주민 행사 비용은 입주자에게 부과하지 않는 비용으로 관리외비용(주민행사비)으로 처리합니다.'},
+    {when:{kind:'gift'}, acct:'out_event', tag:'관리외', why:'입주민 선물·경품은 관리외비용(주민행사비)으로 처리합니다.'},
+    {when:{kind:'community'}, acct:'out_facility', tag:'관리외', why:'공동체 프로그램·강좌 운영비는 관리외비용(복리시설 운영비)으로 처리합니다.'},
+    {when:{kind:'facility_op'}, acct:'out_facility', tag:'관리외', why:'복리시설 운영에 드는 비용은 관리외비용(복리시설 운영비)으로 처리하고, 그 수익은 관리외수익으로 대응시킵니다.'},
+    {when:{kind:'other'}, acct:'out_etc', tag:'관리외', why:'관리비로 부과하지 않는 기타 비용은 관리외비용(잡비)으로 처리합니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제47조', text:'관리외수익은 복리시설 운영·자치활동 등으로 발생하는 수익, 관리외비용은 입주자등에게 부과하지 않는 비용입니다.'},
+    {law:'회계처리기준', art:'제4조 단서', text:'관리외수익은 계정별로 발생주의 또는 현금주의를 선택할 수 있으나 회계연도마다 계속성을 유지해야 합니다.'}
+  ]
+},
+{
+  id:'mechpark', name:'기계식주차장 (오토발렛 포함)', cat:'기계·설비', icon:'🅿️',
+  keywords:'기계식주차장 오토발렛 주차장치 와이어로프 체인 스프로킷 제어반',
+  questions:[
+    {id:'kind', label:'주차장 방식', opts:[['auto_valet','오토발렛 주차장치 포함 기계식주차장'],['general','일반 기계식주차장 (오토발렛 미포함)']]},
+    {id:'part', label:'대상 부품', opts:[['machinery','기계장치 전면교체'],['rope','와이어로프·시브'],['chain','체인·스프로킷'],['control','제어반'],['sensor','센서·리미트스위치 등 소모품']]}
+  ],
+  rules:[
+    {when:{part:'sensor'}, acct:'repair', tag:'관리비', why:'센서·리미트스위치·릴레이 등 소모성 부품은 별표 1 전면교체 단위에 이르지 않아 수선유지비로 처리합니다.'},
+    {when:{kind:'auto_valet'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'오토발렛 주차장치가 포함된 기계식주차장은 2026. 7. 30. 별표 1 제3호 바목으로 신설되어 기계장치 15년·와이어로프·시브 5년·체인·스프로킷 5년·제어반 10년(모두 100%)으로 장충금 집행합니다.', note:'시행 전 설치된 단지는 2027. 1. 30. 전후까지 장기수선계획을 수립·조정해야 합니다(경과조치).'},
+    {when:{kind:'general'}, acct:'repair', tag:'관리비', why:'오토발렛 주차장치가 포함되지 않은 일반 기계식주차장은 별표 1의 신설 항목 대상이 아니므로, 수선 성격의 지출을 수선유지비로 처리합니다.', note:'단지 장기수선계획 총론에 별도로 정한 기준이 있으면 그에 따릅니다.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제3호 바목', text:'기계식주차장(오토발렛 주차장치 포함 한정) — 기계장치 15년, 와이어로프·시브 5년, 체인·스프로킷 5년, 제어반 10년, 모두 전면교체 100%. 2026. 7. 30. 신설.'},
+    {law:'시행규칙', art:'부칙 제3조', text:'시행 전 오토발렛 주차장치 포함 기계식주차장을 설치한 경우 시행 후 6개월 이내에 장기수선계획을 수립·조정해야 합니다.'}
+  ],
+  ltsmKeys:['기계식주차장']
+},
+{
+  id:'contingency', name:'예비비 사용', cat:'자산·기타', icon:'📦',
+  keywords:'예비비 예산 초과 긴급 재해 복구 추경 변경예산',
+  questions:[
+    {id:'kind', label:'집행 성격', opts:[['repair','수선·보수'],['supplies','물품 구입'],['service','용역'],['emergency','재해·긴급 복구']]}
+  ],
+  rules:[
+    {when:{kind:'repair'}, acct:'repair', tag:'관리비', why:'예비비는 세출예산상의 항목일 뿐 회계 계정과목이 아닙니다. 집행 시 지출의 성격에 따라 수선유지비(수선비)로 계상합니다.', note:'예비비 사용은 관리규약에 따른 입대의 의결과 변경예산 승인이 필요합니다(제50조).'},
+    {when:{kind:'supplies'}, acct:'gen_mgmt_supplies', tag:'관리비', why:'예비비로 집행한 물품 구입은 성격에 따라 관리용품구입비로 계상합니다. 재고로 보관하는 자재는 재고자산으로 처리합니다.'},
+    {when:{kind:'service'}, acct:'repair', tag:'관리비', why:'예비비로 집행한 용역비는 용역 성격에 맞는 비목으로 계상합니다. 수선·보수 성격이면 수선유지비입니다.'},
+    {when:{kind:'emergency'}, acct:'disaster', tag:'관리비', why:'재해·긴급 복구 비용은 재해예방비로 계상합니다. 피해 복구가 큰 공사라면 장기수선계획 반영 여부를 함께 검토합니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제50조·제26조', text:'예산은 입대의 승인을 받고, 지출원인행위는 배정된 예산의 범위에서 하며, 변경 시 변경승인을 받습니다.'}
+  ]
+},
+{
+  id:'inspection', name:'안전점검·검사 대행료', cat:'소방·피난', icon:'🔎',
+  keywords:'안전점검 검사 소방점검 전기안전관리 승강기검사 어린이놀이시설 수질검사 저수조청소 건축물점검 가스점검',
+  questions:[
+    {id:'kind', label:'점검 종류', opts:[['fire','소방시설 점검·정밀점검'],['electric','전기안전관리 대행·정기검사'],['elevator','승강기 정기검사'],['playground','어린이놀이시설 안전검사'],['water','수질검사·저수조 청소'],['building','건축물 정기점검·안전진단'],['gas','가스시설 점검']]}
+  ],
+  rules:[
+    {when:{kind:'building'}, acct:'safety', tag:'관리비', why:'건축물의 안전점검 비용은 수선유지비의 안전점검비로 처리합니다.', note:'법 제40조 제2항 단서에 따른 안전진단 실시비용은 장기수선충당금으로 별도 징수·집행합니다.'},
+    {when:{kind:'gas'}, acct:'facility', tag:'관리비', why:'가스시설 점검 대행료는 시설유지비로 처리합니다.'},
+    {when:{kind:'water'}, acct:'facility', tag:'관리비', why:'수질검사비·저수조 청소비는 시설유지비로 처리합니다.'},
+    {when:{kind:'playground'}, acct:'facility', tag:'관리비', why:'어린이놀이시설 안전검사비는 시설유지비로 처리합니다(시설 보수는 별표 1 장충금 대상).'},
+    {when:{kind:'elevator'}, acct:'facility', tag:'관리비', why:'승강기 안전점검·검사비용은 시설유지비로 처리합니다.'},
+    {when:{kind:'electric'}, acct:'facility', tag:'관리비', why:'전기안전관리 대행료·전기시설물 안전검사비는 시설유지비로 처리합니다.'},
+    {when:{kind:'fire'}, acct:'facility', tag:'관리비', why:'소방안전관리 대행료·소방시설 점검비는 시설유지비로 처리합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2] 수선유지비', text:'시설유지비에 어린이놀이시설 안전검사비, 수질검사비, 승강기안전점검비용, 전기안전관리비(대행료), 소방안전관리비(대행료), 전기시설물 안전검사비가 포함됩니다.'}
+  ]
+},
+{
+  id:'waste', name:'생활폐기물·정화조 수수료', cat:'보험·사용료', icon:'🗑️',
+  keywords:'생활폐기물 정화조 오물 수수료 청소 대행 쓰레기',
+  questions:[
+    {id:'kind', label:'지출 성격', opts:[['waste','생활폐기물 수수료'],['septic_fee','정화조오물수수료'],['septic_maint','정화조 시설 유지관리 대행']]}
+  ],
+  rules:[
+    {when:{kind:'waste'}, acct:'use_waste', tag:'사용료', why:'생활폐기물 수수료는 사용료 중 생활폐기물수수료로 처리합니다.'},
+    {when:{kind:'septic_fee'}, acct:'use_septic', tag:'사용료', why:'정화조 청소(오물 수거) 수수료는 사용료 중 정화조오물수수료로 처리합니다.'},
+    {when:{kind:'septic_maint'}, acct:'repair', tag:'관리비', why:'정화조 시설의 유지관리 대행비는 수선유지비로 처리합니다(회계처리기준 해설서).'}
+  ],
+  basis:[
+    {law:'시행령', art:'제23조 제3항 제5호·제6호', text:'정화조오물수수료와 생활폐기물수수료는 관리비와 구분되는 사용료 등입니다.'}
+  ],
+  exempt:true
+},
+{
+  id:'utility', name:'전기·수도·가스·난방 사용료', cat:'보험·사용료', icon:'⚡',
+  keywords:'전기료 수도료 가스사용료 지역난방 난방비 급탕비 공동전기료 승강기전기료',
+  questions:[
+    {id:'kind', label:'사용료 종류', opts:[['elec_common','공동전기료'],['elec_office','관리사무소 전기료'],['elec_elev','승강기 전기료'],['water','수도료'],['gas','가스사용료'],['heat','지역난방 난방비'],['hotwater','급탕비']]}
+  ],
+  rules:[
+    {when:{kind:'elec_office'}, acct:'gen_tax_elec', tag:'관리비', why:'관리사무소가 자체적으로 사용하는 전기료는 일반관리비 제세공과금의 전기료로 처리합니다.'},
+    {when:{kind:'water'}, acct:'use_water', tag:'사용료', why:'수도료는 사용료 중 수도료로 처리합니다.'},
+    {when:{kind:'gas'}, acct:'use_gas', tag:'사용료', why:'가스사용료는 사용료 중 가스사용료로 처리합니다.'},
+    {when:{kind:'heat'}, acct:'use_heat', tag:'사용료', why:'지역난방 방식의 난방비는 사용료 중 난방비로 처리합니다.'},
+    {when:{kind:'hotwater'}, acct:'use_hotwater', tag:'사용료', why:'지역난방 방식의 급탕비는 사용료 중 급탕비로 처리합니다.'},
+    {when:{kind:'elec_elev'}, acct:'use_elec', tag:'사용료', why:'승강기 운행 전기료는 승강기유지비가 아니라 사용료 중 전기료입니다.'},
+    {when:{kind:'elec_common'}, acct:'use_elec', tag:'사용료', why:'공동으로 사용하는 시설의 전기료는 사용료 중 전기료로 처리합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'제23조 제3항', text:'전기료(공동사용분 포함)·수도료·가스사용료·지역난방 난방비·급탕비는 관리비와 구분해 사용료로 부과합니다.'}
+  ],
+  exempt:true
+},
+{
+  id:'vehicle', name:'관리용 차량 유지', cat:'자산·기타', icon:'🚐',
+  keywords:'차량 연료 주유 수리 보험 주차 통행료 검사 비상발전기 경유',
+  questions:[
+    {id:'kind', label:'지출 성격', opts:[['fuel','차량 연료비'],['repair','차량 수리비'],['insurance','차량 보험료'],['etc','주차·통행·검사비'],['gen_fuel','비상발전기 연료']]}
+  ],
+  rules:[
+    {when:{kind:'gen_fuel'}, acct:'repair', tag:'관리비', why:'비상발전기에 사용하는 연료비는 차량유지비가 아니라 수선유지비로 분류하는 것이 타당합니다(해설서).'},
+    {when:{kind:'fuel'}, acct:'gen_vehicle_fuel', tag:'관리비', why:'관리기구가 운영하는 차량의 연료비는 일반관리비 차량유지비의 연료비로 처리합니다.'},
+    {when:{kind:'repair'}, acct:'gen_vehicle_repair', tag:'관리비', why:'관리용 차량의 수리비는 차량유지비의 수리비입니다.'},
+    {when:{kind:'insurance'}, acct:'gen_vehicle_ins', tag:'관리비', why:'관리용 차량의 보험료는 차량유지비의 보험료입니다. 건물 전체 보험료(사용료)와 구분합니다.'},
+    {when:{kind:'etc'}, acct:'gen_vehicle_etc', tag:'관리비', why:'주차료·통행료·검사비 등은 차량유지비의 기타 차량유지비로 처리합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2] 차량유지비', text:'연료비·수리비·보험료·차량유지에 직접 소요되는 비용으로 구분하며, 비상발전기 연료는 수선유지비로 분류합니다.'}
+  ]
+},
+{
+  id:'telecom', name:'통신·우편·수수료', cat:'소모품·사무', icon:'☎️',
+  keywords:'통신비 전화 인터넷 무전기 전파사용료 우편 등기 택배 송금수수료',
+  questions:[
+    {id:'kind', label:'지출 성격', opts:[['phone','업무용 전화·인터넷'],['mobile','업무용 휴대폰'],['post','우편·등기·택배'],['fee','송금수수료·인지대']]}
+  ],
+  rules:[
+    {when:{kind:'post'}, acct:'gen_tax_post', tag:'관리비', why:'우편료·등기료·택배비는 일반관리비 제세공과금의 우편료로 처리합니다.'},
+    {when:{kind:'fee'}, acct:'gen_misc', tag:'관리비', why:'송금수수료·인지대 등은 일반관리비 그 밖의 부대비용의 잡비로 처리합니다.'},
+    {when:{kind:'mobile'}, acct:'gen_tax_telecom', tag:'관리비', why:'업무용 휴대폰 요금은 제세공과금의 통신료로 처리합니다.'},
+    {when:{kind:'phone'}, acct:'gen_tax_telecom', tag:'관리비', why:'업무용 전화·인터넷·무전기 전파사용료는 제세공과금의 통신료로 처리합니다(여비교통비 아님).'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2] 제세공과금', text:'통신료는 여비교통비가 아니라 제세공과금의 통신료로 처리합니다.'}
+  ],
+  exempt:true
+},
+{
+  id:'landscape', name:'조경·제초·수목', cat:'공사', icon:'🌳',
+  keywords:'조경 제초 예초 전정 수목 고사목 파고라 벤치 놀이시설 어린이놀이시설',
+  questions:[
+    {id:'kind', label:'작업 성격', opts:[['routine','제초·전정 등 일상 관리'],['tree','고사목·전도목 제거'],['facility_part','조경시설물 부분 보수'],['facility_full','조경시설물 전면 교체'],['playground_part','어린이놀이시설 부분 보수'],['playground_full','어린이놀이시설 전면 교체']]}
+  ],
+  rules:[
+    {when:{kind:'routine'}, acct:'repair', tag:'관리비', why:'제초·전정 등 일상적인 조경 관리는 별표 1 수선 항목이 아니므로 수선유지비(수선비)로 처리합니다.'},
+    {when:{kind:'tree'}, acct:'repair', tag:'관리비', why:'고사목·전도 위험 수목 제거는 일상적 공용부 관리로 보아 수선유지비로 처리합니다(재해 복구는 재해예방비).'},
+    {when:{kind:'facility_part'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'조경시설물은 별표 1 제6호 10)에 부분수선 10년·10%로 정해져 있어, 계획에 반영된 보수는 장충금으로 집행합니다.'},
+    {when:{kind:'facility_full'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'조경시설물 교체는 별표 1 제6호 10)의 수선주기·수선율에 따라 장기수선계획에 반영해 집행합니다.'},
+    {when:{kind:'playground_part'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'어린이놀이시설은 별표 1 제6호 3)에 부분수리 5년·10%가 정해져 있어 계획 반영 시 장충금 집행 대상입니다.'},
+    {when:{kind:'playground_full'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'어린이놀이시설 전면교체는 별표 1 제6호 3)에 15년·100%로 정해져 있습니다.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제6호', text:'어린이놀이시설 부분수리 5년 10%·전면교체 15년 100%, 조경시설물 부분수선 10년 10%입니다.'}
+  ],
+  ltsmKeys:['조경시설물','어린이놀이시설']
+},
+{
+  id:'homenet', name:'지능형 홈네트워크 설비', cat:'기계·설비', icon:'🏠',
+  keywords:'홈네트워크 월패드 세대단말 단지공용시스템 지능형 홈네트워크 유지보수',
+  questions:[
+    {id:'kind', label:'대상·작업', opts:[['service','유지보수 용역'],['device','세대 홈네트워크기기(월패드 등) 교체'],['system','단지 공용 시스템 장비 교체'],['part','케이블·센서 등 부품 교체']]}
+  ],
+  rules:[
+    {when:{kind:'service'}, acct:'homenet', tag:'관리비', why:'지능형 홈네트워크 설비 유지·관리 용역비는 지능형홈네트워크설비유지비로 처리합니다.'},
+    {when:{kind:'part'}, acct:'homenet', tag:'관리비', why:'케이블·센서 등 소모성 부품은 유지비 성격으로 보아 지능형홈네트워크설비유지비로 처리합니다.'},
+    {when:{kind:'device'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'홈네트워크기기는 별표 1 제3호 카목 1)에 전면교체 10년·100%로 정해져 있습니다.'},
+    {when:{kind:'system'}, acct:'ltsm', asset:'ltsm', tag:'장충금', why:'단지공용시스템 장비는 별표 1 제3호 카목 2)에 전면교체 20년·100%로 정해져 있습니다.'}
+  ],
+  basis:[
+    {law:'시행규칙', art:'[별표 1] 제3호 카목', text:'홈네트워크기기 10년 100%, 단지공용시스템 장비 20년 100% 전면교체입니다.'},
+    {law:'시행령', art:'[별표 2]', text:'지능형 홈네트워크 설비 유지비에는 용역금액, 직영 시 인건비·자재비가 포함되며 전기료는 사용료로 구분합니다.'}
+  ],
+  ltsmKeys:['홈네트워크']
+},
+{
+  id:'audit', name:'회계감사·전문가 자문', cat:'인건비·용역', icon:'🧮',
+  keywords:'회계감사 변호사 법무사 노무사 세무사 자문 수임료',
+  questions:[
+    {id:'kind', label:'자문 종류', opts:[['audit','회계감사'],['legal','변호사·법무사 수임료'],['labor','노무사 자문'],['tax','세무 자문']]}
+  ],
+  rules:[
+    {when:{kind:'legal'}, acct:'gen_audit', tag:'관리비', why:'변호사·법무사 수임료 등 전문가 자문 비용은 일반관리비 그 밖의 부대비용의 회계감사비로 처리합니다.'},
+    {when:{kind:'labor'}, acct:'gen_audit', tag:'관리비', why:'노무사 자문료는 일반관리비 그 밖의 부대비용(회계감사비)으로 처리합니다.'},
+    {when:{kind:'tax'}, acct:'gen_audit', tag:'관리비', why:'세무 자문료는 일반관리비 그 밖의 부대비용(회계감사비)으로 처리합니다.'},
+    {when:{kind:'audit'}, acct:'gen_audit', tag:'관리비', why:'외부 회계감사비는 일반관리비 그 밖의 부대비용의 회계감사비로 처리합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2] 그 밖의 부대비용', text:'회계감사비, 변호사·법무사·노무사 수임료 등 전문가 자문(감사) 비용은 회계감사비로 처리하며 필요 시 세분화할 수 있습니다.'}
+  ]
+},
+{
+  id:'welfare', name:'직원 복리후생 (식대·회식·경조사)', cat:'인건비·용역', icon:'🍚',
+  keywords:'복리후생 식대 중식대 회식 간담회 명절 경조사 체력단련 건강검진 직원행사',
+  questions:[
+    {id:'kind', label:'지출 성격', opts:[['meal','식대·중식대'],['dinner','회식·간담회'],['gift','명절·경조사비'],['health','체력단련·건강검진'],['staff_event','직원 행사']]}
+  ],
+  rules:[
+    {when:{kind:'meal'}, acct:'gen_labor_welfare', tag:'관리비', why:'직원 식대는 일반관리비 인건비의 식대 등 복리후생비로 처리합니다.', note:'비과세 식대는 월 20만 원 한도가 있습니다.'},
+    {when:{kind:'dinner'}, acct:'gen_labor_welfare', tag:'관리비', why:'직원 회식·간담회 비용은 복리후생비로 처리합니다.'},
+    {when:{kind:'gift'}, acct:'gen_labor_welfare', tag:'관리비', why:'명절 떡값·경조사비는 복리후생비로 처리합니다.'},
+    {when:{kind:'health'}, acct:'gen_labor_welfare', tag:'관리비', why:'체력단련비·건강검진비는 복리후생비로 처리합니다.'},
+    {when:{kind:'staff_event'}, acct:'gen_labor_welfare', tag:'관리비', why:'직원 행사 비용은 복리후생비로 처리합니다. 입주민 대상 행사는 관리외비용입니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'[별표 2] 인건비', text:'복리후생비에는 식대, 회식비, 경조사비, 체력단련비, 명절 떡값, 하계 휴가비 등이 포함됩니다.'}
+  ]
+},
+{
+  id:'mispost_ltsm', name:'계좌 오지출 정정 (관리비→장충금)', cat:'예치금·장충금 / 정정', icon:'🔄',
+  corrType:'ltsm_out',
+  keywords:'오지출 오결제 정정 관리비 장충금 장기수선충당금 체크카드 역분개 전기오류수정이익 미수금 소급 마감 고지서',
+  questions:[
+    {id:'wrongAcct', label:'원래 잘못 처리한 계정', opts:[['repair','수선유지비(수선비) — 기본'],['gen','일반관리비 · 소모품비'],['elev','승강기유지비 · 기타 관리비']]},
+    {id:'found', label:'발견 시점', opts:[['before_close','당월 관리비 부과(월 마감) 전'],['after_bill','월 마감·관리비 고지서 배부 후 (당해 연도)'],['prior_year','전년도 결산 완료 후']]}
+  ],
+  rules:[
+    {when:{found:'before_close'}, acct:'ltsm', asset:'reclass', tag:'장충금', why:'장기수선충당금으로 집행할 공사를 관리비로 지출해 버린 오지출입니다. 당월 마감 전이므로 당월 장부에서 오기 정정(미수금(장충금) / 잘못 계상한 관리비)하고, 장충금 예치계좌에서 관리비 운영계좌로 이체한 뒤 장기수선충당금을 차감합니다. 전표 변경이 다음 날 이후이므로 관리사무소장 결재를 받습니다(회계처리기준 제16조 제4항 제2호).'},
+    {when:{found:'after_bill'}, acct:'ltsm', asset:'reclass', tag:'장충금', why:'월 마감과 고지서 배부가 끝난 뒤에는 과거 부과·장부를 소급해 고치지 않고, 결재를 받아 당월 부과액에서 차감하는 방법으로 정정합니다(회계처리기준 제16조 제4항 제3호). 장충금 예치계좌에서 자금을 옮겨 장기수선충당금을 차감하는 것은 마감 전과 같습니다.', note:'위탁관리 단지는 주택관리업자, 자치관리 단지는 입주자대표회의 결재를 받고 그 사실을 감사에게 알려야 합니다.'},
+    {when:{found:'prior_year'}, acct:'ltsm', asset:'reclass', tag:'장충금', why:'전년도 결산이 끝난 뒤 발견된 오류는 전년도 비용·부과를 소급 수정하지 않고, 대변을 전기오류수정이익(또는 관리규약·감사 협의로 정한 정산계정)으로 처리합니다. 장충금 예치계좌 이체와 장기수선충당금 차감은 함께 합니다.', note:'입주자대표회의 의결과 감사 보고를 남기세요.'}
+  ],
+  basis:[
+    {law:'공동주택관리법', art:'제29조·제30조', text:'장기수선계획에 따라 수선·교체·보수하는 공사는 장기수선충당금으로 집행하며, 관리주체는 장기수선계획에 따라 장기수선충당금을 적립합니다.'},
+    {law:'시행령', art:'제23조 제2항·제7항', text:'장기수선충당금은 관리비와 구분해 징수하고, 입주자대표회의가 지정하는 금융기관에 별도의 계좌로 예치·관리하여야 합니다.', quote:'⑦ 관리주체는 … 관리비 등을 … 예치하여 관리하되, 장기수선충당금은 별도의 계좌로 예치·관리하여야 한다.'},
+    {law:'회계처리기준', art:'제16조 제4항', text:'전표는 임의로 수정·삭제할 수 없고, 잘못 적은 사항은 ① 당일(업무 담당자) ② 다음 날 이후(관리사무소장 결재) ③ 월별 마감 이후(위탁관리는 주택관리업자, 자치관리는 입주자대표회의 결재 + 감사 통지)로 절차를 구분합니다. 고지서가 이미 배부된 경우에는 결재를 받아 다음 달 부과액에서 변경할 수 있습니다.', quote:'② … 다음 날 이후에 변경(역분개)할 경우에는 관리사무소장의 결재를 받는다. ③ 월별 마감 이후에 … 변경(역분개)할 경우에는 위탁관리의 경우에는 주택관리업자, 자치관리의 경우에는 입주자대표회의의 결재를 받고 그러한 사실을 입주자대표회의의 감사에게 알려야 한다.'},
+    {law:'회계처리기준', art:'제24조', text:'장기수선충당금은 별도의 계좌로 예치·관리하여야 하며, 집행도 그 계좌에서 이루어져야 합니다.'}
+  ]
+},
+/* ───────────── 전표 오류·정정 프리셋 (2026.12 추가) ───────────── */
+{
+  id:'corr_acct_swap', name:'관리비 비목 간 오계정 정정', cat:'전표 오류·정정', icon:'🔁',
+  corrType:'acct_swap',
+  keywords:'오계정 오분류 비목 정정 피복비 승강기 부품비 건물보험료 일반관리비 수선유지비 청소비 경비비 대체분개 소급 부과',
+  questions:[
+    {id:'wrongAcct', label:'원래 잘못 계상한 비목', opts:[
+      ['repair','수선유지비(수선비)'],['facility','수선유지비(시설유지비)'],['disaster','수선유지비(재해예방비)'],
+      ['gen_mgmt_supplies','일반관리비 관리용품구입비'],['gen_office_supplies','일반관리비 일반사무용품비'],['gen_uniform','일반관리비 피복비'],
+      ['gen_misc','일반관리비 잡비'],['elev','승강기유지비'],['clean','청소비'],['guard','경비비'],['use_bldg_ins','사용료 건물보험료']]},
+    {id:'correctAcct', label:'올바른 비목', opts:[
+      ['gen_uniform','일반관리비 피복비'],['guard','경비비'],['clean','청소비'],['elev','승강기유지비'],
+      ['repair','수선유지비(수선비)'],['facility','수선유지비(시설유지비)'],['disaster','수선유지비(재해예방비)'],
+      ['safety','수선유지비(안전점검비)'],['gen_mgmt_supplies','일반관리비 관리용품구입비'],['gen_office_supplies','일반관리비 일반사무용품비'],
+      ['use_bldg_ins','사용료 건물보험료'],['use_elec','사용료 전기료']]},
+    {id:'found', label:'발견 시점', opts:[['before_close','월 마감(고지서 배부) 전'],['after_bill','고지서 배부 후 (당해 연도)'],['prior_year','전년도 결산 완료 후']]}
+  ],
+  rules:[
+    {when:{}, acctFrom:'correctAcct', asset:'reclass', tag:'정정',
+     why:'결제는 그대로 두고 계정만 바꾸는 오계정입니다. 차) 올바른 비목 / 대) 잘못 계상한 비목으로 대체분개하고 결제 계좌(보통예금·카드)는 건드리지 않습니다. 경비원·청소원 피복비는 경비비·청소비, 승강기 부품비는 승강기유지비, 건물 전체 보험료는 사용료(건물보험료)가 맞습니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제16조 제4항', text:'전표는 임의로 수정·삭제할 수 없고, 잘못 적은 사항은 발견 시점에 따라 ① 당일 담당자 ② 다음 날 이후 관리사무소장 결재 ③ 월별 마감 이후 주택관리업자·입주자대표회의 결재 + 감사 통지로 정정합니다.'},
+    {law:'시행령', art:'[별표 2]', text:'피복비는 관리사무소 직원 근무복에 한하며, 경비원·청소원의 피복은 경비비·청소비에 포함합니다. 건물 전체를 대상으로 하는 보험료는 관리비가 아니라 사용료입니다.'},
+    {law:'시행령', art:'제23조 제1항·제3항', text:'관리비 10개 비목과 사용료는 구분해 부과하며, 비목이 바뀌면 고지서의 구분도 함께 달라집니다.'}
+  ]
+},
+{
+  id:'corr_ltsm_reverse', name:'장충금 역오지출 정정 (장충금→관리비)', cat:'전표 오류·정정', icon:'↩️',
+  corrType:'ltsm_reverse',
+  keywords:'역오지출 장충금 계좌 오지출 소모성 부분수리 예치금 원상복구 충당금 복구 입대의 감사 보전 계좌이체',
+  questions:[
+    {id:'costAcct', label:'관리비로 옮길 비목', opts:[
+      ['repair','수선유지비(수선비) — 소모성 부품·부분수리'],['facility','수선유지비(시설유지비) — 점검·검사 대행'],
+      ['disaster','수선유지비(재해예방비)'],['elev','승강기유지비'],['clean','청소비'],['gen_mgmt_supplies','일반관리비 관리용품구입비']]},
+    {id:'found', label:'발견 시점', opts:[['before_close','월 마감(고지서 배부) 전'],['after_bill','고지서 배부 후 (당해 연도)'],['prior_year','전년도 결산 완료 후']]}
+  ],
+  rules:[
+    {when:{}, acctFrom:'costAcct', asset:'reclass', tag:'정정',
+     why:'장기수선계획의 전면교체 대상이 아닌 소모성·부분수리 지출은 관리비(수선유지비 등) 부담입니다. 장충금 계좌에서 나간 금액을 관리비 계좌에서 보전 입금해 예치금을 원상복구하고, 잘못 차감한 장기수선충당금(부채)도 함께 복구합니다.'}
+  ],
+  basis:[
+    {law:'시행령', art:'제23조 제7항', text:'장기수선충당금은 별도의 계좌로 예치·관리해야 하므로, 다른 용도로 지출하면 그 금액을 예치계좌에 보전 입금해 원상복구해야 합니다.'},
+    {law:'회계처리기준', art:'제24조', text:'장기수선충당금은 별도 계좌로 예치·관리하고 집행도 그 계좌에서 이루어져야 합니다.', quote:'제24조(수입금의 관리) ① 관리주체는 관리비등을 지정 금융기관을 통해 수납 및 예치·보관하여야 한다. 이때 장기수선충당금은 별도의 계좌로 예치·관리하여야 한다.'},
+    {law:'공동주택관리법', art:'제29조·제30조', text:'장기수선충당금은 장기수선계획에 따른 수선·교체·보수에만 집행하며, 계획에 없는 소모성 수리는 관리비로 집행합니다.'},
+    {law:'회계처리기준', art:'제16조 제4항', text:'월별 마감 이후의 정정은 위탁관리면 주택관리업자, 자치관리면 입주자대표회의 결재를 받고 그 사실을 감사에게 알립니다.'}
+  ]
+},
+{
+  id:'corr_misuse', name:'관리비↔잡수입(관리외) 오지출 정정', cat:'전표 오류·정정', icon:'🔀',
+  corrType:'misuse',
+  keywords:'잡수입 관리외비용 관리외수익 오지출 부과 취소 자금 보전 관리규약 입대의 복리시설 운영비 주민행사',
+  questions:[
+    {id:'dir', label:'오지출 방향', opts:[
+      ['mgmt_to_misc','관리비로 잘못 처리한 잡수입(관리외) 지출'],
+      ['misc_to_mgmt','잡수입(관리외)으로 잘못 처리한 관리비 지출']]},
+    {id:'mgmtAcct', label:'관리비 쪽 비목', opts:[
+      ['repair','수선유지비(수선비)'],['facility','수선유지비(시설유지비)'],['clean','청소비'],
+      ['gen_mgmt_supplies','일반관리비 관리용품구입비'],['disaster','수선유지비(재해예방비)']]},
+    {id:'miscAcct', label:'잡수입(관리외) 쪽 계정', opts:[
+      ['out_facility','복리시설 운영비'],['out_event','주민행사비'],['out_etc','관리외비용 잡비']]},
+    {id:'fund', label:'지출이 나간 계좌', opts:[['mgmt','관리비 운영계좌(보통예금)'],['misc','잡수입(관리외) 전용계좌']]},
+    {id:'found', label:'발견 시점', opts:[['before_close','월 마감(고지서 배부) 전'],['after_bill','고지서 배부 후 (당해 연도)'],['prior_year','전년도 결산 완료 후']]}
+  ],
+  rules:[
+    {when:{dir:'mgmt_to_misc'}, acctFrom:'miscAcct', asset:'reclass', tag:'정정',
+     why:'복리시설 운영·주민행사처럼 관리외수익(잡수입)으로 충당해야 하는 지출을 관리비 비목으로 처리했습니다. 관리외비용으로 옮기고, 관리비로 부과된 금액은 부과를 취소합니다. 관리외비용 집행은 관리규약과 입주자대표회의 의결로 근거를 확인하세요.'},
+    {when:{}, acctFrom:'mgmtAcct', asset:'reclass', tag:'정정',
+     why:'관리비로 부과해야 하는 지출을 관리외비용(잡수입)으로 처리해 관리비 부과가 누락되었습니다. 관리비 비목으로 옮기고 다음 달 부과분에 반영합니다. 관리규약·입대의 의결로 관리외 지출 근거를 확인하세요.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제46조·제47조', text:'관리비로 부과하는 관리손익과 관리비로 부과하지 않는 관리외손익(잡수입·관리외비용)을 구분해 회계처리하고, 관리외비용은 관리외수익과 대응시킵니다.'},
+    {law:'회계처리기준', art:'제16조 제4항', text:'잘못 적은 전표는 발견 시점(당일/익일 이후 소장 결재/월 마감 이후 주택관리업자·입대의 결재 + 감사 통지)에 맞춰 역분개·대체분개로 정정합니다.'},
+    {law:'시행령', art:'제23조 제1항·제3항', text:'관리비 비목과 사용료로 부과할 항목을 정하고, 그 밖에 관리비로 부과하지 않는 비용은 관리외비용으로 처리합니다.'}
+  ]
+},
+{
+  id:'corr_dup_amt', name:'이중전표·금액 착오·반품 정정', cat:'전표 오류·정정', icon:'🧾',
+  corrType:'dup_amt',
+  keywords:'이중전표 중복 입력 금액 과다 과소 반품 할인 카드취소 승인취소 감액 역분개 마이너스 부과 세금계산서',
+  questions:[
+    {id:'kind', label:'오류 유형', opts:[['dup','중복 입력 (같은 전표 2번)'],['over','금액 과다 · 부분 반품·할인'],['under','금액 과소 입력']]},
+    {id:'acct', label:'계상했던 계정', opts:[
+      ['repair','수선유지비(수선비)'],['facility','수선유지비(시설유지비)'],['gen_mgmt_supplies','일반관리비 관리용품구입비'],
+      ['gen_office_supplies','일반관리비 일반사무용품비'],['disaster','수선유지비(재해예방비)'],['inv_material','재고자산 수선용 자재'],['fa_fixture','유형자산 비품']]},
+    {id:'pay', label:'결제수단', opts:[['bank','보통예금 계좌이체'],['card','법인카드'],['credit','외상·세금계산서(미지급금)']]},
+    {id:'billed', label:'이미 관리비로 부과했나요?', opts:[['no','아니오 (부과 전)'],['yes','예 (부과·수납 완료)']]},
+    {id:'found', label:'발견 시점', opts:[['before_close','월 마감(고지서 배부) 전'],['after_bill','고지서 배부 후 (당해 연도)'],['prior_year','전년도 결산 완료 후']]}
+  ],
+  rules:[
+    {when:{}, acctFrom:'acct', asset:'reclass', tag:'정정',
+     why:'원전표와 대조해 오류 유형을 먼저 확정합니다. 중복 입력은 전액 역분개, 금액 과다는 차액만 감액, 과소는 차액 추가 계상입니다. 결제수단에 따라 보통예금 환입 / 카드 승인취소 / 미지급금 차감으로 정리합니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제16조', text:'모든 거래는 전표로 처리하며, 전표는 임의로 수정·삭제할 수 없습니다. 잘못 적은 사항은 역분개와 정정전표로 처리하고 원전표와 함께 편철합니다.'},
+    {law:'회계처리기준', art:'제17조', text:'지출 증빙(세금계산서·카드전표·현금영수증)과 원전표의 금액·일자·거래처를 대조해 중복·착오 여부를 확인하고, 반품·할인은 세금계산서 수정발급 여부를 확인합니다.'},
+    {law:'회계처리기준', art:'제16조 제4항', text:'이미 부과·배부된 고지서는 소급해 고치지 않고, 결재를 받아 당월(다음 달) 부과액에서 증감합니다.'}
+  ]
+},
+{
+  id:'corr_asset', name:'자산↔비용 오분류 정정', cat:'전표 오류·정정', icon:'📦',
+  corrType:'asset',
+  keywords:'자산 비용 오분류 저장품 재고자산 유형자산 비품 공구 소모품비 감가상각 예산 외 취득 입대의 승인 내용연수',
+  questions:[
+    {id:'kind', label:'오분류 유형', opts:[
+      ['stock_to_exp','창고 보관 저장품을 즉시 비용으로 처리'],
+      ['fa_to_exp','유형자산(비품·공구기구)을 소모품비로 처리'],
+      ['exp_to_fa','소모품을 유형자산으로 처리']]},
+    {id:'expAcct', label:'비용 쪽 계정', opts:[
+      ['repair','수선유지비(수선비)'],['gen_mgmt_supplies','일반관리비 관리용품구입비'],
+      ['gen_office_supplies','일반관리비 일반사무용품비'],['gen_misc','일반관리비 잡비']]},
+    {id:'assetAcct', label:'자산 쪽 계정', opts:[
+      ['inv_material','재고자산 수선용 자재'],['inv_tool','재고자산 소모성 공구'],['inv_fuel','재고자산 연료용 유류'],
+      ['fa_fixture','유형자산 비품'],['fa_tools','유형자산 공구와기구'],['fa_equipment','유형자산 기계장치']]},
+    {id:'found', label:'발견 시점', opts:[['before_close','월 마감(고지서 배부) 전'],['after_bill','고지서 배부 후 (당해 연도)'],['prior_year','전년도 결산 완료 후']]}
+  ],
+  rules:[
+    {when:{}, acctFrom:'assetAcct', asset:'reclass', tag:'정정',
+     why:'1년 이상 사용하며 창고에 보관·관리하는 물품은 재고자산, 내용연수가 있는 설비·비품은 유형자산으로 취득해 감가상각합니다(제31조~제36조). 즉시 소모되는 물품만 비용으로 처리합니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제31조·제33조', text:'연료용 유류·소비성 공구·수선용 자재·재고약품은 재고자산으로 보고, 계속기록법으로 입·출고를 기록하며 출고가격은 선입선출법 또는 평균법을 계속 적용합니다.'},
+    {law:'회계처리기준', art:'제34조·제36조', text:'예산 외 유형자산 취득은 입주자대표회의 승인을 받고, 내용연수는 입대의 의결로 정하며 정액법·잔존가치 0으로 감가상각합니다.'},
+    {law:'회계처리기준', art:'제16조 제4항', text:'자산·비용 분류를 바로잡는 정정도 전표 정정 절차(발견 시점별 결재선)를 그대로 따릅니다.'}
+  ]
+},
+{
+  id:'corr_period', name:'기간 귀속 정정 (선급·미지급비용)', cat:'전표 오류·정정', icon:'🗓️',
+  corrType:'period',
+  keywords:'선급비용 미지급비용 기간 귀속 발생주의 보험료 1년분 전액 월할 안분 과오부과 누락 이연',
+  questions:[
+    {id:'kind', label:'오류 유형', opts:[
+      ['prepaid','1년분 선급비용을 한 달 비용으로 전액 계상·부과'],
+      ['accrued','당월 발생 미지급비용 누락']]},
+    {id:'expAcct', label:'해당 비용 계정', opts:[
+      ['use_bldg_ins','사용료 건물보험료'],['gen_vehicle_ins','일반관리비 차량 보험료'],['gen_misc','일반관리비 잡비'],
+      ['consign','위탁관리수수료'],['repair','수선유지비(수선비)'],['facility','수선유지비(시설유지비)'],['use_elec','사용료 전기료']]},
+    {id:'found', label:'발견 시점', opts:[['before_close','월 마감(고지서 배부) 전'],['after_bill','고지서 배부 후 (당해 연도)'],['prior_year','전년도 결산 완료 후']]}
+  ],
+  rules:[
+    {when:{}, acctFrom:'expAcct', asset:'reclass', tag:'정정',
+     why:'발생주의에 따라 비용은 그 비용이 발생한 기간에 인식합니다. 1년분 보험료는 보험기간에 걸쳐 월할하고 미경과분은 선급비용으로, 당월 발생·미지급분은 미지급비용으로 계상합니다.'}
+  ],
+  basis:[
+    {law:'회계처리기준', art:'제4조', text:'복식부기·발생주의 회계원칙에 따라 수익과 비용을 발생한 기간에 인식합니다.'},
+    {law:'회계처리기준', art:'제16조 제4항', text:'이미 부과·배부된 고지서는 소급 수정하지 않고, 결재를 받아 당월(다음 달) 부과액에서 증감합니다. 전년도 결산 후에는 전기오류수정이익·손실로 처리합니다.'},
+    {law:'시행령', art:'제23조 제3항', text:'건물 전체 보험료는 관리비가 아니라 사용료로 부과하며, 기간에 걸친 보험료는 해당 기간에 안분해 부과합니다.'}
+  ]
+}
+];
+
+/* ─────────────────────────────────────────────────────────────
+   3. 헷갈리는 사례 비교표 (탭 2)
+   각 편은 {조건 설명, 프리셋, 답안, (필요시) 금액}만 저장하고
+   계정명은 엔진이 실시간으로 계산합니다 → 기준팩 갱신 시 함께 갱신됨
+   ───────────────────────────────────────────────────────────── */
+const CASES = [
+  {cat:'전기·조명', item:'LED 전구 · 램프 교체',
+   a:{cond:'관리사무소 사무실 사용', preset:'led', answers:{place:'office'}},
+   b:{cond:'지하주차장 공용부 램프 교체', preset:'led', answers:{place:'common', scope:'part'}},
+   point:'어디에 쓰는 물건인지가 계정을 가릅니다. 사무실은 제사무비, 공용부는 수선유지비입니다.', law:'시행령 [별표 2]'},
+  {cat:'전기·조명', item:'CCTV 카메라 1대',
+   a:{cond:'카메라 1대 교체', preset:'cctv', answers:{kind:'camera'}},
+   b:{cond:'저장장치 HDD 교체', preset:'cctv', answers:{kind:'hdd'}},
+   point:'독립 제품 1개 교체도 별표 1 전면교체 단위(B타입)면 장충금, 소모성 부품은 수선유지비입니다.', law:'시행규칙 [별표 1] 3.차 / 가이드라인 B타입'},
+  {cat:'전기·조명', item:'보안등',
+   a:{cond:'램프만 교체', preset:'security', answers:{kind:'light_lamp'}},
+   b:{cond:'기구 전면교체', preset:'security', answers:{kind:'light_body'}},
+   point:'별표 1은 보안등 전면교체(25년)만 규정합니다. 램프 교체는 수선비, 기구 교체는 장충금입니다.', law:'시행규칙 [별표 1] 3.사'},
+  {cat:'전기·조명', item:'전기차 충전기',
+   a:{cond:'단지가 직접 설치·전면교체', preset:'ev', answers:{installed:'self', kind:'replace_full'}},
+   b:{cond:'민간사업자 설치·운영', preset:'ev', answers:{installed:'private', kind:'replace_full'}},
+   point:'별표 1 항목은 단지가 직접 설치·운영하는 경우만 해당합니다. 민간 운영분은 관리주체 수선 대상이 아닙니다.', law:'시행규칙 [별표 1] 6.12'},
+  {cat:'소방·피난', item:'화재감지기',
+   a:{cond:'감지기 1개 교체', preset:'fire', answers:{kind:'detector'}},
+   b:{cond:'감지기 점검·청소 등 소모품', preset:'fire', answers:{kind:'detector_check'}},
+   point:'감지기 1개 교체도 B타입 전면교체로 장충금. 다만 점검·청소는 시설유지비입니다.', law:'시행규칙 [별표 1] 3.다 / 가이드라인 B타입'},
+  {cat:'소방·피난', item:'소화기',
+   a:{cond:'신규 구입', preset:'fire', answers:{kind:'ext_buy'}},
+   b:{cond:'충약(약제 재충전)', preset:'fire', answers:{kind:'ext_refill'}},
+   point:'보험은 구입=재해예방비, 충약=시설유지비로 갈리는 것이 일반적입니다. 단지 내 일관성이 더 중요합니다.', law:'시행령 [별표 2] 수선유지비'},
+  {cat:'소방·피난', item:'방화문',
+   a:{cond:'공용부 방화문 교체', preset:'firedoor', answers:{kind:'firedoor_common'}},
+   b:{cond:'세대 현관 방화문 교체', preset:'firedoor', answers:{kind:'firedoor_unit'}},
+   point:'2024.12.27 신설 항목은 공용부분 설치분만 해당합니다. 세대 현관문은 전용부분으로 입주자 부담입니다.', law:'시행규칙 [별표 1] 7.피난시설'},
+  {cat:'소방·피난', item:'소방시설 점검 vs 소화기 구입',
+   a:{cond:'소방시설 점검·정밀점검 대행', preset:'inspection', answers:{kind:'fire'}},
+   b:{cond:'소화기 신규 구입', preset:'fire', answers:{kind:'ext_buy'}},
+   point:'점검·검사 대행은 시설유지비, 재해 예방용 물품 구입은 재해예방비로 나뉩니다.', law:'시행령 [별표 2] 수선유지비'},
+  {cat:'기계·설비', item:'승강기 부품',
+   a:{cond:'도어롤러·센서 등 부품 교체', preset:'elevator', answers:{kind:'part'}},
+   b:{cond:'와이어로프·제어반 전면교체', preset:'elevator', answers:{kind:'major'}},
+   point:'승강기 고장·효율 비용은 수선유지비가 아니라 승강기유지비가 타당합니다. 주요부품 전면교체는 장충금입니다.', law:'시행규칙 [별표 1] 3.마 / 회계처리기준 해설서'},
+  {cat:'기계·설비', item:'승강기 검사 vs 유지보수',
+   a:{cond:'정기검사·안전검사 수수료', preset:'inspection', answers:{kind:'elevator'}},
+   b:{cond:'유지보수 월정액', preset:'service', answers:{kind:'elevator'}},
+   point:'검사 수수료는 시설유지비, 유지보수 용역은 승강기유지비로 구분합니다.', law:'시행령 [별표 2]'},
+  {cat:'기계·설비', item:'기계식주차장 제어반',
+   a:{cond:'오토발렛 주차장치 포함', preset:'mechpark', answers:{kind:'auto_valet', part:'control'}},
+   b:{cond:'일반 기계식주차장(오토발렛 미포함)', preset:'mechpark', answers:{kind:'general', part:'control'}},
+   point:'2026.7.30 신설 항목은 오토발렛 포함 단지에만 적용됩니다. 그 외는 수선유지비로 판단합니다.', law:'시행규칙 [별표 1] 3.바 (2026.7.30 신설)'},
+  {cat:'기계·설비', item:'홈네트워크',
+   a:{cond:'월패드 등 세대 기기 교체', preset:'homenet', answers:{kind:'device'}},
+   b:{cond:'유지보수 용역', preset:'homenet', answers:{kind:'service'}},
+   point:'기기 교체는 별표 1(10년 100%) 장충금, 유지보수는 지능형홈네트워크설비유지비입니다.', law:'시행규칙 [별표 1] 3.카'},
+  {cat:'기계·설비', item:'가스배관 vs 급수관 부분 보수',
+   a:{cond:'가스배관·밸브 부분 보수', preset:'pump', answers:{kind:'gas_part'}},
+   b:{cond:'급수관 부분 보수', preset:'pump', answers:{kind:'water_part'}},
+   point:'가스배관·밸브는 2024.12.27 부분수선 항목이 생겨 장충금 대상, 급수관은 전면교체만 규정되어 부분 보수는 수선비입니다.', law:'시행규칙 [별표 1] 4.나·가'},
+  {cat:'공사', item:'옥상 방수 공사',
+   a:{cond:'전면 시공(동 전체)', preset:'waterproof', answers:{area:'roof', scope:'full'}},
+   b:{cond:'누수 부위 국소 응급 보수', preset:'waterproof', answers:{area:'roof', scope:'spot'}},
+   point:'전면수리는 장충금, 국소 응급 보수는 수선유지비입니다. 부분 보수는 계획 반영 여부로 갈립니다.', law:'시행규칙 [별표 1] 1.가 / 가이드라인'},
+  {cat:'공사', item:'조경시설물',
+   a:{cond:'제초·전정 등 일상 관리', preset:'landscape', answers:{kind:'routine'}},
+   b:{cond:'파고라·벤치 부분 보수', preset:'landscape', answers:{kind:'facility_part'}},
+   point:'일상 관리는 수선비, 별표 1에 부분수선이 있는 시설물 보수는 장충금 대상입니다.', law:'시행규칙 [별표 1] 6.10'},
+  {cat:'공사', item:'예비비 집행',
+   a:{cond:'예비비로 수선·보수', preset:'contingency', answers:{kind:'repair'}},
+   b:{cond:'예비비로 재해·긴급 복구', preset:'contingency', answers:{kind:'emergency'}},
+   point:'예비비는 예산 항목일 뿐 계정과목이 아닙니다. 집행 성격에 따라 비목을 골라야 합니다.', law:'회계처리기준 제50조·제26조'},
+  {cat:'소모품·사무', item:'청소용품',
+   a:{cond:'직영 청소원 사용', preset:'supplies', answers:{item:'clean', place:'clean'}},
+   b:{cond:'경비실에서 사용', preset:'supplies', answers:{item:'clean', place:'guard'}},
+   point:'같은 세제라도 쓰는 부서에 따라 청소비 / 관리용품구입비로 갈립니다.', law:'시행령 [별표 2]'},
+  {cat:'소모품·사무', item:'제설제·염화칼슘',
+   a:{cond:'재해 예방 목적', preset:'supplies', answers:{item:'snow', place:'common'}},
+   b:{cond:'기전실 관리용품 성격', preset:'supplies', answers:{item:'snow', place:'guard'}},
+   point:'표준분류가 재해예방비·관리용품구입비 양쪽을 예시합니다. 단지 기준을 정해 매년 동일하게 적용하세요.', law:'시행령 [별표 2]'},
+  {cat:'소모품·사무', item:'사무용 노트북 vs 토너',
+   a:{cond:'노트북 150만원 (1년 이상 사용)', preset:'office', answers:{kind:'device'}, amt:1500000},
+   b:{cond:'토너·용지 15만원', preset:'office', answers:{kind:'supplies'}, amt:150000},
+   point:'1년 이상 쓰는 고가 기기는 유형자산(비품)으로 감가상각, 소모품은 일반사무용품비입니다.', law:'회계처리기준 제34~36조'},
+  {cat:'소모품·사무', item:'수선용 자재',
+   a:{cond:'대량 구입 후 창고 보관', preset:'supplies', answers:{item:'repair_mat', storage:'stock'}},
+   b:{cond:'바로 사용', preset:'supplies', answers:{item:'repair_mat', storage:'now', place:'common'}},
+   point:'보관하며 쓰는 자재는 재고자산으로 입고 후 사용분만 비용 처리합니다.', law:'회계처리기준 제31~33조'},
+  {cat:'소모품·사무', item:'정수기 임차료',
+   a:{cond:'관리사무소 사용', preset:'supplies', answers:{item:'water', place:'office'}},
+   b:{cond:'경비실 사용', preset:'supplies', answers:{item:'water', place:'guard'}},
+   point:'김정열 회계사 실무례 — 사무소는 일반사무용품비, 기전·경비실은 관리용품구입비로 처리합니다.', law:'시행령 [별표 2]'},
+  {cat:'보험·사용료', item:'보험료',
+   a:{cond:'건물 전체 화재보험 1년분', preset:'insurance', answers:{kind:'building', period:'annual'}},
+   b:{cond:'관리용 차량 보험료', preset:'insurance', answers:{kind:'vehicle', period:'annual'}},
+   point:'건물 전체 보험료는 관리비가 아니라 사용료(건물보험료)입니다. 1년분은 선급비용 후 월할합니다.', law:'시행령 제23조 제3항 제7호'},
+  {cat:'보험·사용료', item:'정화조',
+   a:{cond:'정화조 청소(오물 수거) 수수료', preset:'waste', answers:{kind:'septic_fee'}},
+   b:{cond:'정화조 시설 유지관리 대행', preset:'waste', answers:{kind:'septic_maint'}},
+   point:'오물 수수료는 사용료, 시설 유지관리 대행은 수선유지비입니다.', law:'시행령 제23조 제3항 제5호 / 해설서'},
+  {cat:'인건비·용역', item:'간식·식사',
+   a:{cond:'입주자대표회의 회의 다과', preset:'rep', answers:{body:'rep', kind:'meeting'}},
+   b:{cond:'직원 회식', preset:'welfare', answers:{kind:'dinner'}},
+   point:'입대의 운영경비는 사용료, 직원 복리후생은 일반관리비 인건비입니다. 관리비로 섞이면 부과 오류가 됩니다.', law:'시행령 제23조 제3항 제8호'},
+  {cat:'인건비·용역', item:'강사료',
+   a:{cond:'입주민 프로그램 강사', preset:'labor', answers:{kind:'instructor_resident'}},
+   b:{cond:'직원 교육 강사', preset:'labor', answers:{kind:'instructor_staff'}},
+   point:'입주민 대상은 관리외비용, 직원 교육은 일반관리비 교육훈련비입니다. 강사료는 기타소득 8.8% 원천징수.', law:'회계처리기준 제47조 / 소득세법'},
+  {cat:'관리외·운영', item:'행사 비용',
+   a:{cond:'주민 체육대회', preset:'misc', answers:{kind:'event'}},
+   b:{cond:'복리시설(헬스장) 운영비', preset:'misc', answers:{kind:'facility_op'}},
+   point:'관리비로 부과하지 않는 비용은 관리외비용으로 처리하고 관리외수익과 대응시킵니다.', law:'회계처리기준 제47조'},
+  {cat:'자산·기타', item:'비상발전기 연료 vs 차량 연료',
+   a:{cond:'비상발전기 경유', preset:'vehicle', answers:{kind:'gen_fuel'}},
+   b:{cond:'순찰차 주유', preset:'vehicle', answers:{kind:'fuel'}},
+   point:'해설서 — 비상발전기 연료는 수선유지비, 관리차량 연료는 차량유지비입니다.', law:'회계처리기준 해설서 / 시행령 [별표 2]'},
+  {cat:'예치금·장충금', item:'장충금 공사를 관리비 체크카드로 잘못 결제 — 월 마감 전 vs 고지 후',
+   a:{cond:'월 마감(고지서 배부) 전 발견', preset:'mispost_ltsm', answers:{wrongAcct:'repair', found:'before_close'}, note:'당월 장부에서 오기 정정 · 익일 이후 관리사무소장 결재'},
+   b:{cond:'고지서 배부 후 발견 (당해 연도)', preset:'mispost_ltsm', answers:{wrongAcct:'repair', found:'after_bill'}, note:'당월 부과분에서 차감 · 주택관리업자/입대의 결재 + 감사 통지'},
+   point:'발견 시점이 정정 방법과 결재선을 가릅니다. 마감 전이면 당월 장부에서 정정하고, 고지 후에는 과거 부과를 소급 수정하지 않고 당월 부과액에서 차감합니다. 자금은 장충금 예치계좌에서 관리비 계좌로 옮기고 장기수선충당금을 차감합니다.',
+   law:'회계처리기준 제16조 제4항·제24조 / 시행령 제23조 제7항 / 공동주택관리법 제29·30조'},
+  /* ── 전표 오류·정정 (2026.12 추가) ── */
+  {cat:'전표 오류·정정', item:'장충금 계좌로 잘못 지출한 관리비',
+   a:{cond:'소모성 부품·부분수리를 장충금 계좌로 지출 (고지 후 발견)', preset:'corr_ltsm_reverse', answers:{costAcct:'repair', found:'after_bill'}, amt:1200000, note:'예치계좌 보전 입금 + 수선유지비 재계상'},
+   b:{cond:'점검·검사 대행료를 장충금 계좌로 지출 (전년도 결산 후 발견)', preset:'corr_ltsm_reverse', answers:{costAcct:'facility', found:'prior_year'}, amt:1200000, note:'전기오류수정손실 · 입대의 의결 + 감사 보고'},
+   point:'장충금 계좌에서 나갔어도 소모성·부분수리는 관리비 부담입니다. 관리비 계좌에서 예치계좌로 보전 입금해 원상복구하고, 잘못 차감한 장기수선충당금을 복구합니다. 전년도 결산 후에는 소급 부과 없이 전기오류수정으로 처리합니다.',
+   law:'시행령 제23조 제7항 / 회계처리기준 제16조 제4항·제24조 / 공동주택관리법 제29·30조'},
+  {cat:'전표 오류·정정', item:'1년분 보험료를 한 달 비용으로 전액 부과',
+   a:{cond:'건물보험료 1년분을 당월 비용으로 전액 부과 (고지 후)', preset:'corr_period', answers:{kind:'prepaid', expAcct:'use_bldg_ins', found:'after_bill'}, amt:3600000, note:'미경과분 선급비용 대체 · 당월 부과액 차감'},
+   b:{cond:'당월 발생 위탁관리수수료 미지급비용 누락 (마감 전)', preset:'corr_period', answers:{kind:'accrued', expAcct:'consign', found:'before_close'}, amt:1500000, note:'비용 / 미지급비용 계상'},
+   point:'기간 귀속 오류는 선급비용·미지급비용으로 비용의 시기를 맞춥니다. 이미 부과한 초과분은 소급하지 않고 당월 부과액에서 차감합니다.',
+   law:'회계처리기준 제4조·제16조 제4항 / 시행령 제23조 제3항'},
+  {cat:'전표 오류·정정', item:'이중 입력 전표 vs 부분 반품',
+   a:{cond:'같은 전표가 두 번 입력 (마감 전)', preset:'corr_dup_amt', answers:{kind:'dup', acct:'repair', pay:'bank', billed:'no', found:'before_close'}, amt:850000, note:'전액 역분개 · 보통예금 환입'},
+   b:{cond:'부분 반품으로 22만원 차액 발생 (카드·부과 후)', preset:'corr_dup_amt', answers:{kind:'over', acct:'repair', pay:'card', billed:'yes', found:'after_bill'}, amt:220000, note:'차액 감액 · 카드 취소 · 마이너스 부과'},
+   point:'중복은 전액 역분개, 반품·할인은 차액만 감액합니다. 결제수단(보통예금 환입 / 카드 승인취소 / 미지급금)과 이미 부과된 경우의 마이너스 부과를 함께 봅니다.',
+   law:'회계처리기준 제16조·제17조'},
+  {cat:'전표 오류·정정', item:'관리비 비목 간 오계정',
+   a:{cond:'경비원 피복비를 일반관리비 피복비로 계상 (고지 후)', preset:'corr_acct_swap', answers:{wrongAcct:'gen_uniform', correctAcct:'guard', found:'after_bill'}, amt:640000, note:'같은 관리비 구분 · 부과 총액 불변'},
+   b:{cond:'건물보험료를 일반관리비 잡비로 계상 (마감 전)', preset:'corr_acct_swap', answers:{wrongAcct:'gen_misc', correctAcct:'use_bldg_ins', found:'before_close'}, amt:4200000, note:'관리비 → 사용료 구분 변경'},
+   point:'결제는 그대로 두고 차) 올바른 비목 / 대) 잘못 계상한 비목으로 대체합니다. 관리비와 사용료처럼 구분이 바뀌면 다음 달 고지서부터 반영합니다.',
+   law:'시행령 [별표 2] / 회계처리기준 제16조 제4항'},
+];
+
+const CHANGELOG = [
+  {version:'2026.12.1', at:'2026-11-28', by:'기본', summary:'사업자 선정지침 수의계약 기준 500만 원(부가세 제외) 반영',
+   details:['경쟁입찰 기준 300만 원 → 500만 원(부가세 제외) — 고시 제2024-196호 별표 2 제6호','500만 원 이하(부가세 제외)는 2인 이상 견적서를 받아 수의계약 — 경고 미표시','경고 판정을 부가세 제외 계약금액(과세 선택 시 총액 ÷ 1.1) 기준으로 계산','저장된 기준팩(localStorage)의 옛 기본값 300만 원은 500만 원으로 자동 갱신','완제품(물품) 구입은 별표 2 제2호로 금액 제한 없이 수의계약 가능 안내 추가','판별 결과 상단에 계약금액(부가세 제외)·선정지침 판정 표시']},
+  {version:'2026.12', at:'2026-11-28', by:'기본', summary:'전표 오류 정정 프리셋 6종·사례 4건 추가',
+   details:['비목 간 오계정 정정 — 차) 올바른 비목 / 대) 잘못 계상 비목 대체분개','장충금 역오지출 정정 — 예치계좌 원상복구(보전 입금) + 장기수선충당금 복구 + 입대의·감사 보고','관리비↔잡수입(관리외비용) 오지출 정정 — 비목 대체·부과 취소·자금 보전','이중전표·금액 과다/과소·반품·카드취소 정정 — 보통예금 환입 / 카드 승인취소 / 미지급금 차감 / 마이너스 부과','자산↔비용 오분류 정정 — 저장품·유형자산·소모품비 상호 대체','기간 귀속 정정 — 선급비용 월할·미지급비용 누락 계상','모든 정정 프리셋에 발견 시점 3단계 결재선(소장 / 주택관리업자·입대의 + 감사 통지 / 입대의 의결 + 감사 보고)와 전진적 정정 안내 추가','탭 2 사례 비교표에 전표 오류·정정 4건 추가(클릭 시 해당 정정 프리셋으로 이동)','저장된 기준팩에 새 프리셋·계정만 병합(mergeBuiltinPresets) — 사용자 수정·저장 전표 유지']},
+  {version:'2026.11', at:'2026-11-28', by:'기본', summary:'기준팩 최초 내장',
+   details:['공동주택 회계처리기준(고시 제2023-300호) 조문 반영','시행령(대통령령 제36424호) 제23조 및 [별표 2] 비목 반영','시행규칙 [별표 1] 2026. 7. 30. 개정 반영 — 기계식주차장(오토발렛) 신설','2025 장기수선계획 실무 가이드라인 A·B·C타입 및 소액지출 반영','사업자 선정지침(고시 제2024-196호) 300만원 기준 반영','실무 프리셋 30종 · 비교 사례 28건 내장','관리비↔장충금 오지출 정정 프리셋 — 발견 시점 3단계(마감 전 / 고지 후 / 전년도 결산 후)']}
+];
+
+/* 기본 기준팩 묶음 */
+const DEFAULT_PACK = {
+  packId: PACK_ID,
+  version: '2026.12.1',
+  updatedAt: '2026-11-28',
+  title: '공동주택 회계처리·전표분개 기준팩',
+  laws: LAWS, thresholds: THRESHOLDS, accounts: ACCOUNTS, presets: PRESETS, changelog: CHANGELOG
+};
+/* ─────────────────────────────────────────────────────────────
+   4. 엔진 — 기준팩 로드·저장, 규칙 판정, 분개 생성
+   ───────────────────────────────────────────────────────────── */
+const LS_PACK = 'apt_acct_pack_v1';
+const LS_VAC  = 'apt_acct_vouchers_v1';
+let storeOK = true;
+
+try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); } catch(e){ storeOK = false; }
+
+function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
+function loadJSON(k){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } }
+function saveJSON(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ storeOK=false; toast('저장 공간을 쓸 수 없습니다 (브라우저 설정 확인)'); return false; } }
+
+function validPack(p){
+  return p && p.packId && p.version && Array.isArray(p.accounts) && p.accounts.length
+    && Array.isArray(p.presets) && p.presets.length && p.thresholds && Array.isArray(p.laws);
+}
+
+/* 저장된 기준팩에 없는 내장 프리셋·계정만 더함 (사용자 수정·저장 전표는 그대로) */
+function mergeBuiltinPresets(p){
+  let changed = false;
+  const ids = new Set((p.presets || []).map(x => x.id));
+  const added = DEFAULT_PACK.presets.filter(x => !ids.has(x.id));
+  if(added.length){
+    p.presets = (p.presets || []).concat(deepClone(added));
+    p.changelog = p.changelog || [];
+    p.changelog.unshift({version:p.version, at:nowStr(), by:'기본', summary:'내장 프리셋 추가 반영', details: added.map(a => '추가: ' + a.name)});
+    changed = true;
+  }
+  /* 새 프리셋이 참조하는 계정이 저장팩에 없으면 추가 (기존 계정·사용자 수정은 손대지 않음) */
+  const aids = new Set((p.accounts || []).map(x => x.id));
+  const addAccts = (DEFAULT_PACK.accounts || []).filter(x => !aids.has(x.id));
+  if(addAccts.length){
+    p.accounts = (p.accounts || []).concat(deepClone(addAccts));
+    p.changelog = p.changelog || [];
+    p.changelog.unshift({version:p.version, at:nowStr(), by:'기본', summary:'내장 계정과목 추가 반영', details: addAccts.map(a => '추가 계정: ' + a.name)});
+    changed = true;
+  }
+  /* 법령 기준 마이그레이션 — 옛 기본값(선정지침 300만원)이 그대로 남아 있으면 현행 500만원(부가세 제외)으로 올림 */
+  if(!p.thresholds) p.thresholds = {};
+  let migrated = [];
+  if(Number(p.thresholds.bidMin) === 3000000){
+    p.thresholds.bidMin = DEFAULT_PACK.thresholds.bidMin;
+    migrated.push('경쟁입찰 기준 300만 원 → 500만 원(부가세 제외, 별표 2 제6호)');
+  }
+  Object.keys(DEFAULT_PACK.thresholds).forEach(k => {
+    if(!(k in p.thresholds)){ p.thresholds[k] = DEFAULT_PACK.thresholds[k]; migrated.push('임계값 추가: ' + k); }
+  });
+  if(migrated.length){
+    p.changelog = p.changelog || [];
+    p.changelog.unshift({version: DEFAULT_PACK.version, at: nowStr(), by:'기본', summary:'사업자 선정지침 수의계약 기준 500만 원(부가세 제외) 반영', details: migrated});
+    p.version = DEFAULT_PACK.version;
+    p.updatedAt = DEFAULT_PACK.updatedAt;
+    changed = true;
+  }
+  if(changed) saveJSON(LS_PACK, p);
+  return p;
+}
+
+let PACK = (function(){
+  const saved = loadJSON(LS_PACK);
+  if(validPack(saved)) return mergeBuiltinPresets(saved);
+  return deepClone(DEFAULT_PACK);
+})();
+let VOUCHERS = loadJSON(LS_VAC) || [];
+if(!Array.isArray(VOUCHERS)) VOUCHERS = [];
+
+const T = () => PACK.thresholds;
+/* 선정지침 별표 2 제6호 — 경쟁입찰 기준은 부가세 제외 계약금액(과세 시 총액 ÷ (1+부가세율))으로 본다 */
+function bidBaseOf(r){
+  const t = T();
+  return r.vatApplicable ? Math.round(r.amount / (1 + t.vatRate)) : r.amount;
+}
+function bidLimitText(){
+  const v = T().bidMin;
+  return (v && v % 10000 === 0) ? fmt(v / 10000) + '만 원' : fmtWon(v);
+}
+const lawOf = key => PACK.laws.find(l => l.key === key) || {name:key, doc:''};
+const getPreset = id => PACK.presets.find(p => p.id === id) || PACK.presets[0];
+const acctById = id => PACK.accounts.find(a => a.id === id) || {id, path:'—', name:'(미등록 계정)', group:'참고', note:''};
+
+/* 현재 입력 상태 */
+const S = {
+  presetId: 'led', answers:{}, amount:500000, vat:'exempt', pay:'bank',
+  wh:'none', whTouched:false, months:12, lifeYears:5, custom:''
+};
+
+function fmt(n){
+  n = Math.round(Number(n)||0);
+  return n.toLocaleString('ko-KR');
+}
+function fmtWon(n){ return fmt(n) + '원'; }
+function todayStr(){
+  const d = new Date();
+  const p = x => String(x).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function nowStr(){
+  const d = new Date();
+  const p = x => String(x).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* 질문·답안 정리 */
+function optList(q){ return (q.opts||[]).map(o => Array.isArray(o) ? {v:o[0], t:o[1]} : o); }
+function qDefault(q){ const l = optList(q); return l.length ? l[0].v : ''; }
+
+function fillAnswers(preset, ans){
+  const out = {};
+  const qs = preset.questions || [];
+  // 1차: 모든 질문 기본값
+  qs.forEach(q => { out[q.id] = (ans && ans[q.id] !== undefined) ? ans[q.id] : qDefault(q); });
+  // 표시 조건이 있는 질문은 조건 불충족 시 기본값으로 되돌림
+  qs.forEach(q => {
+    if(q.showIf){
+      const driver = out[q.showIf.q];
+      const cond = Array.isArray(q.showIf.v) ? q.showIf.v : [q.showIf.v];
+      if(!cond.includes(driver)) out[q.id] = qDefault(q);
+    }
+  });
+  return out;
+}
+function visibleQuestions(preset, ans){
+  return (preset.questions||[]).filter(q => {
+    if(!q.showIf) return true;
+    const v = ans[q.showIf.q];
+    const cond = Array.isArray(q.showIf.v) ? q.showIf.v : [q.showIf.v];
+    return cond.includes(v);
+  });
+}
+function matchRule(preset, ans, amount){
+  for(const r of (preset.rules||[])){
+    let ok = true;
+    for(const k of Object.keys(r.when||{})){
+      const want = r.when[k];
+      if(k === 'amountLt'){ if(!(amount < want)) ok = false; }
+      else if(k === 'amountGte'){ if(!(amount >= want)) ok = false; }
+      else {
+        const a = ans[k];
+        if(Array.isArray(want) ? !want.includes(a) : a !== want) ok = false;
+      }
+      if(!ok) break;
+    }
+    if(ok) return r;
+  }
+  return (preset.rules||[])[0] || {acct:'repair'};
+}
+
+/* 원천징수 계산 */
+function calcWithholding(amount, kind){
+  const A = Math.max(0, Math.round(amount));
+  if(!kind || kind === 'none') return null;
+  let income=0, local=0, label='';
+  if(kind === 'biz'){
+    income = Math.round(A * 0.03); local = Math.round(A * 0.003);
+    label = '사업소득 3.3% (소득세 3% + 지방소득세 0.3%)';
+  } else if(kind === 'other'){
+    income = Math.round(A * 0.08); local = Math.round(A * 0.008);
+    label = '기타소득 8.8% (필요경비율 60% 적용 시) — 소득세 8% + 지방소득세 0.8%';
+  } else if(kind === 'daily'){
+    const base = Math.max(0, A - 150000);
+    income = Math.round(base * 0.06 * 0.45);
+    local = Math.round(income * 0.1);
+    label = '일용근로소득 — (일급 − 15만원) × 6%, 세액공제 55%, 지방소득세 10%';
+  }
+  return {kind, income, local, net: A - income - local, label};
+}
+
+/* 핵심 판정 */
+function resolve(input){
+  const st = Object.assign({}, S, input||{});
+  const preset = getPreset(st.presetId);
+  const ans = fillAnswers(preset, st.answers);
+  const amount = Math.max(0, Math.round(Number(st.amount)||0));
+  const rule = matchRule(preset, ans, amount);
+  const acct = acctById(rule.acctFrom ? ans[rule.acctFrom] : rule.acct);
+  const asset = rule.asset || 'expense';
+  const whEff = st.whTouched ? st.wh : (rule.whDefault || 'none');
+  const vatApplicable = (st.vat === 'taxable') && !preset.exempt && asset !== 'ltsm' && asset !== 'none' && asset !== 'reclass';
+  const useAcct = rule.useAcct ? acctById(rule.useAcct) : null;
+  return {preset, answers:ans, rule, acct, asset, amount, wh:whEff, vatApplicable, useAcct,
+          months: Math.max(1, Math.round(Number(st.months)||12)),
+          lifeYears: Math.max(1, Math.round(Number(st.lifeYears)||T().lifeYears||5)),
+          pay: st.pay, custom: st.custom || ''};
+}
+
+/* 분개 생성 */
+function buildPosting(cfg){
+  const A = cfg.amount;
+  const acctName = cfg.acct.name;
+  const acctPath = cfg.acct.path;
+  const memoBase = (cfg.custom ? cfg.custom + ' ' : cfg.preset.name + ' ') ;
+  const memo = memoBase + '대금';
+  let supply = A, vat = 0;
+  if(cfg.vatApplicable){
+    supply = Math.round(A / (1 + T().vatRate));
+    vat = A - supply;
+  }
+  const wh = calcWithholding(supply, cfg.wh);
+  const stages = [];
+  const line = (side, acct, amount, memo) => ({side, acct, amount, memo});
+  const payLabel = {bank:'보통예금 계좌이체', cash:'현금 지급', card:'법인카드', credit:'외상·세금계산서', ltsm_bank:'장기수선충당예치금 계좌이체'}[cfg.pay] || '계좌이체';
+
+  const debitMain = () => {
+    const l = [line('차', acctName, supply, memo)];
+    if(vat) l.push(line('차', '부가세대급금', vat, memo + ' (매입세액)'));
+    return l;
+  };
+
+  if(cfg.asset === 'reclass') return buildCorrectionPosting(cfg);
+
+  if(cfg.asset === 'none'){
+    return {stages:[], supply, vat, wh, total:A, payLabel, memo, none:true};
+  }
+
+  if(cfg.asset === 'ltsm'){
+    stages.push({
+      title:'장기수선충당금 집행', when: todayStr(),
+      lines:[line('차','장기수선충당금', A, memo), line('대','장기수선충당예치금', A, memo + ' (별도계좌)')],
+      note:'장기수선충당금은 부채 계정이므로 집행 시 차감하고, 대변은 별도로 예치한 장기수선충당예치금 계좌로 처리합니다(제24조). 회계프로그램에 따라 장기수선비 비용·충당금 대체 분개를 함께 쓰는 경우가 있으니 단지 방식에 맞춰 주세요.'
+    });
+    return {stages, supply:A, vat:0, wh:null, total:A, payLabel:'장기수선충당예치금', memo};
+  }
+
+  if(cfg.asset === 'inventory'){
+    const invName = acctName;
+    let cr = '보통예금';
+    if(cfg.pay === 'credit' || cfg.pay === 'card') cr = cfg.pay === 'card' ? '신용카드 미지급금' : '미지급금';
+    const l = [line('차', invName, supply, memo + ' (입고)')];
+    if(vat) l.push(line('차','부가세대급금', vat, '매입세액'));
+    l.push(line('대', cr, A, memo + ' (입고)'));
+    stages.push({title:'재고자산 입고', when: todayStr(), lines:l,
+      note:'구매 즉시 비용 처리하지 말고 재고자산으로 입고합니다(제31조). 계속기록법으로 입·출고를 기록하고, 출고가격은 선입선출법 또는 평균법을 계속 적용합니다(제33조).'});
+    if(cr !== '보통예금'){
+      stages.push({title:'대금 지급', when: todayStr(),
+        lines:[line('차', cr, A, memo), line('대', '보통예금', A, memo)],
+        note: cfg.pay === 'card' ? '카드대금 결제일(또는 결제계좌 이체일)에 미지급금을 정리합니다.' : '공급자 계좌로 이체한 날 미지급금을 정리합니다.'});
+    }
+    const useName = cfg.useAcct ? cfg.useAcct.name : '수선유지비(수선비)';
+    stages.push({title:'출고·사용 (자재 투입)', when: todayStr(),
+      lines:[line('차', useName, supply, memo + ' (사용분)'), line('대', invName, supply, memo + ' (사용분)')],
+      note:'실제 사용한 수량·금액만큼만 비용으로 대체합니다. 창고에 남은 자재는 재고자산으로 유지하고, 매월 말 장부상 재고와 재고관리대장 잔액을 일치시킵니다(제40조).'});
+    return {stages, supply, vat, wh:null, total:A, payLabel, memo};
+  }
+
+  if(cfg.asset === 'tangible'){
+    let cr = '보통예금';
+    if(cfg.pay === 'credit') cr = '미지급금';
+    if(cfg.pay === 'card') cr = '신용카드 미지급금';
+    const l = [line('차', acctName, supply, memo + ' (취득)')];
+    if(vat) l.push(line('차','부가세대급금', vat, '매입세액'));
+    l.push(line('대', cr, A, memo + ' (취득)'));
+    stages.push({title:'유형자산 취득', when: todayStr(), lines:l,
+      note:'취득원가로 계상합니다(제35조). 예산 외 취득이면 입주자대표회의 승인을 받아야 하고(제34조), 내용연수는 입대의 의결로 정하며 정액법·잔존가치 0으로 감가상각합니다(제36조).'});
+    if(cr !== '보통예금'){
+      stages.push({title:'대금 지급', when: todayStr(),
+        lines:[line('차', cr, A, memo), line('대', '보통예금', A, memo)]});
+    }
+    const depMonthly = Math.round(supply / cfg.lifeYears / 12);
+    stages.push({title:`감가상각 (매월 말, 내용연수 ${cfg.lifeYears}년)`, when:'매월 말',
+      lines:[line('차','유형자산감가상각비', depMonthly, memo + ' 감가상각비'), line('대','감가상각누계액', depMonthly, memo)],
+      note:`월 감가상각비는 ${fmtWon(depMonthly)}입니다(취득원가 ${fmtWon(supply)} ÷ ${cfg.lifeYears}년 ÷ 12개월, 잔존가치 0). 감가상각비는 일반관리비 그 밖의 부대비용의 유형자산감가상각비로 운영성과표에 표시됩니다.`});
+    return {stages, supply, vat, wh:null, total:A, payLabel, memo};
+  }
+
+  if(cfg.asset === 'prepaid'){
+    stages.push({title:'보험료 납부 (선급 계상)', when: todayStr(),
+      lines:[line('차','선급비용', A, memo + ` (${cfg.months}개월분)`), line('대','보통예금', A, memo)],
+      note:'보험기간이 다음 회계연도로 이어지므로 1년분을 납부한 때에는 선급비용으로 계상합니다(발생주의).'});
+    const m = Math.round(A / cfg.months);
+    const last = A - m * (cfg.months - 1);
+    stages.push({title:`매월 월할 비용 인식 (${cfg.months}회)`, when:'매월 말',
+      lines:[line('차', acctName, m, memo + ` 월할 (${cfg.months}분의 1)`), line('대','선급비용', m, memo + ' 월할')],
+      note:`매월 ${fmtWon(m)}씩 ${cfg.months}회 비용으로 대체하고, 마지막 회차에 잔액 ${fmtWon(last)}을 정리해 선급비용 잔액이 0이 되게 합니다.`});
+    return {stages, supply:A, vat:0, wh:null, total:A, payLabel, memo};
+  }
+
+  /* 기본: 비용 */
+  const creditOf = cfg.pay === 'cash' ? '현금' : cfg.pay === 'ltsm_bank' ? '장기수선충당예치금' : '보통예금';
+  if(cfg.pay === 'credit' || cfg.pay === 'card'){
+    const apName = cfg.pay === 'card' ? '신용카드 미지급금' : '미지급금';
+    const l = []
+    debitMain().forEach(x => l.push(x));
+    l.push(line('대', apName, A, memo));
+    stages.push({title: cfg.pay === 'card' ? '카드 사용 (비용 발생)' : '비용 발생 (검수·세금계산서 수취)', when: todayStr(), lines:l,
+      note: cfg.pay === 'card' ? '신용카드 사용은 제25조 지출 원칙의 예외입니다. 카드 사용 시점에 미지급금으로 잡고 카드대금 결제일에 정리합니다.' : '물품·용역을 공급받은 시점에 미지급금으로 계상하고, 계좌이체일에 지급합니다.'});
+    const l2 = [line('차', apName, A, memo)];
+    if(wh && wh.income){
+      l2.push(line('대','소득세 예수금', wh.income, '원천징수'));
+      l2.push(line('대','지방소득세 예수금', wh.local, '원천징수'));
+      if(wh.net) l2.push(line('대','보통예금', wh.net, memo + ' (실지급)') );
+    } else {
+      l2.push(line('대','보통예금', A, memo));
+    }
+    stages.push({title:'대금 지급', when: todayStr(), lines:l2,
+      note: wh ? `${wh.label} — 원천징수세액은 지급한 달의 다음 달 10일까지 신고·납부합니다.` : ''});
+    return {stages, supply, vat, wh, total:A, payLabel, memo};
+  }
+
+  const l = [];
+  debitMain().forEach(x => l.push(x));
+  if(wh && wh.income){
+    l.push(line('대','소득세 예수금', wh.income, '원천징수'));
+    l.push(line('대','지방소득세 예수금', wh.local, '원천징수'));
+    if(wh.net) l.push(line('대', creditOf, wh.net, memo + ' (실지급)'));
+  } else {
+    l.push(line('대', creditOf, A, memo));
+  }
+  stages.push({title: cfg.pay === 'cash' ? '지출 (현금)' : '지출 (공급자 계좌이체)', when: todayStr(), lines:l,
+    note: wh ? `${wh.label} — 원천징수세액은 다음 달 10일까지 신고·납부합니다.` : '지출은 공급자 명의의 금융기관 계좌로 이체하는 것이 원칙입니다(제25조).'});
+  return {stages, supply, vat, wh, total:A, payLabel, memo};
+}
+
+/* 관리비↔장충금 오지출 정정 — 발견 시점별 정정 분개 */
+const CORR_WRONG = {
+  repair: '수선유지비',
+  gen:    '일반관리비 소모품비',
+  elev:   '승강기유지비(기타 관리비)'
+};
+function buildCorrectionPosting(cfg){
+  const type = (cfg.preset && cfg.preset.corrType) || 'ltsm_out';
+  switch(type){
+    case 'acct_swap':    return corrAcctSwap(cfg);
+    case 'ltsm_reverse': return corrLtsmReverse(cfg);
+    case 'misuse':       return corrMisuse(cfg);
+    case 'dup_amt':      return corrDupAmt(cfg);
+    case 'asset':        return corrAsset(cfg);
+    case 'period':       return corrPeriod(cfg);
+    default:             return corrLtsmOut(cfg);
+  }
+}
+
+/* ── 정정 공통 헬퍼 ───────────────────────── */
+function corrLine(side, acct, amount, memo){ return {side, acct, amount, memo}; }
+/* 받침 유무에 맞춘 조사 (로 / 으로) */
+function korRo(w){
+  const s = String(w == null ? '' : w);
+  const c = s.charCodeAt(s.length - 1);
+  if(c < 0xAC00 || c > 0xD7A3) return s + '로';
+  return s + (((c - 0xAC00) % 28) === 0 ? '로' : '으로');
+}
+function corrFound(ans){ return (ans && ans.found) || 'before_close'; }
+function corrFoundLabel(f){
+  return f === 'before_close' ? '월 마감(고지서 배부) 전'
+       : f === 'after_bill'   ? '고지서 배부 후 (당해 연도)'
+       : '전년도 결산 완료 후';
+}
+function corrFindWho(f){
+  return f === 'before_close' ? '관리사무소장 결재(제16조 제4항 제2호)'
+       : f === 'after_bill'   ? '주택관리업자(위탁)·입주자대표회의(자치) 결재 + 감사 통지(제16조 제4항 제3호)'
+       : '입주자대표회의 의결 + 감사 보고(전기오류수정)로 처리';
+}
+function corrWhen(f){
+  return f === 'before_close' ? '당월 장부·부과 자료에 바로 반영'
+       : f === 'after_bill'   ? '과거 부과·장부 소급 없음 — 당월(다음 달) 부과액에서 증감'
+       : '전년도 결산표 소급 없음 — 전기오류수정이익·손실로 처리';
+}
+function corrDoc(memo){
+  return memo + ' 정정전표';
+}
+
+/* 기존: 관리비→장충금 오지출 정정 */
+function corrLtsmOut(cfg){
+  const A = cfg.amount;
+  const ans = cfg.answers || {};
+  const found = ans.found || 'before_close';
+  const wrong = CORR_WRONG[ans.wrongAcct] || CORR_WRONG.repair;
+  const memo = '관리비→장충금 오지출 정정';
+  const line = (side, acct, amount, m) => ({side, acct, amount, memo:m});
+  const stages = [];
+
+  if(found === 'before_close'){
+    stages.push({
+      title:'오기 정정 (당월 관리비 마감 전)', when:'당월 마감 전',
+      lines:[
+        line('차','미수금(장충금)', A, memo + ' — 장충금 부담분'),
+        line('대', wrong, A, memo + ' — 잘못 계상분 환원')
+      ],
+      note:`장기수선충당금으로 집행해야 할 공사비 ${fmtWon(A)}을 관리비 비목(${wrong})에서 빼고 장충금 부담분(미수금(장충금))으로 옮깁니다. 당월 마감 전이므로 당월 장부에서 바로 정정하고, 전표 변경이 다음 날 이후이므로 관리사무소장 결재를 받습니다(회계처리기준 제16조 제4항 제2호).`
+    });
+  } else if(found === 'after_bill'){
+    stages.push({
+      title:'당월 부과분 차감 (과거 부과·장부 소급 수정 없음)', when:'당월 부과액에서 조정',
+      lines:[
+        line('차','미수금(장충금)', A, memo + ' — 당월 부과액 차감분'),
+        line('대', wrong, A, memo + ' — 당월 부과액에서 차감')
+      ],
+      note:`이미 고지서가 배부된 월의 부과·장부는 소급해 고치지 않고(회계처리기준 제16조 제4항 제3호), 결재를 받아 당월 관리비 부과액에서 ${fmtWon(A)}을 차감합니다. 위탁관리 단지는 주택관리업자, 자치관리 단지는 입주자대표회의 결재를 받고 그 사실을 감사에게 알립니다.`
+    });
+  } else {
+    stages.push({
+      title:'전기오류수정이익 인식 (전년도 결산 완료)', when:'당해 연도 장부',
+      lines:[
+        line('차','미수금(장충금)', A, memo + ' — 전기 오류 정정분'),
+        line('대','전기오류수정이익', A, memo + ' — 관리규약·감사 협의 정산계정')
+      ],
+      note:`전년도 결산이 끝난 뒤 발견된 오류는 전년도 비용·부과를 소급 수정하지 않고, 대변을 전기오류수정이익(또는 관리규약·감사 협의로 정한 정산계정)으로 처리합니다. 입주자대표회의 의결과 감사 보고를 남기세요.`
+    });
+  }
+
+  stages.push({
+    title:'장충금 예치계좌 → 관리비 운영계좌 이체', when:'정정 결재 후',
+    lines:[
+      line('차','보통예금(관리비)', A, memo + ' — 장충금 부담분 입금'),
+      line('대','장기수선충당예치금', A, memo + ' — 별도계좌 출금')
+    ],
+    note:'장기수선충당금은 별도 계좌로 예치·관리해야 하므로(시행령 제23조 제7항, 회계처리기준 제24조), 장충금이 부담할 금액을 예치계좌에서 관리비 운영계좌로 실제 이체해 두 계좌의 잔액을 맞춥니다.'
+  });
+  stages.push({
+    title:'장기수선충당금 차감', when:'이체와 동시',
+    lines:[
+      line('차','장기수선충당금', A, memo + ' — 충당금 집행'),
+      line('대','미수금(장충금)', A, memo + ' — 채권 정리')
+    ],
+    note:'이체와 동시에 장기수선충당금(부채)을 차감하고 미수금(장충금)을 정리합니다. 정정 후 장기수선충당금 잔액과 장기수선충당예치금 계좌 잔액이 일치하는지 확인하세요.'
+  });
+  return {stages, supply:A, vat:0, wh:null, total:A, payLabel:'정정 분개 — 신규 지출 없음', memo};
+}
+
+/* ───────────────────────────────────────────────────────────────
+   전표 오류 정정 6종 (2026.12)
+   ① 비목 간 오계정 ② 장충금 역오지출 ③ 관리비↔잡수입
+   ④ 이중전표·금액 착오·반품 ⑤ 자산↔비용 ⑥ 기간 귀속
+   ─────────────────────────────────────────────────────────────── */
+
+/* ① 관리비 비목 간 오계정 — 결제는 그대로, 비목만 대체 */
+function corrAcctSwap(cfg){
+  const A = cfg.amount, ans = cfg.answers || {}, f = corrFound(ans);
+  const wrongId = ans.wrongAcct || 'repair';
+  const rightId = ans.correctAcct || 'gen_uniform';
+  const wrong = acctById(wrongId), right = acctById(rightId);
+  const memo = '비목 오계정 정정';
+  const same = wrongId === rightId;
+  const grpChanged = wrong.group !== right.group;
+  const when = f === 'before_close' ? '당월 마감 전' : f === 'after_bill' ? '당월 장부 (고지 후 결재분)' : '당해 연도 장부';
+  const notes = [];
+  notes.push(f === 'before_close'
+    ? '당월 관리비 부과 전이므로 당월 장부에 바로 대체분개합니다. 결제 총액이 변하지 않으므로 예금·카드 분개는 필요 없고, 정정전표는 다음 날 이후 변경이므로 관리사무소장 결재를 받습니다(제16조 제4항 제2호).'
+    : f === 'after_bill'
+    ? '고지서가 이미 배부되었으므로 과거 부과·장부는 소급해 고치지 않습니다(제16조 제4항 제3호). 두 비목이 같은 구분(관리비)이면 부과 총액이 같아 세대별 부과액은 그대로이고, 관리비와 사용료처럼 구분이 다르면 다음 달 고지서부터 바뀐 구분으로 부과합니다.'
+    : '전년도 결산이 끝났으므로 전년도 결산표·운영성과표는 소급 수정하지 않습니다. 당해 연도 장부에서 비목만 바로잡고, 입주민 부담에 영향이 있던 부분은 다음 달 부과분에 반영합니다. 입주자대표회의 의결과 감사 보고를 남기세요.');
+  if(grpChanged) notes.push('관리비 구분(' + wrong.group + ' → ' + right.group + ')이 바뀌므로 고지서의 비목 표시와 운영성과표 구분을 함께 확인하세요.');
+  if(same) notes.push('잘못 계상한 비목과 올바른 비목이 같게 선택되었습니다. 정정할 내용이 없으니 선택을 확인하세요.');
+  const stages = [{
+    title:'비목 대체 정정 (차) 올바른 비목 / 대) 잘못 계상한 비목)', when,
+    lines:[
+      corrLine('차', right.name, A, memo + ' — 올바른 비목'),
+      corrLine('대', wrong.name, A, memo + ' — 잘못 계상분 환원')
+    ],
+    note: notes.join(' ')
+  }];
+  return {stages, supply:A, vat:0, wh:null, total:A, payLabel:'정정 분개 — 결제 총액 변동 없음', memo};
+}
+
+/* ② 장충금 역오지출 — 장충금 계좌에서 관리비 부담분이 나간 경우 */
+function corrLtsmReverse(cfg){
+  const A = cfg.amount, ans = cfg.answers || {}, f = corrFound(ans);
+  const cost = acctById(ans.costAcct || 'repair');
+  const memo = '장충금 역오지출 정정';
+  const stages = [];
+  stages.push({
+    title:'장충금 예치계좌 원상복구 (관리비 계좌 → 장충금 계좌 보전 입금)', when:'정정 결재 후',
+    lines:[
+      corrLine('차','장기수선충당예치금', A, memo + ' — 예치금 복원'),
+      corrLine('대','보통예금(관리비)', A, memo + ' — 관리비 운영계좌에서 보전 입금')
+    ],
+    note:'장충금 계좌에서 잘못 나간 ' + fmtWon(A) + '을 관리비 운영계좌에서 장충금 예치계좌로 보전 입금해 예치금 잔액을 원상복구합니다(시행령 제23조 제7항, 회계처리기준 제24조). 무통장 입금증을 정정전표에 첨부하세요.'
+  });
+  stages.push({
+    title: f === 'prior_year' ? '장기수선충당금 복구 · 전기오류수정손실 처리' : '관리비 비목 재계상 · 장기수선충당금 복구',
+    when: f === 'prior_year' ? '당해 연도 장부' : '당월 장부',    lines: f === 'prior_year'
+      ? [corrLine('차','전기오류수정손실', A, memo + ' — 전년도 관리비 부담분'), corrLine('대','장기수선충당금', A, memo + ' — 충당금 복구')]
+      : [corrLine('차', cost.name, A, memo + ' — 관리비 부담분'), corrLine('대','장기수선충당금', A, memo + ' — 충당금 복구')],
+    note: f === 'prior_year'
+      ? '잘못 차감한 장기수선충당금(부채)을 대변으로 되돌립니다. 지출 귀속이 전년도이고 결산이 끝났으므로 관리비 부과를 소급하지 않고 전기오류수정손실로 처리하며, 입주자대표회의 의결과 감사 보고를 남깁니다.'
+      : '잘못 차감한 장기수선충당금(부채)을 되돌리고 실제 부담 주체인 관리비 비목(' + cost.name + ')을 차변에 계상합니다. 관리비 대금을 아직 지급하지 않았다면 차) ' + cost.name + ' / 대) 미지급금으로 잡았다가 지급일에 정리하고, 이미 장충금 계좌에서 지급했다면 위와 같이 충당금 복구로 처리합니다. 장기수선충당금 적립·집행 대장에 오지출과 복구 사실을 함께 적어 두세요.'
+        + (f === 'before_close'
+          ? ' 당월 마감 전이므로 이 관리비 지출이 당월 부과액에 그대로 포함되며, 비목이 ' + korRo(cost.name) + ' 잡렸는지만 확인하면 됩니다(별도 부과 정정 없음).'
+          : ' 고지서 배부 후이므로 지난 고지서를 소급 수정하지 않고, 결재를 받아 다음 달 부과분에 ' + korRo(cost.name) + ' 반영합니다(제16조 제4항 제3호).')
+  });
+  return {stages, supply:A, vat:0, wh:null, total:A, payLabel:'정정 분개 — 계좌 간 보전 이체', memo};
+}
+
+/* ③ 관리비 ↔ 잡수입(관리외비용) 오지출 */
+function corrMisuse(cfg){
+  const A = cfg.amount, ans = cfg.answers || {}, f = corrFound(ans);
+  const dir = ans.dir === 'misc_to_mgmt' ? 'misc_to_mgmt' : 'mgmt_to_misc';
+  const mgmt = acctById(ans.mgmtAcct || 'repair');
+  const misc = acctById(ans.miscAcct || 'out_facility');
+  const fund = ans.fund === 'misc' ? 'misc' : 'mgmt';
+  const miscName = '관리외비용(' + misc.name + ')';
+  const memo = '관리비↔잡수입 오지출 정정';
+  const when = f === 'before_close' ? '당월 마감 전' : f === 'after_bill' ? '당월 장부 (고지 후 결재분)' : '당해 연도 장부';
+  const timingNote = f === 'before_close'
+    ? ' 당월 부과 전이므로 당월 부과 자료에 바로 반영하고, 정정전표는 관리사무소장 결재를 받습니다(제16조 제4항 제2호).'
+    : f === 'after_bill'
+    ? ' 고지서가 배부된 뒤이므로 과거 부과는 소급하지 않고, 결재를 받아 당월(다음 달) 부과액에서 증감합니다(제16조 제4항 제3호). 결재 사실은 감사에게 통지하세요.'
+    : ' 전년도 결산이 끝났으므로 전년도 부과·결산표는 소급 수정하지 않고, 차액은 전기오류수정이익·손실로 처리합니다. 입주자대표회의 의결과 감사 보고를 남기세요.';
+  const stages = [];
+  if(dir === 'mgmt_to_misc'){
+    stages.push({
+      title:'관리외비용으로 비목 대체 (관리비 계상 환원)', when,
+      lines:[
+        corrLine('차', miscName, A, memo + ' — 잡수입 부담분'),
+        corrLine('대', mgmt.name, A, memo + ' — 관리비 계상분 환원')
+      ],
+      note:'잡수입(관리외수익)으로 충당해야 하는 지출을 관리비 비목(' + mgmt.name + ')으로 처리했습니다. 관리외비용으로 옮겨 관리비 부과 대상에서 빼고, 관리비로 부과된 금액은 부과를 취소합니다.' + timingNote + ' 관리외비용 집행은 관리규약과 입주자대표회의 의결로 근거를 확인하세요.'
+    });
+  } else {
+    stages.push({
+      title:'관리비 비목으로 정정 (관리외 계상 환원)', when,
+      lines:[
+        corrLine('차', mgmt.name, A, memo + ' — 관리비 부담분'),
+        corrLine('대', miscName, A, memo + ' — 잡수입 계상분 환원')
+      ],
+      note:'관리비로 부과해야 하는 지출을 관리외비용(' + misc.name + ')으로 처리해 관리비 부과가 누락되었습니다. 관리비 비목(' + mgmt.name + ')으로 옮기고 부과 대상에 반영합니다.' + timingNote + ' 관리규약상 관리외비용 범위에 해당하지 않는지도 확인하세요.'
+    });
+  }
+  const needFund = (dir === 'mgmt_to_misc' && fund === 'mgmt') || (dir === 'misc_to_mgmt' && fund === 'misc');
+  if(needFund){
+    stages.push({
+      title:'자금 보전 (지출 계좌 정리)', when:'대체분개와 동시',
+      lines: dir === 'mgmt_to_misc'
+        ? [corrLine('차','보통예금(관리비)', A, memo + ' — 잡수입 계좌에서 보전'), corrLine('대','보통예금(잡수입)', A, memo + ' — 지출분 보전')]
+        : [corrLine('차','보통예금(잡수입)', A, memo + ' — 관리비 계좌에서 보전'), corrLine('대','보통예금(관리비)', A, memo + ' — 지출분 보전')],
+      note: dir === 'mgmt_to_misc'
+        ? '지출이 관리비 운영계좌에서 나갔으므로 잡수입 계좌에서 관리비 계좌로 ' + fmtWon(A) + '을 보전 입금해 부담 주체와 자금 주체를 맞춥니다. 별도 잡수입 계좌가 없으면 부과 취소·잡수입 수납으로 자금을 확보한 뒤 정리하고, 이 단계를 생략할 수 있습니다.'
+        : '지출이 잡수입 계좌에서 나갔으므로 관리비 운영계좌에서 잡수입 계좌로 ' + fmtWon(A) + '을 보전 입금해 자금을 정리합니다. 관리비 계좌에서 이미 지출했다면 이 단계는 필요 없습니다.'
+    });
+  }
+  return {stages, supply:A, vat:0, wh:null, total:A, payLabel:'정정 분개 — 비목 대체', memo};
+}
+
+/* ④ 이중전표 · 금액 과다/과소 · 반품·카드취소 */
+function corrDupAmt(cfg){
+  const A = cfg.amount, ans = cfg.answers || {}, f = corrFound(ans);
+  const kind = ans.kind || 'dup';
+  const acct = acctById(ans.acct || 'repair');
+  const pay = ans.pay || 'bank';
+  const billed = ans.billed === 'yes';
+  const creditOf = pay === 'card' ? '신용카드 미지급금' : pay === 'credit' ? '미지급금' : '보통예금';
+  const memo = (kind === 'dup' ? '중복 전표 취소' : kind === 'over' ? '금액 과다·반품 감액' : '금액 과소 추가 계상') + ' 정정';
+  const when = f === 'before_close' ? '당월 마감 전' : f === 'after_bill' ? '당월 장부 (고지 후 결재분)' : '당해 연도 장부';
+  const billedNote = !billed ? ''
+    : kind === 'under'
+      ? ' 이미 관리비로 부과·수납이 끝난 건이면 차액 ' + fmtWon(A) + '을 다음 달 부과액에 증액 반영하고, 지난 고지서·부과 장부는 소급 수정하지 않습니다.'
+      : ' 이미 관리비로 부과·수납된 금액이면 현금으로 돌려주는 대신 다음 달 부과액에서 세대별로 차감(마이너스 부과)해 환원하고, 지난 고지서·부과 장부는 소급 수정하지 않습니다.';
+  const timingNote = f === 'before_close'
+    ? ' 당월 부과 전이므로 당월 장부와 부과 자료에 바로 반영하고, 정정전표는 관리사무소장 결재를 받습니다(제16조 제4항 제2호).'
+    : f === 'after_bill'
+    ? ' 고지서 배부 후이므로 과거 부과·장부를 소급하지 않고, 결재를 받아 당월(다음 달) 부과액에서 증감합니다(제16조 제4항 제3호).'
+    : ' 전년도 결산이 완료되었으므로 전년도 부과·결산표는 소급 수정하지 않고, 차액은 전기오류수정이익·손실로 처리합니다(입대의 의결·감사 보고).';
+  const stages = [];
+  if(kind === 'under'){
+    stages.push({
+      title:'과소 계상분 추가 계상', when,
+      lines:[
+        corrLine('차', acct.name, A, memo + ' — 차액 추가 계상'),
+        corrLine('대', creditOf, A, memo + ' — 추가 지급' + (pay === 'card' ? ' (카드 승인 포함)' : ''))
+      ],
+      note:'원전표 금액이 실제 대금보다 적게 입력되었습니다. 차액 ' + fmtWon(A) + '을 같은 비목(' + acct.name + ')에 추가 계상하고, 세금계산서·거래명세서와 지급 내역을 원전표에 함께 편철합니다.' + (pay === 'credit' ? ' 지급 전이라면 미지급금으로 잡아 두었다가 지급일에 정리합니다.' : '') + timingNote + billedNote
+    });
+  } else {
+    stages.push({
+      title: kind === 'dup' ? '중복분 전액 역분개 (원전표 차·대 반대)' : '과다 계상분 감액 정정 (차액만)',
+      when,
+      lines:[
+        corrLine('차', pay === 'card' ? '신용카드 미지급금' : pay === 'credit' ? '미지급금' : '보통예금(환입)', A, memo + (pay === 'card' ? ' — 카드 승인취소' : pay === 'credit' ? ' — 지급액 차감' : ' — 환입')),
+        corrLine('대', acct.name, A, memo + ' — ' + (kind === 'dup' ? '이중 계상분 취소' : '차액 감액'))
+      ],
+      note: (kind === 'dup'
+        ? '같은 거래가 두 번 입력되어 비용이 ' + fmtWon(A) + ' 과다 계상되었습니다. 원전표의 차·대를 반대로 역분개해 비용을 취소하고, 결제수단에 따라 보통예금 환입 / 카드 승인취소(카드대금 청구 차감) / 미지급금 차감으로 정리합니다. 원전표에는 중복 입력 사실과 취소 사유를 적어 함께 편철합니다.'
+        : '반품·할인·단가 정정으로 실제 대금이 ' + fmtWon(A) + ' 줄었습니다. 차액만 감액하고 원전표에 반품·할인 사유를 적은 뒤, 세금계산서가 발급되었다면 수정발급 여부를 확인하세요.') + timingNote + billedNote
+    });
+  }
+  return {stages, supply:A, vat:0, wh:null, total:A,
+          payLabel: kind === 'under' ? '차액 추가 지급' : '정정 분개 — 환입·감액', memo};
+}
+
+/* ⑤ 자산 ↔ 비용 오분류 */
+function corrAsset(cfg){
+  const A = cfg.amount, ans = cfg.answers || {}, f = corrFound(ans);
+  const kind = ans.kind || 'stock_to_exp';
+  const exp = acctById(ans.expAcct || 'repair');
+  const ast = acctById(ans.assetAcct || 'inv_material');
+  const memo = '자산·비용 오분류 정정';
+  const lifeYears = cfg.lifeYears || 5;
+  const when = f === 'before_close' ? '당월 마감 전' : f === 'after_bill' ? '당월 장부 (고지 후 결재분)' : '당해 연도 장부';
+  const timingNote = f === 'before_close'
+    ? ' 당월 부과 전이므로 당월 장부에 바로 반영하고, 정정전표는 관리사무소장 결재를 받습니다(제16조 제4항 제2호).'
+    : f === 'after_bill'
+    ? ' 고지서 배부 후이므로 과거 부과·장부를 소급하지 않고, 결재를 받아 당월(다음 달) 부과액에서 증감합니다(제16조 제4항 제3호).'
+    : ' 전년도 결산이 완료되었으므로 전년도 결산표는 소급 수정하지 않고, 자산·비용 대체는 당해 연도 장부에 반영하며 입대의 의결·감사 보고를 남깁니다.';
+  const stages = [];
+  const isInv = ast.path.indexOf('재고자산') >= 0;
+  if(kind === 'stock_to_exp'){
+    stages.push({
+      title:'창고 보관분을 ' + korRo(ast.name) + ' 입고 정정 (즉시 비용 처리 취소)', when,
+      lines:[
+        corrLine('차', ast.name, A, memo + ' — 자산 입고'),
+        corrLine('대', exp.name, A, memo + ' — 즉시 비용 처리분 환원')
+      ],
+      note:(isInv
+        ? '창고에 보관하며 쓰는 수선용 자재·소모성 공구는 구입 즉시 비용이 아니라 재고자산으로 입고합니다(제31조). 계속기록법으로 입·출고를 기록하고 재고관리대장과 장부 잔액을 매월 맞추세요.'
+        : '창고에 두고 계속 사용할 물품은 보관·관리 대상 자산으로 계상합니다. 선택한 계정 ' + korRo(ast.name) + ' 입고하고 재고·자산대장과 장부 잔액을 매월 맞추세요.') + timingNote
+    });
+    stages.push({
+      title:'출고·사용분 비용 대체', when:'실제 사용한 달',
+      lines:[
+        corrLine('차', exp.name, A, memo + ' — 사용분 (예시: 전액 사용)'),
+        corrLine('대', ast.name, A, memo + ' — 출고')
+      ],
+      note:'실제 사용한 수량·금액만큼만 비용으로 대체합니다. 창고에 남은 분은 ' + korRo(ast.name) + ' 유지하며(제33조), 연말 실사(제39조) 결과와 장부를 일치시킵니다.'
+    });
+  } else if(kind === 'fa_to_exp'){
+    stages.push({
+      title: korRo(ast.name) + ' 취득 정정 (비용 처리 취소)', when,
+      lines:[
+        corrLine('차', ast.name, A, memo + ' — 자산 취득'),
+        corrLine('대', exp.name, A, memo + ' — 비용 처리분 환원')
+      ],
+      note:'1년 이상 사용하는 비품·공구와기구·기계장치는 취득원가로 자산 계상하고 감가상각합니다(제35조). 예산 외 취득이면 입주자대표회의 승인을 받아야 하고(제34조), 내용연수는 입대의 의결로 정하며 정액법·잔존가치 0으로 상각합니다(제36조).' + timingNote
+    });
+    const dep = Math.round(A / lifeYears / 12);
+    stages.push({
+      title:'감가상각 (매월 말, 내용연수 ' + lifeYears + '년)', when:'매월 말',
+      lines:[
+        corrLine('차','유형자산감가상각비', dep, memo + ' 감가상각비'),
+        corrLine('대','감가상각누계액', dep, memo)
+      ],
+      note:'월 감가상각비는 ' + fmtWon(dep) + '입니다(취득원가 ' + fmtWon(A) + ' ÷ ' + lifeYears + '년 ÷ 12개월, 잔존가치 0). 감가상각비는 일반관리비 그 밖의 부대비용(유형자산감가상각비)으로 운영성과표에 표시합니다.'
+    });
+  } else {
+    stages.push({
+      title:'자산 취득 취소 · 비용 확정', when,
+      lines:[
+        corrLine('차', exp.name, A, memo + ' — 소모품·수선비 확정'),
+        corrLine('대', ast.name, A, memo + ' — 유형자산 계상 취소')
+      ],
+      note:'즉시 소모되거나 1년 미만 쓰는 물품을 유형자산으로 잡았습니다. 자산 계상을 취소하고 비용으로 확정합니다. 이미 감가상각을 했다면 감가상각누계액과 당기 감가상각비를 상계(차) 감가상각누계액 / 대) 유형자산감가상각비)하고, 자산대장에서 해당 자산을 정리하세요.' + timingNote
+    });
+  }
+  return {stages, supply:A, vat:0, wh:null, total:A, payLabel:'정정 분개 — 자산·비용 대체', memo};
+}
+
+/* ⑥ 기간 귀속 오류 — 선급비용·미지급비용 */
+function corrPeriod(cfg){
+  const A = cfg.amount, ans = cfg.answers || {}, f = corrFound(ans);
+  const kind = ans.kind === 'accrued' ? 'accrued' : 'prepaid';
+  const exp = acctById(ans.expAcct || 'use_bldg_ins');
+  const months = Math.max(1, Math.round(cfg.months || 12));
+  const monthly = Math.round(A / months);
+  const unexpired = A - monthly;
+  const memo = kind === 'prepaid' ? '선급비용 기간 귀속 정정' : '미지급비용 누락 정정';
+  const when = f === 'before_close' ? '당월 마감 전' : f === 'after_bill' ? '당월 장부 (고지 후 결재분)' : '당해 연도 장부';
+  const timingNote = f === 'before_close'
+    ? ' 당월 부과 전이므로 당월 부과 자료에 바로 반영하고, 정정전표는 관리사무소장 결재를 받습니다(제16조 제4항 제2호).'
+    : f === 'after_bill'
+    ? ' 고지서 배부 후이므로 지난 고지서는 소급 수정하지 않고, 결재를 받아 당월 부과액에서 초과 부과분을 차감(또는 누락분을 증액)합니다(제16조 제4항 제3호).'
+    : ' 전년도 결산이 완료되었으므로 전년도 부과·결산표는 소급 수정하지 않고, 전기오류수정이익·손실로 처리합니다(입대의 의결·감사 보고).';
+  const stages = [];
+  if(kind === 'prepaid'){
+    stages.push({
+      title: f === 'prior_year' ? '미경과분 전기오류수정이익 인식' : '미경과분 선급비용 대체 (당월분만 비용)',
+      when,
+      lines: f === 'prior_year'
+        ? [corrLine('차','선급비용', unexpired, memo + ' — 미경과분 (' + (months - 1) + '개월)'), corrLine('대','전기오류수정이익', unexpired, memo + ' — 전년도 과대 계상분')]
+        : [corrLine('차','선급비용', unexpired, memo + ' — 미경과분 (' + (months - 1) + '개월)'), corrLine('대', exp.name, unexpired, memo + ' — 초과 계상분 환원')],
+      note: (f === 'prior_year'
+        ? '전년도에 1년분 보험료를 한 달 비용으로 전액 계상·부과한 오류입니다. 결산이 끝났으므로 전년도 부과는 소급하지 않고, 미경과분 ' + fmtWon(unexpired) + '을 선급비용으로 되살리면서 전기오류수정이익으로 인식합니다. 이미 부과한 초과분은 입대의 의결로 결산 처리하고, 다음 연도 보험료 부과에서 조정합니다.'
+        : '1년분 보험료 ' + fmtWon(A) + ' 중 당월 귀속분은 ' + fmtWon(monthly) + '입니다. 미경과분 ' + fmtWon(unexpired) + '을 선급비용으로 빼고 당월분만 ' + korRo(exp.name) + ' 남깁니다(발생주의).') + timingNote
+    });
+    stages.push({
+      title:'매월 월할 비용 인식 (' + (months - 1) + '회)', when:'매월 말',
+      lines:[
+        corrLine('차', exp.name, monthly, memo + ' 월할 (' + months + '분의 1)'),
+        corrLine('대','선급비용', monthly, memo + ' 월할')
+      ],
+      note:'매월 ' + fmtWon(monthly) + '씩 ' + korRo(exp.name) + ' 대체하고, 마지막 회차에 잔액을 정리해 선급비용 잔액이 0이 되게 합니다. 회계연도를 넘기는 부분을 빠뜨리지 마세요.'
+    });
+  } else {
+    stages.push({
+      title: f === 'prior_year' ? '전기오류수정손실 — 미지급비용 계상' : '당월 발생 미지급비용 계상',
+      when,
+      lines: f === 'prior_year'
+        ? [corrLine('차','전기오류수정손실', A, memo + ' — 전년도 누락 비용'), corrLine('대','미지급비용', A, memo + ' — 미지급비용 계상')]
+        : [corrLine('차', exp.name, A, memo + ' — 당월 발생분'), corrLine('대','미지급비용', A, memo + ' — 미지급비용 계상')],
+      note: f === 'prior_year'
+        ? '전년도에 발생했지만 계상하지 않은 비용입니다. 전년도 결산표는 소급 수정하지 않고 전기오류수정손실로 처리합니다. 입주민 부과로 회수할 금액은 소급 부과하지 않고 입대의 의결로 정산합니다.'
+        : '용역·공사를 제공받았는데 대금 청구서가 오지 않아 비용이 누락되었습니다. 발생주의에 따라 당월 비용(' + exp.name + ')과 미지급비용으로 계상합니다. 부과 자료에도 함께 반영합니다.' + timingNote
+    });
+    stages.push({
+      title:'대금 지급 시 미지급비용 정리', when:'청구서 수령·지급일',
+      lines:[
+        corrLine('차','미지급비용', A, memo + ' — 지급'),
+        corrLine('대','보통예금', A, memo + ' — 공급자 계좌이체')
+      ],
+      note:'청구서를 받아 지급할 때 미지급비용을 정리합니다. 지출은 공급자 명의 계좌이체가 원칙이고(제25조), 계약금액이 500만 원(부가세 제외)을 넘으면 사업자 선정지침상 경쟁입찰 대상인지 확인하세요.'
+    });
+  }
+  return {stages, supply:A, vat:0, wh:null, total:A, payLabel:'정정 분개 — 기간 귀속 조정', memo};
+}
+
+/* 정정 6종 + 기존 오지출의 경고·결재선 배지 */
+function corrWarnings(r, post){
+  const out = [];
+  const p = r.preset, a = r.answers || {}, A = r.amount;
+  const type = p.corrType || 'ltsm_out';
+  const f = a.found || 'before_close';
+  const th = T();
+  out.push({lv:'info', t:'<b>정정 원칙</b> — 전표는 임의로 수정·삭제하지 않고 역분개·대체분개로 정정합니다. 원전표와 정정전표를 함께 편철하고, 발견 경위·정정 사유를 적은 경위서를 붙이세요(회계처리기준 제16조).'});
+  out.push({lv:'info', t:'<b>결재선</b> — ' + corrFindWho(f)});
+  if(f === 'before_close') out.push({lv:'ok', t:'<b>마감 전 발견</b> — 당월 장부와 부과 자료에 바로 반영합니다. 정정전표는 다음 날 이후 변경이므로 관리사무소장 결재를 받아 편철합니다(제16조 제4항 제2호).'});
+  if(f === 'after_bill') out.push({lv:'danger', t:'<b>과거 부과 소급 금지</b> — 이미 배부된 고지서와 그 달 장부는 소급해 고치지 않고, 결재를 받아 당월(다음 달) 부과액에서 증감합니다(제16조 제4항 제3호). 위탁관리는 주택관리업자, 자치관리는 입주자대표회의 결재 후 그 사실을 감사에게 통지하세요.'});
+  if(f === 'prior_year') out.push({lv:'danger', t:'<b>전년도 결산 완료</b> — 전년도 부과·결산표는 소급 수정하지 않습니다. 차액은 전기오류수정이익·손실(또는 관리규약·감사 협의 정산계정)로 처리하고, 입주자대표회의 의결과 감사 보고를 남기세요.'});
+
+  if(type === 'acct_swap'){
+    const wrong = acctById(a.wrongAcct || 'repair'), right = acctById(a.correctAcct || 'gen_uniform');
+    if((a.wrongAcct || 'repair') === (a.correctAcct || 'gen_uniform')){
+      out.push({lv:'danger', t:'<b>선택 확인</b> — 잘못 계상한 비목과 올바른 비목이 같습니다. 두 비목을 다시 골라 주세요.'});
+    }
+    if(wrong.group !== right.group){
+      out.push({lv:'warn', t:'<b>부과 구분 변경</b> — ' + wrong.group + ' → ' + right.group + ' 구분으로 바뀝니다. 부과 총액이 같으면 세대별 부과액은 그대로이고, 고지서 비목 표시와 운영성과표 구분만 다음 달부터 바뀝니다.'});
+    } else {
+      out.push({lv:'info', t:'<b>부과 총액 불변</b> — 같은 구분(관리비) 안의 비목 이동이라 세대별 부과 총액은 변하지 않습니다. 고지서 비목 표시와 운영성과표 비목 금액만 정정됩니다.'});
+    }
+    out.push({lv:'warn', t:'<b>원전표·수정전표 편철</b> — 원전표 사본에 올바른 비목과 정정 사유를 적고, 정정전표(수정전표)를 함께 편철하세요. 결제 계좌·카드 분개는 건드리지 않습니다.'});
+  }
+  if(type === 'ltsm_out'){
+    out.push({lv:'warn', t:'<b>체크카드 오결제 경위서 첨부</b> — 누가·언제·왜 장충금 공사를 관리비 카드로 결제했는지와 정정 내역을 적은 경위서를 전표에 붙이세요.'});
+    out.push({lv:'warn', t:'<b>장기수선계획·사용계획서 확인</b> — 이 공사가 장기수선계획에 반영되어 있고 사용계획서 의결(또는 사후추인)이 있었는지 확인하세요.'});
+    out.push({lv:'info', t:'<b>장충금 = 장충예치금 일치 확인</b> — 정정 후 장부상 장기수선충당금 잔액과 예치계좌 잔액이 같은지 대조하고, 적립·집행 대장에 남기세요.'});
+  }
+  if(type === 'ltsm_reverse'){
+    out.push({lv:'warn', t:'<b>장기수선계획 대조</b> — 이 지출이 별표 1의 전면교체 대상이 아니어서 관리비 부담으로 정정하는 것입니다. 별표 1·2025 실무 가이드라인(부분수선·소액지출)을 대조해 근거를 전표에 적으세요.'});
+    out.push({lv:'warn', t:'<b>장충금 적립·집행 대장 기록</b> — 장충금 계좌에서 나간 뒤 보전 입금한 사실과 사유를 대장에 남기고, 정정 후 장기수선충당금 잔액과 예치계좌 잔액이 일치하는지 확인하세요(제24조).'});
+    out.push({lv:'info', t:'<b>입대의·감사 보고</b> — 장충금 계좌 오지출과 복구 내역은 입주자대표회의에 보고하고 감사에게 알려 두세요. 결재 사실을 정정전표에 함께 편철합니다.'});
+  }
+  if(type === 'misuse'){
+    out.push({lv:'warn', t:'<b>관리규약·입대의 의결 확인</b> — 관리외비용(복리시설 운영비·주민행사비 등)은 관리규약과 입주자대표회의 의결로 집행 근거를 확인해야 합니다. 관리비로 부과할 항목인지도 관리규약으로 다시 확인하세요.'});
+    out.push({lv:'info', t:'<b>관리손익·관리외손익 구분</b> — 관리외비용은 관리외수익(잡수입)과 대응시킵니다(제46조·제47조). 관리비로 부과된 금액은 부과 취소하고, 필요하면 잡수입 계좌에서 관리비 계좌로 자금을 보전합니다.'});
+  }
+  if(type === 'dup_amt'){
+    out.push({lv:'warn', t:'<b>원전표·증빙 대조</b> — 같은 거래가 두 번 처리되었는지 결제내역(계좌 입출금·카드 승인내역)과 세금계산서로 확인하세요. 중복이면 전액, 반품·할인이면 차액만 정정합니다.'});
+    out.push({lv:'warn', t:'<b>세금계산서 수정발급</b> — 과세 거래에서 금액이 줄었으면 수정세금계산서 발급 여부를 확인하고, 카드 결제는 승인취소(부분취소) 전표를 함께 보관하세요.'});
+    if(a.billed === 'yes') out.push({lv:'info', t:'<b>이미 부과된 금액</b> — ' + ((a.kind || '') === 'under'
+      ? '차액을 다음 달 관리비 부과액에 증액 반영하고, 지난 고지서는 소급 수정하지 않습니다.'
+      : '현금 환급 대신 다음 달 관리비 부과액에서 세대별로 차감(마이너스 부과)해 환원하고, 지난 고지서는 소급 수정하지 않습니다.')});
+  }
+  if(type === 'asset'){
+    if((a.kind || '') === 'fa_to_exp') out.push({lv:'danger', t:'<b>예산 외 취득 승인</b> — 유형자산으로 정정하면 예산 외 취득이 될 수 있습니다. 입주자대표회의 승인(제34조)과 내용연수 의결(제36조)을 먼저 확인하세요.'});
+    if((a.kind || '') === 'exp_to_fa') out.push({lv:'warn', t:'<b>감가상각 누계 정리</b> — 이미 감가상각한 자산이면 감가상각누계액·당기 감가상각비를 상계하고 자산대장에서 해당 자산을 삭제하세요.'});
+    out.push({lv:'info', t:'<b>재고·자산 대장 일치</b> — 재고자산은 계속기록법과 연말 실사(제39조), 유형자산은 자산대장과 감가상각 명세를 매월 확인하세요.'});
+  }
+  if(type === 'period'){
+    if((a.kind || 'prepaid') === 'prepaid') out.push({lv:'info', t:'<b>선급비용 잔액 관리</b> — 매월 월할 인식 후 선급비용 잔액이 보험기간 종료 시 0이 되는지 확인하고, 보험기간·보험료 명세를 정정전표에 첨부하세요.'});
+    else out.push({lv:'info', t:'<b>미지급비용 정리</b> — 청구서를 받아 지급할 때 미지급비용을 반드시 상계하고, 다음 달 10일까지 원천징수·지급명세 신고 대상인지 확인하세요.'});
+  }
+  const bidBase = bidBaseOf(r);
+  if(bidBase > th.bidMin) out.push({lv:'warn', t:'<b>경쟁입찰 확인</b> — 대상 계약금액(부가세 제외) ' + fmtWon(bidBase) + '이 ' + bidLimitText() + '을 넘습니다. 사업자 선정지침상 경쟁입찰(전자입찰)과 입대의 의결·계약 절차를 확인하세요.'});
+  if(A >= 30000) out.push({lv:'info', t:'3만 원 초과 거래는 세금계산서·카드전표·현금영수증 등 적격증빙을 수취해 원전표와 함께 보관하세요(제17조).'});
+  return out;
+}
+
+/* 경고·안내 배지 */
+function buildWarnings(r, post){
+  const out = [];
+  const A = r.amount, th = T();
+  const preset = r.preset;
+  if(r.asset === 'reclass') return corrWarnings(r, post);
+  if(r.asset === 'none'){
+    out.push({lv:'info', t:'관리주체 회계 계상 대상이 아닙니다. 세대 부담분은 미수금·예수금으로 정산 여부만 확인하세요.'});
+  }
+  if(r.pay === 'cash' && A >= th.cashMax){
+    out.push({lv:'danger', act:{label:'계좌이체로 바꾸기', pay:'bank'}, t:`<b>현금 지급 불가</b> — ${fmtWon(A)}은 1건당 ${fmtWon(th.cashMax)} 이상이라 현금으로 지출할 수 없습니다(제25조). 공급자 명의 계좌이체 또는 카드 결제로 바꾸세요.`});
+  }
+  if(r.pay === 'cash' && A < th.cashMax){
+    out.push({lv:'ok', t:`${fmtWon(th.cashMax)} 미만 현금 지출은 제25조 제2호 예외에 해당합니다. 영수증·적격증빙은 반드시 받아 두세요.`});
+  }
+  const bidBase = bidBaseOf(r);
+  if(bidBase > th.bidMin){
+    out.push({lv:'warn', t:`<b>경쟁입찰 대상</b> — 계약금액(부가세 제외) ${fmtWon(bidBase)}은 ${bidLimitText()}을 넘어 사업자 선정지침상 경쟁입찰(전자입찰)이 원칙입니다(별표 2 제6호). 입찰공고·입대의 의결·계약 절차를 확인하세요.`});
+    out.push({lv:'info', t:'완제품(공업적으로 생산된 제품) 구입은 별표 2 제2호로 금액과 관계없이 수의계약할 수 있습니다. 공사·용역인지 물품 구입인지 먼저 구분하세요.'});
+    if(!r.vatApplicable && !preset.exempt){
+      out.push({lv:'info', t:'입력한 금액에 부가세가 포함되어 있다면 공급가액(총액 ÷ 1.1) ' + fmtWon(Math.round(bidBase / (1 + th.vatRate))) + '으로 다시 확인하세요. 선정지침 기준은 부가세를 제외한 금액입니다.'});
+    }
+  }
+  if(bidBase > th.bidMin && r.asset === 'ltsm'){
+    out.push({lv:'warn', t:'장기수선충당금 집행은 장기수선계획 반영과 입주자대표회의 의결(또는 계획에 정한 절차)을 먼저 확인하세요.'});
+  }
+  if(r.asset === 'ltsm'){
+    if(r.pay === 'ltsm_bank') out.push({lv:'ok', t:'장기수선충당금은 별도 계좌로 예치·관리해야 하므로, 지출도 장기수선충당예치금 계좌에서 이체하세요(제24조).'});
+    else out.push({lv:'danger', act:{label:'장충금 계좌로 바꾸기', pay:'ltsm_bank'}, t:'장기수선충당금은 관리비 운영계좌가 아닌 별도 예치 계좌에서 집행해야 합니다(제24조). 결제수단을 장충금 예치금 계좌이체로 바꾸세요.'});
+  }
+  if(r.pay === 'ltsm_bank' && r.asset !== 'ltsm'){
+    out.push({lv:'danger', act:{label:'보통예금으로 바꾸기', pay:'bank'}, t:'장기수선충당예치금 계좌는 장기수선충당금 전용입니다. 관리비 지출은 보통예금(관리비 운영계좌)에서 이체하세요(제24조).'});
+  }
+  if(r.asset === 'tangible'){
+    out.push({lv:'warn', t:'예산 외 유형자산 취득은 입주자대표회의 사전 승인이 필요합니다(제34조). 내용연수는 입대의 의결로 정하고 정액법·잔존가치 0(제36조).'});
+  }
+  if(r.asset === 'inventory'){
+    out.push({lv:'info', t:'재고자산은 계속기록법으로 입·출고를 기록하고, 연말 실사(제39조)와 매월 장부·관리대장 잔액 일치(제40조)를 확인하세요.'});
+  }
+  if(r.asset === 'prepaid'){
+    out.push({lv:'info', t:'선납분은 선급비용으로 계상하고 보험기간에 맞춰 매월 비용으로 대체합니다. 회계연도를 넘기는 부분을 빠뜨리지 마세요.'});
+  }
+  if(post.wh && post.wh.kind){
+    out.push({lv:'info', t:`원천징수 ${fmtWon(post.wh.income + post.wh.local)} — ${post.wh.label}. 다음 달 10일까지 신고·납부하고 지급명세서를 제출합니다.`});
+  }
+  if(r.pay === 'card'){
+    out.push({lv:'info', t:'신용·직불·체크카드 지출은 제25조 지출 원칙의 예외입니다. 카드 매출전표를 적격증빙으로 보관하세요.'});
+  }
+  if(r.vatApplicable){
+    out.push({lv:'warn', t:'주거용 공동주택 관리비는 부가세 면세가 원칙이라 매입세액을 공제받지 못하고 총액을 비용·원가에 포함합니다. 과세수익사업(상가·복리시설 임대 등)분만 매입세액을 공제하세요.'});
+  } else if(r.asset !== 'ltsm' && r.asset !== 'none' && !preset.exempt && r.vat === 'exempt'){
+    out.push({lv:'info', t:'면세 거래로 보아 세금계산서의 부가세 포함 총액을 비용으로 계상합니다(매입세액 불공제).'});
+  }
+  if(A >= 30000){
+    out.push({lv:'info', t:'3만 원 초과 거래는 세금계산서·카드전표·현금영수증 등 적격증빙을 수취해야 합니다(제17조 제7호).'});
+  }
+  const exemptPresets = ['utility','telecom','labor','welfare'];
+  if(exemptPresets.includes(preset.id)){
+    out.push({lv:'ok', t:'공공요금·인건비·정례 확정경비는 지출원인행위결의서 작성을 생략할 수 있습니다(제26조 제3항). 단 배정예산 범위 확인은 필요합니다.'});
+  } else {
+    out.push({lv:'info', t:'배정된 예산 범위에서 지출원인행위결의서를 작성하고, 지출 시 지출결의서·증빙을 갖추세요(제26조).'});
+  }
+  if(preset.id === 'mechpark' && r.asset === 'ltsm'){
+    out.push({lv:'warn', t:'오토발렛 기계식주차장은 2026. 7. 30. 신설 항목입니다. 시행 전 설치 단지는 2027. 1. 30. 전후까지 장기수선계획을 수립·조정해야 합니다(부칙 제3조).'});
+  }
+  return out;
+}
+
+/* 동일 품목 다른 상황 비교 (조건 하나만 바꿔 재판정) */
+function buildAlternatives(r){
+  const preset = r.preset;
+  const out = [];
+  const seen = new Set();
+  for(const q of visibleQuestions(preset, r.answers)){
+    for(const o of optList(q)){
+      if(o.v === r.answers[q.id]) continue;
+      const a2 = Object.assign({}, r.answers, {[q.id]: o.v});
+      const r2 = resolve({answers:a2, presetId:preset.id});
+      if(r2.acct.id === r.acct.id) continue;
+      const key = q.id + '|' + o.v + '|' + r2.acct.id;
+      if(seen.has(key)) continue;
+      seen.add(key);
+      out.push({q:q.label, opt:o.t, acct:r2.acct, asset:r2.asset});
+    }
+  }
+  return out.slice(0,6);
+}
+
+/* 기준팩 버전 올리기 + 이력 */
+function bumpVersion(summary, details){
+  const base = String(PACK.version).split('+')[0];
+  const n = (String(PACK.version).includes('+') ? parseInt(String(PACK.version).split('+')[1]) : 0) + 1;
+  PACK.version = base + '+' + n;
+  PACK.updatedAt = todayStr();
+  PACK.changelog = PACK.changelog || [];
+  PACK.changelog.unshift({version:PACK.version, at:nowStr(), by:'사용자', summary, details:details||[]});
+  saveJSON(LS_PACK, PACK);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   5. UI — 탭 1 판별·분개기
+   ───────────────────────────────────────────────────────────── */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+let catFilter = '';
+let presetQuery = '';
+
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('on'), 2100);
+}
+function updateBadge(){
+  $('#verText').textContent = '기준팩 v' + PACK.version;
+  $('#verLaw').textContent = '고시 제2023-300호 · 별표1 2026.7.30 개정';
+}
+
+/* 탭 */
+function goTab(id){
+  const b = $$('#tabs .tab').find(x => x.dataset.tab === id);
+  if(b) b.click();
+}
+function bindTabs(){
+  $$('#tabs .tab').forEach(b => b.addEventListener('click', () => {
+    $$('#tabs .tab').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    $$('.tabpane').forEach(p => p.classList.remove('active'));
+    const pane = $('#tab-' + b.dataset.tab);
+    if(pane) pane.classList.add('active');
+    if(b.dataset.tab === 't3') renderTab3();
+    if(b.dataset.tab === 't4') renderVouchers();
+  }));
+}
+
+/* 프리셋 목록 */
+function presetMatches(p, text){
+  if(!text) return true;
+  const t = text.replace(/\s+/g,'').toLowerCase();
+  const hay = (p.name + ' ' + p.keywords + ' ' + p.cat).replace(/\s+/g,'').toLowerCase();
+  return hay.includes(t);
+}
+function renderChips(){
+  const box = $('#catChips');
+  const cats = ['전체'].concat(Array.from(new Set(PACK.presets.map(p => p.cat))));
+  box.innerHTML = cats.map(c => {
+    const on = (c === '전체' && !catFilter) || c === catFilter;
+    return '<button class="chip' + (on?' on':'') + '" data-cat="' + esc(c === '전체' ? '' : c) + '">' + esc(c) + '</button>';
+  }).join('');
+  Array.from(box.children).forEach(b => b.addEventListener('click', () => {
+    catFilter = b.dataset.cat; renderChips(); renderPresetList();
+  }));
+}
+function renderPresetList(){
+  const list = $('#presetList');
+  const items = PACK.presets.filter(p => (!catFilter || p.cat === catFilter) && presetMatches(p, presetQuery));
+  if(!items.length){
+    list.innerHTML = '<div class="hint" style="padding:14px 6px">검색 결과가 없습니다. 아래 직접 입력을 써 보세요.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  items.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'preset-item' + (p.id === S.presetId ? ' on' : '');
+    b.innerHTML = '<span class="ico">' + (p.icon || '•') + '</span><span style="min-width:0"><span class="nm">' + esc(p.name) + '</span><span class="ct">' + esc(p.cat) + '</span></span>';
+    b.addEventListener('click', () => selectPreset(p.id));
+    list.appendChild(b);
+  });
+}
+function selectPreset(id, keepCustom){
+  S.presetId = id;
+  S.answers = {};
+  if(!keepCustom) S.custom = '';
+  S.whTouched = false; S.wh = 'none';
+  const p = getPreset(id);
+  if(p.exempt) S.vat = 'exempt';
+  $('#customItem').value = S.custom || '';
+  renderPresetList(); renderQuestions(); syncCommon(); renderResult();
+}
+function bestPresetFor(text){
+  const t = String(text).replace(/\s+/g,'').toLowerCase();
+  let best = null, score = 0;
+  PACK.presets.forEach(p => {
+    let s = 0;
+    (p.keywords + ' ' + p.name).split(/\s+/).forEach(k => {
+      const kk = k.replace(/\s+/g,'').toLowerCase();
+      if(kk && kk.length > 1 && t.includes(kk)) s += kk.length;
+    });
+    if(s > score){ score = s; best = p; }
+  });
+  return score >= 2 ? best : null;
+}
+
+/* 질문 */
+function renderQuestions(){
+  const p = getPreset(S.presetId);
+  const ans = fillAnswers(p, S.answers);
+  const qs = visibleQuestions(p, ans);
+  const area = $('#qArea');
+  area.innerHTML = '';
+  if(!qs.length){
+    area.innerHTML = '<div class="hint">이 품목은 추가 조건 없이 바로 판별합니다.</div>';
+  }
+  qs.forEach(q => {
+    const wrap = document.createElement('div'); wrap.className = 'q';
+    const lab = document.createElement('label'); lab.className = 'q-label';
+    lab.textContent = q.label;
+    const sel = document.createElement('select');
+    optList(q).forEach(o => {
+      const op = document.createElement('option');
+      op.value = o.v; op.textContent = o.t;
+      if(o.v === ans[q.id]) op.selected = true;
+      sel.appendChild(op);
+    });
+    sel.addEventListener('change', () => {
+      S.answers[q.id] = sel.value;
+      renderQuestions(); renderResult();
+    });
+    wrap.appendChild(lab); wrap.appendChild(sel);
+    if(q.help){ const h = document.createElement('div'); h.className = 'q-help'; h.textContent = q.help; wrap.appendChild(h); }
+    area.appendChild(wrap);
+  });
+}
+
+function syncCommon(){
+  $('#amt').value = S.amount ? fmt(S.amount) : '';
+  $('#vat').value = S.vat;
+  $('#pay').value = S.pay;
+  $('#months').value = S.months;
+  $('#lifeYears').value = S.lifeYears;
+  $('#wh').value = S.wh || 'none';
+  const r0 = resolve();
+  $('#wh').value = r0.wh || 'none';
+  $('#periodFields').style.display = (r0.asset === 'prepaid' || r0.asset === 'tangible'
+      || (r0.asset === 'reclass' && (r0.preset.corrType === 'asset' || r0.preset.corrType === 'period'))) ? '' : 'none';
+}
+
+/* 결과 렌더 */
+function acctGroupLabel(g){
+  return { '일반관리비':'관리비 · 일반관리비', '공용관리비':'관리비 · 공용관리비', '사용료':'사용료 (관리비 구분)',
+    '장기수선':'장기수선충당금', '관리외':'관리외비용', '자산':'자산', '부채':'부채', '참고':'참고' }[g] || g;
+}
+function pathText(acct){
+  if(acct.path === '—') return '관리주체 회계 계상 대상 아님';
+  if(acct.path === acct.name) return acct.group + ' 〉 ' + acct.name;
+  return acct.path + ' 〉 ' + acct.name;
+}
+function stageHTML(st, idx){
+  const num = '①②③④⑤⑥'[idx] || (idx + 1);
+  const dr = st.lines.filter(l => l.side === '차');
+  const cr = st.lines.filter(l => l.side === '대');
+  const n = Math.max(dr.length, cr.length);
+  const totalDr = dr.reduce((a, b) => a + b.amount, 0);
+  const totalCr = cr.reduce((a, b) => a + b.amount, 0);
+  let rows = '';
+  for(let i = 0; i < n; i++){
+    const d = dr[i], c = cr[i];
+    rows += '<tr>'
+      + '<td>' + (d ? '<span class="side dr">차</span><span class="acct dr">' + esc(d.acct) + '</span>' : '<span class="empty">—</span>') + '</td>'
+      + '<td class="amt">' + (d ? fmt(d.amount) : '') + '</td>'
+      + '<td>' + (c ? '<span class="side cr">대</span><span class="acct cr">' + esc(c.acct) + '</span>' : '<span class="empty">—</span>') + '</td>'
+      + '<td class="amt">' + (c ? fmt(c.amount) : '') + '</td>'
+      + '<td class="memo">' + esc((d && d.memo) || (c && c.memo) || '') + '</td>'
+      + '</tr>';
+  }
+  rows += '<tr style="background:#fafbfd">'
+    + '<td style="font-size:10.5px;color:#6b7787;font-weight:700">합계</td><td class="amt" style="font-weight:700">' + fmt(totalDr) + '</td>'
+    + '<td></td><td class="amt" style="font-weight:700">' + fmt(totalCr) + '</td><td></td></tr>';
+  return '<div class="stage">'
+    + '<div class="stage-head"><div class="stage-title"><span class="st-no">' + num + '</span>' + esc(st.title) + '</div><div class="stage-when">' + esc(st.when || '') + '</div></div>'
+    + '<table class="jeonpyo"><thead><tr><th>차변 계정</th><th style="text-align:right">금액</th><th>대변 계정</th><th style="text-align:right">금액</th><th>적요</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + (st.note ? '<p class="stage-note">※ ' + esc(st.note) + '</p>' : '') + '</div>';
+}
+
+function corrApprovalRows(){
+  return [
+    {k:'before_close', no:'①', step:'월 마감(고지서 배부) 전 발견', who:'관리사무소장 결재',
+     how:'당월 장부·부과 자료에 바로 반영. 정정전표는 다음 날 이후 변경이므로 소장 결재(제16조 제4항 제2호)'},
+    {k:'after_bill', no:'②', step:'고지서 배부 후 · 당해 연도', who:'주택관리업자(위탁) / 입주자대표회의(자치) 결재 + 감사 통지',
+     how:'과거 부과·장부 소급 금지. 당월(다음 달) 부과액에서 증감 반영(제16조 제4항 제3호)'},
+    {k:'prior_year', no:'③', step:'전년도 결산 완료 후', who:'입주자대표회의 의결 + 감사 보고',
+     how:'전기오류수정이익·손실로 처리, 과거 부과 소급 금지'}
+  ];
+}
+function renderCorrPanel(r){
+  const box = $('#corrPanel');
+  if(!box) return;
+  if(r.asset !== 'reclass'){ box.style.display = 'none'; return; }
+  const f = (r.answers && r.answers.found) || 'before_close';
+  const rows = corrApprovalRows();
+  const cur = rows.find(x => x.k === f) || rows[0];
+  box.style.display = '';
+  $('#corrArea').innerHTML = '<div class="warn-item ok" style="margin-bottom:8px"><span class="wi">🧭</span><span>현재 선택: <b>' + esc(cur.step) + '</b> → <b>' + esc(cur.who) + '</b></span></div>'
+    + '<table class="cmp-table"><thead><tr><th style="width:24%">발견 시점</th><th style="width:34%">결재선</th><th>정정 방법</th></tr></thead><tbody>'
+    + rows.map(x => '<tr' + (x.k === f ? ' style="background:#eef7f4"' : '') + '>'
+        + '<td style="font-weight:600;color:#243449">' + x.no + ' ' + esc(x.step) + (x.k === f ? ' <span class="tag ok" style="font-size:9.5px;padding:1px 5px">현재</span>' : '') + '</td>'
+        + '<td>' + esc(x.who) + '</td><td style="color:#5f6b7a">' + esc(x.how) + '</td></tr>').join('')
+    + '</tbody></table>'
+    + '<p class="ltsm-note" style="margin-top:7px">전진적 정정 — 과거 부과·장부는 소급해 고치지 않고 다음 달(당월) 부과분에 반영합니다. 원전표 사본·정정전표·경위서를 함께 편철하세요.</p>';
+}
+
+function renderResult(){
+  const r = resolve();
+  const post = buildPosting(r);
+  const warns = buildWarnings(r, post);
+  const acct = r.acct;
+
+  $('#resAcct').textContent = acct.name;
+  $('#resPath').textContent = pathText(acct);
+
+  const tags = [];
+  const gcls = (acct.group === '일반관리비' || acct.group === '공용관리비') ? 'brand' :
+               (acct.group === '사용료') ? 'brand' : (acct.group === '장기수선') ? 'ok' :
+               (acct.group === '자산') ? 'brand' : 'gray';
+  tags.push('<span class="tag ' + gcls + '">' + esc(acctGroupLabel(acct.group)) + '</span>');
+  if(r.asset === 'ltsm') tags.push('<span class="tag ok">별도계좌 집행</span>');
+  if(r.asset === 'inventory') tags.push('<span class="tag brand">재고자산 경유</span>');
+  if(r.asset === 'tangible') tags.push('<span class="tag brand">감가상각 대상</span>');
+  if(r.asset === 'prepaid') tags.push('<span class="tag brand">선급비용·월할</span>');
+  if(r.asset === 'reclass') tags.push('<span class="tag warn">정정 분개</span>');
+  if(bidBaseOf(r) > T().bidMin && r.asset !== 'reclass') tags.push('<span class="tag warn">경쟁입찰 확인</span>');
+  if(r.pay === 'cash' && r.amount >= T().cashMax) tags.push('<span class="tag danger">현금 지급 불가</span>');
+  if(post.wh) tags.push('<span class="tag gray">원천징수 ' + (post.wh.kind === 'biz' ? '3.3%' : post.wh.kind === 'other' ? '8.8%' : '일용') + '</span>');
+  $('#resTags').innerHTML = tags.join('');
+
+  let reason = '';
+  if(S.custom) reason += '<span style="color:#7a8798">직접 입력 「' + esc(S.custom) + '」 — 가장 유사한 품목 기준으로 판별했습니다.</span><br>';
+  reason += esc(r.rule.why || '');
+  if(r.rule.note) reason += '<br><span style="color:#7a8798;font-size:11.5px">※ ' + esc(r.rule.note) + '</span>';
+  $('#resReason').innerHTML = reason;
+
+  const icon = {danger:'⛔', warn:'⚠️', info:'ℹ️', ok:'✅'};
+  $('#warnArea').innerHTML = warns.map(w => '<div class="warn-item ' + w.lv + '"><span class="wi">' + (icon[w.lv] || '·') + '</span><span>' + w.t
+      + (w.act ? ' <button class="btn sm" style="margin-left:4px;vertical-align:middle" data-fixpay="' + w.act.pay + '">' + esc(w.act.label) + '</button>' : '') + '</span></div>').join('');
+  Array.from($('#warnArea').querySelectorAll('button[data-fixpay]')).forEach(b => b.addEventListener('click', () => {
+    S.pay = b.dataset.fixpay;
+    $('#pay').value = S.pay;
+    renderResult();
+    toast('결제수단을 바꿨습니다');
+  }));
+
+  const alts = buildAlternatives(r);
+  if(alts.length){
+    $('#cmpArea').innerHTML = '<table class="cmp-table"><thead><tr><th style="width:46%">만약 이 조건이었다면</th><th>계정과목</th></tr></thead><tbody>'
+      + alts.map(a => '<tr><td class="if">' + esc(a.q) + ' <span class="arw">→</span> ' + esc(a.opt) + '</td><td class="ac">' + esc(a.acct.name) + (a.asset === 'ltsm' ? ' <span class="tag ok" style="font-size:9.5px;padding:1px 6px">장충금</span>' : '') + '</td></tr>').join('')
+      + '</tbody></table>';
+  } else {
+    $('#cmpArea').innerHTML = '<div class="hint">이 품목은 조건을 바꿔도 계정과목이 달라지지 않습니다.</div>';
+  }
+
+  const meta = '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:#5f6b7a;background:#fafbfd;border:1px solid var(--line-2);border-radius:9px;padding:7px 11px;margin-bottom:10px">'
+    + '<span>총액 <b style="color:#182230">' + fmtWon(r.amount) + '</b></span>'
+    + (r.asset === 'reclass' ? '' : '<span>계약금액(부가세 제외) <b style="color:#182230">' + fmtWon(bidBaseOf(r)) + '</b> · ' + (bidBaseOf(r) <= T().bidMin ? '수의계약 가능' : '경쟁입찰 대상') + '</span>')
+    + '<span>결제 <b style="color:#182230">' + esc(post.payLabel) + '</b></span>'
+    + '<span>부가세 <b style="color:#182230">' + (r.asset === 'reclass' ? '—' : post.vat ? fmtWon(post.vat) + ' (공급가액 ' + fmtWon(post.supply) + ')' : '면세·총액') + '</b></span>'
+    + (post.wh ? '<span>실지급 <b style="color:#182230">' + fmtWon(post.wh.net) + '</b></span>' : '')
+    + '<span>기준 <b style="color:#182230">v' + esc(PACK.version) + '</b></span></div>';
+
+  if(post.none){
+    $('#entriesArea').innerHTML = meta + '<div class="warn-item info"><span class="wi">ℹ️</span><span>이 거래는 관리주체 회계에서 비용으로 계상하지 않으므로 분개 예시가 없습니다. 공사를 대행하고 비용만 세대에 부과하는 경우 미수금·예수금 정산 분개를 별도로 검토하세요.</span></div>';
+  } else {
+    $('#entriesArea').innerHTML = meta + post.stages.map((st, i) => stageHTML(st, i)).join('');
+  }
+
+  /* 근거 */
+  const basis = (r.preset.basis || []).slice();
+  if(r.asset !== 'reclass') basis.push({law:'회계처리기준', art:'제25조', text:'지출은 물품·용역 공급자 명의의 금융기관 계좌로 지급해야 하며, 여비·교통비 / 1건당 10만 원 미만 / 신용·직불·체크카드 지출만 예외입니다.', quote:'제25조(지출의 원칙) 지출은 물품 또는 용역 공급자 명의의 금융기관 계좌로 지급하여야 한다. 다만, 다음 각 호의 방법으로 지출하는 경우에는 그렇지 않다.'});
+  if(r.asset === 'ltsm') basis.push({law:'회계처리기준', art:'제24조', text:'장기수선충당금은 별도의 계좌로 예치·관리해야 하며, 집행도 그 계좌에서 이루어져야 합니다.', quote:'제24조(수입금의 관리) ① 관리주체는 관리비등을 지정 금융기관을 통해 수납 및 예치·보관하여야 한다. 이때 장기수선충당금은 별도의 계좌로 예치·관리하여야 한다.'});
+  if(r.asset === 'tangible') basis.push({law:'회계처리기준', art:'제34조·제36조', text:'예산 외 유형자산 취득은 입대의 승인을 받고, 감가상각은 정액법·잔존가치 0으로 처리합니다.'});
+  if(r.asset === 'inventory') basis.push({law:'회계처리기준', art:'제33조', text:'재고자산의 입·출고는 계속기록법, 출고가격은 선입선출법 또는 평균법으로 계속 적용합니다.'});
+  if(r.pay === 'credit' || r.pay === 'card') basis.push({law:'회계처리기준', art:'제16조', text:'모든 거래는 전표로 처리하며, 발생 시점의 대체전표와 지급 시점의 출금전표로 구분해 편철합니다.'});
+  if(post.wh) basis.push({law:'소득세법', art:'제127조·제129조', text:'원천징수 의무자는 소득 지급 시 세액을 원천징수하고 다음 달 10일까지 신고·납부하며 지급명세서를 제출합니다.', quote:'사업소득 3%(지방소득세 0.3%), 기타소득 20%(필요경비 반영 시 실효 8.8%), 일용근로소득은 (일급−15만원)×6%에 세액공제 55%를 적용합니다.'});
+  if(bidBaseOf(r) > T().bidMin && r.asset !== 'reclass') basis.push({law:'선정지침', art:'별표 2 제6호 — 공사·용역 500만원(부가세 제외) 초과', text:'계약금액(부가세 제외)이 500만 원을 초과하면 경쟁입찰(전자입찰)로 사업자를 선정해야 하며, 입찰공고·입대의 의결·계약 절차를 갖춥니다. 이하이면 2인 이상 견적서를 받아 수의계약할 수 있습니다.', quote:'[별표 2] 수의계약의 대상 … 6. 공사 및 용역 등의 금액이 500만원(부가가치세를 제외한 금액을 말한다) 이하인 경우로서, 2인 이상의 견적서를 받은 경우. 다만, 이 경우 동일한 목적을 달성하기 위한 공사 및 용역 등을 시기나 물량으로 나누어 계약할 수 없다.'});
+  const seenArts = new Set();
+  const lawName = k => { const l = lawOf(k); return l.name; };
+  const lawDoc = k => { const l = lawOf(k); return l.doc || ''; };
+  $('#basisArea').innerHTML = basis.filter(b => {
+    const key = b.law + '|' + b.art; if(seenArts.has(key)) return false; seenArts.add(key); return true;
+  }).map(b => '<div class="basis-card"><div class="bl">' + esc(lawName(b.law)) + ' <span class="doc">' + esc(b.art) + (lawDoc(b.law) ? ' · ' + esc(lawDoc(b.law)) : '') + '</span></div>'
+      + '<div class="bt">' + esc(b.text) + '</div>'
+      + (b.quote ? '<div class="bq">' + esc(b.quote) + '</div>' : '') + '</div>').join('');
+
+  /* 별표1 대조 */
+  const keys = r.preset.ltsmKeys || [];
+  if(keys.length){
+    const rows = LTSM_REF.filter(x => keys.some(k => x.item.includes(k) || x.cat.includes(k)));
+    $('#ltsmPanel').style.display = '';
+    $('#ltsmArea').innerHTML = '<table class="ltsm-table"><thead><tr><th>분야</th><th>공사종별</th><th>수선방법·주기·수선율</th></tr></thead><tbody>'
+      + rows.map(x => '<tr><td style="color:#7a8798">' + esc(x.area) + '<br>' + esc(x.cat) + '</td><td>' + esc(x.item) + '</td><td class="cyc">' + esc(x.method) + (x.note ? '<div style="color:#8b97a6;font-size:10px;white-space:normal;margin-top:2px">' + esc(x.note) + '</div>' : '') + '</td></tr>').join('')
+      + '</tbody></table><p class="ltsm-note">출처: 공동주택관리법 시행규칙 [별표 1] 장기수선계획의 수립기준 (개정 2026. 7. 30.). 전면수선 최소단위는 2025 실무 가이드라인 A·B·C타입으로 판단합니다.</p>';
+  } else {
+    $('#ltsmPanel').style.display = 'none';
+  }
+
+  $('#periodFields').style.display = (r.asset === 'prepaid' || r.asset === 'tangible'
+      || (r.asset === 'reclass' && (r.preset.corrType === 'asset' || r.preset.corrType === 'period'))) ? '' : 'none';
+  renderCorrPanel(r);
+  if(document.activeElement !== $('#wh')) $('#wh').value = r.wh || 'none';
+  window._lastResult = {r, post, warns};
+}
+
+/* 전표 텍스트 */
+function postingText(r, post){
+  const L = [];
+  L.push('[공동주택 회계 전표 분개 예시]');
+  L.push('품목: ' + (S.custom || r.preset.name));
+  L.push('계정과목: ' + r.acct.name + ' (' + pathText(r.acct) + ')');
+  L.push('금액: ' + fmtWon(r.amount) + ' / 결제: ' + post.payLabel);
+  L.push('적용 기준: 기준팩 v' + PACK.version + ' (고시 제2023-300호, 별표1 2026.7.30 개정)');
+  post.stages.forEach((st, i) => {
+    L.push('');
+    L.push('(' + (i + 1) + ') ' + st.title + ' [' + (st.when || '') + ']');
+    const dr = st.lines.filter(l => l.side === '차');
+    const cr = st.lines.filter(l => l.side === '대');
+    for(let k = 0; k < Math.max(dr.length, cr.length); k++){
+      L.push('  차) ' + (dr[k] ? dr[k].acct + '  ' + fmtWon(dr[k].amount) : '—') + '   |   대) ' + (cr[k] ? cr[k].acct + '  ' + fmtWon(cr[k].amount) : '—'));
+    }
+    if(st.note) L.push('  ※ ' + st.note.replace(/\s+/g, ' '));
+  });
+  if(post.wh) L.push('', '원천징수: ' + post.wh.label + ' → 소득세 ' + fmtWon(post.wh.income) + ', 지방소득세 ' + fmtWon(post.wh.local) + ', 실지급 ' + fmtWon(post.wh.net));
+  return L.join('\n');
+}
+function copyText(text){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(() => toast('전표를 복사했습니다')).catch(() => fallbackCopy(text));
+  } else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('전표를 복사했습니다'); } catch(e){ toast('복사에 실패했습니다'); }
+  ta.remove();
+}
+
+/* 저장 */
+function makeVoucher(){
+  const r = resolve();
+  const post = buildPosting(r);
+  const warns = buildWarnings(r, post);
+  return {
+    id: 'V' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    savedAt: nowStr(),
+    presetId: r.preset.id, presetName: r.preset.name,
+    item: (S.custom || r.preset.name),
+    acctName: r.acct.name, acctPath: pathText(r.acct), group: r.acct.group,
+    amount: r.amount, pay: r.pay, payLabel: post.payLabel,
+    vat: r.asset === 'reclass' ? '—' : r.vatApplicable ? '과세(매입세액 공제)' : '면세',
+    whLabel: post.wh ? post.wh.label : '없음',
+    supply: post.supply, vatAmt: post.vat, whNet: post.wh ? post.wh.net : null,
+    memo: post.memo, answers: r.answers,
+    stages: post.stages,
+    warnings: warns.map(w => w.lv + '|' + w.t.replace(/<[^>]+>/g, '')),
+    packVersion: PACK.version
+  };
+}
+function saveVoucher(){
+  const v = makeVoucher();
+  VOUCHERS.unshift(v);
+  if(saveJSON(LS_VAC, VOUCHERS)){
+    updateCounts(); renderVouchers();
+    toast('예시함에 저장했습니다 · ' + v.acctName);
+  }
+}
+function updateCounts(){
+  $('#vacCount').textContent = VOUCHERS.length;
+  const e = $('#stVacs'); if(e) e.textContent = VOUCHERS.length + '건';
+}
+function download(filename, text, mime){
+  const blob = new Blob([text], {type: mime || 'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   6. 탭2 비교표
+   ───────────────────────────────────────────────────────────── */
+function sideResolve(side){
+  return resolve({presetId: side.preset, answers: Object.assign({}, side.answers), amount: side.amt || 500000, whTouched:false});
+}
+function renderCaseCat(){
+  const sel = $('#caseCat');
+  const cats = Array.from(new Set(CASES.map(c => c.cat)));
+  sel.innerHTML = '<option value="">전체 카테고리</option>' + cats.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+}
+function sideCardHTML(side, label){
+  const r = sideResolve(side);
+  return '<div class="side-card">'
+    + '<div class="sc-cond">' + esc(label) + ' · ' + esc(side.cond) + '</div>'
+    + '<div class="sc-acct">' + esc(r.acct.name) + '</div>'
+    + (side.note ? '<div class="sc-note">' + esc(side.note) + '</div>' : '')
+    + '<div class="sc-go"><button data-preset="' + esc(side.preset) + '" data-answers="' + esc(JSON.stringify(side.answers || {})) + '" data-amt="' + (side.amt || '') + '">분개기로 열기 →</button></div>'
+    + '</div>';
+}
+function renderCases(){
+  const q = $('#caseSearch').value.trim().replace(/\s+/g,'').toLowerCase();
+  const cat = $('#caseCat').value;
+  const rows = CASES.filter(c => {
+    if(cat && c.cat !== cat) return false;
+    if(!q) return true;
+    const a = sideResolve(c.a), b = sideResolve(c.b);
+    const hay = (c.item + c.point + c.cat + c.a.cond + c.b.cond + a.acct.name + b.acct.name).replace(/\s+/g,'').toLowerCase();
+    return hay.includes(q);
+  });
+  $('#caseCount').textContent = rows.length + ' / ' + CASES.length + '건';
+  const body = $('#caseBody');
+  if(!rows.length){ body.innerHTML = '<tr><td colspan="4"><div class="empty-state">검색 조건에 맞는 사례가 없습니다.</div></td></tr>'; return; }
+  body.innerHTML = rows.map(c => '<tr>'
+    + '<td><div class="c-item">' + esc(c.item) + '</div><div class="c-cat">' + esc(c.cat) + '</div></td>'
+    + '<td>' + sideCardHTML(c.a, 'A') + '</td>'
+    + '<td>' + sideCardHTML(c.b, 'B') + '</td>'
+    + '<td><div class="c-point">' + esc(c.point) + '</div><div class="c-law">' + esc(c.law || '') + '</div></td>'
+    + '</tr>').join('');
+  Array.from(body.querySelectorAll('.sc-go button')).forEach(btn => btn.addEventListener('click', () => {
+    let ans = {};
+    try { ans = JSON.parse(btn.dataset.answers || '{}'); } catch(e){}
+    openCase(btn.dataset.preset, ans, btn.dataset.amt ? Number(btn.dataset.amt) : null);
+  }));
+}
+function openCase(preset, answers, amt){
+  S.presetId = preset;
+  S.answers = Object.assign({}, answers);
+  S.custom = '';
+  S.whTouched = false; S.wh = 'none';
+  if(amt) S.amount = amt;
+  const p = getPreset(preset);
+  if(p.exempt) S.vat = 'exempt';
+  renderPresetList(); renderQuestions(); syncCommon(); renderResult();
+  goTab('t1');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ─────────────────────────────────────────────────────────────
+   7. 탭3 기준 관리
+   ───────────────────────────────────────────────────────────── */
+function renderTab3(){
+  $('#stVer').textContent = 'v' + PACK.version;
+  $('#stVerNote').textContent = '갱신 ' + PACK.updatedAt;
+  $('#stLaws').textContent = PACK.laws.length + '개';
+  $('#stVacs').textContent = VOUCHERS.length + '건';
+  $('#stStore').textContent = storeOK ? 'localStorage — 이 브라우저에만 저장' : '저장소 사용 불가 (메모리에만 유지)';
+
+  $('#lawList').innerHTML = PACK.laws.map(l => '<div class="law-row">'
+    + '<div class="ln">' + esc(l.name) + ' <span class="ld">' + esc(l.doc) + ' · 시행 ' + esc(l.enforced) + '</span></div>'
+    + '<div class="ld" style="margin-top:2px">' + esc(l.role || '') + '</div>'
+    + '<ul>' + (l.changes || []).map(c => '<li>' + esc(c) + '</li>').join('') + '</ul>'
+    + (l.memo ? '<div class="bq" style="margin-top:5px">메모: ' + esc(l.memo) + '</div>' : '')
+    + '</div>').join('');
+
+  $('#changelogList').innerHTML = (PACK.changelog || []).map(c => '<li>'
+    + '<div class="cv">v' + esc(c.version) + ' <span class="cd">' + esc(c.at) + ' · ' + esc(c.by || '기본') + '</span></div>'
+    + '<div class="cs">' + esc(c.summary) + '</div>'
+    + (c.details && c.details.length ? '<div class="cs" style="color:#7a8798">' + c.details.map(d => '· ' + esc(d)).join('<br>') + '</div>' : '')
+    + '</li>').join('') || '<li><div class="cs">이력이 없습니다.</div></li>';
+
+  const th = PACK.thresholds;
+  $('#thCash').value = th.cashMax;
+  $('#thBid').value = th.bidMin;
+  $('#thVat').value = th.vatRate;
+  $('#thBiz').value = th.whBiz;
+  $('#thOther').value = th.whOther;
+  $('#thLife').value = th.lifeYears;
+
+  renderAcctEditor();
+
+  $('#lawMemos').innerHTML = PACK.laws.map(l => '<div class="field"><label>' + esc(l.name) + ' <span style="color:#98a4b3">(' + esc(l.doc) + ')</span></label>'
+    + '<textarea data-law="' + esc(l.key) + '" rows="2" style="width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:8px;resize:vertical">' + esc(l.memo || '') + '</textarea></div>').join('');
+}
+function renderAcctEditor(){
+  const f = ($('#acctFilter').value || '').trim().toLowerCase();
+  const list = PACK.accounts.filter(a => !f || (a.name + ' ' + a.path + ' ' + a.id).toLowerCase().includes(f));
+  $('#acctEditBody').innerHTML = list.map(a => '<tr data-id="' + esc(a.id) + '">'
+    + '<td class="idc">' + esc(a.id) + '</td>'
+    + '<td><input data-f="path" value="' + esc(a.path) + '"></td>'
+    + '<td><input data-f="name" value="' + esc(a.name) + '"></td>'
+    + '<td><input data-f="group" value="' + esc(a.group) + '" class="grp"></td>'
+    + '</tr>').join('');
+  $('#acctEditNote').textContent = list.length + '개 계정 표시 / 전체 ' + PACK.accounts.length + '개';
+}
+
+/* ─────────────────────────────────────────────────────────────
+   8. 탭4 예시함
+   ───────────────────────────────────────────────────────────── */
+function renderVouchers(){
+  const q = ($('#vacSearch').value || '').trim();
+  const area = $('#vacArea');
+  const list = VOUCHERS.filter(v => !q || [v.item, v.acctName, v.memo, v.presetName, v.payLabel].join(' ').includes(q));
+  updateCounts();
+  if(!list.length){
+    area.innerHTML = '<div class="empty-state"><div class="big">🗂️</div>'
+      + (VOUCHERS.length ? '검색 결과가 없습니다.' : '저장된 전표 예시가 없습니다.<br>탭 1에서 판별한 뒤 <b>예시함에 저장</b>을 눌러 보세요.')
+      + '</div>';
+    return;
+  }
+  area.innerHTML = '<table class="vac-table"><thead><tr><th>저장일시</th><th>품목</th><th>계정과목</th><th style="text-align:right">금액</th><th>결제·증빙</th><th style="text-align:right">관리</th></tr></thead><tbody>'
+    + list.map(v => '<tr data-id="' + esc(v.id) + '">'
+      + '<td class="no">' + esc(v.savedAt) + '</td>'
+      + '<td><div class="it">' + esc(v.item) + '</div><div style="font-size:10.5px;color:#98a4b3">' + esc(v.presetName) + '</div></td>'
+      + '<td><div class="ac">' + esc(v.acctName) + '</div><div style="font-size:10.5px;color:#98a4b3">' + esc(v.acctPath) + '</div></td>'
+      + '<td class="n">' + fmt(v.amount) + '</td>'
+      + '<td style="font-size:11px;color:#5f6b7a">' + esc(v.payLabel) + '<br><span style="color:#98a4b3">' + esc(v.vat) + '</span></td>'
+      + '<td class="acts"><button class="btn sm" data-act="view">보기</button> <button class="btn sm" data-act="print">인쇄</button> <button class="btn sm danger" data-act="del">삭제</button></td>'
+      + '</tr>').join('') + '</tbody></table>';
+  Array.from(area.querySelectorAll('button[data-act]')).forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.closest('tr').dataset.id;
+    const v = VOUCHERS.find(x => x.id === id);
+    if(!v) return;
+    if(btn.dataset.act === 'view') showVoucher(v);
+    else if(btn.dataset.act === 'print'){ $('#printArea').innerHTML = printDoc(v); window.print(); }
+    else if(btn.dataset.act === 'del'){
+      if(confirm('이 전표 예시를 삭제할까요?\n' + v.item + ' · ' + v.acctName + ' · ' + fmtWon(v.amount))){
+        VOUCHERS = VOUCHERS.filter(x => x.id !== id);
+        saveJSON(LS_VAC, VOUCHERS); renderVouchers(); toast('삭제했습니다');
+      }
+    }
+  }));
+}
+function showVoucher(v){
+  const body = '<div class="modal-head"><div><h3>' + esc(v.item) + '</h3><div style="font-size:11.5px;color:#7a8798">' + esc(v.savedAt) + ' · 기준팩 v' + esc(v.packVersion) + '</div></div><button class="modal-close" id="mClose">✕</button></div>'
+    + '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:#5f6b7a;background:#fafbfd;border:1px solid var(--line-2);border-radius:9px;padding:8px 11px;margin-bottom:10px">'
+    + '<span>계정 <b style="color:#182230">' + esc(v.acctName) + '</b></span>'
+    + '<span>금액 <b style="color:#182230">' + fmtWon(v.amount) + '</b></span>'
+    + '<span>결제 <b style="color:#182230">' + esc(v.payLabel) + '</b></span>'
+    + '<span>부가세 <b style="color:#182230">' + esc(v.vat) + '</b></span></div>'
+    + (v.stages || []).map((st, i) => stageHTML(st, i)).join('')
+    + ((v.warnings || []).length ? '<div class="warns" style="margin-top:8px">' + v.warnings.map(w => {
+        const p = w.split('|'); const lv = p[0]; const t = p.slice(1).join('|');
+        const ic = {danger:'⛔', warn:'⚠️', info:'ℹ️', ok:'✅'}[lv] || '·';
+        return '<div class="warn-item ' + lv + '"><span class="wi">' + ic + '</span><span>' + esc(t) + '</span></div>';
+      }).join('') + '</div>' : '')
+    + '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" id="mPrint">🖨 인쇄</button><button class="btn" id="mCopy">📋 텍스트 복사</button></div>';
+  $('#modal').innerHTML = body;
+  $('#modalBg').classList.add('on');
+  $('#mClose').onclick = () => $('#modalBg').classList.remove('on');
+  $('#mPrint').onclick = () => { $('#printArea').innerHTML = printDoc(v); window.print(); };
+  $('#mCopy').onclick = () => {
+    const L = ['[공동주택 회계 전표] ' + v.item, '계정: ' + v.acctName + ' (' + v.acctPath + ')', '금액: ' + fmtWon(v.amount) + ' / ' + v.payLabel];
+    (v.stages || []).forEach((st, i) => {
+      L.push('', '(' + (i + 1) + ') ' + st.title);
+      const dr = st.lines.filter(l => l.side === '차'), cr = st.lines.filter(l => l.side === '대');
+      for(let k = 0; k < Math.max(dr.length, cr.length); k++) L.push('  차) ' + (dr[k] ? dr[k].acct + ' ' + fmtWon(dr[k].amount) : '—') + '  |  대) ' + (cr[k] ? cr[k].acct + ' ' + fmtWon(cr[k].amount) : '—'));
+    });
+    copyText(L.join('\n'));
+  };
+}
+
+/* 인쇄 문서 */
+function printDoc(v){
+  const rows = (v.stages || []).map((st, i) => stageHTML(st, i)).join('');
+  return '<div class="pr-doc"><div class="pr-title">지출전표 분개 예시</div>'
+    + '<div class="pr-sub">공동주택 회계처리기준 · 기준팩 v' + esc(v.packVersion || PACK.version) + ' · ' + esc(v.savedAt || nowStr()) + '</div>'
+    + '<div class="pr-meta"><div><span class="k">품목</span> ' + esc(v.item) + '</div>'
+    + '<div><span class="k">계정과목</span> ' + esc(v.acctName) + '</div>'
+    + '<div><span class="k">금액</span> ' + fmtWon(v.amount) + '</div>'
+    + '<div><span class="k">결제</span> ' + esc(v.payLabel) + '</div></div>'
+    + rows
+    + '<div style="margin-top:10px;font-size:9.5px;color:#555">※ 본 분개는 「공동주택 회계처리기준」(국토교통부고시 제2023-300호) 및 관련 고시·지침을 기준으로 한 참고 예시입니다. 관리규약·회계프로그램에 따라 계정 운용이 달라질 수 있습니다.</div>'
+    + '</div>';
+}
+
+/* CSV */
+function csvCell(s){ return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }
+function exportCSV(){
+  if(!VOUCHERS.length){ toast('저장된 전표가 없습니다'); return; }
+  const head = ['저장일시','품목','계정과목','금액','결제수단','부가세','원천징수','적요','분개요약','기준버전'];
+  const rows = VOUCHERS.map(v => {
+    const sum = (v.stages || []).map((st, i) => '(' + (i + 1) + ') ' + st.title + ': ' + st.lines.map(l => l.side + ')' + l.acct + ' ' + l.amount).join(' / ')).join(' | ');
+    return [v.savedAt, v.item, v.acctName, v.amount, v.payLabel, v.vat, v.whLabel, v.memo, sum, v.packVersion].map(csvCell).join(',');
+  });
+  download('전표분개_예시함_' + todayStr() + '.csv', '\ufeff' + [head.map(csvCell).join(',')].concat(rows).join('\r\n'), 'text/csv;charset=utf-8');
+  toast('CSV로 내보냈습니다 · ' + VOUCHERS.length + '건');
+}
+
+/* ─────────────────────────────────────────────────────────────
+   9. 이벤트 바인딩·초기화
+   ───────────────────────────────────────────────────────────── */
+function bindEvents(){
+  bindTabs();
+
+  $('#presetSearch').addEventListener('input', e => { presetQuery = e.target.value; renderPresetList(); });
+  $('#btnCustom').addEventListener('click', runCustom);
+  $('#customItem').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); runCustom(); } });
+
+  const amt = $('#amt');
+  amt.addEventListener('input', () => {
+    const digits = amt.value.replace(/[^0-9]/g, '');
+    S.amount = digits ? Number(digits) : 0;
+    amt.value = digits ? fmt(Number(digits)) : '';
+    renderResult();
+  });
+  $('#vat').addEventListener('change', e => { S.vat = e.target.value; renderResult(); });
+  $('#pay').addEventListener('change', e => { S.pay = e.target.value; renderResult(); });
+  $('#wh').addEventListener('change', e => { S.wh = e.target.value; S.whTouched = true; renderResult(); });
+  $('#months').addEventListener('input', e => { S.months = Math.max(1, Number(e.target.value) || 12); renderResult(); });
+  $('#lifeYears').addEventListener('input', e => { S.lifeYears = Math.max(1, Number(e.target.value) || 5); renderResult(); });
+
+  $('#btnCopy').addEventListener('click', () => {
+    const {r, post} = window._lastResult || {};
+    if(r) copyText(postingText(r, post));
+  });
+  $('#btnSave').addEventListener('click', saveVoucher);
+  $('#btnReset1').addEventListener('click', () => {
+    S.answers = {}; S.custom = ''; S.amount = 500000; S.vat = 'exempt'; S.pay = 'bank';
+    S.wh = 'none'; S.whTouched = false; S.months = 12; S.lifeYears = 5;
+    $('#customItem').value = '';
+    renderQuestions(); syncCommon(); renderResult(); toast('조건을 초기화했습니다');
+  });
+  $('#btnQuickPrint').addEventListener('click', () => {
+    const v = makeVoucher();
+    $('#printArea').innerHTML = printDoc(v);
+    window.print();
+  });
+
+  $('#caseSearch').addEventListener('input', renderCases);
+  $('#caseCat').addEventListener('change', renderCases);
+
+  $('#btnExport').addEventListener('click', () => {
+    PACK.exportedAt = nowStr();
+    download('기준팩_공동주택회계_v' + PACK.version + '.json', JSON.stringify(PACK, null, 2), 'application/json');
+    toast('기준팩 JSON을 내보냈습니다');
+  });
+  $('#importFile').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try {
+        const p = JSON.parse(fr.result);
+        if(!validPack(p)) throw new Error('필수 항목(packId·version·accounts·presets·thresholds·laws)이 없습니다');
+        PACK = p;
+        PACK.changelog = PACK.changelog || [];
+        S.presetId = PACK.presets[0].id; S.answers = {}; S.custom = '';
+        PACK.changelog.unshift({version:PACK.version, at:nowStr(), by:'사용자', summary:'기준팩 가져오기', details:['외부 JSON 적용 — 저장된 전표 ' + VOUCHERS.length + '건은 그대로 유지']});
+        saveJSON(LS_PACK, PACK);
+        renderAll();
+        toast('기준팩 v' + PACK.version + ' 적용 완료 (전표 ' + VOUCHERS.length + '건 유지)');
+      } catch(err) {
+        alert('가져오기 실패: ' + err.message);
+      }
+    };
+    fr.readAsText(f, 'utf-8');
+    e.target.value = '';
+  });
+  $('#btnRestore').addEventListener('click', () => {
+    if(!confirm('기준팩을 최초 기본값(v' + DEFAULT_PACK.version + ')으로 되돌릴까요?\n수정한 계정과목·기준·메모는 사라지고, 저장된 전표 예시는 유지됩니다.')) return;
+    PACK = deepClone(DEFAULT_PACK);
+    saveJSON(LS_PACK, PACK);
+    renderAll();
+    toast('기본 기준팩으로 초기화했습니다');
+  });
+
+  $('#btnSaveThresholds').addEventListener('click', () => {
+    const before = JSON.stringify(PACK.thresholds);
+    PACK.thresholds = {
+      cashMax: Math.max(0, Number($('#thCash').value) || 0),
+      bidMin: Math.max(0, Number($('#thBid').value) || 0),
+      vatRate: Math.max(0, Number($('#thVat').value) || 0),
+      whBiz: Math.max(0, Number($('#thBiz').value) || 0),
+      whOther: Math.max(0, Number($('#thOther').value) || 0),
+      lifeYears: Math.max(1, Number($('#thLife').value) || 5)
+    };
+    if(JSON.stringify(PACK.thresholds) === before){ toast('변경된 값이 없습니다'); return; }
+    bumpVersion('주의 기준(임계값) 변경', ['현금 지출 한도 ' + fmtWon(PACK.thresholds.cashMax), '경쟁입찰 기준 ' + fmtWon(PACK.thresholds.bidMin), '부가세율 ' + (PACK.thresholds.vatRate * 100) + '%']);
+    renderTab3(); updateBadge(); renderResult();
+    toast('기준을 저장했습니다 · v' + PACK.version);
+  });
+
+  $('#acctFilter').addEventListener('input', renderAcctEditor);
+  $('#btnAddAcct').addEventListener('click', () => {
+    const id = 'user_' + Date.now().toString(36);
+    PACK.accounts.push({id, path:'사용자 〉 ', name:'새 계정', group:'참고', note:''});
+    renderAcctEditor();
+    toast('계정과목 행을 추가했습니다. 경로·계정명을 입력한 뒤 저장하세요.');
+  });
+  $('#btnSaveAccts').addEventListener('click', () => {
+    const before = JSON.stringify(PACK.accounts);
+    const rows = Array.from($('#acctEditBody').querySelectorAll('tr'));
+    rows.forEach(tr => {
+      const a = PACK.accounts.find(x => x.id === tr.dataset.id);
+      if(!a) return;
+      a.path = tr.querySelector('[data-f="path"]').value.trim();
+      a.name = tr.querySelector('[data-f="name"]').value.trim();
+      a.group = tr.querySelector('[data-f="group"]').value.trim() || a.group;
+    });
+    if(JSON.stringify(PACK.accounts) === before){ toast('변경된 내용이 없습니다'); return; }
+    bumpVersion('계정과목 편집', ['계정과목 이름·경로 수정 (' + PACK.accounts.length + '개)']);
+    renderAll();
+    toast('계정과목을 저장했습니다 · v' + PACK.version);
+  });
+  $('#btnSaveLaws').addEventListener('click', () => {
+    const before = JSON.stringify(PACK.laws.map(l => l.memo || ''));
+    Array.from($('#lawMemos').querySelectorAll('textarea[data-law]')).forEach(ta => {
+      const l = PACK.laws.find(x => x.key === ta.dataset.law);
+      if(l) l.memo = ta.value.trim();
+    });
+    if(JSON.stringify(PACK.laws.map(l => l.memo || '')) === before){ toast('변경된 메모가 없습니다'); return; }
+    bumpVersion('법령 메모 편집', ['조문 해설·사내 기준 메모 갱신']);
+    renderTab3();
+    toast('법령 메모를 저장했습니다 · v' + PACK.version);
+  });
+
+  $('#vacSearch').addEventListener('input', renderVouchers);
+  $('#btnCsv').addEventListener('click', exportCSV);
+  $('#btnPrintList').addEventListener('click', () => {
+    if(!VOUCHERS.length){ toast('저장된 전표가 없습니다'); return; }
+    $('#printArea').innerHTML = VOUCHERS.map(v => printDoc(v)).join('');
+    window.print();
+  });
+  $('#btnClearAll').addEventListener('click', () => {
+    if(!VOUCHERS.length){ toast('저장된 전표가 없습니다'); return; }
+    if(!confirm('저장된 전표 예시 ' + VOUCHERS.length + '건을 모두 삭제할까요? 되돌릴 수 없습니다.')) return;
+    VOUCHERS = []; saveJSON(LS_VAC, VOUCHERS); renderVouchers(); toast('전체 삭제했습니다');
+  });
+
+  $('#modalBg').addEventListener('click', e => { if(e.target === $('#modalBg')) $('#modalBg').classList.remove('on'); });
+}
+
+function runCustom(){
+  const text = $('#customItem').value.trim();
+  if(!text){ toast('품목을 입력하세요'); return; }
+  const p = bestPresetFor(text);
+  if(p){
+    selectPreset(p.id, true);
+    S.custom = text;
+    $('#customItem').value = text;
+    renderResult();
+    toast('「' + text + '」 → 가장 유사한 품목: ' + p.name);
+  } else {
+    S.custom = text;
+    renderResult();
+    toast('일치하는 품목이 없어 현재 기준으로 판별했습니다');
+  }
+}
+
+function renderAll(){
+  updateBadge();
+  renderChips();
+  renderPresetList();
+  renderQuestions();
+  syncCommon();
+  renderResult();
+  renderCaseCat();
+  renderCases();
+  renderTab3();
+  renderVouchers();
+  updateCounts();
+}
+
+(function init(){
+  if(!storeOK){
+    const b = document.createElement('div');
+    b.className = 'warn-item danger';
+    b.style.margin = '10px 18px 0';
+    b.innerHTML = '<span class="wi">⛔</span><span>이 브라우저에서 저장 공간(localStorage)을 쓸 수 없습니다. 전표 저장·기준 저장이 유지되지 않으니, 브라우저 설정을 확인하거나 파일을 다시 열어 주세요.</span>';
+    document.querySelector('main').prepend(b);
+  }
+  bindEvents();
+  renderAll();
+})();
+</script>
+
+<!-- JMS_SPACE_PWA: 오프라인 저장 + 새 버전 자동 반영 -->
+<script>
+(function(){
+  "use strict";
+  if(!('serviceWorker' in navigator)) return;
+  try {
+    var reg = null, shown = false;
+    function badge(){
+      if (shown) return; shown = true;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = '🔄 새 버전이 준비됐어요 · 새로고침';
+      b.setAttribute('style', [
+        'position:fixed','right:12px','bottom:calc(12px + env(safe-area-inset-bottom))',
+        'z-index:2147483000','border:0','border-radius:999px','padding:11px 15px',
+        'font:700 13px/1.2 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif',
+        'color:#fff','background:#15203a','box-shadow:0 10px 24px rgba(15,25,50,.35)',
+        'cursor:pointer','color-scheme:light only'
+      ].join(';'));
+      b.onclick = function(){ location.reload(); };
+      document.body.appendChild(b);
+      setTimeout(function(){ try{ b.remove(); shown = false; }catch(e){} }, 20000);
+    }
+    navigator.serviceWorker.register('./sw.js', {scope:'./'}).then(function(r){
+      reg = r;
+      r.addEventListener('updatefound', function(){
+        var nw = r.installing; if(!nw) return;
+        nw.addEventListener('statechange', function(){
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) badge();
+        });
+      });
+      r.update().catch(function(){});
+    }).catch(function(){});
+    document.addEventListener('visibilitychange', function(){
+      if (document.visibilityState === 'visible' && reg) reg.update().catch(function(){});
+    });
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>

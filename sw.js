@@ -1,0 +1,100 @@
+/* 재민이의 학습 공간 — 서비스 워커
+ * 오프라인 캐시 + 새 버전 자동 반영
+ * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
+ */
+const VERSION = 'v-20261128-1609';
+const CACHE_NAME = 'jms-space-' + VERSION;
+
+const PRECACHE = [
+  './',
+  './index.html',
+  './study.html',
+  './planner.html',
+  './game.html',
+  './payroll.html',
+  './accounting.html',
+  './law.html',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // 한 파일이 실패해도 설치는 계속되도록 개별로 담습니다.
+    const results = await Promise.all(PRECACHE.map(async (url) => {
+      try {
+        const res = await fetch(new Request(url, { cache: 'reload' }));
+        if (res && (res.ok || res.type === 'opaque')) await cache.put(url, res.clone());
+        return true;
+      } catch (e) { return false; }
+    }));
+    // 새 워커를 바로 대기열에 올려 다음 접속 때 자동 반영되게 합니다.
+    await self.skipWaiting();
+    return results;
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => (k !== CACHE_NAME && k.indexOf('jms-space-') === 0) ? caches.delete(k) : null));
+    if (self.registration.navigationPreload) {
+      try { await self.registration.navigationPreload.disable(); } catch (e) {}
+    }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+function isHTML(url, request) {
+  if (request.mode === 'navigate') return true;
+  return url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (isHTML(url, request)) {
+    // 페이지: 인터넷이 되면 새 파일을 먼저 받아 보여주고(항상 최신), 안 되면 캐시로 엽니다.
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const res = await fetch(request);
+        if (res && res.ok) {
+          cache.put(request, res.clone());
+          return res;
+        }
+        throw new Error('bad response');
+      } catch (e) {
+        const hit = await cache.match(request, { ignoreSearch: true });
+        if (hit) return hit;
+        const home = await cache.match('./index.html');
+        if (home) return home;
+        return new Response('<h1>오프라인</h1><p>아직 저장된 화면이 없어요. 인터넷에 연결해 한 번 열어 주세요.</p>',
+          { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: 200 });
+      }
+    })());
+    return;
+  }
+
+  // 그 밖의 파일: 캐시를 먼저 쓰고, 뒤에서 조용히 새 버전으로 갱신합니다.
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const hit = await cache.match(request, { ignoreSearch: false });
+    const network = fetch(request).then((res) => {
+      if (res && res.ok) cache.put(request, res.clone());
+      return res;
+    }).catch(() => null);
+    return hit || (await network) || new Response('', { status: 504 });
+  })());
+});
