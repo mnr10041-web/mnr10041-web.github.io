@@ -3621,6 +3621,7 @@ function init(){
 init();
 </script>
 
+
 <!-- JMS_SPACE_PWA: 오프라인 저장 + 새 버전 자동 반영 -->
 <script>
 (function(){
@@ -3628,6 +3629,7 @@ init();
   if(!('serviceWorker' in navigator)) return;
   try {
     var reg = null, shown = false;
+    var hadController = !!navigator.serviceWorker.controller;
     function badge(){
       if (shown) return; shown = true;
       var b = document.createElement('button');
@@ -3644,14 +3646,13 @@ init();
       document.body.appendChild(b);
       setTimeout(function(){ try{ b.remove(); shown = false; }catch(e){} }, 20000);
     }
+    // 새 워커가 제어권을 넘겨받은 순간 알립니다(첫 설치 때는 안내하지 않음).
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if (!hadController) { hadController = true; return; }
+      badge();
+    });
     navigator.serviceWorker.register('./sw.js', {scope:'./'}).then(function(r){
       reg = r;
-      r.addEventListener('updatefound', function(){
-        var nw = r.installing; if(!nw) return;
-        nw.addEventListener('statechange', function(){
-          if (nw.state === 'installed' && navigator.serviceWorker.controller) badge();
-        });
-      });
       r.update().catch(function(){});
     }).catch(function(){});
     document.addEventListener('visibilitychange', function(){

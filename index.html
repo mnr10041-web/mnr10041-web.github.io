@@ -294,36 +294,40 @@
   }
   toastBtn.addEventListener('click', function(){ location.reload(); });
 
+  var hadController = false;
   if ('serviceWorker' in navigator) {
+    hadController = !!navigator.serviceWorker.controller;
     var reg = null;
+    var announced = false;
+
+    function announceUpdate(){
+      if (announced) return;
+      announced = true;
+      verChip.style.display = '';
+      verChip.className = 'chip update';
+      verChip.textContent = '🔄 새 버전 준비됨';
+      showToast('새 버전이 준비됐어요', true);
+    }
+
+    // 새 워커가 제어권을 넘겨받으면 알립니다. 첫 설치 때는 조용히 넘어갑니다.
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if (!hadController) { hadController = true; return; }
+      announceUpdate();
+    });
+
     navigator.serviceWorker.register('./sw.js', {scope: './'}).then(function(r){
       reg = r;
-      r.addEventListener('updatefound', function(){
-        var nw = r.installing;
-        if (!nw) return;
-        nw.addEventListener('statechange', function(){
-          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            verChip.style.display = '';
-            verChip.className = 'chip update';
-            verChip.textContent = '🔄 새 버전 준비됨';
-            showToast('새 버전이 준비됐어요', true);
-          }
-        });
-      });
-      // 접속할 때마다 새 버전 확인
       r.update().catch(function(){});
       setInterval(function(){ r.update().catch(function(){}); }, 30 * 60 * 1000);
     }).catch(function(){});
 
-    var reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', function(){
-      if (reloaded) return;
-      reloaded = true;
-      // 사용자가 작업 중일 수 있으니 바로 새로고침하지 않고, 화면이 가려졌을 때만 자동 반영
-      if (document.visibilityState === 'hidden') { location.reload(); }
-    });
     document.addEventListener('visibilitychange', function(){
+      // 화면을 닫아 둔 사이 새 버전이 왔다면, 다시 열었을 때 조용히 새로고침해 최신으로 맞춥니다.
       if (document.visibilityState === 'hidden' && reg) { reg.update().catch(function(){}); }
+      if (document.visibilityState === 'visible' && reg) {
+        reg.update().catch(function(){});
+        if (announced) { location.reload(); }
+      }
     });
   }
 })();
