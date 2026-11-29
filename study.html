@@ -3312,6 +3312,7 @@ function chalkKoVoice(){
   }catch(e){ return null; }
 }
 function chalkSpeak(say, tok){
+  if(!chalkSoundOn()) return;   /* 음소거 뒤에 남은 타이머가 뒤늦게 읽지 않도록 */
   var u=new SpeechSynthesisUtterance(String(say));
   u.lang='ko-KR'; u.rate=CHALK.rate||1; u.pitch=1; u.volume=1;
   var v=chalkKoVoice(); if(v) u.voice=v;
@@ -6511,7 +6512,6 @@ function boot(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 </script>
-
 
 <!-- JMS_SPACE_PWA: 오프라인 저장 + 새 버전 자동 반영 -->
 <script>
