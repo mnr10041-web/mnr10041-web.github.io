@@ -5755,6 +5755,20 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
             t: rnd(60) / 10, flip: 1, big: w.big, region: r.id });
         }
       });
+      SHRINES.forEach(function (sh) {
+        for (let i = 0; i < 2; i++) {
+          const w = self.makeWild(sh.id, false);
+          let px = sh.x + Math.floor(sh.w / 2), py = sh.y + 2;
+          for (let tries = 0; tries < 16; tries++) {
+            const cx = sh.x + 1 + rnd(sh.w - 2), cy = sh.y + 1 + rnd(sh.h - 2);
+            const cell = fd.world.map[cy * W_COLS + cx];
+            if (cell && cell.base !== 'water') { px = cx; py = cy; break; }
+          }
+          placed.push({ id: w.id, name: w.name, display: w.display, form: w.form, shiny: w.shiny,
+            x: (px + .5) * T, y: (py + .5) * T, cx: px, cy: py, tx: (px + .5) * T, ty: (py + .5) * T,
+            t: rnd(60) / 10, flip: 1, big: false, region: sh.id });
+        }
+      });
       fd.mons = placed;
       // 크리스탈 빛기둥
       for (let cy = 0; cy < W_ROWS; cy++) for (let cx = 0; cx < W_COLS; cx++) {
@@ -6458,7 +6472,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       ov.className = 'fd-map-overlay';
       ov.id = 'fdMapOverlay';
       const pins = REGIONS.concat(SHRINES).map(function (r) {
-        const cxp = (r.x + r.w / 2) / W_COLS * 100, cyp = (r.y + r.h / 2) / W_ROWS * 100;
+        const isShrine = SHRINES.indexOf(r) >= 0;
+        const cxp = (isShrine ? r.x + r.w / 2 : r.x + 3.2) / W_COLS * 100;
+        const cyp = (isShrine ? r.y + r.h / 2 : r.y + 3.2) / W_ROWS * 100;
         return '<button class="fd-map-pin' + (st.region === r.id ? ' on' : '') + '" data-go="' + r.id + '" style="left:' + cxp + '%;top:' + cyp + '%">' +
           '<span>' + r.emoji + ' ' + r.name + '</span></button>';
       }).join('');
