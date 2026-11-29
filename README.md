@@ -9,7 +9,8 @@ GitHub Pages 무료 호스팅으로 서비스되고, PWA(서비스 워커)로 **
 
 | 파일 | 앱 |
 | --- | --- |
-| `index.html` | 런처 (학습 3종 · 업무 3종 카드, 홈 화면 추가 안내) |
+| `index.html` | 재민이 학습 공간 런처 (학습 3종만, 업무 카드 없음) |
+| `work.html` | 관리사무소 업무 공간 런처 (급여·회계·법령 3종만) |
 | `study.html` | 📚 재민이의 공부 아지트 — 학년·과목·단원별 학습, 시험, e북 |
 | `planner.html` | 📅 재민이의 공부 스케줄러 — 학습 계획과 오늘의 미션 |
 | `game.html` | 🎮 재민이와 리코와 로드의 모험 — 미션 100% 완료 시 열리는 학습 게임 |
@@ -17,7 +18,11 @@ GitHub Pages 무료 호스팅으로 서비스되고, PWA(서비스 워커)로 **
 | `accounting.html` | 🧾 공동주택 회계·전표 분개 가이드 |
 | `law.html` | 📖 공동주택 회계법령 통합검색 백과 |
 
-`manifest.webmanifest` · `sw.js` · `icons/` 는 홈 화면 설치와 오프라인 실행을 담당합니다.
+`manifest.webmanifest`(학습 공간) · `work.webmanifest`(업무 공간) · `sw.js` · `icons/` 는 홈 화면 설치와 오프라인 실행을 담당합니다.
+두 런처는 주소만 다르고 같은 사이트에서 열리며, 홈 화면에는 각각 `학습 공간` · `업무 공간` 이라는 이름과 다른 아이콘으로 따로 설치됩니다.
+
+- 재민이용: <https://mnr10041-web.github.io/>
+- 업무용: <https://mnr10041-web.github.io/work.html>
 
 ## 홈 화면에 추가
 
