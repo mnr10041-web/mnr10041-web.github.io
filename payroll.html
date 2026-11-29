@@ -39,18 +39,29 @@ button,input,select{font:inherit;color:inherit}
 .save b{font-weight:600;color:#dfe8f8}
 .save i{width:6px;height:6px;border-radius:50%;background:#7ee2a8;display:inline-block}
 
-/* ---------- tabs ---------- */
+/* ---------- tabs (2줄 · 접기/펼치기) ---------- */
 .tabs{
-  display:flex;gap:4px;overflow-x:auto;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);
-  position:sticky;top:0;z-index:15;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:15;
 }
-.tabs::-webkit-scrollbar{display:none}
+.tabs-inner{display:flex;align-items:center;gap:10px;max-width:1900px;margin:0 auto}
+.tabs-rows{display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-width:0}
+.tabs-row{display:flex;gap:5px;min-width:0}
 .tabs button{
   border:1px solid var(--line);background:#f7f9fd;color:#33456b;border-radius:20px;
   padding:8px 13px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;
 }
 .tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .tabs button .num{opacity:.75;margin-right:3px}
+.tabs button .lbm{display:none}
+.tabs .tabs-toggle{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:5px;font-family:inherit;
+  border:1px solid #c9d7ef;background:#eef3fb;color:#25406e;border-radius:20px;
+  padding:8px 13px;font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;
+}
+.tabs .tabs-toggle:hover{background:#dfeafc;border-color:#a9c1e8}
+.tabs .tabs-toggle .tt-ic{font-size:10px;line-height:1;opacity:.85}
+.tabs.collapsed .tabs-row2{display:none}
 
 /* ---------- layout ---------- */
 main{padding:14px 12px 60px;max-width:1900px;margin:0 auto}
@@ -267,7 +278,7 @@ a.ext::after{content:" ↗";font-size:10px;color:#6b7ea6}
   @page{size:A4 landscape;margin:8mm}
   @page wide{size:A3 landscape;margin:8mm}
   html,body{background:#fff!important;font-size:9pt}
-  .app-head,.tabs,.toolbar,.toast,.popup,.scrollhint,.addbtn,.del,.tablebar button,.toggle,.save,.noprint{display:none!important}
+  .app-head,.tabs,.toolbar,.toast,.popup,.scrollhint,.addbtn,.del,.tablebar button,.toggle,.save,.noprint,.no-print{display:none!important}
   main{padding:0;max-width:none}
   .panel{display:none}
   .panel.on{display:block}
@@ -386,6 +397,21 @@ a.ext::after{content:" ↗";font-size:10px;color:#6b7ea6}
   .t6rule{font-size:7.4pt;margin:5px 0 0;padding:4px 7px}
   .t6fs{padding:4px 6px}
 }
+
+/* ---------- 탭 2줄 · 좁은 화면(≤820px) ---------- */
+@media (max-width:820px){
+  .tabs{padding:6px 8px}
+  .tabs-inner{flex-direction:column;align-items:stretch;gap:5px}
+  .tabs-rows{width:100%}
+  .tabs-row{display:grid;gap:4px}
+  .tabs-row1{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tabs-row2{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tabs button{padding:7px 3px;font-size:11.5px;text-align:center;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px;line-height:1.25}
+  .tabs button .lb{display:none}
+  .tabs button .lbm{display:inline}
+  .tabs button .num{margin-right:1px}
+  .tabs .tabs-toggle{width:100%;padding:6px 8px;font-size:11.5px;border-radius:16px}
+}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -403,7 +429,8 @@ a.ext::after{content:" ↗";font-size:10px;color:#6b7ea6}
       <div style="margin-top:7px"><button class="packbadge" id="packBadge" data-act="gotocriteria" title="기준·요율 관리 탭 열기">기준팩 …</button></div>
     </div>
     <div class="toolbar">
-      <button class="btn primary" data-act="csv">CSV 저장</button>
+      <button class="btn primary" data-act="xlsx">⬇ 엑셀 받기</button>
+      <button class="btn" data-act="csv">CSV 저장</button>
       <button class="btn" data-act="backup">JSON 백업</button>
       <button class="btn" data-act="restore">불러오기</button>
       <button class="btn" data-act="print">인쇄 / PDF</button>
@@ -417,13 +444,22 @@ a.ext::after{content:" ↗";font-size:10px;color:#6b7ea6}
 </header>
 
 <nav class="tabs" id="tabs">
-  <button data-tab="1" class="on"><span class="num">1.</span>기준정보·근로시간</button>
-  <button data-tab="2"><span class="num">2.</span>급여대장·최저시급</button>
-  <button data-tab="3"><span class="num">3.</span>연차추계액</button>
-  <button data-tab="4"><span class="num">4.</span>퇴직금추계액</button>
-  <button data-tab="5"><span class="num">5.</span>노무·주의사항</button>
-  <button data-tab="6"><span class="num">6.</span>개별 6종 계산기</button>
-  <button data-tab="7"><span class="num">7.</span>⚙️ 기준·요율 관리</button>
+  <div class="tabs-inner">
+    <div class="tabs-rows">
+      <div class="tabs-row tabs-row1" id="tabsRow1">
+        <button data-tab="1" class="on"><span class="num">1.</span><span class="lb">기준정보·근로시간</span><span class="lbm">기준정보</span></button>
+        <button data-tab="2"><span class="num">2.</span><span class="lb">급여대장·최저시급</span><span class="lbm">급여대장</span></button>
+        <button data-tab="3"><span class="num">3.</span><span class="lb">연차추계액</span><span class="lbm">연차</span></button>
+        <button data-tab="4"><span class="num">4.</span><span class="lb">퇴직금추계액</span><span class="lbm">퇴직금</span></button>
+      </div>
+      <div class="tabs-row tabs-row2" id="tabsRow2">
+        <button data-tab="5"><span class="num">5.</span><span class="lb">노무·주의사항</span><span class="lbm">노무·주의</span></button>
+        <button data-tab="6"><span class="num">6.</span><span class="lb">개별 6종 계산기</span><span class="lbm">6종계산기</span></button>
+        <button data-tab="7"><span class="num">7.</span><span class="lb">⚙️ 기준·요율 관리</span><span class="lbm">⚙️ 기준관리</span></button>
+      </div>
+    </div>
+    <button type="button" class="tabs-toggle" id="tabsToggle" aria-controls="tabsRow2" aria-expanded="true"><span class="tt-txt">메뉴 접기</span><span class="tt-ic">▲</span></button>
+  </div>
 </nav>
 
 <main>
@@ -1769,7 +1805,7 @@ function tab1HTML(){
   /* 인원별 근로조건 */
   h += '<div class="card" id="sec4"><h2>■ 4. 인원별 근로조건 및 근로시간 산출 <small>(' + state.employees.length + '명) — 급여대장·연차·퇴직금 탭의 기준</small></h2>' +
     '<div class="tablebar"><span class="legend">노란 칸 = 입력 / 회색 칸 = 자동 계산</span>' +
-    '<span><button class="addbtn" data-act="add">+ 인원 추가</button></span></div>' +
+    '<span><button class="toggle" data-act="xlsq" data-kind="payroll">⬇ 엑셀 · 급여대장</button> <button class="addbtn" data-act="add">+ 인원 추가</button></span></div>' +
     '<p class="scrollhint">좁은 화면에서는 인원별 카드로 표시됩니다</p>' +
     '<div class="tw"><table class="tbl sticky2 cards"><thead><tr>' +
     ['연번','직책','근무형태','감단직(Y/N)','포괄임금(Y/N)','입사일','시업','종업','주간휴게(h)','야간휴게(h)',
@@ -2192,6 +2228,7 @@ function tab3HTML(){
   h += '<div class="card"><h2>■ 연차유급휴가 발생 · 미사용 연차수당 추계</h2>' +
     '<div class="rowline"><label for="annBase">기준일</label>' + dateInput("p.annualBaseDate", p.annualBaseDate) +
     '<span class="mini">기준일을 바꾸면 근속일수·연차 발생일수·연차수당이 즉시 다시 계산됩니다. <b>표의 입사일 칸도 여기서 바로 수정할 수 있습니다.</b></span></div>' +
+    '<div class="rowline no-print"><button class="toggle" data-act="xlsq" data-kind="annual">⬇ 엑셀 (연차추계액 전체 인원)</button><span class="mini">인원별 리스트 · 한글·숫자 서식 그대로 저장</span></div>' +
     '<div class="rowline"><label>연차 산정 방식</label>' +
       '<b class="modenow">' + (p.annualMode === "회계연도" ? "회계연도 기준" : "입사일 기준") + '</b>' +
       '<button class="toggle ' + (p.annualMode === "입사일" ? "on" : "") + '" data-act="annmode" data-val="입사일">① 입사일 기준</button>' +
@@ -2340,6 +2377,7 @@ function tab4HTML(){
     '<div class="rowline"><label>기준일</label>' + dateInput("p.severanceBaseDate", p.severanceBaseDate) +
       '<label style="margin-left:10px">3개월 역일수</label>' + numInput("p.severanceDays", p.severanceDays, "won", "w60") +
       '<span class="mini">평균임금 산정기간(퇴직 전 3개월)의 역일수 — 실제 퇴직일 기준으로 수정(89~92일). <b>표의 입사일 칸에서 바로 수정할 수 있습니다.</b></span></div>' +
+    '<div class="rowline no-print"><button class="toggle" data-act="xlsq" data-kind="severance">⬇ 엑셀 (퇴직금추계액 전체 인원)</button><span class="mini">인원별 리스트 · 한글·숫자 서식 그대로 저장</span></div>' +
     '<div class="rowline"><button class="toggle ' + (p.link3M ? "on" : "") + '" data-act="link3m">' +
       (p.link3M ? "최근 3개월 급여 = 급여×3 자동 연동 중" : "최근 3개월 급여 직접 입력 중") + '</button>' +
       '<span class="mini">연동은 3개월 급여만 다룹니다. 상여금·연차수당은 연동 여부와 무관하게 항상 (1년분 ÷ 4)로 따로 산입됩니다.</span></div>' +
@@ -3013,7 +3051,16 @@ document.addEventListener("click", ev => {
       applyYearInput(state.pack.year);
     }else if (a === "csv"){
       openCsvMenu(act);
+    }else if (a === "xlsx"){
+      openXlsxMenu(act);
+    }else if (a === "xlsq"){
+      exportXLSX(act.dataset.kind || "all");
     }
+    return;
+  }
+  const tabToggle = ev.target.closest("#tabsToggle");
+  if (tabToggle){
+    setTabsCollapsed(!tabsCollapsed());
     return;
   }
   const tabBtn = ev.target.closest(".tabs button[data-tab]");
@@ -3025,11 +3072,20 @@ document.addEventListener("click", ev => {
   if (csvBtn){
     closePopup();
     exportCSV(csvBtn.dataset.csv);
+    return;
+  }
+  const xlsBtn = ev.target.closest("[data-xls]");
+  if (xlsBtn){
+    const kind = xlsBtn.dataset.xls;
+    closePopup();
+    exportXLSX(kind);
   }
 });
 
 function switchTab(n){
   activeTab = n;
+  /* 접힌 상태에서 5~7번 탭으로 갈 때는 메뉴를 자동으로 펼침 */
+  if (n >= 5 && tabsCollapsed()) setTabsCollapsed(false);
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", +b.dataset.tab === n));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", +p.dataset.tab === n));
   window.scrollTo(0, 0);
@@ -3046,7 +3102,8 @@ function toast(msg){
 }
 function openCsvMenu(anchor){
   const pop = document.getElementById("popup");
-  if (pop.style.display === "block"){ closePopup(); return; }
+  if (pop.style.display === "block" && pop.dataset.kind === "csv"){ closePopup(); return; }
+  pop.dataset.kind = "csv";
   pop.innerHTML = '<div class="ph">CSV로 내보내기 (UTF-8, 엑셀 한글 OK)</div>' +
     '<button data-csv="payroll">급여대장 (A~D + 공제·실수령)</button>' +
     '<button data-csv="annual">연차추계액</button>' +
@@ -3059,10 +3116,11 @@ function openCsvMenu(anchor){
 function closePopup(){
   const pop = document.getElementById("popup");
   pop.style.display = "none";
+  pop.dataset.kind = "";
 }
 document.addEventListener("click", ev => {
   const pop = document.getElementById("popup");
-  if (pop.style.display === "block" && !ev.target.closest("#popup") && !ev.target.closest('[data-act="csv"]')) closePopup();
+  if (pop.style.display === "block" && !ev.target.closest("#popup") && !ev.target.closest('[data-act="csv"],[data-act="xlsx"]')) closePopup();
 });
 
 /* ---------------- 저장 · 백업 · CSV ---------------- */
@@ -3163,6 +3221,599 @@ function exportCSV(kind){
     downloadCSV("관리사무소_퇴직금추계액_" + yearVal() + "_" + d + ".csv", [head].concat(body));
     toast("퇴직금추계액 CSV를 저장했습니다.");
   }
+}
+
+/* =====================================================================
+   탭 2줄 접기/펼치기 · 엑셀(.xlsx) 내보내기 — 2026-11-29 추가
+   · 탭 메뉴: 윗줄 1~4번(항상 보임) + 아랫줄 5~7번(접기/펼치기)
+   · 엑셀: 외부 라이브러리 없이 이 파일 안에서 OOXML(zip)을 직접 만들어 저장합니다.
+     UTF-8 한글, 숫자 서식 #,##0 / #,##0.00, 머리글 고정·자동필터.
+     개별 6종 계산기는 계산기별 시트에 전체 인원이 행(Row) 단위 리스트로 들어갑니다.
+   ===================================================================== */
+
+/* ---------------- 탭 접기/펼치기 ---------------- */
+var TABS_KEY = "mso_payroll_tabbar_v1";
+function tabsCollapsed(){
+  var nav = document.getElementById("tabs");
+  return !!(nav && nav.classList.contains("collapsed"));
+}
+function setTabsCollapsed(c, keep){
+  var nav = document.getElementById("tabs");
+  if (!nav) return;
+  nav.classList.toggle("collapsed", !!c);
+  var b = document.getElementById("tabsToggle");
+  if (b){
+    b.setAttribute("aria-expanded", c ? "false" : "true");
+    var t = b.querySelector(".tt-txt"), i = b.querySelector(".tt-ic");
+    if (t) t.textContent = c ? "5~7번 메뉴 펼치기" : "메뉴 접기";
+    if (i) i.textContent = c ? "▼" : "▲";
+  }
+  if (keep !== true){ try{ localStorage.setItem(TABS_KEY, c ? "1" : "0"); }catch(e){} }
+}
+(function(){
+  var c = false;
+  try{ c = localStorage.getItem(TABS_KEY) === "1"; }catch(e){}
+  setTabsCollapsed(c, true);
+})();
+
+/* ---------------- 엑셀 빌더(순수 JS · OOXML) ---------------- */
+var XLSXOUT = (function(){
+  "use strict";
+
+  /* UTF-8 바이트 */
+  function bytesOf(str){
+    var s = String(str == null ? "" : str), out = [], i, c, c2, cp, arr, te;
+    if (typeof TextEncoder !== "undefined"){
+      te = new TextEncoder(); arr = te.encode(s);
+      for (i = 0; i < arr.length; i++) out.push(arr[i]);
+      return out;
+    }
+    for (i = 0; i < s.length; i++){
+      c = s.charCodeAt(i);
+      if (c < 0x80){ out.push(c); }
+      else if (c < 0x800){ out.push(0xC0 | (c >> 6), 0x80 | (c & 63)); }
+      else if (c < 0xD800 || c >= 0xE000){ out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+      else {
+        c2 = s.charCodeAt(++i); cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+        out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+      }
+    }
+    return out;
+  }
+
+  /* CRC32 */
+  var CRC = (function(){
+    var t = new Uint32Array(256), n, k, c;
+    for (n = 0; n < 256; n++){
+      c = n;
+      for (k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(b){
+    var c = 0xFFFFFFFF, i;
+    for (i = 0; i < b.length; i++) c = ((c >>> 8) ^ CRC[(c ^ b[i]) & 0xFF]) >>> 0;
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  /* ZIP (무압축) */
+  function w16(a, v){ a.push(v & 0xFF, (v >>> 8) & 0xFF); }
+  function w32(a, v){ a.push(v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF); }
+  function zip(files){
+    var body = [], cd = [], off = 0, i, f, nm, data, crc, lh, ce, rec;
+    var dt = new Date();
+    var dosTime = ((dt.getHours() << 11) | (dt.getMinutes() << 5) | Math.floor(dt.getSeconds() / 2)) & 0xFFFF;
+    var dosDate = (((dt.getFullYear() - 1980) << 9) | ((dt.getMonth() + 1) << 5) | dt.getDate()) & 0xFFFF;
+    for (i = 0; i < files.length; i++){
+      f = files[i]; nm = bytesOf(f.name); data = f.data; crc = crc32(data);
+      lh = [];
+      w32(lh, 0x04034b50); w16(lh, 20); w16(lh, 0x0800); w16(lh, 0); w16(lh, dosTime); w16(lh, dosDate);
+      w32(lh, crc); w32(lh, data.length); w32(lh, data.length); w16(lh, nm.length); w16(lh, 0);
+      rec = lh.concat(nm, data);
+      ce = [];
+      w32(ce, 0x02014b50); w16(ce, 20); w16(ce, 20); w16(ce, 0x0800); w16(ce, 0);
+      w16(ce, dosTime); w16(ce, dosDate); w32(ce, crc); w32(ce, data.length); w32(ce, data.length);
+      w16(ce, nm.length); w16(ce, 0); w16(ce, 0); w16(ce, 0); w16(ce, 0); w32(ce, 0); w32(ce, off);
+      cd = cd.concat(ce, nm);
+      body = body.concat(rec);
+      off += rec.length;
+    }
+    var eocd = [];
+    w32(eocd, 0x06054b50); w16(eocd, 0); w16(eocd, 0); w16(eocd, files.length); w16(eocd, files.length);
+    w32(eocd, cd.length); w32(eocd, off); w16(eocd, 0);
+    return body.concat(cd, eocd);
+  }
+
+  /* 스타일 (셀 서식 인덱스: S.XXX) */
+  var S = {DEF:0, HEAD:1, MONEY:2, TMONEY:3, TXT:4, CTXT:5, DEC2:6, TTXT:7, TITLE:8, NOTE:9, DEC1:10, TDEC2:11, BMONEY:12, HEADL:13, TCEN:14};
+  var FONT = '<name val="맑은 고딕"/><family val="3"/><charset val="129"/>';
+  var STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="3">' +
+      '<numFmt numFmtId="164" formatCode="#,##0"/>' +
+      '<numFmt numFmtId="165" formatCode="#,##0.00"/>' +
+      '<numFmt numFmtId="166" formatCode="0.0"/>' +
+    '</numFmts>' +
+    '<fonts count="4">' +
+      '<font><sz val="10"/>' + FONT + '</font>' +
+      '<font><b/><sz val="10"/>' + FONT + '</font>' +
+      '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/>' + FONT + '</font>' +
+      '<font><b/><sz val="13"/><color rgb="FF1F3864"/>' + FONT + '</font>' +
+    '</fonts>' +
+    '<fills count="4">' +
+      '<fill><patternFill patternType="none"/></fill>' +
+      '<fill><patternFill patternType="gray125"/></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/><bgColor indexed="64"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/><bgColor indexed="64"/></patternFill></fill>' +
+    '</fills>' +
+    '<borders count="2">' +
+      '<border><left/><right/><top/><bottom/><diagonal/></border>' +
+      '<border><left style="thin"><color rgb="FFB8C4DB"/></left><right style="thin"><color rgb="FFB8C4DB"/></right>' +
+      '<top style="thin"><color rgb="FFB8C4DB"/></top><bottom style="thin"><color rgb="FFB8C4DB"/></bottom><diagonal/></border>' +
+    '</borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="15">' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+      '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>' +
+      '<xf numFmtId="164" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+      '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+      '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+      '<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>' +
+      '<xf numFmtId="165" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
+      '<xf numFmtId="164" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+      '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '</cellXfs>' +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+    '<dxfs count="0"/>' +
+    '<tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/>' +
+    '</styleSheet>';
+
+  function escXml(s){
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function colName(n){
+    var s = "", m;
+    while (n > 0){ m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function numText(v){
+    var x = Number(v);
+    if (!isFinite(x)) return "0";
+    x = Math.round(x * 100) / 100;
+    return String(x);
+  }
+  function cellXml(ref, c){
+    if (!c) return "";
+    var st = (c.s === undefined || c.s === null) ? 0 : c.s;
+    if (c.t === "n") return '<c r="' + ref + '" s="' + st + '"><v>' + numText(c.v) + '</v></c>';
+    return '<c r="' + ref + '" s="' + st + '" t="inlineStr"><is><t xml:space="preserve">' +
+      escXml(c.v) + '</t></is></c>';
+  }
+  function dispLen(s){
+    var n = 0, i, ch;
+    s = String(s == null ? "" : s);
+    for (i = 0; i < s.length; i++){
+      ch = s.charCodeAt(i);
+      n += (ch >= 0x1100 && (ch <= 0x115F || (ch >= 0x2E80 && ch <= 0xA4CF) || (ch >= 0xAC00 && ch <= 0xD7A3) ||
+        (ch >= 0xF900 && ch <= 0xFAFF) || (ch >= 0xFE30 && ch <= 0xFE6F) || (ch >= 0xFF00 && ch <= 0xFF60) ||
+        (ch >= 0xFFE0 && ch <= 0xFFE6))) ? 2 : 1;
+    }
+    return n;
+  }
+
+  function sheetXml(sp){
+    var rows = sp.body || [], nCol = 1, i, j, out = [], rn = 0, all;
+    all = [sp.head || []].concat(rows);
+    if (sp.total) all.push(sp.total);
+    for (i = 0; i < all.length; i++){ if (all[i] && all[i].length > nCol) nCol = all[i].length; }
+    var last = colName(nCol);
+    function row(cells, ht){
+      rn++;
+      var s = '<row r="' + rn + '"' + (ht ? ' ht="' + ht + '" customHeight="1"' : '') + '>';
+      for (var k = 0; k < cells.length; k++){ if (cells[k]) s += cellXml(colName(k + 1) + rn, cells[k]); }
+      return s + '</row>';
+    }
+    out.push(row([{v: sp.title, t: "s", s: S.TITLE}], 24));
+    var titleRow = rn, subRow = 0;
+    if (sp.sub){ out.push(row([{v: sp.sub, t: "s", s: S.NOTE}])); subRow = rn; }
+    rn++;
+    out.push(row((sp.head || []).map(function(h){ return {v: h, t: "s", s: S.HEAD}; }), 32));
+    var headRow = rn;
+    for (i = 0; i < rows.length; i++) out.push(row(rows[i]));
+    var lastData = rn;
+    if (sp.total) out.push(row(sp.total));
+    if (sp.notes && sp.notes.length){
+      rn++;
+      for (j = 0; j < sp.notes.length; j++) out.push(row([{v: sp.notes[j], t: "s", s: S.NOTE}]));
+    }
+    var merges = [];
+    if (nCol > 1){
+      merges.push('<mergeCell ref="A' + titleRow + ':' + last + titleRow + '"/>');
+      if (subRow) merges.push('<mergeCell ref="A' + subRow + ':' + last + subRow + '"/>');
+    }
+    var cols = '<cols>', widths = sp.widths || [], w, mx, c, l;
+    for (i = 0; i < nCol; i++){
+      w = widths[i];
+      if (!w){
+        mx = Math.max(6, dispLen((sp.head || [])[i]) * 0.95 + 2);
+        for (j = 0; j < rows.length; j++){
+          c = rows[j] && rows[j][i];
+          if (!c) continue;
+          l = (c.t === "n") ? ((c.s === S.DEC2 || c.s === S.TDEC2 || c.s === S.DEC1) ? 8 : 11) : dispLen(c.v);
+          if (l + 1.5 > mx) mx = l + 1.5;
+        }
+        w = Math.min(34, Math.max(5, mx));
+      }
+      cols += '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (Math.round(w * 10) / 10) + '" customWidth="1"/>';
+    }
+    cols += '</cols>';
+    var freeze = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + headRow + '" topLeftCell="A' + (headRow + 1) +
+      '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + (headRow + 1) +
+      '" sqref="A' + (headRow + 1) + '"/></sheetView></sheetViews>';
+    var filter = rows.length ? '<autoFilter ref="A' + headRow + ':' + last + lastData + '"/>' : '';
+    var mergeXml = merges.length ? '<mergeCells count="' + merges.length + '">' + merges.join("") + '</mergeCells>' : '';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<dimension ref="A1:' + last + rn + '"/>' + freeze +
+      '<sheetFormatPr defaultRowHeight="16"/>' + cols +
+      '<sheetData>' + out.join("") + '</sheetData>' + filter + mergeXml +
+      '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' +
+      '</worksheet>';
+  }
+
+  function build(fileName, sheets){
+    var files = [], ct, rels, wbSheets = "", wbRels = "", i, sid, workbook, wbR, bin;
+    ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
+    for (i = 0; i < sheets.length; i++){
+      sid = i + 1;
+      ct += '<Override PartName="/xl/worksheets/sheet' + sid + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+      wbSheets += '<sheet name="' + escXml(sheets[i].name) + '" sheetId="' + sid + '" r:id="rId' + sid + '"/>';
+      wbRels += '<Relationship Id="rId' + sid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + sid + '.xml"/>';
+      files.push({name: "xl/worksheets/sheet" + sid + ".xml", data: bytesOf(sheetXml(sheets[i]))});
+    }
+    ct += '</Types>';
+    rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>';
+    workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<fileVersion appName="xl" lastEdited="7" lowestEdited="7" rupBuild="0"/><workbookPr/>' +
+      '<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000" activeTab="0"/></bookViews>' +
+      '<sheets>' + wbSheets + '</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>';
+    wbR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + wbRels +
+      '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+    files.unshift({name: "[Content_Types].xml", data: bytesOf(ct)});
+    files.splice(1, 0, {name: "_rels/.rels", data: bytesOf(rels)});
+    files.push({name: "xl/workbook.xml", data: bytesOf(workbook)});
+    files.push({name: "xl/_rels/workbook.xml.rels", data: bytesOf(wbR)});
+    files.push({name: "xl/styles.xml", data: bytesOf(STYLES)});
+    bin = zip(files);
+    return {
+      blob: new Blob([new Uint8Array(bin)], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),
+      name: fileName
+    };
+  }
+
+  return {build: build, S: S};
+})();
+
+/* ---------------- 엑셀 셀 도우미 ---------------- */
+var XS = XLSXOUT.S;
+function xm(v){ return {v: Math.round(num(v)), t: "n", s: XS.MONEY}; }
+function xtm(v){ return {v: Math.round(num(v)), t: "n", s: XS.TMONEY}; }
+function xb(v){ return {v: Math.round(num(v)), t: "n", s: XS.BMONEY}; }
+function xd2(v){ return {v: Math.round(num(v) * 100) / 100, t: "n", s: XS.DEC2}; }
+function xtd2(v){ return {v: Math.round(num(v) * 100) / 100, t: "n", s: XS.TDEC2}; }
+function xd1(v){ return {v: Math.round(num(v) * 10) / 10, t: "n", s: XS.DEC1}; }
+function xt(v){ return {v: (v === null || v === undefined) ? "" : String(v), t: "s", s: XS.TXT}; }
+function xc(v){ return {v: (v === null || v === undefined) ? "" : String(v), t: "s", s: XS.CTXT}; }
+function xn(v){ return {v: Math.round(num(v)), t: "n", s: XS.CTXT}; }
+function xtl(v){ return {v: (v === null || v === undefined) ? "" : String(v), t: "s", s: XS.TTXT}; }
+function xtc(v){ return {v: (v === null || v === undefined) ? "" : String(v), t: "s", s: XS.TCEN}; }
+function xblank(){ return null; }
+
+/* ---------------- 표별 시트 만들기 ---------------- */
+var T6_SHEET_NAMES = ["①통상임금", "②평균임금", "③연차수당", "④퇴직금", "⑤야간수당", "⑥주휴수당"];
+var T6_SHEET_LONG = ["① 통상임금", "② 평균임금", "③ 연차수당", "④ 퇴직금", "⑤ 야간수당", "⑥ 주휴수당"];
+
+function xlPayrollSheet(){
+  var rows = calc.rows, t = calc.totals, p = state.params;
+  var head = ["연번", "직책", "만 나이", "4대보험 면제", "근무형태", "감단직", "포괄임금", "산정방식", "월 계약급여", "기본급(적용)", "식대(비과세)",
+    "직무수당", "직책수당", "방화수당", "기타수당", "통상시급(가산 기준)", "포괄연장수당", "포괄야간수당", "특별연장(h)", "특별연장수당", "수당합계", "지급총액", "과세소득",
+    "통상임금 산입액", "기준시간(h)", "통상시급", "1일 산정(h)", "1일 통상임금", "최저임금 산입액", "최저임금 환산시급", "판정", "월 부족액",
+    "국민연금(근로자)", "건강보험(근로자)", "장기요양(근로자)", "고용보험(근로자)", "소득세", "지방소득세", "공제합계", "실수령액",
+    "사업주부담 합계", "회사 총인건비", "상여율(%)", "1년 상여금", "월 상여분", "근로자의 날", "근로자의 날 수당"];
+  var body = rows.map(function(r, i){
+    return [xn(i + 1), xt(r.e.pos), (r.e.age === null || r.e.age === undefined ? xblank() : xn(r.e.age)), xt(r.ageNote),
+      xc(r.e.form), xc(r.e.gam), xc(r.e.po), xc(r.e.mode),
+      xm(r.e.contract), xm(r.appliedBase), xm(r.e.meal), xm(r.e.duty), xm(r.e.posal), xm(r.e.fire), xm(r.e.etc),
+      xm(r.hourly), xm(r.otPay), xm(r.nightPay), xd2(r.extraOT), xm(r.extraOTPay), xm(r.sumAllow), xm(r.totalPay), xm(r.taxable),
+      xm(r.inclWage), xd2(r.baseHours), xm(r.hourly), xd2(r.dayBasis), xm(r.dayPay),
+      xm(r.minIncl), xm(r.minHourly), xc(r.verdict), xm(r.shortfall),
+      xm(r.eePension), xm(r.eeHealth), xm(r.eeLtc), xm(r.eeEmploy), xm(r.tax), xm(r.localTax), xm(r.dedTotal), xm(r.net),
+      xm(r.erTotal), xm(r.cost), xd1(r.bonusRate), xm(r.annualBonus), xm(r.monthBonus),
+      xc(r.mayWork ? "출근" : "휴무"), xm(r.mayDayPay)];
+  });
+  var total = [xtl("합계"), xtc(rows.length + "명"), xblank(), xblank(), xblank(), xblank(), xblank(), xblank(),
+    xtm(t.contract), xtm(t.appliedBase), xtm(t.meal), xtm(t.duty), xtm(t.posal), xtm(t.fire), xtm(t.etc),
+    xblank(), xtm(t.otPay), xtm(t.nightPay), xtd2(t.extraOT), xtm(t.extraOTPay), xtm(t.sumAllow), xtm(t.pay), xtm(t.taxable),
+    xtm(t.inclWage), xblank(), xblank(), xblank(), xblank(), xblank(), xblank(), xtc("미달 " + t.short + "명"), xtm(t.shortMoney),
+    xtm(t.eePension), xtm(t.eeHealth), xtm(t.eeLtc), xtm(t.eeEmploy), xtm(t.tax), xtm(t.localTax), xtm(t.ded), xtm(t.net),
+    xtm(t.er), xtm(t.cost), xblank(), xtm(t.annualBonus), xtm(t.monthBonus), xblank(), xtm(t.mayDayPay)];
+  return {
+    name: "급여대장",
+    title: yearVal() + "년 관리사무소 급여·인건비 — 급여대장",
+    sub: "탭2 급여대장 A~D블록 · 전체 인원 " + rows.length + "명 · 금액은 원 단위(10원 올림) · 시급·기준시간은 합계를 내지 않습니다",
+    head: head, body: body, total: total,
+    notes: ["※ 4대보험료·소득세는 요율·간이세액표 기준 자동 계산값입니다. 실제 신고 금액과 대조해 확인하세요.",
+      "※ 기준시간·통상시급·1일 통상임금은 인원마다 달라 합계를 표시하지 않습니다(개별 값은 각 행 참고).",
+      "※ 만 60세 이상 국민연금, 만 65세 이상 고용보험(신규입사)은 면제로 계산됩니다."]
+  };
+}
+
+function xlAnnualSheet(){
+  var rows = calc.rows, t = calc.totals, p = state.params;
+  var head = ["연번", "직책", "입사일", "기준일", "근속일수", "근속년수", "1년 미만 월차(일)", "1년 이상 연차(일)", "추가 월차(일)",
+    "총 발생 연차(일)", "사용(일)", "미사용(일)", "1일 통상임금", "1년 상여금", "미사용 연차수당", "비고"];
+  var body = rows.map(function(r, i){
+    return [xn(i + 1), xt(r.e.pos), xc(r.e.hire), xc(p.annualBaseDate), xm(r.serviceDays), xd2(r.serviceYears),
+      xd1(r.monthlyLeave), xd1(r.annualLeave), xd1(r.extraMonthly), xd1(r.annualDays), xd1(r.usedAnnual), xd1(r.remainAnnual),
+      xm(r.dayPay), xm(r.annualBonus), xm(r.annualPay), xt(r.note3)];
+  });
+  var total = [xtl("합계"), xtc(rows.length + "명"), xblank(), xblank(), xblank(), xblank(), xblank(), xblank(),
+    xtd2(t.extraMonthly), xtd2(t.annualDays), xtd2(t.annualUsed), xtd2(t.annualRemain), xblank(), xtm(t.annualBonus), xtm(t.annualPay), xblank()];
+  return {
+    name: "연차추계액",
+    title: yearVal() + "년 연차유급휴가 발생 · 미사용 연차수당 추계",
+    sub: "탭3 연차추계액 · 전체 인원 " + rows.length + "명 · 기준일 " + (p.annualBaseDate || "—") + " · " + (p.annualMode === "회계연도" ? "회계연도 기준" : "입사일 기준"),
+    head: head, body: body, total: total,
+    notes: ["※ 1년 미만은 1개월 개근 시 1일(최대 11일), 1년 이상은 15일 + 2년마다 1일 가산(최대 25일)입니다.",
+      "※ 미사용 연차수당 = 1일 통상임금 × 미사용 일수. 사용촉진 절차를 하지 않으면 소멸 후에도 지급 의무가 남습니다."]
+  };
+}
+
+function xlSeveranceSheet(){
+  var rows = calc.rows, t = calc.totals, p = state.params;
+  var head = ["연번", "직책", "입사일", "퇴직 기준일", "근속일수", "대상여부", "3개월 급여총액", "1년 상여금", "전년도 미사용 연차(일)",
+    "1년 연차수당", "상여·연차 1/4 산입", "1일 평균임금", "1일 통상임금", "적용 1일 임금", "퇴직금 추계액", "월평균 충당금", "비고"];
+  var body = rows.map(function(r, i){
+    return [xn(i + 1), xt(r.e.pos), xc(r.e.hire), xc(p.severanceBaseDate), xm(r.sevDays), xc(r.target ? "대상" : "1년 미만"),
+      xm(r.threeMonth), xm(r.annualBonus), xd1(r.prevUnusedDays), xm(r.annualLeaveAllowance), xm(r.avgBonusPart),
+      xm(r.avgDaily), xm(r.dayPay), xm(r.appliedDaily), xm(r.severance), xm(r.reserve), xt(r.note4)];
+  });
+  var total = [xtl("합계"), xtc(rows.length + "명"), xblank(), xblank(), xblank(), xblank(),
+    xtm(t.threeMonth), xtm(t.annualBonus), xtd2(t.prevUnusedDays), xtm(t.annualLeaveAllowance), xblank(),
+    xblank(), xblank(), xblank(), xtm(t.severance), xtm(t.reserve), xblank()];
+  return {
+    name: "퇴직금추계액",
+    title: yearVal() + "년 퇴직금 추계액 · 월평균 충당금",
+    sub: "탭4 퇴직금 추계액 · 전체 인원 " + rows.length + "명 · 퇴직 기준일 " + (p.severanceBaseDate || "—") + " · 3개월 역일수 " + p.severanceDays + "일",
+    head: head, body: body, total: total,
+    notes: ["※ 퇴직금 = MAX(1일 평균임금, 1일 통상임금) × 30일 × 재직일수 ÷ 365 (계속근로 1년 이상).",
+      "※ 1일 평균임금 = (최근 3개월 급여 + (1년 상여금 + 1년 연차수당) ÷ 4) ÷ 3개월 역일수."]
+  };
+}
+
+/* 개별 6종 계산기 — 계산기별 시트에 전체 인원이 행 단위로 들어간다 */
+function xlSixSheets(only){
+  var list = (typeof window.t6ExportRows === "function") ? window.t6ExportRows() : null;
+  if (!list) throw new Error("6종 계산기 데이터를 읽지 못했습니다");
+  var p = state.params, n = list.length, simNote = (typeof window.t6IsSim === "function" && window.t6IsSim())
+    ? " · ※ 화면은 가상 시뮬레이션 중이지만 이 파일은 탭1~4 실데이터 기준입니다" : "";
+  var defs = [];
+
+  /* ① 통상임금 */
+  defs.push(function(){
+    var head = ["연번", "직책", "근무형태", "감단직", "기본급(적용)", "직무수당", "직책수당", "방화수당", "기타수당", "식대(비과세)", "식대 통상임금",
+      "1년 상여금", "상여 월환산", "월 통상임금", "기준시간(h)", "시간급 통상임금", "1일 산정(h)", "1일 통상임금",
+      "최저임금 산입액", "최저임금 환산시급", "최저시급", "판정", "월 부족액"];
+    var body = list.map(function(D, i){
+      var e = D.e, R = D.R;
+      return [xn(i + 1), xt(e.pos), xc(e.form), xc(e.gam), xm(R.appliedBase), xm(e.duty), xm(e.posal), xm(e.fire), xm(e.etc),
+        xm(e.meal), xc(D.mealIn ? "산입" : "제외"), xm(R.annualBonus), xm(R.monthBonus), xm(R.inclWage),
+        xd2(R.baseHours), xm(R.hourly), xd2(D.dayBasis), xm(R.dayPay),
+        xm(R.minIncl), xm(R.minHourly), xm(p.minWage), xc(R.verdict), xm(R.shortfall)];
+    });
+    var sB = 0, sD = 0, sP = 0, sF = 0, sE = 0, sMeal = 0, sBonus = 0, sMonthB = 0, sIncl = 0, sMin = 0, sShort = 0, bad = 0;
+    list.forEach(function(D){
+      sB += num(D.R.appliedBase); sD += num(D.e.duty); sP += num(D.e.posal); sF += num(D.e.fire); sE += num(D.e.etc);
+      sMeal += num(D.e.meal); sBonus += num(D.R.annualBonus); sMonthB += num(D.R.monthBonus); sIncl += num(D.R.inclWage);
+      sMin += num(D.R.minIncl); sShort += num(D.R.shortfall);
+      if (D.R.verdict !== "적정") bad++;
+    });
+    var total = [xtl("합계"), xtc(n + "명"), xblank(), xblank(), xtm(sB), xtm(sD), xtm(sP), xtm(sF), xtm(sE), xtm(sMeal), xblank(),
+      xtm(sBonus), xtm(sMonthB), xtm(sIncl), xblank(), xblank(), xblank(), xblank(),
+      xtm(sMin), xblank(), xblank(), xtc("미달 " + bad + "명"), xtm(sShort)];
+    return {name: T6_SHEET_NAMES[0], title: yearVal() + "년 ① 통상임금 — 전체 인원 리스트",
+      sub: "탭6 개별 6종 계산기 ① · 전체 인원 " + n + "명 · 탭2 급여대장·탭3과 같은 숫자" + simNote,
+      head: head, body: body, total: total,
+      notes: ["※ 통상임금 = 기본급 + 직무·직책·방화·기타 고정수당 + 1년 상여금 ÷ 12 (+ 정기 식대, 산입 시).",
+        "※ 최저임금 비교는 방화수당·식대를 넣지 않은 산입액 ÷ 기준시간으로 판정합니다.",
+        "※ 시급·1일 통상임금·기준시간은 인원마다 달라 합계를 표시하지 않습니다."]};
+  });
+
+  /* ② 평균임금 */
+  defs.push(function(){
+    var head = ["연번", "직책", "3개월 급여총액", "1년 상여금", "전년도 미사용 연차(일)", "1년 연차수당", "상여·연차 1/4 산입",
+      "가산 임금총액", "3개월 역일수(일)", "1일 평균임금", "1일 통상임금", "적용 1일 임금", "적용 기준"];
+    var body = list.map(function(D, i){
+      var e = D.e, R = D.R;
+      return [xn(i + 1), xt(e.pos), xm(R.threeMonth), xm(R.annualBonus), xd1(R.prevUnusedDays), xm(R.annualLeaveAllowance),
+        xm(R.avgBonusPart), xm(num(R.threeMonth) + num(R.avgBonusPart)), xm(p.severanceDays),
+        xm(R.avgDaily), xm(R.dayPay), xm(R.appliedDaily), xc(R.avgDaily < R.dailyStd ? "통상임금 적용" : "평균임금 적용")];
+    });
+    var s3 = 0, sB = 0, sPrev = 0, sAnn = 0, sQ = 0, sAvg = 0, std = 0;
+    list.forEach(function(D){
+      s3 += num(D.R.threeMonth); sB += num(D.R.annualBonus); sPrev += num(D.R.prevUnusedDays);
+      sAnn += num(D.R.annualLeaveAllowance); sQ += num(D.R.avgBonusPart); sAvg += num(D.R.avgDaily);
+      if (D.R.avgDaily < D.R.dailyStd) std++;
+    });
+    var total = [xtl("합계"), xtc(n + "명"), xtm(s3), xtm(sB), xtd2(sPrev), xtm(sAnn), xtm(sQ),
+      xtm(s3 + sQ), xblank(), xblank(), xblank(), xblank(), xtc("통상 적용 " + std + "명")];
+    return {name: T6_SHEET_NAMES[1], title: yearVal() + "년 ② 평균임금 — 전체 인원 리스트",
+      sub: "탭6 개별 6종 계산기 ② · 전체 인원 " + n + "명 · 퇴직 기준일 " + (p.severanceBaseDate || "—") + simNote,
+      head: head, body: body, total: total,
+      notes: ["※ 1일 평균임금 = (최근 3개월 급여 + (1년 상여금 + 1년 연차수당) ÷ 4) ÷ 3개월 역일수.",
+        "※ 평균임금이 1일 통상임금보다 적으면 통상임금을 적용합니다(근로기준법 제2조 제2항).",
+        "※ 전년도 미사용 연차를 입력하지 않으면 예상 발생 연차일수를 그대로 씁니다."]};
+  });
+
+  /* ③ 연차수당 */
+  defs.push(function(){
+    var head = ["연번", "직책", "입사일", "기준일", "근속일수", "근속년수", "1년 미만 월차(일)", "1년 이상 연차(일)", "추가 월차(일)",
+      "총 발생 연차(일)", "사용(일)", "미사용(일)", "1일 통상임금", "미사용 연차수당"];
+    var body = list.map(function(D, i){
+      var e = D.e, R = D.R;
+      return [xn(i + 1), xt(e.pos), xc(e.hire), xc(p.annualBaseDate), xm(R.serviceDays), xd2(R.serviceYears),
+        xd1(R.monthlyLeave), xd1(R.annualLeave), xd1(R.extraMonthly), xd1(R.annualDays), xd1(R.usedAnnual), xd1(R.remainAnnual),
+        xm(R.dayPay), xm(R.annualPay)];
+    });
+    var sDays = 0, sUsed = 0, sRem = 0, sPay = 0;
+    list.forEach(function(D){ sDays += num(D.R.annualDays); sUsed += num(D.R.usedAnnual); sRem += num(D.R.remainAnnual); sPay += num(D.R.annualPay); });
+    var total = [xtl("합계"), xtc(n + "명"), xblank(), xblank(), xblank(), xblank(), xblank(), xblank(), xblank(),
+      xtd2(sDays), xtd2(sUsed), xtd2(sRem), xblank(), xtm(sPay)];
+    return {name: T6_SHEET_NAMES[2], title: yearVal() + "년 ③ 연차수당 — 전체 인원 리스트",
+      sub: "탭6 개별 6종 계산기 ③ · 전체 인원 " + n + "명 · 기준일 " + (p.annualBaseDate || "—") + simNote,
+      head: head, body: body, total: total,
+      notes: ["※ 연차수당 = 1일 통상임금 × 미사용 일수(10원 단위 올림).",
+        "※ 감단직(관리주임·경비원)도 연차유급휴가는 적용되며, 1일 통상임금은 1근무일 실근로 ÷ 2 기준입니다."]};
+  });
+
+  /* ④ 퇴직금 */
+  defs.push(function(){
+    var head = ["연번", "직책", "입사일", "퇴직 기준일", "근속일수", "대상여부", "3개월 급여총액", "1년 상여금", "전년도 미사용 연차(일)",
+      "1년 연차수당", "상여·연차 1/4 산입", "1일 평균임금", "1일 통상임금", "적용 1일 임금", "퇴직금 추계액", "월평균 충당금"];
+    var body = list.map(function(D, i){
+      var e = D.e, R = D.R;
+      return [xn(i + 1), xt(e.pos), xc(e.hire), xc(p.severanceBaseDate), xm(R.sevDays), xc(R.target ? "대상" : "1년 미만"),
+        xm(R.threeMonth), xm(R.annualBonus), xd1(R.prevUnusedDays), xm(R.annualLeaveAllowance), xm(R.avgBonusPart),
+        xm(R.avgDaily), xm(R.dayPay), xm(R.appliedDaily), xm(R.severance), xm(R.reserve)];
+    });
+    var s3 = 0, sSev = 0, sRes = 0, tg = 0;
+    list.forEach(function(D){ s3 += num(D.R.threeMonth); sSev += num(D.R.severance); sRes += num(D.R.reserve); if (D.R.target) tg++; });
+    var total = [xtl("합계"), xtc(n + "명"), xblank(), xblank(), xblank(), xtc("대상 " + tg + "명"),
+      xtm(s3), xblank(), xblank(), xblank(), xblank(), xblank(), xblank(), xblank(), xtm(sSev), xtm(sRes)];
+    return {name: T6_SHEET_NAMES[3], title: yearVal() + "년 ④ 퇴직금 — 전체 인원 리스트",
+      sub: "탭6 개별 6종 계산기 ④ · 전체 인원 " + n + "명 · 퇴직 기준일 " + (p.severanceBaseDate || "—") + simNote,
+      head: head, body: body, total: total,
+      notes: ["※ 퇴직금 = 적용 1일 임금 × 30일 × 재직일수 ÷ 365 (계속근로 1년 이상).",
+        "※ 월평균 충당금 = 퇴직금 추계액 ÷ 12 — 매월 회계에 반영할 금액입니다."]};
+  });
+
+  /* ⑤ 야간수당 */
+  defs.push(function(){
+    var head = ["연번", "직책", "근무형태", "감단직", "야간 1일 근로(h)", "월 야간근로(h)", "시간급 통상임금", "야간 가산율(배)",
+      "월 야간수당", "포괄임금", "비고"];
+    var body = list.map(function(D, i){
+      var e = D.e, R = D.R;
+      var note = D.nightPerDay <= 0 ? "야간근로 없음" :
+        (e.po === "Y" && num(R.nightPay) > 0 ? "포괄임금에 포함 — 추가 지급 0원" : "야간 가산 별도 지급");
+      return [xn(i + 1), xt(e.pos), xc(e.form), xc(e.gam), xd2(D.nightPerDay), xd2(R.monthNight), xm(R.hourly),
+        xd2(p.nightRate), xm(R.nightPay), xc(e.po === "Y" ? "포괄" : "미포함"), xt(note)];
+    });
+    var sH = 0, sPay = 0, cnt = 0;
+    list.forEach(function(D){ sH += num(D.R.monthNight); sPay += num(D.R.nightPay); if (D.nightPerDay > 0) cnt++; });
+    var total = [xtl("합계"), xtc(n + "명"), xblank(), xblank(), xblank(), xtd2(sH), xblank(), xblank(), xtm(sPay), xblank(), xtc("야간근무 " + cnt + "명")];
+    return {name: T6_SHEET_NAMES[4], title: yearVal() + "년 ⑤ 야간수당 — 전체 인원 리스트",
+      sub: "탭6 개별 6종 계산기 ⑤ · 전체 인원 " + n + "명 · 야간 시간대 " + (num(p.nightWindowHours) || 8) + "시간 기준" + simNote,
+      head: head, body: body, total: total,
+      notes: ["※ 야간수당 = 통상시급 × 월 야간근로시간 × 야간 가산율(0.5배). 야간근로는 22:00~06:00 중 휴게를 뺀 시간입니다.",
+        "※ 감단직 격일제는 근무일마다 야간근로가 발생하며, 포괄임금제는 월급에 포함되어 별도 추가 지급이 없습니다."]};
+  });
+
+  /* ⑥ 주휴수당 */
+  defs.push(function(){
+    var head = ["연번", "직책", "근무형태", "감단직", "주 소정근로시간(h)", "주휴시간(h)", "시간급 통상임금", "주휴수당(주)", "월 환산 주휴수당", "비고"];
+    var body = list.map(function(D, i){
+      var e = D.e, R = D.R;
+      var note = D.holidayExcused ? "감단직 — 주휴 적용 제외" : (D.under15 ? "주 15시간 미만 — 미발생" : "주휴 발생");
+      return [xn(i + 1), xt(e.pos), xc(e.form), xc(e.gam), xd2(D.weekHours), xd2(D.weekTime), xm(R.hourly),
+        xm(D.weekPay), xm(D.weekMonthPay), xt(note)];
+    });
+    var sWeek = 0, sMonth = 0, cnt = 0;
+    list.forEach(function(D){ sWeek += num(D.weekPay); sMonth += num(D.weekMonthPay); if (D.weekTime > 0) cnt++; });
+    var total = [xtl("합계"), xtc(n + "명"), xblank(), xblank(), xblank(), xblank(), xblank(), xtm(sWeek), xtm(sMonth), xtc("주휴 발생 " + cnt + "명")];
+    return {name: T6_SHEET_NAMES[5], title: yearVal() + "년 ⑥ 주휴수당 — 전체 인원 리스트",
+      sub: "탭6 개별 6종 계산기 ⑥ · 전체 인원 " + n + "명 · 주휴 8시간 기준" + simNote,
+      head: head, body: body, total: total,
+      notes: ["※ 주휴수당 = 1일 통상임금(주휴시간 × 통상시급). 월 환산은 365 ÷ 12 ÷ 7회를 곱합니다.",
+        "※ 감단직(감시·단속적 근로)은 주휴 규정이 적용 제외되어 주휴수당이 발생하지 않습니다. 월급제는 209시간에 주휴 8시간이 이미 포함되어 있습니다."]};
+  });
+
+  var out = [];
+  for (var i = 0; i < defs.length; i++){
+    if (only && only !== (i + 1)) continue;
+    out.push(defs[i]());
+  }
+  return out;
+}
+
+/* ---------------- 엑셀 저장 실행 ---------------- */
+function exportXLSX(kind){
+  try{
+    var y = yearVal(), d = todayStr(), sheets = [], file = "";
+    if (kind === "payroll"){
+      sheets = [xlPayrollSheet()];
+      file = "관리사무소_급여대장_" + y + "_" + d + ".xlsx";
+    }else if (kind === "annual"){
+      sheets = [xlAnnualSheet()];
+      file = "관리사무소_연차추계액_" + y + "_" + d + ".xlsx";
+    }else if (kind === "severance"){
+      sheets = [xlSeveranceSheet()];
+      file = "관리사무소_퇴직금추계액_" + y + "_" + d + ".xlsx";
+    }else if (kind === "t6all"){
+      sheets = xlSixSheets(0);
+      file = "관리사무소_개별6종계산기_" + y + "_" + d + ".xlsx";
+    }else if (String(kind).indexOf("t6:") === 0){
+      var n = Math.max(1, Math.min(6, parseInt(String(kind).split(":")[1], 10) || 1));
+      sheets = xlSixSheets(n);
+      file = "관리사무소_6종" + n + "_" + T6_SHEET_NAMES[n - 1] + "_" + y + "_" + d + ".xlsx";
+    }else{
+      sheets = [xlPayrollSheet(), xlAnnualSheet(), xlSeveranceSheet()].concat(xlSixSheets(0));
+      file = "관리사무소_급여인건비_전체_" + y + "_" + d + ".xlsx";
+    }
+    var out = XLSXOUT.build(file, sheets);
+    download(out.blob, out.name);
+    toast(sheets.length + "개 시트 엑셀 파일을 저장했습니다 · " + out.name);
+  }catch(err){
+    toast("엑셀 파일을 만들지 못했습니다" + (err && err.message ? " — " + err.message : ""));
+    if (window.console && console.error) console.error(err);
+  }
+}
+
+function openXlsxMenu(anchor){
+  var pop = document.getElementById("popup");
+  if (pop.style.display === "block" && pop.dataset.kind === "xlsx"){ closePopup(); return; }
+  pop.dataset.kind = "xlsx";
+  pop.innerHTML = '<div class="ph">엑셀(.xlsx)로 내려받기 — 한글·숫자 서식 그대로</div>' +
+    '<button data-xls="all">전체 통합 — 급여대장·연차·퇴직금 + 6종 (9시트)</button>' +
+    '<button data-xls="payroll">급여대장 — 전체 인원</button>' +
+    '<button data-xls="annual">연차추계액 — 전체 인원</button>' +
+    '<button data-xls="severance">퇴직금추계액 — 전체 인원</button>' +
+    '<button data-xls="t6all">개별 6종 계산기 — 6시트 한 파일</button>' +
+    [1, 2, 3, 4, 5, 6].map(function(n){
+      return '<button data-xls="t6:' + n + '">' + T6_SHEET_LONG[n - 1] + ' — 전체 인원 리스트</button>';
+    }).join("");
+  var r = anchor.getBoundingClientRect();
+  pop.style.display = "block";
+  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 320)) + "px";
+  pop.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 340)) + "px";
 }
 
 /* ---------------- 인쇄 ---------------- */
@@ -3865,7 +4516,10 @@ window.addEventListener("beforeunload", () => { if (saveTimer) saveState(); });
         '<button data-t6act="copy">6종 결과 요약 복사</button>' +
         '<button data-t6act="print">현재 계산기 인쇄</button>' +
         '<button data-t6act="printall">6종 전체 인쇄</button>' +
+        '<button data-t6act="xlsxall">⬇ 엑셀 · 6종 전체 인원 (6시트)</button>' +
+        '<button data-t6act="xlsxsub">⬇ 엑셀 · 현재 계산기 전체 인원</button>' +
       '</div>' +
+      '<p class="t6note no-print">엑셀은 <b>계산기별 시트에 전체 인원이 한 줄씩</b> 들어간 리스트로 저장됩니다. 급여대장·연차·퇴직금까지 한 파일로 받으려면 위쪽 <b style="color:#2f5597">⬇ 엑셀 받기</b>에서 ‘전체 통합’을 고르세요.</p>' +
       '</div>' +
       (t6.over ? simHTML() : '') +
       '<div id="t6out"></div>';
@@ -3895,6 +4549,23 @@ window.addEventListener("beforeunload", () => { if (saveTimer) saveState(); });
     renderOut();
     var st = document.getElementById("t6state");
     if (st) st.innerHTML = stateLine();
+  }
+
+  /* 엑셀 내보내기용 — 전체 인원을 6종 계산 결과(D)로 돌려준다.
+     화면이 가상 시뮬레이션이어도 이 목록은 탭1~4 대장 값 기준으로 계산한다. */
+  function exportRows(){
+    var list = emps(), out = [], i, e, row, over = t6.over;
+    t6.over = null;
+    try{
+      for (i = 0; i < list.length; i++){
+        e = list[i];
+        row = (calc && calc.rows && calc.rows[i]) ? calc.rows[i] : computeRow(e, state.params);
+        out.push(calcAll({ e: e, p: state.params, row: row }));
+      }
+    }finally{
+      t6.over = over;
+    }
+    return out;
   }
 
   /* ---------------- 요약 복사 ---------------- */
@@ -3965,6 +4636,8 @@ window.addEventListener("beforeunload", () => { if (saveTimer) saveState(); });
     else if (a === "copy"){ copySummary(); }
     else if (a === "print"){ if (typeof window.doPrint === "function") window.doPrint(); else window.print(); }
     else if (a === "printall"){ printAll(); }
+    else if (a === "xlsxall"){ exportXLSX("t6all"); }
+    else if (a === "xlsxsub"){ exportXLSX("t6:" + t6.sub); }
   }
 
   /* ---------------- 이벤트 ---------------- */
@@ -4020,6 +4693,8 @@ window.addEventListener("beforeunload", () => { if (saveTimer) saveState(); });
   window.t6RenderPanel = renderPanel;
   window.t6Refresh = refreshOut;
   window.t6Summary = summary;
+  window.t6ExportRows = exportRows;
+  window.t6IsSim = function(){ return !!t6.over; };
 
   renderPanel();
 })();
