@@ -174,7 +174,7 @@ a.ext::after{content:" ↗";font-size:10px;color:#6b7ea6}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .popup{
   position:fixed;z-index:70;background:#fff;border:1px solid var(--line);border-radius:10px;
-  box-shadow:0 10px 30px rgba(20,35,70,.22);padding:6px;min-width:190px;
+  box-shadow:0 10px 30px rgba(20,35,70,.22);padding:6px;min-width:190px;max-height:calc(100vh - 24px);overflow:auto;
 }
 .popup button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:9px 11px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer}
 .popup button:hover{background:#eef3ff}
@@ -3812,8 +3812,10 @@ function openXlsxMenu(anchor){
     }).join("");
   var r = anchor.getBoundingClientRect();
   pop.style.display = "block";
-  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 320)) + "px";
-  pop.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 340)) + "px";
+  pop.style.maxHeight = "calc(100vh - 24px)";
+  var ph = pop.offsetHeight, pw = pop.offsetWidth;
+  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8)) + "px";
+  pop.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - ph - 12)) + "px";
 }
 
 /* ---------------- 인쇄 ---------------- */
