@@ -6067,6 +6067,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       ctx.fillRect(x, y, T, T);
 
       if (base === 'grass' || base === 'moss') {
+        const gg = ctx.createLinearGradient(x, y, x, y + T);
+        gg.addColorStop(0, 'rgba(255,255,255,.10)');
+        gg.addColorStop(.6, 'rgba(255,255,255,0)');
+        gg.addColorStop(1, 'rgba(20,60,20,.07)');
+        ctx.fillStyle = gg; ctx.fillRect(x, y, T, T);
         ctx.fillStyle = 'rgba(40,105,40,.10)';
         ctx.beginPath(); ctx.ellipse(x + T * (.28 + s * .4), y + T * (.34 + hv * .12), T * .24, T * .15, s * 3, 0, 6.3); ctx.fill();
         // 삼각 잔디 결
@@ -6164,21 +6169,27 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           ctx.fillStyle = '#F5A623'; ctx.beginPath(); ctx.arc(fx, fy, 1.6, 0, 6.3); ctx.fill();
         }
       } else if (kind === 'tree') {
+        const sc = .78 + it.s * .5;
+        ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
         ctx.fillStyle = 'rgba(20,50,20,.18)';
-        ctx.beginPath(); ctx.ellipse(x, y, 24, 8, 0, 0, 6.3); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, 0, 24, 8, 0, 0, 6.3); ctx.fill();
         ctx.fillStyle = '#7A5230';
-        ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x - 3, y - 30); ctx.lineTo(x + 3, y - 30); ctx.lineTo(x + 5, y); ctx.closePath(); ctx.fill();
-        const g = ctx.createRadialGradient(x - 10, y - 66, 4, x, y - 54, 34);
-        g.addColorStop(0, '#7FD45F'); g.addColorStop(1, '#2E7D34');
+        ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-3, -30); ctx.lineTo(3, -30); ctx.lineTo(5, 0); ctx.closePath(); ctx.fill();
+        const hue = it.s < .5 ? ['#7FD45F', '#2E7D34'] : ['#9BE36A', '#3E8F44'];
+        const g = ctx.createRadialGradient(-10, -66, 4, 0, -54, 34);
+        g.addColorStop(0, hue[0]); g.addColorStop(1, hue[1]);
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(x - 12 + sway * .4, y - 46, 20, 0, 6.3); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 12 + sway * .5, y - 44, 19, 0, 6.3); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + sway, y - 62, 22, 0, 6.3); ctx.fill();
+        ctx.beginPath(); ctx.arc(-12 + sway * .4, -46, 20, 0, 6.3); ctx.fill();
+        ctx.beginPath(); ctx.arc(12 + sway * .5, -44, 19, 0, 6.3); ctx.fill();
+        ctx.beginPath(); ctx.arc(sway, -62, 22, 0, 6.3); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,.22)';
-        ctx.beginPath(); ctx.arc(x - 8 + sway, y - 68, 8, 0, 6.3); ctx.fill();
-        ctx.fillStyle = '#E8463C';
-        ctx.beginPath(); ctx.arc(x - 9, y - 48, 2.6, 0, 6.3); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 10, y - 58, 2.2, 0, 6.3); ctx.fill();
+        ctx.beginPath(); ctx.arc(-8 + sway, -68, 8, 0, 6.3); ctx.fill();
+        if (it.s > .4) {
+          ctx.fillStyle = '#E8463C';
+          ctx.beginPath(); ctx.arc(-9, -48, 2.6, 0, 6.3); ctx.fill();
+          ctx.beginPath(); ctx.arc(10, -58, 2.2, 0, 6.3); ctx.fill();
+        }
+        ctx.restore();
       } else if (kind === 'bush') {
         ctx.fillStyle = 'rgba(20,50,20,.18)';
         ctx.beginPath(); ctx.ellipse(x, y, 15, 5, 0, 0, 6.3); ctx.fill();
@@ -8230,9 +8241,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           out.push({ t: t, h: (ch === 'c' || (ch === 'w' && y <= 3)) ? 1 : 0, p: '', o: '' });
         }
       }
-      // 절벽 위 · 동쪽 숲 꾸밈
+      // 절벽 위 · 동쪽 숲 · 마을 꾸밈
       const DECO = [[12, 1, 'tree'], [13, 2, 'tree'], [11, 2, 'flower'], [12, 2, 'pond'],
-        [13, 4, 'tree'], [12, 6, 'flower'], [13, 7, 'tree'], [11, 9, 'flower'], [12, 9, 'tree']];
+        [13, 4, 'tree'], [12, 6, 'flower'], [13, 7, 'tree'], [11, 9, 'flower'], [12, 9, 'tree'],
+        [4, 1, 'tree'], [9, 1, 'tree'], [4, 5, 'tree'], [4, 3, 'tree'], [4, 8, 'tree'], [9, 8, 'tree'],
+        [6, 9, 'tree'], [9, 3, 'flower'], [4, 7, 'flower'], [7, 9, 'flower'], [9, 7, 'flower']];
       DECO.forEach(function (d) {
         const t = out[d[1] * MW + d[0]];
         const h = t.h;
@@ -9753,16 +9766,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         const t = (nx < 0 || ny < 0 || nx >= MW || ny >= MH) ? null : st.tiles[ny * MW + nx];
         return t ? (t.t === 'water' || t.t === 'sea') : false;
       };
-      ctx.fillStyle = night ? 'rgba(150,200,230,.35)' : 'rgba(215,240,250,.65)';
-      if (!isWater(x, y - 1)) ctx.fillRect(px, py, cell, cell * .10);
-      if (!isWater(x, y + 1)) ctx.fillRect(px, py + cell * .90, cell, cell * .10);
-      if (!isWater(x - 1, y)) ctx.fillRect(px, py, cell * .10, cell);
-      if (!isWater(x + 1, y)) ctx.fillRect(px + cell * .90, py, cell * .10, cell);
-      ctx.fillStyle = 'rgba(20,60,90,.16)';
-      if (!isWater(x, y - 1)) ctx.fillRect(px, py, cell, 2);
-      if (!isWater(x, y + 1)) ctx.fillRect(px, py + cell - 2, cell, 2);
-      if (!isWater(x - 1, y)) ctx.fillRect(px, py, 2, cell);
-      if (!isWater(x + 1, y)) ctx.fillRect(px + cell - 2, py, 2, cell);
+      ctx.fillStyle = night ? 'rgba(120,150,170,.55)' : 'rgba(214,198,160,.85)';
+      if (!isWater(x, y - 1)) ctx.fillRect(px, py, cell, cell * .05);
+      if (!isWater(x, y + 1)) ctx.fillRect(px, py + cell * .95, cell, cell * .05);
+      if (!isWater(x - 1, y)) ctx.fillRect(px, py, cell * .05, cell);
+      if (!isWater(x + 1, y)) ctx.fillRect(px + cell * .95, py, cell * .05, cell);
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      if (!isWater(x, y - 1)) ctx.fillRect(px, py + cell * .05, cell, 1.5);
+      if (!isWater(x, y + 1)) ctx.fillRect(px, py + cell * .95 - 1.5, cell, 1.5);
+      if (!isWater(x - 1, y)) ctx.fillRect(px + cell * .05, py, 1.5, cell);
+      if (!isWater(x + 1, y)) ctx.fillRect(px + cell * .95 - 1.5, py, 1.5, cell);
     },
 
     drawPond: function (ctx, px, py, cell, night) {
