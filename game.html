@@ -9846,7 +9846,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       peer.on('error', function (e) {
         const t = e && e.type;
         let msg = '연결에 문제가 있어요: ' + (t || '오류');
-        if (t === 'peer-unavailable') msg = '친구 방을 찾지 못했어요. 코드를 확인하거나 친구가 방을 만들었는지 봐 주세요.';
+        if (t === 'peer-unavailable') msg = '친구 방을 찾지 못했어요. 코드를 확인하거나 친구가 방을 만들었는지 봐 주세요. (같은 와이파이면 더 잘 연결돼요)';
         else if (t === 'unavailable-id') msg = '같은 코드의 방이 이미 열려 있어요. 새로 방을 만들어 주세요.';
         else if (t === 'network' || t === 'server-error' || t === 'socket-error') msg = '신호 서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.';
         else if (t === 'browser-incompatible') msg = '이 브라우저는 실시간 연결을 지원하지 않아요.';
@@ -9862,7 +9862,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         bind(conn);
         clearTimeout(self.tRtc);
         self.tRtc = setTimeout(function () {
-          if (!self.isOn() && self.state.status === 'connecting') self._status('error', '친구 방과 연결하지 못했어요. 코드를 확인해 주세요.');
+          if (!self.isOn() && self.state.status === 'connecting') self._retryJoin();
         }, 15000);
       });
       peer.on('connection', function (conn) { bind(conn); });
@@ -9874,6 +9874,24 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }, 6000);
     },
 
+    /* 게스트: 한 번 더 시도해 보고 안내 */
+    _retryJoin: function () {
+      const self = this;
+      if (this._tries == null) this._tries = 0;
+      this._tries++;
+      const code = this.state.code, mode = this.state.mode;
+      if (this._tries <= 1) {
+        this._status('connecting', '한 번 더 연결해 보는 중이에요…');
+        try { if (this.peer) { this.peer.destroy(); this.peer = null; } } catch (e) { }
+        try { if (this.conn) { this.conn.close(); this.conn = null; } } catch (e) { }
+        setTimeout(function () { if (self.state.code === code) self._startRtc(code, mode, false); }, 600);
+        this.tRtc = setTimeout(function () {
+          if (!self.isOn() && self.state.status === 'connecting') self._retryJoin();
+        }, 15000);
+        return;
+      }
+      this._status('error', '친구 방과 연결하지 못했어요. 코드를 확인하고, 같은 와이파이에서 다시 해 보세요.');
+    },
     _peerJoined: function (p) {
       const self = this;
       this.state.peer = { name: p.name || '친구', protag: p.protag || 'liko', mode: p.mode || this.state.mode };
@@ -9979,10 +9997,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     h += '</div>';
     panelEl.innerHTML = h;
     const $ = function (id) { return panelEl.querySelector('#' + id); };
+    const codeIn = $('mpCode');
+    if (codeIn && MP.pendingJoin && !codeIn.value) codeIn.value = MP.pendingJoin.code;
     const c = $('mpClose'); if (c) c.addEventListener('click', MP.closePanel);
     const cr = $('mpCreate'); if (cr) cr.addEventListener('click', function () { MP.createRoom(currentMode()); });
     const jn = $('mpJoin'); if (jn) jn.addEventListener('click', function () {
       const v = ($('mpCode') || {}).value || '';
+      MP.pendingJoin = null;
       if (!MP.joinRoom(v, currentMode())) return;
     });
     const lk = $('mpCopyLink');
@@ -10895,7 +10916,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     /* 좌표가 소수여도 타일을 제대로 찾도록 내림 — 이전에는 소수 인덱스라 늘 통과했다 */
     const ix = Math.floor(x), iz = Math.floor(z);
     if (W.block[W.at(ix, iz)]) return true;
-    return !!solidAt(x, z);
+    return !!solidAt(x, z, 0);        // 건물 박스는 그대로(반지름은 wallNear 에서 한 번만)
   }
   /* 건물마다 실제 3D 외벽이 차지하는 사각형(렌더 기준) — 몸 반지름을 더해 막는다 */
   function solidAt(x, z, r) {
@@ -10930,19 +10951,19 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   /* 몸이 건물·막힌 타일 안에 있으면 가장 가까운 바깥으로 밀어낸다(지도 이동·이어하기 대비) */
   function freeSpot(x, z) {
-    if (!blocked(x, z)) return { x: x, z: z };
-    for (let r = 0.5; r <= 6; r += 0.5) {
+    if (!wallNear(x, z)) return { x: x, z: z };
+    for (let r = 0.5; r <= 12; r += 0.5) {
       for (let a = 0; a < 16; a++) {
         const ang = a / 16 * Math.PI * 2;
         const nx = x + Math.cos(ang) * r, nz = z + Math.sin(ang) * r;
-        if (!blocked(nx, nz)) return { x: nx, z: nz };
+        if (!wallNear(nx, nz)) return { x: nx, z: nz };
       }
     }
     return { x: x, z: z };
   }
   function unstick() {
     if (INT.open) return;
-    if (!blocked(P.pos.x, P.pos.z)) return;
+    if (!wallNear(P.pos.x, P.pos.z)) return;
     const s = freeSpot(P.pos.x, P.pos.z);
     P.pos.x = s.x; P.pos.z = s.z; P.vx = 0; P.vz = 0; P.target = null;
   }
@@ -12294,8 +12315,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     setTimeout(function () {
       PS.mon.hp = PS.mon.maxHp;
       endBattle();
+      /* 가장 가까운 포켓몬센터 정문 앞으로 */
+      let best = null, bd = 1e9;
+      W.buildings.forEach(function (b) {
+        if (b.kind !== 'center') return;
+        const d = Math.hypot(P.pos.x - b.cx, P.pos.z - b.cy);
+        if (d < bd) { bd = d; best = b; }
+      });
+      if (best) place(best.cx, best.ty + best.h + 1.3); else place(30, 44);
+      updateCamera(0, true);
       toast('포켓몬센터에서 회복했어요');
-      place(30, 42);
     }, 1200);
   }
   function endBattle() {
@@ -12558,6 +12587,47 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#1b1b22';
       g.fillText(b.icon || '', (b.tx + b.w / 2) * cell, (b.ty + b.h / 2) * cell);
+    });
+    /* 지역 이름 — 눈에 잘 띄는 알약 배경으로 크게 */
+    const REGIONS = [
+      { t: '에리어 제로', x: 52, z: 7, c: '#5A3A7A' },
+      { t: '나페산 설산', x: 140, z: 16, c: '#2F5F8F' },
+      { t: '사천왕 성', x: 88, z: 30, c: '#6A4A8A' },
+      { t: '메사고원 마을', x: 122, z: 45, c: '#3A5A8A' },
+      { t: '동부 해변', x: 141, z: 54, c: '#1F6A8F' },
+      { t: '오렌지 아카데미', x: 96, z: 76, c: '#8A4A10' },
+      { t: '마을마을', x: 32, z: 33, c: '#3A6A3A' },
+      { t: '서부 사막', x: 17, z: 58, c: '#8A6A2A' },
+      { t: '바위 협곡', x: 36, z: 92, c: '#6A5A3A' },
+      { t: '오야호 호수', x: 110, z: 99, c: '#1F6A8F' },
+      { t: '설원 마을', x: 60, z: 126, c: '#2A5A7A' },
+      { t: '남부 초원', x: 130, z: 126, c: '#2F7A3A' }
+    ];
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    /* 화면에 보이는 크기 기준으로 글자 크기를 정한다(고해상도 캔버스에서도 또렷하게) */
+    const shownW = (cv.getBoundingClientRect && cv.getBoundingClientRect().width) || cv.width;
+    const dpr = cv.width / Math.max(1, shownW);
+    const baseFs = Math.max(11, Math.min(13.5, shownW / 27)) * dpr;
+    REGIONS.forEach(function (r) {
+      const x = r.x * cell, y = r.z * cell;
+      const fs = baseFs;
+      g.font = '900 ' + fs + 'px system-ui, sans-serif';
+      const w = g.measureText(r.t).width + fs * 0.9;
+      const h = fs * 1.55;
+      g.fillStyle = 'rgba(20,24,36,.72)';
+      const rad = h / 2;
+      g.beginPath();
+      g.moveTo(x - w / 2 + rad, y - h / 2);
+      g.lineTo(x + w / 2 - rad, y - h / 2);
+      g.quadraticCurveTo(x + w / 2, y - h / 2, x + w / 2, y);
+      g.quadraticCurveTo(x + w / 2, y + h / 2, x + w / 2 - rad, y + h / 2);
+      g.lineTo(x - w / 2 + rad, y + h / 2);
+      g.quadraticCurveTo(x - w / 2, y + h / 2, x - w / 2, y);
+      g.quadraticCurveTo(x - w / 2, y - h / 2, x - w / 2 + rad, y - h / 2);
+      g.closePath(); g.fill();
+      g.strokeStyle = r.c; g.lineWidth = 1.2; g.stroke();
+      g.fillStyle = '#FFFFFF';
+      g.fillText(r.t, x, y + 0.5);
     });
     g.fillStyle = '#E4573D'; g.strokeStyle = '#fff'; g.lineWidth = 2;
     g.beginPath(); g.arc(P.pos.x * cell, P.pos.z * cell, 5, 0, 7); g.fill(); g.stroke();
@@ -13039,6 +13109,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       gainExp: function (n) { gainExp(n | 0); },
       wildLevel: function (x, z) { return wildLevel(x, z); },
       startBattle: function (id, lv) { startBattle({ id: id, lv: lv || 10, name: PBY(id).name, wild: true }); },
+      loseBattle: function () { loseBattle(); },
+      pos: function () { return { x: P.pos.x, z: P.pos.z, active: battle.active, busy: battle.busy, dlg: !!dialogEl, view: curView, int: INT.open }; },
+      blockedAt: function (x, z) { return { wall: wallNear(x, z), tile: blocked(x, z), solid: !!solidAt(x, z) }; },
+      joy: function () { return { jx: JOY ? JOY.x : null, jy: JOY ? JOY.y : null, vx: P.vx, vz: P.vz, active: JOY ? JOY.active : null }; },
+      obj: function () { return { playerObj: !!playerObj, parent: playerObj && playerObj.parent ? playerObj.parent.name || 'root' : null, vis: playerObj ? playerObj.visible : null, running: running, mode: P.mode, battleScene: !!battle.scene }; },
       catchOdds: function (ball) { return catchOdds(ball || '몬스터볼'); },
       catchChance: function (ball) { return catchChance(ball || '몬스터볼'); },
       caught: function () { return Object.keys(PS.caught).length; },
@@ -16196,7 +16271,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const i = W.at(Math.floor(x), Math.floor(z));
     if (i < 0) return true;
     if (W.block[i]) return true;
-    if (solidAt(x, z)) return true;
+    if (solidAt(x, z, 0)) return true;   // 건물 박스는 그대로, 반지름은 wallNear 에서 한 번만
     return false;
   }
   /* 건물마다 실제 3D 외벽이 차지하는 사각형(렌더 기준) */
@@ -16232,19 +16307,19 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
   }
   function freeSpot(x, z) {
-    if (!blockedStep(x, z)) return { x: x, z: z };
-    for (let r = 0.5; r <= 7; r += 0.5) {
+    if (!wallNear(x, z)) return { x: x, z: z };
+    for (let r = 0.5; r <= 12; r += 0.5) {
       for (let a = 0; a < 16; a++) {
         const ang = a / 16 * Math.PI * 2;
         const nx = x + Math.cos(ang) * r, nz = z + Math.sin(ang) * r;
-        if (!blockedStep(nx, nz)) return { x: nx, z: nz };
+        if (!wallNear(nx, nz)) return { x: nx, z: nz };
       }
     }
     return { x: x, z: z };
   }
   function unstick() {
     if (INT.open) return;
-    if (!solidAt(P.pos.x, P.pos.z)) return;
+    if (!wallNear(P.pos.x, P.pos.z)) return;
     const s = freeSpot(P.pos.x, P.pos.z);
     P.pos.x = s.x; P.pos.z = s.z; P.vx = 0; P.vz = 0; P.target = null;
   }
@@ -19143,6 +19218,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (!PS.charCreated) return;
     if (!W.ready) { genWorld(); W.ready = true; }
     ensureDaily();
+    /* 들어올 때마다 항상 재민이의 집 앞에서 시작한다(레벨·가방·증축은 그대로) */
+    const hpStart = homeDoorPos();
+    placePlayerAt(hpStart.x, hpStart.z);
+    P.target = null; P.vx = 0; P.vz = 0;
     const scr = $('#scr-poko');
     if (scr && !scr.classList.contains('on')) {
       document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('on'); });
@@ -19364,6 +19443,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       setWeather: function (w) { PS.weather = w; PS.weatherDay = dateKey(); applyWeatherVisual(); },
       addCoins: function (n) { PS.coins += n; saveState(); updateHUD(); },
       setLevel: function (n) { PS.level = Math.max(1, Math.min(100, n | 0)); saveState(); updateHUD(); },
+      visitHouse: function (i) {
+        const list = npcObjs.filter(function (x) { return x.kind === 'villager' && x.obj; });
+        const n = list[i || 0];
+        if (!n) return false;
+        visitHome(n); return true;
+      },
+      pos: function () { return { x: P.pos.x, z: P.pos.z, dlg: !!dlgEl, panel: curPanel, swimming: P.swimming }; },
       addExp: function (n) { const u = addExp(n | 0); saveState(); updateHUD(); return u; },
       needExp: function (lv) { return needExp(lv); },
       viewportTiles: function () {
@@ -20240,13 +20326,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     try { UI.toast && UI.toast('🔒 오늘의 입장 코드를 먼저 넣어 주세요'); } catch (e) { }
     UI.showGate();
   };
-  function wrapEntry(objName, fnName, mode) {
+  function wrapEntry(objName, fnName, mode, noResume) {
     const obj = window[objName];
     if (!obj || !obj[fnName]) return;
     const orig = obj[fnName];
     obj[fnName] = function () {
       if (!S.gateUnlocked()) { window.GATE_BLOCK(); return; }
-      const snap = NAV.claimResume(mode);
+      /* 포코피아는 들어올 때마다 항상 재민이의 집 앞에서 시작한다(이어하기 스냅샷을 쓰지 않는다) */
+      const snap = noResume ? null : NAV.claimResume(mode);
       if (snap && obj.restore) {
         NAV.begin(mode);
         try { obj.restore(snap); } catch (e) { console.warn('resume fail', e); obj.restore ? orig.apply(obj, arguments) : null; }
@@ -20256,7 +20343,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return orig.apply(obj, arguments);
     };
   }
-  wrapEntry('POKO', 'open', 'poko');
+  wrapEntry('POKO', 'open', 'poko', true);
   wrapEntry('BATTLE', 'start', 'violet');
   wrapEntry('PUZZLE', 'start', 'puzzle');
 
