@@ -508,6 +508,22 @@ table.grid tr:hover td{background:#fcfaff}
 .danger-zone h3{font-size:13px;color:#b3244c;margin-bottom:3px}
 .danger-zone p{font-size:11.5px;color:#a1526b;margin-bottom:10px;font-weight:650}
 
+/* ───────────── 공부 아지트 연동 안내 · 게임 코드 팝업 ───────────── */
+.sync-hint{margin-top:12px;padding:10px 13px;border-radius:14px;border:1px dashed var(--brand-line);background:var(--brand-soft);font-size:12px;font-weight:750;color:var(--ink-2);line-height:1.65}
+.sync-hint b{color:var(--brand)}
+#gatePopup{position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(30,26,52,.55);backdrop-filter:blur(6px)}
+#gatePopup.show{display:flex}
+#gatePopup .gp-card{position:relative;width:min(430px,100%);border-radius:24px;padding:24px 22px 20px;text-align:center;background:linear-gradient(160deg,#fffdf5,#f2fbf7 55%,#eef7ff);border:1.5px solid #ffe3a1;box-shadow:0 24px 60px rgba(44,39,64,.3);animation:gatePop .28s ease-out}
+@keyframes gatePop{from{transform:scale(.9) translateY(14px);opacity:0}to{transform:scale(1);opacity:1}}
+#gatePopup .gp-icon{font-size:44px;line-height:1}
+#gatePopup h2{margin:8px 0 3px;font-size:21px;letter-spacing:-.02em}
+#gatePopup .gp-sub{margin:0;font-size:12px;color:var(--muted);font-weight:750}
+#gatePopup .gp-code{margin:15px auto 10px;padding:13px 10px;border-radius:16px;background:#111827;color:#ffe57a;font:900 22px/1.2 var(--mono);letter-spacing:.07em;word-break:break-all}
+#gatePopup .gp-note{margin:0 0 15px;font-size:11.5px;color:var(--muted);font-weight:700;line-height:1.65}
+#gatePopup .gp-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#gatePopup .gp-acts .btn{text-decoration:none}
+body.gate-open{overflow:hidden}
+
 /* ───────────── 토스트 / 모달 / 축하 ───────────── */
 #toast{
   position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:200;
@@ -553,7 +569,7 @@ table.grid tr:hover td{background:#fcfaff}
   html,body{background:#fff !important;padding:0 !important;font-size:10pt;line-height:1.55;color:#111;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
   *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
-  .no-print,#toast,#modal,#celebrate,.topbar,.settings,.tabs,.btn,.mini,.form-actions,.save-state,.streak-chip{display:none !important}
+  .no-print,#toast,#modal,#celebrate,#gatePopup,.topbar,.settings,.tabs,.btn,.mini,.form-actions,.save-state,.streak-chip{display:none !important}
   main{padding:0;max-width:none}
   .view{display:none !important}
   .view.on{display:block !important}
@@ -1016,6 +1032,20 @@ table.grid tr:hover td{background:#fcfaff}
     <div class="m-actions">
       <button type="button" class="btn" data-act="modal-cancel">취소</button>
       <button type="button" class="btn primary" data-act="modal-ok" id="modalOk">확인</button>
+    </div>
+  </div>
+</div>
+<div id="gatePopup" role="dialog" aria-modal="true" aria-labelledby="gatePopupTitle">
+  <div class="gp-card">
+    <div class="gp-icon" aria-hidden="true">🎮</div>
+    <h2 id="gatePopupTitle">오늘 미션 100% 완료!</h2>
+    <p class="gp-sub" id="gatePopupSub"></p>
+    <div class="gp-code" id="gatePopupCode">JM-0000-0000</div>
+    <p class="gp-note">‘재민이와 리코와 로드의 모험’을 열 때 이 코드를 넣어 주세요.</p>
+    <div class="gp-acts">
+      <button type="button" class="btn primary" data-act="copy-game-code" data-code="">코드 복사</button>
+      <a class="btn" href="./game.html" target="_blank" rel="noopener">게임 열기</a>
+      <button type="button" class="btn" data-act="close-gate-popup">닫기</button>
     </div>
   </div>
 </div>
@@ -2087,6 +2117,145 @@ function subjectSummary(tasks){
 </script>
 <script>
 /* =========================================================================
+   4-2. 공부 아지트(studykr) → 오늘 미션 자동 체크
+   -------------------------------------------------------------------------
+   ‘재민이의 공부 아지트’가 오늘 마친 학습을 localStorage
+   (jaemin_study_completions_v1)에 남기면, 이 앱이 같은 사이트의 저장소에서
+   그 기록을 읽어 오늘 미션 중 같은 과목을 자동으로 체크합니다.
+   수동 체크는 막고, 100%가 되면 게임 입장 코드 팝업을 띄웁니다.
+   ========================================================================= */
+const STUDY_SHARE_KEY = 'jaemin_study_completions_v1';
+const SYNC_BLOCK_MSG = '공부 아지트에서 해당 과목 학습을 완료하면 자동으로 체크돼요! 🎯';
+
+/* 과목 이름 묶음 — 아지트는 ‘국어’로, 스케줄러는 ‘공통국어·독서’처럼 부르는 경우를 이어 줍니다. */
+const SUBJECT_FAMILY = {
+  '국어': ['국어','공통국어','독서','문학','화법과 작문','언어와 매체','매체','독서와 작문','심화 국어'],
+  '수학': ['수학','공통수학','대수','미적분Ⅰ','미적분Ⅱ','기하','확률과 통계'],
+  '영어': ['영어','공통영어','영어Ⅰ','영어Ⅱ','영어 독해와 작문','영어권 문화'],
+  '사회': ['사회','통합사회','한국지리','세계지리','세계사','동아시아사','경제','정치와 법','사회·문화','한국사','역사','생활과 윤리','윤리와 사상','사회문제 탐구'],
+  '과학': ['과학','통합과학','물리학Ⅰ','물리학Ⅱ','화학Ⅰ','화학Ⅱ','생명과학Ⅰ','생명과학Ⅱ','지구과학Ⅰ','지구과학Ⅱ','과학탐구실험']
+};
+function normSubjectName(name){
+  return String(name == null ? '' : name).replace(/\s+/g, '').replace(/[·・.\-]/g, '').toLowerCase();
+}
+function subjectFamily(name){
+  const n = normSubjectName(name);
+  if (!n) return '';
+  for (const fam of Object.keys(SUBJECT_FAMILY)){
+    if (SUBJECT_FAMILY[fam].some(x => normSubjectName(x) === n)) return fam;
+  }
+  return n;
+}
+/* 아지트에서 완료를 기록하는 과목(국어·수학·영어·사회·과학)인지 */
+function isAizitSubject(name){
+  return Object.keys(SUBJECT_FAMILY).includes(subjectFamily(name));
+}
+function subjectsMatch(a, b){
+  const A = subjectFamily(a), B = subjectFamily(b);
+  if (!A || !B) return false;
+  if (normSubjectName(a) === normSubjectName(b)) return true;
+  return Object.keys(SUBJECT_FAMILY).includes(A) && A === B;
+}
+
+/* ── 공유 저장소 읽기 ─────────────────────────────────────── */
+function readStudyShare(){
+  try{
+    const raw = localStorage.getItem(STUDY_SHARE_KEY);
+    if (!raw) return { days:{} };
+    const db = JSON.parse(raw);
+    if (!db || typeof db !== 'object' || !db.days || typeof db.days !== 'object') return { days:{} };
+    return db;
+  }catch(e){ return { days:{} }; }
+}
+function studyCompletionsFor(dateISO){
+  const db = readStudyShare();
+  const arr = db.days[dateISO];
+  return Array.isArray(arr) ? arr.filter(c => c && c.subject) : [];
+}
+/* 과목 묶음별로 오늘 기록을 모읍니다. */
+function studySubjectMap(dateISO){
+  const map = new Map();
+  studyCompletionsFor(dateISO).forEach(c => {
+    const fam = subjectFamily(c.subject);
+    if (!fam) return;
+    if (!map.has(fam)) map.set(fam, { subject: c.subject, kinds: [], labels: [], count: 0 });
+    const g = map.get(fam);
+    g.count++;
+    if (c.kind && g.kinds.indexOf(c.kind) < 0) g.kinds.push(c.kind);
+    if (c.label && g.labels.indexOf(c.label) < 0) g.labels.push(c.label);
+  });
+  return map;
+}
+
+/* ── 오늘 미션 자동 체크 ──────────────────────────────────── */
+let studySyncAt = 0;
+function syncStudyMissions(opts){
+  opts = opts || {};
+  const today = todayISO();
+  const plan = planForDate(today, false);
+  if (!plan) return { checked:0, complete:false, joined:false };
+  const map = studySubjectMap(today);
+  const before = dayStats(plan, today);
+  const newly = [];
+  if (map.size){
+    tasksFor(plan, today).forEach(t => {
+      if (t.done) return;
+      if (map.has(subjectFamily(t.subject))){ plan.done[t.id] = true; newly.push(t); }
+    });
+  }
+  const complete = (() => { const st = dayStats(plan, today); return !!(st.total && st.pct >= 100); })();
+  if (!newly.length) return { checked:0, complete, joined: map.size > 0 };
+  studySyncAt = Date.now();
+  save();
+  if (!opts.deferRender){ refreshStudyViews(); renderHeader(); updateSaveState(); }
+  if (opts.toast !== false){
+    const names = [...new Set(newly.map(t => t.subject))];
+    toast(`공부 아지트에서 ${names.join('·')} 학습을 마쳐서 오늘 미션 ${newly.length}개를 자동으로 체크했어요! ✅`, 'ok');
+  }
+  if (complete){ celebrateDay(); showGatePopup({ auto:true }); }
+  return { checked:newly.length, complete, joined:true };
+}
+function scheduleSyncStudyMissions(opts){
+  clearTimeout(syncStudyMissions._tm);
+  syncStudyMissions._tm = setTimeout(() => { syncStudyMissions(opts || {}); }, 120);
+}
+
+/* 오늘 미션은 어디서 체크하나요 — 안내 줄 */
+function studyLinkHintHtml(){
+  const map = studySubjectMap(todayISO());
+  const names = [...map.values()].map(v => esc(v.subject));
+  return `<div class="sync-hint no-print">🔗 오늘 미션은 <b>공부 아지트</b>에서 그 과목 학습을 마치면 자동으로 체크돼요.` +
+    (names.length ? ` 오늘 기록: <b>${names.join(' · ')}</b>` : '') + `</div>`;
+}
+
+/* ── 100% 완료 → 게임 입장 코드 팝업 ──────────────────────── */
+let gatePopupDismissed = false;
+function showGatePopup(opts){
+  opts = opts || {};
+  if (opts.auto && gatePopupDismissed) return false;
+  const tg = todayGateStats();
+  if (!tg.complete) return false;
+  const pop = $('#gatePopup');
+  if (!pop) return false;
+  const code = gameEntryCode(tg.today);
+  const codeEl = $('#gatePopupCode');
+  if (codeEl) codeEl.textContent = code;
+  const subEl = $('#gatePopupSub');
+  if (subEl) subEl.textContent = `${fmtDateKo(tg.today, true)} · 오늘 미션 ${tg.st.done}/${tg.st.total} 완료 · ${fmtMin(tg.st.minutes)}`;
+  const copyBtn = pop.querySelector('[data-act="copy-game-code"]');
+  if (copyBtn) copyBtn.dataset.code = code;
+  pop.classList.add('show');
+  document.body.classList.add('gate-open');
+  return true;
+}
+function hideGatePopup(){
+  const pop = $('#gatePopup');
+  if (pop) pop.classList.remove('show');
+  document.body.classList.remove('gate-open');
+  gatePopupDismissed = true;
+}
+
+/* =========================================================================
    5. 렌더링
    ========================================================================= */
 const $ = sel => document.querySelector(sel);
@@ -2550,7 +2719,7 @@ function renderDay(keepMemo){
       const allDone = arr.every(t=>t.done);
       return `<span class="sbj-pill ${allDone?'done':''}">${subjectIcon(s)} ${esc(s)} <span class="n">${arr.filter(t=>t.done).length}/${arr.length}</span></span>`;
     }).join('')}</div>`;
-  $('#dayTasks').innerHTML = taskListHtml(st.tasks, plan, { emptyText: '오늘은 미션이 없어요 🌤️' });
+  $('#dayTasks').innerHTML = taskListHtml(st.tasks, plan, { emptyText: '오늘은 미션이 없어요 🌤️' }) + (date === todayISO() ? studyLinkHintHtml() : '');
   renderGameGate(date, st);
   if (keepMemo !== false){
     $('#memoInput').value = state.memos[date] || '';
@@ -3338,6 +3507,13 @@ function moveGroup(gid, dir){
 function toggleTask(id, dateISO, val, x, y){
   const plan = planForDate(dateISO, false);
   if (!plan) return;
+  /* 오늘 미션은 공부 아지트 기록으로만 체크됩니다. */
+  const task = tasksFor(plan, dateISO).find(t => t.id === id);
+  if (task && dateISO === todayISO() && isAizitSubject(task.subject)){
+    refreshStudyViews();
+    toast(`공부 아지트에서 ${task.subject} 학습을 완료하면 자동으로 체크돼요! ⚡`, 'warn');
+    return;
+  }
   if (val) plan.done[id] = true; else delete plan.done[id];
   save();
   refreshStudyViews();
@@ -3353,13 +3529,25 @@ function toggleAllDay(){
   const plan = planForDate(date, true);
   const tasks = tasksFor(plan, date);
   if (!tasks.length) return;
-  const allDone = tasks.every(t=>t.done);
-  tasks.forEach(t => { if (allDone) delete plan.done[t.id]; else plan.done[t.id] = true; });
+  /* 오늘은 아지트 연동 과목을 통째로 체크할 수 없습니다(직접 하는 과목만). */
+  const isToday = date === todayISO();
+  const target = isToday ? tasks.filter(t => !isAizitSubject(t.subject)) : tasks;
+  if (!target.length){
+    toast('오늘 미션은 공부 아지트에서 학습을 마치면 자동으로 체크돼요! ⚡', 'warn');
+    return;
+  }
+  const allDone = target.every(t=>t.done);
+  target.forEach(t => { if (allDone) delete plan.done[t.id]; else plan.done[t.id] = true; });
   save();
-  toast(allDone ? '오늘 미션 체크를 모두 풀었어요 🌙' : '오늘 미션 올클리어! 🎉', allDone ? 'warn' : 'ok');
+  const partial = isToday && target.length < tasks.length;
+  if (partial){
+    toast(allDone ? '직접 하는 과목 체크를 풀었어요 🌙' : '직접 하는 과목만 체크했어요. 나머지는 공부 아지트에서 자동으로 체크돼요!', allDone ? 'warn' : 'ok');
+  } else {
+    toast(allDone ? '오늘 미션 체크를 모두 풀었어요 🌙' : '오늘 미션 올클리어! 🎉', allDone ? 'warn' : 'ok');
+  }
   refreshStudyViews();
   renderData();
-  if (!allDone) celebrateDay();
+  if (!allDone && !partial) celebrateDay();
 }
 
 /* ── 내보내기 / 가져오기 ──────────────────────────────────── */
@@ -3479,6 +3667,7 @@ document.addEventListener('click', async (e) => {
       copyGameCode(code);
       break;
     }
+    case 'close-gate-popup': hideGatePopup(); break;
     case 'set-term': setTerm(el.dataset.term); break;
     case 'set-mode': setMode(el.dataset.mode); break;
     case 'set-min': {
@@ -3669,6 +3858,7 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('#modal').classList.contains('show')) closeModal(false);
+  if (e.key === 'Escape' && $('#gatePopup') && $('#gatePopup').classList.contains('show')) hideGatePopup();
   if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[role="button"][data-act]')){
     e.preventDefault();
     e.target.click();
@@ -3706,8 +3896,23 @@ document.addEventListener('visibilitychange', () => {
     toast(`날짜가 바뀌어 오늘(${fmtShort(t)})로 맞췄어요.`, 'ok');
   } else {
     refreshStudyViews();
+    syncStudyMissions({});
   }
 });
+
+/* 공부 아지트에서 학습을 마치면(다른 탭·앱에서 저장) 바로 반영합니다. */
+window.addEventListener('focus', () => scheduleSyncStudyMissions({ toast:false }));
+window.addEventListener('storage', (e) => {
+  if (e.key !== STUDY_SHARE_KEY) return;
+  scheduleSyncStudyMissions({ toast:true });
+});
+
+/* 팝업 바깥을 누르면 닫기 */
+(function(){
+  const pop = document.getElementById('gatePopup');
+  if (!pop) return;
+  pop.addEventListener('click', (e) => { if (e.target === pop) hideGatePopup(); });
+})();
 
 /* =========================================================================
    8. 시작
@@ -3716,11 +3921,15 @@ function init(){
   buildStaticOptions();
   getPlan(true);
   resetGroupForm();
+  /* 공부 아지트에 오늘 기록이 있으면 미션을 먼저 체크한 뒤 그립니다. */
+  const synced = syncStudyMissions({ deferRender:true });
   renderAll();
   if (dayWasStale) save();
   if (!storageOK) toast('이 브라우저에서는 자동 저장이 막혀 있어요. JSON으로 백업해 주세요.', 'err');
   else if (dayWasStale) toast(`오늘(${fmtShort(todayISO())}) 날짜로 맞췄어요. 오늘 미션을 확인해 보세요!`, 'ok');
-  else toast('안녕하세요! 학년·학기·월을 고르면 오늘의 미션이 자동으로 만들어져요 🦉', 'ok');
+  else if (!synced.checked) toast('안녕하세요! 학년·학기·월을 고르면 오늘의 미션이 자동으로 만들어져요 🦉', 'ok');
+  /* 오늘 미션을 100% 마쳤다면 게임 입장 코드 팝업을 바로 보여 줍니다. */
+  if (todayGateStats().complete) setTimeout(() => showGatePopup(), 450);
 }
 init();
 </script>

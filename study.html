@@ -1004,6 +1004,13 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .btn.chalk-snd.on{background:#0ca678;border-color:#0ca678;color:#fff;box-shadow:0 4px 10px -6px rgba(12,166,120,.9)}
 .btn.chalk-snd.on:hover{background:#0b9569;border-color:#0b9569;color:#fff}
 .btn.chalk-snd:not(.on){background:#f6f3ff;border-color:#e4dcff;color:#6b5aa8}
+
+/* ── 공부 스케줄러 연동: 단원 학습 마침 버튼 ── */
+.done-box{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line2,#e3e7f0)}
+.done-ask{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.done-ask .btn.primary{min-width:170px;justify-content:center}
+.done-ok{padding:10px 13px;border-radius:12px;background:#eefcf3;border:1px solid #bcebd3;color:#0b7a5a;font-weight:700;font-size:12.5px;line-height:1.6}
+@media print{.done-box{display:none !important}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -1617,6 +1624,61 @@ function saveNow(){
   if(!storeOK) return;
   try{ localStorage.setItem(DATA_KEY, JSON.stringify({v:DATA.version, grade:S.grade, tab:S.tab, view:S.view, progress:S.progress})); }
   catch(e){ storeOK=false; showStoreWarn(); }
+}
+
+/* ── 공부 스케줄러 연동 ─────────────────
+   같은 사이트(GitHub Pages)의 ‘재민이의 공부 스케줄러’가 이 기록을 읽어
+   오늘 미션 중 같은 과목을 자동으로 체크합니다.
+   저장 모양: { v:1, days:{ 'YYYY-MM-DD':[ {key, id, at, subject, kind, label} ] } } */
+var STUDY_SHARE_KEY = 'jaemin_study_completions_v1';
+function readStudyShare(){
+  try{
+    var raw = localStorage.getItem(STUDY_SHARE_KEY);
+    if(!raw) return {v:1, days:{}};
+    var db = JSON.parse(raw);
+    if(!db || typeof db!=='object') return {v:1, days:{}};
+    if(!db.days || typeof db.days!=='object') db.days = {};
+    db.v = 1;
+    return db;
+  }catch(e){ return {v:1, days:{}}; }
+}
+function writeStudyShare(db){
+  try{
+    var keys = Object.keys(db.days||{}).sort();
+    if(keys.length > 90){
+      keys.slice(0, keys.length-90).forEach(function(k){ delete db.days[k]; });
+    }
+    localStorage.setItem(STUDY_SHARE_KEY, JSON.stringify(db));
+    return true;
+  }catch(e){ return false; }
+}
+function completionKey(subject, kind, label){
+  return String(kind||'study')+'|'+String(subject||'')+'|'+String(label||'');
+}
+function todayCompletions(){
+  var db = readStudyShare();
+  var arr = db.days[todayStr()];
+  return Array.isArray(arr) ? arr.slice() : [];
+}
+function hasTodayCompletion(subject, kind, label){
+  var k = completionKey(subject, kind, label);
+  return todayCompletions().some(function(c){ return (c.key||completionKey(c.subject,c.kind,c.label))===k; });
+}
+/* 오늘 학습을 마쳤을 때 한 번 호출 — 같은 활동은 하루에 한 번만 쌓입니다.
+   opts.say 를 주면 그 문구를 토스트로 알려 줍니다. */
+function recordStudyCompletion(subject, kind, label, opts){
+  opts = opts || {};
+  if(!subject) return false;
+  var key = completionKey(subject, kind, label);
+  var db = readStudyShare(), day = todayStr();
+  var arr = Array.isArray(db.days[day]) ? db.days[day] : [];
+  var dup = arr.some(function(c){ return (c.key||completionKey(c.subject,c.kind,c.label))===key; });
+  if(dup){ if(opts.say) toast(opts.say); return false; }
+  arr.push({key:key, id:uid('sc'), at:nowStr(), subject:String(subject), kind:String(kind||'study'), label:String(label||'')});
+  db.days[day] = arr;
+  var ok = writeStudyShare(db);
+  if(ok && opts.say) toast(opts.say);
+  return ok;
 }
 
 /* ── 모달 ───────────────────────────── */
@@ -2652,6 +2714,14 @@ function lecGoStep(n, opts){
   LEC_AUTO.pending=opts.autoplay?step:-1;
   LEC_AUTO.quizWrite=!!opts.quizWrite;
   v.lecStep=step;
+  /* 마지막 5단계(음성 해설)까지 들어왔으면 그 단원 강의를 마친 것으로 보고 스케줄러에 기록합니다. */
+  if(step===4){
+    try{
+      var sbj = v.subj ? subjById(v.subj) : null;
+      var un = sbj ? findUnit(sbj, v.openUnit) : null;
+      recordStudyCompletion(sbj?sbj.name:'', 'lecture', un?un.t:'');
+    }catch(e){}
+  }
   renderTab();
   if(!opts.noScroll) window.scrollTo({top:0,behavior:'smooth'});
   return true;
@@ -2802,6 +2872,14 @@ function deepTableHtml(d){
     d.table.r.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+
     '</tbody></table></div>';
 }
+/* 이 단원을 다 봤다고 알리는 자리 — 누르면 공부 스케줄러의 오늘 미션이 자동으로 체크됩니다. */
+function summaryDoneHtml(subj, unit){
+  if(hasTodayCompletion(subj.name, 'summary', unit.t)){
+    return '<div class="done-ok">✅ 오늘 '+esc(subj.name)+' 학습을 마쳤어요 — 스케줄러의 오늘 '+esc(subj.name)+' 미션이 자동으로 체크됩니다.</div>';
+  }
+  return '<div class="done-ask"><button type="button" class="btn primary sm" data-s-done="'+esc(unit.id)+'">✅ 이 단원 공부 마쳤어요</button>'+
+    '<span class="tiny muted">누르면 스케줄러의 오늘 '+esc(subj.name)+' 미션이 자동으로 체크됩니다.</span></div>';
+}
 function renderSummary(body){
   var g=curGrade(), subs=curSubjects();
   var v=view('summary', {subj:subs[0].id, sem:'1', unit:null, q:''});
@@ -2865,6 +2943,7 @@ function renderSummary(body){
     (d.pitfalls&&d.pitfalls.length?'<div class="pitfall-box print-keep"><div class="ph">⚠️ 오개념 주의 — 자주 헷갈리는 함정</div>'+
       d.pitfalls.map(function(p){return '<div class="pit"><b>✗ '+esc(p.w)+'</b><div>✓ '+esc(p.r)+'</div></div>';}).join('')+'</div>':'')+
     '<div class="hint no-print" style="margin-top:14px">💡 낯선 단어를 <b>더블클릭</b>하면 7번 「사전」 탭에서 바로 찾아 줍니다. 같은 내용을 <b>강의 보기</b>로 AI 쌤이 초록 칠판에 판서하며 5단계(도입·원리·예제·퀴즈·음성)로 설명해 줍니다.</div>'+
+    '<div class="done-box no-print">'+ summaryDoneHtml(subj, cur) +'</div>'+
     '</div>';
 
   body.innerHTML=html+'<div class="sum-grid">'+listHtml+content+'</div>';
@@ -2884,6 +2963,10 @@ function renderSummary(body){
       var vv=view('video',{lecStep:0});
       vv.subj=v.subj; vv.unit='all'; vv.openUnit=b.getAttribute('data-s-lecture'); vv.lecStep=0;
       setTab('video');
+    }); });
+    $$('[data-s-done]', root).forEach(function(b){ b.addEventListener('click', function(){
+      recordStudyCompletion(subj.name, 'summary', cur.t, {say:'📅 스케줄러에 '+subj.name+' 학습 완료를 기록했어요!'});
+      renderTab();
     }); });
   }
 }
@@ -4496,6 +4579,7 @@ function gradeExam(exam){
   });
   save();
   bumpCombo('시험 채점 · '+exam.subjectName+' 제'+exam.round+'회 ('+res.score+'점)');
+  recordStudyCompletion(exam.subjectName, 'exam', '제'+exam.round+'회 · '+res.score+'점');
   return res;
 }
 
@@ -5553,6 +5637,7 @@ function saveEssay(art, draft, res, scanned, fileName){
   S.progress.essays=S.progress.essays.slice(0,60);
   save();
   if(res) bumpCombo('논술 첨삭 · '+art.title+' ('+res.score+'점)');
+  recordStudyCompletion('국어', 'essay', art.title);
   return e;
 }
 
@@ -6356,6 +6441,7 @@ function endPhoneCall(v){
   var cheerMsg = v.turns>=3 ? '오늘 '+v.turns+'문장이나 말했어요. 정말 잘했어요! 👏' : '첫 문장을 말한 것만으로도 큰 걸음이에요. 내일 한 문장 더! 🌱';
   if(box) box.insertAdjacentHTML('afterbegin','<div class="call-summary">📴 '+esc(phonePartnerName())+' 통화 종료 · '+Math.floor(sec/60)+'분 '+(sec%60)+'초 · 내가 말한 횟수 '+v.turns+'회'+(avg!=null?' · 평균 발음 '+avg+'점':'')+'<br>'+cheerMsg+'</div>');
   bumpCombo('영어 전화 · '+phonePartnerName()+' · '+sec+'초 통화 ('+v.turns+'문장)');
+  recordStudyCompletion('영어', 'phone', phonePartnerName()+' · '+v.turns+'문장');
   toast(cheerMsg);
 }
 function startPhoneTicker(v){
