@@ -10210,12 +10210,56 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     }
     if (playerChar) playerChar.update(dt);
     if (G && !G.fallback) G.renderer.render(G.scene, G.camera);
+    else if (G && G.fallback) draw2D();
     // HUD 시간
     if ((tick.hudT || 0) > 0.5) { tick.hudT = 0; updateHUD(); }
     tick.hudT = (tick.hudT || 0) + dt;
     // 기력 자연 회복
     PS.stamina = Math.min(100, PS.stamina + dt * 0.6);
     raf = requestAnimationFrame(tick);
+  }
+
+  /* WebGL 을 못 쓰는 기기: 2D 탑다운 대체 화면 */
+  function draw2D() {
+    const cv = G.canvas;
+    const box = cv.parentElement;
+    const w = box.clientWidth, hgt = box.clientHeight;
+    if (cv.width !== w || cv.height !== hgt) { cv.width = w; cv.height = hgt; cv.style.width = w + 'px'; cv.style.height = hgt + 'px'; }
+    const g = cv.getContext('2d');
+    g.fillStyle = '#1d3a5a'; g.fillRect(0, 0, w, hgt);
+    const tile = Math.max(24, Math.min(w, hgt) / 11);
+    const cx = w / 2, cy = hgt / 2;
+    const px = Math.round(P.pos.x), pz = Math.round(P.pos.z);
+    const R = Math.ceil(Math.max(w, hgt) / tile / 2) + 1;
+    for (let dy = -R; dy <= R; dy++) {
+      for (let dx = -R; dx <= R; dx++) {
+        const x = px + dx, y = pz + dy;
+        if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) continue;
+        const t = W.type[y * SIZE + x];
+        const col = { 0: '#14456e', 1: '#2a7fb8', 2: '#64bcdc', 3: '#f0dda6', 4: '#77c256', 5: '#8ad06a', 6: '#9ad86e', 7: '#4e9a48', 8: '#9a9488', 9: '#d8c49a', 10: '#e6dfd0', 11: '#a88456', 12: '#eef4f8', 13: '#3f9ad0', 14: '#4aa8d8', 15: '#8a8478' }[t] || '#77c256';
+        g.fillStyle = col;
+        g.fillRect(cx + dx * tile - tile / 2, cy + dy * tile - tile / 2, tile + 0.5, tile + 0.5);
+      }
+    }
+    // 건물
+    W.buildings.forEach(function (b) {
+      const ox = (b.cx - px) * tile + cx, oz = (b.cy - pz) * tile + cy;
+      g.fillStyle = b.roof || '#fff';
+      g.fillRect(ox - b.w * tile / 2, oz - b.h * tile / 2, b.w * tile, b.h * tile);
+      g.strokeStyle = '#fff'; g.strokeRect(ox - b.w * tile / 2, oz - b.h * tile / 2, b.w * tile, b.h * tile);
+    });
+    // NPC
+    npcObjs.forEach(function (n) {
+      if (!n.obj) return;
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc((n.obj.position.x - px) * tile + cx, (n.obj.position.z - pz) * tile + cy, tile * 0.3, 0, 7); g.fill();
+    });
+    // 플레이어
+    g.fillStyle = '#E4573D';
+    g.beginPath(); g.arc(cx, cy, tile * 0.36, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '11px sans-serif'; g.textAlign = 'center';
+    g.fillText('2D 모드 (WebGL 미지원)', w / 2, hgt - 12);
   }
 
   /* ══════════ 이동 ══════════ */
@@ -10962,11 +11006,56 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         saveState(); renderPanel();
       } },
       { label: '입기 / 들기', run: function () { equipItem(s); } },
+      { label: '설치하기', run: function () { installItem(s); } },
       { label: '버리기', run: function () {
         PS.bag.splice(PS.bag.indexOf(s), 1); saveState(); renderPanel(); toast('버렸어요');
       } },
       { label: '닫기', run: closeDialog }
     ]);
+  }
+  const PLACEABLE = ['가구', '주방용품', '욕실용품', '운동기구', '장식품', '전등', '음식', '도구', '일반'];
+  function installItem(s) {
+    if (PLACEABLE.indexOf(s.cat) < 0) return toast('이 물건은 설치할 수 없어요');
+    // 음식·작은 소품은 가구/탁자 위에 올릴 수 있어요
+    const small = (s.cat === '음식' || /인형|액자|화분|조각상|촛대|모빌|러그|쿠션/.test(s.name));
+    if (small) {
+      let best = null, bd = 2.2;
+      PS.placed.forEach(function (pl) {
+        if (pl.big && dist(P.pos.x, P.pos.z, pl.x + 0.5, pl.y + 0.5) < bd) { bd = dist(P.pos.x, P.pos.z, pl.x + 0.5, pl.y + 0.5); best = pl; }
+      });
+      if (best) {
+        const spot = nearestFreeGround(best.x, best.y);
+        const x = best.x + 0.5 + (Math.random() - 0.5) * 0.4, z = best.y + 0.5 + (Math.random() - 0.5) * 0.4;
+        const h = W.hAt(best.x, best.y) + 0.95;
+        addPlaceMesh(s, x, h, z, false);
+        PS.placed.push({ name: s.name, icon: s.icon, x: Math.round(x), y: Math.round(z), big: false, onTop: true });
+        removeItem(s.name, 1); saveState(); renderPanel(); closeDialog();
+        toast(s.name + '을(를) ' + best.name + ' 위에 올렸어요');
+        return;
+      }
+    }
+    const spot = nearestFreeGround(P.pos.x + 1, P.pos.z);
+    if (!spot) return toast('설치할 빈 땅이 없어요 (물 위에는 놓을 수 없어요)');
+    const big = /가구|운동기구|욕실용품|주방용품/.test(s.cat);
+    const h = W.hAt(spot.x, spot.y);
+    addPlaceMesh(s, spot.x + 0.5, h, spot.y + 0.5, big);
+    PS.placed.push({ name: s.name, icon: s.icon, x: spot.x, y: spot.y, big: big });
+    if (big) W.block[W.at(spot.x, spot.y)] = 1;
+    removeItem(s.name, 1); saveState(); renderPanel(); closeDialog();
+    toast(s.name + ' 설치 완료!');
+  }
+  function addPlaceMesh(s, x, y, z, big) {
+    if (!G || G.fallback) return;
+    const g = new THREE.Group();
+    const col = [0xc8a06a, 0x8ab0d8, 0xf2a8c8, 0x9ad86e, 0xf2d44f][Math.abs(hashStr(s.name)) % 5];
+    const body = new THREE.Mesh(new THREE.BoxGeometry(big ? 0.9 : 0.45, big ? 0.8 : 0.3, big ? 0.9 : 0.45), new THREE.MeshToonMaterial({ color: col }));
+    body.position.y = (big ? 0.4 : 0.15); body.castShadow = true; g.add(body);
+    if (big) {
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.1, 1.05), new THREE.MeshToonMaterial({ color: 0xfbf3e2 }));
+      top.position.y = 0.85; g.add(top);
+    }
+    g.position.set(x, y, z);
+    propRoot.add(g);
   }
   function equipItem(s) {
     if (s.cat === '음식') { eatItem(s); return; }
@@ -12707,7 +12796,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   window.addEventListener('pagehide', clearMaster);
   window.addEventListener('beforeunload', clearMaster);
-  window.addEventListener('unload', clearMaster);
   // 탭이 백그라운드로 완전히 내려가도(모바일) 세션은 앱이 살아있는 동안만 유지한다.
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' && window.__MASTER_HARD_EXIT) clearMaster();
