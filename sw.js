@@ -2,7 +2,7 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  */
-const VERSION = 'v-20261130-2005';
+const VERSION = 'v-20261130-2011';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
