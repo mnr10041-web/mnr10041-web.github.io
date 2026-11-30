@@ -2667,8 +2667,8 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 }
 .pk-art { flex: 0 0 44%; position: relative; overflow: hidden; display: grid; place-items: end center; }
 .pk-art::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%;
-  background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.85) 78%);
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 20%;
+  background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.55) 90%);
   pointer-events: none;
 }
 .pk-art img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; pointer-events: none; }
@@ -2684,7 +2684,7 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .pk-tag b { font-size: 14px; font-weight: 900; letter-spacing: -.3px; }
 .pk-tag span { font-size: 10.5px; opacity: .95; }
 
-.pk-desc { flex: 1 1 auto; margin: 0 14px 6px; font-size: 11.5px; line-height: 1.5; color: #4A4258; min-height: 30px; overflow-y: auto; }
+.pk-desc { flex: 0 1 auto; margin: 0 14px 6px; font-size: 11.5px; line-height: 1.5; color: #4A4258; min-height: 30px; overflow-y: auto; }
 .pk-desc b { color: #2B2440; font-weight: 900; }
 .pk-desc span { color: #7A6F8C; }
 
@@ -2723,7 +2723,7 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .pk-sw.on { box-shadow: 0 0 0 2.5px #7C5CBF; }
 .pk-note { font-size: 10.5px; color: #8A8098; line-height: 1.5; margin: 2px 0 8px; }
 
-.pk-foot { flex: 0 0 auto; padding: 8px 13px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 14px rgba(40,30,80,.08); }
+.pk-foot { flex: 0 0 auto; margin-top: auto; padding: 8px 13px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 14px rgba(40,30,80,.08); }
 .pk-go {
   width: 100%; border: 0; border-radius: 15px; padding: 13px; font: inherit; font-size: 16px; font-weight: 900;
   color: #fff; background: linear-gradient(160deg, #9B7BE0, #6B4FB0);
@@ -2784,6 +2784,10 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 
 /* 홈으로 버튼과 겹치지 않게 패널 머리 여백 */
 .p3-panel .p3p-head { padding-right: 66px; }
+
+/* 추가 설정이 없는 화면(바이올렛)은 미리보기를 크게 */
+.pk.simple .pk-stage { flex: 1 1 auto; height: auto; min-height: 220px; max-height: none; }
+.pk.simple .pk-cards { margin-top: 2px; }
 
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3621,19 +3625,19 @@ window.HUMAN_BUILD = function (THREE, toon) {
     g.fillStyle = '#FFFCF6'; g.fill();
     g.clip();
     // 홍채
-    const ir = Math.min(w * 0.40, h * 0.52);
+    const ir = Math.min(w * 0.44, h * 0.56);
     const ig = g.createLinearGradient(x, y - ir, x, y + ir * 1.2);
-    ig.addColorStop(0, dark(ec, 0.22));
-    ig.addColorStop(0.45, ec);
-    ig.addColorStop(1, light(ec, 0.28));
+    ig.addColorStop(0, dark(ec, 0.30));
+    ig.addColorStop(0.55, dark(ec, 0.05));
+    ig.addColorStop(1, light(ec, 0.10));
     g.fillStyle = ig;
     g.beginPath(); g.ellipse(x, y + h * 0.04, ir, ir * 1.08, 0, 0, Math.PI * 2); g.fill();
     // 동공
     g.fillStyle = 'rgba(38,30,40,.92)';
     g.beginPath(); g.ellipse(x, y + h * 0.05, ir * 0.44, ir * 0.58, 0, 0, Math.PI * 2); g.fill();
     // 아래쪽 밝은 반사
-    g.fillStyle = light(ec, 0.42);
-    g.globalAlpha = .8;
+    g.fillStyle = light(ec, 0.30);
+    g.globalAlpha = .55;
     g.beginPath(); g.ellipse(x, y + h * 0.22, ir * 0.55, ir * 0.3, 0, 0, Math.PI * 2); g.fill();
     g.globalAlpha = 1;
     // 위쪽 그늘
@@ -3649,14 +3653,14 @@ window.HUMAN_BUILD = function (THREE, toon) {
     // 위 눈꺼풀 선 (두꺼운 검은 선)
     const lash = cfg.face.lash;
     g.strokeStyle = '#33222C'; g.lineCap = 'round';
-    g.lineWidth = Math.max(1.6, h * 0.17 * lash);
+    g.lineWidth = Math.max(1.8, h * 0.19 * lash);
     g.beginPath();
     g.moveTo(x - w * 0.52, y - h * 0.06);
     g.quadraticCurveTo(x - w * 0.16, y - h * 0.70, x + w * 0.30, y - h * 0.52);
     g.quadraticCurveTo(x + w * 0.52, y - h * 0.40, x + w * 0.56, y - h * 0.02);
     g.stroke();
     // 바깥쪽 속눈썹
-    g.lineWidth = Math.max(1.2, h * 0.10 * lash);
+    g.lineWidth = Math.max(1.4, h * 0.11 * lash);
     g.beginPath();
     g.moveTo(x + side * w * 0.52, y - h * 0.10);
     g.lineTo(x + side * w * 0.74, y - h * 0.30);
@@ -3672,7 +3676,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
 
   function drawBrow(g, x, y, w, cfg, side) {
     const b = cfg.face.brow;
-    const th = b === 'thick' ? 0.20 : b === 'thin' ? 0.09 : 0.14;
+    const th = b === 'thick' ? 0.24 : b === 'thin' ? 0.11 : 0.17;
     g.strokeStyle = cfg.face.browColor || dark(cfg.hair.color, 0.04);
     g.lineWidth = Math.max(1.5, w * th);
     g.lineCap = 'round';
@@ -3736,7 +3740,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
     g.clearRect(0, 0, FW, FH);
     g.fillStyle = cfg.skin; g.fillRect(0, 0, FW, FH);
 
-    const eyeR = 0.285;               // 눈 반폭(R 단위)
+    const eyeR = 0.29;               // 눈 반폭(R 단위)
     const ex = 0.365, ey = -0.13;
     const ew = eyeR * 2 * (cfg.face.eye === 'big' ? 1.13 : cfg.face.eye === 'thin' ? 0.94 : 1);
     const eh = (cfg.face.eye === 'big' ? 0.60 : cfg.face.eye === 'thin' ? 0.34 : cfg.face.eye === 'sleepy' ? 0.30 : 0.48) * 0.62;
@@ -3848,7 +3852,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
 
     // 결(가는 선)
     g.save(); g.clip();
-    g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 1.6;
+    g.strokeStyle = 'rgba(0,0,0,.10)'; g.lineWidth = 1.4;
     for (let i = 0; i < 9; i++) {
       const u = 0.06 + i * 0.11;
       g.beginPath();
@@ -3856,7 +3860,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
       g.quadraticCurveTo((u + 0.05) * W, H * 0.35, (u + 0.02) * W, toY(edgeY(u)));
       g.stroke();
     }
-    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.2;
+    g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.1;
     for (let i = 0; i < 5; i++) {
       const u = 0.12 + i * 0.19;
       g.beginPath(); g.moveTo(u * W, 0);
@@ -4192,7 +4196,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
     if (sleeveLong) { /* 어깨도 소매색 */ }
     [-1, 1].forEach(function (s) {
       const shoulder = new THREE.Group();
-      shoulder.position.set(s * 0.090, Y.shoulder - 0.022, 0);
+      shoulder.position.set(s * 0.100, Y.shoulder - 0.020, 0);
       body.add(shoulder);
       const upLen = 0.185, loLen = 0.165;
       const upper = cap(0.038, upLen - 0.03, sleeveCol, sleeveMat);
@@ -4419,7 +4423,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
     function update(dt) {
       state.t += dt;
       const t = state.t + state.phase;
-      let swing = 0, armSwing = 0, bob = 0, lean = 0, armZ = 0.09;
+      let swing = 0, armSwing = 0, bob = 0, lean = 0, armZ = 0.13;
       if (state.mode === 'walk') { swing = Math.sin(t * 8.4) * 0.52; armSwing = Math.sin(t * 8.4) * 0.46; bob = Math.abs(Math.sin(t * 8.4)) * 0.024; }
       else if (state.mode === 'run') { swing = Math.sin(t * 13) * 0.78; armSwing = Math.sin(t * 13) * 0.72; bob = Math.abs(Math.sin(t * 13)) * 0.05; lean = 0.10; }
       else if (state.mode === 'swim') { swing = Math.sin(t * 6) * 0.28; armSwing = Math.sin(t * 6) * 0.85; bob = Math.sin(t * 4) * 0.03; }
@@ -7086,6 +7090,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       '<div class="pk-cards" id="pk-cards"></div>' +
       '<div class="pk-extra" id="pk-extra"></div>' +
       '<div class="pk-foot"><button type="button" class="pk-go" id="pk-go">' + (opts.footer || '이 주인공으로 모험 시작!') + '</button></div>';
+    if (!opts.extra) el.classList.add('simple');
     host.appendChild(el);
 
     buildCards();
@@ -7161,8 +7166,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     E3D.sky(g3, {});
     E3D.applySky(g3, 11, { clear: true });
     ['skySun', 'skyMoon', 'stars', 'clouds'].forEach(function (k) { if (g3[k]) g3[k].visible = false; });
-    g3.scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-    const fill = new THREE.DirectionalLight(0xfff6e8, 1.15); fill.position.set(1.6, 2.6, 3.4); g3.scene.add(fill);
+    g3.scene.add(new THREE.AmbientLight(0xffffff, 0.42));
+    const fill = new THREE.DirectionalLight(0xfff6e8, 0.95); fill.position.set(1.6, 2.6, 3.4); g3.scene.add(fill);
     const rim = new THREE.DirectionalLight(0xdfeaff, 0.5); rim.position.set(-2, 1.4, -2); g3.scene.add(rim);
     E3D.resize(g3);
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.58, 0.10, 26), E3D.toon(0xF3F8EA));
