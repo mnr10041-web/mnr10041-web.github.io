@@ -2363,7 +2363,9 @@ body {
 .p3-toast.on { opacity: 1; }
 
 /* ── 패널(가방·도감·상점…) ── */
-.p3-panel {
+/* 닫힌 패널은 화면을 덮지 않는다 — 빈 패널이 남아 터치를 가로채면 게임이 멈춘 것처럼 보인다 */
+.p3-panel { display: none; }
+.p3-panel.on {
   position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column;
   background: linear-gradient(180deg, rgba(255,252,244,.99), rgba(255,247,231,.99));
   border-top: 4px solid #FFCB05; animation: p3up .18s ease-out;
@@ -2464,6 +2466,13 @@ body {
 .p3p-cust select { flex: 1; padding: 6px; border-radius: 8px; border: 1.5px solid #E4D6BC; font: inherit; }
 .co-price { font-size: 12px; background: #FFF6DF; padding: 6px 8px; border-radius: 8px; }
 .p3-map { width: 100%; max-width: 420px; display: block; margin: 0 auto; border-radius: 14px; border: 2px solid #EADFC8; background: #2f7fb8; image-rendering: pixelated; }
+/* 지도 확대·이동: 두 손가락 확대는 브라우저에 뺏기지 않게 touch-action: none */
+.p3-mapwrap { position: relative; width: 100%; max-width: 420px; margin: 6px auto 0; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.p3-mapwrap .p3-map { margin: 0 auto; touch-action: none; }
+.p3-zoomctl { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.94); border: 1.5px solid #EADFC8; box-shadow: 0 2px 8px rgba(0,0,0,.16); z-index: 2; }
+.p3-zoomb { min-width: 34px; height: 30px; padding: 0 6px; border: 0; border-radius: 9px; background: transparent; color: #2B2B33; font: 700 16px/1 system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.p3-zoomb:active { background: #FBF6EA; }
+.p3-zoomb-mid { min-width: 44px; font-size: 12px; font-weight: 800; color: #8A6A2A; }
 .p3p-halls { display: flex; flex-direction: column; gap: 8px; }
 .p3p-hall { background: #fff; border: 1.5px solid #EADFC8; border-radius: 12px; padding: 8px; }
 .p3p-hall h4 { margin: 0 0 6px; font-size: 12px; }
@@ -2776,6 +2785,18 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .mp-quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .mp-chip { padding: 7px 11px; border-radius: 99px; border: 1.5px solid #D8CBB0; background: #fff; font-size: 12px; font-weight: 800; color: #4A3A22; }
 .mp-chip:active { background: #F2E8D4; }
+
+/* ── 테라스탈 순간의 결정 파열 플래시 ── */
+.tera-flash {
+  position: absolute; inset: 0; z-index: 62; pointer-events: none;
+  background: radial-gradient(circle at 50% 55%, rgba(214,240,255,.95), rgba(150,200,255,.55) 35%, rgba(255,255,255,0) 70%);
+  animation: teraflash .6s ease-out forwards;
+}
+@keyframes teraflash {
+  0% { opacity: 0; transform: scale(.4); }
+  18% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
 
 /* ── 주인공 선택 화면 (바이올렛 · 포코피아 공용) ──────────────── */
 .pk {
@@ -7671,6 +7692,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     let mat;
     if (src) {
       mat = new THREE.SpriteMaterial({ map: texFromData(src, 'sp:' + id), transparent: true, alphaTest: 0.06, depthWrite: false });
+      /* 지역 폼 — 같은 그림에 지역 색을 입힌다 */
+      if (opts.tint) mat.color = new THREE.Color(opts.tint);
     } else {
       // 일러스트가 없는 종은 게임에 등장하지 않는다(절차 텍스처 생성 없음).
       mat = new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
@@ -7684,6 +7707,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const sh = new THREE.Mesh(new THREE.CircleGeometry(h * 0.26, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
     g.userData.sprite = sp;
+    g.userData.h = h;
     g.userData.baseY = 0;
     return g;
   }
@@ -10253,6 +10277,24 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     { id: 'lab', name: '연구소', x: 62, y: 66, w: 5, h: 4, kind: 'lab', color: '#E8F4FC', roof: '#5AAAD8', icon: '🔬' }
   ];
 
+  /* ══════════ 지역(바이옴) — 땅·소품·포켓몬 모습이 지역마다 다르다 ══════════ */
+  const REGIONS = [
+    { id: 'zero', name: '에리어 제로', form: '에리어제로 폼', tint: 0xE0B8FF, box: [40, 0, 66, 18] },
+    { id: 'snow', name: '나페산 설산', form: '설산 폼', tint: 0xC4E6FF, box: [116, 2, 159, 36] },
+    { id: 'beach', name: '동부 해변', form: '해변 폼', tint: 0xFFE6A8, box: [124, 40, 159, 68] },
+    { id: 'desert', name: '서부 사막', form: '사막 폼', tint: 0xF2CE86, box: [2, 42, 38, 80] },
+    { id: 'canyon', name: '바위 협곡', form: '협곡 폼', tint: 0xE0A283, box: [20, 78, 56, 110] },
+    { id: 'lake', name: '오야호 호수', form: '호수 폼', tint: 0x9FD6F2, box: [94, 84, 126, 114] },
+    { id: 'meadow', name: '남부 초원', form: '초원 폼', tint: 0xC8F0A0, box: [112, 108, 152, 146] }
+  ];
+  function regionAt(x, z) {
+    for (let i = 0; i < REGIONS.length; i++) {
+      const b = REGIONS[i].box;
+      if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return REGIONS[i];
+    }
+    return null;
+  }
+
   function genWorld() {
     initNoise(777);
     for (let y = 0; y < SIZE; y++) {
@@ -10346,6 +10388,40 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       else if (t === T.ROCK && r() < 0.22) W.rocks.push({ x: x + 0.5, y: y + 0.5, s: 0.5 + r() * 0.8 });
       else if (t === T.GRASS && r() < 0.05) W.flowers.push({ x: x + 0.5, y: y + 0.5, c: r() });
     }
+    /* ── 지역별 소품: 눈 덮인 소나무·선인장·갈대·야자수·테라 크리스탈·협곡 바위 ── */
+    W.pines = []; W.cacti = []; W.reeds = []; W.palms = []; W.crystals = []; W.boulders = []; W.drifts = [];
+    const rr2 = mulberry32(20261130);
+    function dryLand(x, y) {
+      const t = W.typeAt(x, y);
+      return !W.isWater(x, y) && t !== T.TOWN && !W.block[W.at(x, y)];
+    }
+    REGIONS.forEach(function (reg) {
+      const b = reg.box;
+      for (let y = b[1]; y <= b[3]; y++) for (let x = b[0]; x <= b[2]; x++) {
+        if (!dryLand(x, y)) continue;
+        const cx = x + 0.4 + rr2() * 0.2, cy = y + 0.4 + rr2() * 0.2;
+        const roll = rr2();
+        if (reg.id === 'snow') {
+          if (roll < 0.10) W.pines.push({ x: cx, y: cy, s: 0.8 + rr2() * 0.7 });
+          else if (roll < 0.20) W.drifts.push({ x: cx, y: cy, s: 0.5 + rr2() * 0.8 });
+          else if (roll < 0.225) W.crystals.push({ x: cx, y: cy, s: 0.6 + rr2() * 0.7, c: 0xBFE8FF });
+        } else if (reg.id === 'desert') {
+          if (roll < 0.07) W.cacti.push({ x: cx, y: cy, s: 0.8 + rr2() * 0.6 });
+          else if (roll < 0.15) W.drifts.push({ x: cx, y: cy, s: 0.5 + rr2() * 0.8, sand: 1 });
+        } else if (reg.id === 'canyon') {
+          if (roll < 0.09) W.boulders.push({ x: cx, y: cy, s: 0.6 + rr2() * 1.0 });
+        } else if (reg.id === 'beach') {
+          if (roll < 0.05) W.palms.push({ x: cx, y: cy, s: 0.85 + rr2() * 0.4 });
+          else if (roll < 0.09) W.reeds.push({ x: cx, y: cy, s: 0.8 + rr2() * 0.5 });
+        } else if (reg.id === 'lake') {
+          if (roll < 0.10) W.reeds.push({ x: cx, y: cy, s: 0.8 + rr2() * 0.6 });
+        } else if (reg.id === 'zero') {
+          if (roll < 0.10) W.crystals.push({ x: cx, y: cy, s: 0.9 + rr2() * 1.3, c: 0xB98AD8 });
+        } else if (reg.id === 'meadow') {
+          if (roll < 0.10) W.flowers.push({ x: cx, y: cy, c: rr2() });
+        }
+      }
+    });
   }
   function path(x0, y0, x1, y1) {
     let x = Math.round(x0), y = Math.round(y0), g = 0;
@@ -10491,6 +10567,67 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), new THREE.MeshToonMaterial({ color: 0x8f8a80 }), W.rocks.length);
     W.rocks.forEach(function (r, i) { dummy.position.set(r.x, W.hAt(r.x, r.y) + r.s * 0.3, r.y); dummy.scale.setScalar(r.s); dummy.rotation.set(i, i, 0); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix); });
     worldRoot.add(rocks);
+    buildRegionProps(dummy);
+  }
+  /* 지역 소품 — 눈 소나무·선인장·갈대·야자수·테라 크리스탈·협곡 바위·모래/눈 언덕 */
+  function buildRegionProps(dummy) {
+    function inst(geo, mat, list, yOff, scaleFn, rot) {
+      if (!list || !list.length) return null;
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach(function (o, i) {
+        const h = W.hAt(o.x, o.y);
+        dummy.position.set(o.x, h + yOff * (o.s || 1), o.y);
+        const sc = scaleFn ? scaleFn(o) : (o.s || 1);
+        dummy.scale.set(sc.x || sc, sc.y || sc, sc.z || sc);
+        dummy.rotation.set(0, rot ? i * 1.7 : 0, 0);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      });
+      im.castShadow = true; im.receiveShadow = true;
+      worldRoot.add(im);
+      return im;
+    }
+    /* 눈 덮인 소나무 */
+    if (W.pines && W.pines.length) {
+      inst(new THREE.CylinderGeometry(0.09, 0.14, 1.0, 6), E3D.toon(0x6A4A32), W.pines, 0.5, function (o) { return { x: o.s, y: o.s, z: o.s }; });
+      inst(new THREE.ConeGeometry(0.75, 1.2, 8), E3D.toon(0x2E5E46), W.pines, 1.15, function (o) { return { x: o.s, y: o.s * 1.1, z: o.s }; });
+      inst(new THREE.ConeGeometry(0.55, 0.85, 8), E3D.toon(0x3A7052), W.pines, 1.85, function (o) { return { x: o.s, y: o.s, z: o.s }; });
+      inst(new THREE.ConeGeometry(0.58, 0.34, 8), new THREE.MeshBasicMaterial({ color: 0xF4FBFF }), W.pines, 2.15, function (o) { return { x: o.s * 0.95, y: o.s, z: o.s * 0.95 }; });
+    }
+    /* 눈더미·모래언덕 */
+    if (W.drifts && W.drifts.length) {
+      const white = W.drifts.filter(function (o) { return !o.sand; });
+      const sand = W.drifts.filter(function (o) { return o.sand; });
+      inst(new THREE.SphereGeometry(0.8, 10, 7), new THREE.MeshToonMaterial({ color: 0xF8FEFF }), white, 0.05, function (o) { return { x: o.s * 1.3, y: o.s * 0.45, z: o.s * 1.1 }; });
+      inst(new THREE.SphereGeometry(0.8, 10, 7), new THREE.MeshToonMaterial({ color: 0xF2D48E }), sand, 0.05, function (o) { return { x: o.s * 1.5, y: o.s * 0.4, z: o.s * 1.2 }; });
+    }
+    /* 선인장 */
+    if (W.cacti && W.cacti.length) {
+      inst(new THREE.CylinderGeometry(0.16, 0.2, 1.1, 8), E3D.toon(0x4E9A50), W.cacti, 0.55, function (o) { return { x: o.s, y: o.s, z: o.s }; });
+      inst(new THREE.CylinderGeometry(0.09, 0.1, 0.42, 6), E3D.toon(0x4E9A50), W.cacti, 0.75, function (o) { return { x: o.s, y: o.s, z: o.s }; });
+    }
+    /* 갈대 */
+    if (W.reeds && W.reeds.length) {
+      inst(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 5), E3D.toon(0x7FA85A), W.reeds, 0.45, function (o) { return { x: o.s, y: o.s, z: o.s }; });
+      inst(new THREE.ConeGeometry(0.07, 0.26, 6), E3D.toon(0xB08A4A), W.reeds, 0.95, function (o) { return { x: o.s, y: o.s, z: o.s }; });
+    }
+    /* 야자수 */
+    if (W.palms && W.palms.length) {
+      inst(new THREE.CylinderGeometry(0.1, 0.16, 1.7, 7), E3D.toon(0x9A7040), W.palms, 0.85, function (o) { return { x: o.s, y: o.s, z: o.s }; });
+      inst(new THREE.ConeGeometry(1.0, 0.36, 7), E3D.toon(0x4FA85A), W.palms, 1.78, function (o) { return { x: o.s * 1.3, y: o.s, z: o.s * 1.3 }; });
+      inst(new THREE.SphereGeometry(0.13, 8, 6), E3D.toon(0x8A5A2A), W.palms, 1.66, function (o) { return { x: o.s, y: o.s, z: o.s }; });
+    }
+    /* 협곡 바위 */
+    if (W.boulders && W.boulders.length) {
+      inst(new THREE.DodecahedronGeometry(0.7, 0), E3D.toon(0xB4784E), W.boulders, 0.42, function (o) { return { x: o.s * 1.2, y: o.s, z: o.s * 1.1 }; }, true);
+    }
+    /* 테라 크리스탈 — 은은하게 빛난다 */
+    if (W.crystals && W.crystals.length) {
+      const glow = W.crystals.filter(function (o) { return (o.c || 0x9FE8FF) > 0xC00000; });
+      const blue = W.crystals.filter(function (o) { return (o.c || 0x9FE8FF) <= 0xC00000; });
+      inst(new THREE.OctahedronGeometry(0.4, 0), new THREE.MeshBasicMaterial({ color: 0xBFE8FF }), blue, 0.45, function (o) { return { x: o.s, y: o.s * 1.6, z: o.s }; }, true);
+      inst(new THREE.OctahedronGeometry(0.4, 0), new THREE.MeshBasicMaterial({ color: 0xD8A8FF }), glow, 0.45, function (o) { return { x: o.s, y: o.s * 1.6, z: o.s }; }, true);
+    }
   }
   function vSign(text, bg, fg) {
     const c = document.createElement('canvas'); c.width = 320; c.height = 96;
@@ -10742,16 +10879,20 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const wet = W.isWater(x, z);
       if (!wet) {
         const sp = pick(ids);
-        const obj = E3D.monSprite(sp, 1.2 + Math.random() * 0.5);
+        const f = regionAt(x, z);
+        const obj = E3D.monSprite(sp, 1.2 + Math.random() * 0.5, f ? { tint: f.tint } : null);
         obj.position.set(x, Math.max(W.hAt(x, z), 1), z);
+        if (f) { const tg = E3D.nameTag(f.form); tg.position.y = 1.5; obj.add(tg); }
         worldRoot.add(obj);
-        monObjs.push({ id: sp, obj: obj, home: { x: x, z: z }, target: null, t: Math.random() * 4, water: false });
+        monObjs.push({ id: sp, obj: obj, home: { x: x, z: z }, target: null, t: Math.random() * 4, water: false, form: f || null });
       } else if (waterIds.length && Math.random() < 0.75) {
         const sp = pick(waterIds);
-        const obj = E3D.monSprite(sp, 1.2 + Math.random() * 0.5);
+        const f = regionAt(x, z);
+        const obj = E3D.monSprite(sp, 1.2 + Math.random() * 0.5, f ? { tint: f.tint } : null);
         obj.position.set(x, SEA - 0.55, z);
+        if (f) { const tg = E3D.nameTag(f.form); tg.position.y = 1.5; obj.add(tg); }
         worldRoot.add(obj);
-        monObjs.push({ id: sp, obj: obj, home: { x: x, z: z }, target: null, t: Math.random() * 4, water: true });
+        monObjs.push({ id: sp, obj: obj, home: { x: x, z: z }, target: null, t: Math.random() * 4, water: true, form: f || null });
       }
     }
     /* 물 포켓몬이 적으면 물가에 반드시 몇 마리 더 둔다 */
@@ -10762,10 +10903,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         const x = Math.round(4 + Math.random() * (SIZE - 8)), z = Math.round(4 + Math.random() * (SIZE - 8));
         if (!W.isWater(x, z)) continue;
         const sp = pick(waterIds);
-        const obj = E3D.monSprite(sp, 1.2 + Math.random() * 0.5);
+        const f = regionAt(x, z);
+        const obj = E3D.monSprite(sp, 1.2 + Math.random() * 0.5, f ? { tint: f.tint } : null);
         obj.position.set(x, SEA - 0.55, z);
+        if (f) { const tg = E3D.nameTag(f.form); tg.position.y = 1.5; obj.add(tg); }
         worldRoot.add(obj);
-        monObjs.push({ id: sp, obj: obj, home: { x: x, z: z }, target: null, t: Math.random() * 4, water: true });
+        monObjs.push({ id: sp, obj: obj, home: { x: x, z: z }, target: null, t: Math.random() * 4, water: true, form: f || null });
         waterCount++;
       }
     }
@@ -11261,74 +11404,164 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   /* ══════════ 건물 안(실내) ══════════ */
   const ROOM = { w: 12, d: 10 };
-  const INT = { open: false, id: null, root: null, npcs: [], chars: [], outside: null, look: null };
+  const INT = { open: false, id: null, root: null, npcs: [], chars: [], outside: null, look: null, floor: 1, stair: null, wantFloor: null };
   const INT_SPEC = {
     home: {
       name: '우리 집', floor: 0xE9CFA6, wall: 0xFFF3DD, light: 0xfff1c8,
-      props: ['rug:0:0.5', 'bed:-4:-3', 'table:2:-1', 'shelf:4.6:-3', 'plant:-5:3', 'tv:0:-3.6'],
+      props: ['ceilight:0:-0.8', 'rug:0:0.6', 'bed:-4.2:-3.0', 'table:2:-1', 'chair:2:0.1', 'shelf:4.8:-3.2',
+        'shelf:-5.0:-3.2', 'tv:0:-4.0', 'sofa:2.4:2.6', 'plantbig:-5.2:3.2', 'plant:5.3:3.2'],
       npcs: [{ kind: 'human', char: 'town_f', name: '엄마', x: 1.5, z: 1.2, rot: 0, action: 'home',
         lines: ['어서 와! 오늘도 모험 잘 다녀왔니?', '집에서는 푹 쉬어.'] }]
     },
     academy: {
       name: '오렌지 아카데미', floor: 0xDCE8E0, wall: 0xF6FAF2, light: 0xf2f8e8,
-      props: ['bench:-3:0', 'bench:0:0', 'bench:3:0', 'table:0:-2.6', 'board:0:-4.4', 'plant:5:2.6', 'plant:-5:2.6'],
+      floors: {
+        1: {
+          name: '오렌지 아카데미 1층 (강의실)',
+          props: ['ceilight:0:-0.8', 'rug:0:1.6', 'chalkboard:0:-4.45',
+            'teacherdesk:0:-3.0', 'desk:-2.6:-0.4', 'chair:-2.6:0.6', 'desk:0:-0.4', 'chair:0:0.6',
+            'desk:2.6:-0.4', 'chair:2.6:0.6', 'desk:-1.4:2.0', 'chair:-1.4:3.0', 'desk:1.4:2.0', 'chair:1.4:3.0',
+            'bookshelf:-5.3:-2.6', 'bookshelf:5.3:-2.6', 'globe:-4.4:3.4', 'plantbig:5.2:3.4'],
+          npcs: [
+            { kind: 'human', char: 'jacq', name: '지니어 선생님', x: -1.2, z: -3.4, rot: 0, action: 'academy', lines: ['오늘 수업도 잘 들었니?', '아카데미 기록을 보여 줄게.'] },
+            { kind: 'human', char: 'clavell', name: '클라벨 교장', x: 3.6, z: -3.2, rot: 0, lines: ['어서 오게, 나는 이 아카데미의 교장일세.', '모험도 공부도 균형 있게!'] },
+            { kind: 'human', char: 'student_f', name: '학생 네모', x: 4.0, z: 2.4, rot: 0.4, lines: ['같이 체육관에 가 볼래?', '포켓몬 배틀은 언제나 신나!'] }
+          ]
+        },
+        2: {
+          name: '오렌지 아카데미 2층 (도서관)',
+          props: ['ceilight:0:-0.8', 'rug:0:1.4',
+            'bookshelf:-5.2:-3.8', 'bookshelf:-4.2:-3.9', 'bookshelf:-3.2:-4.0',
+            'bookshelf:3.2:-4.0', 'bookshelf:4.2:-3.9', 'bookshelf:5.2:-3.8',
+            'readingtable:-2.2:0.6', 'chair:-2.2:1.6', 'chair:-2.2:-0.4',
+            'readingtable:2.2:0.6', 'chair:2.2:1.6', 'lampstand:-4.6:2.6', 'plantbig:5.2:3.4', 'plant:-5.2:3.4'],
+          npcs: [
+            { kind: 'human', char: 'student_m', name: '사서 도우미', x: 0, z: -2.2, rot: 0, action: 'academy', lines: ['2층은 도서관이에요.', '조용히 책을 읽고 가세요.'] }
+          ]
+        }
+      },
       npcs: [
-        { kind: 'human', char: 'jacq', name: '지니어 선생님', x: 0, z: -3.0, rot: 0, action: 'academy', lines: ['오늘 수업도 잘 들었니?', '아카데미 기록을 보여 줄게.'] },
-        { kind: 'human', char: 'clavell', name: '클라벨 교장', x: 3.4, z: -1.4, rot: -0.5, lines: ['어서 오게, 나는 이 아카데미의 교장일세.', '모험도 공부도 균형 있게!'] },
-        { kind: 'human', char: 'student_f', name: '학생 네모', x: -2.6, z: 1.6, rot: 0.4, lines: ['같이 체육관에 가 볼래?', '포켓몬 배틀은 언제나 신나!'] }
+        { kind: 'human', char: 'jacq', name: '지니어 선생님', x: -1.2, z: -3.4, rot: 0, action: 'academy', lines: ['오늘 수업도 잘 들었니?', '아카데미 기록을 보여 줄게.'] }
       ]
     },
     center: {
       name: '포켓몬센터', floor: 0xFCE8EC, wall: 0xFFF6F8, light: 0xfff0f4,
-      props: ['counter:0:-2.4', 'bench:-3:2.4', 'bench:3:2.4', 'plant:5.2:3', 'plant:-5.2:3', 'shelf:5:-2.6'],
-      npcs: [{ kind: 'human', char: 'nurse', name: '간호순', x: 0, z: -3.3, rot: 0, action: 'center',
+      props: ['ceilight:0:-0.8', 'rug:0:1.2', 'counter:0:-2.6', 'healing:0:-2.6',
+        'pcterm:-4.6:-2.4', 'poster:-3.0:-4.45', 'poster2:3.0:-4.45',
+        'bench2:-3.2:2.2', 'bench2:3.2:2.2', 'plantbig:-5.2:3.2', 'plantbig:5.2:3.2'],
+      npcs: [{ kind: 'human', char: 'nurse', name: '간호순', x: 0, z: -3.5, rot: 0, action: 'center',
         lines: ['어서 오세요! 포켓몬을 회복해 드릴게요.'] }]
     },
     mart: {
       name: '프렌들리숍', floor: 0xE8F4FC, wall: 0xF8FCFF, light: 0xeaf6ff,
-      props: ['counter:0:-2.2', 'shelf:-4:-2.8', 'shelf:-1.4:-3', 'shelf:1.4:-3', 'shelf:4:-2.8', 'rug:0:1.4'],
-      npcs: [{ kind: 'human', char: 'clerk', name: '프렌들리숍 점원', x: 0, z: -3.1, rot: 0, action: 'mart', lines: ['어서 오세요! 오늘은 뭘 드릴까요?'] }]
+      props: ['ceilight:0:-0.8', 'rug:0:1.4', 'shopcounter:0:-2.2',
+        'goodshelf:-4.4:-3.7', 'goodshelf:-2.2:-3.8', 'goodshelf:2.2:-3.8', 'goodshelf:4.4:-3.7',
+        'crate:-4.6:1.6', 'crate:4.6:1.6', 'crate:4.6:2.5', 'poster:-3.4:-4.45', 'plantbig:-5.2:3.4'],
+      npcs: [{ kind: 'human', char: 'clerk', name: '프렌들리숍 점원', x: 1.6, z: -1.1, rot: 0, action: 'mart', lines: ['어서 오세요! 오늘은 뭘 드릴까요?'] }]
     },
     gym1: {
-      name: '체육관 · 풀', floor: 0xD8ECCC, wall: 0xEEF8E4, light: 0xe8f6d8, props: ['rug:0:0', 'bench:-4:2.6', 'bench:4:2.6', 'plant:-5.2:-2.6', 'plant:5.2:-2.6'],
-      npcs: [{ kind: 'human', char: 'katy', name: '단풍', x: 0, z: -2.6, rot: 0, action: 'gym1', lines: ['풀 체육관에 온 걸 환영해요! 달콤한 승부 어때요?'] }]
+      name: '체육관 · 풀', floor: 0xD8ECCC, wall: 0xEEF8E4, light: 0xe8f6d8,
+      props: ['ring:0:0', 'banner_green:-4.6:-4.45', 'banner_green:4.6:-4.45',
+        'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0',
+        'plantbig:-5.2:-4.4', 'plantbig:5.2:-4.4', 'trophy:5.3:1.4'],
+      npcs: [{ kind: 'human', char: 'katy', name: '단풍', x: 0, z: -3.0, rot: 0, action: 'gym1', lines: ['풀 체육관에 온 걸 환영해요! 달콤한 승부 어때요?'] }]
     },
     gym2: {
-      name: '체육관 · 바위', floor: 0xE8DCC8, wall: 0xF8F2E6, light: 0xf6ecd8, props: ['rug:0:0', 'bench:-4:2.6', 'bench:4:2.6'],
-      npcs: [{ kind: 'human', char: 'brassius', name: '콜사', x: 0, z: -2.6, rot: 0, action: 'gym2', lines: ['바위처럼 단단한 예술을 보여 주지!'] }]
+      name: '체육관 · 바위', floor: 0xE8DCC8, wall: 0xF8F2E6, light: 0xf6ecd8,
+      props: ['ring_rock:0:0', 'banner_rock:-4.6:-4.45', 'banner_rock:4.6:-4.45',
+        'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0', 'trophy:5.3:1.4'],
+      npcs: [{ kind: 'human', char: 'brassius', name: '콜사', x: 0, z: -3.0, rot: 0, action: 'gym2', lines: ['바위처럼 단단한 예술을 보여 주지!'] }]
     },
     gym3: {
-      name: '체육관 · 얼음', floor: 0xDCEFFA, wall: 0xF2FAFF, light: 0xe6f6ff, props: ['rug:0:0', 'bench:-4:2.6', 'bench:4:2.6'],
-      npcs: [{ kind: 'human', char: 'grusha', name: '그루샤', x: 0, z: -2.6, rot: 0, action: 'gym3', lines: ['차가운 얼음의 힘, 보여 줄게.'] }]
+      name: '체육관 · 얼음', floor: 0xDCEFFA, wall: 0xF2FAFF, light: 0xe6f6ff,
+      props: ['ring_ice:0:0', 'banner_ice:-4.6:-4.45', 'banner_ice:4.6:-4.45',
+        'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0', 'trophy:5.3:1.4'],
+      npcs: [{ kind: 'human', char: 'grusha', name: '그루샤', x: 0, z: -3.0, rot: 0, action: 'gym3', lines: ['차가운 얼음의 힘, 보여 줄게.'] }]
     },
     star1: {
-      name: '스타단 기지 · 불꽃', floor: 0x4A4050, wall: 0x2F2A3A, light: 0xffb070, props: ['rug:0:0', 'shelf:-4:-3', 'shelf:4:-3'],
+      name: '스타단 기지 · 불꽃', floor: 0x4A4050, wall: 0x2F2A3A, light: 0xffb070,
+      props: ['rug:0:0.6', 'crate:-4.4:-3.4', 'crate:-3.2:-3.6', 'crate:4.4:-3.4', 'drum:-2.0:1.8', 'drum:2.0:1.8',
+        'neon:0:-4.45', 'sofa:0:2.8', 'banner_dark:-5.0:-4.45'],
       npcs: [{ kind: 'human', char: 'mela', name: '멜라', x: 0, z: -2.4, rot: 0, action: 'star1', lines: ['여기가 우리 스타단 불꽃 부대 기지다!'] }]
     },
     star2: {
-      name: '스타단 기지 · 독', floor: 0x44404E, wall: 0x2B2838, light: 0xd0a0e8, props: ['rug:0:0', 'shelf:-4:-3', 'shelf:4:-3'],
+      name: '스타단 기지 · 독', floor: 0x44404E, wall: 0x2B2838, light: 0xd0a0e8,
+      props: ['rug:0:0.6', 'crate:-4.4:-3.4', 'crate:4.4:-3.4', 'drum:-2.0:1.8', 'drum:2.0:1.8',
+        'neon:0:-4.45', 'sofa:0:2.8', 'banner_dark:5.0:-4.45'],
       npcs: [{ kind: 'human', char: 'atticus', name: '아티쿠스', x: 0, z: -2.4, rot: 0, action: 'star2', lines: ['독안개 속으로 들어온 걸 후회하게 해 주지.'] }]
     },
     elite: {
-      name: '사천왕 성', floor: 0x3A3A48, wall: 0x25252E, light: 0xffe0a0, props: ['rug:0:1', 'shelf:-5:-3.4', 'shelf:5:-3.4'],
+      name: '사천왕 성', floor: 0x3A3A48, wall: 0x25252E, light: 0xffe0a0,
+      floors: {
+        1: {
+          name: '사천왕 성 1층 (대연회장)',
+          props: ['ceilight:0:-0.8', 'carpet:0:1.6',
+            'pillar:-4.6:-3.4', 'pillar:-2.2:-3.4', 'pillar:2.2:-3.4', 'pillar:4.6:-3.4',
+            'banner_red:-5.4:-1.2', 'banner_red:5.4:-1.2', 'torch:-5.2:1.6', 'torch:5.2:1.6',
+            'throne2:0:-4.0', 'pedestal2:-3.4:2.8', 'pedestal2:3.4:2.8'],
+          npcs: [
+            { kind: 'human', char: 'rika', name: '칠리', x: -3.1, z: -0.4, rot: 0, action: 'elite1', lines: ['사천왕의 힘을 보여 주지.'] },
+            { kind: 'human', char: 'poppy', name: '뽀삐', x: -1.0, z: -1.2, rot: 0, action: 'elite2', lines: ['정면 승부다!'] },
+            { kind: 'human', char: 'larry', name: '청목', x: 1.2, z: -1.2, rot: 0, action: 'elite3', lines: ['...하아. 정면으로 오겠다고?'] },
+            { kind: 'human', char: 'hassel', name: '팔자크', x: 3.2, z: -0.4, rot: 0, action: 'elite4', lines: ['여기까지 왔구나.'] }
+          ]
+        },
+        2: {
+          name: '사천왕 성 2층 (옥좌의 방)',
+          props: ['carpet:0:1.6', 'chandelier:0:-1.4',
+            'pillar:-4.4:-2.4', 'pillar:4.4:-2.4', 'pillar:-4.4:1.6', 'pillar:4.4:1.6',
+            'banner_red:-5.4:-0.6', 'banner_red:5.4:-0.6', 'throne:0:-3.6', 'torch:-5.2:2.6', 'torch:5.2:2.6',
+            'trophy:-3.4:3.4', 'trophy:3.4:3.4'],
+          npcs: [
+            { kind: 'human', char: 'geeta', name: '챔피언', x: 0, z: -1.6, rot: 0, action: 'elite4', lines: ['여기까지 올라온 걸 축하한다.', '이제 마지막 승부다.'] }
+          ]
+        }
+      },
       npcs: [
-        { kind: 'human', char: 'rika', name: '칠리', x: -3.1, z: -2.0, rot: 0, action: 'elite1', lines: ['사천왕의 힘을 보여 주지.'] },
-        { kind: 'human', char: 'poppy', name: '뽀삐', x: -1.0, z: -2.6, rot: 0, action: 'elite2', lines: ['정면 승부다!'] },
-        { kind: 'human', char: 'larry', name: '청목', x: 1.2, z: -2.6, rot: 0, action: 'elite3', lines: ['...하아. 정면으로 오겠다고?'] },
-        { kind: 'human', char: 'hassel', name: '팔자크', x: 3.2, z: -2.0, rot: 0, action: 'elite4', lines: ['여기까지 왔구나.'] }
+        { kind: 'human', char: 'rika', name: '칠리', x: -3.1, z: -0.4, rot: 0, action: 'elite1', lines: ['사천왕의 힘을 보여 주지.'] }
       ]
     },
     lab: {
-      name: '연구소', floor: 0xE4EEF6, wall: 0xF4FAFF, light: 0xe8f4ff, props: ['table:0:-1.6', 'shelf:-4.4:-3', 'shelf:4.4:-3', 'plant:5:2.6', 'board:0:-4.4'],
+      name: '연구소', floor: 0xE4EEF6, wall: 0xF4FAFF, light: 0xe8f4ff,
+      props: ['ceilight:0:-0.8', 'labbench:-2.6:-2.6', 'labbench:2.6:-2.6',
+        'machine:-4.8:-2.8', 'machine:4.8:-2.8', 'specimenshelf:-4.6:-4.3', 'specimenshelf:4.6:-4.3',
+        'chalkboard:0:-4.45', 'pcterm:2.6:2.6', 'table:0:1.6', 'plantbig:-5.2:3.4'],
       npcs: [{ kind: 'human', char: 'professor', name: '박사님', x: 0, z: 0.4, rot: 0, action: 'lab', lines: ['연구소에 온 걸 환영하네.', '포켓몬과 재료를 보여 주겠나?'] }]
     }
   };
+  function intFloorSpec(spec) {
+    return (spec.floors && spec.floors[INT.floor]) ? Object.assign({}, spec, spec.floors[INT.floor]) : spec;
+  }
+  function floorList(id) {
+    const sp = INT_SPEC[id];
+    if (!sp || !sp.floors) return null;
+    return Object.keys(sp.floors).map(Number).sort(function (a, b) { return a - b; });
+  }
+  function canFloor(dir) {
+    const l = floorList(INT.id);
+    if (!l) return false;
+    const i = l.indexOf(INT.floor);
+    return i + dir >= 0 && i + dir < l.length;
+  }
+  function changeFloor(dir) {
+    const l = floorList(INT.id);
+    if (!l) return false;
+    const i = l.indexOf(INT.floor), next = l[i + dir];
+    if (next == null) { toast(dir > 0 ? '더 올라갈 층이 없어요' : '더 내려갈 층이 없어요'); return false; }
+    const id = INT.id;
+    leaveInterior(true);
+    enterInterior(id, next);
+    toast('🪜 ' + (INT_SPEC[id].floors[next].name || ''));
+    return true;
+  }
 
-  function enterInterior(id) {
+  function enterInterior(id, floor) {
     const spec = INT_SPEC[id];
     if (!spec || !G || G.fallback) { toast('문이 잠겨 있어요'); return; }
     if (INT.open) leaveInterior(true);
     INT.open = true; INT.id = id; INT.npcs = []; INT.chars = [];
+    INT.floor = spec.floors ? (floor || 1) : 0;
+    INT.wantFloor = null;
     INT.outside = { x: P.pos.x, z: P.pos.z, y: P.y };
     INT.look = { yaw: LOOK.yaw, pitch: LOOK.pitch, dist: LOOK.dist };
     INT.root = new THREE.Group(); INT.root.name = 'interior';
@@ -11342,14 +11575,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     P.pos.x = 0; P.pos.z = 3.2; P.y = 0; P.vx = 0; P.vz = 0; P.target = null;
     playerObj.position.set(0, 0, 3.2); playerObj.rotation.y = Math.PI;
     cam.x = 0; cam.z = 3.2;
-    LOOK.yaw = 0; LOOK.pitch = 0.76; LOOK.dist = 10.6;
+    LOOK.yaw = 0; LOOK.pitch = 0.86; LOOK.dist = 19.5;
     updateCamera(0, true);
     closeView();
-    toast('🏠 ' + spec.name + '에 들어왔어요');
+    toast('🏠 ' + intFloorSpec(spec).name + '에 들어왔어요');
   }
   function leaveInterior(quiet) {
     if (!INT.open) return;
     INT.open = false; INT.id = null; INT.npcs = [];
+    INT.floor = 1; INT.stair = null;
     if (INT.root && G) G.scene.remove(INT.root);
     INT.root = null;
     if (worldRoot) worldRoot.visible = true;
@@ -11365,8 +11599,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     updateCamera(0, true);
     if (!quiet) { toast('밖으로 나왔어요'); fitLater(); }
   }
-  function buildRoom(spec, id) {
+  function buildRoom(spec0, id) {
+    const spec = intFloorSpec(spec0);
     const root = INT.root;
+    INT.stair = null;
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), E3D.toon(0xE8E2D4));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.22; outer.receiveShadow = true; root.add(outer);
     const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, 0.3, ROOM.d), E3D.toon(spec.floor));
@@ -11379,13 +11615,34 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     // 앞벽은 허리 높이만 (카메라가 방 안을 볼 수 있게)
     wall(ROOM.w / 2 - 0.8, 0.95, 0.2, -ROOM.w / 4 - 0.4, 0.47, ROOM.d / 2);
     wall(ROOM.w / 2 - 0.8, 0.95, 0.2, ROOM.w / 4 + 0.4, 0.47, ROOM.d / 2);
-    wall(1.6, 1.3, 0.2, 0, 2.75, ROOM.d / 2);
+    const doorTop = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.10, 0.34), E3D.toon(0x8A6A4A));
+    doorTop.position.set(0, 1.24, ROOM.d / 2); root.add(doorTop);
     const exit = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.4), new THREE.MeshBasicMaterial({ color: 0x9FD8FF, transparent: true, opacity: 0.32 }));
     exit.position.set(0, 1.2, ROOM.d / 2 - 0.12); exit.rotation.y = Math.PI; root.add(exit);
     const lamp = new THREE.PointLight(spec.light || 0xfff2d0, 1.1, 30);
     lamp.position.set(0, 3, 0.4); root.add(lamp);
     root.add(new THREE.AmbientLight(0xffffff, 0.55));
     (spec.props || []).forEach(function (p) { const a = String(p).split(':'); furn(root, a[0], +a[1] || 0, +a[2] || 0); });
+    /* 계단 — 층이 있는 건물은 안에서 오르내린다 */
+    if (spec0.floors) {
+      const sx = -ROOM.w / 2 + 1.5, sz = -ROOM.d / 2 + 1.4;
+      const sg = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.18, 0.34), E3D.toon(0xB8A080));
+        st.position.set(0, 0.09 + i * 0.18, i * 0.32); st.receiveShadow = true; sg.add(st);
+      }
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.0, 1.9), E3D.toon(0x8A6A4A));
+      rail.position.set(0.9, 0.55, 0.75); sg.add(rail);
+      const rail2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.0, 1.9), E3D.toon(0x8A6A4A));
+      rail2.position.set(-0.9, 0.55, 0.75); sg.add(rail2);
+      sg.position.set(sx, 0, sz);
+      root.add(sg);
+      INT.stair = { x: sx, z: sz + 1.0 };
+      const up = canFloor(1), down = canFloor(-1);
+      const lab = up && down ? '↕ 계단' : up ? '⬆︎ 올라가는 계단' : '⬇︎ 내려가는 계단';
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.34), new THREE.MeshBasicMaterial({ map: E3D.roundRectTex ? E3D.roundRectTex('#5A3A1A', lab) : null, transparent: true }));
+      sign.position.set(sx + 0.2, 1.9, sz + 0.6); root.add(sign);
+    }
     (spec.npcs || []).forEach(function (n) {
       let o;
       if (n.kind === 'human' || n.char) {
@@ -11402,16 +11659,260 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function furn(root, type, x, z) {
     const add = function (m, y) { m.position.y = y; m.position.x = x; m.position.z = z; root.add(m); return m; };
+    const box = function (w, h, d, c) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), E3D.toon(c)); };
+    const glass = function (op) { return new THREE.MeshBasicMaterial({ color: 0xDCEEF8, transparent: true, opacity: op || 0.25, depthWrite: false }); };
     if (type === 'rug') { add(new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.04, 26), E3D.toon(0xC8DCF0)), 0.02); return; }
-    if (type === 'bed') { add(E3D.box(2.1, 0.3, 1.2, 0x8A6A4A), 0.15); add(E3D.box(1.9, 0.22, 1.0, 0xF4F0FF), 0.4); return; }
+    if (type === 'bed') { add(E3D.box(2.1, 0.3, 1.2, 0x8A6A4A), 0.15); add(E3D.box(1.9, 0.22, 1.0, 0xF4F0FF), 0.4); add(E3D.box(0.7, 0.16, 0.7, 0xFFFFFF), 0.56); return; }
     if (type === 'table') { add(E3D.box(1.6, 0.1, 1.0, 0xC8A06A), 0.78); return; }
     if (type === 'bench') { add(E3D.box(2.0, 0.12, 0.6, 0xC8A06A), 0.46); add(E3D.box(2.0, 0.4, 0.1, 0xC8A06A), 0.7); return; }
-    if (type === 'shelf') { add(E3D.box(1.8, 2.2, 0.5, 0xA8865A), 1.1); return; }
+    if (type === 'shelf') { add(E3D.box(1.8, 2.2, 0.5, 0xA8865A), 1.1); [0.6, 1.2, 1.8].forEach(function (y) { add(E3D.box(1.6, 0.06, 0.42, 0xF4EAD2), y); }); return; }
     if (type === 'counter') { add(E3D.box(5.0, 1.05, 0.8, 0xB48A5A), 0.52); add(E3D.box(5.2, 0.08, 0.9, 0xF2E6CC), 1.06); return; }
     if (type === 'plant') { add(E3D.box(0.4, 0.4, 0.4, 0xB87A50), 0.2); add(new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 8), E3D.toon(0x4F9A48)), 0.9); return; }
     if (type === 'board') { add(E3D.box(2.6, 1.3, 0.08, 0xEFE0BE), 1.8); return; }
     if (type === 'tv') { add(E3D.box(1.5, 0.2, 0.5, 0x6A5A4A), 0.6); add(E3D.box(1.2, 0.75, 0.08, 0x2B2B33), 1.1); return; }
+    if (type === 'chair') { add(E3D.box(0.62, 0.08, 0.62, 0xC8A06A), 0.46); add(E3D.box(0.62, 0.55, 0.08, 0xC8A06A), 0.76); return; }
+    if (type === 'ceilight') {
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.75, 6), E3D.toon(0x6A6A72)); wire.position.set(x, 3.05, z); root.add(wire);
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.34, 16, 1, true), E3D.toon(0xFFF0C8)); shade.position.set(x, 2.68, z); root.add(shade);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xFFF6D8 })); bulb.position.set(x, 2.55, z); root.add(bulb);
+      const pl = new THREE.PointLight(0xFFE9B0, 0.5, 12); pl.position.set(x, 2.4, z); root.add(pl);
+      return;
+    }
+    if (type === 'sofa') {
+      add(box(2.4, 0.4, 0.9, 0x8FB8D8), 0.3); add(box(2.4, 0.5, 0.22, 0x7AA8C8), 0.7);
+      add(box(0.24, 0.55, 0.9, 0x7AA8C8), 0.45).position.x = x - 1.1; add(box(0.24, 0.55, 0.9, 0x7AA8C8), 0.45).position.x = x + 1.1;
+      return;
+    }
+    if (type === 'bench2') {
+      add(box(1.9, 0.14, 0.62, 0xC89A62), 0.46); add(box(1.7, 0.1, 0.5, 0xF2C8A0), 0.55);
+      add(box(1.9, 0.5, 0.1, 0xC89A62), 0.86); add(box(1.5, 0.3, 0.06, 0xF2C8A0), 0.9);
+      return;
+    }
+    if (type === 'plantbig') {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.5, 12), E3D.toon(0xB87A50)); pot.position.set(x, 0.25, z); root.add(pot);
+      [[0, 0.9, 0.46, 0x4F9A48], [-0.24, 0.78, 0.34, 0x5FB058], [0.26, 0.8, 0.32, 0x449040]].forEach(function (o) {
+        const c = new THREE.Mesh(new THREE.ConeGeometry(o[2], 0.9, 9), E3D.toon(o[3])); c.position.set(x + o[0], o[1], z); root.add(c);
+      });
+      return;
+    }
+    /* ── 건물별 소품 ── */
+    if (type === 'healing') {
+      const base = box(1.3, 0.16, 0.8, 0xE8EEF6); base.position.set(x, 1.14, z); root.add(base);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 18), E3D.toon(0xF6FAFF)); drum.position.set(x, 1.4, z); root.add(drum);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 18), new THREE.MeshBasicMaterial({ color: 0x9FE8D0 })); top.position.set(x, 1.59, z); root.add(top);
+      for (let i = 0; i < 4; i++) {
+        const l = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshBasicMaterial({ color: [0xFF6A6A, 0x6AD8FF, 0x9FFF9F, 0xFFE86A][i] }));
+        l.position.set(x - 0.36 + i * 0.24, 1.24, z + 0.42); root.add(l);
+      }
+      const sign = box(0.9, 0.24, 0.05, 0xE86A8A); sign.position.set(x, 1.86, z - 0.3); root.add(sign);
+      return;
+    }
+    if (type === 'pcterm') {
+      add(box(1.0, 0.9, 0.6, 0xA88A6A), 0.45);
+      add(box(0.64, 0.44, 0.08, 0x3A3A46), 1.18);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.34, 0.02), new THREE.MeshBasicMaterial({ color: 0x8FD8E8 })), 1.18);
+      return;
+    }
+    if (type === 'poster' || type === 'poster2') {
+      const c1 = type === 'poster' ? 0xFFB0C8 : 0x9FD8F0;
+      add(box(1.0, 1.3, 0.06, 0xFFFFFF), 1.9); add(box(0.84, 1.14, 0.04, c1), 1.9);
+      add(box(0.5, 0.16, 0.03, 0xFFFFFF), 2.2); add(box(0.6, 0.1, 0.03, 0xFFFFFF), 1.7);
+      return;
+    }
+    if (type === 'goodshelf') {
+      add(box(1.9, 2.3, 0.42, 0xB98A5A), 1.15); add(box(1.72, 2.0, 0.26, 0xF6E7C8), 1.2);
+      [0.55, 1.15, 1.75].forEach(function (y, row) {
+        add(box(1.86, 0.06, 0.46, 0xC89A62), y);
+        for (let i = 0; i < 4; i++) {
+          const c = [0xE4573D, 0x3B8AD4, 0xE8C84A, 0x6BBF6B, 0xE88AB8, 0x8A7AC8][(row * 4 + i) % 6];
+          const b2 = box(0.26, 0.28, 0.26, c); b2.position.set(x - 0.66 + i * 0.44, y + 0.17, z + 0.16); root.add(b2);
+        }
+      });
+      return;
+    }
+    if (type === 'shopcounter') {
+      add(box(4.8, 0.95, 0.88, 0xA87A4A), 0.47); add(box(5.0, 0.1, 1.0, 0xF6EEDC), 0.99);
+      const reg = box(0.52, 0.36, 0.42, 0x5E6A7A); reg.position.set(x + 1.2, 1.24, z); root.add(reg);
+      const scr = box(0.24, 0.16, 0.02, 0x9FE8C8); scr.position.set(x + 1.2, 1.32, z + 0.22); root.add(scr);
+      [[-1.8, 0xE4573D], [-1.3, 0x3B8AD4], [1.8, 0x6BBF6B]].forEach(function (o) { const b3 = box(0.28, 0.24, 0.28, o[1]); b3.position.set(x + o[0], 1.16, z); root.add(b3); });
+      return;
+    }
+    if (type === 'crate') {
+      add(box(0.86, 0.7, 0.86, 0xB0824C), 0.35); add(box(0.92, 0.07, 0.92, 0xCFA06A), 0.71);
+      add(box(0.88, 0.1, 0.1, 0x8A6236), 0.5); add(box(0.1, 0.1, 0.88, 0x8A6236), 0.5);
+      return;
+    }
+    if (type.indexOf('ring') === 0) {
+      const col = type === 'ring_rock' ? 0xB8A890 : type === 'ring_ice' ? 0x9FD8EC : 0x8FD07A;
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.05, 36), E3D.toon(col)); ring.position.set(x, 0.03, z); root.add(ring);
+      const in1 = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.06, 36), E3D.toon(0xF8F4E4)); in1.position.set(x, 0.05, z); root.add(in1);
+      const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.07, 24), E3D.toon(col)); mid.position.set(x, 0.06, z); root.add(mid);
+      const emblem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), new THREE.MeshBasicMaterial({ color: 0xFFFFFF })); emblem.position.set(x, 0.16, z); root.add(emblem);
+      return;
+    }
+    if (type.indexOf('banner') === 0) {
+      const col = { banner_green: 0x4FA85A, banner_rock: 0x8A7A66, banner_ice: 0x6FB8DC, banner_fire: 0xD8503C, banner_dark: 0x6A4A9A, banner_red: 0xB02440 }[type] || 0xC8A02E;
+      add(box(0.06, 0.06, 0.5, 0x8A6A4A), 0); // (자리표시)
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 8), E3D.toon(0xC8A02E)); rod.rotation.z = Math.PI / 2; rod.position.set(x, 2.7, z + 0.12); root.add(rod);
+      const cloth = box(0.9, 1.7, 0.05, col); cloth.position.set(x, 1.85, z + 0.12); root.add(cloth);
+      const mark = box(0.4, 0.4, 0.02, 0xFFF6E2); mark.position.set(x, 1.95, z + 0.16); root.add(mark);
+      return;
+    }
+    if (type === 'pillar') {
+      const base = box(0.8, 0.2, 0.8, 0xD8D0C0); base.position.set(x, 0.1, z); root.add(base);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 2.8, 14), E3D.toon(0xE4DCCC)); col.position.set(x, 1.55, z); root.add(col);
+      const cap = box(0.8, 0.2, 0.8, 0xD8D0C0); cap.position.set(x, 3.0, z); root.add(cap);
+      return;
+    }
+    if (type === 'trophy') {
+      add(box(1.0, 0.9, 0.6, 0x8A6A4A), 0.45);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 0.12, 14), E3D.toon(0xF2D44F)), 0.96);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 10), E3D.toon(0xE8C84A)), 1.16);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), E3D.toon(0xF2D44F)), 1.36);
+      return;
+    }
+    if (type === 'trophycase') {
+      add(box(1.6, 1.6, 0.6, 0x8A6A4A), 0.8);
+      const g = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 0.5), glass(0.2)); g.position.set(x, 1.25, z); root.add(g);
+      [0.7, 1.15, 1.6].forEach(function (y, i) { const t = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), E3D.toon([0xF2D44F, 0xCFD6DE, 0xE8A05C][i])); t.position.set(x - 0.4 + i * 0.4, y, z); root.add(t); });
+      return;
+    }
+    if (type === 'throne' || type === 'throne2') {
+      const big = type === 'throne';
+      const w = big ? 1.6 : 1.2;
+      add(box(w, 0.4, 1.0, 0x6A2A3A), 0.35);
+      add(box(w, big ? 2.0 : 1.4, 0.22, 0x8A2A44), big ? 1.4 : 1.05);
+      add(box(w * 0.5, 0.3, 0.9, 0xC83A5A), 0.62);
+      const gold = box(w + 0.1, 0.08, 1.02, 0xF2D44F); gold.position.set(x, 0.58, z); root.add(gold);
+      return;
+    }
+    if (type === 'carpet') {
+      add(box(2.0, 0.03, 7.4, 0x8A1E30), 0.02);
+      add(box(1.6, 0.04, 7.2, 0xA82A42), 0.03);
+      add(box(0.34, 0.05, 7.3, 0xD8A24A), 0.04);
+      return;
+    }
+    if (type === 'chandelier') {
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 6), E3D.toon(0xC8A02E)); chain.position.set(x, 3.2, z); root.add(chain);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.05, 8, 20), E3D.toon(0xE8C84A)); ring.rotation.x = Math.PI / 2; ring.position.set(x, 2.9, z); root.add(ring);
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.24, 8), E3D.toon(0xFFF6E2));
+        c.position.set(x + Math.cos(a) * 0.58, 3.02, z + Math.sin(a) * 0.58); root.add(c);
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0xFFE8A0 }));
+        f.position.set(x + Math.cos(a) * 0.58, 3.16, z + Math.sin(a) * 0.58); root.add(f);
+      }
+      const pl = new THREE.PointLight(0xFFE0A0, 0.8, 16); pl.position.set(x, 2.8, z); root.add(pl);
+      return;
+    }
+    if (type === 'torch') {
+      add(box(0.18, 1.5, 0.18, 0x5A4A3A), 0.75);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 10), new THREE.MeshBasicMaterial({ color: 0xFFA83C }));
+      flame.position.set(x, 1.75, z); root.add(flame);
+      const pl = new THREE.PointLight(0xFFB060, 0.45, 8); pl.position.set(x, 1.8, z); root.add(pl);
+      return;
+    }
+    if (type === 'pedestal2') {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.48, 0.9, 16), E3D.toon(0xE8E0D0)); p.position.set(x, 0.45, z); root.add(p);
+      const it = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), E3D.toon(0xF2C43C)); it.position.set(x, 1.15, z); root.add(it);
+      return;
+    }
+    if (type === 'desk') {
+      add(box(1.4, 0.08, 0.72, 0xD8B070), 0.72);
+      [[-0.6, -0.28], [0.6, -0.28], [-0.6, 0.28], [0.6, 0.28]].forEach(function (o) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.7, 0.07), E3D.toon(0xA07A4A)); l.position.set(x + o[0], 0.35, z + o[1]); root.add(l); });
+      add(box(0.36, 0.05, 0.26, 0xFFFFFF), 0.79);
+      add(box(0.16, 0.02, 0.16, 0xF2C43C), 0.8);
+      return;
+    }
+    if (type === 'teacherdesk') {
+      add(box(2.0, 0.1, 0.9, 0xC89A62), 0.82);
+      add(box(1.9, 0.7, 0.8, 0xB0824C), 0.4);
+      add(box(0.4, 0.06, 0.3, 0xFFFFFF), 0.9);
+      add(box(0.2, 0.18, 0.16, 0x5A6A7A), 1.0);
+      return;
+    }
+    if (type === 'chalkboard') {
+      add(box(3.6, 1.7, 0.08, 0x6A4A32), 1.95);
+      add(box(3.4, 1.5, 0.05, 0x2F4A38), 1.95).position.z = z + 0.07;
+      [[3.0, 2.3], [2.4, 2.08], [1.7, 1.86], [0.9, 1.64]].forEach(function (o) {
+        const l = box(o[0], 0.04, 0.02, 0xEDEDE0); l.position.set(x, o[1], z + 0.1); root.add(l);
+      });
+      add(box(3.4, 0.1, 0.16, 0xC8A05A), 1.08).position.z = z + 0.06;
+      return;
+    }
+    if (type === 'bookshelf') {
+      add(box(1.8, 2.3, 0.42, 0x9A6A3E), 1.15); add(box(1.66, 2.1, 0.3, 0xE8D8B8), 1.15);
+      [0.6, 1.1, 1.6, 2.05].forEach(function (y, row) {
+        add(box(1.7, 0.05, 0.36, 0xC8A05A), y);
+        for (let i = 0; i < 5; i++) {
+          const c = [0xE4573D, 0x3B8AD4, 0x6BBF6B, 0xE8C84A, 0x8A7AC8, 0xE88AB8][(row * 5 + i) % 6];
+          const bk = box(0.13, 0.34, 0.24, c); bk.position.set(x - 0.58 + i * 0.28, y + 0.2, z); root.add(bk);
+        }
+      });
+      return;
+    }
+    if (type === 'globe') {
+      add(box(0.7, 0.6, 0.7, 0x8A6A4A), 0.3);
+      const arm = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 6, 16, Math.PI), E3D.toon(0xC8A02E)); arm.position.set(x, 0.86, z); root.add(arm);
+      const gb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), E3D.toon(0x6FB8DC)); gb.position.set(x, 0.86, z); root.add(gb);
+      return;
+    }
+    if (type === 'readingtable') {
+      add(box(2.4, 0.1, 1.0, 0xC89A62), 0.76);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.72, 10), E3D.toon(0x8A6A4A)), 0.36);
+      add(box(0.4, 0.24, 0.3, 0xE4573D), 0.9);
+      add(box(0.36, 0.22, 0.26, 0x3B8AD4), 0.88);
+      return;
+    }
+    if (type === 'lampstand') {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.28, 0.1, 12), E3D.toon(0x8A6A4A)), 0.05);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.5, 8), E3D.toon(0x8A8A96)), 0.8);
+      add(new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.34, 14, 1, true), E3D.toon(0xFFF0C8)), 1.7);
+      const pl = new THREE.PointLight(0xFFE9B0, 0.35, 7); pl.position.set(x, 1.6, z); root.add(pl);
+      return;
+    }
+    if (type === 'drum') {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.7, 16), E3D.toon(0xC8503C)), 0.35);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 16), E3D.toon(0xE8E0D0)), 0.72);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 16), E3D.toon(0xE8E0D0)), 0.04);
+      return;
+    }
+    if (type === 'neon') {
+      add(box(2.6, 0.9, 0.1, 0x2A2230), 2.1);
+      const n1 = box(1.9, 0.16, 0.05, 0xE85AB0); n1.position.set(x, 2.2, z + 0.07); root.add(n1);
+      const n2 = box(1.3, 0.12, 0.05, 0x6AE8FF); n2.position.set(x, 1.95, z + 0.07); root.add(n2);
+      const pl = new THREE.PointLight(0xE85AB0, 0.5, 9); pl.position.set(x, 2.0, z + 0.6); root.add(pl);
+      return;
+    }
+    if (type === 'labbench') {
+      add(box(2.6, 0.12, 0.9, 0xD8DEE4), 0.85);
+      add(box(2.5, 0.8, 0.8, 0xB8C0C8), 0.42);
+      [[-0.7, 0xF2D44F], [-0.2, 0x6AE8FF], [0.6, 0x9FFF9F]].forEach(function (o) {
+        const f = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.3, 10), E3D.toon(0xF6FAFF)); f.position.set(x + o[0], 1.06, z); root.add(f);
+        const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.14, 10), E3D.toon(o[1])); liq.position.set(x + o[0], 1.0, z); root.add(liq);
+      });
+      return;
+    }
+    if (type === 'machine') {
+      add(box(1.2, 1.7, 0.7, 0xCFD8E4), 0.85);
+      add(box(0.7, 0.5, 0.06, 0x3A3A46), 1.5).position.z = z + 0.38;
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.02), new THREE.MeshBasicMaterial({ color: 0x6AE8FF })), 1.5).position.z = z + 0.4;
+      for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xE85A5A })); l.position.set(x - 0.3 + i * 0.3, 1.1, z + 0.37); root.add(l); }
+      return;
+    }
+    if (type === 'specimenshelf') {
+      add(box(1.8, 2.2, 0.5, 0xA8B0B8), 1.1);
+      [0.6, 1.2, 1.8].forEach(function (y, row) {
+        add(box(1.68, 0.05, 0.44, 0xE8EEF4), y);
+        for (let i = 0; i < 3; i++) {
+          const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 12), glass(0.5)); jar.position.set(x - 0.5 + i * 0.5, y + 0.2, z); root.add(jar);
+          const inside = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), E3D.toon([0x8FD8A0, 0xE88AB8, 0x9FD8F0][(row + i) % 3])); inside.position.set(x - 0.5 + i * 0.5, y + 0.18, z); root.add(inside);
+        }
+      });
+      return;
+    }
   }
+
   function inRoomV(nx, nz) {
     return nx > -ROOM.w / 2 + 0.45 && nx < ROOM.w / 2 - 0.45 && nz > -ROOM.d / 2 + 0.45 && nz < ROOM.d / 2 - 0.3;
   }
@@ -11422,6 +11923,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (d < bd) { bd = d; best = n; }
     });
     if (best) return { label: best.name + '와 대화', run: function () { talkInterior(best); } };
+    /* 계단 — 가까이 가서 행동 버튼을 누르면 층을 오르내린다 */
+    if (INT.stair && Math.hypot(P.pos.x - INT.stair.x, P.pos.z - INT.stair.z) < 2.2) {
+      return { label: '🪜 계단 오르내리기', run: function () {
+        const acts = [];
+        if (canFloor(1)) acts.push({ label: '⬆️ 위층으로', run: function () { closeDialog(); changeFloor(1); } });
+        if (canFloor(-1)) acts.push({ label: '⬇️ 아래층으로', run: function () { closeDialog(); changeFloor(-1); } });
+        acts.push({ label: '닫기', run: closeDialog });
+        showDialog('🪜 계단', (INT_SPEC[INT.id].floors[INT.floor].name || '') + '<br>어디로 갈까요?', acts);
+      } };
+    }
     if (P.pos.z > ROOM.d / 2 - 1.4) return { label: '나가기', run: function () { leaveInterior(); } };
     return { label: '둘러보기', run: function () { toast('방 안을 둘러보았어요'); } };
   }
@@ -11479,10 +11990,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function storyDone(id) { PS.story[id] = 1; save(); updateHUD(); }
 
   /* ── 배틀 ── */
-  const battle = { active: false, enemy: null, scene: null, pSprite: null, eSprite: null, turn: 0, busy: false, shake: 0, fxList: [], st: { mine: null, enemy: null } };
+  const battle = { active: false, enemy: null, scene: null, pSprite: null, eSprite: null, turn: 0, busy: false, shake: 0, fxList: [], st: { mine: null, enemy: null }, tera: { used: false, mine: false, type: null, look: null, crown: null, sheen: null, orbit: null, aura: null, t: 0 } };
   function startWild(m) {
     if (!PS.mon) return;
-    startBattle({ id: m.id, lv: wildLevel(m.obj ? m.obj.position.x : 72, m.obj ? m.obj.position.z : 62), name: PBY(m.id).name, wild: true });
+    const f = m.form || (m.obj ? regionAt(m.obj.position.x, m.obj.position.z) : null);
+    startBattle({ id: m.id, lv: wildLevel(m.obj ? m.obj.position.x : 72, m.obj ? m.obj.position.z : 62),
+      name: PBY(m.id).name + (f ? ' · ' + f.form : ''), wild: true, form: f || null });
   }
   /* 야생 포켓몬 레벨 — 마을 근처 1~5, 들판 6~15, 외곽 16~28, 먼 곳(폐허·산·호수) 28~42, 배지마다 +2 */
   function wildLevel(x, z) {
@@ -11518,6 +12031,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     ensureMon();
     battle.active = true;
     battle.st = { mine: null, enemy: null };
+    battle.tera = { used: false, mine: false, type: null, look: null, crown: null, sheen: null, orbit: null, aura: null, t: 0 };
     battle.enemy = {
       id: cfg.id, name: cfg.name || (PBY(cfg.id) || {}).name, lv: cfg.lv || 10,
       type: (PBY(cfg.id) || {}).type || ['노말'],
@@ -11569,7 +12083,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     G.scene.add(battle.scene);
     // 포켓몬
     battle.pSprite = E3D.monSprite(PS.mon.id, 2.4); battle.pSprite.position.set(-1.9, 0, 1.8);
-    battle.eSprite = E3D.monSprite(battle.enemy.id, 2.3); battle.eSprite.position.set(1.9, 0, -2.6);
+    battle.eSprite = E3D.monSprite(battle.enemy.id, 2.3, battle.enemy.form ? { tint: battle.enemy.form.tint } : null); battle.eSprite.position.set(1.9, 0, -2.6);
     battle.scene.add(battle.pSprite); battle.scene.add(battle.eSprite);
     refreshStatusView();
     G.camera.position.set(0, 5.2, 11.5);
@@ -11599,7 +12113,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const msg = $('#bt-msg');
     if (mode === 'main') {
       msg.textContent = '무엇을 할까?';
-      [['⚔️ 싸운다', 'moves'], ['🎒 가방', 'bag'], ['🔄 교체', 'swap'], ['🏃 도망', 'run']].forEach(function (b) {
+      const menuItems = [['⚔️ 싸운다', 'moves'], ['🎒 가방', 'bag'], ['🔄 교체', 'swap'], ['🏃 도망', 'run']];
+      if (!battle.tera.used) menuItems.splice(1, 0, ['💎 테라스탈', 'tera']);
+      menuItems.forEach(function (b) {
         const btn = el('button', '', b[0]);
         btn.addEventListener('click', function () { battleChoose(b[1]); });
         menu.appendChild(btn);
@@ -11677,6 +12193,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function battleChoose(kind) {
     if (battle.busy) return;
+    if (kind === 'tera') return terastallize();
     if (kind === 'moves') return renderBattleMenu('moves');
     if (kind === 'bag') return renderBattleMenu('bag');
     if (kind === 'swap') return renderBattleMenu('swap');
@@ -11729,7 +12246,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     Object.keys(MOVE_POOL).forEach(function (t) { MOVE_POOL[t].forEach(function (x) { if (x[0] === mv[0]) moveType = t; }); });
     const eff = typeEff(moveType, e.type);
     const power = (mv[1] || 40) * (boosted ? 2 : 1);
-    const dmg = Math.max(2, Math.round((power / 44) * (m.lv * 0.8 + 6) * eff * (0.9 + Math.random() * 0.25)));
+    const teraK = battle.tera.mine ? (moveType === battle.tera.type ? 1.5 : 1.2) : 1;
+    const dmg = Math.max(2, Math.round((power / 44) * (m.lv * 0.8 + 6) * eff * teraK * (0.9 + Math.random() * 0.25)));
     $('#bt-msg').textContent = m.name + '의 ' + mv[0] + '!';
     try { attackFx(moveType, boosted, battle.pSprite, battle.eSprite, mv); } catch (err) { console.warn('fx', err); }
     setTimeout(function () {
@@ -12012,6 +12530,269 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       fxQuake();
     }, 230);
   }
+  /* ══════════ 테라스탈 — 결정 광택 + 타입별 테라 크라운 ══════════ */
+  const TERA_COL = {
+    '노말': 0xCFC8B4, '불꽃': 0xF2603A, '물': 0x3A9AE8, '풀': 0x5FBF52, '전기': 0xF2D03C,
+    '얼음': 0x8FE0F0, '격투': 0xD0603A, '독': 0xA050C0, '땅': 0xC8A050, '비행': 0x8FB8E8,
+    '에스퍼': 0xE060A8, '벌레': 0x9ABF3A, '바위': 0xB0A080, '고스트': 0x7A5AA8, '드래곤': 0x6A5AC8,
+    '악': 0x6A4A5A, '강철': 0x9AA8B8, '요정': 0xF0A0C8
+  };
+  const TERA_EN = {
+    '노말': 'Normal', '불꽃': 'Fire', '물': 'Water', '풀': 'Grass', '전기': 'Electric',
+    '얼음': 'Ice', '격투': 'Fighting', '독': 'Poison', '땅': 'Ground', '비행': 'Flying',
+    '에스퍼': 'Psychic', '벌레': 'Bug', '바위': 'Rock', '고스트': 'Ghost', '드래곤': 'Dragon',
+    '악': 'Dark', '강철': 'Steel', '요정': 'Fairy'
+  };
+  function gemMat(col) { return new THREE.MeshBasicMaterial({ color: col }); }
+  function glassGem(col, op) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op || 0.55, blending: THREE.AdditiveBlending, depthWrite: false }); }
+  /* 타입별 테라 크라운 — 머리 위에 뜨는 보석 왕관 */
+  function teraCrown(type) {
+    const g = new THREE.Group();
+    const col = TERA_COL[type] || 0xCFE8FF;
+    const gold = E3D.toon(0xF2DE9A);
+    /* 왕관 띠 */
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.11, 14, 1, true), gold);
+    band.position.y = 0.055; g.add(band);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.022, 6, 18), gold);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.11; g.add(rim);
+    const add = function (m, x, y, z) { m.position.set(x || 0, y || 0, z || 0); g.add(m); return m; };
+    const gem = function (r, x, y, z, mat) { return add(new THREE.Mesh(new THREE.OctahedronGeometry(r || 0.1, 0), mat || gemMat(col)), x, y, z); };
+    const glow = function (r, x, y, z) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: E3D.roundRectTex ? null : null }));
+      return null;
+    };
+    if (type === '전기') {
+      [-0.16, 0.16].forEach(function (x) {
+        const bulb = add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), glassGem(0xFFF6B0, 0.9)), x, 0.28, 0);
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.12, 8), gemMat(0xE8D060)), x, 0.15, 0);
+        const bolt = add(new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 4), gemMat(0xFFE86A)), x, 0.42, 0);
+        bolt.rotation.z = x > 0 ? 0.4 : -0.4;
+      });
+    } else if (type === '불꽃') {
+      [-0.17, 0, 0.17].forEach(function (x, i) {
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.16 + i * 0.06, 8), gold), x, 0.18 + i * 0.03, 0);
+        const fl = add(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 8), glassGem(i === 1 ? 0xFFD24A : 0xFF7A32, 0.95)), x, 0.36 + i * 0.05, 0);
+        fl.rotation.z = (i - 1) * 0.25;
+      });
+    } else if (type === '물') {
+      add(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 20), gemMat(0x8FD8FF)), 0, 0.16, 0).rotation.x = Math.PI / 2;
+      const drop = add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), glassGem(0x6AC8FF, 0.92)), 0, 0.36, 0);
+      drop.scale.set(1, 1.25, 1);
+      const tip = add(new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.14, 10), glassGem(0xBFEBFF, 0.9)), 0, 0.5, 0);
+      tip.rotation.x = Math.PI;
+    } else if (type === '풀') {
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * Math.PI * 2;
+        const p = add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), glassGem(i % 2 ? 0x8FE070 : 0x5FBF52, 0.92)), Math.cos(a) * 0.16, 0.26, Math.sin(a) * 0.16);
+        p.scale.set(1, 0.55, 1);
+      }
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), gemMat(0xFFE86A)), 0, 0.29, 0);
+      const leaf = add(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 6), gemMat(0x4FA85A)), 0.18, 0.34, 0);
+      leaf.rotation.z = -0.5;
+    } else if (type === '얼음') {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        const sp = add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.26, 0.035), glassGem(0xC8F4FF, 0.95)), 0, 0.30, 0);
+        sp.rotation.set(0, 0, a);
+        sp.position.set(0, 0.30, 0);
+        sp.translateY(0.13);
+      }
+      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), gemMat(0xE8FBFF)), 0, 0.30, 0);
+    } else if (type === '드래곤') {
+      [-1, 1].forEach(function (s) {
+        const horn = add(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.34, 6), gemMat(0x8A6AE8)), s * 0.2, 0.32, 0);
+        horn.rotation.z = s * 0.35;
+      });
+      add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 6), gemMat(0xE8D8FF)), 0, 0.3, 0.1).rotation.x = 0.4;
+      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), gemMat(0x6A5AC8)), 0, 0.2, -0.12);
+    } else if (type === '에스퍼') {
+      const orb = add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), glassGem(0xE88AC8, 0.85)), 0, 0.32, 0);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), gemMat(0x3A1A3A)), 0, 0.32, 0.12);
+      add(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 18), gemMat(0xF2D44F)), 0, 0.32, 0).rotation.x = 1.2;
+    } else if (type === '요정') {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        const sp = add(new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), glassGem(i % 2 ? 0xFFC8E8 : 0xFFF0F8, 0.95)), Math.cos(a) * 0.18, 0.26 + (i % 2) * 0.05, Math.sin(a) * 0.18);
+        sp.scale.set(1, 1.5, 1);
+      }
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), gemMat(0xFFF6A8)), 0, 0.34, 0);
+    } else if (type === '강철') {
+      const gear = add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 12), gemMat(0xC8D4DE)), 0, 0.28, 0);
+      gear.rotation.x = Math.PI / 2;
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.1), gemMat(0xE8F0F8)), Math.cos(a) * 0.18, 0.28 + Math.sin(a) * 0.18, 0);
+      }
+      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), gemMat(0x8FA8C0)), 0, 0.28, 0.08);
+    } else if (type === '고스트') {
+      const wisp = add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), glassGem(0xA88AD8, 0.8)), 0, 0.3, 0);
+      wisp.scale.set(1, 1.2, 1);
+      add(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 8), glassGem(0x7A5AA8, 0.7)), 0, 0.44, 0).rotation.x = Math.PI;
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), gemMat(0xF2E86A)), 0, 0.3, 0.12);
+    } else if (type === '악') {
+      [-1, 1].forEach(function (s) {
+        const horn = add(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 5), gemMat(0x8A5A6A)), s * 0.17, 0.3, 0);
+        horn.rotation.z = s * 0.5;
+      });
+      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), gemMat(0xE8607A)), 0, 0.2, 0.08);
+    } else if (type === '격투') {
+      [-1, 1].forEach(function (s) {
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), gemMat(0xE0876A)), s * 0.17, 0.28, 0);
+        add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.12), gemMat(0xF2E0C0)), s * 0.17, 0.19, 0);
+      });
+    } else if (type === '독') {
+      for (let i = 0; i < 3; i++) {
+        const a = i / 3 * Math.PI * 2;
+        const b = add(new THREE.Mesh(new THREE.SphereGeometry(0.09 + i * 0.01, 10, 8), glassGem(0xC87AD8, 0.85)), Math.cos(a) * 0.14, 0.22 + i * 0.07, Math.sin(a) * 0.14);
+      }
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), gemMat(0x7A3A8A)), 0, 0.42, 0);
+    } else if (type === '바위') {
+      [[-0.14, 0.24], [0.1, 0.28], [0.2, 0.2]].forEach(function (o, i) {
+        const rk = add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), gemMat(0xC8B48A)), o[0], o[1], 0);
+        rk.scale.set(1, 1.3, 1); rk.rotation.z = i;
+      });
+    } else if (type === '땅') {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.1, 10), gemMat(0xD8B070)), 0, 0.18, 0);
+      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), gemMat(0xB08A4A)), 0, 0.3, 0);
+      add(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 6), gemMat(0x8A6A3A)), -0.16, 0.26, 0).rotation.z = 0.5;
+    } else if (type === '벌레') {
+      [-1, 1].forEach(function (s) {
+        const w = add(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 5), glassGem(0xB8D860, 0.9)), s * 0.17, 0.28, 0);
+        w.rotation.z = s * 1.1;
+      });
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), gemMat(0xE8F09A)), 0, 0.22, 0);
+    } else if (type === '비행') {
+      [-1, 1].forEach(function (s) {
+        const w = add(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 4), glassGem(0xCFE8FF, 0.9)), s * 0.2, 0.28, 0);
+        w.rotation.z = s * 1.25;
+      });
+      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), gemMat(0x8FB8E8)), 0, 0.22, 0);
+    } else {
+      /* 노말 · 그 밖 — 보석 다이아 */
+      const d = add(new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), gemMat(col)), 0, 0.28, 0);
+      d.scale.set(1, 1.4, 1);
+      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), gemMat(0xFFFFFF)), 0, 0.4, 0);
+    }
+    /* 왕관 자체의 반짝임 */
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.scale.set(1.0, 1.0, 1); halo.position.set(0, 0.28, 0); g.add(halo);
+    g.userData.type = type;
+    return g;
+  }
+  let _glowTex = null;
+  function glowTex() {
+    if (_glowTex) return _glowTex;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g2 = c.getContext('2d');
+    const rg = g2.createRadialGradient(64, 64, 4, 64, 64, 62);
+    rg.addColorStop(0, 'rgba(255,255,255,.95)');
+    rg.addColorStop(0.45, 'rgba(255,255,255,.35)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = rg; g2.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    _glowTex = t; return t;
+  }
+  function clearTeraLook() {
+    if (battle.tera.look && battle.tera.look.parent) battle.tera.look.parent.remove(battle.tera.look);
+    battle.tera.look = null;
+  }
+  /* 테라스탈한 포켓몬 — 결정 광택 · 파편 궤도 · 오라 */
+  function applyTeraLook(sprite, type) {
+    if (!sprite || !battle.scene) return;
+    clearTeraLook();
+    const col = TERA_COL[type] || 0xCFE8FF;
+    const h = (sprite.userData && sprite.userData.h) || 2.4;
+    const wrap = new THREE.Group();
+    wrap.position.set(0, 0, 0);
+    sprite.add(wrap);
+    battle.tera.look = wrap;
+    /* 머리 위 테라 크라운 */
+    const crown = teraCrown(type);
+    crown.position.set(0, h * 0.80, 0);
+    crown.scale.setScalar(1.4);
+    wrap.add(crown);
+    battle.tera.crown = crown;
+    /* 결정 광택 — 같은 일러스트를 가산 합성으로 겹쳐 유리처럼 빛나게 */
+    const base = sprite.userData && sprite.userData.sprite;
+    const map = base && base.material ? base.material.map : null;
+    if (map) {
+      const sh = new THREE.Sprite(new THREE.SpriteMaterial({ map: map, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xD8F4FF }));
+      sh.scale.set(h * 1.05, h * 1.05, 1); sh.center.set(0.5, 0.02);
+      wrap.add(sh);
+      battle.tera.sheen = sh;
+    }
+    /* 결정 파편 궤도 */
+    const orbit = new THREE.Group();
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2;
+      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.07 + (i % 3) * 0.02, 0), glassGem(col, 0.85));
+      shard.position.set(Math.cos(a) * (h * 0.34), h * (0.25 + (i % 5) * 0.12), Math.sin(a) * (h * 0.34));
+      shard.userData.a = a;
+      orbit.add(shard);
+    }
+    wrap.add(orbit);
+    battle.tera.orbit = orbit;
+    /* 발밑 오라 링 */
+    const aura = new THREE.Mesh(new THREE.TorusGeometry(h * 0.3, 0.05, 8, 28), glassGem(col, 0.8));
+    aura.rotation.x = Math.PI / 2; aura.position.y = 0.06;
+    wrap.add(aura);
+    battle.tera.aura = aura;
+  }
+  /* 테라스탈 순간 — 결정이 깨지며 터지는 빛 */
+  function teraBurst(sprite, type) {
+    if (!battle.scene || !sprite) return;
+    const col = TERA_COL[type] || 0xCFE8FF;
+    const base = sprite.position.clone(); base.y += 1.1;
+    for (let i = 0; i < 26; i++) {
+      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.08 + Math.random() * 0.08, 0), glassGem(i % 3 ? col : 0xFFFFFF, 0.9));
+      shard.position.copy(base);
+      const dir = new THREE.Vector3((Math.random() - .5) * 2, Math.random() * 1.4, (Math.random() - .5) * 2).normalize();
+      fxFly(shard, base, base.clone().add(dir.multiplyScalar(1.6)), 0.7 + Math.random() * 0.3, { arc: 0.5, spin: 6, delay: i * 0.012 });
+    }
+    for (let i = 0; i < 2; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6 + i * 0.3, 0.07, 8, 30), glassGem(i ? 0xFFFFFF : col, 0.85));
+      ring.rotation.x = Math.PI / 2; ring.position.copy(base); ring.position.y -= 0.9;
+      addFx(ring, 0.75 + i * 0.15, 'ring');
+    }
+    /* 화면 플래시 */
+    try {
+      const fl = el('div', 'tera-flash'); fl.id = 'tera-flash';
+      stage.appendChild(fl);
+      setTimeout(function () { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 620);
+    } catch (e) { }
+  }
+  function teraTypeOf(m) {
+    if (m && m.teraType) return m.teraType;
+    const t = ((PBY(m && m.id) || {}).type) || ['노말'];
+    return t[0];
+  }
+  function terastallize() {
+    if (battle.busy || battle.tera.used || !battle.active) return;
+    const m = ensureMon();
+    const type = teraTypeOf(m);
+    battle.tera.used = true; battle.tera.mine = true; battle.tera.type = type;
+    m.teraType = type;
+    battle.busy = true;
+    $('#bt-msg').textContent = '💎 ' + m.name + '이(가) 테라스탈! ' + type + ' 타입의 힘!';
+    teraBurst(battle.pSprite, type);
+    applyTeraLook(battle.pSprite, type);
+    const st = $('#bt-mst'); if (st) { st.style.display = ''; st.textContent = '💠'; }
+    save();
+    setTimeout(function () { battle.busy = false; renderBattleMenu('main'); }, 1500);
+  }
+  function teraTick(dt) {
+    const T = battle.tera;
+    if (!T || !T.look) return;
+    T.t = (T.t || 0) + dt;
+    if (T.crown) { T.crown.rotation.y += dt * 0.9; T.crown.position.y = (((battle.pSprite && battle.pSprite.userData.h) || 2.4) * 0.80) + 0.05 + Math.sin(T.t * 2.2) * 0.05; }
+    if (T.sheen) T.sheen.material.opacity = 0.28 + Math.sin(T.t * 5.0) * 0.16;
+    if (T.orbit) {
+      T.orbit.rotation.y += dt * 0.8;
+      T.orbit.children.forEach(function (s, i) { s.rotation.y += dt * 2; s.position.y += Math.sin(T.t * 2 + i) * 0.0016; });
+    }
+    if (T.aura) { T.aura.material.opacity = 0.45 + Math.sin(T.t * 3.4) * 0.22; T.aura.scale.setScalar(1 + Math.sin(T.t * 2.6) * 0.04); }
+  }
+
   function attackFx(type, boosted, fromGrp, toGrp, mv) {
     if (!battle.scene || !fromGrp || !toGrp) return null;
     const from = fromGrp.position.clone(); from.y += 1.15;
@@ -12329,6 +13110,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function endBattle() {
     battle.active = false; battle.enemy = null; battle.busy = false; battle.fxList = [];
+    clearTeraLook(); battle.tera.used = false; battle.tera.mine = false; battle.tera.type = null;
     battle.st = { mine: null, enemy: null };   // 배틀이 끝나면 상태이상 모두 해제
     const badges = document.querySelectorAll('.st-badge');
     badges.forEach(function (b) { b.textContent = ''; b.removeAttribute('data-st'); b.style.display = 'none'; });
@@ -12350,6 +13132,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       G.camera.position.lerp(new THREE.Vector3(0, 5.2, 11.5), Math.min(1, dt * 3));
       G.camera.lookAt(0, 1.9, 0);
     }
+    teraTick(dt);
     // FX 갱신
     battle.fxList = battle.fxList.filter(function (f) {
       if (f.delay > 0) { f.delay -= dt; if (f.obj.visible !== undefined) f.obj.visible = false; return true; }
@@ -12571,22 +13354,54 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   /* ── 패널: 파티·가방·합성·스토리 ── */
   let curView = null;
-  function drawVioletMap(cv) {
+  function drawVioletMap(cv, view) {
     const g = cv.getContext('2d');
-    const cell = cv.width / SIZE;
+    const VW = cv.width, VH = cv.height, CX = VW / 2, CY = VH / 2;
+    const zoom = (view && view.zoom) || 1;
+    const panX = (view && view.panX) || 0, panY = (view && view.panY) || 0;
+    const cell = VW / SIZE;
     const COL2 = { 0: '#2f7fb8', 1: '#eeddaa', 2: '#6ec24a', 3: '#3f8a34', 4: '#dcb86a', 5: '#eaf4fa', 6: '#9a9488', 7: '#8a8478', 8: '#d8c49a', 9: '#d6cbb2', 10: '#3f9ad0' };
-    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-      g.fillStyle = COL2[W.type[y * SIZE + x]] || '#6ec24a';
-      g.fillRect(x * cell, y * cell, cell + 0.6, cell + 0.6);
+    /* 타일은 색깔별 Path2D 로 한 번만 만들어 두고, 확대·이동 때는 변환만 바꿔 다시 칠한다 */
+    let paths = cv.__tilePaths;
+    if (!paths && window.Path2D) {
+      paths = cv.__tilePaths = {};
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+        const k = COL2[W.type[y * SIZE + x]] || COL2[2];
+        if (!paths[k]) paths[k] = new Path2D();
+        paths[k].rect(x * cell, y * cell, cell + 0.6, cell + 0.6);
+      }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, VW, VH);
+    g.fillStyle = COL2[0]; g.fillRect(0, 0, VW, VH);
+    g.save();
+    g.translate(CX + panX, CY + panY); g.scale(zoom, zoom); g.translate(-CX, -CY);
+    if (paths) {
+      Object.keys(paths).forEach(function (k) { g.fillStyle = k; g.fill(paths[k]); });
+    } else {
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+        g.fillStyle = COL2[W.type[y * SIZE + x]] || COL2[2];
+        g.fillRect(x * cell, y * cell, cell + 0.6, cell + 0.6);
+      }
     }
     (W.buildings || []).forEach(function (b) {
       g.fillStyle = b.roof || '#fff';
       g.fillRect(b.tx * cell, b.ty * cell, b.w * cell, b.h * cell);
-      g.strokeStyle = '#fff'; g.lineWidth = 1;
+      g.strokeStyle = '#fff'; g.lineWidth = 1 / zoom;
       g.strokeRect(b.tx * cell, b.ty * cell, b.w * cell, b.h * cell);
-      g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    });
+    g.restore();
+
+    /* 아이콘·지역 이름·내 위치는 화면 좌표로 그려서 확대해도 또렷하게 */
+    const sx = function (v) { return (v - CX) * zoom + CX + panX; };
+    const sy = function (v) { return (v - CY) * zoom + CY + panY; };
+    const iconFs = Math.min(22, 9 * Math.max(1, zoom));
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    (W.buildings || []).forEach(function (b) {
+      if (!b.icon) return;
+      g.font = 'bold ' + iconFs + 'px sans-serif';
       g.fillStyle = '#1b1b22';
-      g.fillText(b.icon || '', (b.tx + b.w / 2) * cell, (b.ty + b.h / 2) * cell);
+      g.fillText(b.icon, sx((b.tx + b.w / 2) * cell), sy((b.ty + b.h / 2) * cell));
     });
     /* 지역 이름 — 눈에 잘 띄는 알약 배경으로 크게 */
     const REGIONS = [
@@ -12607,9 +13422,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     /* 화면에 보이는 크기 기준으로 글자 크기를 정한다(고해상도 캔버스에서도 또렷하게) */
     const shownW = (cv.getBoundingClientRect && cv.getBoundingClientRect().width) || cv.width;
     const dpr = cv.width / Math.max(1, shownW);
-    const baseFs = Math.max(11, Math.min(13.5, shownW / 27)) * dpr;
+    const grow = zoom > 1 ? Math.min(1.35, 1 + (zoom - 1) * 0.1) : 1;
+    const baseFs = Math.max(11, Math.min(13.5, shownW / 27)) * dpr * grow;
     REGIONS.forEach(function (r) {
-      const x = r.x * cell, y = r.z * cell;
+      const x = sx(r.x * cell), y = sy(r.z * cell);
       const fs = baseFs;
       g.font = '900 ' + fs + 'px system-ui, sans-serif';
       const w = g.measureText(r.t).width + fs * 0.9;
@@ -12630,7 +13446,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       g.fillText(r.t, x, y + 0.5);
     });
     g.fillStyle = '#E4573D'; g.strokeStyle = '#fff'; g.lineWidth = 2;
-    g.beginPath(); g.arc(P.pos.x * cell, P.pos.z * cell, 5, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.arc(sx(P.pos.x * cell), sy(P.pos.z * cell), 5 * Math.sqrt(zoom), 0, 7); g.fill(); g.stroke();
   }
 
   function openView(v) { curView = v; if (window.NAV) window.NAV.pushView('v:' + v); renderView(); }
@@ -12724,15 +13540,157 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         });
       });
     } else if (curView === 'map') {
-      body.innerHTML = '<div class="p3p-note">지도에서 장소를 <b>두 번</b> 누르면 바로 그 앞으로 이동해요(한 번 누르면 그 자리로 이동) · 🏫 체육관 · 🏥 센터 · 🛒 숍 · ⭐ 스타단 · 👑 사천왕</div>' +
-        '<canvas id="v3-map" class="p3-map" width="720" height="720"></canvas>' +
+      body.innerHTML = '<div class="p3p-note">지도에서 장소를 <b>두 번</b> 누르면 바로 그 앞으로 이동해요(한 번 누르면 그 자리로 이동) · <b>두 손가락</b>으로 확대하고 한 손가락으로 끌어서 옮길 수 있어요 · 🏫 체육관 · 🏥 센터 · 🛒 숍 · ⭐ 스타단 · 👑 사천왕</div>' +
+        '<div class="p3-mapwrap"><canvas id="v3-map" class="p3-map" width="720" height="720"></canvas>' +
+        '<div class="p3-zoomctl"><button class="p3-zoomb" data-z="out" aria-label="축소">−</button>' +
+        '<button class="p3-zoomb p3-zoomb-mid" data-z="reset" aria-label="처음 크기로">1x</button>' +
+        '<button class="p3-zoomb" data-z="in" aria-label="확대">+</button></div></div>' +
         '<div class="p3p-note">🔴 지금 내 위치 · 장소를 두 번 누르면 지도가 닫히고 바로 플레이가 이어져요</div>';
       const cv = body.querySelector('#v3-map');
-      drawVioletMap(cv);
-      let lastTap = 0, lastXY = null, tapTimer = null;
-      function tileOf(e) {
+      const ctl = body.querySelector('.p3-zoomctl');
+      const VW = cv.width, VH = cv.height, CX = VW / 2, CY = VH / 2;
+      const ZMIN = 1, ZMAX = 3.5;             // 1배(화면에 꽉 참) ~ 3.5배
+      const cell = VW / SIZE;
+      let zoom = 1, panX = 0, panY = 0;
+
+      function clampPan() {
+        const mx = VW * (zoom - 1) / 2, my = VH * (zoom - 1) / 2;
+        panX = Math.max(-mx, Math.min(mx, panX));
+        panY = Math.max(-my, Math.min(my, panY));
+        if (zoom <= ZMIN) { zoom = ZMIN; panX = 0; panY = 0; }
+      }
+      function syncZoomLabel() {
+        const b = ctl.querySelector('.p3-zoomb-mid');
+        const t = Math.round(zoom * 10) / 10;
+        if (b) b.textContent = (t % 1 === 0 ? t.toFixed(0) : t.toFixed(1)) + 'x';
+        cv.dataset.zoom = zoom.toFixed(3);
+        cv.dataset.pan = panX.toFixed(1) + ',' + panY.toFixed(1);
+        cv.style.cursor = zoom > 1.001 ? 'grab' : 'pointer';
+      }
+      function draw() { drawVioletMap(cv, { zoom: zoom, panX: panX, panY: panY }); syncZoomLabel(); }
+      /* 화면(캔버스) 좌표 → 확대·이동이 반영된 월드 타일 좌표 */
+      function screenToWorld(px, py) {
+        return {
+          x: Math.round(((px - CX - panX) / zoom + CX) / cell),
+          z: Math.round(((py - CY - panY) / zoom + CY) / cell)
+        };
+      }
+      function clientToCanvas(clientX, clientY) {
         const r = cv.getBoundingClientRect();
-        return { x: Math.round((e.clientX - r.left) / r.width * SIZE), z: Math.round((e.clientY - r.top) / r.height * SIZE) };
+        return { x: (clientX - r.left) / (r.width || 1) * VW, y: (clientY - r.top) / (r.height || 1) * VH };
+      }
+      function zoomAt(cx, cy, z) {
+        z = Math.max(ZMIN, Math.min(ZMAX, z));
+        const wx = (cx - CX - panX) / zoom + CX;
+        const wy = (cy - CY - panY) / zoom + CY;
+        zoom = z;
+        panX = cx - CX - (wx - CX) * zoom;
+        panY = cy - CY - (wy - CY) * zoom;
+        clampPan(); draw();
+      }
+      let pinch = null, panPt = null, tapInfo = null;
+
+      function touchMid(a, b) { return clientToCanvas((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); }
+      function touchDist(a, b) { return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+
+      cv.addEventListener('touchstart', function (e) {
+        if (e.touches.length >= 2) {
+          e.preventDefault();
+          panPt = null; tapInfo = null;
+          const a = e.touches[0], b = e.touches[1], m = touchMid(a, b);
+          pinch = { d0: Math.max(1, touchDist(a, b)), zoom0: zoom,
+            wx: (m.x - CX - panX) / zoom + CX, wy: (m.y - CY - panY) / zoom + CY };
+        } else if (e.touches.length === 1) {
+          const t0 = e.touches[0];
+          tapInfo = { x: t0.clientX, y: t0.clientY, t: performance.now(), moved: false };
+          panPt = null;
+        }
+      }, { passive: false });
+
+      cv.addEventListener('touchmove', function (e) {
+        if (pinch && e.touches.length >= 2) {
+          e.preventDefault();
+          const a = e.touches[0], b = e.touches[1], m = touchMid(a, b);
+          const z = Math.max(ZMIN, Math.min(ZMAX, pinch.zoom0 * (touchDist(a, b) / pinch.d0)));
+          zoom = z;
+          panX = m.x - CX - (pinch.wx - CX) * zoom;
+          panY = m.y - CY - (pinch.wy - CY) * zoom;
+          clampPan(); draw();
+          return;
+        }
+        if (e.touches.length === 1 && tapInfo && zoom > 1.001) {
+          /* 확대한 상태에서 한 손가락으로 끌면 지도가 따라 움직인다 */
+          const t0 = e.touches[0], p = clientToCanvas(t0.clientX, t0.clientY);
+          if (!panPt) panPt = { x: p.x, y: p.y };
+          if (Math.abs(t0.clientX - tapInfo.x) > 8 || Math.abs(t0.clientY - tapInfo.y) > 8) tapInfo.moved = true;
+          if (tapInfo.moved) {
+            e.preventDefault();
+            panX += p.x - panPt.x; panY += p.y - panPt.y;
+            panPt = { x: p.x, y: p.y };
+            clampPan(); draw();
+          }
+        }
+      }, { passive: false });
+
+      cv.addEventListener('touchend', function (e) {
+        const wasPinch = !!pinch;
+        if (pinch && e.touches.length < 2) pinch = null;
+        if (e.touches.length === 1) {
+          /* 두 손가락 → 한 손가락: 남은 손가락으로 이동을 이어 간다(톡으로 치지 않는다) */
+          const t0 = e.touches[0];
+          tapInfo = { x: t0.clientX, y: t0.clientY, t: performance.now(), moved: true };
+          panPt = null;
+          return;
+        }
+        if (e.touches.length > 0) return;
+        const ti = tapInfo; tapInfo = null; panPt = null;
+        if (wasPinch || !ti || ti.moved || performance.now() - ti.t > 600) return;
+        const t = e.changedTouches && e.changedTouches[0];
+        onTap(t ? t.clientX : ti.x, t ? t.clientY : ti.y);
+      }, { passive: false });
+
+      cv.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'touch') return;
+        const p = clientToCanvas(e.clientX, e.clientY);
+        panPt = zoom > 1.001 ? { x: p.x, y: p.y } : null;
+        tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+        try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+      });
+      cv.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'touch' || !tapInfo) return;
+        if (Math.abs(e.clientX - tapInfo.x) > 8 || Math.abs(e.clientY - tapInfo.y) > 8) tapInfo.moved = true;
+        if (!tapInfo.moved || !panPt) return;
+        const p = clientToCanvas(e.clientX, e.clientY);
+        panX += p.x - panPt.x; panY += p.y - panPt.y; panPt = { x: p.x, y: p.y };
+        clampPan(); draw();
+      });
+      cv.addEventListener('pointerup', function (e) {
+        if (e.pointerType === 'touch') return;
+        const ti = tapInfo; tapInfo = null; panPt = null;
+        if (!ti || ti.moved || performance.now() - ti.t > 600) return;
+        onTap(e.clientX, e.clientY);
+      });
+      cv.addEventListener('pointercancel', function () { tapInfo = null; panPt = null; });
+      /* 데스크톱: 마우스 휠로도 확대·축소 */
+      cv.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        const p = clientToCanvas(e.clientX, e.clientY);
+        zoomAt(p.x, p.y, zoom * Math.pow(1.0018, -e.deltaY));
+      }, { passive: false });
+      ctl.querySelectorAll('[data-z]').forEach(function (b) {
+        b.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          const k = b.getAttribute('data-z');
+          if (k === 'in') zoomAt(CX + panX, CY + panY, zoom * 1.4);
+          else if (k === 'out') zoomAt(CX + panX, CY + panY, zoom / 1.4);
+          else { zoom = 1; panX = 0; panY = 0; draw(); }
+        });
+      });
+
+      let lastTap = 0, lastXY = null, tapTimer = null;
+      function tileOf(clientX, clientY) {
+        const p = clientToCanvas(clientX, clientY);
+        return screenToWorld(p.x, p.y);
       }
       function buildingAtTile(tx, tz) {
         let best = null;
@@ -12754,10 +13712,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         place(sp.x, sp.z); updateCamera(0, true); save();
         toast(W.isWater(tx, tz) ? '물가로 이동했어요' : '지도에서 이동했어요');
       }
-      function onTap(e) {
-        const p = tileOf(e), now = performance.now();
-        const dbl = lastXY && now - lastTap < 380 && Math.hypot(e.clientX - lastXY.x, e.clientY - lastXY.y) < 34;
-        lastTap = now; lastXY = { x: e.clientX, y: e.clientY };
+      function onTap(clientX, clientY) {
+        const p = tileOf(clientX, clientY), now = performance.now();
+        const dbl = lastXY && now - lastTap < 380 && Math.hypot(clientX - lastXY.x, clientY - lastXY.y) < 34;
+        lastTap = now; lastXY = { x: clientX, y: clientY };
         if (dbl) {
           clearTimeout(tapTimer); tapTimer = null;
           const b = buildingAtTile(p.x, p.z);
@@ -12767,13 +13725,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         clearTimeout(tapTimer);
         tapTimer = setTimeout(function () { goTile(p.x, p.z); }, 200);
       }
-      cv.addEventListener('pointerup', function (e) { if (e.button === undefined || e.button === 0) onTap(e); });
       cv.addEventListener('dblclick', function (e) {
         clearTimeout(tapTimer);
-        const p = tileOf(e);
+        const p = tileOf(e.clientX, e.clientY);
         const b = buildingAtTile(p.x, p.z);
         if (b) goPlace(b); else goTile(p.x, p.z);
       });
+      draw();
     } else if (curView === 'settings') {
       body.innerHTML =
         '<div class="p3p-info">⚙️ 테라 배틀 설정</div>' +
@@ -13059,6 +14017,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   window.BATTLE = {
     start: start, stop: stop,
+    leave: function () { leaveInterior(); },
+    debugInterior: function () {
+      return { id: INT.id, open: INT.open, floor: INT.floor,
+        npcs: INT.npcs.map(function (n) { return { name: n.name, x: n.x, z: n.z }; }),
+        objs: INT.root ? INT.root.children.length : 0, stair: !!INT.stair };
+    },
     closeTop: closeTop,
     mpJoin: mpJoin, mpLeave: mpLeave, mpMove: mpMove, mpEmote: mpEmote, mpSay: mpSay,
     mpState: function () { return MP_ST.obj ? { name: MP_ST.name, x: MP_ST.obj.position.x, z: MP_ST.obj.position.z, msg: !!MP_ST.msg } : null; },
@@ -13104,6 +14068,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       } else if (s.view) openView(s.view);
     },
     debug: {
+      floor: function () { return INT.floor; },
+      interior: function () {
+        return { id: INT.id, open: INT.open, floor: INT.floor, stair: !!INT.stair,
+          npcs: INT.npcs.map(function (n) { return { name: n.name, x: n.x, z: n.z }; }),
+          objs: INT.root ? INT.root.children.length : 0 };
+      },
       giveMon: function (id, lv) { PS.mon = { id: id, name: PBY(id).name, lv: lv || 10, exp: 0, hp: 30, maxHp: 30, moves: movesFor(id) }; PS.party[0] = PS.mon; save(); },
       setChapter: function (n) { PS.chapter = n; save(); },
       gainExp: function (n) { gainExp(n | 0); },
@@ -14725,6 +15695,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   'use strict';
 
   const S = window.STORE, UI = window.UI, CAT = window.CAT, E3D = window.E3D;
+  /* 이 파일은 마지막에 window.POKE(게임 API)를 덮어쓴다 — 그림 API 는 처음 상태로 붙잡아 둔다 */
+  const ART = window.POKE;
   const esc = UI.esc;
   const SIZE = 200, CX = 100, CY = 100, SEA = 3.2, SAVE_KEY = 'poko3d.v2';
 
@@ -14783,10 +15755,26 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         PS.settings = Object.assign(d.settings, o.settings || {});
         // 캐릭터 만들기 화면이 생기기 전의 저장은 이미 주인공이 있으니 다시 만들지 않는다
         if (o.charCreated === undefined) PS.charCreated = !!(o.tutorial || (o.level || 1) > 1 || (o.islandDay || 1) > 1);
+        PS.villagers = uniqueVillagers(Array.isArray(o.villagers) ? o.villagers : d.villagers);
         return;
       }
     } catch (e) { }
     PS = defaultState();
+    PS.villagers = uniqueVillagers(PS.villagers);
+  }
+  /* 주민은 같은 포켓몬이 두 번 들어가지 않게(집도 한 채씩) — 저장된 목록·초대 모두 여기를 거친다.
+     (이 함수는 모듈 초기화 중 — VILLAGER_POOL 이 아직 만들어지기 전 — 에도 불릴 수 있다) */
+  function uniqueVillagers(list) {
+    let pool = null;
+    try { pool = VILLAGER_POOL; } catch (e) { pool = null; }
+    const out = [];
+    (list || []).forEach(function (id) {
+      if (typeof id !== 'string') return;
+      if (out.indexOf(id) >= 0) return;
+      if (pool && !pool.some(function (v) { return v.id === id; })) return;
+      out.push(id);
+    });
+    return out.slice(0, 10);
   }
   function saveState() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(PS)); } catch (e) { }
@@ -14980,17 +15968,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       b.cx = bx + b.w / 2; b.cy = by + b.h / 2;
       W.buildings.push(b);
     });
-    // 주민 집 10채
-    VHOME_PLAN.forEach(function (b) {
+    // 주민 집 — 주민 한 명에 집 한 채(자리는 10곳을 미리 평탄화해 두고 쓰인 만큼만 세운다)
+    const vhomeCount = Math.max(0, Math.min(VHOME_PLAN.length, (PS.villagers || []).length));
+    VHOME_PLAN.forEach(function (b, vi) {
       const bx = cx + b.x, by = cy + b.y;
       b.tx = bx; b.ty = by;
       flattenArea(bx, by, b.w + 2, b.h + 2, 4.0);
-      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
-        const i = W.at(bx + x, by + y); if (i < 0) continue;
+      for (let yy = 0; yy < b.h; yy++) for (let xx = 0; xx < b.w; xx++) {
+        const i = W.at(bx + xx, by + yy); if (i < 0) continue;
         types[i] = T.PATH;
       }
       b.cx = bx + b.w / 2; b.cy = by + b.h / 2;
-      W.buildings.push(b);
+      if (vi < vhomeCount) W.buildings.push(b);
     });
     // 길: 광장 ↔ 각 건물, 선착장
     const pz = W.buildings.find(function (b) { return b.kind === 'plaza'; });
@@ -15265,19 +16254,22 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   /* ══════════ 마을 주민 ══════════ */
+  /* 주민 후보 — 서로 다른 포켓몬만(같은 종이 두 번 나오지 않게 id 를 겹치지 않게 둔다) */
   const VILLAGER_POOL = [
-    { id: 'naoha', name: '나오하', color: '#4FA86B' }, { id: 'twater', name: '뜨아거', color: '#E2703A' },
-    { id: 'kuwass', name: '꾸왁스', color: '#3F9BD1' }, { id: 'pawmot', name: '피카츄', color: '#F2C43C' },
-    { id: 'eevee', name: '이브이', color: '#B98A52' }, { id: 'butterfree', name: '버터플', color: '#8A7AC8' },
-    { id: 'clefairy', name: '삐삐', color: '#F2C0D0' }, { id: 'clefairy', name: '푸린', color: '#F2B8D8' },
-    { id: 'psyduck', name: '고라파덕', color: '#F2D45C' }, { id: 'growlithe', name: '가디', color: '#E8903E' },
-    { id: 'oddish', name: '이상해씨', color: '#7FC98A' }, { id: 'armarouge', name: '파이리', color: '#F08030' },
-    { id: 'squirtle', name: '꼬부기', color: '#88C8E8' }, { id: 'sylveon', name: '님피아', color: '#F2A8C8' },
-    { id: 'lapras', name: '라프라스', color: '#5AAAD8' }, { id: 'snorlax', name: '잠만보', color: '#4A6A9A' },
-    { id: 'togepi', name: '토게피', color: '#F2E0A0' }, { id: 'eevee', name: '나옹', color: '#E8D0A0' },
-    { id: 'eevee', name: '이브이', color: '#B98A52' }, { id: 'vulpix', name: '식스테일', color: '#E8A05C' },
-    { id: 'oddish', name: '뚜벅쵸', color: '#6A8AC8' }, { id: 'magikarp', name: '잉어킹', color: '#E86A4A' },
-    { id: 'dratini', name: '미뇽', color: '#7A9AD8' }, { id: 'pawmot', name: '피츄', color: '#F2D85A' }
+    { id: 'naoha', name: '나오하', color: '#8FD07A' }, { id: 'twater', name: '뜨아거', color: '#F58A4B' },
+    { id: 'kuwass', name: '꾸왁스', color: '#7EC8E3' }, { id: 'pawmot', name: '빠르모트', color: '#E8A03E' },
+    { id: 'eevee', name: '이브이', color: '#C89B6A' }, { id: 'butterfree', name: '버터플', color: '#8A7AC8' },
+    { id: 'clefairy', name: '삐삐', color: '#F2C0D0' }, { id: 'psyduck', name: '고라파덕', color: '#F2D45C' },
+    { id: 'growlithe', name: '가디', color: '#E8903E' }, { id: 'squirtle', name: '꼬부기', color: '#88C8E8' },
+    { id: 'sylveon', name: '님피아', color: '#F2A8C8' }, { id: 'lapras', name: '라프라스', color: '#8FB8E0' },
+    { id: 'snorlax', name: '잠만보', color: '#4C7A8C' }, { id: 'togepi', name: '토게피', color: '#F2A8C8' },
+    { id: 'vulpix', name: '식스테일', color: '#E8A05C' }, { id: 'oddish', name: '뚜벅쵸', color: '#6A8AC8' },
+    { id: 'magikarp', name: '잉어킹', color: '#E86A5C' }, { id: 'dratini', name: '미뇽', color: '#7AAAD8' },
+    { id: 'ralts', name: '랄토스', color: '#F2F2F8' }, { id: 'kirlia', name: '킬리아', color: '#E8F2F8' },
+    { id: 'chikorita', name: '치코리타', color: '#A8D87A' }, { id: 'bayleef', name: '베이리프', color: '#9AC86A' },
+    { id: 'treecko', name: '나무지기', color: '#6AB85A' }, { id: 'fennekin', name: '푸호꼬', color: '#F2B85A' },
+    { id: 'mascana', name: '마스카나', color: '#4E9E74' }, { id: 'narote', name: '나로테', color: '#6FBF68' },
+    { id: 'wattrel', name: '찌리비', color: '#3A3A4A' }, { id: 'charcadet', name: '카르본', color: '#C84A3A' },
   ];
 
   // 건물 안 직원(나옹·모으령·님피아·두르보·야부엉·안내 직원)은 이제 실내에 있다.
@@ -15709,7 +16701,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         gableRoof(g, b, 0.2 + r.hgt + 0.85, roofCol);
         addDoorMesh(g, r.d);
         const nm = villagerNameForSlot(b.slot);
-        addSign(g, nm + '의 집', 1.85, r.d / 2 + 0.09, 1.7, '#FFF8EC', '#5A3A1A');
+        b.name = nm + '의 집';
+        addSign(g, b.name, 1.85, r.d / 2 + 0.09, 1.7, '#FFF8EC', '#5A3A1A');
       } else if (b.kind === 'camp') {
         // 텐트
         const tent = new THREE.Mesh(new THREE.ConeGeometry(2.0, 1.9, 4), new THREE.MeshToonMaterial({ color: roofCol, flatShading: true }));
@@ -15771,8 +16764,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function villagerNameForSlot(slot) {
     const id = PS.villagers[slot];
-    const v = VILLAGER_POOL.find(function (x) { return x.id === id; }) || VILLAGER_POOL[0];
-    return v.name;
+    const v = VILLAGER_POOL.find(function (x) { return x.id === id; });
+    return v ? v.name : '이웃';
   }
   function villagerHome(slot) {
     return W.buildings.find(function (b) { return b.kind === 'vhome' && b.slot === slot; });
@@ -16546,7 +17539,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       // 실내가 있는 건물은 안으로 들어간다. 캠핑장·선착장·광장은 바로 메뉴
       if (INT_SPEC[b.kind] || b.kind === 'vhome') {
         if (!front) return { label: '입구로 가야 해요', icon: '🚪', run: function () { toast('건물은 정문 입구로만 들어갈 수 있어요'); } };
-        if (b.kind === 'vhome') return { label: b.name + ' 둘러보기', icon: '🏡', run: function () { toast(b.name + ' — 주인이 없을 때는 문이 잠겨 있어요'); } };
+        if (b.kind === 'vhome') return { label: b.name + ' 들어가기', icon: '🏡', run: function () { enterInterior('vhome:' + b.slot); } };
         return { label: (INT_SPEC[b.kind].name) + ' 들어가기', icon: b.icon || '🏠', run: function () { enterInterior(b.kind); } };
       }
       const map = { dock: ['선착장', '⛵', function () { openPanel('dock'); }],
@@ -16615,8 +17608,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function visitHome(n) {
     closeDialog();
     let slot = 0;
-    const mm = /^v_\w+_(\d+)$/.exec(n.id || '');
-    if (mm) slot = +mm[1] % 10;
+    const mm = /^v_(\w+)_(\d+)$/.exec(n.id || '');
+    if (mm) slot = +mm[2] % 10;
     const h = villagerHome(slot);
     if (!h) { toast(n.name + '의 집을 찾지 못했어요'); return; }
     placePlayerAt(h.cx, h.ty + h.h + 1.4);
@@ -16624,6 +17617,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     saveState();
     toast('🏡 ' + n.name + '의 집에 도착했어요');
     if (playerChar) playerChar.emote('wave');
+    enterInterior('vhome:' + slot);
   }
   /* 선물하기 — 가방·장비창에서 하나를 골라 선물 */
   function giftNPC(n) {
@@ -17691,6 +18685,30 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       } };
     }).concat([{ label: '닫기', run: closeDialog }]));
   }
+  /* 가진 옷을 되팔기(사 온 값의 40%) */
+  function sellClothesMenu() {
+    const owned = PS.clothesOwned.slice(0, 6);
+    const find = function (cid) {
+      for (const k in CAT.clothes) {
+        const hit = (CAT.clothes[k] || []).find(function (x) { return x.id === cid; });
+        if (hit) return hit;
+      }
+      return null;
+    };
+    if (!owned.length) return toast('팔 옷이 없어요');
+    showDialog('옷 팔기', '가진 옷을 되팔면 산 값의 40%를 받아요.', owned.map(function (cid) {
+      const it = find(cid);
+      if (!it) return null;
+      return { label: it.icon + ' ' + it.name + ' (+' + fmt(Math.floor(it.price * 0.4)) + ')', run: function () {
+        const i = PS.clothesOwned.indexOf(cid);
+        if (i < 0) return closeDialog();
+        PS.clothesOwned.splice(i, 1);
+        PS.coins += Math.floor(it.price * 0.4);
+        saveState(); renderPanel(); closeDialog();
+        toast(it.name + '을(를) 팔았어요');
+      } };
+    }).filter(Boolean).concat([{ label: '닫기', run: closeDialog }]));
+  }
   function barterMenu() {
     const opts = [['나뭇가지 5개 → 돌 3개', '나뭇가지', 5, '돌', 3], ['돌 5개 → 철광석 1개', '돌', 5, '철광석', 1], ['철광석 3개 → 금광석 1개', '철광석', 3, '금광석', 1]];
     showDialog('물물교환', '재료를 다른 재료로 바꿔요.', opts.map(function (o) {
@@ -17709,8 +18727,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const cats = [['상의', 'top'], ['하의', 'bottom'], ['신발', 'shoes'], ['모자', 'hats'], ['장갑', 'gloves'], ['양말', 'socks'], ['액세서리', 'acc'], ['세트', 'sets']];
     const draw = function () {
       body.innerHTML = '';
-      body.appendChild(el('div', 'p3p-info', '입고는 매주 5벌씩 · 계절 의상은 그 계절에만 살 수 있어요 · <button class="p3p-link" id="p3p-custom">맞춤 주문</button>'));
+      body.appendChild(el('div', 'p3p-info', '입고는 매주 5벌씩 · 계절 의상은 그 계절에만 살 수 있어요 · <button class="p3p-link" id="p3p-custom">맞춤 주문</button> · <button class="p3p-link" id="p3p-clsell">옷 팔기</button>'));
       body.querySelector('#p3p-custom').addEventListener('click', openCustomOrder);
+      body.querySelector('#p3p-clsell').addEventListener('click', sellClothesMenu);
       const bar = listToolbar(body, { tabs: cats });
       bar.querySelectorAll('.p3p-tab').forEach(function (b, i) {
         b.classList.toggle('on', cats[i][1] === tab);
@@ -18048,6 +19067,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     buildSolids();
     if (INT.open && INT.id === 'home') { const id = INT.id, fl = INT.floor; leaveInterior(true); enterInterior(id); INT.floor = fl; }
   }
+  /* 주민이 늘거나 줄면 이웃 집도 정확히 그 수만큼 다시 세운다(한 주민 = 한 집) */
+  function syncVillagerHomes() {
+    PS.villagers = uniqueVillagers(PS.villagers);
+    const n = Math.min(VHOME_PLAN.length, PS.villagers.length);
+    const others = W.buildings.filter(function (b) { return b.kind !== 'vhome'; });
+    W.buildings = others.concat(VHOME_PLAN.slice(0, n));
+    rebuildBuildings();
+  }
   function panelHome(body) {
     body.innerHTML = '';
     body.appendChild(el('div', 'p3p-info', '🏠 <b>재민이의 집</b> — ' + houseFloorText() + ' · 수납장·제작대·주방·침대가 있어요'));
@@ -18275,18 +19302,64 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   /* ── 지도 ── */
   function panelMap(body) {
     body.innerHTML = '';
+    /* 지도 캔버스 + 확대/축소 단추 — 두 손가락으로 확대하고, 확대한 상태에서는 끌어서 옮긴다 */
+    const wrap = el('div', 'p3-mapwrap');
     const c = el('canvas', 'p3-map'); c.width = 720; c.height = 720;
-    body.appendChild(c);
+    wrap.appendChild(c);
+    const ctl = el('div', 'p3-zoomctl');
+    ctl.innerHTML = '<button class="p3-zoomb" data-z="out" aria-label="축소">−</button>' +
+      '<button class="p3-zoomb p3-zoomb-mid" data-z="reset" aria-label="처음 크기로">1x</button>' +
+      '<button class="p3-zoomb" data-z="in" aria-label="확대">+</button>';
+    wrap.appendChild(ctl);
+    body.appendChild(wrap);
+
     const g = c.getContext('2d');
-    const cell = c.width / SIZE;
+    const VW = c.width, VH = c.height, CX = VW / 2, CY = VH / 2;
+    const ZMIN = 1, ZMAX = 3.5;               // 1배(화면에 꽉 참) ~ 3.5배
+    const cell = VW / SIZE;
     const COL = { 0: '#14456e', 1: '#2a7fb8', 2: '#64bcdc', 3: '#f0dda6', 4: '#77c256', 5: '#8ad06a', 6: '#9ad86e', 7: '#4e9a48', 8: '#9a9488', 9: '#d8c49a', 10: '#e6dfd0', 11: '#a88456', 12: '#eef4f8', 13: '#3f9ad0', 14: '#4aa8d8', 15: '#8a8478' };
-    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-      g.fillStyle = COL[W.type[y * SIZE + x]] || '#77c256';
-      g.fillRect(x * cell, y * cell, cell + 1, cell + 1);
+    let zoom = 1, panX = 0, panY = 0;
+
+    /* 타일은 색깔별 Path2D 로 한 번만 만들어 두고, 확대·이동 때는 변환만 바꿔 다시 칠한다(빠르고 또렷하다) */
+    const tilePaths = {};
+    const usePaths = !!window.Path2D;
+    if (usePaths) {
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+        const k = COL[W.type[y * SIZE + x]] || COL[4];
+        if (!tilePaths[k]) tilePaths[k] = new Path2D();
+        tilePaths[k].rect(x * cell, y * cell, cell + 0.6, cell + 0.6);
+      }
     }
-    function label(text, x, y, col) {
-      g.font = 'bold 15px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const w = g.measureText(text).width + 12, h = 20;
+
+    function clampPan() {
+      const mx = VW * (zoom - 1) / 2, my = VH * (zoom - 1) / 2;
+      panX = Math.max(-mx, Math.min(mx, panX));
+      panY = Math.max(-my, Math.min(my, panY));
+      if (zoom <= ZMIN) { zoom = ZMIN; panX = 0; panY = 0; }
+    }
+    function syncZoomLabel() {
+      const b = ctl.querySelector('.p3-zoomb-mid');
+      const t = Math.round(zoom * 10) / 10;
+      if (b) b.textContent = (t % 1 === 0 ? t.toFixed(0) : t.toFixed(1)) + 'x';
+      c.dataset.zoom = zoom.toFixed(3);
+      c.dataset.pan = panX.toFixed(1) + ',' + panY.toFixed(1);
+      c.style.cursor = zoom > 1.001 ? 'grab' : 'pointer';
+    }
+    /* 화면(캔버스) 좌표 → 확대·이동이 반영된 월드 타일 좌표 */
+    function screenToWorld(sx, sy) {
+      return {
+        x: Math.round(((sx - CX - panX) / zoom + CX) / cell),
+        z: Math.round(((sy - CY - panY) / zoom + CY) / cell)
+      };
+    }
+    function clientToCanvas(clientX, clientY) {
+      const r = c.getBoundingClientRect();
+      return { x: (clientX - r.left) / (r.width || 1) * VW, y: (clientY - r.top) / (r.height || 1) * VH };
+    }
+    function label(text, x, y, col, fs) {
+      g.font = 'bold ' + (fs || 15) + 'px system-ui, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      const w = g.measureText(text).width + 12, h = (fs || 15) + 5;
       g.fillStyle = 'rgba(255,255,255,.88)';
       g.beginPath();
       const rx = x - w / 2, ry = y - h / 2, r = 6;
@@ -18296,72 +19369,160 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       g.lineTo(rx, ry + r); g.quadraticCurveTo(rx, ry, rx + r, ry); g.fill();
       g.fillStyle = col || '#2B2B33'; g.fillText(text, x, y + 1);
     }
-    W.buildings.forEach(function (b) {
-      g.fillStyle = b.roof || '#fff';
-      g.fillRect(b.tx * cell, b.ty * cell, b.w * cell, b.h * cell);
-      g.strokeStyle = '#fff'; g.lineWidth = 1.5;
-      g.strokeRect(b.tx * cell, b.ty * cell, b.w * cell, b.h * cell);
-      if (b.kind !== 'vhome' && b.kind !== 'plaza') label(b.icon + ' ' + b.name, (b.tx + b.w / 2) * cell, b.ty * cell - 12, '#2B2B33');
-      else if (b.kind === 'vhome') label(b.name, (b.tx + b.w / 2) * cell, b.ty * cell - 10, '#5A4A2A');
-    });
-    // 재민이의 집 우편함
-    if (W.mailbox) {
-      g.fillStyle = '#3B6FD4'; g.beginPath(); g.arc(W.mailbox.x * cell, W.mailbox.z * cell, 6, 0, 7); g.fill();
-      label('📬', W.mailbox.x * cell + 14, W.mailbox.z * cell, '#1A3A8A');
-    }
-    // 플레이어
-    g.fillStyle = '#E4573D'; g.strokeStyle = '#fff'; g.lineWidth = 3;
-    g.beginPath(); g.arc(P.pos.x * cell, P.pos.z * cell, 8, 0, 7); g.fill(); g.stroke();
-    label(P.playerName || '나', P.pos.x * cell, P.pos.z * cell - 18, '#B03020');
-    body.appendChild(el('div', 'p3p-note', '🔴 빨간 점 = 나 · 지도에서 장소를 <b>두 번</b> 누르면 그 앞으로 바로 이동해요(한 번 누르면 그 자리를 살짝 보여 줘요)'));
-    c.style.cursor = 'pointer';
-    /* 한 번 톡 → 그 자리로 이동, 두 번 톡(또는 더블클릭) → 건물 앞으로 바로 이동 + 지도 닫힘 */
-    let lastTap = 0, lastXY = null, tapTimer = null;
-    function tileOf(e) {
-      const r = c.getBoundingClientRect();
-      return { x: Math.round((e.clientX - r.left) / r.width * SIZE), z: Math.round((e.clientY - r.top) / r.height * SIZE) };
-    }
-    function buildingAtTile(tx, tz) {
-      let best = null;
+    function draw() {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, VW, VH);
+      g.fillStyle = COL[0]; g.fillRect(0, 0, VW, VH);
+      /* 땅·건물은 확대 배율을 캔버스 변환으로 준다 */
+      g.save();
+      g.translate(CX + panX, CY + panY); g.scale(zoom, zoom); g.translate(-CX, -CY);
+      if (usePaths) {
+        Object.keys(tilePaths).forEach(function (k) { g.fillStyle = k; g.fill(tilePaths[k]); });
+      } else {
+        for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+          g.fillStyle = COL[W.type[y * SIZE + x]] || COL[4];
+          g.fillRect(x * cell, y * cell, cell + 1, cell + 1);
+        }
+      }
       W.buildings.forEach(function (b) {
-        if (tx >= b.tx - 1 && tx < b.tx + b.w + 1 && tz >= b.ty - 1 && tz < b.ty + b.h + 2) best = b;
+        g.fillStyle = b.roof || '#fff';
+        g.fillRect(b.tx * cell, b.ty * cell, b.w * cell, b.h * cell);
+        g.strokeStyle = '#fff'; g.lineWidth = 1.5 / zoom;
+        g.strokeRect(b.tx * cell, b.ty * cell, b.w * cell, b.h * cell);
       });
-      return best;
+      g.restore();
+      /* 글자·표시는 화면 좌표로 그려서 확대해도 또렷하게 */
+      const sx = function (v) { return (v - CX) * zoom + CX + panX; };
+      const sy = function (v) { return (v - CY) * zoom + CY + panY; };
+      const fs = zoom > 1 ? Math.min(19, 15 + (zoom - 1) * 1.4) : 15;
+      W.buildings.forEach(function (b) {
+        if (b.kind !== 'vhome' && b.kind !== 'plaza') label(b.icon + ' ' + b.name, sx((b.tx + b.w / 2) * cell), sy(b.ty * cell - 12), '#2B2B33', fs);
+        else if (b.kind === 'vhome') label(b.name, sx((b.tx + b.w / 2) * cell), sy(b.ty * cell - 10), '#5A4A2A', fs);
+      });
+      if (W.mailbox) {
+        g.fillStyle = '#3B6FD4';
+        g.beginPath(); g.arc(sx(W.mailbox.x * cell), sy(W.mailbox.z * cell), 6 * Math.sqrt(zoom), 0, 7); g.fill();
+        label('📬', sx(W.mailbox.x * cell) + 14, sy(W.mailbox.z * cell), '#1A3A8A', fs);
+      }
+      g.fillStyle = '#E4573D'; g.strokeStyle = '#fff'; g.lineWidth = 3;
+      g.beginPath(); g.arc(sx(P.pos.x * cell), sy(P.pos.z * cell), 8 * Math.sqrt(zoom), 0, 7); g.fill(); g.stroke();
+      label(P.playerName || '나', sx(P.pos.x * cell), sy(P.pos.z * cell) - 18, '#B03020', fs);
     }
-    function goPlace(b) {
-      closePanel();
-      placePlayerAt(b.cx, b.ty + b.h + 1.4);
-      updateCamera(0, true); saveState();
-      toast('🗺️ ' + b.name + ' 앞으로 이동했어요');
-      if (playerChar) playerChar.emote('jump');
+
+    /* ── 확대·이동 ── */
+    function zoomAt(cx, cy, z) {
+      z = Math.max(ZMIN, Math.min(ZMAX, z));
+      const wx = (cx - CX - panX) / zoom + CX;
+      const wy = (cy - CY - panY) / zoom + CY;
+      zoom = z;
+      panX = cx - CX - (wx - CX) * zoom;
+      panY = cy - CY - (wy - CY) * zoom;
+      clampPan(); syncZoomLabel(); draw();
     }
-    function goTile(tx, tz) {
-      if (tx < 1 || tz < 1 || tx > SIZE - 2 || tz > SIZE - 2) { toast('그 자리로는 갈 수 없어요'); return; }
-      closePanel();
-      placePlayerAt(tx + 0.5, tz + 0.5);
-      updateCamera(0, true); saveState();
-      toast(W.isWater(tx, tz) ? '물가로 이동했어요 — 헤엄쳐 들어가요' : '지도에서 이동했어요');
-    }
-    function onMapTap(e) {
-      const p = tileOf(e), now = performance.now();
-      const dbl = lastXY && now - lastTap < 380 && Math.hypot(e.clientX - lastXY.x, e.clientY - lastXY.y) < 34;
-      lastTap = now; lastXY = { x: e.clientX, y: e.clientY };
-      if (dbl) {
-        clearTimeout(tapTimer); tapTimer = null;
-        const b = buildingAtTile(p.x, p.z);
-        if (b) goPlace(b); else goTile(p.x, p.z);
+    let pinch = null;      // { d0, zoom0, wx, wy } — 두 손가락 시작 상태
+    let panPt = null;      // 한 손가락(마우스)로 끄는 마지막 위치
+    let tapInfo = null;    // { x, y, t, moved } — 톡 누른 자리
+
+    function touchMid(a, b) { return clientToCanvas((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); }
+    function touchDist(a, b) { return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+
+    c.addEventListener('touchstart', function (e) {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        panPt = null; tapInfo = null;
+        const a = e.touches[0], b = e.touches[1], m = touchMid(a, b);
+        pinch = { d0: Math.max(1, touchDist(a, b)), zoom0: zoom,
+          wx: (m.x - CX - panX) / zoom + CX, wy: (m.y - CY - panY) / zoom + CY };
+      } else if (e.touches.length === 1) {
+        const t0 = e.touches[0];
+        tapInfo = { x: t0.clientX, y: t0.clientY, t: performance.now(), moved: false };
+        panPt = null;
+      }
+    }, { passive: false });
+
+    c.addEventListener('touchmove', function (e) {
+      if (pinch && e.touches.length >= 2) {
+        e.preventDefault();
+        const a = e.touches[0], b = e.touches[1], m = touchMid(a, b);
+        const z = Math.max(ZMIN, Math.min(ZMAX, pinch.zoom0 * (touchDist(a, b) / pinch.d0)));
+        zoom = z;
+        panX = m.x - CX - (pinch.wx - CX) * zoom;
+        panY = m.y - CY - (pinch.wy - CY) * zoom;
+        clampPan(); syncZoomLabel(); draw();
         return;
       }
-      clearTimeout(tapTimer);
-      tapTimer = setTimeout(function () { goTile(p.x, p.z); }, 200);
-    }
-    c.addEventListener('pointerup', function (e) { if (e.button === undefined || e.button === 0) onMapTap(e); });
-    c.addEventListener('dblclick', function (e) {
-      clearTimeout(tapTimer);
-      const p = tileOf(e);
-      const b = buildingAtTile(p.x, p.z);
-      if (b) goPlace(b); else goTile(p.x, p.z);
+      if (e.touches.length === 1 && tapInfo && zoom > 1.001) {
+        /* 확대한 상태에서 한 손가락으로 끌면 지도가 따라 움직인다 */
+        const t0 = e.touches[0], p = clientToCanvas(t0.clientX, t0.clientY);
+        if (!panPt) panPt = { x: p.x, y: p.y };
+        if (Math.abs(t0.clientX - tapInfo.x) > 8 || Math.abs(t0.clientY - tapInfo.y) > 8) tapInfo.moved = true;
+        if (tapInfo.moved) {
+          e.preventDefault();
+          panX += p.x - panPt.x; panY += p.y - panPt.y;
+          panPt = { x: p.x, y: p.y };
+          clampPan(); syncZoomLabel(); draw();
+        }
+      }
+    }, { passive: false });
+
+    c.addEventListener('touchend', function (e) {
+      const wasPinch = !!pinch;
+      if (pinch && e.touches.length < 2) pinch = null;
+      if (e.touches.length === 1) {
+        /* 두 손가락 → 한 손가락: 남은 손가락으로 이동을 이어 간다(톡으로 치지 않는다) */
+        const t0 = e.touches[0];
+        tapInfo = { x: t0.clientX, y: t0.clientY, t: performance.now(), moved: true };
+        panPt = null;
+        return;
+      }
+      if (e.touches.length > 0) return;
+      /* 지도는 보기 전용 — 톡 눌러도 아무 일도 하지 않는다 */
+      tapInfo = null; panPt = null;
+    }, { passive: false });
+
+    c.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch') return;
+      const p = clientToCanvas(e.clientX, e.clientY);
+      panPt = zoom > 1.001 ? { x: p.x, y: p.y } : null;
+      tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      try { c.setPointerCapture(e.pointerId); } catch (err) { }
     });
+    c.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch' || !tapInfo) return;
+      if (Math.abs(e.clientX - tapInfo.x) > 8 || Math.abs(e.clientY - tapInfo.y) > 8) tapInfo.moved = true;
+      if (!tapInfo.moved || !panPt) return;
+      const p = clientToCanvas(e.clientX, e.clientY);
+      panX += p.x - panPt.x; panY += p.y - panPt.y; panPt = { x: p.x, y: p.y };
+      clampPan(); syncZoomLabel(); draw();
+    });
+    c.addEventListener('pointerup', function (e) {
+      if (e.pointerType === 'touch') return;
+      tapInfo = null; panPt = null;   // 지도는 보기 전용
+    });
+    c.addEventListener('pointercancel', function () { tapInfo = null; panPt = null; });
+    /* 데스크톱: 마우스 휠로도 확대·축소 */
+    c.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      const p = clientToCanvas(e.clientX, e.clientY);
+      zoomAt(p.x, p.y, zoom * Math.pow(1.0018, -e.deltaY));
+    }, { passive: false });
+    ctl.querySelectorAll('[data-z]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const k = b.getAttribute('data-z');
+        if (k === 'in') zoomAt(CX + panX, CY + panY, zoom * 1.4);
+        else if (k === 'out') zoomAt(CX + panX, CY + panY, zoom / 1.4);
+        else { zoom = 1; panX = 0; panY = 0; syncZoomLabel(); draw(); }
+      });
+    });
+
+    syncZoomLabel(); draw();
+
+    body.appendChild(el('div', 'p3p-note', '🔴 빨간 점 = 나 · <b>두 손가락</b>으로 확대하고 한 손가락으로 끌어서 옮겨 볼 수 있어요 · 지도는 <b>보기 전용</b>이라 눌러도 움직이지 않아요(닫으면 하던 자리 그대로)'));
+
+    /* 지도는 보기 전용 — 지도를 눌러도 플레이어는 움직이지 않는다(닫으면 하던 자리 그대로).
+       이동은 걸어서 하거나 아래 '장소 바로가기' 로 해요. */
+
     // 장소 바로가기
     const list = el('div', 'p3p-list');
     list.appendChild(el('div', 'p3p-sec', '🏝️ 장소 바로가기'));
@@ -18558,14 +19719,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const b1 = el('button', 'btn primary wide', '💌 주민으로 모시기');
     b1.addEventListener('click', function () {
       if (PS.villagers.length < 10) {
-        PS.villagers.push(v.id); PS.campsite.visitor = null;
-        buildNPCs(); saveState(); renderPanel(); closePanel(); toast(v.name + '이(가) 주민이 되었어요!');
+        PS.villagers.push(v.id); PS.villagers = uniqueVillagers(PS.villagers); PS.campsite.visitor = null;
+        syncVillagerHomes(); buildNPCs(); saveState(); renderPanel(); closePanel(); toast(v.name + '이(가) 주민이 되었어요!');
       } else {
         showDialog('주민이 가득 찼어요', '10명이 모두 있어요. 누구와 바꿀까요? (한 명은 이사를 가요)', PS.villagers.map(function (id, i) {
           const vv = VILLAGER_POOL.find(function (x) { return x.id === id; }) || VILLAGER_POOL[i];
           return { label: vv.name + ' 보내기', run: function () {
-            PS.villagers.splice(i, 1); PS.villagers.push(v.id); PS.campsite.visitor = null;
-            buildNPCs(); saveState(); closeDialog(); closePanel(); toast(vv.name + '이(가) 떠나고 ' + v.name + '이(가) 왔어요');
+            PS.villagers.splice(i, 1); PS.villagers.push(v.id); PS.villagers = uniqueVillagers(PS.villagers); PS.campsite.visitor = null;
+            syncVillagerHomes(); buildNPCs(); saveState(); closeDialog(); closePanel(); toast(vv.name + '이(가) 떠나고 ' + v.name + '이(가) 왔어요');
           } };
         }).concat([{ label: '그냥 두기 (사양)', run: function () { PS.campsite.visitor = null; saveState(); closeDialog(); renderPanel(); toast('사양했어요'); } }]));
       }
@@ -18698,36 +19859,127 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }
     },
     museum: {
-      name: '박물관', floor: 0xE6EEF6, wall: 0xFAFCFF, deco: true, light: 0xf2f7ff,
-      props: ['rug:0:0', 'pedestal:-3.2:-1.6', 'pedestal:0:-2.4', 'pedestal:3.2:-1.6', 'bench:-2:2.4', 'bench:2:2.4', 'shelf:4.4:0.6'],
+      name: '박물관', floor: 0xE6EEF6, wall: 0xFAFCFF, deco: true, light: 0xf0f6ff,
+      /* 유리 전시함 · 화석 받침대 · 수족관 · 액자 · 붉은 카펫과 금줄 */
+      props: ['ceilight:0:-0.6', 'redcarpet:0:1.5',
+        'displaycase:-3.6:-2.9', 'displaycase:0:-3.5', 'displaycase:3.6:-2.9',
+        'fossilpedestal:-4.7:-0.5', 'fossilpedestal:4.7:-0.5',
+        'aquarium:-4.8:1.9', 'aquarium:4.8:1.9',
+        'artframe:-2.0:-4.35', 'artframe:2.0:-4.35',
+        'stanchion:-2.4:-1.1', 'stanchion:2.4:-1.1',
+        'bench:0:2.7', 'plantbig:-5.0:3.7', 'plantbig:5.0:3.7'],
       npcs: [{ kind: 'emoji', emoji: '🦉', name: '야부엉 관장', x: 0, z: 0.8, lines: ['어서 오세요! 박물관 관장 야부엉이에요.', '전시대의 생물과 화석을 자세히 볼 수 있어요.'] }]
     },
     shop: {
-      name: '나모상점', floor: 0xF4E6C0, wall: 0xFFF8E4, deco: false, light: 0xfff0c0,
-      props: ['counter:0:-2.2', 'shelf:-4.2:-2.6', 'shelf:-2.7:-3.2', 'shelf:2.7:-3.2', 'shelf:4.2:-2.6', 'rug:0:1.6', 'plant:4.6:2.8'],
+      name: '나모상점', floor: 0xF4E6C0, wall: 0xFFF8E4, deco: false, light: 0xffeec0,
+      /* 진열장·계산대·나무 상자·따뜻한 조명으로 꾸민 가게 */
+      props: ['ceilight:0:-0.6', 'rug:0:1.3',
+        'shopcounter:0:-2.1',
+        'goodshelf:-4.3:-3.65', 'goodshelf:-2.1:-3.75', 'goodshelf:2.1:-3.75', 'goodshelf:4.3:-3.65',
+        'crate:-4.4:1.5', 'crate:-3.2:2.2', 'crate:4.4:1.5', 'crate:4.4:2.4',
+        'signstand:-4.5:-0.5', 'plantbig:4.7:3.5', 'plant:-4.7:3.5'],
       npcs: [
-        { kind: 'emoji', emoji: '🐱', name: '나옹 점장', x: -1.6, z: -1.2, lines: ['어서 옹~! 오늘은 뭘 살까냥?', '카운터 앞에서 행동 버튼을 누르면 상품을 볼 수 있어요.'] },
-        { kind: 'mon', id: 'gimmighoul', name: '모으령', x: 1.8, z: -1.2, lines: ['동전... 코인... 좋아...', '가끔 희귀한 물건도 들어와요.'] }
+        { kind: 'poke', id: 'meowth', name: '나옹 점장', x: -1.7, z: -1.0, lines: ['어서 옹~! 오늘은 뭘 살까냥?', '나한테 말을 걸면 바로 상품을 보여 줄게냥.'] },
+        { kind: 'poke', id: 'gimmighoul', name: '모으령', x: 1.9, z: -1.0, lines: ['동전... 코인... 좋아...', '가끔 희귀한 물건도 들어와요.'] }
       ]
     },
     boutique: {
-      name: '두님 의상실', floor: 0xF6DCEC, wall: 0xFFF6FB, deco: false, light: 0xffe6f4,
-      props: ['rack:-3.4:-2.6', 'rack:0:-2.8', 'rack:3.4:-2.6', 'mirror:0:-0.4', 'counter:-3.8:1.4', 'plant:4.4:2.8', 'rug:1.4:2.2'],
+      name: '두님 의상실', floor: 0xF6DCEC, wall: 0xFFF6FB, deco: false, light: 0xffe4f2,
+      /* 옷걸이·마네킹·재봉 테이블·전신 거울·천 두루마리 */
+      props: ['ceilight:0:-0.6', 'fabricrug:1.0:1.6',
+        'rack:-4.2:-3.6', 'rack:-1.4:-3.7', 'rack:1.4:-3.7', 'rack:4.2:-3.6',
+        'mannequin:-4.6:-0.9', 'mannequin:4.6:-0.9',
+        'sewingtable:-3.4:1.4', 'chair:-3.4:2.4',
+        'fullmirror:4.7:1.1',
+        'fabricroll:3.3:2.9', 'fabricroll:3.9:3.4',
+        'plantbig:-4.8:3.4'],
       npcs: [
-        { kind: 'emoji', emoji: '🎀', name: '님피아', x: 2.4, z: 0.2, lines: ['어서 오세요! 오늘은 어떤 옷을 입어 볼까요?', '거울 앞에서 마음에 드는 옷을 골라 보세요.'] },
-        { kind: 'emoji', emoji: '🐏', name: '두르보', x: -1.2, z: 0.4, lines: ['맞춤 디자인도 주문할 수 있어요.', '색과 무늬는 문제 난이도에 따라 달라져요.'] }
+        { kind: 'poke', id: 'sylveon', name: '님피아', x: 2.4, z: 0.2, lines: ['어서 오세요! 오늘은 어떤 옷을 입어 볼까요?', '제게 말을 걸면 나만의 옷을 직접 만들어 드려요.'] },
+        { kind: 'poke', id: 'sewaddle', name: '두르보', x: -1.2, z: 0.4, lines: ['어서 오세요, 두님 의상실이에요.', '옷은 제가 골라 드릴게요 — 말을 걸어 보세요!'] }
       ]
     },
     info: {
-      name: '안내소', floor: 0xEFE7D2, wall: 0xFFFBF0, deco: false, light: 0xfff4d8,
-      props: ['counter:0:-1.4', 'board:0:-4.2', 'shelf:-4.2:-2.6', 'shelf:4.2:-2.6', 'plant:-4.4:2.6', 'plant:4.4:2.6', 'rug:0:1.8'],
+      name: '안내소', floor: 0xEFE7D2, wall: 0xFFFBF0, deco: false, light: 0xfff2d0,
+      /* 긴 접수 카운터(직원 둘이 뒤에 섬) · 게시판 · 컴퓨터 · 기다리는 벤치 · 화분 */
+      props: ['ceilight:0:-1.0', 'rug:0:1.6',
+        'infocounter:0:-2.5',
+        'bulletinboard:0:-4.35',
+        'terminal:-4.5:-2.5',
+        'bench2:-3.3:1.4', 'bench2:3.3:1.4',
+        'plantbig:-4.9:3.6', 'plantbig:4.9:3.6', 'plant:-4.9:-0.6', 'plant:4.9:-0.6'],
       npcs: [
-        { kind: 'human', char: 'staff_m', name: '안내 직원', x: -1.35, z: -2.25, rot: 0, lines: ['어서 오세요! 섬 안내소입니다.', '집 확장, 다리 건설, 시설 설치를 도와드려요.'] },
-        { kind: 'human', char: 'staff_f', name: '안내 직원', x: 1.35, z: -2.25, rot: 0, lines: ['오늘도 좋은 하루 보내세요!', '궁금한 게 있으면 카운터에서 행동 버튼을 눌러 주세요.'] }
+        { kind: 'human', char: 'staff_m', name: '안내 직원', x: -1.35, z: -3.25, rot: 0, lines: ['어서 오세요! 섬 안내소입니다.', '집 확장, 다리 건설, 시설 설치를 도와드려요.'] },
+        { kind: 'human', char: 'staff_f', name: '안내 직원', x: 1.35, z: -3.25, rot: 0, lines: ['오늘도 좋은 하루 보내세요!', '궁금한 게 있으면 카운터에서 행동 버튼을 눌러 주세요.'] }
       ]
     }
   };
-  function intSpec(id) { return INT_SPEC[id] || null; }
+  /* ══════════ 주민 집 — 그 포켓몬의 타입·색에 맞춘 방 ══════════ */
+  const VHOME_THEME = {
+    '불꽃': { floor: 0xF6E0C8, wall: 0xFFF2E0, light: 0xffd8a0, rug: 'F2B48C',
+      props: ['fireplace:0:-4.0', 'sofa:0:1.8', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'shelf:4.6:-3.2', 'lamp:4.6:2.4', 'plant:2.4:2.4'] },
+    '물': { floor: 0xE0F0F8, wall: 0xF4FBFF, light: 0xdff0ff, rug: 'BFE0F0',
+      props: ['aquarium:0:-3.6', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'shelf:4.6:-3.2', 'plantbig:-4.6:2.4', 'lamp:4.6:2.4'] },
+    '풀': { floor: 0xE6F2D8, wall: 0xF8FDEE, light: 0xeaf8d8, rug: 'C8E8A8',
+      props: ['flowerbed:0:-3.8', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plantbig:-4.6:2.6', 'plant:4.6:2.4', 'shelf:4.6:-3.2'] },
+    '벌레': { floor: 0xEAF2D2, wall: 0xF8FDEC, light: 0xecf7d8, rug: 'D8E8A8',
+      props: ['flowerbed:0:-3.8', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plantbig:-4.6:2.6', 'plant:4.6:2.4', 'plant:-4.6:-0.6'] },
+    '전기': { floor: 0xF8F0C8, wall: 0xFFFCE8, light: 0xfff2b0, rug: 'F2E08C',
+      props: ['lamp:0:-3.9', 'tv:1.6:-3.9', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'shelf:4.6:-3.2', 'sofa:0:1.8'] },
+    '요정': { floor: 0xFCE8F2, wall: 0xFFF6FA, light: 0xffe8f2, rug: 'F6C8DC',
+      props: ['artframe:0:-4.1', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plant:4.6:2.4', 'lamp:-4.6:2.4', 'shelf:4.6:-3.2'] },
+    '에스퍼': { floor: 0xF0E4F4, wall: 0xFBF4FF, light: 0xf0e0ff, rug: 'E0C8F0',
+      props: ['artframe:0:-4.1', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'lamp:4.6:2.4', 'shelf:4.6:-3.2', 'plant:-4.6:2.4'] },
+    '독': { floor: 0xECE4F2, wall: 0xF8F2FF, light: 0xe8d8ff, rug: 'D8C8E8',
+      props: ['shelf:-4.2:-3.9', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plant:4.6:2.4', 'lamp:-4.6:2.4'] },
+    '고스트': { floor: 0xE0DCE8, wall: 0xF2F0F8, light: 0xe0d8f0, rug: 'C8C0D8',
+      props: ['bookshelf:0:-4.0', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'lamp:4.6:2.4'] },
+    '얼음': { floor: 0xE2F2FA, wall: 0xF6FDFF, light: 0xe2f6ff, rug: 'C8E8F4',
+      props: ['shelf:0:-4.0', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plantbig:-4.6:2.4', 'lamp:4.6:2.4'] },
+    '바위': { floor: 0xE8DCC8, wall: 0xF8F2E6, light: 0xf6ecd8, rug: 'D8C8A8',
+      props: ['shelf:0:-4.0', 'pedestal:0:2.0', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plant:4.6:2.4'] },
+    '땅': { floor: 0xE8DCC8, wall: 0xF8F2E6, light: 0xf6ecd8, rug: 'D8C8A8',
+      props: ['flowerbed:0:-3.8', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plant:4.6:2.4', 'shelf:4.6:-3.2'] },
+    '격투': { floor: 0xF0E0D8, wall: 0xFFF4EE, light: 0xffe8d8, rug: 'F2C8B0',
+      props: ['bench:0:-3.6', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'lamp:4.6:2.4', 'plant:-4.6:2.4'] },
+    '비행': { floor: 0xE4F0FA, wall: 0xF6FCFF, light: 0xe8f6ff, rug: 'C8E0F0',
+      props: ['bookshelf:0:-4.0', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plant:4.6:2.4', 'lamp:-4.6:2.4'] },
+    '드래곤': { floor: 0xDCDCF0, wall: 0xF2F2FF, light: 0xe0e0ff, rug: 'C0C0E8',
+      props: ['artframe:0:-4.1', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'lamp:4.6:2.4', 'shelf:-4.6:-3.2'] },
+    '강철': { floor: 0xE4E8EE, wall: 0xF6F8FA, light: 0xeaf0f6, rug: 'C8D2DC',
+      props: ['shelf:0:-4.0', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'lamp:4.6:2.4', 'plant:-4.6:2.4'] },
+    '악': { PICK: 0, floor: 0xE0DCE4, wall: 0xF6F4F8, light: 0xe8e4f0, rug: 'C8C0D0',
+      props: ['bookshelf:0:-4.0', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'lamp:-4.6:2.4'] },
+    '노말': { floor: 0xEFE2C8, wall: 0xFFF6E6, light: 0xfff0d0, rug: 'E8D0B0',
+      props: ['bookshelf:0:-4.0', 'bed:-3.9:-2.9', 'table:2.4:-0.6', 'chair:2.4:0.4', 'plant:4.6:2.4', 'lamp:-4.6:2.4', 'shelf:4.6:-3.2'] }
+  };
+  const VHOME_LINES = {
+    default: ['우리 집에 놀러 와 줘서 고마워!', '여기서는 마음이 편해져.', '같이 살면 재밌을 텐데!']
+  };
+  function villagerTypeOf(id) {
+    const sp = ART && ART.byId ? ART.byId[id] : null;
+    if (sp && sp.type && sp.type.length) return sp.type[0];
+    if (id === 'sylveon' || id === 'togepi') return '요정';
+    return '노말';
+  }
+  function vhomeSpec(slot) {
+    const id = PS.villagers[slot];
+    const v = VILLAGER_POOL.find(function (x) { return x.id === id; }) || VILLAGER_POOL[0];
+    const tp = villagerTypeOf(v.id);
+    const st = VHOME_THEME[tp] || VHOME_THEME['노말'];
+    const props = ['ceilight:0:-0.8', 'rugc_' + st.rug + ':0:0.9']
+      .concat(st.props.filter(function (p) { return p.indexOf(':') > 0; }))
+      .concat(['plantbig:5.3:3.4', 'plant:-5.3:3.4', 'artframe:2.1:-4.35']);
+    return {
+      name: v.name + '의 집', floor: st.floor, wall: st.wall, light: st.light, deco: true,
+      props: props,
+      npcs: [{ kind: 'poke', id: v.id, name: v.name, x: 0.3, z: -0.6, lines: VHOME_LINES.default }]
+    };
+  }
+
+  function intSpec(id) {
+    if (typeof id === 'string' && id.indexOf('vhome:') === 0) return vhomeSpec(+id.split(':')[1]);
+    return INT_SPEC[id] || null;
+  }
 
   function enterInterior(id) {
     const spec = intSpec(id);
@@ -18749,7 +20001,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     P.pos.x = 0; P.pos.z = 2.6; P.y = 0; P.vx = 0; P.vz = 0; P.target = null; P.swimming = false; P.diving = false;
     playerObj.position.set(0, 0, 2.6); playerObj.rotation.y = Math.PI;
     camTarget.x = 0; camTarget.z = 2.6;
-    LOOK.yaw = 0; LOOK.pitch = 0.76; LOOK.dist = 10.2;
+    LOOK.yaw = 0; LOOK.pitch = 0.95; LOOK.dist = 20.5;
     updateCamera(0, true);
     closePanel(true);
     toast('🏠 ' + spec.name + '에 들어왔어요' + (canDecorate(id) && PS.level >= 5 ? ' · 🎨 꾸미기 가능' : ''));
@@ -18793,9 +20045,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     wall(0.2, 3, ROOM.d, ROOM.w / 2, 1.5, 0);
     wall(ROOM.w / 2 - 0.7, 0.9, 0.2, -ROOM.w / 4 - 0.35, 0.45, ROOM.d / 2);
     wall(ROOM.w / 2 - 0.7, 0.9, 0.2, ROOM.w / 4 + 0.35, 0.45, ROOM.d / 2);
-    wall(1.4, 1.2, 0.2, 0, 2.4, ROOM.d / 2);
-    const doorTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.3), E3D.toon(0x8A6A4A));
-    doorTop.position.set(0, 1.22, ROOM.d / 2); root.add(doorTop);
+    const doorTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.10, 0.34), E3D.toon(0x8A6A4A));
+    doorTop.position.set(0, 1.24, ROOM.d / 2); root.add(doorTop);
     const exit = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 2.2), new THREE.MeshBasicMaterial({ color: 0x9FD8FF, transparent: true, opacity: 0.35 }));
     exit.position.set(0, 1.1, ROOM.d / 2 - 0.12); exit.rotation.y = Math.PI; root.add(exit);
     const lamp = new THREE.PointLight(fs.light || spec.light || 0xfff2d0, 1.05, 26);
@@ -18827,7 +20078,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const placed = (PS.interiors && PS.interiors[id]) || [];
     placed.forEach(function (it) { addDecorMesh(root, it, id); });
     (fs.npcs || spec.npcs || []).forEach(function (n) {
-      const o = n.kind === 'human' ? humanNPC(n) : (n.kind === 'emoji' ? emojiNPC(n.emoji) : E3D.monSprite(n.id, 1.5));
+      const o = n.kind === 'human' ? humanNPC(n) : (n.kind === 'emoji' ? emojiNPC(n.emoji) : (n.kind === 'poke' ? pokeNPC(n.id, 1.55) : E3D.monSprite(n.id, 1.5)));
       o.position.set(n.x, n.kind === 'mon' ? 0.02 : 0, n.z);
       if (n.kind === 'human') o.rotation.y = (n.rot != null ? n.rot : 0);   // +Z(들어온 사람 쪽)을 본다
       root.add(o);
@@ -18864,6 +20115,89 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     n._ch = c;
     return c.group;
   }
+  /* ══════════ 직원 포켓몬 그림(나옹·두르보 등) ══════════ */
+  /* art/ 에 일러스트가 없어 이모지로 보이던 직원은 게임 그림체에 맞춰 직접 그린다.
+     ARTIMG 에 일러스트가 있는 종(님피아·모으령)은 그 일러스트를 그대로 쓴다. */
+  const NPC_ART_SVG = {
+    meowth:
+      '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">' +
+      '<ellipse cx="60" cy="112" rx="25" ry="5" fill="#000" opacity=".08"/>' +
+      '<path d="M90 98 q16 -6 12 -20 q-3 -10 -13 -7 q-7 2 -4 9" fill="none" stroke="#E8D0A0" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="M33 41 L27 13 L50 30 Z" fill="#E8D0A0"/><path d="M27 13 L32 26 L42 30 Z" fill="#3B2E2A"/>' +
+      '<path d="M87 41 L93 13 L70 30 Z" fill="#E8D0A0"/><path d="M93 13 L88 26 L78 30 Z" fill="#3B2E2A"/>' +
+      '<ellipse cx="60" cy="78" rx="26" ry="27" fill="#E8D0A0"/>' +
+      '<ellipse cx="60" cy="84" rx="16" ry="15" fill="#F7EBD2"/>' +
+      '<ellipse cx="44" cy="105" rx="11" ry="6" fill="#E3C892"/><ellipse cx="76" cy="105" rx="11" ry="6" fill="#E3C892"/>' +
+      '<circle cx="60" cy="47" r="24" fill="#F0DCB0"/>' +
+      '<ellipse cx="60" cy="28" rx="7.4" ry="5.6" fill="#F2C43C" stroke="#BE942B" stroke-width="1.4"/>' +
+      '<path d="M57 27 q3 -2 6 0" stroke="#BE942B" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="50" cy="49" rx="4.6" ry="6" fill="#2B2B33"/><ellipse cx="70" cy="49" rx="4.6" ry="6" fill="#2B2B33"/>' +
+      '<circle cx="48.6" cy="46.6" r="1.8" fill="#fff"/><circle cx="68.6" cy="46.6" r="1.8" fill="#fff"/>' +
+      '<path d="M57 57 q3 3 6 0" stroke="#8A6242" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M30 49 h13 M30 55 h13 M77 49 h13 M77 55 h13" stroke="#3B2E2A" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>' +
+      '</svg>',
+    sewaddle:
+      '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">' +
+      '<ellipse cx="60" cy="112" rx="25" ry="5" fill="#000" opacity=".08"/>' +
+      '<path d="M52 30 q-3 -13 5 -18" stroke="#F2A03C" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M68 30 q3 -13 -5 -18" stroke="#F2A03C" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M60 14 C84 14 98 31 96 47 C94 61 82 67 70 63 L60 55 L50 63 C38 67 26 61 24 47 C22 31 36 14 60 14 Z" fill="#6FBF4A"/>' +
+      '<path d="M60 17 L60 55" stroke="#4E9A34" stroke-width="2" opacity=".55"/>' +
+      '<path d="M89 36 l7 -4 l-2 6 l7 1 l-9 4 z" fill="#F6FAE8" opacity=".95"/>' +
+      '<circle cx="60" cy="54" r="16.5" fill="#F2C05A"/>' +
+      '<ellipse cx="53" cy="54" rx="4.2" ry="5.6" fill="#2B2B33"/><ellipse cx="67" cy="54" rx="4.2" ry="5.6" fill="#2B2B33"/>' +
+      '<circle cx="51.6" cy="51.6" r="1.6" fill="#fff"/><circle cx="65.6" cy="51.6" r="1.6" fill="#fff"/>' +
+      '<path d="M57 63 q3 2.4 6 0" stroke="#B8822E" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="60" cy="85" rx="22" ry="23" fill="#E8D07A"/>' +
+      '<path d="M40 76 q20 6 40 0" stroke="#C8A84A" stroke-width="2" fill="none" opacity=".65"/>' +
+      '<path d="M41 90 q19 6 38 0" stroke="#C8A84A" stroke-width="2" fill="none" opacity=".65"/>' +
+      '<path d="M44 101 q16 5 32 0" stroke="#C8A84A" stroke-width="2" fill="none" opacity=".65"/>' +
+      '<ellipse cx="43" cy="106" rx="9" ry="5.4" fill="#F2A03C"/><ellipse cx="77" cy="106" rx="9" ry="5.4" fill="#F2A03C"/>' +
+      '</svg>'
+  };
+  function npcArtURL(id) {
+    if (window.ARTIMG && window.ARTIMG[id]) return window.ARTIMG[id];
+    let svg = NPC_ART_SVG[id];
+    if (!svg && ART && ART.art) {
+      const a = ART.art(id);
+      if (a) {
+        if (a.indexOf('<svg') === 0) svg = a;
+        else { const m = /src="([^"]+)"/.exec(a); if (m) return m[1]; }
+      }
+    }
+    if (!svg) return null;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  /* 포켓몬 직원 — 일러스트를 256px 캔버스에 담아 또렷한 빌보드로 세운다 */
+  function pokeNPC(id, size) {
+    const g = new THREE.Group();
+    const h = size || 1.55;
+    const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.04, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(h, h, 1); sp.center.set(0.5, 0.02);
+    g.add(sp);
+    const url = npcArtURL(id);
+    if (url) {
+      const img = new Image();
+      img.onload = function () {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 256;
+        const cg = cv.getContext('2d');
+        cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high';
+        const s = Math.min(256 / img.width, 256 / img.height);
+        cg.drawImage(img, (256 - img.width * s) / 2, (256 - img.height * s) / 2, img.width * s, img.height * s);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        mat.map = tex; mat.needsUpdate = true;
+      };
+      img.src = url;
+    }
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(h * 0.24, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
+    g.userData.sprite = sp;
+    return g;
+  }
+
   function emojiNPC(emoji) {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
     const g = cv.getContext('2d');
@@ -18959,6 +20293,316 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       add(E3D.box(1.1, 0.7, 0.08, 0x2B2B33), 1.05);
       return;
     }
+    if (type.indexOf('rugc_') === 0) {
+      const c = parseInt(type.slice(5), 16) || 0xF2C8A8;
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.04, 28), E3D.toon(c));
+      add(r, 0.02);
+      const r2 = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.05, 24), E3D.toon(0xFFFFFF));
+      r2.material.transparent = true; r2.material.opacity = 0.35;
+      add(r2, 0.03);
+      return;
+    }
+    if (type === 'sofa') {
+      add(E3D.box(2.3, 0.38, 0.9, 0x8FB8D8), 0.3);
+      add(E3D.box(2.3, 0.46, 0.22, 0x7AA8C8), 0.68);
+      const l = E3D.box(0.24, 0.52, 0.9, 0x7AA8C8); l.position.set(x - 1.05, 0.42, z); root.add(l);
+      const r = E3D.box(0.24, 0.52, 0.9, 0x7AA8C8); r.position.set(x + 1.05, 0.42, z); root.add(r);
+      add(E3D.box(0.5, 0.18, 0.5, 0xF6E9D8), 0.52);
+      return;
+    }
+    if (type === 'fireplace') {
+      add(E3D.box(2.0, 1.7, 0.7, 0xB8876A), 0.85);
+      add(E3D.box(1.1, 0.9, 0.24, 0x3A2A22), 0.5).position.z = z + 0.34;
+      add(E3D.box(2.2, 0.14, 0.82, 0xD8C0A8), 1.75);
+      add(E3D.box(1.5, 0.1, 0.4, 0x6A5A4A), 0.06);
+      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.6, 9), new THREE.MeshBasicMaterial({ color: 0xFF9A3C }));
+      fire.position.set(x, 0.34, z + 0.28); root.add(fire);
+      const fire2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.38, 8), new THREE.MeshBasicMaterial({ color: 0xFFD86A }));
+      fire2.position.set(x, 0.3, z + 0.3); root.add(fire2);
+      const pl = new THREE.PointLight(0xFFA850, 0.55, 7); pl.position.set(x, 0.8, z + 0.5); root.add(pl);
+      return;
+    }
+    if (type === 'flowerbed') {
+      add(E3D.box(1.5, 0.42, 0.7, 0xB87A50), 0.21);
+      add(E3D.box(1.36, 0.12, 0.56, 0x5A4030), 0.45);
+      for (let i = 0; i < 5; i++) {
+        const c = [0xE86A8A, 0xF2D44F, 0x9A8AD8, 0xFFFFFF, 0xF29AB8][i];
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 6), E3D.toon(0x4F9A48));
+        st.position.set(x - 0.52 + i * 0.26, 0.62, z + (i % 2 ? 0.1 : -0.1)); root.add(st);
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), E3D.toon(c));
+        f.position.set(x - 0.52 + i * 0.26, 0.78, z + (i % 2 ? 0.1 : -0.1)); root.add(f);
+      }
+      return;
+    }
+    if (type === 'bookshelf') {
+      add(E3D.box(1.8, 2.2, 0.44, 0x9A6A3E), 1.1);
+      add(E3D.box(1.66, 2.0, 0.3, 0xE8D8B8), 1.1);
+      [0.6, 1.1, 1.6].forEach(function (y, row) {
+        add(E3D.box(1.7, 0.05, 0.38, 0xC8A05A), y);
+        for (let i = 0; i < 5; i++) {
+          const c = [0xE4573D, 0x3B8AD4, 0x6BBF6B, 0xE8C84A, 0x8A7AC8, 0xE88AB8][(row * 5 + i) % 6];
+          const bk = E3D.box(0.13, 0.34, 0.24, c); bk.position.set(x - 0.58 + i * 0.28, y + 0.2, z); root.add(bk);
+        }
+      });
+      return;
+    }
+    /* ── 가게·의상실·안내소·박물관 소품 ── */
+    const glassMat = function (op) { return new THREE.MeshBasicMaterial({ color: 0xDCEEF8, transparent: true, opacity: op || 0.28, depthWrite: false }); };
+    const woodMat = function (c) { return E3D.toon(c || 0xA87A4A); };
+    if (type === 'ceilight') {
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6), E3D.toon(0x6A6A72));
+      wire.position.set(x, 2.75, z); root.add(wire);
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.32, 16, 1, true), E3D.toon(0xFFF0C8));
+      shade.position.set(x, 2.4, z); root.add(shade);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({ color: 0xFFF6D8 }));
+      bulb.position.set(x, 2.28, z); root.add(bulb);
+      const pl = new THREE.PointLight(0xFFE9B0, 0.5, 11); pl.position.set(x, 2.15, z); root.add(pl);
+      return;
+    }
+    if (type === 'shopcounter') {
+      add(E3D.box(4.6, 0.92, 0.86, 0xA87A4A), 0.46);
+      add(E3D.box(4.8, 0.10, 0.98, 0xF6EEDC), 0.97);
+      add(E3D.box(4.7, 0.08, 0.10, 0xC8934E), 0.16);
+      /* 금전등록기 */
+      const reg = new THREE.Group();
+      const rb = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.42), E3D.toon(0x5E6A7A)); rb.position.y = 1.2; reg.add(rb);
+      const rt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.10, 0.38), E3D.toon(0x8FA0B4)); rt.position.y = 1.41; reg.add(rt);
+      const rs = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.02), new THREE.MeshBasicMaterial({ color: 0x9FE8C8 })); rs.position.set(0, 1.29, 0.22); reg.add(rs);
+      reg.position.set(x + 1.1, 0, z); root.add(reg);
+      /* 저울 · 봉투 · 상품 */
+      const sc = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.3), E3D.toon(0xCFD6DE));
+      sc.position.set(x - 0.7, 1.05, z); root.add(sc);
+      const sc2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.06, 12), E3D.toon(0xB8C0C8));
+      sc2.position.set(x - 0.7, 1.11, z); root.add(sc2);
+      [[-1.75, 0xE4573D], [-1.32, 0x3B8AD4], [1.85, 0x6BBF6B], [2.1, 0xE8C84A]].forEach(function (o) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.28), E3D.toon(o[1]));
+        b.position.set(x + o[0], 1.14, z); root.add(b);
+      });
+      return;
+    }
+    if (type === 'goodshelf') {
+      add(E3D.box(1.9, 2.3, 0.42, 0xB98A5A), 1.15);
+      add(E3D.box(1.72, 2.0, 0.26, 0xF6E7C8), 1.2);
+      [0.55, 1.15, 1.75].forEach(function (y, row) {
+        const w = E3D.box(1.86, 0.06, 0.46, 0xC89A62); w.position.set(x, y, z); root.add(w);
+        for (let i = 0; i < 4; i++) {
+          const col = [0xE4573D, 0x3B8AD4, 0xE8C84A, 0x6BBF6B, 0xE88AB8, 0x8A7AC8][(row * 4 + i) % 6];
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.26), E3D.toon(col));
+          b.position.set(x - 0.66 + i * 0.44, y + 0.17, z + 0.16); root.add(b);
+        }
+      });
+      return;
+    }
+    if (type === 'crate') {
+      add(E3D.box(0.86, 0.7, 0.86, 0xB0824C), 0.35);
+      add(E3D.box(0.92, 0.07, 0.92, 0xCFA06A), 0.71);
+      add(E3D.box(0.88, 0.10, 0.10, 0x8A6236), 0.5);
+      add(E3D.box(0.10, 0.10, 0.88, 0x8A6236), 0.5);
+      [[-0.20, 0xE4573D], [0.10, 0xF2A03C], [0.26, 0x6BBF6B]].forEach(function (o) {
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), E3D.toon(o[1]));
+        f.position.set(x + o[0], 0.83, z + 0.06); root.add(f);
+      });
+      return;
+    }
+    if (type === 'signstand') {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 8), E3D.toon(0x8A6236));
+      pole.position.set(x, 0.75, z); root.add(pole);
+      const board = E3D.box(0.9, 0.6, 0.08, 0xFFF6E2); board.position.set(x, 1.55, z); root.add(board);
+      const mark = E3D.box(0.6, 0.10, 0.02, 0xE4573D); mark.position.set(x, 1.6, z + 0.05); root.add(mark);
+      const mark2 = E3D.box(0.42, 0.08, 0.02, 0xB48A5A); mark2.position.set(x, 1.42, z + 0.05); root.add(mark2);
+      return;
+    }
+    if (type === 'mannequin') {
+      const col = [0xE88AB8, 0x8A7AC8, 0x6BBF6B, 0x3B8AD4][Math.abs(hashStr(id + x + z)) % 4];
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 16), woodMat(0x8A6A4A));
+      base.position.set(x, 0.04, z); root.add(base);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.62, 8), E3D.toon(0x9AA0A8));
+      pole.position.set(x, 0.4, z); root.add(pole);
+      const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.92, 18), E3D.toon(col));
+      skirt.position.set(x, 1.02, z); root.add(skirt);
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.62, 16), E3D.toon(0xF7E8F0));
+      torso.position.set(x, 1.62, z); root.add(torso);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.16, 10), E3D.toon(0xF2D8BE));
+      neck.position.set(x, 2.0, z); root.add(neck);
+      return;
+    }
+    if (type === 'sewingtable') {
+      add(E3D.box(1.8, 0.10, 0.96, 0xC8A06A), 0.76);
+      [[-0.75, -0.36], [0.75, -0.36], [-0.75, 0.36], [0.75, 0.36]].forEach(function (o) {
+        const l = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.72, 0.09), E3D.toon(0x8A6A4A));
+        l.position.set(x + o[0], 0.36, z + o[1]); root.add(l);
+      });
+      const mb = E3D.box(0.62, 0.24, 0.42, 0x5E6A7A); mb.position.set(x - 0.3, 0.93, z); root.add(mb);
+      const ma = E3D.box(0.10, 0.34, 0.14, 0x6E7A8A); ma.position.set(x - 0.52, 1.16, z); root.add(ma);
+      const mw = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10), E3D.toon(0xD8DEE4));
+      mw.rotation.z = Math.PI / 2; mw.position.set(x - 0.05, 1.2, z); root.add(mw);
+      const cloth = E3D.box(0.5, 0.09, 0.42, 0xE88AB8); cloth.position.set(x + 0.5, 0.85, z); root.add(cloth);
+      const cloth2 = E3D.box(0.36, 0.08, 0.34, 0xF2D44F); cloth2.position.set(x + 0.52, 0.94, z + 0.02); root.add(cloth2);
+      const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 10), E3D.toon(0xE4573D));
+      spool.position.set(x + 0.05, 0.87, z - 0.3); root.add(spool);
+      return;
+    }
+    if (type === 'fullmirror') {
+      const frame = E3D.box(0.92, 1.96, 0.10, 0xC89A62); frame.position.set(x, 1.05, z); root.add(frame);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.76, 0.04), glassMat(0.55));
+      glass.position.set(x, 1.05, z + 0.07); root.add(glass);
+      const shine = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.5, 0.02), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.45 }));
+      shine.position.set(x - 0.18, 1.05, z + 0.1); root.add(shine);
+      const stand = E3D.box(0.6, 0.08, 0.42, 0x8A6A4A); stand.position.set(x, 0.04, z); root.add(stand);
+      return;
+    }
+    if (type === 'fabricroll') {
+      const cols = [0xE88AB8, 0x8A7AC8, 0xF2D44F, 0x6BBF6B, 0x3B8AD4];
+      for (let i = 0; i < 3; i++) {
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.92, 12), E3D.toon(cols[(Math.abs(hashStr(id + x + z)) + i) % cols.length]));
+        r.rotation.z = Math.PI / 2;
+        r.position.set(x, 0.17 + i * 0.3, z + (i - 1) * 0.05);
+        root.add(r);
+      }
+      return;
+    }
+    if (type === 'fabricrug') {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.04, 30), E3D.toon(0xF6D8E8));
+      add(r, 0.02);
+      const r2 = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.05, 28), E3D.toon(0xE88AB8));
+      add(r2, 0.03);
+      const r3 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 24), E3D.toon(0xFFF0F6));
+      add(r3, 0.04);
+      return;
+    }
+    if (type === 'infocounter') {
+      add(E3D.box(5.6, 0.94, 0.92, 0xA88A6A), 0.47);
+      add(E3D.box(5.8, 0.10, 1.04, 0xF4ECD8), 0.99);
+      add(E3D.box(5.62, 0.34, 0.06, 0x8A6A4A), 0.78);
+      add(E3D.box(5.0, 0.14, 0.06, 0xF6EEDC), 0.66);
+      /* 안내 팻말 · 종 · 서류함 */
+      const plate = E3D.box(0.9, 0.32, 0.06, 0x3B6FD4); plate.position.set(x, 1.2, z - 0.2); root.add(plate);
+      const plate2 = E3D.box(0.7, 0.06, 0.02, 0xFFFFFF); plate2.position.set(x, 1.22, z - 0.16); root.add(plate2);
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), E3D.toon(0xE8C84A));
+      bell.position.set(x - 1.5, 1.11, z); root.add(bell);
+      [[-2.3, 0xE4573D], [1.3, 0x6BBF6B], [2.2, 0x3B8AD4]].forEach(function (o) {
+        const s = E3D.box(0.3, 0.08, 0.42, o[1]); s.position.set(x + o[0], 1.06, z); root.add(s);
+      });
+      return;
+    }
+    if (type === 'bulletinboard') {
+      add(E3D.box(3.1, 1.6, 0.12, 0x9A6A3E), 1.8);
+      const cork = E3D.box(2.9, 1.4, 0.06, 0xE4D6B4); cork.position.set(x, 1.8, z + 0.06); root.add(cork);
+      /* 섬 지도 */
+      const map = E3D.box(1.1, 0.85, 0.02, 0xBFE2F2); map.position.set(x - 0.75, 1.9, z + 0.12); root.add(map);
+      const isl = E3D.box(0.5, 0.36, 0.02, 0x7FC98A); isl.position.set(x - 0.75, 1.9, z + 0.1); root.add(isl);
+      const pin = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xE4573D }));
+      pin.position.set(x - 0.62, 1.92, z + 0.13); root.add(pin);
+      /* 쪽지들 */
+      [[0.55, 2.05, 0xFFF6D8], [0.95, 1.85, 0xFFE0E8], [0.7, 1.6, 0xE2F2FF], [1.15, 2.1, 0xF2F2C8]].forEach(function (o) {
+        const n = E3D.box(0.3, 0.34, 0.02, o[2]); n.position.set(x + o[0], o[1], z + 0.08); root.add(n);
+        const t = E3D.box(0.2, 0.03, 0.02, 0x9A8A6A); t.position.set(x + o[0], o[1] + 0.06, z + 0.1); root.add(t);
+      });
+      return;
+    }
+    if (type === 'terminal') {
+      const desk = E3D.box(1.1, 0.72, 0.7, 0xA88A6A); desk.position.set(x, 0.36, z); root.add(desk);
+      const mon = E3D.box(0.8, 0.52, 0.08, 0x3A3A46); mon.position.set(x, 1.06, z - 0.05); root.add(mon);
+      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.4, 0.02), new THREE.MeshBasicMaterial({ color: 0x8FD8E8 }));
+      scr.position.set(x, 1.06, z + 0.01); root.add(scr);
+      const stand = E3D.box(0.16, 0.14, 0.12, 0x5A5A66); stand.position.set(x, 0.79, z - 0.05); root.add(stand);
+      const kb = E3D.box(0.72, 0.05, 0.24, 0xD8DEE4); kb.position.set(x, 0.74, z + 0.22); root.add(kb);
+      return;
+    }
+    if (type === 'bench2') {
+      add(E3D.box(1.9, 0.14, 0.6, 0xC89A62), 0.44);
+      add(E3D.box(1.7, 0.10, 0.48, 0xF2C8A0), 0.54);
+      add(E3D.box(1.9, 0.52, 0.1, 0xC89A62), 0.86);
+      add(E3D.box(1.5, 0.32, 0.06, 0xF2C8A0), 0.9);
+      [[-0.8, -0.22], [0.8, -0.22], [-0.8, 0.22], [0.8, 0.22]].forEach(function (o) {
+        const l = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.44, 0.09), E3D.toon(0x8A6A4A));
+        l.position.set(x + o[0], 0.22, z + o[1]); root.add(l);
+      });
+      return;
+    }
+    if (type === 'plantbig') {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.5, 12), E3D.toon(0xB87A50));
+      pot.position.set(x, 0.25, z); root.add(pot);
+      [[0, 0.9, 0.46, 0x4F9A48], [-0.24, 0.78, 0.34, 0x5FB058], [0.26, 0.8, 0.32, 0x449040]].forEach(function (o) {
+        const c = new THREE.Mesh(new THREE.ConeGeometry(o[2], 0.9, 9), E3D.toon(o[3]));
+        c.position.set(x + o[0], o[1], z); root.add(c);
+      });
+      return;
+    }
+    if (type === 'displaycase') {
+      const base = E3D.box(1.5, 0.86, 0.9, 0x8A6A4A); base.position.set(x, 0.43, z); root.add(base);
+      const trim = E3D.box(1.6, 0.08, 1.0, 0xC89A62); trim.position.set(x, 0.88, z); root.add(trim);
+      const g = new THREE.Mesh(new THREE.BoxGeometry(1.34, 1.0, 0.78), glassMat(0.24));
+      g.position.set(x, 1.42, z); root.add(g);
+      const lid = E3D.box(1.44, 0.06, 0.86, 0xC89A62); lid.position.set(x, 1.94, z); root.add(lid);
+      /* 안에 든 전시물 */
+      const col = [0xF2C43C, 0x64C8E8, 0xE88AB8, 0x8FD8A0][Math.abs(hashStr(id + x + z)) % 4];
+      const it = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), E3D.toon(col));
+      it.position.set(x, 1.16, z); root.add(it);
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.2, 12), E3D.toon(0xE8EEF6));
+      stand.position.set(x, 0.98, z); root.add(stand);
+      return;
+    }
+    if (type === 'fossilpedestal') {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 1.0, 18), E3D.toon(0xE8EEF6));
+      p.position.set(x, 0.5, z); root.add(p);
+      const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.08, 18), E3D.toon(0xCFD8E4));
+      p2.position.set(x, 1.02, z); root.add(p2);
+      /* 뼈 화석 */
+      const bone = new THREE.Group();
+      const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 8), E3D.toon(0xEFE6D2));
+      b1.rotation.z = 0.6; b1.position.set(0, 0.1, 0); bone.add(b1);
+      const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.5, 8), E3D.toon(0xE4D9C2));
+      b2.rotation.z = -0.5; b2.position.set(0.1, 0.16, 0.03); bone.add(b2);
+      const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), E3D.toon(0xF6EEDC));
+      b3.position.set(-0.24, 0.24, 0); bone.add(b3);
+      bone.position.set(x, 1.06, z); root.add(bone);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), glassMat(0.22));
+      dome.position.set(x, 1.06, z); root.add(dome);
+      return;
+    }
+    if (type === 'aquarium') {
+      const tank = E3D.box(2.0, 1.15, 0.8, 0x2A5A7A); tank.position.set(x, 1.25, z); root.add(tank);
+      const water = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.92, 0.68), new THREE.MeshBasicMaterial({ color: 0x4FB4D8, transparent: true, opacity: 0.72 }));
+      water.position.set(x, 1.26, z + 0.03); root.add(water);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.94, 1.03, 0.74), glassMat(0.16));
+      glass.position.set(x, 1.25, z + 0.02); root.add(glass);
+      const frame = E3D.box(2.1, 0.12, 0.9, 0x8A6A4A); frame.position.set(x, 0.62, z); root.add(frame);
+      const frame2 = E3D.box(2.1, 0.12, 0.9, 0x8A6A4A); frame2.position.set(x, 1.88, z); root.add(frame2);
+      [[-0.6, 1.15, 0xE86A4A], [0.1, 1.05, 0xF2C43C], [0.62, 1.22, 0xE88AB8]].forEach(function (f) {
+        const fish = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), E3D.toon(f[2]));
+        fish.scale.set(1.5, 1, 1);
+        fish.position.set(x + f[0], f[1], z + 0.18); root.add(fish);
+      });
+      const sand = E3D.box(1.8, 0.1, 0.6, 0xE8D8A8); sand.position.set(x, 0.85, z + 0.03); root.add(sand);
+      return;
+    }
+    if (type === 'artframe') {
+      const w = 1.5, h = 1.05;
+      const fr = E3D.box(w, h, 0.10, 0xC8A05A); fr.position.set(x, 1.85, z); root.add(fr);
+      const cv = E3D.box(w - 0.2, h - 0.2, 0.06, [0x9AD0E8, 0xF2C8A0, 0xC8E8B0][Math.abs(hashStr(id + x + z)) % 3]);
+      cv.position.set(x, 1.85, z + 0.05); root.add(cv);
+      const mt = E3D.box(w - 0.5, h - 0.55, 0.05, 0x5A8AC8); mt.position.set(x, 1.75, z + 0.07); root.add(mt);
+      const sun = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xF2D44F }));
+      sun.position.set(x - 0.3, 2.05, z + 0.09); root.add(sun);
+      const lt = E3D.box(w + 0.12, 0.06, 0.14, 0xE8E0C8); lt.position.set(x, 1.85 + h / 2 + 0.06, z + 0.02); root.add(lt);
+      return;
+    }
+    if (type === 'stanchion') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.07, 14), E3D.toon(0xC8A02E));
+      base.position.set(x, 0.04, z); root.add(base);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.95, 10), E3D.toon(0xD8B23C));
+      pole.position.set(x, 0.5, z); root.add(pole);
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), E3D.toon(0xF2D44F));
+      top.position.set(x, 1.0, z); root.add(top);
+      return;
+    }
+    if (type === 'redcarpet') {
+      add(E3D.box(1.9, 0.03, 6.2, 0x9E2238), 0.02);
+      add(E3D.box(1.5, 0.04, 6.0, 0xB8304A), 0.03);
+      add(E3D.box(0.36, 0.05, 6.1, 0xD8A24A), 0.04);
+      return;
+    }
   }
 
   /* ── 실내 꾸미기 ── */
@@ -18982,12 +20626,28 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
     return best;
   }
+  /* 직원과 대화 — 가게·의상실은 대화 속에서 바로 그 기능(구매·판매·맞춤 제작)이 열린다 */
+  function talkInteriorNPC(id, n) {
+    const lines = (n.lines || []).join('<br>') || '반가워요!';
+    const acts = [];
+    if (id === 'shop') acts.push({ label: '🛒 구매 · 판매', run: function () { closeDialog(); openPanel('shop'); } });
+    if (id === 'boutique') {
+      if (/님피아/.test(n.name)) acts.push({ label: '🎨 의상 커스텀 제작', run: function () { closeDialog(); openCustomOrder(); } });
+      if (/두르보/.test(n.name)) acts.push({ label: '👗 의상 구매 · 판매', run: function () { closeDialog(); openPanel('boutique'); } });
+      if (!acts.length) acts.push({ label: '👗 의상 구매 · 판매', run: function () { closeDialog(); openPanel('boutique'); } });
+    }
+    if (id === 'info') acts.push({ label: '🏛️ 안내소 업무', run: function () { closeDialog(); openPanel('info'); } });
+    if (id === 'museum') acts.push({ label: '🏛️ 전시 둘러보기', run: function () {
+      closeDialog();
+      showDialog('박물관 전시', '지금 전시된 생물 <b>' + PS.museum.length + '</b>점 · 화석/유물 <b>' + PS.museumItems.length + '</b>점<br>밖에서 기증하면 이 전시관이 늘어나요.', [{ label: '닫기', run: closeDialog }]);
+    } });
+    acts.push({ label: '닫기', run: closeDialog });
+    showDialog(n.name, lines, acts);
+  }
   function interiorAction() {
     const id = INT.id;
     const n = nearestInteriorThing();
-    if (n) return { label: n.name + '와 대화', icon: '💬', run: function () {
-      showDialog(n.name, (n.lines || []).join('<br>') || '반가워요!', [{ label: '닫기', run: closeDialog }]);
-    } };
+    if (n) return { label: n.name + '와 대화', icon: '💬', run: function () { talkInteriorNPC(id, n); } };
     if (INT.stair && dist(P.pos.x, P.pos.z, INT.stair.x, INT.stair.z) < 1.9) {
       return { label: '계단 오르내리기', icon: '🪜', run: function () {
         const acts = [];
@@ -19346,9 +21006,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     restore: function (s) {
       open();
       if (!PS || !PS.charCreated) return;   // 주인공을 만들기 전에는 이어하기 없음
-      /* 포코피아는 기억 위치와 상관없이 항상 재민이의 집 앞에서 시작 */
-      const hp = homeDoorPos();
-      placePlayerAt(hp.x, hp.z);
+      /* '홈으로'를 누른 뒤 바로 돌아오면 그 자리에서 이어진다(처음 들어올 때만 재민이의 집 앞) */
+      const at = (s && s.pos) ? s.pos : homeDoorPos();
+      placePlayerAt(at.x, at.z);
       P.diving = false; P.biking = false; P.tool = null;
       P.swimming = W.isWater(P.pos.x, P.pos.z);
       updateCamera(0, true);
@@ -19364,7 +21024,24 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         facilitiesPlaced: PS.facilities.length, charCreated: !!PS.charCreated
       };
     },
+    leave: function () { leaveInterior(); },
     debug: {
+      floor: function () { return INT.floor; },
+      interior: function () {
+        return {
+          id: INT.id, open: INT.open, floor: INT.floor,
+          stair: INT.stair ? { x: INT.stair.x, z: INT.stair.z, d: +dist(P.pos.x, P.pos.z, INT.stair.x, INT.stair.z).toFixed(2) } : null,
+          npcs: INT.npcs.map(function (n) {
+            const sp = n.obj && n.obj.userData ? n.obj.userData.sprite : null;
+            return { name: n.name, x: n.x, z: n.z, sprite: !!(sp && sp.material && sp.material.map) };
+          }),
+          objs: INT.root ? INT.root.children.length : 0
+        };
+      },
+      homes: function () {
+        const hs = W.buildings.filter(function (b) { return b.kind === 'vhome'; });
+        return { villagers: PS.villagers.slice(), houses: hs.length, names: hs.map(function (b) { return b.name; }) };
+      },
       info: function () { return G && G.renderer ? { calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles, geos: G.renderer.info.memory.geometries, tex: G.renderer.info.memory.textures } : null; },
       viewSpan: function () {
         if (!G || G.fallback) return null;
@@ -20215,7 +21892,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   const NAV = {
     mode: null,
     views: [],
-    silent: 0,
+    expected: [],            // 우리가 부른 history.back() 이 만든 popstate 시각(모달 닫기 → 뒤로가기 기록 맞추기)
     resume: {},
 
     game: function (mode) {
@@ -20244,9 +21921,17 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (!this.views.length) return;
       this.views.pop();
       if (silent) return;
-      this.silent++;
-      try { history.back(); } catch (e) { }
-      setTimeout(function () { NAV.silent = Math.max(0, NAV.silent - 1); }, 300);
+      /* history.back() 이 만든 popstate 는 '우리가 부른 뒤로가기'로 기록해 둔다.
+         기기·브라우저에 따라 popstate 가 늦게 도착해도 게임 밖으로 나가지 않게 시간 창을 넉넉히 둔다. */
+      this.expected.push(Date.now());
+      try { history.back(); } catch (e) { this.expected.pop(); }
+    },
+    consumeExpected: function () {
+      const now = Date.now();
+      this.expected = this.expected.filter(function (t) { return now - t < 2500; });
+      if (!this.expected.length) return false;
+      this.expected.shift();
+      return true;
     },
 
     /* '홈으로' — 현재 게임의 화면·상태를 스냅샷하고 홈으로 */
@@ -20286,10 +21971,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     onBack: function () {
       if (!this.mode) return false;
       const g = this.game(this.mode);
+      /* 기록이 어긋나 있어도 열린 화면이 있으면 그것부터 닫는다(게임은 그대로) */
+      let opened = false;
+      try { opened = g && g.closeTop ? g.closeTop() : false; } catch (e) { }
+      if (opened) {
+        if (this.views.length) this.views.pop();
+        return true;
+      }
       if (this.views.length) {
-        let handled = false;
-        try { handled = g && g.closeTop ? g.closeTop() : false; } catch (e) { }
-        if (!handled) this.views.pop();
+        this.views.pop();
         return true;
       }
       // 게임 메인 화면에서 뒤로 → 홈
@@ -20299,24 +21989,30 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   };
   window.NAV = NAV;
 
+  /* 기록 고정(anchor) — 뒤로가기가 일어나면 지금 깊이의 상태를 다시 밀어 넣는다.
+     이렇게 하지 않으면 모달을 몇 번 닫는 사이 기록이 게임 입장 지점 아래로 흘러내려
+     게임이 통째로 꺼지거나 페이지 밖으로 나가 버린다. */
+  function anchor() {
+    try { history.pushState({ nav: NAV.views.length, app: 'game', mode: NAV.mode }, ''); } catch (e) { }
+  }
   window.addEventListener('popstate', function (e) {
-    if (NAV.silent) return;
     if (!NAV.mode) {
-      // 홈에서 뒤로: 앱을 벗어나지 않게 막는다
+      // 홈에서 뒤로: 앱을 벗어나지 않게 되돌린다
       try { history.pushState({ app: 'home' }, ''); } catch (err) { }
       return;
     }
-    const st = e.state;
-    const depth = (st && typeof st.nav === 'number') ? st.nav : -1;
-    if (depth < 0) { NAV.exitToHome(); return; }   // 게임 첫 화면보다 더 뒤 → 홈
-    // 열린 화면(지도·가방·대화 등)을 뒤로가기 깊이까지 하나씩 닫는다 — 게임은 그대로 계속된다
-    let guard = 0;
-    while (NAV.views.length > depth && guard++ < 8) {
-      const g = NAV.game(NAV.mode);
-      let closed = false;
-      try { closed = g && g.closeTop ? g.closeTop() : false; } catch (err) { closed = false; }
-      if (!closed) NAV.views.pop();
+    if (NAV.consumeExpected()) { anchor(); return; }   // 우리가 부른 뒤로가기 — 화면은 이미 닫혔다
+    /* 사용자가 누른 뒤로가기: 열린 화면 하나만 닫고 게임은 그대로 계속한다 */
+    const g = NAV.game(NAV.mode);
+    let closed = false;
+    try { closed = g && g.closeTop ? g.closeTop() : false; } catch (err) { closed = false; }
+    if (!closed && !NAV.views.length) {
+      anchor();
+      NAV.exitToHome();
+      return;
     }
+    if (!closed) NAV.views.pop();
+    anchor();
   });
 
   /* ══════ 3. 게임 진입 감싸기 (입장 코드 · 30초 이어하기) ══════ */
@@ -20343,7 +22039,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return orig.apply(obj, arguments);
     };
   }
-  wrapEntry('POKO', 'open', 'poko', true);
+  wrapEntry('POKO', 'open', 'poko', false);
   wrapEntry('BATTLE', 'start', 'violet');
   wrapEntry('PUZZLE', 'start', 'puzzle');
 
