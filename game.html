@@ -11979,16 +11979,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       },
       fxTest: function (type, boosted) { return attackFx(type || '불꽃', !!boosted, battle.pSprite, battle.eSprite, ['테스트', 40]); },
       render: function () { if (G && G.renderer) { G.renderer.render(G.scene, G.camera); return true; } return false; },
-      clearProbe: function () {
-        if (!G) return null;
-        G.scene.background = null;
-        G.renderer.setClearColor(0xff0000, 1);
-        G.renderer.render(G.scene, G.camera);
-        return { calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles,
-          same: G.renderer.domElement === document.querySelector('#v3-canvas-box canvas'),
-          parent: G.renderer.domElement.parentElement ? G.renderer.domElement.parentElement.id : null,
-          n: document.querySelectorAll('canvas').length };
-      },
       resizeFix: function () { if (!G) return false; E3D.resize(G); G.renderer.render(G.scene, G.camera); return { size: [G.renderer.domElement.width, G.renderer.domElement.height], aspect: G.camera.aspect }; },
       rendererId: function () { return G && G.renderer ? G.renderer.domElement.parentElement.id + ':' + G.renderer.info.render.calls : null; },
       sceneInfo: function () {
