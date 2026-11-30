@@ -4103,32 +4103,34 @@ function generateQuestions(o){
   });
   function withFigs(main, figPool, total){
     var want=Math.min(figPool.length, Math.max(3, Math.round(total*0.3)));
-    var figs=pickSpread(figPool, want);
+    var figs=quizPickWithHistory(figPool, want, pickSpread);
     var seen={}, out=[];
     figs.concat(main).forEach(function(q){ if(q && !seen[q.stem] && out.length<total){ seen[q.stem]=1; out.push(q); } });
     return out;
   }
 
+  /* 최근 14일(2주) 안에 낸 문항은 빼고 고른다 — 모자라면 가장 오래전 문항부터 채운다 */
+  var mcOrder=quizHistoryOrder(mc), shOrder=quizHistoryOrder(sh);
   var mcPick, shPick;
   if(o.publisher && o.publisher!=='all'){
     var pref=mc.filter(function(c){return c.pub===o.publisher;});
     var rest=mc.filter(function(c){return c.pub!==o.publisher;});
     var nPref=Math.min(pref.length, 8);
-    mcPick=pickSpread(pref, nPref);
-    mcPick=mcPick.concat(pickSpread(rest, 20-mcPick.length));
+    mcPick=quizPickWithHistory(pref, nPref, pickSpread);
+    mcPick=mcPick.concat(quizPickWithHistory(rest, 20-mcPick.length, pickSpread));
     var prefS=sh.filter(function(c){return c.pub===o.publisher;});
     var restS=sh.filter(function(c){return c.pub!==o.publisher;});
     var nPrefS=Math.min(prefS.length, 3);
-    shPick=pickSpread(prefS, nPrefS);
-    shPick=shPick.concat(pickSpread(restS, 10-shPick.length));
+    shPick=quizPickWithHistory(prefS, nPrefS, pickSpread);
+    shPick=shPick.concat(quizPickWithHistory(restS, 10-shPick.length, pickSpread));
   } else {
-    mcPick=pickSpread(mc,20);
-    shPick=pickSpread(sh,10);
+    mcPick=quizPickWithHistory(mc, 20, pickSpread);
+    shPick=quizPickWithHistory(sh, 10, pickSpread);
   }
   mcPick=withFigs(mcPick, figMcPool, 20);
   shPick=withFigs(shPick, figShPool, 10);
-  mcPick=fill(mcPick, mc, 20, 'mc');
-  shPick=fill(shPick, sh, 10, 'short');
+  mcPick=fill(mcPick, mcOrder.fresh.concat(mcOrder.stale), 20, 'mc');
+  shPick=fill(shPick, shOrder.fresh.concat(shOrder.stale), 10, 'short');
 
   var merged=shuffle(rng, mcPick.slice(0,20).concat(shPick.slice(0,10)));
   merged.forEach(function(q,i){ q.n=i+1; });
@@ -4258,13 +4260,15 @@ function generateAdvancedQuestions(o){
   });
   function withFigsAdv(main, figPool, total){
     var want=Math.min(figPool.length, Math.max(2, Math.round(total*0.25)));
-    var figs=pickSpread(figPool, want);
+    var figs=quizPickWithHistory(figPool, want, pickSpread);
     var seen={}, out=[];
     figs.concat(main).forEach(function(q){ if(q && !seen[q.stem] && out.length<total){ seen[q.stem]=1; out.push(q); } });
     return out;
   }
-  var mcPick=withFigsAdv(fillAdv(pickSpread(mc,20), mc, 20, 'mc'), figMcPool, 20);
-  var shPick=withFigsAdv(fillAdv(pickSpread(sh,10), sh, 10, 'short'), figShPool, 10);
+  /* 심화도 최근 14일 안에 낸 문항은 피한다 */
+  var mcOrder=quizHistoryOrder(mc), shOrder=quizHistoryOrder(sh);
+  var mcPick=withFigsAdv(fillAdv(quizPickWithHistory(mc, 20, pickSpread), mcOrder.fresh.concat(mcOrder.stale), 20, 'mc'), figMcPool, 20);
+  var shPick=withFigsAdv(fillAdv(quizPickWithHistory(sh, 10, pickSpread), shOrder.fresh.concat(shOrder.stale), 10, 'short'), figShPool, 10);
   var merged=shuffle(rng, mcPick.slice(0,20).concat(shPick.slice(0,10)));
   merged.forEach(function(q,i){ q.n=i+1; });
   return merged;
@@ -4314,6 +4318,8 @@ function createExam(cfg){
   var diff=cfg.diff||'basic';
   var seed=hashStr([g.id,subj.id,round,cfg.publisher||'all',cfg.scope,cfg.unitId||'',cfg.sem||'',cfg.mode||'regular',diff].join('|'));
   var qs=generateForDifficulty({subj:subj, units:units, publisher:cfg.publisher||'all', seed:seed, diff:diff});
+  /* 낸 문항을 14일 중복 방지 이력에 기록한다 */
+  quizHistoryRecord(qs);
   S.progress.rounds[key]=round;
   var exam={
     id:uid('ex'), grade:g.id, gradeName:g.name, subject:subj.id, subjectName:subj.name,
@@ -4335,6 +4341,27 @@ function currentExam(){
   var ex=examById(S.examId);
   if(ex && ex.grade===curGrade().id) return ex;
   return (S.progress.exams||[]).filter(function(e){return e.grade===curGrade().id;})[0]||null;
+}
+/* 2주(14일) 중복 방지 이력 안내 · 비우기 */
+function showQuizHistoryModal(){
+  var map=quizHistoryLoad(), n=Object.keys(map).length;
+  var times=Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return b-a; });
+  var latest=times.length?fmtDateTime(new Date(times[0]).toISOString()):'-';
+  var html='<div class="row" style="justify-content:space-between"><h3>📚 최근 2주 문제 다시 내지 않기</h3>'+
+    '<button type="button" class="modal-close" data-act="close-modal" aria-label="닫기">✕</button></div>'+
+    '<div class="small muted" style="margin:4px 0 10px">시험문제 탭에서 낸 문항을 <b>14일</b> 동안 기억해 두고, 같은 학년·과목·단원에서는 다시 내지 않습니다.<br>새 문항이 모자라면 <b>가장 오래전에 낸 문항</b>부터 다시 씁니다.</div>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill blue">기억 중인 문항 <b>'+n+'</b>개</span>'+
+    (latest!=='-'?'<span class="pill">최근 출제 '+esc(latest)+'</span>':'')+
+    '<span class="pill">보관 '+QUIZ_HISTORY_DAYS+'일</span></div>'+
+    '<div class="hint" style="margin-top:10px">이 기록은 이 브라우저(이 기기)에만 저장되고, 14일이 지난 문항은 자동으로 지워집니다.<br>기록을 비우면 지난 회차에 낸 문항도 다시 나올 수 있어요.</div>'+
+    '<div class="m-foot"><button type="button" class="btn" data-act="close-modal">닫기</button>'+
+    '<button type="button" class="btn" id="btnQuizHistoryClear">기록 비우기</button></div>';
+  openModal(html);
+  var b=$('#btnQuizHistoryClear');
+  if(b) b.addEventListener('click', function(){
+    if(!window.confirm('최근 14일 문항 기억을 비울까요? 비우면 지난 회차 문항도 다시 나옵니다.')) return;
+    quizHistoryClear(); closeModal(); renderTab(); toast('문항 기억을 비웠습니다. 지난 회차 문항도 다시 나옵니다.');
+  });
 }
 
 /* ═══════════════ 탭 3. 시험문제 ═══════════════ */
@@ -4373,6 +4400,7 @@ function renderExam(body){
         ? '<div class="field"><span class="lbl">학기</span><select id="eSem">'+sems.map(function(sm){return '<option value="'+sm+'"'+(String(sm)===String(v.sem)?' selected':'')+'>'+sm+'학기</option>';}).join('')+'</select></div>'
         : '')+
     '<div class="row" style="margin-left:auto"><button type="button" class="btn primary" id="btnMakeExam">🎲 30문항 시험지 만들기</button>'+
+      '<button type="button" class="btn sm" id="btnQuizHistory" title="최근 14일 낸 문항을 다시 내지 않아요">📚 중복방지 '+quizHistoryRecentCount()+'</button>'+
       '<button type="button" class="btn sm btn-print" data-print-tab="exam">🖨️ 현재 탭 인쇄</button>'+
       '<button type="button" class="btn sm" id="btnScanToggle">📷 인쇄물 스캔/사진 올리기</button></div>'+
   '</div>';
@@ -4387,7 +4415,7 @@ function renderExam(body){
   }
 
   body.innerHTML='<div class="section-head"><div class="grow"><h2>📝 시험문제</h2>'+
-    '<div class="sub">'+esc(g.name)+' · 과목별 <b>누적 회차</b>가 이어집니다. 한 회차 = 객관식 20문항 + 주관식 10문항(총 100점) · <b>제한 시간 50분</b>.</div></div></div>'+
+    '<div class="sub">'+esc(g.name)+' · 과목별 <b>누적 회차</b>가 이어집니다. 한 회차 = 객관식 20문항 + 주관식 10문항(총 100점) · <b>제한 시간 50분</b> · 같은 문제는 <b>2주(14일)</b> 안에 다시 나오지 않아요.</div></div></div>'+
     '<div class="exam-badges"><span class="tiny muted">과목별 누적 회차</span>'+badges+'</div>'+
     controls+examTimerHtml(exam)+paper;
 
@@ -4407,6 +4435,7 @@ function renderExam(body){
     if(ex){ renderTab(); toast('제 '+ex.round+'회 시험지를 만들었습니다. ('+diffLabel(ex.diff)+' · 객관식 20 + 주관식 10)'); }
   });
   if($('#btnScanToggle')) $('#btnScanToggle').addEventListener('click', function(){ v.scan=!v.scan; renderTab(); });
+  if($('#btnQuizHistory')) $('#btnQuizHistory').addEventListener('click', showQuizHistoryModal);
   if($('#btnExamPause')) $('#btnExamPause').addEventListener('click', function(){
     var ex=currentExam(); if(!ex){ return; }
     if(ex.graded){ toast('이미 채점한 회차입니다. 새 시험을 만들면 50분이 새로 시작됩니다.'); return; }
@@ -4460,7 +4489,7 @@ function examPaperHtml(exam){
   var pubN=(exam.publisher!=='all')?(exam.questions||[]).filter(function(c){return c.pub===exam.publisher;}).length:0;
   var pubNote=(exam.publisher!=='all')?' · '+esc(exam.publisher)+' 계열 문항 '+pubN+'개(나머지는 공통 성취기준 문항)':'';
   return '<div class="exam-paper">'+head+'<div class="exam-sheet">'+body+'</div>'+
-    '<div class="exam-foot"><span>* 30문항 · 객관식 20 / 주관식 10 · 문항 순서는 매 회차 무작위로 섞입니다.'+pubNote+'</span><span>'+esc(exam.subjectName)+' · 제 '+exam.round+'회</span></div>'+
+    '<div class="exam-foot"><span>* 30문항 · 객관식 20 / 주관식 10 · 문항 순서는 매 회차 무작위로 섞이고, 최근 14일 안에 낸 문항은 빼고 새로 냅니다.'+pubNote+'</span><span>'+esc(exam.subjectName)+' · 제 '+exam.round+'회</span></div>'+
     graded+'</div>'+
     answerPanelHtml(exam);
 }
@@ -4535,6 +4564,153 @@ function openGradeResult(exam, res, fromScan, auto){
     '<button type="button" class="btn primary" data-go="solution">✅ 풀이해설</button></div>';
   openModal(msg);
   $$('[data-go]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); setTab(b.getAttribute('data-go')); }); });
+}
+
+/* ═══════════════ 학습문제 2주(14일) 중복 방지 이력 ═══════════════
+   시험문제 탭에서 낸 문항을 문제 키와 함께 브라우저에 기억해 두고,
+   같은 학년·과목·단원에서 최근 14일 안에 낸 문항은 다시 고르지 않는다.
+   새 문항이 모자라면 가장 오래전에 낸 문항부터 채워서
+   문항 수가 줄거나 빈 시험지가 되지 않게 한다.
+
+   저장 위치: localStorage['studykr.quizHistory.v1']
+     { v:1, days:14, saved:<ms>, items:{ '<문제키>': <낸 시각 ms> } }
+   14일이 지난 키는 읽을 때·저장할 때 자동으로 지운다. */
+var QUIZ_HISTORY_KEY='studykr.quizHistory.v1';
+var QUIZ_HISTORY_DAYS=14;
+var QUIZ_HISTORY_MS=QUIZ_HISTORY_DAYS*24*60*60*1000;
+var QUIZ_HISTORY_MAX=8000;
+var QUIZ_HISTORY=null;
+
+/* 문제 하나를 가리키는 고정 키 — 학년·과목·단원(unitId)과 문항 종류·줄기로 만든다.
+   보기 순서만 바뀐 복제 문항(유사 문항)도 같은 키를 물려받아 같은 문제로 본다. */
+function quizQuestionKey(q){
+  if(!q) return '';
+  if(q.key) return q.key;
+  var sig=(q.type||'')+'|'+(q.level||'basic')+'|'+(q.unitId||'')+'|'+(q.stem||'');
+  if(q.fig && q.fig.k) sig+='|fig:'+q.fig.k;
+  if(q.figTable) sig+='|tbl:'+((q.figTable.r||[]).map(function(r){ return r[0]; }).join(','));
+  return 'q'+hashStr(sig).toString(36);
+}
+/* 문항 묶음에 키를 붙여 둔다(복제 문항이 키를 물려받도록 낼 때 미리 붙인다) */
+function quizStampKeys(list){
+  (list||[]).forEach(function(q){ if(q && !q.key) q.key=quizQuestionKey(q); });
+  return list||[];
+}
+
+function quizHistoryPrune(map, now){
+  var cut=(now||Date.now())-QUIZ_HISTORY_MS, keep={}, keys=[];
+  Object.keys(map||{}).forEach(function(k){
+    var t=Number(map[k]);
+    if(isFinite(t) && t>0 && t>=cut){ keep[k]=t; keys.push(k); }
+  });
+  if(keys.length>QUIZ_HISTORY_MAX){
+    keys.sort(function(a,b){ return keep[a]-keep[b]; });
+    keys.slice(0, keys.length-QUIZ_HISTORY_MAX).forEach(function(k){ delete keep[k]; });
+  }
+  return keep;
+}
+function quizHistorySave(map){
+  QUIZ_HISTORY=map||{};
+  if(typeof storeOK!=='undefined' && !storeOK) return false;
+  try{
+    localStorage.setItem(QUIZ_HISTORY_KEY, JSON.stringify({v:1, days:QUIZ_HISTORY_DAYS, saved:Date.now(), items:QUIZ_HISTORY}));
+    return true;
+  }catch(e){ return false; }
+}
+function quizHistoryLoad(){
+  if(QUIZ_HISTORY) return QUIZ_HISTORY;
+  var map={}, raw=null;
+  try{ raw=localStorage.getItem(QUIZ_HISTORY_KEY); }catch(e){ raw=null; }
+  if(raw){
+    try{
+      var db=JSON.parse(raw), items=null;
+      if(Array.isArray(db)) items=db;                       /* 옛 모양: [{k,t}] */
+      else if(db && typeof db==='object') items=db.items||null;
+      if(Array.isArray(items)){
+        items.forEach(function(e){ if(e && e.k) map[String(e.k)]=Number(e.t)||0; });
+      } else if(items && typeof items==='object'){
+        Object.keys(items).forEach(function(k){ map[k]=Number(items[k])||0; });
+      }
+    }catch(e){ map={}; }
+  }
+  var pruned=quizHistoryPrune(map, Date.now());
+  QUIZ_HISTORY=pruned;
+  if(Object.keys(pruned).length!==Object.keys(map).length) quizHistorySave(pruned);
+  return pruned;
+}
+function quizHistoryRecord(questions, at){
+  var now=at||Date.now(), map=quizHistoryLoad(), n=0;
+  quizStampKeys(questions);
+  (questions||[]).forEach(function(q){
+    var k=quizQuestionKey(q);
+    if(k){ map[k]=now; n++; }
+  });
+  quizHistorySave(quizHistoryPrune(map, now));
+  return n;
+}
+function quizHistoryClear(){
+  QUIZ_HISTORY={};
+  try{ localStorage.removeItem(QUIZ_HISTORY_KEY); }catch(e){}
+}
+function quizHistoryCount(){ return Object.keys(quizHistoryLoad()).length; }
+function quizHistoryWasAsked(q){
+  return quizHistoryLoad()[quizQuestionKey(q)]||0;
+}
+/* 풀을 '최근 14일 안에 낸 문항'과 '안 낸 문항'으로 나눈다.
+   낸 문항은 오래된 것부터(가장 최근에 낸 것이 맨 뒤) 정렬한다. */
+function quizHistoryOrder(pool){
+  var map=quizHistoryLoad(), fresh=[], stale=[];
+  quizStampKeys(pool);
+  (pool||[]).forEach(function(q){
+    var t=map[quizQuestionKey(q)];
+    if(t) stale.push({q:q, t:t}); else fresh.push(q);
+  });
+  stale.sort(function(a,b){ return a.t-b.t; });
+  return {fresh:fresh, stale:stale.map(function(x){ return x.q; })};
+}
+/* 낼 문항 고르기 — 안 낸 문항을 먼저 고르고, 모자라면 가장 오래전에 낸 문항으로 채운다.
+   spreadFn(풀, 개수)은 단원별로 골고루 뽑는 기존 함수(pickSpread)를 넘겨받는다. */
+function quizPickWithHistory(pool, need, spreadFn){
+  var o=quizHistoryOrder(pool);
+  var out=spreadFn(o.fresh, need);
+  if(out.length<need && o.stale.length){
+    /* 남은 자리는 가장 오래전에 낸 문항부터 채운다(정렬은 quizHistoryOrder가 한다) */
+    var used={};
+    out.forEach(function(q){ used[quizQuestionKey(q)]=1; });
+    var rest=[];
+    o.stale.forEach(function(q){ if(!used[quizQuestionKey(q)]) rest.push(q); });
+    var i;
+    for(i=0; i<rest.length && out.length<need; i++) out.push(rest[i]);
+  }
+  return out;
+}
+/* 최근 14일 안에 낸 문항 수 (탭 화면 표시용) */
+function quizHistoryRecentCount(){
+  var map=quizHistoryLoad(), cut=Date.now()-QUIZ_HISTORY_MS, n=0;
+  Object.keys(map).forEach(function(k){ if(map[k]>=cut) n++; });
+  return n;
+}
+/* 2주 이력 기능을 넣기 전에 만든 시험지도 이력에 넣는다(한 번만). */
+function quizHistorySeedFromExams(){
+  var p=S.progress;
+  if(!p) return 0;
+  p.meta=p.meta||{};
+  if(p.meta.quizHistorySeed1) return 0;
+  var map=quizHistoryLoad(), now=Date.now(), added=0;
+  (p.exams||[]).forEach(function(ex){
+    var t=Date.parse(ex&&ex.createdAt||'');
+    if(!isFinite(t) || t<=0 || now-t>QUIZ_HISTORY_MS) return;
+    (ex.questions||[]).forEach(function(q){
+      var k=quizQuestionKey(q);
+      if(!k) return;
+      if(!map[k] || map[k]<t) map[k]=t;
+      added++;
+    });
+  });
+  p.meta.quizHistorySeed1=1;
+  quizHistorySave(quizHistoryPrune(map, now));
+  if(added) save();
+  return added;
 }
 
 /* ═══════════════ 채점 ═══════════════ */
@@ -6572,6 +6748,8 @@ function onAnswerInput(e){
 }
 function boot(){
   loadState();
+  /* 2주 중복 방지 기능 이전에 만든 시험지도 이력에 넣는다(한 번만) */
+  try{ quizHistorySeedFromExams(); }catch(e){}
   bindGlobal();
   bindDictDblclick();
   startExamTimer();

@@ -2525,6 +2525,31 @@ body {
 .bt-menu .bt-back { background: #F1E7D2; }
 body.in-battle .v3-act, body.in-battle .v3-dpad, body.in-battle .v3-right { display: none; }
 
+/* ── 배틀 상태이상 배지 · 타격 연출 ── */
+.st-badge {
+  display: inline-flex; align-items: center; gap: 2px; margin-left: 5px; padding: 1px 6px;
+  border-radius: 999px; font-size: 10px; font-weight: 900; line-height: 1.5;
+  background: #FFF3C4; color: #5A4A00; border: 1.5px solid #E8C860; vertical-align: middle;
+  white-space: nowrap; animation: stPop .28s cubic-bezier(.2,1.6,.4,1);
+}
+.st-badge[data-st="독"] { background: #E9D6F5; color: #5B2C7A; border-color: #B87AD8; }
+.st-badge[data-st="화상"] { background: #FFE0CC; color: #8A3412; border-color: #F0703A; }
+.st-badge[data-st="마비"] { background: #FFF2B0; color: #6B5300; border-color: #E8C820; }
+.st-badge[data-st="수면"] { background: #DCE9FF; color: #2E4F86; border-color: #7FA8E0; }
+.st-badge[data-st="얼음"] { background: #DCF6FF; color: #1F5A6B; border-color: #6FCBE0; }
+.st-badge[data-st="혼란"] { background: #FFE0EF; color: #8A2352; border-color: #F07AA8; }
+@keyframes stPop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.bt-flash { position: absolute; inset: 0; z-index: 31; pointer-events: none; animation: btFlash .34s ease-out forwards; }
+@keyframes btFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
+.bt-quake .bt-hud, .bt-quake .bt-msg, .bt-quake .bt-menu { animation: btQuake .3s linear; }
+@keyframes btQuake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 3px); }
+  40% { transform: translate(4px, -3px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+
 /* 진화 연출 */
 .evo-overlay {
   position: fixed; inset: 0; z-index: 9500; background: radial-gradient(circle at 50% 45%, rgba(40,60,110,.9), rgba(5,8,20,.98));
@@ -8847,9 +8872,24 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return H[levelId] || H.h8;
   }
 
-  function hanjaItem(levelId) {
-    const pool = hanjaPool(levelId || 'h8');
+  function hanjaItem(levelId, gameId) {
+    let pool = hanjaPool(levelId || 'h8');
+    /* 14일 중복 방지: 같은 게임에서 최근에 낸 한자는 건너뛴다 */
+    if (gameId && pool.length) {
+      const hist = histGame(gameId);
+      const fresh = pool.filter(function (c) { return !hist[h32('hanja|' + c[0])]; });
+      if (fresh.length) pool = fresh;
+      else {
+        let best = pool[0], bestT = hist[h32('hanja|' + best[0])] || 0;
+        for (let i = 1; i < pool.length; i++) {
+          const t = hist[h32('hanja|' + pool[i][0])] || 0;
+          if (t < bestT) { bestT = t; best = pool[i]; }
+        }
+        pool = [best];
+      }
+    }
     const c = pool[rnd(pool.length)];
+    if (gameId) histMark(gameId, c[0], 'hanja');
     const others = shuffle(pool.filter(x => x[0] !== c[0])).slice(0, 3);
     const mode = rnd(3);
     let opts, q, ans, why;
@@ -8872,16 +8912,94 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return { k: 'mc', q: q, opts: opts, a: ans, why: why };
   }
 
+  /* ── 14일 문제 이력 — 게임(바이올렛·포코피아·퍼즐)마다 따로 기록 ──
+     localStorage 한 칸에 { games: { violet: { <문제해시>: 낸시각 }, ... } } 로 둔다.
+     14일이 지난 기록은 읽을 때 지운다. */
+  const HIST_KEY = 'pokestudy.quizHistory.v1';
+  const HIST_SPAN = 14 * 24 * 60 * 60 * 1000;
+  const GAMES = { violet: 1, poko: 1, puzzle: 1 };
+  let HIST = null;
+
+  function h32(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  }
+  function histSave() { try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch (e) { } }
+  function histPrune() {
+    const now = Date.now();
+    let removed = 0;
+    Object.keys(HIST.games).forEach(function (gid) {
+      const g = HIST.games[gid];
+      if (!g || typeof g !== 'object') { delete HIST.games[gid]; removed++; return; }
+      Object.keys(g).forEach(function (k) { if (!(now - g[k] < HIST_SPAN)) { delete g[k]; removed++; } });
+      if (!Object.keys(g).length) delete HIST.games[gid];
+    });
+    if (removed) histSave();
+  }
+  function histLoad() {
+    if (HIST) return HIST;
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem(HIST_KEY) || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object' || !o.games || typeof o.games !== 'object') o = { v: 1, games: {} };
+    HIST = o;
+    histPrune();
+    return HIST;
+  }
+  function histGame(gameId) {
+    const H = histLoad();
+    histMaybePrune();
+    let g = H.games[gameId];
+    if (!g || typeof g !== 'object') { g = {}; H.games[gameId] = g; }
+    return g;
+  }
+  let lastPrune = 0;
+  function histMaybePrune() {
+    if (Date.now() - lastPrune < 60000) return;
+    lastPrune = Date.now();
+    histPrune();
+  }
+  function histKey(sid, q) { return h32(sid + '|' + q); }
+  function histMark(gameId, q, sid) {
+    if (!gameId) return;
+    const g = histGame(gameId);
+    g[histKey(sid, q)] = Date.now();
+    histSave();
+  }
+
   const RECENT = {};
 
-  function pick(p, key) {
+  function pick(p, key, gameId, pAll) {
+    const sid = key.split(':')[0];
     let used = RECENT[key];
     if (!used) used = RECENT[key] = new Set();
-    let cand = p.filter(function (x) { return !used.has(x.q); });
-    if (!cand.length) { used.clear(); cand = p; }
+    // 1) 이번 판에서 이미 낸 문제는 뒤로 (어려운 문제만 고른 경우엔 전체 풀로 되돌아간다)
+    let base = p;
+    let cand = base.filter(function (x) { return !used.has(x.q); });
+    if (!cand.length && pAll && pAll.length) {
+      base = pAll;
+      cand = base.filter(function (x) { return !used.has(x.q); });
+    }
+    if (!cand.length) { used.clear(); cand = base.slice(); }
+    // 2) 같은 게임에서 14일 안에 낸 문제는 뺀다
+    if (gameId && cand.length) {
+      const hist = histGame(gameId);
+      const fresh = cand.filter(function (x) { return !hist[histKey(sid, x.q)]; });
+      if (fresh.length) cand = fresh;
+      else {
+        // 전부 최근에 냈다면 → 가장 오래 전에 낸 문제로 (게임이 멈추지 않게)
+        let best = cand[0], bestT = hist[histKey(sid, best.q)] || 0;
+        for (let i = 1; i < cand.length; i++) {
+          const t = hist[histKey(sid, cand[i].q)] || 0;
+          if (t < bestT) { bestT = t; best = cand[i]; }
+        }
+        cand = [best];
+      }
+    }
     const it = cand[rnd(cand.length)];
     used.add(it.q);
     if (used.size > 40) used.delete(used.values().next().value);
+    if (gameId) histMark(gameId, it.q, sid);
     return it;
   }
 
@@ -8919,8 +9037,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     attackType: function (sid) { return ATTACK[sid] || '노말'; },
 
     /* sid, {tier, hard, hanjaLevel} */
-    next: function (sid, opt) {
+    next: function (sid, opt, gameArg) {
+      // 예전 호출(QIX.next('kor','quiz'))도 깨지지 않게 문자열 인자를 받아 준다
+      if (typeof opt === 'string') opt = { gameId: opt };
       opt = opt || {};
+      const gameId = GAMES[opt.gameId] ? opt.gameId : (typeof gameArg === 'string' && GAMES[gameArg] ? gameArg : null);
       if (sid === 'mix') {
         const real = REAL[rnd(REAL.length)];
         const it = QUIZ.next(real, Object.assign({}, opt, { hanjaLevel: opt.hanjaLevel || 'all' }));
@@ -8931,14 +9052,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }
       const tier = opt.tier == null ? 1 : opt.tier;
       const hard = !!opt.hard;
-      if (sid === 'hanja') return hanjaItem(opt.hanjaLevel);
+      if (sid === 'hanja') return hanjaItem(opt.hanjaLevel, gameId);
       if (sid === 'math' && (opt.calc || Math.random() < 0.55)) { const c = calc(tier, rnd(30)); c.tier = tier; return c; }
       let p = pools(sid, tier, hard);
       if (!p || !p.length) return calc(tier, rnd(30));
       const hardOnes = p.filter(x => x.lv === 2);
       if (hard && hardOnes.length >= 2) p = hardOnes;
       else if (!hard && hardOnes.length && Math.random() < 0.55) p = hardOnes;
-      const it = normalize(pick(p, sid + ':' + tier + ':' + (hard ? 'h' : 'n')));
+      const it = normalize(pick(p, sid + ':' + tier + ':' + (hard ? 'h' : 'n'), gameId, pools(sid, tier, false)));
       it.tier = tier;
       return it;
     },
@@ -8981,13 +9102,42 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
     many: function (sid, n, opt) {
       const out = [];
+      const seen = {};
       let guard = 0;
       while (out.length < n && guard++ < n * 12) {
         const it = QUIZ.next(sid, opt);
         if (!it || !it.opts) continue;
+        if (seen[it.q]) continue;   // 한 판 안에서는 같은 문제를 한 번만
+        seen[it.q] = 1;
         out.push(it);
       }
+      // 문제 풀이 다 쓴 뒤에는 어쩔 수 없이 다시 채워 넣는다(게임이 멈추지 않게)
+      let guard2 = 0;
+      while (out.length < n && guard2++ < n * 4) {
+        const it = QUIZ.next(sid, opt);
+        if (it && it.opts) out.push(it);
+      }
       return out;
+    },
+
+    /* 14일 이력 조회·초기화 (검증·디버그용) */
+    history: {
+      span: HIST_SPAN,
+      key: HIST_KEY,
+      games: GAMES,
+      get: function (gameId) {
+        const H = histLoad();
+        histPrune();
+        if (gameId) { const g = H.games[gameId] || {}; return { count: Object.keys(g).length, items: Object.assign({}, g) }; }
+        const out = {};
+        Object.keys(H.games).forEach(function (gid) { out[gid] = Object.keys(H.games[gid]).length; });
+        return out;
+      },
+      clear: function (gameId) {
+        const H = histLoad();
+        if (gameId) delete H.games[gameId]; else H.games = {};
+        histSave();
+      }
     }
   };
   window.QUIZ = QUIZ;
@@ -10245,7 +10395,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function storyDone(id) { PS.story[id] = 1; save(); updateHUD(); }
 
   /* ── 배틀 ── */
-  const battle = { active: false, enemy: null, scene: null, pSprite: null, eSprite: null, turn: 0, busy: false, shake: 0, fxList: [] };
+  const battle = { active: false, enemy: null, scene: null, pSprite: null, eSprite: null, turn: 0, busy: false, shake: 0, fxList: [], st: { mine: null, enemy: null } };
   function startWild(m) {
     if (!PS.mon) return;
     startBattle({ id: m.id, lv: 3 + Math.floor(PS.badges * 2 + Math.random() * 4), name: PBY(m.id).name, wild: true });
@@ -10271,6 +10421,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (battle.active) return;
     ensureMon();
     battle.active = true;
+    battle.st = { mine: null, enemy: null };
     battle.enemy = {
       id: cfg.id, name: cfg.name || (PBY(cfg.id) || {}).name, lv: cfg.lv || 10,
       type: (PBY(cfg.id) || {}).type || ['노말'],
@@ -10283,8 +10434,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     box.innerHTML =
       '<div class="bt-scene" id="bt-scene"></div>' +
       '<div class="bt-hud">' +
-      '<div class="bt-enemy"><b id="bt-ename"></b><div class="hpbar"><i id="bt-ehp"></i></div><small id="bt-elv"></small></div>' +
-      '<div class="bt-mine"><b id="bt-mname"></b><div class="hpbar"><i id="bt-mhp"></i></div><small id="bt-mlv"></small></div></div>' +
+      '<div class="bt-enemy"><b id="bt-ename"></b><div class="hpbar"><i id="bt-ehp"></i></div><small id="bt-elv"></small><span class="st-badge" id="bt-est" style="display:none"></span></div>' +
+      '<div class="bt-mine"><b id="bt-mname"></b><div class="hpbar"><i id="bt-mhp"></i></div><small id="bt-mlv"></small><span class="st-badge" id="bt-mst" style="display:none"></span></div></div>' +
       '<div class="bt-msg" id="bt-msg"></div>' +
       '<div class="bt-menu" id="bt-menu"></div>';
     stage.appendChild(box);
@@ -10324,6 +10475,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     battle.pSprite = E3D.monSprite(PS.mon.id, 2.4); battle.pSprite.position.set(-1.9, 0, 1.8);
     battle.eSprite = E3D.monSprite(battle.enemy.id, 2.3); battle.eSprite.position.set(1.9, 0, -2.6);
     battle.scene.add(battle.pSprite); battle.scene.add(battle.eSprite);
+    refreshStatusView();
     G.camera.position.set(0, 5.2, 11.5);
     G.camera.lookAt(0, 1.9, 0);
     G.scene.fog && G.scene.fog.color.setHex(0xd8ecff);
@@ -10343,6 +10495,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     $('#bt-mhp').style.width = clamp(m.hp / m.maxHp * 100, 0, 100) + '%';
     $('#bt-ehp').style.background = e.hp / e.maxHp < .3 ? '#e4573d' : '#5ac06a';
     $('#bt-mhp').style.background = m.hp / m.maxHp < .3 ? '#e4573d' : '#5ac06a';
+    refreshStatusHud();
   }
   function renderBattleMenu(mode) {
     const menu = $('#bt-menu'); if (!menu) return;
@@ -10413,11 +10566,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (battle.busy) return;
     if (!m || (PS.mon && m === PS.mon)) return;
     PS.mon = m;
+    clearStatus('mine');                     // 교체하면 상태이상이 풀린다
     if (battle.pSprite && battle.scene) {
       battle.scene.remove(battle.pSprite);
       battle.pSprite = E3D.monSprite(m.id, 2.4);
       battle.pSprite.position.set(-1.9, 0, 1.8);
       battle.scene.add(battle.pSprite);
+      refreshStatusView();
     }
     save(); updateBattleHUD();
     $('#bt-msg').textContent = '가자, ' + m.name + '!';
@@ -10442,8 +10597,26 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function askForMove(mv) {
     if (battle.busy) return;
+    // 내 포켓몬 상태이상 판정 (마비·수면·얼음·혼란)
+    const act = tryAct('mine');
+    if (act) {
+      battle.busy = true;
+      $('#bt-msg').textContent = act.msg;
+      if (act.self != null) {
+        const m = ensureMon();
+        m.hp = Math.max(0, m.hp - act.self);
+        updateBattleHUD();
+        if (battle.pSprite) hitFlash(battle.pSprite);
+        $('#bt-msg').textContent += ' (-' + act.self + ')';
+      }
+      setTimeout(function () {
+        if (ensureMon().hp <= 0) { loseBattle(); return; }
+        enemyTurn();
+      }, 950);
+      return;
+    }
     const sid = (S.state.lastSubject && REAL_SUBJECT.test(S.state.lastSubject)) ? S.state.lastSubject : 'sci';
-    const q = (window.QUIZ && QUIZ.next) ? QUIZ.next(sid, { tier: quizTier(), hard: S.diff() === 'hard' }) : null;
+    const q = (window.QUIZ && QUIZ.next) ? QUIZ.next(sid, { tier: quizTier(), hard: S.diff() === 'hard', gameId: 'violet' }) : null;
     if (!q || !window.QUIZ.ask) return performMove(mv, true);
     battle.busy = true;
     $('#bt-msg').textContent = '문제를 맞히면 위력이 2배!';
@@ -10462,7 +10635,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const power = (mv[1] || 40) * (boosted ? 2 : 1);
     const dmg = Math.max(2, Math.round((power / 44) * (m.lv * 0.8 + 6) * eff * (0.9 + Math.random() * 0.25)));
     $('#bt-msg').textContent = m.name + '의 ' + mv[0] + '!';
-    try { playMoveFx(mv, moveType, boosted); } catch (err) { console.warn('fx', err); }
+    try { attackFx(moveType, boosted, battle.pSprite, battle.eSprite, mv); } catch (err) { console.warn('fx', err); }
     setTimeout(function () {
       e.hp = Math.max(0, e.hp - dmg);
       if (battle.eSprite) hitFlash(battle.eSprite);
@@ -10472,52 +10645,502 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         setTimeout(function () { winBattle(); }, 900);
         return;
       }
+      const inf = tryInflict('enemy', mv, moveType, boosted, eff);
+      if (inf) {
+        setTimeout(function () {
+          $('#bt-msg').textContent = inf.msg;
+          setTimeout(enemyTurn, 950);
+        }, 650);
+        return;
+      }
       setTimeout(enemyTurn, 900);
     }, 700);
   }
-  function playMoveFx(mv, type, boosted) {
-    const col = TYPE_COL[type] || 0xffffff;
-    const from = battle.pSprite.position.clone(); from.y += 1.2;
-    const to = battle.eSprite.position.clone(); to.y += 1.2;
-    const kind = ['빔', '참격', '폭발', '방패'][Math.abs(hstr(mv[0])) % 4];
-    if (kind === '빔') {
-      const dir = to.clone().sub(from);
-      const len = dir.length();
-      const geo = new THREE.CylinderGeometry(0.12 * (boosted ? 1.8 : 1), 0.22, len, 8);
-      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95 });
-      const beam = new THREE.Mesh(geo, mat);
-      beam.position.copy(from.clone().add(to).multiplyScalar(0.5));
-      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-      battle.scene.add(beam);
-      battle.fxList.push({ obj: beam, life: 0.55, kind: 'fade' });
-    } else if (kind === '참격') {
-      for (let i = 0; i < 3; i++) {
-        const g = new THREE.PlaneGeometry(3.2, 0.3);
-        const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-        const s = new THREE.Mesh(g, mat);
-        s.position.copy(to); s.rotation.z = -0.7 + i * 0.35;
-        battle.scene.add(s);
-        battle.fxList.push({ obj: s, life: 0.5, kind: 'slash', delay: i * 0.08 });
-      }
-    } else if (kind === '폭발') {
-      burstFx(to, col, boosted ? 60 : 32);
-      battle.shake = 0.5;
-    } else {
-      const sh = new THREE.Mesh(new THREE.SphereGeometry(1.8, 16, 12), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-      sh.position.copy(from); battle.scene.add(sh);
-      battle.fxList.push({ obj: sh, life: 0.7, kind: 'expand' });
-    }
-    if (boosted) burstFx(to, 0xffffff, 24);
+  /* ══════════ 상태이상 ══════════ */
+  const STATUS = {
+    '독': { icon: '☠️', col: 0xa05ac0 },
+    '화상': { icon: '🔥', col: 0xf0703a },
+    '마비': { icon: '⚡', col: 0xf2c43c },
+    '수면': { icon: '💤', col: 0x8ab0e8 },
+    '얼음': { icon: '❄️', col: 0x8ad8e8 },
+    '혼란': { icon: '💫', col: 0xf07aa0 }
+  };
+  /* 기술 이름별 발동 확률 */
+  const STATUS_MOVE = {
+    '불꽃세례': ['화상', .3], '니트로차지': ['화상', .2], '플레어드라이브': ['화상', .2], '불대문자': ['화상', .25], '마법의불꽃': ['화상', .25],
+    '전기쇼크': ['마비', .3], '스파크': ['마비', .35], '10만볼트': ['마비', .25], '번개': ['마비', .2], '드래곤브레스': ['마비', .2], '핥기': ['마비', .3],
+    '독침': ['독', .4], '애시드봄': ['독', .25], '오물폭탄': ['독', .3], '독엄니': ['독', .3],
+    '얼음뭉치': ['얼음', .15], '눈사태': ['얼음', .1], '냉동빔': ['얼음', .2], '블리자드': ['얼음', .2],
+    '잎사귀폭풍': ['수면', .2], '꽃잎댄스': ['수면', .2], '덩굴채찍': ['수면', .12], '리프블레이드': ['수면', .1],
+    '섀도볼': ['혼란', .2], '섀도크루': ['혼란', .15], '괴상한빛': ['혼란', .3], '물기': ['혼란', .15],
+    '깜짝베기': ['혼란', .15], '지옥찌르기': ['혼란', .1], '기습': ['혼란', .1],
+    '염동력': ['혼란', .2], '사이코커터': ['혼란', .15], '사이코키네시스': ['혼란', .2],
+    '요정의바람': ['혼란', .15], '문포스': ['혼란', .1], '드래곤크루': ['혼란', .1], '역린': ['혼란', .1]
+  };
+  /* 기술 이름이 표에 없으면 타입으로 판정 */
+  const STATUS_TYPE = {
+    '불꽃': ['화상', .2], '전기': ['마비', .2], '독': ['독', .25], '얼음': ['얼음', .12],
+    '풀': ['수면', .1], '고스트': ['혼란', .15], '악': ['혼란', .1], '에스퍼': ['혼란', .15], '요정': ['혼란', .1]
+  };
+  const HEAD_Y = { mine: 2.5, enemy: 2.4 };
+  const badgeTex = {};
+
+  function badgeTexture(k) {
+    if (badgeTex[k]) return badgeTex[k];
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const g = cv.getContext('2d');
+    const def = STATUS[k];
+    g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,255,255,0.96)'; g.fill();
+    g.lineWidth = 9; g.strokeStyle = '#' + ('000000' + def.col.toString(16)).slice(-6); g.stroke();
+    g.font = '64px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#20202a'; g.fillText(def.icon, 64, 70);
+    const t = new THREE.CanvasTexture(cv);
+    try { t.colorSpace = THREE.SRGBColorSpace; } catch (e) { }
+    badgeTex[k] = t; return t;
   }
-  function burstFx(pos, color, n) {
+  function statusSprite(k, y) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(k), transparent: true, depthTest: false, depthWrite: false }));
+    sp.scale.set(0.9, 0.9, 1);
+    sp.position.set(0, y, 0.02);
+    sp.renderOrder = 9;
+    return sp;
+  }
+  /* 머리 위 배지 + HP HUD 배지 갱신 */
+  function refreshStatusView() {
+    ['mine', 'enemy'].forEach(function (side) {
+      const grp = side === 'mine' ? battle.pSprite : battle.eSprite;
+      if (grp) {
+        const old = grp.userData.stBadge;
+        if (old) { grp.remove(old); grp.userData.stBadge = null; }
+        const st = battle.st && battle.st[side];
+        if (st && STATUS[st.k]) {
+          const b = statusSprite(st.k, HEAD_Y[side]);
+          grp.add(b); grp.userData.stBadge = b;
+        }
+      }
+      const el2 = document.getElementById(side === 'mine' ? 'bt-mst' : 'bt-est');
+      if (el2) {
+        const st = battle.st && battle.st[side];
+        if (st && STATUS[st.k]) {
+          el2.textContent = STATUS[st.k].icon + ' ' + st.k;
+          el2.setAttribute('data-st', st.k);
+          el2.style.display = '';
+          el2.title = st.k + (st.turns ? ' (' + st.turns + '턴)' : '');
+        } else {
+          el2.textContent = ''; el2.removeAttribute('data-st'); el2.style.display = 'none';
+        }
+      }
+    });
+  }
+  function refreshStatusHud() {
+    ['mine', 'enemy'].forEach(function (side) {
+      const el2 = document.getElementById(side === 'mine' ? 'bt-mst' : 'bt-est');
+      if (!el2) return;
+      const st = battle.st && battle.st[side];
+      if (st && STATUS[st.k]) {
+        el2.textContent = STATUS[st.k].icon + ' ' + st.k;
+        el2.setAttribute('data-st', st.k);
+        el2.style.display = '';
+        el2.title = st.k + (st.turns ? ' (' + st.turns + '턴)' : '');
+      } else {
+        el2.textContent = ''; el2.removeAttribute('data-st'); el2.style.display = 'none';
+      }
+    });
+  }
+  function setStatus(side, k) {
+    if (!STATUS[k]) return false;
+    if (!battle.st) battle.st = { mine: null, enemy: null };
+    if (battle.st[side]) return false;                       // 한 번에 하나만
+    battle.st[side] = { k: k, turns: (k === '수면' || k === '얼음') ? 2 + rnd(2) : k === '혼란' ? 2 + rnd(3) : 0 };
+    refreshStatusView();
+    const grp = side === 'mine' ? battle.pSprite : battle.eSprite;
+    if (grp && battle.scene) {
+      const p = grp.position.clone(); p.y += HEAD_Y[side] - 0.2;
+      burstFx(p, STATUS[k].col, 10, true);
+    }
+    return true;
+  }
+  function clearStatus(side) {
+    if (!battle.st) return;
+    battle.st[side] = null;
+    refreshStatusView();
+  }
+  function statusName(side) {
+    if (side === 'mine') return (ensureMon() || {}).name || '내 포켓몬';
+    return battle.enemy ? battle.enemy.name : '상대';
+  }
+  /* 행동 가능 여부 — 막히면 {skip, msg, self} 를 돌려준다 */
+  function tryAct(side) {
+    if (!battle.st || !battle.st[side]) return null;
+    const st = battle.st[side];
+    const nm = statusName(side);
+    const mon = side === 'mine' ? ensureMon() : battle.enemy;
+    const maxHp = (mon && mon.maxHp) || 30;
+    if (st.k === '독' || st.k === '화상') return null;        // 턴 끝에 피해
+    if (st.k === '마비') {
+      if (Math.random() < 0.28) return { skip: true, msg: nm + '은(는) 몸이 저려서 움직일 수 없다!' };
+      return null;
+    }
+    if (st.k === '수면') {
+      st.turns--;
+      if (st.turns <= 0) { clearStatus(side); return { skip: true, msg: nm + '은(는) 잠에서 깼다!' }; }
+      return { skip: true, msg: nm + '은(는) 새근새근 잠들어 있다…' };
+    }
+    if (st.k === '얼음') {
+      if (Math.random() < 0.3) { clearStatus(side); return { skip: true, msg: nm + '의 얼음이 녹았다!' }; }
+      return { skip: true, msg: nm + '은(는) 얼어붙어 움직일 수 없다!' };
+    }
+    if (st.k === '혼란') {
+      st.turns--;
+      if (st.turns <= 0) { clearStatus(side); return { skip: true, msg: nm + '의 혼란이 풀렸다!' }; }
+      if (Math.random() < 0.34) {
+        const dmg = Math.max(2, Math.round(maxHp / 10 + Math.random() * 3));
+        return { skip: true, self: dmg, msg: nm + '은(는) 혼란에 빠져 스스로를 공격했다!' };
+      }
+      return null;
+    }
+    return null;
+  }
+  /* 맞은 쪽에 상태이상 판정 */
+  function tryInflict(side, mv, type, boosted, eff) {
+    const tgt = side === 'enemy' ? battle.enemy : ensureMon();
+    if (!tgt || tgt.hp <= 0 || (eff != null && eff <= 0)) return null;
+    if (battle.st && battle.st[side]) return null;
+    const sig = STATUS_MOVE[mv && mv[0]];
+    const roll = sig || STATUS_TYPE[type];
+    if (!roll) return null;
+    const p = clamp(roll[1] * (boosted ? 1.35 : 1), 0, .95);
+    if (Math.random() >= p) return null;
+    if (!setStatus(side, roll[0])) return null;
+    return { k: roll[0], msg: tgt.name + '은(는) ' + roll[0] + ' 상태가 되었다!' };
+  }
+  /* 턴 끝 — 독·화상 지속 피해 */
+  function endOfTurn() {
+    const m = ensureMon(), e = battle.enemy;
+    if (!e) { battle.busy = false; renderBattleMenu('main'); return; }
+    const hits = [];
+    [['enemy', e], ['mine', m]].forEach(function (pair) {
+      const side = pair[0], mon = pair[1];
+      const st = battle.st && battle.st[side];
+      if (!st || (st.k !== '독' && st.k !== '화상')) return;
+      if (!(mon.hp > 0)) return;
+      const dmg = Math.max(1, Math.round((mon.maxHp || 30) / (st.k === '독' ? 14 : 12)));
+      mon.hp = Math.max(0, mon.hp - dmg);
+      hits.push({ side: side, msg: mon.name + '은(는) ' + st.k + ' 피해를 입었다! (-' + dmg + ')' });
+      const grp = side === 'mine' ? battle.pSprite : battle.eSprite;
+      if (grp && battle.scene) { const p = grp.position.clone(); p.y += 1.1; burstFx(p, STATUS[st.k].col, 9, true); hitFlash(grp); }
+    });
+    updateBattleHUD();
+    if (!hits.length) { battle.busy = false; renderBattleMenu('main'); return; }
+    let i = 0;
+    const step = function () {
+      if (i < hits.length) { $('#bt-msg').textContent = hits[i].msg; i++; setTimeout(step, 850); return; }
+      if (e.hp <= 0) { setTimeout(winBattle, 550); return; }
+      if (m.hp <= 0) { setTimeout(loseBattle, 550); return; }
+      battle.busy = false; renderBattleMenu('main');
+    };
+    step();
+  }
+
+  /* ══════════ 타입별 공격 연출 ══════════ */
+  const FX_STYLE = {
+    '불꽃': 'flame', '물': 'water', '풀': 'leaf', '전기': 'bolt', '얼음': 'ice',
+    '악': 'shadow', '고스트': 'shadow', '격투': 'lunge', '노말': 'lunge',
+    '에스퍼': 'psy', '요정': 'psy', '독': 'poison', '땅': 'rock', '바위': 'rock',
+    '비행': 'wind', '벌레': 'swarm', '드래곤': 'dragon', '강철': 'metal'
+  };
+  function basicMat(col, op, both) {
+    return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op == null ? .95 : op, side: both ? THREE.DoubleSide : THREE.FrontSide, depthWrite: false });
+  }
+  function addFx(obj, life, kind, extra) {
+    if (!battle.scene) return null;
+    battle.scene.add(obj);
+    const f = Object.assign({ obj: obj, life: life, max: life, kind: kind }, extra || {});
+    battle.fxList.push(f);
+    return f;
+  }
+  function fxFly(obj, from, to, life, opt) {
+    opt = opt || {};
+    obj.position.copy(from);
+    return addFx(obj, life, 'fly', {
+      from: from.clone(), to: to.clone(), arc: opt.arc == null ? 1.8 : opt.arc,
+      spin: opt.spin || 0, delay: opt.delay || 0, fade: opt.fade !== false, spinAxis: opt.spinAxis || 'z'
+    });
+  }
+  function fxBeam(from, to, col, width, life) {
+    const dir = to.clone().sub(from), len = dir.length();
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(width * .55, width, len, 8), basicMat(col, .95));
+    beam.position.copy(from.clone().add(to).multiplyScalar(.5));
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    addFx(beam, life || .5, 'fade');
+    return beam;
+  }
+  function fxRing(pos, col, r, life, ground) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r * .08, 6, 28), basicMat(col, .95, true));
+    ring.position.copy(pos);
+    if (ground) ring.rotation.x = Math.PI / 2;
+    return addFx(ring, life || .55, 'ring', { base: r });
+  }
+  function fxFlash(color) {
+    const box = document.getElementById('v3-battle');
+    if (!box) return;
+    const d = document.createElement('div');
+    d.className = 'bt-flash'; d.style.background = color;
+    box.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 340);
+  }
+  function fxQuake() {
+    const box = document.getElementById('v3-battle');
+    if (!box) return;
+    box.classList.remove('bt-quake');
+    void box.offsetWidth;
+    box.classList.add('bt-quake');
+    setTimeout(function () { box.classList.remove('bt-quake'); }, 320);
+  }
+  /* 물리 기술 — 몸통으로 들이받고 되튕긴다 */
+  function fxLunge(fromGrp, toGrp, col, boosted) {
+    if (!fromGrp || !toGrp) return;
+    const from = fromGrp.position.clone();
+    const dir = toGrp.position.clone().sub(from); dir.y = 0;
+    const L = dir.length() || 1;
+    const to = from.clone().add(dir.clone().normalize().multiplyScalar(Math.min(L * .62, 2.9)));
+    battle.fxList.push({ obj: fromGrp, life: 0.62, max: 0.62, kind: 'lunge', from: from.clone(), to: to, grpBase: from.clone() });
+    const hit = toGrp.position.clone(); hit.y += 1.1;
+    setTimeout(function () {
+      if (!battle.scene) return;
+      burstFx(hit, col, boosted ? 34 : 20);
+      fxRing(hit, 0xffffff, .8, .4);
+      fxFlash('rgba(255,255,255,0.32)');
+      fxQuake();
+    }, 230);
+  }
+  function attackFx(type, boosted, fromGrp, toGrp, mv) {
+    if (!battle.scene || !fromGrp || !toGrp) return null;
+    const from = fromGrp.position.clone(); from.y += 1.15;
+    const to = toGrp.position.clone(); to.y += 1.15;
+    const col = TYPE_COL[type] || 0xffffff;
+    const style = FX_STYLE[type] || 'lunge';
+    const n = boosted ? 1.6 : 1;
+    battle.shake = Math.max(battle.shake, 0.3);
+    if (style === 'flame') fxFlame(from, to, boosted);
+    else if (style === 'water') fxWater(from, to, boosted);
+    else if (style === 'leaf') fxLeaf(from, to, boosted);
+    else if (style === 'bolt') fxBolt(from, to, boosted);
+    else if (style === 'ice') fxIce(from, to, boosted);
+    else if (style === 'shadow') fxShadow(from, to, boosted);
+    else if (style === 'psy') fxPsy(from, to, boosted);
+    else if (style === 'poison') fxPoison(from, to, boosted);
+    else if (style === 'rock') fxRock(from, to, boosted);
+    else if (style === 'wind') fxWind(from, to, boosted);
+    else if (style === 'swarm') fxSwarm(from, to, boosted);
+    else if (style === 'dragon') fxDragon(from, to, boosted);
+    else if (style === 'metal') fxMetal(from, to, boosted);
+    else fxLunge(fromGrp, toGrp, col, boosted);
+    return { style: style, count: battle.fxList.length, col: col, n: n };
+  }
+  /* 불꽃 — 잔불이 날아가고 목표에서 불기둥 */
+  function fxFlame(from, to, boosted) {
+    const k = boosted ? 24 : 14;
+    for (let i = 0; i < k; i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.1 + Math.random() * 0.09, 6, 5), basicMat(i % 3 ? 0xf0703a : 0xffd24a, .95));
+      const end = to.clone().add(new THREE.Vector3((Math.random() - .5) * .9, (Math.random() - .2) * .9, (Math.random() - .5) * .9));
+      fxFly(s, from, end, .55 + Math.random() * .25, { arc: 1.4 + Math.random(), delay: i * 0.018, fade: false });
+    }
+    const pillar = new THREE.Mesh(new THREE.ConeGeometry(.85, 2.6, 10, 1, true), basicMat(0xff8a3a, .8, true));
+    pillar.position.copy(to); pillar.position.y += .9;
+    addFx(pillar, .75, 'grow', { grow: .6 });
+    fxRing(to, 0xffb04a, .9, .5, true);
+    burstFx(to, 0xffb04a, boosted ? 30 : 18);
+    battle.shake = Math.max(battle.shake, .45);
+  }
+  /* 물 — 굵은 물줄기 + 물방울 + 물결 */
+  function fxWater(from, to, boosted) {
+    fxBeam(from, to, 0x4a9ad8, boosted ? 1.5 : 1.0, .45);
+    const k = boosted ? 18 : 11;
+    for (let i = 0; i < k; i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.11 + Math.random() * .07, 6, 5), basicMat(i % 2 ? 0x8ad8ff : 0x4a9ad8, .92));
+      fxFly(s, from, to.clone().add(new THREE.Vector3((Math.random() - .5) * 1.2, Math.random() * .5, (Math.random() - .5) * 1.2)), .5 + Math.random() * .2, { arc: 2.2 + Math.random(), delay: i * .02 });
+    }
+    fxRing(to, 0x8ad8ff, 1.0, .6);
+    fxRing(to, 0xffffff, .7, .45);
+    fxRing(to, 0x4a9ad8, 1.4, .7, true);
+    burstFx(to, 0x8ad8ff, boosted ? 26 : 16);
+  }
+  /* 풀 — 잎사귀 폭풍 */
+  function fxLeaf(from, to, boosted) {
+    const k = boosted ? 26 : 16;
+    for (let i = 0; i < k; i++) {
+      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(.5, .26), basicMat(i % 3 ? 0x62c05a : 0x9ae06a, .95, true));
+      leaf.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      fxFly(leaf, from.clone().add(new THREE.Vector3((Math.random() - .5) * 1.6, (Math.random() - .5) * 1.2, 0)), to, .5 + Math.random() * .25, { arc: .8 + Math.random() * .8, spin: 2.4, delay: i * .015 });
+    }
+    fxRing(to, 0x8ee06a, .85, .5);
+    burstFx(to, 0x8ee06a, boosted ? 24 : 14);
+    battle.shake = Math.max(battle.shake, .35);
+  }
+  /* 전기 — 번개 줄기 + 섬광 */
+  function fxBolt(from, to, boosted) {
+    const branches = boosted ? 3 : 2;
+    for (let b = 0; b < branches; b++) {
+      let prev = from.clone();
+      const segs = 5;
+      for (let i = 1; i <= segs; i++) {
+        const t = i / segs;
+        const p = from.clone().lerp(to, t);
+        p.x += (Math.random() - .5) * .85; p.y += (Math.random() - .5) * .85; p.z += (Math.random() - .5) * .5;
+        const seg = prev.clone().sub(p), L = seg.length() || .01;
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(.055, .075, L, 5), basicMat(i === segs ? 0xfff27a : 0xf2c43c, .98));
+        cyl.position.copy(prev.clone().add(p).multiplyScalar(.5));
+        cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), seg.clone().normalize());
+        addFx(cyl, .16 + i * .035, 'fade');
+        prev = p;
+      }
+    }
+    for (let i = 0; i < (boosted ? 16 : 10); i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.07 + Math.random() * .06, 5, 4), basicMat(0xfff6a0, .95));
+      fxFly(s, to, to.clone().add(new THREE.Vector3((Math.random() - .5) * 2.4, Math.random() * 1.6, (Math.random() - .5) * 1.2)), .35 + Math.random() * .2, { arc: .3, delay: i * .02 });
+    }
+    fxFlash('rgba(255,244,150,0.55)');
+    fxRing(to, 0xfff27a, .9, .4);
+    burstFx(to, 0xfff06a, boosted ? 32 : 18);
+    battle.shake = Math.max(battle.shake, .65);
+  }
+  /* 얼음 — 얼음 조각 + 서리 */
+  function fxIce(from, to, boosted) {
+    const k = boosted ? 16 : 10;
+    for (let i = 0; i < k; i++) {
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(.14, .8 + Math.random() * .4, 5), basicMat(i % 2 ? 0xd8f6ff : 0x8ad8e8, .95));
+      shard.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      fxFly(shard, from, to, .48 + Math.random() * .2, { arc: 1.2 + Math.random(), spin: 2, delay: i * .025 });
+    }
+    const mist = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 10), basicMat(0xeafcff, .4, true));
+    mist.position.copy(to);
+    addFx(mist, .6, 'grow', { grow: .55 });
+    fxRing(to, 0xd8f6ff, 1.0, .55);
+    burstFx(to, 0xd8f6ff, boosted ? 24 : 14);
+    battle.shake = Math.max(battle.shake, .38);
+  }
+  /* 악·고스트 — 그림자 할퀴기 */
+  function fxShadow(from, to, boosted) {
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(.55, 12, 10), basicMat(0x2a1e3e, .85, true));
+    orb.position.copy(from);
+    addFx(orb, .42, 'grow', { grow: 1.6 });
+    for (let i = 0; i < 3; i++) {
+      const claw = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .32), basicMat(i % 2 ? 0x7a6aa8 : 0x3a2a5a, .92, true));
+      claw.position.copy(to); claw.rotation.z = -.8 + i * .38; claw.rotation.y = .25;
+      addFx(claw, .45, 'slash', { delay: i * .06 });
+    }
+    for (let i = 0; i < (boosted ? 18 : 10); i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.09 + Math.random() * .08, 5, 4), basicMat(i % 2 ? 0x9a7ae0 : 0x2a1e3e, .9));
+      fxFly(s, to, to.clone().add(new THREE.Vector3((Math.random() - .5) * 1.8, Math.random() * 1.2, .5)), .4 + Math.random() * .2, { arc: .6, delay: i * .02 });
+    }
+    fxRing(to, 0x7a6aa8, 1.0, .5);
+    fxFlash('rgba(60,30,90,0.42)');
+    burstFx(to, 0x7a6aa8, boosted ? 26 : 14);
+  }
+  /* 에스퍼·요정 — 고리 빔 */
+  function fxPsy(from, to, boosted) {
+    fxBeam(from, to, 0xf7a8d8, boosted ? 1.2 : .8, .5);
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(.55, .06, 6, 24), basicMat(i % 2 ? 0xf7a8d8 : 0xffffff, .95, true));
+      fxFly(r, from, to, .5 + i * .08, { arc: 0, delay: i * .08, fade: false });
+    }
+    for (let i = 0; i < (boosted ? 22 : 13); i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.07 + Math.random() * .06, 5, 4), basicMat(i % 2 ? 0xf7a8d8 : 0xfff0ff, .95));
+      fxFly(s, from, to.clone().add(new THREE.Vector3((Math.random() - .5) * 1.4, (Math.random() - .5) * 1.4, (Math.random() - .5) * .8)), .45 + Math.random() * .2, { arc: 1.4, delay: i * .02 });
+    }
+    const burst = new THREE.Mesh(new THREE.SphereGeometry(1.0, 14, 10), basicMat(0xf7a8d8, .42, true));
+    burst.position.copy(to);
+    addFx(burst, .55, 'grow', { grow: .6 });
+    burstFx(to, 0xf7a8d8, boosted ? 24 : 14);
+  }
+  /* 독 — 방울·독무 */
+  function fxPoison(from, to, boosted) {
+    const k = boosted ? 18 : 11;
+    for (let i = 0; i < k; i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.1 + Math.random() * .1, 6, 5), basicMat(i % 2 ? 0xa05ac0 : 0x7ad06a, .9));
+      fxFly(s, from, to.clone().add(new THREE.Vector3((Math.random() - .5) * 1.2, (Math.random() - .4) * 1.2, (Math.random() - .5) * .6)), .55 + Math.random() * .25, { arc: 2.4 + Math.random(), delay: i * .02 });
+    }
+    const mist = new THREE.Mesh(new THREE.SphereGeometry(1.05, 12, 10), basicMat(0x9a5ac0, .45, true));
+    mist.position.copy(to);
+    addFx(mist, .65, 'grow', { grow: .5 });
+    fxRing(to, 0xa05ac0, .95, .6, true);
+    burstFx(to, 0xa05ac0, boosted ? 24 : 14);
+  }
+  /* 땅·바위 — 돌덩이 투척 */
+  function fxRock(from, to, boosted) {
+    const k = boosted ? 10 : 6;
+    for (let i = 0; i < k; i++) {
+      const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.22 + Math.random() * .18, 0), basicMat(i % 2 ? 0xa89678 : 0xd0a860, .98));
+      fxFly(r, from.clone().add(new THREE.Vector3((Math.random() - .5), (Math.random() - .5), 0)), to, .55 + Math.random() * .2, { arc: 2.0 + Math.random(), spin: 2, delay: i * .035 });
+    }
+    fxRing(to, 0xd0a860, 1.1, .6, true);
+    fxQuake();
+    burstFx(to, 0xd0a860, boosted ? 30 : 18);
+    battle.shake = Math.max(battle.shake, .7);
+  }
+  /* 비행 — 바람 칼날 */
+  function fxWind(from, to, boosted) {
+    const k = boosted ? 14 : 9;
+    for (let i = 0; i < k; i++) {
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .16), basicMat(i % 2 ? 0xc8ecff : 0x88b8e8, .85, true));
+      w.rotation.z = (Math.random() - .5) * .6;
+      fxFly(w, from.clone().add(new THREE.Vector3(0, (Math.random() - .5) * 1.6, 0)), to, .38 + Math.random() * .15, { arc: .5, delay: i * .02 });
+    }
+    fxRing(to, 0xc8ecff, .9, .45);
+    burstFx(to, 0xc8ecff, boosted ? 22 : 12);
+  }
+  /* 벌레 — 벌레떼 */
+  function fxSwarm(from, to, boosted) {
+    const k = boosted ? 22 : 13;
+    for (let i = 0; i < k; i++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(.07, 5, 4), basicMat(i % 3 ? 0x9ac04a : 0x4a5a2a, .95));
+      const end = to.clone().add(new THREE.Vector3((Math.random() - .5) * 1.4, (Math.random() - .3) * 1.2, (Math.random() - .5) * .8));
+      fxFly(b, from.clone().add(new THREE.Vector3((Math.random() - .5) * 1.2, (Math.random() - .5) * 1.2, 0)), end, .55 + Math.random() * .3, { arc: 1.6, delay: i * .018 });
+    }
+    burstFx(to, 0x9ac04a, boosted ? 20 : 12);
+  }
+  /* 드래곤 — 나선 빔 */
+  function fxDragon(from, to, boosted) {
+    fxBeam(from, to, 0x7a5ad0, boosted ? 1.1 : .75, .5);
+    for (let i = 0; i < (boosted ? 20 : 12); i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.1, 5, 4), basicMat(i % 2 ? 0x9a7ae0 : 0xffd24a, .95));
+      const t = i / (boosted ? 20 : 12);
+      const mid = from.clone().lerp(to, t);
+      mid.y += Math.sin(t * Math.PI * 4) * 1.1;
+      mid.x += Math.cos(t * Math.PI * 4) * .55;
+      fxFly(s, mid, mid, .3, { arc: 0, delay: t * .4, fade: true });
+    }
+    fxRing(to, 0x9a7ae0, 1.1, .55);
+    fxRing(to, 0xffd24a, 1.5, .7, true);
+    fxFlash('rgba(160,120,240,0.34)');
+    burstFx(to, 0x9a7ae0, boosted ? 30 : 16);
+    battle.shake = Math.max(battle.shake, .6);
+  }
+  /* 강철 — 금속 조각 */
+  function fxMetal(from, to, boosted) {
+    const k = boosted ? 14 : 9;
+    for (let i = 0; i < k; i++) {
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(.2 + Math.random() * .12, 0), basicMat(i % 2 ? 0xd8e0e8 : 0xa8b0b8, .98));
+      fxFly(m, from, to, .42 + Math.random() * .18, { arc: .9, spin: 3, delay: i * .03 });
+    }
+    fxFlash('rgba(230,240,255,0.4)');
+    fxRing(to, 0xd8e0e8, .85, .4);
+    burstFx(to, 0xd8e0e8, boosted ? 24 : 14);
+    battle.shake = Math.max(battle.shake, .5);
+  }
+  function burstFx(pos, color, n, quiet) {
+    if (!battle.scene) return;
     const geo = new THREE.BufferGeometry();
     const p = new Float32Array(n * 3), v = [];
     for (let i = 0; i < n; i++) { p[i * 3] = pos.x; p[i * 3 + 1] = pos.y; p[i * 3 + 2] = pos.z; v.push(new THREE.Vector3((Math.random() - .5) * 8, Math.random() * 6, (Math.random() - .5) * 8)); }
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: color, size: 0.25, transparent: true, opacity: 1 }));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: color, size: 0.25, transparent: true, opacity: 1, depthWrite: false }));
     battle.scene.add(pts);
-    battle.fxList.push({ obj: pts, life: 0.9, kind: 'burst', vel: v, pos: pos.clone() });
-    battle.shake = 0.4;
+    battle.fxList.push({ obj: pts, life: 0.9, max: 0.9, kind: 'burst', vel: v, pos: pos.clone() });
+    if (!quiet) battle.shake = Math.max(battle.shake, 0.4);
   }
   function hitFlash(obj) {
     if (!obj) return;
@@ -10532,33 +11155,50 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function enemyTurn() {
     const e = battle.enemy, m = ensureMon();
     if (!e || e.hp <= 0) { battle.busy = false; renderBattleMenu('main'); return; }
+    battle.busy = true;
+    // 상대 상태이상 판정
+    const act = tryAct('enemy');
+    if (act) {
+      $('#bt-msg').textContent = act.msg;
+      if (act.self != null) {
+        e.hp = Math.max(0, e.hp - act.self);
+        updateBattleHUD();
+        if (battle.eSprite) hitFlash(battle.eSprite);
+        $('#bt-msg').textContent += ' (-' + act.self + ')';
+      }
+      setTimeout(function () {
+        if (e.hp <= 0) { winBattle(); return; }
+        endOfTurn();
+      }, 950);
+      return;
+    }
     const mv = pick(e.moves);
     let mt = e.type[0];
     Object.keys(MOVE_POOL).forEach(function (t) { MOVE_POOL[t].forEach(function (x) { if (x[0] === mv[0]) mt = t; }); });
     const eff = typeEff(mt, (PBY(m.id) || {}).type || ['노말']);
     const dmg = Math.max(2, Math.round(((mv[1] || 40) / 52) * (e.lv * 0.5 + 3.5) * eff * (0.9 + Math.random() * 0.25)));
     $('#bt-msg').textContent = e.name + '의 ' + mv[0] + '!';
-    // 반대 방향 연출
-    const col = TYPE_COL[mt] || 0xffffff;
+    // 타입별 연출 — 내 쪽 → 상대 쪽을 뒤집어 그대로 쓴다
+    try { attackFx(mt, false, battle.eSprite, battle.pSprite, mv); } catch (err) { console.warn('fx', err); }
     if (!battle.eSprite || !battle.pSprite) { setTimeout(function () { battle.busy = false; renderBattleMenu('main'); }, 400); return; }
-    const dir = battle.eSprite.position.clone().sub(battle.pSprite.position);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, dir.length(), 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
-    beam.position.copy(battle.pSprite.position.clone().add(battle.eSprite.position).multiplyScalar(0.5)); beam.position.y += 1.2;
-    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-    battle.scene.add(beam);
-    battle.fxList.push({ obj: beam, life: 0.5, kind: 'fade' });
-    battle.shake = 0.35;
     setTimeout(function () {
       m.hp = Math.max(0, m.hp - dmg);
       if (battle.pSprite) hitFlash(battle.pSprite);
       updateBattleHUD();
-      $('#bt-msg').textContent += ' (-' + dmg + ')';
+      $('#bt-msg').textContent += (eff > 1 ? ' 효과가 굉장했다!' : eff < 1 ? ' 효과가 별로다…' : '') + ' (-' + dmg + ')';
       if (m.hp <= 0) {
         setTimeout(function () { loseBattle(); }, 800);
         return;
       }
-      battle.busy = false;
-      renderBattleMenu('main');
+      const inf = tryInflict('mine', mv, mt, false, eff);
+      if (inf) {
+        setTimeout(function () {
+          $('#bt-msg').textContent = inf.msg;
+          setTimeout(endOfTurn, 900);
+        }, 650);
+        return;
+      }
+      setTimeout(endOfTurn, 500);
     }, 800);
   }
   function winBattle() {
@@ -10585,6 +11225,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function endBattle() {
     battle.active = false; battle.enemy = null; battle.busy = false; battle.fxList = [];
+    battle.st = { mine: null, enemy: null };   // 배틀이 끝나면 상태이상 모두 해제
+    const badges = document.querySelectorAll('.st-badge');
+    badges.forEach(function (b) { b.textContent = ''; b.removeAttribute('data-st'); b.style.display = 'none'; });
     endBattleScene();
     const b = $('#v3-battle'); if (b) b.remove();
     document.body.classList.remove('in-battle');
@@ -10605,11 +11248,40 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     }
     // FX 갱신
     battle.fxList = battle.fxList.filter(function (f) {
+      if (f.delay > 0) { f.delay -= dt; if (f.obj.visible !== undefined) f.obj.visible = false; return true; }
+      if (f.obj.visible === false) f.obj.visible = true;
       f.life -= dt;
-      if (f.life <= 0) { if (f.obj.parent) f.obj.parent.remove(f.obj); return false; }
-      if (f.kind === 'fade') f.obj.material.opacity = Math.max(0, f.life / 0.55);
-      if (f.kind === 'expand') { const s = 1 + (0.7 - f.life) * 4; f.obj.scale.setScalar(s); f.obj.material.opacity = f.life * 0.5; }
-      if (f.kind === 'slash') { f.obj.position.y += dt * 1.5; f.obj.material.opacity = f.life * 1.8; }
+      if (f.life <= 0) {
+        if (f.kind === 'lunge' && f.grpBase) f.obj.position.copy(f.grpBase);
+        if (f.obj.parent) f.obj.parent.remove(f.obj);
+        return false;
+      }
+      const frac = Math.max(0, f.life / (f.max || 0.55));
+      if (f.kind === 'fade') f.obj.material.opacity = frac;
+      if (f.kind === 'grow') { const s = 1 + (1 - frac) * (f.grow || 1) * 2; f.obj.scale.setScalar(s); f.obj.material.opacity = frac * 0.85; }
+      if (f.kind === 'expand') { const s = 1 + (1 - frac) * 2.8; f.obj.scale.setScalar(s); f.obj.material.opacity = frac * 0.5; }
+      if (f.kind === 'slash') { f.obj.position.y += dt * 1.2; f.obj.material.opacity = Math.min(1, frac * 2.2); }
+      if (f.kind === 'ring') { const s = 1 + (1 - frac) * 1.8; f.obj.scale.setScalar(s); f.obj.material.opacity = frac * 0.95; }
+      if (f.kind === 'fly') {
+        const t = 1 - frac;
+        const p = f.from.clone().lerp(f.to, t);
+        p.y += Math.sin(Math.PI * t) * f.arc;
+        f.obj.position.copy(p);
+        if (f.spin) {
+          if (f.spinAxis === 'x') f.obj.rotation.x += f.spin * dt;
+          else { f.obj.rotation.z += f.spin * dt; f.obj.rotation.y += f.spin * dt * 0.6; }
+        }
+        if (f.fade) f.obj.material.opacity = Math.min(1, frac / 0.5);
+      }
+      if (f.kind === 'lunge') {
+        const t = 1 - frac;
+        let k;
+        if (t < 0.34) k = t / 0.34;
+        else if (t < 0.58) k = 1;
+        else k = 1 - (t - 0.58) / 0.42 * 1.28;   // 맞고 되튕김
+        f.obj.position.x = f.from.x + (f.to.x - f.from.x) * k;
+        f.obj.position.z = f.from.z + (f.to.z - f.from.z) * k;
+      }
       if (f.kind === 'burst') {
         const a = f.obj.geometry.attributes.position.array;
         for (let i = 0; i < f.vel.length; i++) {
@@ -10617,7 +11289,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           f.vel[i].y -= 9 * dt;
         }
         f.obj.geometry.attributes.position.needsUpdate = true;
-        f.obj.material.opacity = f.life;
+        f.obj.material.opacity = frac;
       }
       return true;
     });
@@ -11275,6 +11947,77 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       evolve: function () { const line = (POKE.LINES[S.state.partner] || POKE.LINES.naoha); evolveTo(line.stages[1]); },
       winBattle: function () { if (battle.enemy) { battle.enemy.hp = 0; winBatch(); } },
       fit: function () { fitView(); },
+      /* 상태이상·연출 검증용 */
+      statuses: function () { return Object.keys(STATUS); },
+      inflict: function (k) { return setStatus('enemy', k || '독'); },
+      inflictMine: function (k) { return setStatus('mine', k || '독'); },
+      cure: function (side) { clearStatus(side || 'enemy'); return true; },
+      tryAct: function (side) { return tryAct(side || 'mine'); },
+      actStats: function (side, n) {
+        let skip = 0, self = 0, act = 0;
+        for (let i = 0; i < (n || 100); i++) {
+          const r = tryAct(side || 'mine');
+          if (!r) act++; else if (r.self != null) self++; else skip++;
+        }
+        return { act: act, skip: skip, self: self };
+      },
+      endTurn: function () { battle.busy = true; endOfTurn(); return true; },
+      battleInfo: function () {
+        const m = ensureMon();
+        return {
+          active: battle.active, busy: battle.busy, fx: battle.fxList.length, shake: battle.shake,
+          enemy: battle.enemy ? { name: battle.enemy.name, hp: battle.enemy.hp, maxHp: battle.enemy.maxHp,
+            st: battle.st && battle.st.enemy, badge: !!(battle.eSprite && battle.eSprite.userData.stBadge),
+            badgeK: battle.eSprite && battle.eSprite.userData.stBadge && battle.st && battle.st.enemy ? battle.st.enemy.k : null } : null,
+          mine: { name: m.name, hp: m.hp, maxHp: m.maxHp, st: battle.st && battle.st.mine,
+            badge: !!(battle.pSprite && battle.pSprite.userData.stBadge) },
+          hud: {
+            est: (document.getElementById('bt-est') || {}).getAttribute && document.getElementById('bt-est').getAttribute('data-st'),
+            mst: (document.getElementById('bt-mst') || {}).getAttribute && document.getElementById('bt-mst').getAttribute('data-st')
+          }
+        };
+      },
+      fxTest: function (type, boosted) { return attackFx(type || '불꽃', !!boosted, battle.pSprite, battle.eSprite, ['테스트', 40]); },
+      render: function () { if (G && G.renderer) { G.renderer.render(G.scene, G.camera); return true; } return false; },
+      clearProbe: function () {
+        if (!G) return null;
+        G.scene.background = null;
+        G.renderer.setClearColor(0xff0000, 1);
+        G.renderer.render(G.scene, G.camera);
+        return { calls: G.renderer.info.render.calls, tris: G.renderer.info.render.triangles,
+          same: G.renderer.domElement === document.querySelector('#v3-canvas-box canvas'),
+          parent: G.renderer.domElement.parentElement ? G.renderer.domElement.parentElement.id : null,
+          n: document.querySelectorAll('canvas').length };
+      },
+      resizeFix: function () { if (!G) return false; E3D.resize(G); G.renderer.render(G.scene, G.camera); return { size: [G.renderer.domElement.width, G.renderer.domElement.height], aspect: G.camera.aspect }; },
+      rendererId: function () { return G && G.renderer ? G.renderer.domElement.parentElement.id + ':' + G.renderer.info.render.calls : null; },
+      sceneInfo: function () {
+        if (!G) return null;
+        return {
+          fallback: !!G.fallback, kids: G.scene.children.length,
+          cam: G.camera.position.toArray(), aspect: G.camera.aspect, fov: G.camera.fov,
+          fog: G.scene.fog ? { col: G.scene.fog.color.getHex(), near: G.scene.fog.near, far: G.scene.fog.far } : null,
+          battleKids: battle.scene ? battle.scene.children.length : -1,
+          battleParent: !!(battle.scene && battle.scene.parent === G.scene),
+          calls: G.renderer ? G.renderer.info.render.calls : -1,
+          rootVis: worldRoot ? worldRoot.visible : null,
+          pPos: battle.pSprite ? battle.pSprite.position.toArray() : null,
+          ePos: battle.eSprite ? battle.eSprite.position.toArray() : null,
+          spMap: !!(battle.eSprite && battle.eSprite.userData.sprite && battle.eSprite.userData.sprite.material && battle.eSprite.userData.sprite.material.map),
+          canvas: G.renderer && G.renderer.domElement ? [G.renderer.domElement.width, G.renderer.domElement.height] : null,
+          bg: G.scene.background ? (G.scene.background.isColor ? 'color:' + G.scene.background.getHex() : 'tex:' + (G.scene.background.image ? G.scene.background.image.width + 'x' + G.scene.background.image.height : '?')) : 'none',
+          visible: battle.scene ? battle.scene.visible : null,
+          ground: (function () {
+            if (!battle.scene) return null;
+            const g = battle.scene.children[0];
+            return { type: g.type, vis: g.visible, pos: g.position.toArray(), scale: g.scale.toArray(), mat: g.material ? g.material.type : null, col: g.material && g.material.color ? g.material.color.getHex() : null };
+          })(),
+          sceneVis: G.scene.children.map(function (c) { return (c.name || c.type) + (c.visible ? '' : '(hidden)'); })
+        };
+      },
+      fxTypes: function () { return Object.keys(FX_STYLE); },
+      quizGameId: function () { return 'violet'; },
+      fxClear: function () { battle.fxList.forEach(function (f) { if (f.obj && f.obj.parent) f.obj.parent.remove(f.obj); }); battle.fxList = []; return true; },
       viewSpan: function () {
         const s = E3D.groundSpan(G, terrainObj, { x: cam.x, y: P.y, z: cam.z, look: 1.0 }, LOOK, LOOK.dist);
         return s ? { w: s.w, d: s.d, dist: LOOK.dist } : null;
@@ -11583,7 +12326,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         },
         pending: 0
       };
-      this.st.items = Q.many(subject, 40, { tier: tier, hard: this.st.hard, hanjaLevel: S.state.hanjaLevel });
+      this.st.items = Q.many(subject, 40, { tier: tier, hard: this.st.hard, hanjaLevel: S.state.hanjaLevel, gameId: 'puzzle' });
       this.st.next = this.makePiece(1);
       this.st.next2 = this.makePiece(2);
       this.nextItem();
@@ -15561,7 +16304,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (PS.coins < price) return toast('코인이 부족해요');
     const diff = 1 + Math.floor((d + p) / 8);
     const subj = S.subject('kor');
-    const q = window.QUIZ && QUIZ.next ? QUIZ.next('kor', 'quiz', S.diff()) : null;
+    const q = window.QUIZ && QUIZ.next ? QUIZ.next('kor', { hard: S.diff() === 'hard', gameId: 'poko' }) : null;
     closeDialog();
     if (q && window.QUIZ && QUIZ.ask) {
       QUIZ.ask(q, function (ok) {
