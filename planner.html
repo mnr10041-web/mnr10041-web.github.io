@@ -2126,7 +2126,6 @@ function subjectSummary(tasks){
    수동 체크는 막고, 100%가 되면 게임 입장 코드 팝업을 띄웁니다.
    ========================================================================= */
 const STUDY_SHARE_KEY = 'jaemin_study_completions_v1';
-const SYNC_BLOCK_MSG = '공부 아지트에서 해당 과목 학습을 완료하면 자동으로 체크돼요! 🎯';
 
 /* 과목 이름 묶음 — 아지트는 ‘국어’로, 스케줄러는 ‘공통국어·독서’처럼 부르는 경우를 이어 줍니다. */
 const SUBJECT_FAMILY = {
@@ -2150,12 +2149,6 @@ function subjectFamily(name){
 /* 아지트에서 완료를 기록하는 과목(국어·수학·영어·사회·과학)인지 */
 function isAizitSubject(name){
   return Object.keys(SUBJECT_FAMILY).includes(subjectFamily(name));
-}
-function subjectsMatch(a, b){
-  const A = subjectFamily(a), B = subjectFamily(b);
-  if (!A || !B) return false;
-  if (normSubjectName(a) === normSubjectName(b)) return true;
-  return Object.keys(SUBJECT_FAMILY).includes(A) && A === B;
 }
 
 /* ── 공유 저장소 읽기 ─────────────────────────────────────── */
@@ -2189,7 +2182,6 @@ function studySubjectMap(dateISO){
 }
 
 /* ── 오늘 미션 자동 체크 ──────────────────────────────────── */
-let studySyncAt = 0;
 function syncStudyMissions(opts){
   opts = opts || {};
   const today = todayISO();
@@ -2206,7 +2198,6 @@ function syncStudyMissions(opts){
   }
   const complete = (() => { const st = dayStats(plan, today); return !!(st.total && st.pct >= 100); })();
   if (!newly.length) return { checked:0, complete, joined: map.size > 0 };
-  studySyncAt = Date.now();
   save();
   if (!opts.deferRender){ refreshStudyViews(); renderHeader(); updateSaveState(); }
   if (opts.toast !== false){
