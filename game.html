@@ -7864,6 +7864,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     INT.root = new THREE.Group(); INT.root.name = 'interior';
     buildRoom(spec, id);
     G.scene.add(INT.root);
+    if (G.scene) { INT.bg = G.scene.background; G.scene.background = new THREE.Color(0xE8F1F8); if (G.scene.fog) G.scene.fog.color.setHex(0xE8F1F8); }
     if (worldRoot) worldRoot.visible = false;
     if (water) water.visible = false;
     if (playerObj && playerObj.parent) playerObj.parent.remove(playerObj);
@@ -7883,6 +7884,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     INT.root = null;
     if (worldRoot) worldRoot.visible = true;
     if (water) water.visible = true;
+    if (G && G.scene) { if (INT.bg) G.scene.background = INT.bg; if (G.scene.fog) G.scene.fog.color.setHex(0xcfe8ff); applyWeather(); }
     if (playerObj && playerObj.parent) playerObj.parent.remove(playerObj);
     if (worldRoot && playerObj) worldRoot.add(playerObj);
     if (INT.outside) { P.pos.x = INT.outside.x; P.pos.z = INT.outside.z; P.y = INT.outside.y; }
@@ -7895,6 +7897,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function buildRoom(spec, id) {
     const root = INT.root;
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), E3D.toon(0xE8E2D4));
+    outer.rotation.x = -Math.PI / 2; outer.position.y = -0.22; outer.receiveShadow = true; root.add(outer);
     const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, 0.3, ROOM.d), E3D.toon(spec.floor));
     floor.position.y = -0.15; floor.receiveShadow = true; root.add(floor);
     const wmat = E3D.toon(spec.wall);
@@ -12803,6 +12807,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     INT.root = new THREE.Group(); INT.root.name = 'interior';
     buildInteriorRoom(spec, id);
     G.scene.add(INT.root);
+    if (G.scene) { INT.bg = G.scene.background; G.scene.background = new THREE.Color(0xE8F1F8); if (G.scene.fog) G.scene.fog.color.setHex(0xE8F1F8); }
     if (worldRoot) worldRoot.visible = false;
     if (waterMesh) waterMesh.visible = false;
     if (playerObj && playerObj.parent) playerObj.parent.remove(playerObj);
@@ -12823,6 +12828,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     INT.root = null;
     if (worldRoot) worldRoot.visible = true;
     if (waterMesh) waterMesh.visible = true;
+    if (G && G.scene) { if (INT.bg) G.scene.background = INT.bg; if (G.scene.fog) G.scene.fog.color.setHex(0xcfeaff); applyWeatherVisual(); }
     if (playerObj && playerObj.parent) playerObj.parent.remove(playerObj);
     if (worldRoot && playerObj) worldRoot.add(playerObj);
     if (INT.outside) { P.pos.x = INT.outside.x; P.pos.z = INT.outside.z; P.y = INT.outside.y; }
@@ -12836,6 +12842,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   function buildInteriorRoom(spec, id) {
     const root = INT.root;
+    // 방 밖이 비어 보이지 않게 넓은 바닥을 깐다
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), E3D.toon(0xE8E2D4));
+    outer.rotation.x = -Math.PI / 2; outer.position.y = -0.22; outer.receiveShadow = true; root.add(outer);
     const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, 0.3, ROOM.d), E3D.toon(spec.floor));
     floor.position.y = -0.15; floor.receiveShadow = true; root.add(floor);
     const wmat = E3D.toon(spec.wall);
