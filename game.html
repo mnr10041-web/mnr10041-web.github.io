@@ -875,6 +875,11 @@ img, svg { max-width: 100%; }
 .pz-next i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .dex-card.new::after { content: "NEW"; position: absolute; top: 4px; right: 4px; font-size: 8px; font-weight: 900; color: #fff; background: var(--red); border-radius: 5px; padding: 1px 4px; }
 
+/* ── 난이도 다중 선택(기본·도전·심화 + 두 가지 섞기) ───────── */
+.diff-row.diff-multi button.on { background: #E64A3B; border-color: #E64A3B; color: #fff; }
+.diff-row.diff-multi button.on + button.on { background: #7B4BE0; border-color: #7B4BE0; }
+.sw-diffchip { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 11px; font-size: 11.5px; font-weight: 900; color: #6B5A40; }
+
 /* ══════════════════════════════════════════════════════════════
    NINTENDO SWITCH GAME FORMAT — 2026 리디자인
    (app.css 뒤에 로드되어 색·컴포넌트를 게임기 UI로 바꾼다)
@@ -2712,6 +2717,65 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 }
 /* 도감 격자 아이콘 */
 .p3p-item .ic img, .p3p-item .ic svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* ── 👥 친구 초대 멀티플레이 ───────────────────────── */
+.mp-fab {
+  position: fixed; right: 10px; top: 54px; z-index: 60;
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff;
+  background: linear-gradient(135deg, #4A6BFF, #21B7D6); color: #fff;
+  font-size: 20px; line-height: 1; box-shadow: 0 3px 10px rgba(20,40,90,.28);
+  display: none; align-items: center; justify-content: center;
+}
+.mp-fab.live { background: linear-gradient(135deg, #24B36B, #12A05A); }
+.mp-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); top: 8px; z-index: 61;
+  display: none; align-items: center; gap: 6px; max-width: 92vw;
+  padding: 6px 10px; border-radius: 99px; background: rgba(24,32,54,.9); color: #fff;
+  font-size: 11.5px; font-weight: 800; box-shadow: 0 4px 12px rgba(0,0,0,.25);
+}
+.mp-bar.on { display: flex; }
+.mp-bar .dot { width: 8px; height: 8px; border-radius: 50%; background: #FFC93C; }
+.mp-bar.open .dot { background: #4FE08A; }
+.mp-bar.error .dot, .mp-bar.closed .dot { background: #FF6B5A; }
+.mp-bar .who { color: #9FE3FF; }
+.mp-bar .code { color: #FFD44F; letter-spacing: 1px; }
+.mp-bar .mp-x { border: 0; background: rgba(255,255,255,.18); color: #fff; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; }
+.mp-panel {
+  position: fixed; inset: 0; z-index: 200; display: none; align-items: center; justify-content: center;
+  background: rgba(12,16,28,.55); padding: 14px; overflow-y: auto;
+}
+.mp-panel.on { display: flex; }
+.mp-card {
+  width: min(430px, 100%); max-height: 88vh; overflow-y: auto; background: #FFFDF6;
+  border-radius: 18px; padding: 14px 14px 16px; box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  font-size: 13px; color: #2A3040; border: 2px solid #F0E2C4;
+}
+.mp-head { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+.mp-close { border: 0; background: #F2E8D4; border-radius: 50%; width: 28px; height: 28px; font-size: 14px; color: #6A5A40; }
+.mp-sub { color: #7A6A50; font-size: 12px; margin: 4px 0 10px; }
+.mp-sec { font-weight: 900; color: #4A3A22; margin: 12px 0 6px; font-size: 12.5px; }
+.mp-btn {
+  display: block; width: 100%; padding: 11px 12px; border-radius: 12px; border: 2px solid #EADFC8;
+  background: #fff; font-weight: 900; font-size: 13px; color: #4A3A22; margin-top: 6px;
+}
+.mp-btn.primary { background: linear-gradient(135deg, #4A6BFF, #21B7D6); border-color: #3A5BE8; color: #fff; }
+.mp-btn.wide { margin-top: 10px; }
+.mp-join { display: flex; gap: 6px; }
+.mp-in { flex: 1; padding: 11px 12px; border-radius: 12px; border: 2px solid #EADFC8; font-size: 14px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+.mp-join .mp-btn { width: auto; margin: 0; padding: 11px 16px; }
+.mp-note { font-size: 11px; color: #8A7A60; margin-top: 8px; line-height: 1.5; }
+.mp-err { background: #FDECEA; border: 1.5px solid #F0B4AC; color: #A03A2C; border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 800; margin-bottom: 6px; }
+.mp-wait { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; font-weight: 900; }
+.mp-small { font-size: 11.5px; color: #7A6A50; font-weight: 700; }
+.spin { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #E6DEFF; border-top-color: #4A6BFF; animation: mp-spin .8s linear infinite; }
+@keyframes mp-spin { to { transform: rotate(360deg); } }
+.mp-codebox { background: #F6F0E2; border-radius: 14px; padding: 10px; text-align: center; margin: 6px 0; }
+.mp-code-lbl { font-size: 11px; color: #7A6A50; font-weight: 800; }
+.mp-code-big { font-size: 30px; font-weight: 900; letter-spacing: 5px; color: #3A2A12; margin: 2px 0 8px; }
+.mp-peer { background: #EAF8EF; border: 1.5px solid #B6E3C6; border-radius: 12px; padding: 9px 11px; font-size: 13px; }
+.mp-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-chip { padding: 7px 11px; border-radius: 99px; border: 1.5px solid #D8CBB0; background: #fff; font-size: 12px; font-weight: 800; color: #4A3A22; }
+.mp-chip:active { background: #F2E8D4; }
 
 /* ── 주인공 선택 화면 (바이올렛 · 포코피아 공용) ──────────────── */
 .pk {
@@ -5400,109 +5464,565 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   };
 })();
 
-/* 효과음·배경음악·캐릭터 음성 — 모두 오프라인 합성 (외부 음원 없음) */
+/* 효과음·배경음악·캐릭터 음성 — 모두 오프라인 Web Audio 합성 (외부 음원 0)
+   ─────────────────────────────────────────────────────────────
+   · BGM: 리드 멜로디 + 베이스 + 코드 반주 + 드럼(하이햇·킥·스네어) 4중주
+     포코피아 = 마림바/플루트 섬 멜로디 + 스윙 베이스
+     바이올렛 = 팔데아 필드(신스·브라스) / 배틀(빠른 브라스·드럼)
+     퍼즐 = 칩튠 아케이드(위험·피버에 템포 상승)
+   · SFX: 메뉴 커서/결정/취소, 발소리, 몬스터볼 던지기·흔들기·잡기, 회복 차임,
+     레벨업 팡파르, 진화 징글, 연쇄 상승음, 하드드롭·줄 지우기, 제작·요리·풍선·포획 차임 */
 (function () {
   'use strict';
 
+  const NOTE = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+  function freq(name) {
+    if (!name || name === 'R') return 0;
+    const m = /^([A-G][#b]?)(-?\d)$/.exec(name);
+    if (!m) return 0;
+    const semi = NOTE[m[1]] + (parseInt(m[2], 10) + 1) * 12;
+    return 440 * Math.pow(2, (semi - 69) / 12);
+  }
+
   const A = {
-    ctx: null,
-    master: null,
-    sfxOn: true,
-    bgmOn: true,
-    voiceOn: true,
-    bgmTimer: null,
-    bgmStep: 0,
-    nextTime: 0,
-    started: false,
+    ctx: null, master: null, musicBus: null, sfxBus: null, comp: null,
+    sfxOn: true, bgmOn: true, voiceOn: true,
+    bgmTimer: null, started: false,
+    scene: 'home', pendingScene: null,
+    step: 0, nextTime: 0, bpmNow: 120,
 
     init: function () {
       if (this.ctx) return;
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        this.ctx = new AC();
-        this.master = this.ctx.createGain();
-        this.master.gain.value = 0.5;
-        this.master.connect(this.ctx.destination);
+        const ctx = this.ctx = new AC();
+        // 마스터 → 리미터(컴프레서) → 스피커
+        this.comp = ctx.createDynamicsCompressor();
+        this.comp.threshold.value = -12; this.comp.knee.value = 12;
+        this.comp.ratio.value = 5; this.comp.attack.value = 0.004; this.comp.release.value = 0.18;
+        this.master = ctx.createGain(); this.master.gain.value = 0.62;
+        this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0.5;
+        this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = 1.0;
+        this.musicBus.connect(this.master);
+        this.sfxBus.connect(this.master);
+        this.master.connect(this.comp);
+        this.comp.connect(ctx.destination);
       } catch (e) { this.ctx = null; }
     },
-
     resume: function () {
       this.init();
-      if (this.ctx && this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) {} }
+      if (this.ctx && this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) { } }
     },
+    now: function () { return this.ctx ? this.ctx.currentTime : 0; },
 
-    tone: function (freq, dur, type, vol, when, slideTo) {
-      if (!this.ctx || !this.sfxOn) return;
-      const t0 = when || this.ctx.currentTime;
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = type || 'sine';
-      o.frequency.setValueAtTime(freq, t0);
-      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+    /* ── 기본 발음기 ─────────────────────────────────────────── */
+    /* osc 한 개 + 게인 엔벨로프 + (선택) 필터 */
+    voice: function (o) {
+      if (!this.ctx) return null;
+      const ctx = this.ctx;
+      const t0 = o.t || ctx.currentTime;
+      const dur = Math.max(0.03, o.dur || 0.2);
+      const osc = ctx.createOscillator();
+      osc.type = o.type || 'sine';
+      const f = o.freq || 440;
+      osc.frequency.setValueAtTime(f, t0);
+      if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.slideTo), t0 + dur);
+      if (o.detune) osc.detune.value = o.detune;
+      const g = ctx.createGain();
+      const vol = o.vol == null ? 0.16 : o.vol;
+      const atk = o.attack == null ? 0.008 : o.attack;
+      const dec = o.decay == null ? dur : o.decay;
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(vol || 0.18, t0 + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g); g.connect(this.master);
-      o.start(t0); o.stop(t0 + dur + 0.02);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + atk);
+      if (o.sustain) {
+        g.gain.setValueAtTime(Math.max(0.0002, vol * o.sustain), t0 + Math.min(dur * 0.5, 0.14));
+      }
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(atk + 0.02, dec));
+      let node = osc;
+      if (o.filter) {
+        const bq = ctx.createBiquadFilter();
+        bq.type = o.filter; bq.frequency.setValueAtTime(o.cut || 1200, t0);
+        if (o.cutTo) bq.frequency.exponentialRampToValueAtTime(Math.max(80, o.cutTo), t0 + dur);
+        bq.Q.value = o.q == null ? 1 : o.q;
+        node.connect(bq); bq.connect(g);
+      } else node.connect(g);
+      g.connect(o.bus || this.sfxBus);
+      if (o.vibrato) {
+        const lfo = ctx.createOscillator(); lfo.frequency.value = o.vibrato;
+        const lg = ctx.createGain(); lg.gain.value = o.vibDepth || 4;
+        lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t0); lfo.stop(t0 + dur + 0.05);
+      }
+      osc.start(t0); osc.stop(t0 + dur + 0.04);
+      return osc;
     },
 
-    noise: function (dur, vol, when, hp) {
-      if (!this.ctx || !this.sfxOn) return;
-      const t0 = when || this.ctx.currentTime;
-      const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
-      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    noiseSrc: function (dur, t0, src0) {
+      const ctx = this.ctx;
+      const len = Math.max(1, Math.floor(ctx.sampleRate * Math.max(0.02, dur)));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      const f = this.ctx.createBiquadFilter();
-      f.type = 'highpass'; f.frequency.value = hp || 1200;
-      const g = this.ctx.createGain(); g.gain.value = vol || 0.08;
-      src.connect(f); f.connect(g); g.connect(this.master);
-      src.start(t0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        if (src0 === 'brown') { last = last * 0.7 + w * 0.3; d[i] = last; }
+        else d[i] = w * (1 - i / len);
+      }
+      const s = ctx.createBufferSource(); s.buffer = buf;
+      s.start(t0 || ctx.currentTime);
+      return s;
     },
 
-    tap: function () { this.tone(620, 0.05, 'triangle', 0.10); },
+    noise: function (dur, vol, when, hp, bus) {
+      if (!this.ctx || !this.sfxOn) return;
+      const t0 = when || this.now();
+      const src = this.noiseSrc(dur, t0);
+      const f = this.ctx.createBiquadFilter();
+      f.type = hp ? 'highpass' : 'lowpass';
+      f.frequency.value = hp || 2400;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol == null ? 0.08 : vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(0.03, dur));
+      src.connect(f); f.connect(g); g.connect(bus || this.sfxBus);
+    },
+
+    tone: function (f, dur, type, vol, when, slideTo) {
+      if (!this.ctx || !this.sfxOn) return;
+      this.voice({ freq: f, dur: dur, type: type || 'sine', vol: vol == null ? 0.16 : vol, t: when, slideTo: slideTo, bus: this.sfxBus });
+    },
+
+    /* ── 악기 ───────────────────────────────────────────────── */
+    inst: {
+      marimba: function (f, t, vol) {
+        const s = A;
+        s.voice({ freq: f, dur: 0.5, type: 'sine', vol: vol || 0.16, t: t, attack: 0.004, bus: s.musicBus });
+        s.voice({ freq: f * 4, dur: 0.12, type: 'sine', vol: (vol || 0.16) * 0.35, t: t, attack: 0.002, bus: s.musicBus });
+        s.voice({ freq: f * 10, dur: 0.05, type: 'sine', vol: (vol || 0.16) * 0.12, t: t, bus: s.musicBus });
+      },
+      flute: function (f, t, dur, vol) {
+        const s = A;
+        s.voice({ freq: f, dur: dur, type: 'sine', vol: vol || 0.13, t: t, attack: 0.045, sustain: 0.72, vibrato: 5.2, vibDepth: 3.2, bus: s.musicBus });
+        s.voice({ freq: f * 2, dur: dur, type: 'triangle', vol: (vol || 0.13) * 0.18, t: t, attack: 0.05, bus: s.musicBus });
+        if (s.ctx) {
+          const n = s.noiseSrc(0.12, t);
+          const bp = s.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 2.4;
+          const g = s.ctx.createGain(); g.gain.setValueAtTime(0.03, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+          n.connect(bp); bp.connect(g); g.connect(s.musicBus);
+        }
+      },
+      bass: function (f, t, dur, vol) {
+        const s = A;
+        s.voice({ freq: f, dur: dur, type: 'triangle', vol: vol || 0.17, t: t, attack: 0.01, bus: s.musicBus });
+        s.voice({ freq: f / 2, dur: dur * 0.9, type: 'sine', vol: (vol || 0.17) * 0.5, t: t, bus: s.musicBus });
+      },
+      brass: function (f, t, dur, vol) {
+        const s = A;
+        s.voice({ freq: f, dur: dur, type: 'sawtooth', vol: vol || 0.09, t: t, attack: 0.03, sustain: 0.6, filter: 'lowpass', cut: 900, cutTo: 2600, bus: s.musicBus });
+        s.voice({ freq: f, dur: dur, type: 'square', vol: (vol || 0.09) * 0.35, t: t, attack: 0.03, filter: 'lowpass', cut: 1800, bus: s.musicBus });
+        s.voice({ freq: f * 1.005, dur: dur, type: 'sawtooth', vol: (vol || 0.09) * 0.5, t: t, attack: 0.04, detune: 6, filter: 'lowpass', cut: 1400, bus: s.musicBus });
+      },
+      synth: function (f, t, dur, vol) {
+        const s = A;
+        s.voice({ freq: f, dur: dur, type: 'square', vol: vol || 0.08, t: t, attack: 0.012, filter: 'lowpass', cut: 3200, bus: s.musicBus });
+        s.voice({ freq: f * 1.01, dur: dur, type: 'sawtooth', vol: (vol || 0.08) * 0.45, t: t, attack: 0.02, detune: 8, filter: 'lowpass', cut: 2200, bus: s.musicBus });
+      },
+      chip: function (f, t, dur, vol) {
+        const s = A;
+        s.voice({ freq: f, dur: dur, type: 'square', vol: vol || 0.075, t: t, attack: 0.004, bus: s.musicBus });
+      },
+      pad: function (f, t, dur, vol) {
+        const s = A;
+        s.voice({ freq: f, dur: dur, type: 'sawtooth', vol: (vol || 0.05) * 0.6, t: t, attack: 0.12, sustain: 0.85, filter: 'lowpass', cut: 900, bus: s.musicBus });
+        s.voice({ freq: f * 1.5, dur: dur, type: 'sine', vol: (vol || 0.05) * 0.5, t: t, attack: 0.15, bus: s.musicBus });
+      },
+      kick: function (t) {
+        const s = A;
+        s.voice({ freq: 130, dur: 0.16, type: 'sine', vol: 0.26, t: t, attack: 0.002, slideTo: 46, bus: s.musicBus });
+      },
+      snare: function (t, vol) {
+        const s = A;
+        s.voice({ freq: 190, dur: 0.09, type: 'triangle', vol: 0.08, t: t, attack: 0.002, bus: s.musicBus });
+        if (!s.ctx) return;
+        const n = s.noiseSrc(0.12, t);
+        const hp = s.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1600;
+        const g = s.ctx.createGain(); g.gain.setValueAtTime(vol || 0.1, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        n.connect(hp); hp.connect(g); g.connect(s.musicBus);
+      },
+      hat: function (t, vol, open) {
+        const s = A;
+        if (!s.ctx) return;
+        const n = s.noiseSrc(open ? 0.16 : 0.05, t);
+        const hp = s.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = open ? 5200 : 7000;
+        const g = s.ctx.createGain(); g.gain.setValueAtTime(vol || 0.045, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (open ? 0.18 : 0.055));
+        n.connect(hp); hp.connect(g); g.connect(s.musicBus);
+      },
+      shaker: function (t) { A.noise(0.05, 0.022, t, 6800, A.musicBus); }
+    },
+
+    /* ── 곡 데이터 ─────────────────────────────────────────────
+       step = 16분음표 한 칸. 16칸 = 한 마디. lead/bass 는 음이름 또는 '.'(쉼표)
+       chords = 마디마다 [근음, 3도, 5도] (음이름) */
+    SONGS: {
+      poko: {
+        bpm: 96, swing: 0.16, bars: 8, instLead: 'marimba', instBass: 'bass', instPad: 'flute',
+        lead: [
+          'G5 . E5 . A5 . G5 . E5 . D5 . C5 . . . .',
+          'D5 . E5 . G5 . A5 . C6 . A5 . G5 . . .',
+          'E5 . G5 . A5 . C6 . D6 . C6 . A5 . G5 .',
+          'E5 . D5 . C5 . D5 . E5 . . . G5 . . .',
+          'C6 . D6 . E6 . D6 . C6 . A5 . G5 . A5 .',
+          'A5 . C6 . D6 . E6 . D6 . C6 . A5 . . .',
+          'G5 . A5 . C6 . A5 . G5 . E5 . D5 . C5 .',
+          'C5 . E5 . G5 . . . C5 . . . . . . .'
+        ],
+        chords: ['C', 'Am', 'F', 'G', 'C', 'Am', 'F', 'G'],
+        bassPat: [0, 0, 12, 0, 7, 0, 12, 0],
+        drums: 'light'
+      },
+      violet: {
+        bpm: 124, swing: 0, bars: 8, instLead: 'synth', instBass: 'bass', instPad: 'brass',
+        lead: [
+          'E5 . G5 . B5 . A5 . G5 . E5 . D5 . E5 .',
+          'G5 . A5 . B5 . D6 . B5 . A5 . G5 . . .',
+          'A5 . B5 . D6 . E6 . D6 . B5 . A5 . G5 .',
+          'E5 . G5 . A5 . G5 . E5 . D5 . C5 . . .',
+          'D6 . C6 . A5 . B5 . C6 . D6 . E6 . . .',
+          'E6 . D6 . B5 . A5 . G5 . A5 . B5 . . .',
+          'C6 . B5 . G5 . A5 . G5 . E5 . D5 . E5 .',
+          'G5 . E5 . C5 . D5 . E5 . G5 . C6 . . .'
+        ],
+        chords: ['C', 'G', 'Am', 'F', 'Am', 'F', 'G', 'C'],
+        bassPat: [0, 0, 0, 12, 0, 0, 7, 0],
+        drums: 'pop'
+      },
+      battle: {
+        bpm: 148, swing: 0, bars: 8, instLead: 'brass', instBass: 'bass', instPad: 'synth',
+        lead: [
+          'A4 . A4 C5 . A4 E5 . D5 . C5 . A4 . . .',
+          'F5 . E5 . D5 . C5 . D5 . E5 . F5 . . .',
+          'G5 . F5 . E5 . D5 . E5 . G5 . A5 . . .',
+          'A5 . G5 . E5 . D5 . C5 . D5 . E5 . . .',
+          'C5 . D5 . E5 . G5 . A5 . C6 . A5 . G5 .',
+          'F5 . E5 . D5 . C5 . A4 . C5 . D5 . . .',
+          'E5 . G5 . A5 . G5 . E5 . D5 . C5 . D5 .',
+          'E5 . D5 . C5 . A4 . G4 . A4 . C5 . . .'
+        ],
+        chords: ['Am', 'F', 'G', 'Am', 'F', 'G', 'Am', 'E'],
+        bassPat: [0, 0, 12, 0, 0, 12, 7, 0],
+        drums: 'drive'
+      },
+      puzzle: {
+        bpm: 138, swing: 0, bars: 8, instLead: 'chip', instBass: 'bass', instPad: 'chip',
+        lead: [
+          'C5 E5 G5 C6 . G5 E5 C5 D5 F5 A5 D6 . A5 F5 D5',
+          'E5 G5 B5 E6 . B5 G5 E5 F5 A5 C6 F6 . C6 A5 F5',
+          'G5 B5 D6 G6 . D6 B5 G5 A5 C6 E6 A6 . E6 C6 A5',
+          'F5 A5 C6 F6 . C6 A5 F5 G5 B5 D6 G6 . D6 B5 G5',
+          'C6 . G5 . E5 . C5 . D6 . A5 . F5 . D5 .',
+          'E6 . B5 . G5 . E5 . F6 . C6 . A5 . F5 .',
+          'G5 A5 B5 C6 D6 E6 F6 G6 . . . . C6 . . .',
+          'C6 . . G5 . . E5 . C5 . . . . . . .'
+        ],
+        chords: ['C', 'D', 'G', 'F', 'C', 'E', 'G', 'C'],
+        bassPat: [0, 12, 0, 12, 0, 12, 0, 12],
+        drums: 'arcade'
+      },
+      home: {
+        bpm: 108, swing: 0, bars: 4, instLead: 'marimba', instBass: 'bass', instPad: 'flute',
+        lead: [
+          'C5 . E5 . G5 . E5 . C5 . D5 . E5 . . .',
+          'F5 . A5 . C6 . A5 . G5 . E5 . D5 . . .',
+          'E5 . G5 . C6 . G5 . A5 . G5 . E5 . . .',
+          'D5 . E5 . C5 . . . . . . . . . . .'
+        ],
+        chords: ['C', 'F', 'C', 'G'],
+        bassPat: [0, 0, 7, 0, 0, 0, 7, 0],
+        drums: 'light'
+      }
+    },
+
+    chordFreqs: function (name) {
+      const M = {
+        C: [261.63, 329.63, 392.0], D: [293.66, 369.99, 440.0], E: [329.63, 415.3, 493.88],
+        F: [349.23, 440.0, 523.25], G: [392.0, 493.88, 587.33], A: [440.0, 554.37, 659.25],
+        Am: [440, 523.25, 659.25], Bm: [493.88, 587.33, 739.99], Em: [329.63, 392.0, 493.88],
+        Dm: [293.66, 349.23, 440.0], Cm: [261.63, 311.13, 392.0]
+      };
+      return M[name] || M.C;
+    },
+
+    detectScene: function () {
+      try {
+        if (window.BATTLE && window.BATTLE.inBattle && window.BATTLE.inBattle()) return 'battle';
+        if (document.querySelector('#scr-poko.on')) return 'poko';
+        if (document.querySelector('#scr-puzzle.on')) return 'puzzle';
+        if (document.querySelector('#scr-battle.on')) return 'violet';
+      } catch (e) { }
+      return 'home';
+    },
+    setScene: function (name) {
+      if (!this.SONGS[name]) name = 'home';
+      if (name === this.scene) return;
+      this.scene = name;
+      this.step = 0;
+      if (this.bgmTimer) { this.nextTime = this.now() + 0.06; }
+    },
+
+    startBgm: function () {
+      if (!this.bgmOn) return;
+      this.resume();
+      if (!this.ctx) return;
+      if (this.bgmTimer) return;
+      this.started = true;
+      this.scene = this.detectScene();
+      this.step = 0;
+      this.nextTime = this.ctx.currentTime + 0.12;
+      const self = this;
+      const tick = function () {
+        if (!self.bgmOn || !self.ctx) return;
+        const scene = self.detectScene();
+        if (scene !== self.scene) self.setScene(scene);
+        const song = self.SONGS[self.scene] || self.SONGS.home;
+        let bpm = song.bpm;
+        /* 퍼즐: 위험·피버에 살짝 빨라진다 */
+        if (self.scene === 'puzzle' && window.PUZZLE && window.PUZZLE.st) {
+          const st = window.PUZZLE.st;
+          if (st.fever > 0) bpm += 22;
+          else if (st.charge >= 2) bpm += 8;
+        }
+        self.bpmNow = bpm;
+        const spb = 60 / bpm / 4;            // 16분음표 길이
+        while (self.nextTime < self.ctx.currentTime + 0.4) {
+          const swing = song.swing && (self.step % 2 === 1) ? spb * song.swing : 0;
+          self.playStep(song, self.step, self.nextTime + swing, spb);
+          self.nextTime += spb;
+          self.step++;
+        }
+      };
+      this.bgmTimer = setInterval(tick, 60);
+      tick();
+    },
+
+    playStep: function (song, step, t, spb) {
+      const s = this;
+      const bars = song.bars;
+      const bar = Math.floor(step / 16) % bars;
+      const k = step % 16;
+      const line = song.lead[bar] || '';
+      const tok = line.split(' ');
+      const note = tok[k];
+      const inst = this.inst[song.instLead] || this.inst.synth;
+      /* 리드 */
+      if (note && note !== '.' && note !== 'R') {
+        let len = 1;
+        while (k + len < 16 && (!tok[k + len] || tok[k + len] === '.')) len++;
+        const dur = spb * Math.max(1.2, len);
+        const f = freq(note);
+        if (f) {
+          if (song.instLead === 'marimba') this.inst.marimba(f, t, 0.15);
+          else if (song.instLead === 'chip') this.inst.chip(f, t, Math.min(0.16, dur * 0.9), 0.075);
+          else inst(f, t, dur * 0.92, 0.085);
+        }
+      }
+      /* 코드 반주 — 마디 첫 박·셋째 박 */
+      const ch = this.chordFreqs(song.chords[bar]);
+      if (k === 0 || k === 8) {
+        const voicing = k === 0 ? ch : [ch[1], ch[2], ch[0] * 2];
+        const padInst = this.inst[song.instPad] || this.inst.pad;
+        voicing.forEach(function (f, i) { padInst(f, t + i * 0.008, spb * 7.2, song.instPad === 'flute' ? 0.055 : 0.045); });
+      }
+      /* 베이스 — 패턴(0,12,7) */
+      if (k % 2 === 0) {
+        const idx = k / 2;
+        const off = song.bassPat[idx % song.bassPat.length];
+        if (off != null) {
+          const root = ch[0] / 2;
+          const f = off === 0 ? root : (off === 12 ? root * 2 : root * 1.4983);
+          this.inst.bass(f, t, spb * (song.drums === 'drive' ? 1.2 : 1.7), 0.15);
+        }
+      }
+      /* 드럼 */
+      const d = song.drums;
+      if (d === 'light') {
+        if (k === 0 || k === 8) this.inst.kick(t);
+        if (k === 4 || k === 12) this.inst.hat(t, 0.03);
+        if (k % 2 === 0) this.inst.shaker(t);
+      } else if (d === 'pop') {
+        if (k === 0 || k === 6 || k === 8 || k === 14) this.inst.kick(t);
+        if (k === 4 || k === 12) this.inst.snare(t, 0.075);
+        if (k % 2 === 0) this.inst.hat(t, k % 4 === 2 ? 0.035 : 0.02);
+      } else if (d === 'drive') {
+        if (k === 0 || k === 3 || k === 8 || k === 11) this.inst.kick(t);
+        if (k === 4 || k === 12) this.inst.snare(t, 0.1);
+        if (k % 2 === 0) this.inst.hat(t, 0.03);
+        if (k === 14) this.inst.hat(t, 0.03, true);
+      } else if (d === 'arcade') {
+        if (k === 0 || k === 8) this.inst.kick(t);
+        if (k === 4 || k === 12) this.inst.snare(t, 0.06);
+        if (k % 2 === 1) this.inst.hat(t, 0.022);
+      }
+    },
+
+    stopBgm: function () {
+      if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; }
+    },
+    setBgm: function (on) {
+      this.bgmOn = !!on;
+      if (on) this.startBgm(); else this.stopBgm();
+    },
+    setSfx: function (on) { this.sfxOn = !!on; if (!on) { try { this.stopWind(); } catch (e) { } } },
+    setVoice: function (on) { this.voiceOn = !!on; if (!on) this.stopSpeak(); },
+
+    /* ── UI 효과음 ───────────────────────────────────────────── */
+    tap: function () {   // 메뉴 커서
+      this.voice({ freq: 1180, dur: 0.045, type: 'triangle', vol: 0.05, attack: 0.002 });
+      this.voice({ freq: 590, dur: 0.05, type: 'sine', vol: 0.04, attack: 0.002 });
+    },
+    ok: function () {    // 결정
+      const t = this.now();
+      this.voice({ freq: 784, dur: 0.09, type: 'triangle', vol: 0.11, t: t });
+      this.voice({ freq: 1175, dur: 0.12, type: 'triangle', vol: 0.10, t: t + 0.06 });
+      this.noise(0.04, 0.03, t, 5200);
+    },
+    cancel: function () {
+      const t = this.now();
+      this.voice({ freq: 460, dur: 0.09, type: 'triangle', vol: 0.09, t: t, slideTo: 300 });
+    },
     correct: function () {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      this.tone(659, 0.12, 'triangle', 0.16, t);
-      this.tone(880, 0.12, 'triangle', 0.15, t + 0.09);
-      this.tone(1175, 0.2, 'sine', 0.13, t + 0.18);
+      const t = this.now();
+      [1046, 1318, 1568].forEach((f, i) => this.voice({ freq: f, dur: 0.16, type: 'triangle', vol: 0.12, t: t + i * 0.055 }));
+      this.noise(0.10, 0.03, t + 0.02, 5000);
     },
     wrong: function () {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      this.tone(200, 0.18, 'sawtooth', 0.10, t, 130);
-      this.tone(150, 0.22, 'square', 0.06, t + 0.1, 90);
+      const t = this.now();
+      this.voice({ freq: 220, dur: 0.20, type: 'sawtooth', vol: 0.10, t: t, slideTo: 130, filter: 'lowpass', cut: 900 });
+      this.voice({ freq: 165, dur: 0.24, type: 'square', vol: 0.05, t: t + 0.10, slideTo: 90 });
     },
-    combo: function (n) {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      const base = 740 + Math.min(n, 8) * 55;
-      this.tone(base, 0.08, 'square', 0.09, t);
-      this.tone(base * 1.25, 0.1, 'square', 0.08, t + 0.07);
+    coin: function () {
+      const t = this.now();
+      this.voice({ freq: 1318, dur: 0.06, type: 'square', vol: 0.06, t: t });
+      this.voice({ freq: 1760, dur: 0.16, type: 'square', vol: 0.055, t: t + 0.055 });
     },
-    capture: function () {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      [880, 1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.14, 'sine', 0.12, t + i * 0.07));
-      this.noise(0.2, 0.05, t, 2400);
-    },
-    evolve: function () {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      const notes = [523, 659, 784, 1046, 1318];
-      notes.forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.14, t + i * 0.11));
-      this.tone(1568, 0.5, 'sine', 0.12, t + 0.6);
-      this.noise(0.5, 0.04, t + 0.55, 3000);
-    },
-    levelup: function () {
-     const t = this.ctx ? this.ctx.currentTime : 0;
-      [784, 988, 1175].forEach((f, i) => this.tone(f, 0.12, 'square', 0.10, t + i * 0.08));
+    win: function () {
+      const t = this.now();
+      [[784, 0], [988, 0.09], [1175, 0.18], [1568, 0.27]].forEach(p => this.voice({ freq: p[0], dur: 0.22, type: 'triangle', vol: 0.12, t: t + p[1] }));
     },
     fanfare: function () {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      [[523, 0], [659, .12], [784, .24], [1046, .36]].forEach(p => this.tone(p[0], 0.3, 'triangle', 0.13, t + p[1]));
+      const t = this.now();
+      [[523, 0, 0.16], [659, 0.12, 0.16], [784, 0.24, 0.18], [1046, 0.38, 0.42], [1318, 0.5, 0.3]]
+        .forEach(p => this.voice({ freq: p[0], dur: p[2], type: 'square', vol: 0.09, t: t + p[1], filter: 'lowpass', cut: 3800 }));
+      [[261, 0], [392, 0.38]].forEach(p => this.voice({ freq: p[0], dur: 0.5, type: 'triangle', vol: 0.11, t: t + p[1] }));
+      this.inst.snare && this.inst.snare(t + 0.38, 0.09);
+    },
+    levelup: function () {
+      const t = this.now();
+      [784, 988, 1175, 1568].forEach((f, i) => this.voice({ freq: f, dur: 0.14, type: 'square', vol: 0.08, t: t + i * 0.07 }));
+      this.noise(0.3, 0.03, t + 0.02, 6000);
+    },
+    evolve: function () {
+      const t = this.now();
+      const notes = [523, 659, 784, 1046, 1318, 1568];
+      notes.forEach((f, i) => {
+        this.voice({ freq: f, dur: 0.3, type: 'triangle', vol: 0.11, t: t + i * 0.10, vibrato: 5 });
+        this.voice({ freq: f * 2, dur: 0.2, type: 'sine', vol: 0.04, t: t + i * 0.10 + 0.02 });
+      });
+      this.noise(0.9, 0.03, t + 0.1, 4200);
+      [1318, 1568, 2093].forEach((f, i) => this.voice({ freq: f, dur: 0.5, type: 'sine', vol: 0.09, t: t + 0.66 + i * 0.05 }));
+    },
+    heal: function () {
+      const t = this.now();
+      [880, 1108, 1318, 1760].forEach((f, i) => this.voice({ freq: f, dur: 0.22, type: 'sine', vol: 0.09, t: t + i * 0.075, attack: 0.02 }));
+      this.noise(0.35, 0.02, t, 6500);
+    },
+    combo: function (n) {   // 연쇄 상승
+      const t = this.now();
+      const base = 660;
+      const mult = Math.pow(1.122, Math.min(n, 12));
+      this.voice({ freq: base * mult, dur: 0.10, type: 'square', vol: 0.08, t: t });
+      this.voice({ freq: base * mult * 1.5, dur: 0.12, type: 'square', vol: 0.06, t: t + 0.06 });
+      this.noise(0.05, 0.025, t, 7200);
+    },
+    capture: function () {   // 몬스터볼 던지기 → 흔들기 2번 → 잡힘
+      const t = this.now();
+      this.voice({ freq: 900, dur: 0.16, type: 'sine', vol: 0.09, t: t, slideTo: 300 });
+      this.noise(0.12, 0.04, t, 3000);
+      [0.28, 0.62].forEach(d => {
+        this.voice({ freq: 520, dur: 0.07, type: 'square', vol: 0.07, t: t + d });
+        this.voice({ freq: 400, dur: 0.06, type: 'square', vol: 0.05, t: t + d + 0.09 });
+      });
+      [1046, 1318, 1568, 2093].forEach((f, i) => this.voice({ freq: f, dur: 0.18, type: 'triangle', vol: 0.10, t: t + 0.98 + i * 0.06 }));
+      this.inst.snare(t + 0.98, 0.08);
+    },
+    ballThrow: function () {
+      const t = this.now();
+      this.voice({ freq: 1200, dur: 0.18, type: 'sine', vol: 0.07, t: t, slideTo: 420 });
+      this.noise(0.10, 0.03, t, 3600);
+    },
+    ballShake: function (n) {
+      const t = this.now();
+      const f = 480 + (n || 0) * 90;
+      this.voice({ freq: f, dur: 0.07, type: 'square', vol: 0.06, t: t });
+      this.voice({ freq: f * 0.75, dur: 0.06, type: 'square', vol: 0.045, t: t + 0.08 });
+    },
+    step: function (run) {
+      const t = this.now();
+      this.noise(run ? 0.05 : 0.07, run ? 0.026 : 0.032, t, 900);
+      this.voice({ freq: run ? 150 : 120, dur: 0.06, type: 'sine', vol: 0.035, t: t, slideTo: 70 });
+    },
+    hardDrop: function () {
+      const t = this.now();
+      this.voice({ freq: 220, dur: 0.10, type: 'square', vol: 0.10, t: t, slideTo: 60 });
+      this.noise(0.10, 0.06, t, 700);
+      this.voice({ freq: 90, dur: 0.14, type: 'sine', vol: 0.09, t: t + 0.02 });
+    },
+    lineClear: function (n) {
+      const t = this.now();
+      const k = Math.min(4, n || 1);
+      for (let i = 0; i < k; i++) {
+        [880, 1175, 1568].forEach((f, j) => this.voice({ freq: f * (1 + i * 0.08), dur: 0.10, type: 'square', vol: 0.06, t: t + i * 0.05 + j * 0.03 }));
+      }
+      this.noise(0.22, 0.04, t, 5200);
+    },
+    chain: function (n) {
+      const t = this.now();
+      const k = Math.min(12, Math.max(1, n || 1));
+      const f = 523 * Math.pow(1.12, k - 1);
+      this.voice({ freq: f, dur: 0.11, type: 'square', vol: 0.09, t: t });
+      this.voice({ freq: f * 1.335, dur: 0.12, type: 'triangle', vol: 0.07, t: t + 0.05 });
+      this.voice({ freq: f * 2, dur: 0.14, type: 'sine', vol: 0.05, t: t + 0.09 });
+    },
+    craft: function () {   // 제작 망치질
+      const t = this.now();
+      [0, 0.16, 0.32].forEach((d, i) => {
+        this.noise(0.06, 0.05 - i * 0.01, t + d, 2200);
+        this.voice({ freq: 640 - i * 60, dur: 0.07, type: 'triangle', vol: 0.07, t: t + d });
+      });
+      this.noise(0.2, 0.03, t + 0.42, 4600);
+    },
+    cook: function () {   // 요리 냄비 끓기
+      const t = this.now();
+      for (let i = 0; i < 5; i++) this.noise(0.08, 0.02, t + i * 0.09, 1400 + i * 220);
+      [523, 659, 784].forEach((f, i) => this.voice({ freq: f, dur: 0.15, type: 'sine', vol: 0.06, t: t + 0.5 + i * 0.07 }));
+    },
+    balloon: function () {   // 풍선 터짐
+      const t = this.now();
+      this.noise(0.09, 0.09, t, 1800);
+      this.voice({ freq: 900, dur: 0.10, type: 'sine', vol: 0.07, t: t, slideTo: 200 });
+      [1046, 1568].forEach((f, i) => this.voice({ freq: f, dur: 0.14, type: 'triangle', vol: 0.07, t: t + 0.1 + i * 0.07 }));
+    },
+    splash: function () {
+      const t = this.now();
+      this.noise(0.24, 0.06, t, 700);
+      this.voice({ freq: 700, dur: 0.1, type: 'sine', vol: 0.05, t: t, slideTo: 320 });
+    },
+    sting: function () {
+      const t = this.now();
+      this.voice({ freq: 880, dur: 0.08, type: 'sawtooth', vol: 0.10, t: t, slideTo: 420 });
+      this.voice({ freq: 300, dur: 0.18, type: 'square', vol: 0.07, t: t + 0.06, slideTo: 180 });
+      this.noise(0.14, 0.05, t, 2600);
     },
 
-    /* ── 바람소리(풍선 근접) — 거리에 따라 커진다 ── */
+    /* ── 바람소리(풍선 근접) ── */
     wind: { src: null, gain: null, filter: null, level: 0 },
     startWind: function () {
       this.resume();
@@ -5514,13 +6034,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       let last = 0;
       for (let i = 0; i < len; i++) {
         const w = Math.random() * 2 - 1;
-        last = last * 0.86 + w * 0.14;          // 부드러운 돌풍
+        last = last * 0.86 + w * 0.14;
         d[i] = last * (0.7 + 0.3 * Math.sin(i / len * Math.PI * 6));
       }
       const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = 0.7;
       const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(f); f.connect(g); g.connect(this.master);
+      src.connect(f); f.connect(g); g.connect(this.sfxBus);
       src.start();
       this.wind = { src: src, gain: g, filter: f, level: 0 };
     },
@@ -5542,68 +6062,46 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       this.wind = { src: null, gain: null, filter: null, level: 0 };
     },
 
-    /* ── 곤충·물고기 소리 (종류별) ── */
+    /* ── 곤충·물고기 소리 ── */
     bug: function (kind) {
       if (!this.ctx || !this.sfxOn) return;
-      const t = this.ctx.currentTime;
+      const t = this.now();
       const k = String(kind || 'cricket');
       if (k === 'cicada' || k === '매미') {
-        // 매미: 빠른 고음 진동
-        for (let i = 0; i < 7; i++) this.tone(3400 + Math.sin(i) * 180, 0.045, 'sawtooth', 0.035, t + i * 0.055, 3100);
+        for (let i = 0; i < 8; i++) this.voice({ freq: 3400 + Math.sin(i) * 180, dur: 0.045, type: 'sawtooth', vol: 0.03, t: t + i * 0.05, slideTo: 3100 });
       } else if (k === 'cricket' || k === '귀뚜라미') {
-        // 귀뚜라미: 짧은 찌르찌르
-        this.tone(2250, 0.05, 'sine', 0.055, t);
-        this.tone(2500, 0.05, 'sine', 0.045, t + 0.09);
-        this.tone(2250, 0.05, 'sine', 0.04, t + 0.18);
+        [0, 0.09, 0.18].forEach((d, i) => this.voice({ freq: i % 2 ? 2500 : 2250, dur: 0.05, type: 'sine', vol: 0.05, t: t + d }));
       } else if (k === 'bee' || k === '벌') {
-        // 벌: 낮게 웅웅
-        this.tone(190, 0.55, 'sawtooth', 0.05, t, 240);
+        this.voice({ freq: 190, dur: 0.55, type: 'sawtooth', vol: 0.05, t: t, slideTo: 240, vibrato: 26, vibDepth: 12 });
         this.noise(0.5, 0.012, t, 300);
       } else if (k === 'butterfly' || k === '나비') {
-        // 나비: 아주 부드러운 날갯짓
         this.noise(0.12, 0.018, t, 4200);
         this.noise(0.12, 0.014, t + 0.14, 4800);
       } else if (k === 'beetle' || k === '딱정벌레') {
-        this.tone(420, 0.08, 'square', 0.03, t, 300);
+        this.voice({ freq: 420, dur: 0.08, type: 'square', vol: 0.03, t: t, slideTo: 300 });
         this.noise(0.06, 0.02, t, 2200);
       } else if (k === 'dragonfly' || k === '잠자리') {
-        this.tone(1500, 0.06, 'triangle', 0.03, t, 1200);
+        this.voice({ freq: 1500, dur: 0.06, type: 'triangle', vol: 0.03, t: t, slideTo: 1200 });
         this.noise(0.10, 0.014, t, 5200);
       } else if (k === 'scorpion' || k === '전갈' || k === 'tarantula' || k === '타란튤라') {
         this.noise(0.16, 0.03, t, 900);
-        this.tone(120, 0.14, 'sawtooth', 0.04, t, 90);
+        this.voice({ freq: 120, dur: 0.14, type: 'sawtooth', vol: 0.04, t: t, slideTo: 90 });
       } else {
-        this.tone(2600, 0.05, 'sine', 0.04, t);
-        this.tone(2900, 0.05, 'sine', 0.035, t + 0.1);
+        this.voice({ freq: 2600, dur: 0.05, type: 'sine', vol: 0.04, t: t });
+        this.voice({ freq: 2900, dur: 0.05, type: 'sine', vol: 0.035, t: t + 0.1 });
       }
     },
     fish: function () {
       if (!this.ctx || !this.sfxOn) return;
-      const t = this.ctx.currentTime;
+      const t = this.now();
       this.noise(0.20, 0.035, t, 900);
-      this.tone(520, 0.12, 'sine', 0.05, t + 0.05, 240);
-    },
-    splash: function () {
-      if (!this.ctx || !this.sfxOn) return;
-      const t = this.ctx.currentTime;
-      this.noise(0.24, 0.06, t, 700);
-      this.tone(700, 0.1, 'sine', 0.05, t, 320);
-    },
-    sting: function () {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      this.tone(880, 0.08, 'sawtooth', 0.10, t, 420);
-      this.tone(300, 0.18, 'square', 0.07, t + 0.06, 180);
-      this.noise(0.14, 0.05, t, 2600);
-    },
-    heal: function () {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      [660, 880, 1100].forEach((f, i) => this.tone(f, 0.16, 'sine', 0.10, t + i * 0.09));
+      this.voice({ freq: 520, dur: 0.12, type: 'sine', vol: 0.05, t: t + 0.05, slideTo: 240 });
     },
 
-    /* ── 포켓몬 울음소리풍 효과음 ── */
+    /* ── 포켓몬 울음소리풍 ── */
     cry: function (id) {
       if (!this.ctx || !this.sfxOn) return;
-      const t = this.ctx.currentTime;
+      const t = this.now();
       const map = {
         naoha: [[720, 0.1, 980], [980, 0.14, 1180]],
         narote: [[660, 0.1, 900], [900, 0.16, 1100]],
@@ -5625,148 +6123,32 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         default: [[600, 0.12, 820], [820, 0.16, 660]]
       };
       const seq = map[id] || map.default;
-      seq.forEach((s, i) => this.tone(s[0], s[1], 'square', 0.07, t + i * 0.13, s[2]));
+      seq.forEach((s, i) => this.voice({ freq: s[0], dur: s[1], type: 'square', vol: 0.06, t: t + i * 0.13, slideTo: s[2], filter: 'lowpass', cut: 2600 }));
       this.noise(0.1, 0.02, t, 2000);
     },
 
-    /* ── 배경음악: 밝고 경쾌한 오리지널 모험 멜로디 루프 ── */
-    BGM: {
-      bpm: 126,
-      melody: [
-        ['G4', .5], ['E4', .5], ['G4', .5], ['A4', 1], ['G4', .5], ['E4', 1],
-        ['D4', .5], ['E4', .5], ['C4', 2], ['R', .5], ['E4', .5],
-        ['D4', .5], ['E4', .5], ['G4', .5], ['A4', 1], ['C5', .5], ['A4', .5], ['G4', .5],
-        ['B4', .5], ['G4', 1], ['E4', 1.5], ['R', .5],
-        ['C5', .5], ['D5', .5], ['E5', .5], ['D5', 1], ['C5', .5], ['A4', .5],
-        ['A4', .5], ['C5', .5], ['D5', .5], ['E5', 1.5], ['D5', .5],
-        ['D5', .5], ['C5', .5], ['A4', .5], ['G4', 1], ['A4', .5], ['G4', .5],
-        ['G4', 1], ['E4', 1], ['C4', 1], ['R', .5], ['G4', .5]
-      ],
-      chords: ['C', 'Am', 'F', 'G', 'C', 'Am', 'F', 'G'],
-      chordOf: function (name) {
-        const t = { C: [261.6, 329.6, 392.0], Am: [220, 261.6, 329.6], F: [174.6, 220, 261.6], G: [196, 246.9, 293.7] };
-        return t[name] || t.C;
-      }
-    },
-
-    noteFreq: function (n) {
-      const m = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
-      if (n === 'R') return 0;
-      const mm = /^([A-G]#?)(\d)$/.exec(n);
-      if (!mm) return 0;
-      const semi = m[mm[1]] + (parseInt(mm[2], 10) + 1) * 12;
-      return 440 * Math.pow(2, (semi - 69) / 12);
-    },
-
-    startBgm: function () {
-      if (!this.bgmOn) return;
-      this.resume();
-      if (!this.ctx) return;
-      if (this.bgmTimer) return;
-      this.started = true;
-      this.nextTime = this.ctx.currentTime + 0.15;
-      this.bgmStep = 0;
-      const self = this;
-      const tick = function () {
-        if (!self.bgmOn || !self.ctx) return;
-        const eighth = 60 / self.BGM.bpm / 2;
-        while (self.nextTime < self.ctx.currentTime + 0.35) {
-          self.scheduleStep(self.nextTime, eighth);
-          self.nextTime += eighth;
-          self.bgmStep++;
-        }
-      };
-      this.bgmTimer = setInterval(tick, 60);
-      tick();
-    },
-
-    scheduleStep: function (t, eighth) {
-      if (!this._steps) {
-        const steps = new Array(64).fill(null);
-        let pos = 0;
-        this.BGM.melody.forEach(function (n) {
-          const slot = Math.round(pos * 2);
-          if (slot >= 0 && slot < 64 && n[0] !== 'R') steps[slot] = n[0];
-          pos += n[1];
-          if (pos >= 4) pos -= 4;
-        });
-        this._steps = steps;
-      }
-      const s = this.bgmStep % 64;
-      const note = this._steps[s];
-      if (note) {
-        const f = this.noteFreq(note);
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = 'triangle';
-        o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.055, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-        o.connect(g); g.connect(this.master);
-        o.start(t); o.stop(t + 0.24);
-      }
-      // 코드 반주: 마디 첫 박과 셋째 박
-      if (s % 8 === 0 || s % 8 === 4) {
-        const bar = Math.floor(s / 8) % 8;
-        const ch = this.BGM.chordOf(this.BGM.chords[bar]);
-        const root = s % 8 === 0 ? ch[0] / 2 : ch[1] / 2;
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = 'sine';
-        o.frequency.value = root;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.05, t + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-        o.connect(g); g.connect(this.master);
-        o.start(t); o.stop(t + 0.5);
-      }
-      if (s % 2 === 1) this.noise(0.03, 0.012, t, 6000);
-    },
-
-    stopBgm: function () {
-      if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; }
-    },
-
-    setBgm: function (on) {
-      this.bgmOn = !!on;
-      if (on) this.startBgm(); else this.stopBgm();
-    },
-    setSfx: function (on) { this.sfxOn = !!on; },
-    setVoice: function (on) { this.voiceOn = !!on; if (!on) this.stopSpeak(); },
-
-    /* ── 캐릭터 음성 (Web Speech API) ── */
+    /* ── 캐릭터 음성 ── */
     VOICE: {
-      '리코': { pitch: 1.35, rate: 1.03 },
-      '로드': { pitch: 0.82, rate: 1.12 },
-      '도트': { pitch: 1.02, rate: 0.94 },
-      '나오하': { pitch: 1.7, rate: 1.12 },
-      '뜨아거': { pitch: 0.65, rate: 1.14 },
-      '꾸왁스': { pitch: 1.5, rate: 1.0 },
-      '캡틴 피카츄': { pitch: 1.8, rate: 1.2 },
-      '테라파고스': { pitch: 0.95, rate: 0.9 }
+      '리코': { pitch: 1.35, rate: 1.03 }, '로드': { pitch: 0.82, rate: 1.12 }, '도트': { pitch: 1.02, rate: 0.94 },
+      '나오하': { pitch: 1.7, rate: 1.12 }, '뜨아거': { pitch: 0.65, rate: 1.14 }, '꾸왁스': { pitch: 1.5, rate: 1.0 },
+      '캡틴 피카츄': { pitch: 1.8, rate: 1.2 }, '테라파고스': { pitch: 0.95, rate: 0.9 }
     },
-
     babble: function (who, len) {
       if (!this.ctx || !this.sfxOn) return;
       const base = { '리코': 720, '로드': 300, '도트': 520, '나오하': 940, '뜨아거': 260, '꾸왁스': 860, '캡틴 피카츄': 1080, '테라파고스': 380 }[who] || 620;
       const n = Math.min(6, Math.max(2, Math.round((len || 8) / 7)));
-      const t0 = this.ctx.currentTime;
+      const t0 = this.now();
       for (let i = 0; i < n; i++) {
         const f = base * (1 + (Math.random() * 0.3 - 0.12));
-        this.tone(f, 0.055, 'square', 0.045, t0 + i * 0.085, f * 0.82);
+        this.voice({ freq: f, dur: 0.055, type: 'square', vol: 0.04, t: t0 + i * 0.085, slideTo: f * 0.82 });
       }
     },
-
     speak: function (who, text) {
       if (!this.voiceOn || !('speechSynthesis' in window)) return false;
       try {
         const v = this.VOICE[who] || { pitch: 1.1, rate: 1 };
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ko-KR';
-        u.pitch = v.pitch;
-        u.rate = v.rate;
-        u.volume = 1;
+        u.lang = 'ko-KR'; u.pitch = v.pitch; u.rate = v.rate; u.volume = 1;
         const voices = window.speechSynthesis.getVoices() || [];
         const ko = voices.find(x => /ko[-_]KR/i.test(x.lang)) || voices.find(x => /^ko/i.test(x.lang));
         if (!ko) { this.babble(who, text ? text.length : 8); return false; }
@@ -5776,9 +6158,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         return true;
       } catch (e) { return false; }
     },
-    stopSpeak: function () {
-      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
-    }
+    stopSpeak: function () { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { } }
   };
 
   window.SND = A;
@@ -5880,7 +6260,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       played: {},
       wrongCount: {},
       wrongList: [],
-      level: { mode: 'grade', id: 'e4', diff: 'normal' },
+      level: { mode: 'grade', id: 'e4', diff: 'normal', diffs: ['basic'] },
       master: false,
       poko: null,
       battle: null,
@@ -6175,12 +6555,50 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     diff: function () { return this.state.level.diff === 'hard' ? 'hard' : 'normal'; },
     setDiff: function (d) {
       this.state.level.diff = d === 'hard' ? 'hard' : 'normal';
+      this.state.level.diffs = [d === 'hard' ? 'challenge' : 'basic'];
       this.save();
     },
-    playTier: function () {
+    /* ── 난이도: 기본 · 도전 · 심화 ──
+       한 개만 고르거나, 두 개를 함께 골라 문제를 섞어 낼 수 있다(반반). */
+    DIFF_OFFSET: { basic: 0, challenge: 1, deep: 2 },
+    DIFF_NAME: { basic: '기본', challenge: '도전', deep: '심화' },
+    diffs: function () {
+      const ok = ['basic', 'challenge', 'deep'];
+      let arr = Array.isArray(this.state.level.diffs) ? this.state.level.diffs : [];
+      arr = arr.filter(function (d, i) { return ok.indexOf(d) >= 0 && arr.indexOf(d) === i; }).slice(0, 2);
+      if (!arr.length) arr = [this.diff() === 'hard' ? 'challenge' : 'basic'];
+      return arr;
+    },
+    setDiffs: function (arr) {
+      const ok = ['basic', 'challenge', 'deep'];
+      let a = (arr || []).filter(function (d, i) { return ok.indexOf(d) >= 0 && arr.indexOf(d) === i; }).slice(0, 2);
+      if (!a.length) a = ['basic'];
+      this.state.level.diffs = a;
+      this.state.level.diff = a.some(d => d !== 'basic') ? 'hard' : 'normal';
+      this.save();
+    },
+    /* 켜고 끄기 — 이미 2개면 가장 먼저 고른 것을 바꾼다 */
+    toggleDiff: function (d) {
+      if (['basic', 'challenge', 'deep'].indexOf(d) < 0) return this.diffs();
+      let a = this.diffs().slice();
+      const i = a.indexOf(d);
+      if (i >= 0) { if (a.length > 1) a.splice(i, 1); }
+      else { a.push(d); if (a.length > 2) a.shift(); }
+      this.setDiffs(a);
+      return this.diffs();
+    },
+    diffLabel: function () {
+      return this.diffs().map(d => this.DIFF_NAME[d]).join(' + ');
+    },
+    playTiers: function () {
       const t = this.tier();
       if (t === null) return null;
-      return this.diff() === 'hard' ? Math.min(4, t + 1) : t;
+      const off = this.DIFF_OFFSET;
+      return this.diffs().map(d => Math.min(4, t + (off[d] || 0)));
+    },
+    playTier: function () {
+      const ts = this.playTiers();
+      return ts && ts.length ? ts[0] : null;
     },
 
     /* ── 과목 ── */
@@ -7037,6 +7455,32 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     g.camera.updateProjectionMatrix();
   }
 
+  /* 캔버스가 화면 크기와 어긋나 있으면(다른 게임을 켰다 돌아온 뒤 1×1 로 남는 문제) 다시 맞춘다 */
+  function sizeCheck(g) {
+    if (!g || g.fallback || !g.renderer) return false;
+    const el = g.renderer.domElement.parentElement;
+    if (!el) return false;
+    const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);
+    if (w <= 1 || h <= 1) return false;
+    const pr = Math.min(window.devicePixelRatio || 1, 1.6);
+    const cv = g.renderer.domElement;
+    if (Math.abs(cv.width - w * pr) > 2 || Math.abs(cv.height - h * pr) > 2) { resize(g); return true; }
+    return false;
+  }
+
+  /* 렌더러 정리 — 게임 화면을 새로 만들 때 이전 WebGL 컨텍스트를 반납한다 */
+  function dispose(g) {
+    if (!g) return;
+    try {
+      if (g.renderer) {
+        g.renderer.dispose();
+        if (g.renderer.forceContextLoss) g.renderer.forceContextLoss();
+        const cv = g.renderer.domElement;
+        if (cv && cv.parentNode) cv.parentNode.removeChild(cv);
+      }
+    } catch (e) { }
+  }
+
   /* ── 하늘 · 해/달 · 별 · 구름 ──────────────────── */
   function sky(g, opt) {
     opt = opt || {};
@@ -7404,13 +7848,44 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
 
+  /* ── 이름표·말풍선 스프라이트 (멀티 친구 표시) ───── */
+  function nameTag(text, opts) {
+    opts = opts || {};
+    const pad = 12, fs = 34;
+    const cv = document.createElement('canvas');
+    const ctx = cv.getContext('2d');
+    ctx.font = 'bold ' + fs + 'px system-ui, sans-serif';
+    const w = Math.ceil(ctx.measureText(text).width) + pad * 2;
+    cv.width = Math.max(64, w); cv.height = 56;
+    const c2 = cv.getContext('2d');
+    c2.font = 'bold ' + fs + 'px system-ui, sans-serif';
+    c2.fillStyle = opts.bg || 'rgba(26,34,56,.82)';
+    const r = 16;
+    c2.beginPath();
+    c2.moveTo(r, 0); c2.lineTo(cv.width - r, 0); c2.quadraticCurveTo(cv.width, 0, cv.width, r);
+    c2.lineTo(cv.width, cv.height - r); c2.quadraticCurveTo(cv.width, cv.height, cv.width - r, cv.height);
+    c2.lineTo(r, cv.height); c2.quadraticCurveTo(0, cv.height, 0, cv.height - r);
+    c2.lineTo(0, r); c2.quadraticCurveTo(0, 0, r, 0); c2.closePath(); c2.fill();
+    c2.fillStyle = opts.color || '#FFFFFF';
+    c2.textAlign = 'center'; c2.textBaseline = 'middle';
+    c2.fillText(text, cv.width / 2, cv.height / 2 + 1);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    const scale = (opts.scale || 0.012);
+    sp.scale.set(cv.width * scale, cv.height * scale, 1);
+    sp.renderOrder = 999;
+    return sp;
+  }
+
   window.E3D = {
-    create: create, resize: resize, sky: sky, applySky: applySky,
+    create: create, resize: resize, sizeCheck: sizeCheck, dispose: dispose, sky: sky, applySky: applySky,
     weatherFx: weatherFx, updateWeather: updateWeather,
     monSprite: monSprite, buildCharacter: buildCharacter,
     joystick: joystick, groundSpan: groundSpan, fitDistance: fitDistance, setCamByLook: setCamByLook,
     estimateDistance: estimateDistance,
-    charPortrait: charPortrait,
+    charPortrait: charPortrait, nameTag: nameTag,
     toon: toon, box: box, cyl: cyl, cone: cone, sphere: sphere, mesh: mesh,
     roundRectTex: roundRectTex, texFromData: texFromData,
     SKIES: SKIES
@@ -8076,9 +8551,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         '<button data-lmode="age" class="' + (mode === 'age' ? 'on' : '') + '">나이대별</button>' +
         '<button data-lmode="mix" class="' + (mode === 'mix' ? 'on' : '') + '">통합</button>' +
         '</div>' +
-        '<div class="diff-row"><span>난이도</span>' +
-        '<button data-diff="normal" class="' + (S.diff() === 'normal' ? 'on' : '') + '">보통</button>' +
-        '<button data-diff="hard" class="' + (S.diff() === 'hard' ? 'on' : '') + '">도전(심화)</button></div>';
+        '<div class="diff-row diff-multi"><span>난이도</span>' +
+        ['basic', 'challenge', 'deep'].map(function (d) {
+          return '<button data-diffc="' + d + '" class="' + (S.diffs().indexOf(d) >= 0 ? 'on' : '') + '">' + S.DIFF_NAME[d] + '</button>';
+        }).join('') +
+        '</div>' +
+        '<div class="muted" style="font-size:11.5px;margin:-4px 0 8px;text-align:center">한 가지를 고르거나, 두 가지를 함께 골라 문제를 반반 섞어요</div>';
       if (mode === 'mix') {
         html += '<div class="grade-grid"><button class="grade-btn ' + (st.level.id === 'mix' ? 'on' : '') + '" data-lid="mix">' +
           '<span>🔀 통합</span><small>전 수준 혼합</small></button></div>';
@@ -8093,8 +8571,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const t = S.tier();
       html += '<div class="range-note">' + (t === null
         ? '통합 모드예요. 쉬운 문제부터 어려운 문제까지 섞여 나와요.'
-        : '지금 수준: <b>' + esc(S.levelLabel()) + '</b> · 문제 단계 ' + (t + 1) + '/5' +
-          (S.diff() === 'hard' ? ' · <b style="color:#C24334">도전(심화)</b>는 한 단계 위 문제가 나와요' : ' · 보통 난이도')) + '</div>';
+        : '지금 수준: <b>' + esc(S.levelLabel()) + '</b> · 문제 단계 ' + (t + 1) + '/5 · 난이도 <b>' + esc(S.diffLabel()) + '</b>' +
+          (S.diffs().length > 1 ? ' (두 단계를 반반 섞어요)' : '')) + '</div>';
       html += '<div style="margin-top:14px"><button class="btn primary wide" id="lvlDone">이 수준으로 시작</button></div>';
       $('#scr-level').innerHTML = html;
       $$('#scr-level .tabs button').forEach(function (b) {
@@ -8109,10 +8587,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           UI.renderLevel();
         });
       });
-      $$('#scr-level [data-diff]').forEach(function (b) {
+      $$('#scr-level [data-diffc]').forEach(function (b) {
         b.addEventListener('click', function () {
           SND.tap();
-          S.setDiff(b.dataset.diff);
+          S.toggleDiff(b.dataset.diffc);
           UI.renderLevel();
         });
       });
@@ -8260,12 +8738,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           '</div></button>';
       });
 
-      html += '<div class="sw-hintbar"><span>난이도 · ' + (S.diff() === 'hard' ? '도전(심화)' : '보통') + '</span>' +
+      html += '<div class="sw-hintbar"><button class="sw-diffchip" id="mdDiff">난이도 · ' + esc(S.diffLabel()) + ' ›</button>' +
         '<span>문제는 매번 새로 섞여요</span></div>';
       html += '<div class="sw-hint"><span><i class="sw-key a">A</i>플레이</span><span><i class="sw-key b">B</i>뒤로</span></div>';
       html += '</div>';
 
       $('#scr-modes').innerHTML = html;
+      const md = $('#mdDiff');
+      if (md) md.addEventListener('click', function () { SND.tap(); UI.go('level'); });
       $$('#scr-modes .hanja-levels button, #scr-modes [data-hl]').forEach(function (b) {
         b.addEventListener('click', function () {
           SND.tap();
@@ -9050,7 +9530,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         it.atk = ATTACK[real];
         return it;
       }
-      const tier = opt.tier == null ? 1 : opt.tier;
+      /* 난이도: 한 단계(opt.tier) 또는 섞인 두 단계(opt.tiers) — 없으면 저장된 선택을 쓴다 */
+      let tierPool = null;
+      if (Array.isArray(opt.tiers) && opt.tiers.length) tierPool = opt.tiers.slice();
+      else if (opt.tier != null) tierPool = [opt.tier];
+      else if (window.STORE && STORE.playTiers) {
+        const ts = STORE.playTiers();
+        if (ts && ts.length) tierPool = ts.slice();
+      }
+      if (!tierPool || !tierPool.length) tierPool = [1];
+      const tier = tierPool.length > 1 ? tierPool[rnd(tierPool.length)] : tierPool[0];
       const hard = !!opt.hard;
       if (sid === 'hanja') return hanjaItem(opt.hanjaLevel, gameId);
       if (sid === 'math' && (opt.calc || Math.random() < 0.55)) { const c = calc(tier, rnd(30)); c.tier = tier; return c; }
@@ -9143,6 +9632,458 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   window.QUIZ = QUIZ;
 })();
 
+/* 👥 친구 초대 멀티플레이 — 방 코드 하나로 3게임 실시간 연결
+   ─────────────────────────────────────────────────────────────
+   · 신호(시그널링): 공개 무인증 PeerJS 서버(wss://0.peerjs.com, key=peerjs).
+     서버에는 WebSocket 으로만 신호를 주고받고, 실제 게임 데이터는 두 기기 사이
+     WebRTC DataChannel 로만 오간다(서버에 저장되는 내용 없음).
+   · 같은 브라우저의 두 창/탭이면 BroadcastChannel 로 먼저 붙는다(네트워크 없이도 동작).
+   · 연결이 안 되면 이유를 그대로 보여 주고, 혼자 하던 게임은 그대로 이어진다.
+   프로토콜
+     {t:'hello', name, protag, mode}   {t:'welcome', name, protag, mode}
+     {t:'pos', x, y, z, r, a, e}       (위치·방향·동작·감정)
+     {t:'chat', text}  {t:'emote', e}   {t:'atk', n}  {t:'board', h}
+     {t:'over', win}   {t:'bye'}        {t:'ping', t0}
+*/
+(function () {
+  'use strict';
+
+  const SIGNAL_HOST = '0.peerjs.com';
+  const KEY = 'peerjs';
+  const ALPHA = 'ACDEFGHJKLMNPQRTUVWXY34679';   // 헷갈리는 글자 제외
+  const PREFIX = 'mnrjm1004';
+
+  const MP = {
+    state: { status: 'idle', role: null, code: null, mode: null, peer: null, error: '', transport: '' },
+    onPeer: null, onMessage: null, onClose: null, onStatus: null,
+
+    isOn: function () { return this.state.status === 'open'; },
+    isHost: function () { return this.state.role === 'host'; },
+    info: function () {
+      return { status: this.state.status, role: this.state.role, code: this.state.code,
+        mode: this.state.mode, peer: this.state.peer && this.state.peer.name, transport: this.state.transport, error: this.state.error };
+    },
+    setHandlers: function (h) { this.onPeer = h.onPeer || null; this.onMessage = h.onMessage || null; this.onClose = h.onClose || null; this.onStatus = h.onStatus || null; },
+    _status: function (s, err) {
+      this.state.status = s;
+      if (err != null) this.state.error = err;
+      renderBar();
+      if (this.onStatus) { try { this.onStatus(this.info()); } catch (e) { } }
+    },
+    send: function (msg) {
+      if (!this.isOn()) return false;
+      try {
+        if (this.state.transport === 'bc') this.bc.postMessage(msg);
+        else if (this.link && this.link.dc && this.link.dc.readyState === 'open') this.link.dc.send(JSON.stringify(msg));
+        else return false;
+        return true;
+      } catch (e) { return false; }
+    },
+
+    /* ── 방 코드 ── */
+    newCode: function () {
+      let s = '';
+      for (let i = 0; i < 4; i++) s += ALPHA[Math.floor(Math.random() * ALPHA.length)];
+      return s;
+    },
+    normalize: function (code) {
+      return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^JM/, '').slice(0, 6);
+    },
+    linkFor: function (code, mode) {
+      const base = location.origin + location.pathname;
+      return base + '?room=' + encodeURIComponent(code) + '&mode=' + encodeURIComponent(mode || 'puzzle');
+    },
+    inviteText: function (code, mode) {
+      const nm = { puzzle: '뿌요&테트리스', poko: '포코피아', violet: '테라 배틀' }[mode] || '모험';
+      return '재민이와 리코와 로드의 모험 — ' + nm + '\n' +
+        '같이 하자! 아래 링크를 열고 「방 들어가기」에 코드를 넣어 줘.\n' +
+        '방 코드: ' + code + '\n' + this.linkFor(code, mode);
+    },
+
+    /* ── 연결 ── */
+    createRoom: function (mode) {
+      this.leave(true);
+      const code = this.newCode();
+      this.state = { status: 'connecting', role: 'host', code: code, mode: mode || 'puzzle', peer: null, error: '', transport: '' };
+      this._startBc(code, mode, true);
+      this._startRtc(code, mode, true);
+      renderBar(); renderPanel();
+      return code;
+    },
+    joinRoom: function (code0, mode) {
+      const code = this.normalize(code0);
+      if (!code) { this._status('error', '방 코드를 넣어 주세요'); return false; }
+      this.leave(true);
+      this.state = { status: 'connecting', role: 'guest', code: code, mode: mode || 'puzzle', peer: null, error: '', transport: '' };
+      this._startBc(code, mode, false);
+      this._startRtc(code, mode, false);
+      renderBar(); renderPanel();
+      return true;
+    },
+    leave: function (quiet) {
+      const wasOn = this.isOn();
+      try { this.send({ t: 'bye' }); } catch (e) { }
+      if (this.bc) { try { this.bc.close(); } catch (e) { } this.bc = null; }
+      if (this.sock) { try { this.sock.close(); } catch (e) { } this.sock = null; }
+      if (this.link) {
+        try { if (this.link.dc) this.link.dc.close(); } catch (e) { }
+        try { if (this.link.pc) this.link.pc.close(); } catch (e) { }
+        this.link = null;
+      }
+      clearTimeout(this.tJoin); clearTimeout(this.tRtc);
+      this.state = { status: 'idle', role: null, code: null, mode: null, peer: null, error: '', transport: '' };
+      renderBar(); renderPanel();
+      if (wasOn && !quiet && this.onClose) { try { this.onClose(); } catch (e) { } }
+    },
+
+    /* 같은 브라우저 두 창 — BroadcastChannel */
+    _startBc: function (code, mode, host) {
+      if (!window.BroadcastChannel) return;
+      if (/[?&]nobc=1/.test(location.search)) return;   // 시험용: 같은 기기 연결 끄기
+      try {
+        const self = this;
+        const bc = this.bc = new BroadcastChannel(PREFIX + '-room-' + code);
+        bc.onmessage = function (ev) {
+          const m = ev.data;
+          if (!m || typeof m !== 'object') return;
+          if (host) {
+            if (m.t === 'hello-bc' && !self.isOn()) {
+              self._bindBc(true);
+              self._peerJoined({ name: m.name, protag: m.protag, mode: m.mode });
+              self.send({ t: 'welcome', name: myName(), protag: myProtag(), mode: self.state.mode });
+            }
+            return;
+          }
+          if (m.t === 'welcome' && !self.isOn()) {
+            self._bindBc(false);
+            self._peerJoined({ name: m.name, protag: m.protag, mode: m.mode });
+          }
+        };
+        if (!host) bc.postMessage({ t: 'hello-bc', name: myName(), protag: myProtag(), mode: mode });
+      } catch (e) { this.bc = null; }
+    },
+    _bindBc: function (host) {
+      const self = this;
+      const bc = this.bc;
+      if (!bc) return;
+      this.state.transport = 'bc';
+      this.state.status = 'open';
+      bc.onmessage = function (ev) {
+        const m = ev.data;
+        if (!m || typeof m !== 'object') return;
+        if (m.t === 'hello-bc' || m.t === 'welcome') return;
+        if (m.t === 'bye') { self.leave(); return; }
+        if (self.onMessage) { try { self.onMessage(m); } catch (e) { } }
+      };
+      this._status('open');
+      renderPanel();
+    },
+
+    /* 다른 기기 — WebRTC (PeerJS 신호 프로토콜) */
+    _startRtc: function (code, mode, host) {
+      const self = this;
+      const myId = host ? (PREFIX + '-h-' + code) : (PREFIX + '-g-' + code + '-' + Math.random().toString(36).slice(2, 8));
+      const targetId = PREFIX + '-h-' + code;
+      let ws;
+      const token = Math.random().toString(36).slice(2, 12);
+      const url = 'wss://' + SIGNAL_HOST + '/peerjs?key=' + KEY + '&id=' + encodeURIComponent(myId) +
+        '&token=' + token + '&version=1.5.0';
+      let opened = false;
+      try { ws = new WebSocket(url); } catch (e) { this._status('error', '신호 서버에 연결할 수 없어요'); return; }
+      this.sock = ws;
+      this.myId = myId;
+      this.rtcIds = [];          // 지금까지 받은 후보 번호(중복 방지)
+      const iceServers = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' }
+      ];
+
+      function sendSig(o) { try { if (ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) { } }
+      function connId() { return 'dc_' + Math.random().toString(36).slice(2, 10); }
+
+      function makePc() {
+        const pc = new RTCPeerConnection({ iceServers: iceServers, iceCandidatePoolSize: 2 });
+        pc.onicecandidate = function (e) {
+          if (!e.candidate) return;
+          sendSig({ type: 'CANDIDATE', payload: { candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate, type: 'data' }, dst: self.state.role === 'host' ? self.remoteId : targetId });
+        };
+        return pc;
+      }
+
+      function openLink(channel, pc) {
+        const self2 = self;
+        self.link = { pc: pc, dc: channel };
+        channel.onopen = function () {
+          self.state.transport = 'rtc';
+          self._status('open');
+          renderPanel();
+        };
+        channel.onmessage = function (ev) {
+          let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
+          if (!m || typeof m !== 'object') return;
+          if (m.t === 'hello' || m.t === 'welcome') {
+            if (!self.state.peer) {
+              self.state.peer = { name: m.name || '친구', protag: m.protag || 'liko', mode: m.mode || self.state.mode };
+              renderBar(); renderPanel();
+              if (self.onPeer) { try { self.onPeer(self.state.peer); } catch (e) { } }
+            }
+            return;
+          }
+          if (m.t === 'bye') { self.leave(); return; }
+          if (self.onMessage) { try { self.onMessage(m); } catch (e) { } }
+        };
+        channel.onclose = function () { if (self.isOn()) { self.state.status = 'closed'; renderBar(); renderPanel(); if (self.onClose) { try { self.onClose(); } catch (e) { } } } };
+      }
+
+      ws.onopen = function () {
+        opened = true;
+      };
+      ws.onerror = function () {
+        if (!self.isOn()) self._status(self.state.status === 'connecting' ? 'connecting' : self.state.status, '신호 서버 연결 실패');
+      };
+      ws.onclose = function () {
+        if (!self.isOn() && self.state.status === 'connecting') {
+          // 신호 실패 → 같은 기기(BroadcastChannel)로 붙었는지 잠시 더 기다린다
+          setTimeout(function () { if (!self.isOn() && self.state.status === 'connecting') self._status('error', '신호 서버에 연결할 수 없어요. 같은 와이파이·방화벽을 확인해 주세요.'); }, 1200);
+        }
+      };
+      ws.onmessage = function (ev) {
+        let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (!m || !m.type) return;
+        if (m.type === 'OPEN') {
+          if (self.state.role === 'guest') {
+            // 호스트에게 연결 요청
+            const pc = makePc();
+            const channel = pc.createDataChannel('data', { ordered: true });
+            openLink(channel, pc);
+            self.remoteId = targetId;
+            const cid = connId();
+            pc.createOffer().then(function (off) {
+              return pc.setLocalDescription(off);
+            }).then(function () {
+              sendSig({ type: 'OFFER', payload: { sdp: pc.localDescription.sdp, type: 'data', connectionId: cid, label: 'data', metadata: {} }, dst: targetId });
+              self.tRtc = setTimeout(function () {
+                if (!self.isOn() && self.state.status === 'connecting') self._status('error', '친구 방을 찾지 못했어요. 코드를 확인하거나 친구가 방을 만들었는지 봐 주세요.');
+              }, 12000);
+            }).catch(function () { self._status('error', '연결을 만들 수 없어요'); });
+          }
+          return;
+        }
+        if (m.type === 'OFFER' && self.state.role === 'host') {
+          const from = m.src;
+          self.remoteId = from;
+          const pc = makePc();
+          pc.ondatachannel = function (e) { openLink(e.channel, pc); };
+          try { pc.setRemoteDescription({ type: 'offer', sdp: m.payload.sdp }); } catch (e) { return; }
+          pc.createAnswer().then(function (ans) { return pc.setLocalDescription(ans); }).then(function () {
+            sendSig({ type: 'ANSWER', payload: { sdp: pc.localDescription.sdp, type: 'data' }, dst: from });
+          }).catch(function () { });
+          return;
+        }
+        if (m.type === 'ANSWER' && self.link && self.link.pc) {
+          try { self.link.pc.setRemoteDescription({ type: 'answer', sdp: m.payload.sdp }); } catch (e) { }
+          return;
+        }
+        if (m.type === 'CANDIDATE' && self.link && self.link.pc) {
+          const c = m.payload && m.payload.candidate;
+          if (c) { try { self.link.pc.addIceCandidate(c); } catch (e) { } }
+          return;
+        }
+        if (m.type === 'ID-TAKEN') {
+          self._status('error', '같은 코드의 방이 이미 열려 있어요. 새로 방을 만들어 주세요.');
+          return;
+        }
+        if (m.type === 'EXPIRE' || m.type === 'LEAVE') {
+          if (self.isOn() && self.state.peer) { self.state.status = 'closed'; renderBar(); if (self.onClose) { try { self.onClose(); } catch (e) { } } }
+        }
+      };
+    },
+
+    _peerJoined: function (p) {
+      const self = this;
+      this.state.peer = { name: p.name || '친구', protag: p.protag || 'liko', mode: p.mode || this.state.mode };
+      renderBar(); renderPanel();
+      if (this.onPeer) { try { this.onPeer(this.state.peer); } catch (e) { } }
+    }
+  };
+
+  function myName() {
+    try { return (window.POKO && POKO.state && POKO.state().playerName) || (window.STORE && STORE.state.partner && '재민이') || '친구'; }
+    catch (e) { return '친구'; }
+  }
+  function myProtag() {
+    try {
+      if (window.BATTLE && window.BATTLE.protagonist) return window.BATTLE.protagonist();
+      if (window.POKO && window.POKO.state && window.POKO.state().protag) return window.POKO.state().protag;
+    } catch (e) { }
+    return 'liko';
+  }
+
+  /* ── 화면 ─────────────────────────────────────────────── */
+  let barEl = null, panelEl = null;
+
+  function renderBar() {
+    if (!barEl) return;
+    const st = MP.state;
+    if (st.status === 'idle') { barEl.className = 'mp-bar'; barEl.innerHTML = ''; return; }
+    const label = { connecting: '연결 중…', open: '친구와 연결됨', closed: '친구 연결 끊김', error: '연결 실패' }[st.status] || st.status;
+    const who = st.peer ? st.peer.name : '';
+    barEl.className = 'mp-bar on ' + st.status;
+    barEl.innerHTML = '<span class="dot"></span><b>' + esc(label) + '</b>' +
+      (who ? ' <span class="who">' + esc(who) + '</span>' : '') +
+      (st.code ? ' <span class="code">' + esc(st.code) + '</span>' : '') +
+      '<button class="mp-x" id="mpBarX">✕</button>';
+    const x = barEl.querySelector('#mpBarX');
+    if (x) x.addEventListener('click', function () { MP.openPanel(); });
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+  }
+
+  function currentMode() {
+    if (document.querySelector('#scr-poko.on')) return 'poko';
+    if (document.querySelector('#scr-battle.on')) return 'violet';
+    if (document.querySelector('#scr-puzzle.on')) return 'puzzle';
+    return MP.state.mode || 'puzzle';
+  }
+
+  MP.openPanel = function () {
+    if (!panelEl) {
+      panelEl = document.createElement('div');
+      panelEl.id = 'mp-panel';
+      panelEl.className = 'mp-panel';
+      document.body.appendChild(panelEl);
+    }
+    panelEl.classList.add('on');
+    renderPanel();
+  };
+  MP.closePanel = function () { if (panelEl) panelEl.classList.remove('on'); };
+
+  function renderPanel() {
+    if (!panelEl || !panelEl.classList.contains('on')) return;
+    const st = MP.state;
+    const mode = currentMode();
+    const modeName = { puzzle: '뿌요&테트리스', poko: '포코피아', violet: '테라 배틀' }[mode] || '게임';
+    let h = '<div class="mp-card"><div class="mp-head"><b>👥 친구 초대</b><button class="mp-close" id="mpClose">✕</button></div>';
+    h += '<div class="mp-sub">' + esc(modeName) + '를 친구와 함께! 방 코드 하나면 이어져요.</div>';
+
+    if (st.status === 'idle' || st.status === 'error') {
+      if (st.error) h += '<div class="mp-err">' + esc(st.error) + '</div>';
+      h += '<div class="mp-sec">🏠 방 만들기</div>' +
+        '<button class="mp-btn primary" id="mpCreate">방 만들고 초대 코드 받기</button>' +
+        '<div class="mp-sec">🚪 방 들어가기</div>' +
+        '<div class="mp-join"><input id="mpCode" class="mp-in" placeholder="친구 방 코드 (예: JM-7K4Q)" autocomplete="off" maxlength="12"><button class="mp-btn" id="mpJoin">합류</button></div>' +
+        '<div class="mp-note">인터넷이 연결돼 있어야 해요. 연결되면 두 기기 사이로만 데이터가 오가요.</div>';
+    } else if (st.status === 'connecting') {
+      h += '<div class="mp-wait"><div class="spin"></div>친구를 기다리는 중…' +
+        (st.role === 'guest' ? '<div class="mp-small">방 코드 <b>' + esc(st.code) + '</b> 로 들어가는 중</div>' : '') + '</div>';
+      if (st.role === 'host') {
+        h += '<div class="mp-codebox"><div class="mp-code-lbl">방 코드</div><div class="mp-code-big">' + esc(st.code) + '</div>' +
+          '<button class="mp-btn primary" id="mpCopyLink">🔗 초대 링크 복사</button>' +
+          '<button class="mp-btn" id="mpCopyText">💬 피클/카톡 초대 문구 복사</button></div>';
+      }
+      h += '<button class="mp-btn wide" id="mpCancel">취소</button>';
+    } else if (st.status === 'open' || st.status === 'closed') {
+      h += '<div class="mp-peer">' + (st.peer ? '<b>' + esc(st.peer.name) + '</b> 님과 함께하는 중' : '친구와 연결됐어요') +
+        '<div class="mp-small">' + (st.transport === 'rtc' ? 'WebRTC 직접 연결' : '같은 기기 연결') + (st.code ? ' · 방 ' + esc(st.code) : '') + '</div></div>';
+      if (st.role === 'host' && st.code) {
+        h += '<button class="mp-btn" id="mpCopyLink">🔗 초대 링크 복사</button>';
+      }
+      h += '<div class="mp-sec">💬 한마디</div>' +
+        '<div class="mp-quick">' +
+        ['안녕!', '같이 가자!', '잘한다!', '이쪽으로 와!', '한 번 더!'].map(function (q) {
+          return '<button class="mp-chip" data-chat="' + esc(q) + '">' + esc(q) + '</button>';
+        }).join('') + '</div>' +
+        '<div class="mp-sec">😀 감정표현</div><div class="mp-quick">' +
+        [['wave', '👋'], ['clap', '👏'], ['dance', '💃'], ['jump', '🦘'], ['cheer', '🙌']].map(function (e) {
+          return '<button class="mp-chip" data-emote="' + e[0] + '">' + e[1] + '</button>';
+        }).join('') + '</div>' +
+        '<button class="mp-btn wide" id="mpLeave">나가기</button>';
+    }
+    h += '</div>';
+    panelEl.innerHTML = h;
+    const $ = function (id) { return panelEl.querySelector('#' + id); };
+    const c = $('mpClose'); if (c) c.addEventListener('click', MP.closePanel);
+    const cr = $('mpCreate'); if (cr) cr.addEventListener('click', function () { MP.createRoom(currentMode()); });
+    const jn = $('mpJoin'); if (jn) jn.addEventListener('click', function () {
+      const v = ($('mpCode') || {}).value || '';
+      if (!MP.joinRoom(v, currentMode())) return;
+    });
+    const lk = $('mpCopyLink');
+    if (lk) lk.addEventListener('click', function () {
+      copy(MP.linkFor(MP.state.code, MP.state.mode), '초대 링크를 복사했어요');
+    });
+    const tx = $('mpCopyText');
+    if (tx) tx.addEventListener('click', function () {
+      copy(MP.inviteText(MP.state.code, MP.state.mode), '초대 문구를 복사했어요 — 피클/카톡에 붙여 넣으세요');
+    });
+    const cc = $('mpCancel'); if (cc) cc.addEventListener('click', function () { MP.leave(); });
+    const lv = $('mpLeave'); if (lv) lv.addEventListener('click', function () { MP.leave(); });
+    panelEl.querySelectorAll('[data-chat]').forEach(function (b) {
+      b.addEventListener('click', function () { MP.send({ t: 'chat', text: b.dataset.chat }); if (MP.onMessage) MP.onMessage({ t: 'chat', text: b.dataset.chat, me: true }); });
+    });
+    panelEl.querySelectorAll('[data-emote]').forEach(function (b) {
+      b.addEventListener('click', function () { MP.send({ t: 'emote', e: b.dataset.emote }); if (MP.onMessage) MP.onMessage({ t: 'emote', e: b.dataset.emote, me: true }); });
+    });
+  }
+
+  function copy(text, okMsg) {
+    const done = function () {
+      if (window.UI && UI.toast) UI.toast(okMsg || '복사했어요');
+      else { try { alert(okMsg || '복사했어요'); } catch (e) { } }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+      } else fallback();
+    } catch (e) { fallback(); }
+    function fallback() {
+      try {
+        const t = document.createElement('textarea');
+        t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done();
+      } catch (e) { if (window.prompt) window.prompt('아래 내용을 복사하세요', text); }
+    }
+  }
+
+  /* 게임 화면에서만 보이는 👥 버튼 */
+  function syncButton() {
+    let btn = document.getElementById('mpBtn');
+    const inGame = document.querySelector('#scr-poko.on, #scr-battle.on, #scr-puzzle.on');
+    if (!inGame) { if (btn) btn.style.display = 'none'; return; }
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'mpBtn'; btn.className = 'mp-fab';
+      btn.innerHTML = '👥';
+      btn.title = '친구 초대 · 합류';
+      btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); MP.openPanel(); });
+      document.body.appendChild(btn);
+    }
+    btn.style.display = '';
+    btn.classList.toggle('live', MP.isOn());
+  }
+
+  /* ── 시작: 주소에 ?room= 코드가 있으면 바로 합류 안내 ── */
+  window.addEventListener('DOMContentLoaded', function () {
+    try {
+      const q = new URLSearchParams(location.search);
+      const room = q.get('room');
+      const mode = q.get('mode');
+      if (room) {
+        MP.pendingJoin = { code: room, mode: ['puzzle', 'poko', 'violet'].indexOf(mode) >= 0 ? mode : 'puzzle' };
+        setTimeout(function () {
+          if (window.UI && UI.toast) UI.toast('👥 초대받은 방 ' + MP.normalize(room) + ' — 게임을 열고 「친구 초대」에서 합류하세요');
+        }, 1200);
+      }
+    } catch (e) { }
+  });
+
+  setInterval(syncButton, 700);
+  window.MP = MP;
+})();
+
 /* ⚡ 팔데아 3D 모험 (바이올렛 스타일) — 오픈월드 · 스토리 · 3D 배틀 · 진화 연출
    · 이음매 없는 지형(초원·사막·설산·산·호수·마을) + 날씨·낮밤
    · 학교·체육관·포켓몬센터·프렌들리숍·스타단 기지·사천왕
@@ -9170,7 +10111,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return {
       v: 1, name: '리코', chapter: 1, badges: 0, stars: 0, elite: 0,
       protag: '', protagPicked: false,
-      level: 5, exp: 0, mon: null, party: [], bag: { '몬스터볼': 8, '슈퍼볼': 3, '하이퍼볼': 1, '상처약': 3 },
+      level: 1, exp: 0, mon: null, party: [], bag: { '몬스터볼': 8, '슈퍼볼': 3, '하이퍼볼': 1, '상처약': 3 },
       caught: {}, items: [], materials: { '나무열매': 0, '철조각': 0, '별의모래': 0, '불꽃꽃': 0 },
       story: {}, gifts: {}, coins: 1200, steps: 0,
       craftOwned: [], position: null, weatherDay: '', weather: 'clear', seasonMonth: 0
@@ -9203,7 +10144,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     try { const r = localStorage.getItem(SAVE); if (r) { const o = JSON.parse(r); PS = Object.assign(defState(), o); if (!PS.party || !PS.party.length) PS.party = PS.mon ? [PS.mon] : []; return; } } catch (e) { }
     PS = defState();
     const line = (POKE.LINES[S.state.partner] || POKE.LINES.naoha);
-    PS.mon = { id: line.stages[0], name: PBY(line.stages[0]).name, lv: 5, exp: 0, hp: 30, maxHp: 30, moves: movesFor(line.stages[0]) };
+    PS.mon = { id: line.stages[0], name: PBY(line.stages[0]).name, lv: 1, exp: 0, hp: 20, maxHp: 20, moves: movesFor(line.stages[0]) };
     PS.party = [PS.mon];
   }
   function save() {
@@ -9425,6 +10366,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   let G = null, stage = null, running = false, raf = 0, last = 0, worldRoot = null, terrain = null, water = null;
   let playerObj = null, playerChar = null, npcObjs = [], monObjs = [], itemObjs = [];
   const P = { pos: { x: 72, z: 62 }, y: 5, dir: { x: 0, z: 1 }, mode: 'walk', target: null, vx: 0, vz: 0, sprint: false };
+  const PLAYER_R = 0.36;   // 몸 반지름 — 건물 벽에 붙는 거리
   const KEYS = {};
   const CAM = { fov: 52 };
   /* 시선(카메라) — yaw 좌우 · pitch 위아래 · dist 화면에 담기는 거리(10×10 맞춤) */
@@ -9443,6 +10385,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       buildWater();
       buildProps();
       buildBuildings();
+      buildSolids();
       buildPlayer();
       place(72, 66);
       buildNPCs();
@@ -9720,7 +10663,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (!quiet) toast('주인공을 ' + protag().name + '(으)로 바꿨어요');
   }
 
-  function place(x, z) { P.pos.x = x; P.pos.z = z; P.y = Math.max(W.hAt(x, z), 1); if (playerObj) playerObj.position.set(x, P.y, z); }
+  function place(x, z) {
+    const sp = freeSpot(x, z);
+    P.pos.x = sp.x; P.pos.z = sp.z; P.y = Math.max(W.hAt(sp.x, sp.z), 1);
+    if (playerObj) playerObj.position.set(sp.x, P.y, sp.z);
+  }
 
   /* 사람 NPC 만들기 — js/chars.js 명단의 모습 그대로 */
   function humanNPC(id, opt) {
@@ -9971,14 +10918,67 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   function blocked(x, z) {
     if (x < 1 || z < 1 || x > SIZE - 2 || z > SIZE - 2) return true;
-    return !!W.block[W.at(x, z)];
+    /* 좌표가 소수여도 타일을 제대로 찾도록 내림 — 이전에는 소수 인덱스라 늘 통과했다 */
+    const ix = Math.floor(x), iz = Math.floor(z);
+    if (W.block[W.at(ix, iz)]) return true;
+    return !!solidAt(x, z);
+  }
+  /* 건물마다 실제 3D 외벽이 차지하는 사각형(렌더 기준) — 몸 반지름을 더해 막는다 */
+  function solidAt(x, z, r) {
+    const R = r == null ? PLAYER_R : r;
+    const S = W.solids || [];
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i];
+      if (x > s.x0 - R && x < s.x1 + R && z > s.z0 - R && z < s.z1 + R) return s;
+    }
+    return null;
+  }
+  function buildSolids() {
+    W.solids = [];
+    W.buildings.forEach(function (b) {
+      let x0 = b.tx, x1 = b.tx + b.w, z0 = b.ty, z1 = b.ty + b.h;
+      if (b.obj && window.THREE) {
+        try {
+          b.obj.updateMatrixWorld(true);
+          b.obj.traverse(function (o) {
+            if (!o.isMesh || !o.geometry) return;
+            const bb = new THREE.Box3().setFromObject(o);
+            if (!isFinite(bb.min.x) || !isFinite(bb.max.x)) return;
+            if (bb.max.y < 0.3 || bb.min.y > 2.0) return;          // 사람 키 높이에 걸치는 부분만
+            if (bb.max.x - bb.min.x > 40 || bb.max.z - bb.min.z > 40) return;  // 지면·하늘 제외
+            x0 = Math.min(x0, bb.min.x); x1 = Math.max(x1, bb.max.x);
+            z0 = Math.min(z0, bb.min.z); z1 = Math.max(z1, bb.max.z);
+          });
+        } catch (e) { }
+      }
+      W.solids.push({ id: b.id, kind: b.kind, x0: x0, x1: x1, z0: z0, z1: z1 });
+    });
+  }
+  /* 몸이 건물·막힌 타일 안에 있으면 가장 가까운 바깥으로 밀어낸다(지도 이동·이어하기 대비) */
+  function freeSpot(x, z) {
+    if (!blocked(x, z)) return { x: x, z: z };
+    for (let r = 0.5; r <= 6; r += 0.5) {
+      for (let a = 0; a < 16; a++) {
+        const ang = a / 16 * Math.PI * 2;
+        const nx = x + Math.cos(ang) * r, nz = z + Math.sin(ang) * r;
+        if (!blocked(nx, nz)) return { x: nx, z: nz };
+      }
+    }
+    return { x: x, z: z };
+  }
+  function unstick() {
+    if (INT.open) return;
+    if (!blocked(P.pos.x, P.pos.z)) return;
+    const s = freeSpot(P.pos.x, P.pos.z);
+    P.pos.x = s.x; P.pos.z = s.z; P.vx = 0; P.vz = 0; P.target = null;
   }
   function wallNear(x, z, r) {
-    r = r || 0.30;
+    r = r || PLAYER_R;
     return blocked(x - r, z) || blocked(x + r, z) || blocked(x, z - r) || blocked(x, z + r);
   }
   function updatePlayer(dt) {
     if (!playerObj) return;
+    unstick();
     /* 조이스틱 > 키보드 > 화면 탭 순으로 이동 방향을 정한다(카메라 기준) */
     let jx = JOY ? JOY.x : 0, jy = JOY ? JOY.y : 0;
     const kx = (KEYS.right ? 1 : 0) - (KEYS.left ? 1 : 0);
@@ -10011,10 +11011,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const canGo = function (x, z) { return INT.open ? inRoomV(x, z) : !wallNear(x, z); };
     if (P.vx || P.vz) {
       const nx = P.pos.x + P.vx * dt, nz = P.pos.z + P.vz * dt;
-      if (canGo(nx, nz)) { P.pos.x = nx; P.pos.z = nz; }
-      else if (canGo(nx, P.pos.z)) { P.pos.x = nx; P.vz = 0; }
-      else if (canGo(P.pos.x, nz)) { P.pos.z = nz; P.vx = 0; }
-      else { P.vx = 0; P.vz = 0; P.target = null; }
+      /* 빠르게 달려도 벽을 건너뛰지 않도록 — 이동을 잘게 나눠 한 걸음씩 검사 */
+      const dx = nx - P.pos.x, dz = nz - P.pos.z;
+      const dist = Math.hypot(dx, dz);
+      const steps = Math.min(12, Math.max(1, Math.ceil(dist / 0.12)));
+      for (let i = 0; i < steps; i++) {
+        const tx = P.pos.x + dx / steps, tz = P.pos.z + dz / steps;
+        if (canGo(tx, tz)) { P.pos.x = tx; P.pos.z = tz; continue; }
+        if (canGo(tx, P.pos.z)) { P.pos.x = tx; P.vz = 0; continue; }
+        if (canGo(P.pos.x, tz)) { P.pos.z = tz; P.vx = 0; continue; }
+        P.vx = 0; P.vz = 0; P.target = null;
+        break;
+      }
       PS.steps += Math.hypot(P.vx, P.vz) * dt;
     }
     const spd = Math.hypot(P.vx, P.vz);
@@ -10119,12 +11127,93 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         E3D.updateWeather(G, dt, { x: cam.x, z: cam.z });
       }
       if (playerChar) playerChar.update(dt);
+      mpTick(dt); mpSendPos(dt);
       (INT.chars || []).forEach(function (c) { if (c) c.update(dt); });
       if (G && !G.fallback) G.renderer.render(G.scene, G.camera);
+      if ((loop.rsT = (loop.rsT || 0) + dt) > 0.6) { loop.rsT = 0; ensureCanvasHome(); }
       if ((loop.hud || 0) > 0.6) { loop.hud = 0; updateHUD(); }
       loop.hud = (loop.hud || 0) + dt;
     }
     raf = requestAnimationFrame(loop);
+  }
+
+  /* 현재 화면의 캔버스 박스에 캔버스를 다시 붙이고 크기를 맞춘다 */
+  function ensureCanvasHome() {
+    if (!G || G.fallback || !G.renderer) return;
+    let box = $('#v3-canvas-box');
+    if (!box) {
+      const st = $('#v3-stage');
+      if (!st) return;
+      box = el('div', 'g3d-box'); box.id = 'v3-canvas-box';
+      st.insertBefore(box, st.firstChild);
+    }
+    const cv = G.renderer.domElement;
+    if (cv.parentElement !== box) { box.appendChild(cv); E3D.resize(G); return; }
+    E3D.sizeCheck(G);
+  }
+
+  /* ══════════ 👥 친구 초대 — 친구가 팔데아를 함께 걸어다님 ══════════ */
+  const MP_ST = { ch: null, obj: null, tag: null, tx: 0, tz: 0, tr: 0, msg: null, msgT: 0, name: '' };
+  function mpLeave() {
+    if (MP_ST.obj && MP_ST.obj.parent) MP_ST.obj.parent.remove(MP_ST.obj);
+    MP_ST.ch = null; MP_ST.obj = null; MP_ST.tag = null; MP_ST.msg = null; MP_ST.name = '';
+  }
+  function mpJoin(info) {
+    mpLeave();
+    if (!G || G.fallback || !worldRoot) return;
+    const cfg = (window.CHARS && window.CHARS.look && window.CHARS.look(info.protag)) || {};
+    const ch = E3D.buildCharacter(cfg);
+    const obj = ch.group;
+    obj.position.set(P.pos.x + 1.1, P.y, P.pos.z + 0.4);
+    obj.rotation.y = Math.PI;
+    worldRoot.add(obj);
+    const tag = E3D.nameTag('👥 ' + (info.name || '친구'));
+    tag.position.set(0, 2.15, 0);
+    obj.add(tag);
+    MP_ST.ch = ch; MP_ST.obj = obj; MP_ST.tag = tag; MP_ST.name = info.name || '친구';
+    MP_ST.tx = obj.position.x; MP_ST.tz = obj.position.z;
+    toast('👥 ' + MP_ST.name + ' 님이 파티에 합류했어요!');
+    SND.ok && SND.ok();
+  }
+  function mpMove(m) {
+    if (!MP_ST.obj) return;
+    MP_ST.tx = m.x; MP_ST.tz = m.z; if (m.r != null) MP_ST.tr = m.r;
+    if (MP_ST.ch && m.a) MP_ST.ch.setMode(m.a === 'run' ? 'run' : m.a === 'idle' ? 'idle' : 'walk');
+  }
+  function mpEmote(e) {
+    if (MP_ST.ch && MP_ST.ch.emote) MP_ST.ch.emote(e);
+  }
+  function mpSay(text, who) {
+    if (!MP_ST.obj) return;
+    if (MP_ST.msg && MP_ST.msg.parent) MP_ST.obj.remove(MP_ST.msg);
+    const sp = E3D.nameTag((who ? who + ': ' : '') + String(text).slice(0, 40), { bg: 'rgba(255,255,255,.95)', color: '#2A3040' });
+    sp.position.set(0, 2.62, 0);
+    MP_ST.obj.add(sp);
+    MP_ST.msg = sp; MP_ST.msgT = 5;
+  }
+  function mpTick(dt) {
+    if (!MP_ST.obj) return;
+    const o = MP_ST.obj;
+    const k = Math.min(1, dt * 8);
+    o.position.x += (MP_ST.tx - o.position.x) * k;
+    o.position.z += (MP_ST.tz - o.position.z) * k;
+    const gy = INT.open ? 0 : Math.max(W.hAt(o.position.x, o.position.z), W.isWater(o.position.x, o.position.z) ? SEA - 0.6 : 0.3);
+    o.position.y += (gy - o.position.y) * Math.min(1, dt * 10);
+    let d = MP_ST.tr - o.rotation.y;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    o.rotation.y += d * Math.min(1, dt * 10);
+    if (MP_ST.ch) MP_ST.ch.update(dt);
+    if (MP_ST.msgT > 0) { MP_ST.msgT -= dt; if (MP_ST.msgT <= 0 && MP_ST.msg && MP_ST.msg.parent) { MP_ST.obj.remove(MP_ST.msg); MP_ST.msg = null; } }
+  }
+  let mpSendT = 0;
+  function mpSendPos(dt) {
+    if (!window.MP || !MP.isOn() || !MP_ST.obj) return;
+    mpSendT += dt;
+    if (mpSendT < 0.15) return;
+    mpSendT = 0;
+    MP.send({ t: 'pos', x: Math.round(P.pos.x * 100) / 100, y: Math.round(P.y * 100) / 100, z: Math.round(P.pos.z * 100) / 100,
+      r: Math.round((playerObj ? playerObj.rotation.y : 0) * 1000) / 1000, a: P.mode, e: null });
   }
 
   /* ── 액션 ── */
@@ -10398,20 +11487,32 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   const battle = { active: false, enemy: null, scene: null, pSprite: null, eSprite: null, turn: 0, busy: false, shake: 0, fxList: [], st: { mine: null, enemy: null } };
   function startWild(m) {
     if (!PS.mon) return;
-    startBattle({ id: m.id, lv: 3 + Math.floor(PS.badges * 2 + Math.random() * 4), name: PBY(m.id).name, wild: true });
+    startBattle({ id: m.id, lv: wildLevel(m.obj ? m.obj.position.x : 72, m.obj ? m.obj.position.z : 62), name: PBY(m.id).name, wild: true });
+  }
+  /* 야생 포켓몬 레벨 — 마을 근처 1~5, 들판 6~15, 외곽 16~28, 먼 곳(폐허·산·호수) 28~42, 배지마다 +2 */
+  function wildLevel(x, z) {
+    const d = Math.hypot(x - 85, z - 62);
+    let lv;
+    if (d < 16) lv = 1 + Math.random() * 4;
+    else if (d < 34) lv = 6 + Math.random() * 9;
+    else if (d < 55) lv = 16 + Math.random() * 12;
+    else lv = 28 + Math.random() * 14;
+    lv += (PS.badges || 0) * 2 + (PS.elite || 0) * 3;
+    return Math.max(1, Math.min(100, Math.round(lv)));
   }
   function ensureMon() {
     // 저장이 비었거나 일부만 남아 포켓몬이 없을 때도 배틀이 열리도록 기본 파트너를 만든다
     if (PS.mon && PS.mon.id && PBY(PS.mon.id)) {
       if (!PS.mon.moves || !PS.mon.moves.length) PS.mon.moves = movesFor(PS.mon.id);
-      if (!(PS.mon.hp > 0)) PS.mon.hp = PS.mon.maxHp || 30;
-      if (!PS.mon.maxHp) PS.mon.maxHp = 30;
+      if (!(PS.mon.hp > 0)) PS.mon.hp = PS.mon.maxHp || 20;
+      if (!PS.mon.maxHp) PS.mon.maxHp = 20;
       return PS.mon;
     }
     const line = (POKE.LINES[S.state.partner] || POKE.LINES.naoha);
     const id = line.stages[0];
-    PS.mon = { id: id, name: (PBY(id) || { name: '포켓몬' }).name, lv: PS.mon && PS.mon.lv || 5, exp: 0,
-      hp: 30, maxHp: 30, moves: movesFor(id) };
+    const lv0 = (PS.mon && PS.mon.lv) || 1;
+    PS.mon = { id: id, name: (PBY(id) || { name: '포켓몬' }).name, lv: lv0, exp: 0,
+      hp: 20 + (lv0 - 1) * 6, maxHp: 20 + (lv0 - 1) * 6, moves: movesFor(id) };
     PS.party = [PS.mon];
     save();
     return PS.mon;
@@ -10616,7 +11717,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return;
     }
     const sid = (S.state.lastSubject && REAL_SUBJECT.test(S.state.lastSubject)) ? S.state.lastSubject : 'sci';
-    const q = (window.QUIZ && QUIZ.next) ? QUIZ.next(sid, { tier: quizTier(), hard: S.diff() === 'hard', gameId: 'violet' }) : null;
+    const q = (window.QUIZ && QUIZ.next) ? QUIZ.next(sid, { tiers: (S.playTiers && S.playTiers()) || [quizTier()], tier: quizTier(), hard: S.diff() === 'hard', gameId: 'violet' }) : null;
     if (!q || !window.QUIZ.ask) return performMove(mv, true);
     battle.busy = true;
     $('#bt-msg').textContent = '문제를 맞히면 위력이 2배!';
@@ -11300,14 +12401,19 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   /* ── 경험치·진화 ── */
+  const MAX_LEVEL = 100;
   function gainExp(n) {
     const m = PS.mon;
+    if (m.lv >= MAX_LEVEL) { m.lv = MAX_LEVEL; m.exp = 0; PS.level = MAX_LEVEL; save(); updateHUD(); return; }
     m.exp += n;
-    const need = m.lv * 20;
-    if (m.exp >= need) {
-      m.exp -= need; m.lv++;
+    let ups = 0;
+    while (m.lv < MAX_LEVEL && m.exp >= m.lv * 20) {
+      m.exp -= m.lv * 20; m.lv++; ups++;
       m.maxHp += 6; m.hp = Math.min(m.maxHp, m.hp + 6);
-      toast(m.name + ' 레벨 업! Lv.' + m.lv);
+    }
+    if (m.lv >= MAX_LEVEL) { m.lv = MAX_LEVEL; m.exp = 0; }
+    if (ups) {
+      toast(m.name + ' 레벨 업! Lv.' + m.lv + (m.lv === MAX_LEVEL ? ' — 최고 레벨!' : ''));
       const line = (POKE.LINES[S.state.partner] || POKE.LINES.naoha);
       const idx = line.stages.indexOf(m.id);
       if (idx === 0 && m.lv >= 16) evolveTo(line.stages[1]);
@@ -11484,14 +12590,24 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   function openView(v) { curView = v; if (window.NAV) window.NAV.pushView('v:' + v); renderView(); }
-  function closeView() { const p = $('#v3-panel'); if (p) p.remove(); curView = null; if (window.NAV) window.NAV.popView(); }
+  function closeView(silent) {
+    if (!curView) return;
+    const p = $('#v3-panel'); if (p) p.remove(); curView = null;
+    if (window.NAV) window.NAV.popView(!!silent);
+  }
+  /* 뒤로가기 — 열린 화면(지도·가방·대화) 하나만 닫고 게임은 그대로 계속한다 */
+  function closeTop() {
+    if (dialogEl) { closeDialog(true); if (window.NAV) window.NAV.popView(true); return true; }
+    if (curView) { closeView(true); return true; }
+    return false;
+  }
   function renderView() {
     let p = $('#v3-panel');
     if (!p) { p = el('div', 'p3-panel'); p.id = 'v3-panel'; stage.appendChild(p); }
     p.classList.add('on');
     const T = { party: '🧬 파티', bag: '🎒 가방', craft: '⚗️ 합성', story: '📖 스토리', map: '🗺️ 팔데아 지도', dex: '📕 도감', settings: '⚙️ 설정' }[curView] || curView;
     p.innerHTML = '<div class="p3p-head"><button class="p3p-x" id="v3p-x">✕</button><b>' + T + '</b></div><div class="p3p-body" id="v3p-body"></div>';
-    p.querySelector('#v3p-x').addEventListener('click', closeView);
+    p.querySelector('#v3p-x').addEventListener('click', function () { closeView(); });
     const body = p.querySelector('#v3p-body');
     if (curView === 'party') {
       const list = (PS.party && PS.party.length ? PS.party : [PS.mon]);
@@ -11589,8 +12705,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }
       function goTile(tx, tz) {
         if (tx < 1 || tz < 1 || tx > SIZE - 2 || tz > SIZE - 2) { toast('그 자리로는 갈 수 없어요'); return; }
+        const sp = freeSpot(tx + 0.5, tz + 0.5);
         closeView();
-        place(tx + 0.5, tz + 0.5); updateCamera(0, true); save();
+        place(sp.x, sp.z); updateCamera(0, true); save();
         toast(W.isWater(tx, tz) ? '물가로 이동했어요' : '지도에서 이동했어요');
       }
       function onTap(e) {
@@ -11663,6 +12780,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   function showDialog(title, body, actions) {
+    if (dialogEl) { closeDialog(true); if (window.NAV) window.NAV.popView(true); }
     const d = el('div', 'p3-dialog');
     const fc = knownFace(title);
     d.innerHTML = '<div class="dlg-card' + (fc ? ' has-face' : '') + '">' +
@@ -11672,9 +12790,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     (actions || []).forEach(function (x) { const b = el('button', '', x.label); b.addEventListener('click', x.run); a.appendChild(b); });
     stage.appendChild(d);
     dialogEl = d;
+    if (window.NAV) window.NAV.pushView('vdlg');
   }
   let dialogEl = null;
-  function closeDialog() { if (dialogEl && dialogEl.parentNode) dialogEl.remove(); dialogEl = null; }
+  function closeDialog(quiet) {
+    if (dialogEl && dialogEl.parentNode) dialogEl.remove();
+    dialogEl = null;
+    if (!quiet && window.NAV) window.NAV.popView();
+  }
 
   /* ── 건물 패널 ── */
   function centerPanel() {
@@ -11859,6 +12982,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     }
     raf = requestAnimationFrame(loop);
     if (window.TK) TK.start();
+    if (window.MP && MP.isOn() && MP.state.peer && !MP_ST.obj) mpJoin(MP.state.peer);
     save();
     fitLater();
     if (!PS.story.intro) {
@@ -11891,6 +13015,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   window.BATTLE = {
     start: start, stop: stop,
+    closeTop: closeTop,
+    mpJoin: mpJoin, mpLeave: mpLeave, mpMove: mpMove, mpEmote: mpEmote, mpSay: mpSay,
+    mpState: function () { return MP_ST.obj ? { name: MP_ST.name, x: MP_ST.obj.position.x, z: MP_ST.obj.position.z, msg: !!MP_ST.msg } : null; },
+    isPlaying: function () { return !!running && !INT.open && !battle.active; },
     back: function () {
       if (dialogEl) { closeDialog(); return true; }
       if (curView) { closeView(); return true; }
@@ -11934,6 +13062,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     debug: {
       giveMon: function (id, lv) { PS.mon = { id: id, name: PBY(id).name, lv: lv || 10, exp: 0, hp: 30, maxHp: 30, moves: movesFor(id) }; PS.party[0] = PS.mon; save(); },
       setChapter: function (n) { PS.chapter = n; save(); },
+      gainExp: function (n) { gainExp(n | 0); },
+      wildLevel: function (x, z) { return wildLevel(x, z); },
       startBattle: function (id, lv) { startBattle({ id: id, lv: lv || 10, name: PBY(id).name, wild: true }); },
       catchOdds: function (ball) { return catchOdds(ball || '몬스터볼'); },
       catchChance: function (ball) { return catchChance(ball || '몬스터볼'); },
@@ -12287,6 +13417,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const subject = sid || this.sid;
       const cfg = this.setup;
       const tier = S.playTier() == null ? 1 : S.playTier();
+      const tiers = (S.playTiers && S.playTiers()) || [tier];
       const oppKey = cfg.opp || 'twater';
       const oppLine = P.LINES[oppKey];
       const isStory = cfg.mode === 'story';
@@ -12316,7 +13447,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         },
         pending: 0
       };
-      this.st.items = Q.many(subject, 40, { tier: tier, hard: this.st.hard, hanjaLevel: S.state.hanjaLevel, gameId: 'puzzle' });
+      if (window.MP && MP.isOn() && MP.state.peer) {
+        this.st.mp = true;
+        this.st.oppName = MP.state.peer.name || this.st.oppName;
+        this.st.msg = '👥 ' + this.st.oppName + ' 님과 대전! 방해 블록을 주고받아요.';
+      }
+      this.st.items = Q.many(subject, 40, { tier: tier, tiers: tiers, hard: this.st.hard, hanjaLevel: S.state.hanjaLevel, gameId: 'puzzle' });
       this.st.next = this.makePiece(1);
       this.st.next2 = this.makePiece(2);
       this.nextItem();
@@ -12328,6 +13464,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     },
 
     stopAll: function () {
+      this.stopRepeat();
+      if (this.mpTimer) { clearInterval(this.mpTimer); this.mpTimer = null; }
       if (this.timer) { clearInterval(this.timer); this.timer = null; }
       if (this.aiTimer) { clearInterval(this.aiTimer); this.aiTimer = null; }
       if (this.cutT) { clearTimeout(this.cutT); this.cutT = null; }
@@ -12344,9 +13482,19 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const self = this;
       const drop = DIFFS[st.diff].drop;
       this.timer = setInterval(function () { self.tick(); }, drop);
-      if (st.mode === 'ai') {
+      if (st.mode === 'ai' && !st.mp) {
         const aiMs = DIFFS[st.diff].ai;
         this.aiTimer = setInterval(function () { self.aiStep(); }, aiMs);
+      }
+      if (st.mp) {
+        /* 친구 보드 높이를 주기적으로 알려 준다 */
+        const self2 = this;
+        this.mpTimer = setInterval(function () {
+          if (!window.MP || !MP.isOn() || !self2.st) return;
+          const hs = [];
+          for (let x = 0; x < COLS; x++) { let hh = 0; for (let y = 0; y < ROWS; y++) if (self2.st.board[y * COLS + x] >= 0) { hh = ROWS - y; break; } hs.push(hh); }
+          MP.send({ t: 'board', h: hs });
+        }, 700);
       }
     },
 
@@ -12579,11 +13727,57 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const st = this.st;
       if (!st || st.mode !== 'ai' || !st.ai.alive) return;
       const ai = st.ai;
+      if (st.mp) {
+        st.attackFx = 900;
+        st.msg = '공격! ' + st.oppName + '에게 방해 블록 ' + rows + '줄!';
+        if (window.MP && MP.isOn()) MP.send({ t: 'atk', n: rows });
+        ai.pending = (ai.pending || 0) + rows;
+        return;
+      }
       ai.pending = (ai.pending || 0) + rows;
       st.attackFx = 900;
       st.msg = '공격! ' + st.oppName + '에게 방해 블록 ' + rows + '줄!';
     },
 
+    /* ── 친구와의 실시간 대전 ── */
+    mpJoin: function (info) {
+      const st = this.st;
+      if (!st) return;
+      st.mp = true;
+      st.oppName = info.name || '친구';
+      if (this.aiTimer) { clearInterval(this.aiTimer); this.aiTimer = null; }
+      st.msg = '👥 ' + st.oppName + ' 님과 대전 시작! 방해 블록을 주고받아요.';
+      if (st.ai) { st.ai.alive = true; st.ai.garbage = 100; }
+      this.render();
+      if (window.SND) SND.ok && SND.ok();
+    },
+    mpLeave: function () {
+      const st = this.st;
+      if (!st) return;
+      if (this.mpTimer) { clearInterval(this.mpTimer); this.mpTimer = null; }
+      if (st.mp) { st.mp = false; st.msg = '친구 연결이 끊겼어요 — 혼자 계속할 수 있어요.'; this.render(); }
+    },
+    mpAttack: function (n) {
+      const st = this.st;
+      if (!st || st.over) return;
+      const rows = Math.max(1, Math.min(6, n | 0));
+      st.pending = (st.pending || 0) + rows;
+      st.attackFx = 900;
+      st.shake = 500;
+      st.msg = st.oppName + '의 공격! 방해 블록 ' + rows + '줄이 온다!';
+      if (window.SND) SND.wrong && SND.wrong();
+    },
+    mpOver: function (win) {
+      const st = this.st;
+      if (!st || st.over) return;
+      this.gameOver(win ? 'win' : 'lose');
+    },
+    mpSay: function (text, who) {
+      const st = this.st;
+      if (!st) return;
+      st.msg = (who ? who + ': ' : '') + String(text).slice(0, 30);
+      this.render();
+    },
     applyGarbageToAI: function () {
       const st = this.st, ai = st.ai;
       const rows = ai.pending || 0;
@@ -12687,6 +13881,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       st.over = true;
       st.ended = true;
       st.result = who;
+      if (st.mp && window.MP && MP.isOn()) MP.send({ t: 'over', win: who !== 'win' });
       this.stopAll();
       const best = readBest();
       const win = who === 'win';
@@ -12922,17 +14117,26 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         self.setup = Object.assign({}, self.setup, { mode: 'story', diff: st.diff, storyRound: nr, storyOpp: STORY[nr].opps[0] });
         self.begin();
       });
-      document.querySelectorAll('[data-pz]').forEach(function (b) {
-        b.addEventListener('click', function () {
+      /* 화면 버튼: 누르고 있으면 계속 이동 — 아래 document 위임 처리로만 동작한다(두 번 처리 방지) */
+      if (!this._holdBound) {
+        this._holdBound = true;
+        const self2 = this;
+        document.addEventListener('pointerdown', function (e) {
+          const b = e.target && e.target.closest ? e.target.closest('[data-pz]') : null;
+          if (!b || !self2.st || !self2.st.running) return;
           const a = b.dataset.pz;
-          if (a === 'left') self.move(-1);
-          else if (a === 'right') self.move(1);
-          else if (a === 'rot') self.rotate();
-          else if (a === 'down') self.down(false);
-          else if (a === 'hold') self.holdPiece();
-          else self.down(true);
+          if (a !== 'left' && a !== 'right' && a !== 'down') return;
+          e.preventDefault(); e.stopPropagation();
+          if (a === 'left') self2.holdMove(-1);
+          else if (a === 'right') self2.holdMove(1);
+          else self2.holdMove(2);
+          self2.startRepeat(a === 'left' ? -1 : a === 'right' ? 1 : 2);
+        }, true);
+        ['pointerup', 'pointercancel'].forEach(function (ev) {
+          document.addEventListener(ev, function () { self2.stopRepeat(); }, true);
         });
-      });
+        window.addEventListener('blur', function () { self2.stopRepeat(); });
+      }
       if (st.item && !st.over) document.querySelectorAll('#pzOpts .bq-opt').forEach(function (b) {
         b.addEventListener('click', function () { self.answer(parseInt(b.dataset.i, 10), b); });
       });
@@ -13314,14 +14518,55 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       ctx.closePath();
     },
 
+    /* ── 방향키·버튼을 계속 누르고 있으면 그 방향으로 쭉 이동 (DAS/ARR) ── */
+    repeat: { dir: 0, t0: 0, last: 0, timer: null, delay: 170, rate: 50 },
+    holdMove: function (dir) {
+      if (!this.st || !this.st.running || this.st.over) return;
+      if (dir === -1) this.move(-1);
+      else if (dir === 1) this.move(1);
+      else if (dir === 2) this.down(false);
+    },
+    startRepeat: function (dir) {
+      this.stopRepeat();
+      const self = this;
+      this.repeat.dir = dir;
+      this.repeat.t0 = performance.now();
+      this.repeat.last = this.repeat.t0;
+      this.repeat.timer = setInterval(function () {
+        if (!self.st || !self.st.running || self.st.over || !self.repeat.dir) { self.stopRepeat(); return; }
+        const now = performance.now();
+        if (now - self.repeat.t0 < self.repeat.delay) return;
+        if (now - self.repeat.last < self.repeat.rate) return;
+        self.repeat.last = now;
+        self.holdMove(self.repeat.dir);
+      }, 16);
+    },
+    stopRepeat: function () {
+      if (this.repeat.timer) clearInterval(this.repeat.timer);
+      this.repeat.timer = null;
+      this.repeat.dir = 0;
+    },
+
     keys: function (e) {
       if (!this.st || !this.st.running) return;
-      if (e.key === 'ArrowLeft') { this.move(-1); e.preventDefault(); }
-      else if (e.key === 'ArrowRight') { this.move(1); e.preventDefault(); }
-      else if (e.key === 'ArrowUp') { this.rotate(); e.preventDefault(); }
-      else if (e.key === 'ArrowDown') { this.down(false); e.preventDefault(); }
-      else if (e.key === ' ') { this.down(true); e.preventDefault(); }
-      else if (e.key === 'c' || e.key === 'C') { this.holdPiece(); e.preventDefault(); }
+      const k = e.key;
+      const L = k === 'ArrowLeft' || k === 'a' || k === 'A';
+      const R = k === 'ArrowRight' || k === 'd' || k === 'D';
+      const D = k === 'ArrowDown' || k === 's' || k === 'S';
+      if (L || R || D) {
+        e.preventDefault();
+        if (e.repeat) return;                 // 브라우저 반복 키는 무시하고 직접 반복한다
+        if (L) { this.holdMove(-1); this.startRepeat(-1); }
+        else if (R) { this.holdMove(1); this.startRepeat(1); }
+        else { this.holdMove(2); this.startRepeat(2); }
+      }
+      else if (k === 'ArrowUp' || k === 'w' || k === 'W') { this.rotate(); e.preventDefault(); }
+      else if (k === ' ') { this.down(true); e.preventDefault(); }
+      else if (k === 'c' || k === 'C') { this.holdPiece(); e.preventDefault(); }
+    },
+    keyUp: function (e) {
+      const k = e.key;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'a', 'A', 'd', 'D', 's', 'S'].indexOf(k) >= 0) this.stopRepeat();
     },
 
     debug: {
@@ -13412,7 +14657,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   preloadFaces();
 
   document.addEventListener('keydown', function (e) { PUZ.keys(e); });
+  document.addEventListener('keyup', function (e) { PUZ.keyUp(e); });
+  window.addEventListener('blur', function () { PUZ.stopRepeat(); });
   window.PUZZLE = PUZ;
+  PUZ.closeTop = function () {
+    const d = document.getElementById('pz-settings');
+    if (d) { d.remove(); return true; }
+    return false;
+  };
 })();
 
 /* 🏝️ 포코피아 3D — 200×200 오픈월드 생활 게임
@@ -13845,11 +15097,20 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (PS.stamina < n) { toast('기력이 부족해요. 음식을 먹거나 잠시 쉬어요.'); return false; }
     PS.stamina = Math.max(0, PS.stamina - n); return true;
   }
+  /* 레벨 1~100 — 다음 레벨까지 필요한 경험치(낮을수록 빨리 자란다) */
+  const MAX_LEVEL = 100;
+  function needExp(lv) { return 18 + lv * 6; }
   function addExp(n) {
+    if (PS.level >= MAX_LEVEL) { PS.level = MAX_LEVEL; PS.exp = 0; return 0; }
     PS.exp += n;
     let up = 0;
-    while (PS.exp >= PS.level * 120) { PS.exp -= PS.level * 120; PS.level++; up++; }
-    if (up) { toast('레벨 업! Lv.' + PS.level + (PS.level === 5 ? ' — 요리 해금!' : PS.level === 8 ? ' — 라프라스 배 해금!' : '')); SND.win && SND.win(); }
+    while (PS.level < MAX_LEVEL && PS.exp >= needExp(PS.level)) { PS.exp -= needExp(PS.level); PS.level++; up++; }
+    if (PS.level >= MAX_LEVEL) { PS.level = MAX_LEVEL; PS.exp = 0; }
+    if (up) {
+      const un = { 5: ' — 실내 꾸미기 해금!', 10: ' — 요리 해금!', 15: ' — 2층 증축 가능!', 20: ' — 라프라스 배 해금!', 35: ' — 3층 증축 가능!', 50: ' — 지하층 공사 가능!' }[PS.level];
+      toast('레벨 업! Lv.' + PS.level + (un || ''));
+      SND.levelup ? SND.levelup() : (SND.win && SND.win());
+    }
     return up;
   }
 
@@ -13981,6 +15242,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   let npcObjs = [], groundObj = new THREE.Group(), propRoot = null, buildingRoot = null;
   let camTarget = { x: 0, z: 0 }, camPos = { x: 0, z: 0 };
   const P = { pos: { x: CX, z: CY }, y: 4, mode: 'idle', target: null, dir: { x: 0, z: 0 }, speed: 0, swimming: false, diving: false, biking: false, climbing: false, actionCd: 0, vx: 0, vz: 0, sprint: false, holding: null, pose: null, poseT: 0, tool: null };
+  const PLAYER_R = 0.36;
 
   const CAM = { fov: 52, look: 1.2 };
   /* 시선(카메라) — yaw 좌우 · pitch 위아래 · dist 화면에 담기는 거리(10×10 맞춤) */
@@ -14003,6 +15265,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       buildProps();
       buildingRoot = new THREE.Group(); worldRoot.add(buildingRoot);
       buildBuildings();
+      buildSolids();
       groundObj.name = 'groundItems'; worldRoot.add(groundObj);
       buildPlayer();
       buildNPCs();
@@ -14527,9 +15790,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (PS.status && playerChar.status) playerChar.status(PS.status.icon);
   }
   function placePlayerAt(x, z) {
-    P.pos.x = x; P.pos.z = z;
-    P.y = Math.max(W.hAt(x, z), SEA - 0.3);
-    if (playerObj) playerObj.position.set(x, P.y, z);
+    const sp = freeSpot(x, z);
+    P.pos.x = sp.x; P.pos.z = sp.z;
+    P.y = Math.max(W.hAt(sp.x, sp.z), SEA - 0.3);
+    if (playerObj) playerObj.position.set(sp.x, P.y, sp.z);
   }
 
   /* NPC */
@@ -14648,6 +15912,76 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
   }
 
+  /* ══════════ 👥 친구 초대 — 친구 캐릭터가 섬에 함께 ══════════ */
+  const MP_ST = { ch: null, obj: null, tx: 0, tz: 0, tr: 0, msg: null, msgT: 0, name: '' };
+  function mpLeave() {
+    if (MP_ST.obj && MP_ST.obj.parent) MP_ST.obj.parent.remove(MP_ST.obj);
+    if (MP_ST.msg && MP_ST.msg.parent) MP_ST.msg.parent.remove(MP_ST.msg);
+    MP_ST.ch = null; MP_ST.obj = null; MP_ST.msg = null; MP_ST.name = '';
+  }
+  function mpJoin(info) {
+    mpLeave();
+    if (!G || G.fallback || !worldRoot) return;
+    const cfg = (window.CHARS && window.CHARS.look && window.CHARS.look(info.protag)) || {};
+    const ch = E3D.buildCharacter(cfg);
+    const obj = ch.group;
+    obj.rotation.y = Math.PI;
+    const hp = homeDoorPos();
+    obj.position.set(hp.x + 1.4, Math.max(W.hAt(hp.x + 1.4, hp.z + 0.6), SEA - 0.3), hp.z + 0.6);
+    worldRoot.add(obj);
+    const tag = E3D.nameTag('👥 ' + (info.name || '친구'));
+    tag.position.set(0, 2.15, 0);
+    obj.add(tag);
+    MP_ST.ch = ch; MP_ST.obj = obj; MP_ST.name = info.name || '친구';
+    MP_ST.tx = obj.position.x; MP_ST.tz = obj.position.z; MP_ST.tr = Math.PI;
+    toast('👥 ' + MP_ST.name + ' 님이 섬에 도착했어요!');
+    SND.ok && SND.ok();
+  }
+  function mpMove(m) {
+    if (!MP_ST.obj) return;
+    MP_ST.tx = m.x; MP_ST.tz = m.z; MP_ST.tr = (m.r == null ? MP_ST.tr : m.r);
+    if (MP_ST.ch && m.a) MP_ST.ch.setMode(m.a);
+  }
+  function mpEmote(e) {
+    if (MP_ST.ch && MP_ST.ch.emote) MP_ST.ch.emote(e);
+    if (e === 'wave' || e === 'dance' || e === 'clap') SND.tap && SND.tap();
+  }
+  function mpSay(text, who) {
+    if (!MP_ST.obj) return;
+    if (MP_ST.msg && MP_ST.msg.parent) MP_ST.obj.remove(MP_ST.msg);
+    const sp = E3D.nameTag((who ? who + ': ' : '') + String(text).slice(0, 40), { bg: 'rgba(255,255,255,.95)', color: '#2A3040' });
+    sp.position.set(0, 2.62, 0);
+    MP_ST.obj.add(sp);
+    MP_ST.msg = sp; MP_ST.msgT = 5;
+  }
+  function mpTick(dt) {
+    if (!MP_ST.obj) return;
+    const o = MP_ST.obj;
+    const k = Math.min(1, dt * 8);
+    o.position.x += (MP_ST.tx - o.position.x) * k;
+    o.position.z += (MP_ST.tz - o.position.z) * k;
+    const gy = Math.max(W.hAt(o.position.x, o.position.z), SEA - 0.3);
+    o.position.y += (gy - o.position.y) * Math.min(1, dt * 10);
+    let d = MP_ST.tr - o.rotation.y;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    o.rotation.y += d * Math.min(1, dt * 10);
+    if (MP_ST.ch) MP_ST.ch.update(dt);
+    if (MP_ST.msgT > 0) { MP_ST.msgT -= dt; if (MP_ST.msgT <= 0 && MP_ST.msg && MP_ST.msg.parent) { MP_ST.obj.remove(MP_ST.msg); MP_ST.msg = null; } }
+    if (MP_ST.msg) MP_ST.msg.position.y = 2.62 + Math.sin(performance.now() / 420) * 0.03;
+  }
+  /* 내 위치를 0.15초마다 친구에게 */
+  let mpSendT = 0;
+  function mpSendPos(dt) {
+    if (!window.MP || !MP.isOn() || !MP_ST.obj) return;
+    mpSendT += dt;
+    if (mpSendT < 0.15) return;
+    mpSendT = 0;
+    const a = P.biking ? 'bike' : P.diving ? 'dive' : P.swimming ? 'swim' : P.mode;
+    MP.send({ t: 'pos', x: Math.round(P.pos.x * 100) / 100, y: Math.round(P.y * 100) / 100, z: Math.round(P.pos.z * 100) / 100,
+      r: Math.round(playerObj ? playerObj.rotation.y * 1000 : 0) / 1000, a: a, e: P.pose || null });
+  }
+
   /* ══════════ 카메라 · 루프 ══════════ */
   function updateCamera(dt, snap) {
     const tx = P.pos.x, tz = P.pos.z;
@@ -14717,8 +16051,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       });
     }
     if (playerChar) playerChar.update(dt);
+    mpTick(dt); mpSendPos(dt);
     if (G && !G.fallback) G.renderer.render(G.scene, G.camera);
     else if (G && G.fallback) draw2D();
+    /* 화면 크기·캔버스 위치 점검 — 게임을 오갔다 와도 절대 1×1 로 남지 않게 */
+    if ((tick.rsT = (tick.rsT || 0) + dt) > 0.5) { tick.rsT = 0; ensureCanvasHome(); }
     // HUD 시간
     if ((tick.hudT || 0) > 0.5) { tick.hudT = 0; updateHUD(); }
     tick.hudT = (tick.hudT || 0) + dt;
@@ -14730,8 +16067,22 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     raf = requestAnimationFrame(tick);
   }
 
-  /* WebGL 을 못 쓰는 기기: 2D 탑다운 대체 화면 */
-  function draw2D() {
+  /* 현재 화면의 캔버스 박스에 캔버스를 다시 붙이고 크기를 맞춘다 */
+  function ensureCanvasHome() {
+    if (!G || G.fallback || !G.renderer) return;
+    let box = $('#p3-canvas-box');
+    if (!box) {
+      const st = $('#p3-stage');
+      if (!st) return;
+      box = el('div', 'g3d-box'); box.id = 'p3-canvas-box';
+      st.insertBefore(box, st.firstChild);
+    }
+    const cv = G.renderer.domElement;
+    if (cv.parentElement !== box) { box.appendChild(cv); E3D.resize(G); return; }
+    E3D.sizeCheck(G);
+  }
+
+  /* WebGL 을 못 쓰는 기기: 2D 탑다운 대체 화면 */  function draw2D() {
     const cv = G.canvas;
     const box = cv.parentElement;
     const w = box.clientWidth, hgt = box.clientHeight;
@@ -14868,14 +16219,64 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   function blockedStep(x, z) {
     if (x < 1 || z < 1 || x > SIZE - 2 || z > SIZE - 2) return true;
-    const i = W.at(x | 0, z | 0);
+    const i = W.at(Math.floor(x), Math.floor(z));
     if (i < 0) return true;
     if (W.block[i]) return true;
+    if (solidAt(x, z)) return true;
     return false;
+  }
+  /* 건물마다 실제 3D 외벽이 차지하는 사각형(렌더 기준) */
+  function solidAt(x, z, r) {
+    const R = r == null ? PLAYER_R : r;
+    const S = W.solids || [];
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i];
+      if (x > s.x0 - R && x < s.x1 + R && z > s.z0 - R && z < s.z1 + R) return s;
+    }
+    return null;
+  }
+  function buildSolids() {
+    W.solids = [];
+    W.buildings.forEach(function (b) {
+      if (b.kind === 'plaza') return;          // 광장은 걸어다니는 곳
+      let x0 = b.tx, x1 = b.tx + b.w, z0 = b.ty, z1 = b.ty + b.h;
+      if (b.obj && window.THREE) {
+        try {
+          b.obj.updateMatrixWorld(true);
+          b.obj.traverse(function (o) {
+            if (!o.isMesh || !o.geometry) return;
+            const bb = new THREE.Box3().setFromObject(o);
+            if (!isFinite(bb.min.x) || !isFinite(bb.max.x)) return;
+            if (bb.max.y < 0.3 || bb.min.y > 2.0) return;
+            if (bb.max.x - bb.min.x > 40 || bb.max.z - bb.min.z > 40) return;
+            x0 = Math.min(x0, bb.min.x); x1 = Math.max(x1, bb.max.x);
+            z0 = Math.min(z0, bb.min.z); z1 = Math.max(z1, bb.max.z);
+          });
+        } catch (e) { }
+      }
+      W.solids.push({ id: b.id, kind: b.kind, x0: x0, x1: x1, z0: z0, z1: z1 });
+    });
+  }
+  function freeSpot(x, z) {
+    if (!blockedStep(x, z)) return { x: x, z: z };
+    for (let r = 0.5; r <= 7; r += 0.5) {
+      for (let a = 0; a < 16; a++) {
+        const ang = a / 16 * Math.PI * 2;
+        const nx = x + Math.cos(ang) * r, nz = z + Math.sin(ang) * r;
+        if (!blockedStep(nx, nz)) return { x: nx, z: nz };
+      }
+    }
+    return { x: x, z: z };
+  }
+  function unstick() {
+    if (INT.open) return;
+    if (!solidAt(P.pos.x, P.pos.z)) return;
+    const s = freeSpot(P.pos.x, P.pos.z);
+    P.pos.x = s.x; P.pos.z = s.z; P.vx = 0; P.vz = 0; P.target = null;
   }
   /* 벽(건물)은 두께가 있으므로 몸 반지름만큼 미리 막는다 — 옹면으로 비집고 들어가기 방지 */
   function wallNear(x, z, r) {
-    r = r || 0.30;
+    r = r || PLAYER_R;
     return blockedStep(x - r, z) || blockedStep(x + r, z) || blockedStep(x, z - r) || blockedStep(x, z + r);
   }
   function stepHeightOK(fromx, fromz, tox, toz) {
@@ -14898,6 +16299,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   function updatePlayer(dt) {
     if (!playerObj) return;
+    unstick();
     if (P.actionCd > 0) P.actionCd -= dt;
     /* 조이스틱 > 키보드 > 화면 탭 순서(카메라가 보는 방향 기준) */
     let jx = JOY ? JOY.x : 0, jy = JOY ? JOY.y : 0;
@@ -14933,13 +16335,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (!mag && Math.hypot(P.vx, P.vz) < 0.06) { P.vx = 0; P.vz = 0; }
     if (P.vx || P.vz) {
       const nx = P.pos.x + P.vx * dt, nz = P.pos.z + P.vz * dt;
-      if (canWalk(P.pos.x, P.pos.z, nx, nz)) {
-        P.pos.x = nx; P.pos.z = nz;
-      } else if (canWalk(P.pos.x, P.pos.z, nx, P.pos.z)) {
-        P.pos.x = nx; P.vz = 0;   // 벽에 막히면 옆으로 미끄러짐
-      } else if (canWalk(P.pos.x, P.pos.z, P.pos.x, nz)) {
-        P.pos.z = nz; P.vx = 0;
-      } else { P.vx = 0; P.vz = 0; P.target = null; }
+      /* 달리기·바이크로 빨라도 벽을 건너뛰지 않게 잘게 나눠 검사 */
+      const dx = nx - P.pos.x, dz = nz - P.pos.z;
+      const dist = Math.hypot(dx, dz);
+      const steps = Math.min(14, Math.max(1, Math.ceil(dist / 0.12)));
+      for (let i = 0; i < steps; i++) {
+        const tx = P.pos.x + dx / steps, tz = P.pos.z + dz / steps;
+        if (canWalk(P.pos.x, P.pos.z, tx, tz)) { P.pos.x = tx; P.pos.z = tz; continue; }
+        if (canWalk(P.pos.x, P.pos.z, tx, P.pos.z)) { P.pos.x = tx; P.vz = 0; continue; }
+        if (canWalk(P.pos.x, P.pos.z, P.pos.x, tz)) { P.pos.z = tz; P.vx = 0; continue; }
+        P.vx = 0; P.vz = 0; P.target = null;
+        break;
+      }
     }
     const spd = Math.hypot(P.vx, P.vz);
     P.speed = spd;
@@ -15890,6 +17297,21 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (p) p.innerHTML = '';
     if (!silent && window.NAV) window.NAV.popView();
   }
+  /* 뒤로가기 — 열린 화면(모달) 하나만 닫고 게임은 그대로 계속한다 */
+  function closeTop() {
+    if (dlgEl) { closeDialog(true); if (window.NAV) window.NAV.popView(true); return true; }
+    if (curPanel) {
+      if (panelStack.length) { curPanel = panelStack.pop(); page = 0; renderPanel(); }
+      else {
+        const p = $('#p3-panel');
+        if (p) { p.classList.remove('on'); p.innerHTML = ''; }
+        curPanel = null; page = 0;
+      }
+      if (window.NAV) window.NAV.popView(true);
+      return true;
+    }
+    return false;
+  }
   function backPanel() {
     if (panelStack.length) {
       const prev = panelStack.pop();
@@ -16380,7 +17802,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   /* ── 요리 ── */
   function panelCook(body) {
-    if (PS.level < 5) { body.innerHTML = '<div class="p3p-empty">🍳 요리는 <b>Lv.5</b>부터 열려요.<br>지금 Lv.' + PS.level + '</div>'; return; }
+    if (PS.level < 10) { body.innerHTML = '<div class="p3p-empty">🍳 요리는 <b>Lv.10</b>부터 열려요.<br>지금 Lv.' + PS.level + '</div>'; return; }
     const station = nearCookStation();
     body.innerHTML = '';
     let cat = CAT.cookCats[0];
@@ -16539,9 +17961,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   /* ── 집 (재민이의 집 · 증축) ── */
   const HOUSE_UP = {
-    2: { to: 2, lv: 4, mats: { '나뭇가지': 15, '돌': 10, '나무': 5 }, coin: 1500, label: '2층 증축' },
-    3: { to: 3, lv: 7, mats: { '나무': 10, '철광석': 5, '금광석': 1 }, coin: 4000, label: '3층 증축' },
-    basement: { to: 'basement', lv: 9, mats: { '돌': 20, '철광석': 8 }, coin: 5000, label: '지하층 공사' }
+    2: { to: 2, lv: 15, mats: { '나뭇가지': 15, '돌': 10, '나무': 5 }, coin: 1500, label: '2층 증축' },
+    3: { to: 3, lv: 35, mats: { '나무': 10, '철광석': 5, '금광석': 1 }, coin: 4000, label: '3층 증축' },
+    basement: { to: 'basement', lv: 50, mats: { '돌': 20, '철광석': 8 }, coin: 5000, label: '지하층 공사' }
   };
   function houseUpgrade() {
     if (PS.houseFloors < 2) return HOUSE_UP[2];
@@ -16574,6 +17996,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function rebuildBuildings() {
     if (!G || G.fallback) return;
     buildBuildings();
+    buildSolids();
     if (INT.open && INT.id === 'home') { const id = INT.id, fl = INT.floor; leaveInterior(true); enterInterior(id); INT.floor = fl; }
   }
   function panelHome(body) {
@@ -17045,7 +18468,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return;
     }
     if (PS.level < 8) {
-      body.innerHTML = '<div class="p3p-empty">⛵ 라프라스 선장은 <b>Lv.8</b>부터 만날 수 있어요.<br>지금 Lv.' + PS.level + ' — 모험을 더 즐겨 보세요!</div>';
+      body.innerHTML = '<div class="p3p-empty">⛵ 라프라스 선장은 <b>Lv.20</b>부터 만날 수 있어요.<br>지금 Lv.' + PS.level + ' — 모험을 더 즐겨 보세요!</div>';
       return;
     }
     body.appendChild(el('div', 'p3p-info', '🐢 라프라스 선장이 20개의 섬으로 데려다줘요 · 섬마다 기본 제작대와 돌아오는 선착장이 있어요'));
@@ -17207,7 +18630,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       '<b>행동</b> 오른쪽 아래(또는 Space/E) — 상황에 맞는 행동<br>' +
       '<b>가방</b> 🎒 · <b>도감</b> 📕 · <b>지도</b> 🗺️<br>' +
       '<b>계절</b> 실제 달에 따라 곤충·식물·해양생물이 달라져요<br>' +
-      '<b>Lv.5</b> 요리 해금 · <b>Lv.8</b> 라프라스 배 해금</div>';
+      '<b>Lv.5</b> 실내 꾸미기 · <b>Lv.10</b> 요리 · <b>Lv.15</b> 2층 · <b>Lv.20</b> 라프라스 배 · <b>Lv.35</b> 3층 · <b>Lv.50</b> 지하</div>';
   }
 
   /* ══════════ 건물 안(실내) ══════════ */
@@ -17280,7 +18703,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     LOOK.yaw = 0; LOOK.pitch = 0.76; LOOK.dist = 10.2;
     updateCamera(0, true);
     closePanel(true);
-    toast('🏠 ' + spec.name + '에 들어왔어요' + (canDecorate(id) && PS.level >= 3 ? ' · 🎨 꾸미기 가능' : ''));
+    toast('🏠 ' + spec.name + '에 들어왔어요' + (canDecorate(id) && PS.level >= 5 ? ' · 🎨 꾸미기 가능' : ''));
     saveState();
   }
   function leaveInterior(quiet) {
@@ -17532,14 +18955,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (id === 'museum') return { label: '전시 둘러보기', icon: '🏛️', run: function () {
       showDialog('박물관 전시', '지금 전시된 생물 <b>' + PS.museum.length + '</b>점 · 화석/유물 <b>' + PS.museumItems.length + '</b>점<br>밖에서 기증하면 이 전시관이 늘어나요.', [{ label: '닫기', run: closeDialog }]);
     } };
-    if (canDecorate(id) && PS.level >= 3) return { label: '방 꾸미기', icon: '🎨', run: function () { openPanel('roomdecor'); } };
+    if (canDecorate(id) && PS.level >= 5) return { label: '방 꾸미기', icon: '🎨', run: function () { openPanel('roomdecor'); } };
     return { label: '나가기', icon: '🚪', run: function () { leaveInterior(); } };
   }
   function panelRoomDecor(body) {
     body.innerHTML = '';
     const id = INT.id || 'home';
     if (!canDecorate(id)) { body.innerHTML = '<div class="p3p-empty">이 건물은 꾸미기를 할 수 없어요.</div>'; return; }
-    if (PS.level < 3) { body.innerHTML = '<div class="p3p-empty">🎨 실내 꾸미기는 <b>Lv.3</b>부터 열려요.<br>지금 Lv.' + PS.level + '</div>'; return; }
+    if (PS.level < 5) { body.innerHTML = '<div class="p3p-empty">🎨 실내 꾸미기는 <b>Lv.5</b>부터 열려요.<br>지금 Lv.' + PS.level + '</div>'; return; }
     PS.interiors = PS.interiors || {};
     PS.interiors[id] = PS.interiors[id] || [];
     body.appendChild(el('div', 'p3p-info', '🎨 ' + (INT_SPEC[id] || {}).name + ' 꾸미기 — 가방의 가구를 지금 내 자리에 놓아요'));
@@ -17585,7 +19008,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   /* ══════════ 대화상자 ══════════ */
   let dlgEl = null;
   function showDialog(title, bodyHtml, actions) {
-    closeDialog(true);
+    if (dlgEl) { closeDialog(true); if (window.NAV) window.NAV.popView(true); }
     dlgEl = el('div', 'p3-dialog');
     dlgEl.innerHTML = '<div class="dlg-card"><h3>' + title + '</h3><div class="dlg-body">' + bodyHtml + '</div><div class="dlg-acts"></div></div>';
     const acts = dlgEl.querySelector('.dlg-acts');
@@ -17770,6 +19193,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(tick);
     if (window.TK) TK.start();
+    if (window.MP && MP.isOn() && MP.state.peer && !MP_ST.obj) mpJoin(MP.state.peer);
     fitLater();
     // 하루 갱신
     saveState();
@@ -17835,6 +19259,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   /* ══════════ 공개 API ══════════ */
   window.POKO = {
     open: open, stop: stop,
+    closeTop: closeTop,
+    mpJoin: mpJoin, mpLeave: mpLeave, mpMove: mpMove, mpEmote: mpEmote, mpSay: mpSay,
+    mpState: function () { return MP_ST.obj ? { name: MP_ST.name, x: MP_ST.obj.position.x, z: MP_ST.obj.position.z, msg: !!MP_ST.msg } : null; },
+    isPlaying: function () { return !!running && !INT.open; },
     back: function () {
       if (dlgEl) { closeDialog(); return true; }
       if (curPanel) { return backPanel(); }
@@ -17961,7 +19389,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       },
       setWeather: function (w) { PS.weather = w; PS.weatherDay = dateKey(); applyWeatherVisual(); },
       addCoins: function (n) { PS.coins += n; saveState(); updateHUD(); },
-      setLevel: function (n) { PS.level = n; saveState(); updateHUD(); },
+      setLevel: function (n) { PS.level = Math.max(1, Math.min(100, n | 0)); saveState(); updateHUD(); },
+      addExp: function (n) { const u = addExp(n | 0); saveState(); updateHUD(); return u; },
+      needExp: function (lv) { return needExp(lv); },
       viewportTiles: function () {
         if (!G || G.fallback) return 0;
         const w = G.renderer.domElement.clientWidth, h = G.renderer.domElement.clientHeight;
@@ -18725,7 +20155,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   const NAV = {
     mode: null,
     views: [],
-    silent: false,
+    silent: 0,
     resume: {},
 
     game: function (mode) {
@@ -18748,13 +20178,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       this.views.push(name);
       try { history.pushState({ nav: this.views.length, app: 'game', mode: this.mode }, ''); } catch (e) { }
     },
-    popView: function () {
-      if (!this.mode || this.silent) return;
+    /* 화면(모달·지도·대화) 하나만 닫는다. silent 면 뒤로가기 기록은 건드리지 않는다. */
+    popView: function (silent) {
+      if (!this.mode) return;
       if (!this.views.length) return;
       this.views.pop();
-      this.silent = true;
+      if (silent) return;
+      this.silent++;
       try { history.back(); } catch (e) { }
-      setTimeout(function () { NAV.silent = false; }, 90);
+      setTimeout(function () { NAV.silent = Math.max(0, NAV.silent - 1); }, 300);
     },
 
     /* '홈으로' — 현재 게임의 화면·상태를 스냅샷하고 홈으로 */
@@ -18771,33 +20203,37 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       UI.go('home');
       syncHomeBtn();
       if (window.SND) SND.tap && SND.tap();
-      UI.toast && UI.toast('🏠 홈으로 — 30초 안에 돌아오면 하던 곳에서 이어져요');
+      UI.toast && UI.toast('🏠 홈으로 — 5초 안에 다시 누르면 하던 곳에서 이어져요');
     },
 
     claimResume: function (mode) {
       const r = this.resume[mode];
       delete this.resume[mode];
-      if (r && (Date.now() - r.at) <= 30000) return r.data;
+      if (r && (Date.now() - r.at) <= 5000) return r.data;
       return null;
     },
 
-    /* 뒤로가기: 게임 안의 이전 화면 → 게임 메인 → 홈 */
+    /* 게임을 나가서 홈으로 — 화면·상태 스냅샷은 5초만 유지된다 */
+    exitToHome: function () {
+      const g = this.game(this.mode);
+      try { g && g.stop && g.stop(); } catch (e) { }
+      this.mode = null; this.views = [];
+      UI.go('home');
+      syncHomeBtn();
+    },
+
+    /* 뒤로가기 — 게임 기록 깊이에 맞춰 화면(모달)만 닫는다 */
     onBack: function () {
       if (!this.mode) return false;
       const g = this.game(this.mode);
       if (this.views.length) {
-        this.views.pop();
-        this.silent = true;
         let handled = false;
-        try { handled = g && g.back ? g.back() : false; } catch (e) { }
-        setTimeout(function () { NAV.silent = false; }, 90);
-        return handled;
+        try { handled = g && g.closeTop ? g.closeTop() : false; } catch (e) { }
+        if (!handled) this.views.pop();
+        return true;
       }
       // 게임 메인 화면에서 뒤로 → 홈
-      try { g && g.stop && g.stop(); } catch (e) { }
-      this.mode = null;
-      UI.go('home');
-      syncHomeBtn();
+      this.exitToHome();
       return true;
     }
   };
@@ -18810,7 +20246,17 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       try { history.pushState({ app: 'home' }, ''); } catch (err) { }
       return;
     }
-    NAV.onBack();
+    const st = e.state;
+    const depth = (st && typeof st.nav === 'number') ? st.nav : -1;
+    if (depth < 0) { NAV.exitToHome(); return; }   // 게임 첫 화면보다 더 뒤 → 홈
+    // 열린 화면(지도·가방·대화 등)을 뒤로가기 깊이까지 하나씩 닫는다 — 게임은 그대로 계속된다
+    let guard = 0;
+    while (NAV.views.length > depth && guard++ < 8) {
+      const g = NAV.game(NAV.mode);
+      let closed = false;
+      try { closed = g && g.closeTop ? g.closeTop() : false; } catch (err) { closed = false; }
+      if (!closed) NAV.views.pop();
+    }
   });
 
   /* ══════ 3. 게임 진입 감싸기 (입장 코드 · 30초 이어하기) ══════ */
@@ -18951,6 +20397,41 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if ('speechSynthesis' in window) {
       window.speechSynthesis.getVoices();
       window.speechSynthesis.onvoiceschanged = function () { window.speechSynthesis.getVoices(); };
+    }
+
+    // ── 👥 멀티플레이 연결을 현재 게임으로 전달 ──
+    if (window.MP) {
+      const curGame = function () {
+        const mode = window.NAV ? NAV.mode : null;
+        if (mode === 'poko') return window.POKO;
+        if (mode === 'violet') return window.BATTLE;
+        if (mode === 'puzzle') return window.PUZZLE;
+        return null;
+      };
+      window.MP.setHandlers({
+        onPeer: function (info) {
+          const g = curGame();
+          if (g && g.mpJoin) { try { g.mpJoin(info); } catch (e) { console.warn('mpJoin', e); } }
+          if (window.SND) SND.ok && SND.ok();
+        },
+        onClose: function () {
+          const g = curGame();
+          if (g && g.mpLeave) { try { g.mpLeave(); } catch (e) { } }
+        },
+        onMessage: function (m) {
+          const g = curGame();
+          if (!g || !m) return;
+          if (m.t === 'pos' && g.mpMove) { try { g.mpMove(m); } catch (e) { } return; }
+          if (m.t === 'emote' && g.mpEmote) { try { g.mpEmote(m.e); } catch (e) { } return; }
+          if (m.t === 'chat') {
+            if (g.mpSay) { try { g.mpSay(m.text, m.me ? null : (window.MP.state.peer && MP.state.peer.name)); } catch (e) { } }
+            return;
+          }
+          if (m.t === 'atk' && g.mpAttack) { try { g.mpAttack(m.n); } catch (e) { } return; }
+          if (m.t === 'over' && g.mpOver) { try { g.mpOver(m.win); } catch (e) { } return; }
+          if (m.t === 'board' && g.mpBoard) { try { g.mpBoard(m.h); } catch (e) { } return; }
+        }
+      });
     }
 
     // 뒤로 가기(안드로이드)로 게임을 빠져나갈 때 저장 유지
