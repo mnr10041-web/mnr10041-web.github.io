@@ -10506,6 +10506,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     world: W,
     player: P,
     enter: function (id) { enterInterior(id); },
+    wild: function (i) { const m = monObjs[i || 0]; if (!m) return false; startWild(m); return true; },
     dbgCam: function () { return { camPos: (G && !G.fallback) ? G.camera.position.toArray() : null, py: P.y, intOpen: INT.open, kids: INT.root ? INT.root.children.length : 0, rootVis: INT.root ? INT.root.visible : null, inScene: INT.root ? (INT.root.parent === G.scene) : null, camTarget: [cam.x, cam.z], far: G && G.camera ? G.camera.far : null, near: G && G.camera ? G.camera.near : null, aspect: G && G.camera ? G.camera.aspect : null, look: { y: LOOK.yaw, p: LOOK.pitch, d: LOOK.dist }, running: running }; },
     leave: function () { leaveInterior(true); },
     interior: function () { return { open: INT.open, id: INT.id, npcs: INT.npcs.map(function (n) { return n.name; }) }; },
