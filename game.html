@@ -14205,6 +14205,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       pr.appendChild(b);
     });
     body.appendChild(pr);
+    const switchBtn = el('button', 'btn wide', '🧑 주인공 다시 고르기 (리코·로드·도트)');
+    switchBtn.addEventListener('click', function () { openProtagSwitch(); });
+    body.appendChild(switchBtn);
 
     /* 옷 색 */
     sec('👕 옷 색');
@@ -14268,6 +14271,27 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
     body.appendChild(emo);
     note('주인공의 기본 모습은 리코·로드·도트예요. 옷 색과 이름, 표정, 감정 표현을 바꿀 수 있어요.');
+  }
+  function openProtagSwitch() {
+    if (!window.PICKER) return;
+    closePanel(true);
+    const host = stage || $('#p3-stage');
+    if (!host) return;
+    window.PICKER.open(host, {
+      title: '🧑 주인공 바꾸기',
+      sub: '지금은 ' + ((window.CHARS && window.CHARS.name(PS.protag)) || '리코') + '이에요. 누구로 바꿀까요?',
+      initial: PS.protag || 'liko',
+      footer: '이 주인공으로 바꾸기',
+      onConfirm: function (id) {
+        PS.protag = (window.CHARS && window.CHARS.byId(id)) ? id : 'liko';
+        PS.playerName = window.CHARS.name(PS.protag);
+        saveState();
+        window.PICKER.close();
+        if (!G) { enterWorld(); return; }
+        rebuildPlayerLook();
+        toast(PS.playerName + '(으)로 바꿨어요');
+      }
+    });
   }
   function rebuildPlayerLook() {
     if (!playerObj || !worldRoot) return;
