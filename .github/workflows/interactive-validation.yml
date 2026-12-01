@@ -1,0 +1,79 @@
+name: Interactive isolated validation
+on:
+  push:
+    branches: [automation-validation]
+permissions:
+  contents: read
+jobs:
+  interactive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Interactive tests
+        run: |
+          python3 -m http.server 8765 >/tmp/site.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            const base='http://localhost:8765/';
+            let failures=0;
+            async function test(name,fn,opts={}){
+              const context=await browser.newContext(opts);
+              const p=await context.newPage();
+              const errors=[];
+              p.on('pageerror',e=>errors.push(e.message));
+              try {await fn(p,context);assert.deepEqual(errors,[]);console.log('PASS '+name);}
+              catch(e){failures++;console.error('FAIL '+name+': '+e.message);}
+              finally{await context.close();}
+            }
+            await test('payroll tabs and year input',async p=>{
+              await p.goto(base+'payroll.html');
+              for(let i=1;i<=7;i++)await p.locator('button[data-tab="'+i+'"]').click();
+              await p.locator('button[data-tab="1"]').click();
+              const year=p.locator('#yearInp');
+              await year.fill('2026');await year.press('Tab');
+              assert.equal(await year.inputValue(),'2026');
+            });
+            await test('planner mission navigation',async p=>{
+              await p.goto(base+'planner.html');
+              await p.locator('button.tab[data-view="day"]').click();
+              await p.locator('#dayInput').waitFor({state:'visible'});
+              await p.locator('button[data-act="nav-day"][data-delta="1"]').click();
+              await p.locator('button[data-act="today"]').click();
+              assert.ok(await p.locator('#dayInput').inputValue());
+            });
+            await test('accounting amount and search',async p=>{
+              await p.goto(base+'accounting.html');
+              await p.locator('#presetSearch').fill('보험');
+              assert.equal(await p.locator('#presetSearch').inputValue(),'보험');
+              await p.locator('#presetSearch').fill('');
+              await p.locator('#amt').fill('123456');await p.locator('#amt').press('Tab');
+              assert.equal((await p.locator('#amt').inputValue()).replace(/,/g,''),'123456');
+              await p.locator('button[data-tab="t2"]').click();
+              await p.locator('#caseSearch').waitFor({state:'visible'});
+            });
+            await test('law search and clear',async p=>{
+              await p.goto(base+'law.html');
+              await p.locator('#q').fill('장충금');
+              await p.locator('#qclear').click();
+              assert.equal(await p.locator('#q').inputValue(),'');
+              await p.locator('button[data-tab="3"]').click();
+            });
+            for(const file of ['index.html','work.html','study.html','planner.html','game.html','payroll.html','accounting.html','law.html']){
+              await test('mobile '+file,async p=>{
+                assert.ok((await p.goto(base+file)).ok());
+                assert.ok(await p.locator('body').isVisible());
+              },{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+            }
+            await browser.close();
+            console.log('Failures: '+failures);
+            process.exitCode=failures?1:0;
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
