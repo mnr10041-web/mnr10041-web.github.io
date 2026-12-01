@@ -8958,6 +8958,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
     renderDex: function () {
       const st = S.state;
+      if (UI.dexFilter && UI.dexFilter.full && window.SPECIES_FULL && window.SPECIES_FULL.length) return UI.renderDexFull();
       const total = S.DEX.length;
       const got = S.dexCount();
       const f = UI.dexFilter;
@@ -8981,6 +8982,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       let html = '<div class="center" style="margin:2px 0 10px">' +
         '<h2 style="font-size:21px;font-weight:900">포켓몬 도감</h2>' +
         '<div class="muted" style="font-size:12.5px">모은 친구 ' + got + ' / ' + total + ' · 지금 ' + list.length + '종 보기</div></div>' +
+        '<div class="center" style="margin:-4px 0 8px"><button class="btn ghost" id="dexFullBtn" style="font-size:12.5px">🌐 전국도감 1,025종 보기</button></div>' +
         '<div class="dex-head"><div class="dex-bar"><i style="width:' + Math.round(got / total * 100) + '%"></i></div>' +
         '<div style="font-size:12px;font-weight:800;color:#3B6FD4">' + Math.round(got / total * 100) + '%</div></div>';
 
@@ -9030,6 +9032,69 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       $$('#scr-dex [data-type]').forEach(function (b) {
         b.addEventListener('click', function () { SND.tap(); UI.dexFilter.type = b.dataset.type; UI.renderDex(); });
       });
+      const fb = document.getElementById('dexFullBtn');
+      if (fb) fb.addEventListener('click', function () { SND.tap(); UI.dexFilter.full = true; UI.dexFullPage = 0; UI.renderDex(); });
+    },
+
+    /* 전국도감 1,025종 — 공식 도감 이미지(assets/pokemon)로 보여 준다 */
+    renderDexFull: function () {
+      const ALL = window.SPECIES_FULL || [];
+      const f = UI.dexFilter;
+      const per = 120;
+      const page = UI.dexFullPage || 0;
+      const REG = [['all', '전체'], ['meadow', '초원'], ['forest', '숲'], ['beach', '해변'], ['lake', '호수'], ['canyon', '협곡'], ['desert', '사막'], ['snow', '설산'], ['zero', '에리어 제로']];
+      const list = ALL.filter(function (s) {
+        if (f.region && f.region !== 'all' && s.r !== f.region) return false;
+        if (f.type && f.type !== 'all' && (s.t || []).indexOf(f.type) < 0) return false;
+        return true;
+      });
+      const types = [];
+      ALL.forEach(function (s) { (s.t || []).forEach(function (t) { if (types.indexOf(t) < 0) types.push(t); }); });
+      let html = '<div class="center" style="margin:2px 0 8px"><h2 style="font-size:20px;font-weight:900">전국도감 1,025종</h2>' +
+        '<div class="muted" style="font-size:12.5px">공식 도감 원본 이미지 · 지금 ' + list.length + '종 보기 · 지역별 서식지</div></div>';
+      html += '<div class="dex-filters"><div class="df-row scroll">' +
+        '<button class="df-chip ' + (!f.region || f.region === 'all' ? 'on' : '') + '" id="dfBack">↩ 내 도감</button>' +
+        REG.map(function (r) { return '<button class="df-chip ' + (f.region === r[0] ? 'on' : '') + '" data-reg="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="df-row scroll">' + ['all'].concat(types).map(function (t) {
+          return '<button class="df-chip ' + (f.type === t ? 'on' : '') + '" data-ftype="' + t + '">' + (t === 'all' ? '전체 타입' : t) + '</button>';
+        }).join('') + '</div></div>';
+      html += '<div class="dex-grid">';
+      list.slice(page * per, page * per + per).forEach(function (sp) {
+        const seen = (S.state.dex || {})['s' + sp.i];
+        html += '<button class="dex-card' + (seen ? '' : '') + '" data-full="' + sp.i + '">' +
+          '<div class="dmon"><img src="' + (window.ARTLOAD ? ARTLOAD.url('s' + sp.i) : '') + '" alt="" loading="lazy" style="width:64px;height:64px;object-fit:contain"></div>' +
+          '<div class="dname">' + esc(sp.k) + '</div><div class="dnum">No.' + String(sp.i).padStart(4, '0') + ' · ' + esc(sp.t.join('/')) + '</div></button>';
+      });
+      html += '</div>';
+      if (list.length > per) {
+        html += '<div class="center" style="display:flex;gap:8px;justify-content:center;margin:10px 0">' +
+          '<button class="btn ghost" id="dfPrev"' + (page <= 0 ? ' disabled' : '') + '>◀ 이전</button>' +
+          '<span class="muted" style="align-self:center;font-size:12px">' + (page + 1) + ' / ' + Math.ceil(list.length / per) + '</span>' +
+          '<button class="btn ghost" id="dfNext"' + ((page + 1) * per >= list.length ? ' disabled' : '') + '>다음 ▶</button></div>';
+      }
+      $('#scr-dex').innerHTML = html;
+      const back = document.getElementById('dfBack');
+      if (back) back.addEventListener('click', function () { UI.dexFilter.full = false; UI.renderDex(); });
+      $$('#scr-dex [data-reg]').forEach(function (b) { b.addEventListener('click', function () { UI.dexFilter.region = b.dataset.reg; UI.dexFullPage = 0; UI.renderDex(); }); });
+      $$('#scr-dex [data-ftype]').forEach(function (b) { b.addEventListener('click', function () { UI.dexFilter.type = b.dataset.ftype; UI.dexFullPage = 0; UI.renderDex(); }); });
+      $$('#scr-dex [data-full]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          const sp = (window.SPECIES_FULL_BY_NO || {})[b.dataset.full];
+          if (!sp) return;
+          const regKo = { meadow: '초원', forest: '숲', beach: '해변', lake: '호수', canyon: '협곡', desert: '사막', snow: '설산', zero: '에리어 제로' }[sp.r] || sp.r;
+          $('#modal-root').innerHTML = '<div class="modal-back" id="fullBack"><div class="modal">' +
+            '<div class="modal-art"><img src="' + (window.ARTLOAD ? ARTLOAD.url('s' + sp.i) : '') + '" style="width:180px;height:180px;object-fit:contain" alt=""></div>' +
+            '<h3>' + esc(sp.k) + '</h3><div class="msub">No.' + String(sp.i).padStart(4, '0') + ' · ' + esc(sp.t.join(' · ')) + '</div>' +
+            '<div class="msub" style="margin-top:8px;color:#4B4B55;font-size:13px">서식지 <b>' + esc(regKo) + '</b> · Lv.' + sp.lo + '~' + sp.hi + '</div>' +
+            '<div class="modal-btns"><button class="btn wide" id="fullClose">닫기</button></div></div></div>';
+          const close = function () { $('#modal-root').innerHTML = ''; };
+          $('#fullClose').addEventListener('click', close);
+          $('#fullBack').addEventListener('click', function (e) { if (e.target.id === 'fullBack') close(); });
+        });
+      });
+      const pv = document.getElementById('dfPrev'), nx = document.getElementById('dfNext');
+      if (pv) pv.addEventListener('click', function () { UI.dexFullPage = Math.max(0, page - 1); UI.renderDex(); });
+      if (nx) nx.addEventListener('click', function () { UI.dexFullPage = page + 1; UI.renderDex(); });
     },
 
     openDexDetail: function (id) {
