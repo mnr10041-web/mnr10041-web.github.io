@@ -7618,6 +7618,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function tickBills(dt, t) {
     BILL_T += dt;
+    /* 사라진(씬에서 빠진) 빌보드는 목록에서 정리 — 장시간 플레이 시 누적 방지 */
+    if (BILL.length > 48 && (BILL_T | 0) % 7 === 0) {
+      for (let j = BILL.length - 1; j >= 0; j--) if (!BILL[j].parent) BILL.splice(j, 1);
+    }
     for (let i = 0; i < BILL.length; i++) {
       const g = BILL[i];
       const u = g.userData;
