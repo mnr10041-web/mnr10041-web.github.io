@@ -45,8 +45,8 @@ jobs:
               await p.goto(base+'planner.html');
               await p.locator('button.tab[data-view="day"]').click();
               await p.locator('#dayInput').waitFor({state:'visible'});
-              await p.locator('button[data-act="nav-day"][data-delta="1"]').click();
-              await p.locator('button[data-act="today"]').click();
+              await p.locator('button[data-act="nav-day"][data-delta="1"]:visible').first().click();
+              await p.locator('button[data-act="today"]:visible').first().click();
               assert.ok(await p.locator('#dayInput').inputValue());
             });
             await test('accounting amount and search',async p=>{
