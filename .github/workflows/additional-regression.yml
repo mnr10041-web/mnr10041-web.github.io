@@ -1,0 +1,46 @@
+name: Additional isolated regression
+on:
+  push:
+    branches: [automation-validation]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Privacy candidate scan
+        run: python3 .github/validation/privacy_scan.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Storage and navigation regression
+        run: |
+          python3 -m http.server 8765 >/tmp/site.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch();
+            const context=await browser.newContext();
+            const page=await context.newPage();
+            const base='http://localhost:8765/';
+            await page.goto(base);
+            await page.evaluate(()=>localStorage.setItem('__validation_sentinel','preserve'));
+            for(const file of ['index.html','work.html','study.html','planner.html','game.html','payroll.html','accounting.html','law.html']){
+              const errors=[];
+              const listener=e=>errors.push(e.message);
+              page.on('pageerror',listener);
+              const response=await page.goto(base+file);
+              if(!response?.ok())throw Error(file+' HTTP failed');
+              if(await page.evaluate(()=>localStorage.getItem('__validation_sentinel'))!=='preserve')throw Error(file+' storage cleared');
+              await page.reload();
+              if(await page.evaluate(()=>localStorage.getItem('__validation_sentinel'))!=='preserve')throw Error(file+' reload cleared storage');
+              if(errors.length)throw Error(file+' '+errors.join('; '));
+              page.off('pageerror',listener);
+              console.log('PASS',file);
+            }
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
