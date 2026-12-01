@@ -1,0 +1,54 @@
+name: Isolated automation validation
+on:
+  push:
+    branches: [automation-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Check live HTTP
+        run: |
+          for page in index.html work.html study.html planner.html game.html payroll.html accounting.html law.html sw.js; do
+            curl --fail --location --max-time 60 --silent --show-error -o /dev/null -w "$page %{http_code}\n" "https://mnr10041-web.github.io/$page"
+          done
+      - name: Browser smoke and offline tests
+        run: |
+          python3 -m http.server 8765 > /tmp/site.log 2>&1 &
+          node <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch();
+            const context = await browser.newContext();
+            const page = await context.newPage();
+            const errors = [];
+            page.on('pageerror', e => errors.push(e.message));
+            for (const file of ['index.html','work.html','study.html','planner.html','game.html','payroll.html','accounting.html','law.html']) {
+              const response = await page.goto('http://localhost:8765/'+file, {waitUntil:'load'});
+              if (!response || !response.ok()) throw Error(file+' HTTP failure');
+              console.log(file, await page.title());
+            }
+            await page.goto('http://localhost:8765/index.html');
+            await page.evaluate(async () => {
+              await Promise.race([navigator.serviceWorker.ready, new Promise((_,reject)=>setTimeout(()=>reject(Error('SW timeout')),20000))]);
+            });
+            await page.reload();
+            if (!(await page.evaluate(()=>!!navigator.serviceWorker.controller))) throw Error('No SW controller');
+            await context.setOffline(true);
+            await page.reload({waitUntil:'load'});
+            console.log('Offline launcher loaded');
+            await browser.close();
+            if(errors.length) throw Error(errors.join('\n'));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
