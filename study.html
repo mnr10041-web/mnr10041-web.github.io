@@ -1010,6 +1010,20 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .done-ask{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .done-ask .btn.primary{min-width:170px;justify-content:center}
 .done-ok{padding:10px 13px;border-radius:12px;background:#eefcf3;border:1px solid #bcebd3;color:#0b7a5a;font-weight:700;font-size:12.5px;line-height:1.6}
+/* 4단계 미션 상태 바 — 요약 ✓ · 강의 ✓ · 시험 · 오답 */
+.mission-bar{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:#f6f4ff;border:1px solid #e3ddff}
+.mission-bar.on{background:#eefcf3;border-color:#bcebd3}
+.ms-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px;color:#4b4370}
+.ms-step{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:#8b86a3;background:#fff;border:1px solid #e6e1f7;border-radius:999px;padding:2px 8px;line-height:1.5}
+.ms-step.on{color:#077a58;background:#ddf7ea;border-color:#a9dfcd}
+.ms-step i{font-style:normal;font-size:10.5px}
+.ms-dot{color:#c9c3e0;font-size:11px}
+.ms-note{margin-top:4px;font-size:11.5px;color:#6f6a88;line-height:1.55}
+.mission-card{margin-bottom:14px}
+.mission-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:7px 0;border-bottom:1px dashed #eee}
+.mission-row:last-child{border-bottom:0}
+.mission-row .mr-t{font-size:12.5px;font-weight:700;color:#43396b;margin-right:2px}
+@media print{.mission-bar,.mission-card{display:none !important}}
 @media print{.done-box{display:none !important}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -1614,6 +1628,8 @@ function loadState(){
   p.rounds=p.rounds||{}; p.exams=p.exams||[]; p.wrongs=p.wrongs||[]; p.essays=p.essays||[]; p.words=p.words||[]; p.checks=p.checks||{}; p.meta=p.meta||{};
   if(!gradeById(S.grade)) S.grade=null;
   if(!TABS.some(function(t){return t.id===S.tab;})) S.tab='summary';
+  /* 풀이해설은 마스터코드로 연 그 사용 동안만 유지 — 다시 열면 잠긴 채로 시작합니다. */
+  if(S.tab==='solution' && !solutionUnlocked()) S.tab='summary';
   loadTabFold();
 }
 function save(){
@@ -1679,6 +1695,182 @@ function recordStudyCompletion(subject, kind, label, opts){
   var ok = writeStudyShare(db);
   if(ok && opts.say) toast(opts.say);
   return ok;
+}
+
+/* ── 4단계 미션 게이트 ───────────────────────────────
+   일반 과목·단원 학습(국어·수학·영어·사회·과학)은 당일 그 단원에서
+     ① 단원 요약  ② 강의 끝까지 보기  ③ 시험문제 채점  ④ 당일 오답노트 완료
+   네 단계가 모두 끝났을 때만 스케줄러(jaemin_study_completions_v1)에 기록합니다.
+   (당일 시험을 100점 맞아 당일 오답이 0개이면 ④는 자동으로 충족됩니다.) */
+var MISSION_KEY = 'studykr_mission_steps_v1';
+var MISSION_STEPS = [
+  {k:'summary', name:'요약'},
+  {k:'lecture', name:'강의'},
+  {k:'exam',    name:'시험'},
+  {k:'wrong',   name:'오답'}
+];
+function missionStore(){
+  var o=null;
+  try{ o=JSON.parse(localStorage.getItem(MISSION_KEY)||'null'); }catch(e){ o=null; }
+  if(!o || typeof o!=='object' || o.date!==todayStr() || !o.units || typeof o.units!=='object'){
+    o={date:todayStr(), units:{}};
+  }
+  return o;
+}
+function missionSaveStore(o){
+  try{ localStorage.setItem(MISSION_KEY, JSON.stringify(o)); }catch(e){}
+}
+function missionStepTimes(unitId){
+  if(!unitId) return {};
+  return missionStore().units[String(unitId)] || {};
+}
+function markMissionStep(unitId, step){
+  if(!unitId || !step) return false;
+  var o=missionStore(), k=String(unitId);
+  o.units[k]=o.units[k]||{};
+  if(!o.units[k][step]){ o.units[k][step]=nowStr(); missionSaveStore(o); }
+  return true;
+}
+function clearMissionSteps(){
+  try{ localStorage.removeItem(MISSION_KEY); }catch(e){}
+}
+/* 오늘 틀린 문제를 단원별로 모아, 몇 개 중 몇 개를 오답노트에서 다시 풀었는지 셉니다. */
+function todayWrongStats(){
+  var today=todayStr(), map={};
+  (S.progress.wrongs||[]).forEach(function(w){
+    if(!w.unitId) return;
+    var wrongToday=(w.history||[]).some(function(h){ return String(h.at||'').slice(0,10)===today; });
+    if(!wrongToday) return;
+    var solved=!!(w.lastCorrect && String(w.lastCorrect).slice(0,10)===today &&
+      (new Date(w.lastCorrect).getTime() >= new Date(w.lastWrong||w.firstWrong||0).getTime()));
+    var m=map[w.unitId]||(map[w.unitId]={total:0, solved:0});
+    m.total++; if(solved) m.solved++;
+  });
+  return map;
+}
+/* 그 단원의 오늘 4단계 상태 */
+function missionStepsOf(unitId){
+  var st=missionStepTimes(unitId), w=todayWrongStats()[String(unitId)]||{total:0, solved:0};
+  var examOk=!!st.exam;
+  var wrongOk=!!st.wrong || (examOk && (w.total===0 || w.solved>=w.total));
+  return {summary:!!st.summary, lecture:!!st.lecture, exam:examOk, wrong:wrongOk,
+          wrongTotal:w.total, wrongLeft:Math.max(0, w.total-w.solved)};
+}
+function missionAllDone(unitId){
+  var st=missionStepsOf(unitId);
+  return !!(st.summary && st.lecture && st.exam && st.wrong);
+}
+function missionMissing(unitId){
+  var st=missionStepsOf(unitId);
+  return MISSION_STEPS.filter(function(s){ return !st[s.k]; }).map(function(s){ return s.name; });
+}
+/* 4단계가 모두 끝났을 때만 스케줄러에 기록합니다. (같은 단원·과목은 하루 한 번) */
+function missionTryComplete(subjectName, unitId, unitTitle, opts){
+  opts=opts||{};
+  if(!subjectName || !unitId) return false;
+  var st=missionStepsOf(unitId);
+  if(!(st.summary && st.lecture && st.exam && st.wrong)) return false;
+  markMissionStep(unitId, 'wrong');   /* 자동 충족(오답 0개)도 확정해 둡니다 */
+  return recordStudyCompletion(subjectName, 'unit4', String(unitTitle||unitId),
+    {say: opts.say || ('🎉 '+subjectName+' 4단계 완료! 스케줄러의 오늘 '+subjectName+' 미션을 체크했어요.')});
+}
+/* 상태 바 — 요약 ✓ · 강의 ✓ · 시험 · 오답 */
+function missionBarHtml(subjName, unit, opts){
+  opts=opts||{};
+  if(!unit) return '';
+  var st=missionStepsOf(unit.id), all=st.summary&&st.lecture&&st.exam&&st.wrong;
+  var chips=MISSION_STEPS.map(function(s){
+    var on=!!st[s.k];
+    return '<span class="ms-step'+(on?' on':'')+'"><i aria-hidden="true">'+(on?'✓':'○')+'</i>'+s.name+'</span>';
+  }).join('<span class="ms-dot" aria-hidden="true">·</span>');
+  var note;
+  if(all) note='✅ 이 단원 4단계를 모두 마쳐 스케줄러의 오늘 '+esc(subjName)+' 미션이 체크되었어요.';
+  else if(st.exam && st.wrongLeft>0) note='📌 오답노트에 오늘 틀린 문제가 <b>'+st.wrongLeft+'개</b> 남아 있어요. 모두 다시 풀면 4단계 완료!';
+  else note='4단계(요약·강의·시험·오답)를 모두 마치면 스케줄러의 오늘 '+esc(subjName)+' 미션이 자동으로 체크돼요. 남은 단계: <b>'+esc(missionMissing(unit.id).join(' · ')||'-')+'</b>';
+  return '<div class="mission-bar no-print'+(all?' on':'')+'">'+
+    '<div class="ms-top"><b>오늘 4단계</b>'+chips+'</div>'+
+    '<div class="ms-note">'+note+'</div>'+
+    (opts.extra||'')+'</div>';
+}
+/* 단원 ID로 학년·과목·단원을 찾습니다(상태 바 공용) */
+function findUnitAnywhere(unitId){
+  var gs=DATA.grades||[], i, j, k, sems, hit, subj;
+  for(i=0;i<gs.length;i++){
+    var subs=gs[i].subjects||[];
+    for(j=0;j<subs.length;j++){
+      sems=subs[j].semesters||{};
+      for(k in sems){
+        hit=(sems[k]||[]).filter(function(u){ return u.id===unitId; })[0];
+        if(hit){ subj=subs[j]; return {unit:hit, subj:subj, grade:gs[i]}; }
+      }
+    }
+  }
+  return null;
+}
+/* 오늘 손댄 단원들의 4단계 진행 상황 — 오답노트 화면 상단용 */
+function missionTodayPanelHtml(){
+  var store=missionStore().units, wm=todayWrongStats(), ids={}, rows=[];
+  Object.keys(store).forEach(function(k){ ids[k]=1; });
+  Object.keys(wm).forEach(function(k){ ids[k]=1; });
+  Object.keys(ids).forEach(function(uid){
+    var f=findUnitAnywhere(uid); if(!f) return;
+    var st=missionStepsOf(uid);
+    if(st.summary&&st.lecture&&st.exam&&st.wrong) return;
+    rows.push({uid:uid, f:f, st:st});
+  });
+  if(!rows.length) return '';
+  rows.sort(function(a,b){ return (b.st.wrongLeft-a.st.wrongLeft); });
+  return '<div class="card pad mission-card no-print"><div class="row" style="justify-content:space-between"><b>🔎 오늘 4단계 진행 상황</b>'+
+    '<span class="tiny muted">요약 → 강의 → 시험 → 오답을 모두 마치면 스케줄러 미션이 자동 체크돼요</span></div>'+
+    rows.slice(0,4).map(function(r){
+      var chips=MISSION_STEPS.map(function(s){
+        var on=!!r.st[s.k];
+        return '<span class="ms-step'+(on?' on':'')+'"><i aria-hidden="true">'+(on?'✓':'○')+'</i>'+s.name+'</span>';
+      }).join('');
+      return '<div class="mission-row"><span class="mr-t">'+esc(r.f.subj.name)+' · '+esc(r.f.unit.t)+'</span>'+chips+
+        '<span class="tiny muted">'+(r.st.wrongLeft>0?'오답 '+r.st.wrongLeft+'개 남음':'남은 단계: '+esc(missionMissing(r.uid).join(' · ')||'-'))+'</span></div>';
+    }).join('')+'</div>';
+}
+
+/* ── 풀이해설 탭 마스터코드 잠금 ──────────────────────
+   마스터코드는 게임·스케줄러와 같은 MNR-1004 하나를 씁니다.
+   인증은 이번 사용(새로고침 전) 동안만 유지되고, 재잠금 버튼으로 바로 잠글 수 있습니다. */
+var MASTER_CODE='MNR-1004';
+var SOLUTION_LOCK={unlocked:false};
+function solutionUnlocked(){ return SOLUTION_LOCK.unlocked; }
+function lockSolution(){ SOLUTION_LOCK.unlocked=false; }
+function masterCodeOk(v){
+  var s=String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,'');
+  return s===MASTER_CODE || s===MASTER_CODE.replace(/-/g,'');
+}
+function openSolutionGate(){
+  var html='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>🔒 풀이해설은 관리자만 볼 수 있어요</h3>'+
+    '<div class="m-sub">마스터코드를 입력하면 이번 사용 동안 풀이해설 탭이 열립니다.</div></div>'+
+    '<button type="button" class="modal-close" data-act="sol-cancel" aria-label="닫기">✕</button></div>'+
+    '<label class="field" style="display:block;margin-top:6px"><span class="lbl">마스터코드</span>'+
+    '<input type="password" id="solCode" autocomplete="off" placeholder="마스터코드" aria-label="마스터코드"></label>'+
+    '<div class="m-foot"><button type="button" class="btn" data-act="sol-cancel">취소</button>'+
+    '<button type="button" class="btn primary" id="btnSolUnlock">확인</button></div>';
+  openModal(html);
+  var inp=$('#solCode');
+  function attempt(){
+    var v=inp?inp.value:'';
+    if(masterCodeOk(v)){
+      SOLUTION_LOCK.unlocked=true;
+      closeModal();
+      setTab('solution');
+      toast('풀이해설을 열었습니다.');
+    } else {
+      closeModal();
+      toast('관리자가 아닙니다', 2000);
+    }
+  }
+  var btn=$('#btnSolUnlock');
+  if(btn) btn.addEventListener('click', attempt);
+  if(inp){
+    inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); attempt(); } });
+    setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
+  }
 }
 
 /* ── 모달 ───────────────────────────── */
@@ -1789,6 +1981,9 @@ function renderTabs(){
 function setTab(id, opts){
   opts=opts||{};
   if(!TABS.some(function(t){return t.id===id;})) id='summary';
+  /* 풀이해설은 마스터코드 인증 전에는 열리지 않습니다. */
+  if(id==='solution' && !solutionUnlocked()){ openSolutionGate(); return; }
+  if(id!=='solution' && $('#solCode')) closeModal();
   /* 독서 탭을 떠나면 펼쳐 두었던 선정 사설을 기본(접힌) 형태로 되돌린다 */
   if(S.tab==='reading' && id!=='reading' && typeof readSelReset==='function') readSelReset();
   if(id!=='video' && S.tab==='video' && typeof chalkReset==='function') chalkReset();
@@ -1800,6 +1995,7 @@ function setTab(id, opts){
 }
 function renderTab(){
   var body=$('#tabBody'); if(!body) return;
+  if(S.tab==='solution' && !solutionUnlocked()){ S.tab='summary'; renderTabs(); }
   var fn={summary:renderSummary, video:renderVideos, exam:renderExam, solution:renderSolutions, wrong:renderWrong, reading:renderReading, phone:renderPhone, dict:renderDict}[S.tab];
   if(!fn){ body.innerHTML='<div class="empty">탭을 불러오지 못했습니다.</div>'; return; }
   try{ fn(body); }catch(e){ body.innerHTML='<div class="card pad"><b>화면을 그리는 중 문제가 발생했습니다.</b><div class="small muted">'+esc(e.message)+'</div></div>'; console.error(e); }
@@ -2027,6 +2223,7 @@ function bindGlobal(){
     if(!el) return;
     var act=el.getAttribute('data-act');
     if(act==='close-modal') closeModal();
+    else if(act==='sol-cancel'){ closeModal(); toast('관리자가 아닙니다', 2000); }
     else if(act==='pack-export') exportPack();
     else if(act==='pack-import') importPack();
     else if(act==='pack-reset') resetProgress();
@@ -2035,6 +2232,7 @@ function bindGlobal(){
       var keepPartner=(S.progress.meta||{}).phonePartner;
       S.progress=blankProgress(); S.examId=null;
       if(keepPartner) S.progress.meta.phonePartner=keepPartner;
+      clearMissionSteps();
       saveNow(); closeModal(); render(); toast('학습 기록을 초기화했습니다.');
     }
   });
@@ -2714,12 +2912,16 @@ function lecGoStep(n, opts){
   LEC_AUTO.pending=opts.autoplay?step:-1;
   LEC_AUTO.quizWrite=!!opts.quizWrite;
   v.lecStep=step;
-  /* 마지막 5단계(음성 해설)까지 들어왔으면 그 단원 강의를 마친 것으로 보고 스케줄러에 기록합니다. */
+  /* 마지막 5단계(음성 해설)까지 들어왔으면 그 단원의 ‘강의 끝까지 보기’ 단계를 마친 것으로 봅니다.
+     4단계(요약·강의·시험·오답)가 모두 끝난 단원만 스케줄러에 기록됩니다. */
   if(step===4){
     try{
       var sbj = v.subj ? subjById(v.subj) : null;
       var un = sbj ? findUnit(sbj, v.openUnit) : null;
-      recordStudyCompletion(sbj?sbj.name:'', 'lecture', un?un.t:'');
+      if(sbj && un){
+        markMissionStep(un.id, 'lecture');
+        missionTryComplete(sbj.name, un.id, un.t, {say:''});
+      }
     }catch(e){}
   }
   renderTab();
@@ -2872,13 +3074,20 @@ function deepTableHtml(d){
     d.table.r.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+
     '</tbody></table></div>';
 }
-/* 이 단원을 다 봤다고 알리는 자리 — 누르면 공부 스케줄러의 오늘 미션이 자동으로 체크됩니다. */
+/* 이 단원을 어디까지 했는지 알리는 자리 — 4단계(요약·강의·시험·오답)를 모두 마쳐야
+   스케줄러의 오늘 미션이 자동으로 체크됩니다. */
 function summaryDoneHtml(subj, unit){
-  if(hasTodayCompletion(subj.name, 'summary', unit.t)){
-    return '<div class="done-ok">✅ 오늘 '+esc(subj.name)+' 학습을 마쳤어요 — 스케줄러의 오늘 '+esc(subj.name)+' 미션이 자동으로 체크됩니다.</div>';
+  var st=missionStepsOf(unit.id);
+  var extra;
+  if(st.summary){
+    var left=missionMissing(unit.id);
+    extra='<div class="done-ok" style="margin-top:8px">✅ 단원 요약 단계 완료'+
+      (left.length?' · 남은 단계: <b>'+esc(left.join(' · '))+'</b>':' · 4단계 모두 완료')+'</div>';
+  } else {
+    extra='<div class="done-ask" style="margin-top:8px"><button type="button" class="btn primary sm" data-s-done="'+esc(unit.id)+'">✅ 이 단원 요약 마쳤어요</button>'+
+      '<span class="tiny muted">요약을 마치면 4단계 중 1단계 완료로 기록됩니다.</span></div>';
   }
-  return '<div class="done-ask"><button type="button" class="btn primary sm" data-s-done="'+esc(unit.id)+'">✅ 이 단원 공부 마쳤어요</button>'+
-    '<span class="tiny muted">누르면 스케줄러의 오늘 '+esc(subj.name)+' 미션이 자동으로 체크됩니다.</span></div>';
+  return missionBarHtml(subj.name, unit, {extra:extra});
 }
 function renderSummary(body){
   var g=curGrade(), subs=curSubjects();
@@ -2965,8 +3174,11 @@ function renderSummary(body){
       setTab('video');
     }); });
     $$('[data-s-done]', root).forEach(function(b){ b.addEventListener('click', function(){
-      recordStudyCompletion(subj.name, 'summary', cur.t, {say:'📅 스케줄러에 '+subj.name+' 학습 완료를 기록했어요!'});
+      markMissionStep(cur.id, 'summary');
+      var done=missionTryComplete(subj.name, cur.id, cur.t, {say:''});
       renderTab();
+      toast(done ? '🎉 4단계 완료! 스케줄러의 오늘 '+subj.name+' 미션을 체크했어요.'
+                 : '✅ 단원 요약 단계를 마쳤어요. 남은 단계: '+(missionMissing(cur.id).join(' · ')||'-'), 3200);
     }); });
   }
 }
@@ -4417,7 +4629,7 @@ function renderExam(body){
   body.innerHTML='<div class="section-head"><div class="grow"><h2>📝 시험문제</h2>'+
     '<div class="sub">'+esc(g.name)+' · 과목별 <b>누적 회차</b>가 이어집니다. 한 회차 = 객관식 20문항 + 주관식 10문항(총 100점) · <b>제한 시간 50분</b> · 같은 문제는 <b>2주(14일)</b> 안에 다시 나오지 않아요.</div></div></div>'+
     '<div class="exam-badges"><span class="tiny muted">과목별 누적 회차</span>'+badges+'</div>'+
-    controls+examTimerHtml(exam)+paper;
+    controls+missionBarHtml(subj.name, units.filter(function(u){ return u.id===v.unit; })[0])+examTimerHtml(exam)+paper;
 
   if(exam && v.scan) body.insertAdjacentHTML('beforeend', scanPanelHtml(exam));
 
@@ -4450,6 +4662,7 @@ function renderExam(body){
   if($('#btnExamGrade')) $('#btnExamGrade').addEventListener('click', function(){
     var ex=currentExam(); if(!ex) return;
     var res=gradeExam(ex);
+    renderTab();
     openGradeResult(ex,res);
   });
   bindScanEvents();
@@ -4543,6 +4756,7 @@ function bindScanEvents(){
   if(b) b.addEventListener('click', function(){
     var ex=currentExam(); if(!ex) return;
     var res=gradeExam(ex);
+    renderTab();
     openGradeResult(ex,res,true);
   });
 }
@@ -4559,6 +4773,8 @@ function openGradeResult(exam, res, fromScan, auto){
       '<div class="sbar"><span>주관식</span><div class="track"><div class="fill" style="width:'+(res.shScore/40*100)+'%"></div></div><span class="val">'+res.shScore+' / 40</span></div>'+
     '</div></div>'+
     '<div class="small">틀린 <b>'+res.wrongCount+'문항</b>이 오답노트에 기록되었습니다. '+(res.wrongCount?'걱정 말아요, 다시 보면 내 것이 돼요! 🌱':'완벽해요! 오늘 공부 끝! 🎉')+'</div>'+
+    ((exam.unitId && missionAllDone(exam.unitId))?'<div class="done-ok" style="margin-top:8px">✅ 이 단원 4단계를 모두 마쳐 스케줄러의 오늘 '+esc(exam.subjectName)+' 미션이 체크되었습니다.</div>':
+      (exam.unitId?'<div class="mission-bar no-print" style="margin-top:8px"><div class="ms-note">4단계 중 남은 단계: <b>'+esc(missionMissing(exam.unitId).join(' · ')||'-')+'</b></div></div>':''))+
     '<div class="m-foot"><button type="button" class="btn" data-act="close-modal">닫기</button>'+
     '<button type="button" class="btn" data-go="wrong">📌 오답노트</button>'+
     '<button type="button" class="btn primary" data-go="solution">✅ 풀이해설</button></div>';
@@ -4755,8 +4971,23 @@ function gradeExam(exam){
   });
   save();
   bumpCombo('시험 채점 · '+exam.subjectName+' 제'+exam.round+'회 ('+res.score+'점)');
-  recordStudyCompletion(exam.subjectName, 'exam', '제'+exam.round+'회 · '+res.score+'점');
+  try{ noteExamMissionSteps(exam); }catch(e){ console.error(e); }
   return res;
+}
+/* 시험 채점은 그 문항이 속한 단원의 ‘시험’ 단계로 기록됩니다.
+   요약·강의·시험·오답 4단계가 모두 끝난 단원만 스케줄러에 기록됩니다. */
+function noteExamMissionSteps(exam){
+  if(!exam) return;
+  var units={};
+  (exam.questions||[]).forEach(function(q){ if(q.unitId && units[q.unitId]===undefined) units[q.unitId]=q.unitTitle||''; });
+  if(exam.unitId && units[exam.unitId]===undefined) units[exam.unitId]='';
+  var done=[];
+  Object.keys(units).forEach(function(uid){
+    markMissionStep(uid, 'exam');
+    if(missionTryComplete(exam.subjectName, uid, units[uid], {say:''})) done.push(units[uid]||uid);
+  });
+  exam.missionDoneUnits=done;
+  if(done.length) toast('🎉 '+exam.subjectName+' 4단계 완료! 스케줄러의 오늘 '+exam.subjectName+' 미션을 체크했어요.', 3600);
 }
 
 /* ═══════════════ 탭 4. 풀이해설 ═══════════════ */
@@ -4851,6 +5082,7 @@ function renderSolutions(body){
 
   var html='<div class="section-head"><div class="grow"><h2>✅ 풀이해설</h2>'+
     '<div class="sub">'+esc(g.name)+' — 회차를 고르면 30문항 전체를 <b>핵심 개념 → 단계별 풀이 → 오답 이유</b>까지 자세히 풀어 줍니다.</div></div>'+
+    '<button class="btn sm" id="btnSolLock" type="button" title="풀이해설을 다시 잠그고 학습 화면으로 돌아갑니다">🔒 풀이해설 잠그기</button>'+
     '<button class="btn sm btn-print" data-print-tab="solution" type="button">🖨️ 현재 탭 인쇄</button></div>';
 
   if(!exam){
@@ -4916,6 +5148,12 @@ function bindSolutionEvents(body, exam){
   var sel=$('#solExam');
   if(sel) sel.addEventListener('change', function(){
     var v=view('solution',{}); v.examId=this.value; renderTab();
+  });
+  var lk=$('#btnSolLock');
+  if(lk) lk.addEventListener('click', function(){
+    lockSolution();
+    setTab('summary');
+    toast('풀이해설을 다시 잠갔습니다.');
   });
   var btn=$('#btnGradeExam')||$('#btnGradeExam2');
   function doGrade(){
@@ -5010,6 +5248,8 @@ function renderWrong(body){
     Object.keys(subs).map(function(sid){return '<button type="button" class="chip" data-w-subj="'+sid+'" aria-pressed="'+(v.subj===sid?'true':'false')+'">'+esc(subs[sid])+'</button>';}).join('')+
     '</div></div></div>';
 
+  html+=missionTodayPanelHtml();
+
   html+='<div>'+list.map(function(w){
     var mine=w.mine? (w.type==='mc'? (MC_MARK[(+w.mine)-1]||w.mine) : w.mine) : '(무응답)';
     return '<div class="wrong-item" data-wrong="'+w.id+'">'+
@@ -5065,7 +5305,14 @@ function openRetry(id){
     $('#retryResult').innerHTML='<div class="hint" style="border-style:solid;background:'+(ok?'#e6f7f1':'#fff0f0')+';border-color:'+(ok?'#a9dfcd':'#ffc9c9')+';margin-top:6px">'+
       '<b>'+(ok?'✅ 정답입니다!':'❌ 다시 확인해 보세요.')+'</b><div class="small">정답: '+esc(ansText)+'</div>'+
       (w.explain?'<div class="tiny muted" style="margin-top:3px">'+esc(w.explain)+'</div>':'')+'</div>';
-    if(ok){ w.lastCorrect=nowStr(); w.retryOk=(w.retryOk||0)+1; save(); }
+    if(ok){ w.lastCorrect=nowStr(); w.retryOk=(w.retryOk||0)+1; save();
+      try{
+        var done=missionTryComplete(w.subjectName||(subjById(w.subject)||{}).name, w.unitId, w.unitTitle, {say:''});
+        renderTab();
+        toast(done ? '🎉 오답까지 다 풀어 4단계 완료! 스케줄러의 오늘 '+(w.subjectName||'')+' 미션을 체크했어요.'
+                   : '✅ 오답을 다시 풀었어요. 남은 단계: '+(missionMissing(w.unitId).join(' · ')||'-'), 3200);
+      }catch(e){ console.error(e); }
+    }
   });
 }
 
