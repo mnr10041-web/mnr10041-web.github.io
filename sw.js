@@ -2,7 +2,7 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  */
-const VERSION = 'v-20261202-1447';
+const VERSION = 'v-20261202-1540';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -39,7 +39,16 @@ const PRECACHE = [
   './assets/chars/tee.webp',
   './assets/chars/ess.webp',
   './assets/chars/mar.webp',
-  './assets/chars/squares.webp'
+  './assets/chars/squares.webp',
+  './assets/chars/pokopia_boy.webp',
+  './assets/chars/pokopia_girl.webp',
+  './assets/chars/pokopia_ditto.webp',
+  './assets/chars/pokopia_boy_f.webp',
+  './assets/chars/pokopia_girl_f.webp',
+  './assets/chars/pokopia_ditto_f.webp',
+  './assets/chars/rico_bust.webp',
+  './assets/chars/roy_bust.webp',
+  './assets/chars/dot_bust.webp'
 ];
 
 self.addEventListener('install', (event) => {
