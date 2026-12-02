@@ -4668,6 +4668,24 @@ function ensureExamNumbering(exam){
   if(dirty){ try{ save(); }catch(e){} }
   return exam;
 }
+/* 예전 오답노트·시험지에 남은 'qb-…' 단원 태그를 교육과정 단원 ID로 바꾼다 */
+function migrateBankUnitTags(){
+  var changed=false;
+  function fix(o, gradeId, subjId){
+    if(!o || !/^qb-/.test(String(o.unitId||''))) return;
+    var g=gradeById(gradeId); if(!g) return;
+    var subj=(g.subjects||[]).filter(function(s){ return s.id===subjId; })[0]; if(!subj) return;
+    var want=normUnitName(o.unitTitle), hit=null;
+    allUnits(subj).forEach(function(u){ if(!hit && want && normUnitName(u.t)===want) hit=u; });
+    if(hit){ o.unitId=hit.id; o.unitTitle=hit.t; changed=true; }
+  }
+  (S.progress.wrongs||[]).forEach(function(w){ fix(w, w.grade, w.subject); });
+  (S.progress.exams||[]).forEach(function(ex){
+    (ex.questions||[]).forEach(function(q){ fix(q, ex.grade, ex.subject); });
+  });
+  if(changed){ try{ save(); }catch(e){} }
+  return changed;
+}
 function examById(id){
   var e=(S.progress.exams||[]).filter(function(e){return e.id===id;})[0]||null;
   return e?ensureExamNumbering(e):null;
@@ -7349,6 +7367,8 @@ function onAnswerInput(e){
 }
 function boot(){
   loadState();
+  /* 예전 회차의 'qb-…' 단원 태그를 교육과정 단원 ID로 되돌린다 */
+  try{ migrateBankUnitTags(); }catch(e){}
   /* 2주 중복 방지 기능 이전에 만든 시험지도 이력에 넣는다(한 번만) */
   try{ quizHistorySeedFromExams(); }catch(e){}
   bindGlobal();
