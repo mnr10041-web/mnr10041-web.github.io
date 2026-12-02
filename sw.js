@@ -2,7 +2,7 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  */
-const VERSION = 'v-20261202-1435';
+const VERSION = 'v-20261202-1447';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -22,7 +22,24 @@ const PRECACHE = [
   './icons/apple-touch-icon.png',
   './icons/work-192.png',
   './icons/work-512.png',
-  './icons/work-apple-touch-icon.png'
+  './icons/work-apple-touch-icon.png',
+  './assets/chars/liko_f.webp',
+  './assets/chars/roy_f.webp',
+  './assets/chars/dot_f.webp',
+  './assets/chars/ringo_f.webp',
+  './assets/chars/arle_f.webp',
+  './assets/chars/amitie_f.webp',
+  './assets/chars/tee_f.webp',
+  './assets/chars/ess_f.webp',
+  './assets/chars/mar_f.webp',
+  './assets/chars/squares_f.webp',
+  './assets/chars/ringo.webp',
+  './assets/chars/arle.webp',
+  './assets/chars/amitie.webp',
+  './assets/chars/tee.webp',
+  './assets/chars/ess.webp',
+  './assets/chars/mar.webp',
+  './assets/chars/squares.webp'
 ];
 
 self.addEventListener('install', (event) => {
