@@ -4529,7 +4529,22 @@ function createExam(cfg){
   var round=(S.progress.rounds[key]||0)+1;
   var diff=cfg.diff||'basic';
   var seed=hashStr([g.id,subj.id,round,cfg.publisher||'all',cfg.scope,cfg.unitId||'',cfg.sem||'',cfg.mode||'regular',diff].join('|'));
-  var qs=generateForDifficulty({subj:subj, units:units, publisher:cfg.publisher||'all', seed:seed, diff:diff});
+  var qs=null;
+  /* 공용 문제 은행(2,000제)이 준비돼 있으면 그것을 먼저 쓴다 */
+  try{
+    if(window.QB && QB.ready(g.id, subj.id)){
+      var bank=QB.take(g.id, subj.id, {
+        mc:20, sa:10,
+        units:units.map(function(u){ return u.t; }),
+        level: diff==='adv'?'advanced':(diff==='basic'?'basic':'')
+      });
+      if(bank.mc.length>=20 && bank.sa.length>=10){
+        var rngB=mulberry32((seed^0x85ebca6b)>>>0);
+        qs=shuffle(rngB, bank.mc.slice(0,20).concat(bank.sa.slice(0,10)));
+      }
+    }
+  }catch(eBank){ qs=null; }
+  if(!qs) qs=generateForDifficulty({subj:subj, units:units, publisher:cfg.publisher||'all', seed:seed, diff:diff});
   /* 낸 문항을 14일 중복 방지 이력에 기록한다 */
   quizHistoryRecord(qs);
   S.progress.rounds[key]=round;
@@ -4580,6 +4595,7 @@ function showQuizHistoryModal(){
 var MC_MARK=['①','②','③','④','⑤'];
 function renderExam(body){
   var g=curGrade(), subs=curSubjects();
+  if(window.QB) QB.prime(g.id, subs.map(function(s){ return s.id; }));
   var v=view('exam',{subj:subs[0].id, publisher:'all', scope:'unit', sem:'1', unit:null, scan:false, diff:'basic'});
   var subj=subjById(v.subj); v.subj=subj.id;
   var sems=Object.keys(subj.semesters||{});
@@ -4643,8 +4659,14 @@ function renderExam(body){
   if($('#eSem')) $('#eSem').addEventListener('change', function(){ v.sem=this.value; });
   if($('#btnMakeExam')) $('#btnMakeExam').addEventListener('click', function(){
     var cfg={subj:v.subj, publisher:$('#ePub')?$('#ePub').value:v.publisher, scope:$('#eScope')?$('#eScope').value:v.scope, diff:$('#eDiff')?$('#eDiff').value:v.diff, sem:$('#eSem')?$('#eSem').value:v.sem, unitId:$('#eUnit')?$('#eUnit').value:v.unit};
-    var ex=createExam(cfg);
-    if(ex){ renderTab(); toast('제 '+ex.round+'회 시험지를 만들었습니다. ('+diffLabel(ex.diff)+' · 객관식 20 + 주관식 10)'); }
+    var mk=function(){
+      var ex=createExam(cfg);
+      if(ex){ renderTab(); toast('제 '+ex.round+'회 시험지를 만들었습니다. ('+diffLabel(ex.diff)+' · 객관식 20 + 주관식 10)'); }
+    };
+    if(window.QB && !QB.ready(curGrade().id, cfg.subj)){
+      toast('문제 은행을 불러오는 중…');
+      QB.ensure(curGrade().id, cfg.subj).then(mk);
+    } else mk();
   });
   if($('#btnScanToggle')) $('#btnScanToggle').addEventListener('click', function(){ v.scan=!v.scan; renderTab(); });
   if($('#btnQuizHistory')) $('#btnQuizHistory').addEventListener('click', showQuizHistoryModal);
@@ -4928,6 +4950,219 @@ function quizHistorySeedFromExams(){
   if(added) save();
   return added;
 }
+
+/* ═══════════════ 공용 문제 은행(학습앱·게임앱 공통) ═══════════════
+   assets/questions/{학년}_{과목}.json (각 2,000문항)을 필요할 때만 불러오고,
+   두 앱이 같은 localStorage 기록(jaemin_shared_quiz_history_v1)을 함께 써서
+   당일은 물론 14일 안에 이미 낸 문제는 다시 내지 않는다.
+
+   window.QB
+     QB.ensure(grade, subject)        → Promise(은행 자료)
+     QB.ready(grade, subject)         → 불러왔는지
+     QB.take(grade, subject, opt)     → {mc:[], sa:[], all:[]}  (학습앱 형식)
+     QB.takeGame(grade, subject, n, opt) → [게임 형식]
+     QB.mark(id) / QB.history() / QB.stats()
+*/
+(function () {
+  'use strict';
+  var KEY = 'jaemin_shared_quiz_history_v1';
+  var DAYS = 14;
+  var SPAN = DAYS * 24 * 60 * 60 * 1000;
+  var MAX = 30000;
+  var cache = {};
+  var loading = {};
+  var HIST = null;
+  var BASE = 'assets/questions/';
+  var SUBJ = { kor: 1, math: 1, eng: 1, soc: 1, sci: 1, hist: 1 };
+
+  function now() { return Date.now(); }
+  function loadHist() {
+    if (HIST) return HIST;
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object' || !o.items || typeof o.items !== 'object') o = { v: 1, days: DAYS, items: {} };
+    HIST = o;
+    prune();
+    return HIST;
+  }
+  function saveHist() {
+    if (!HIST) return;
+    HIST.saved = now();
+    try { localStorage.setItem(KEY, JSON.stringify(HIST)); } catch (e) { }
+  }
+  function prune() {
+    var cut = now() - SPAN, items = HIST.items, keys = [], k;
+    for (k in items) {
+      if (!items.hasOwnProperty(k)) continue;
+      var t = Number(items[k]);
+      if (!(t >= cut)) delete items[k];
+      else keys.push(k);
+    }
+    if (keys.length > MAX) {
+      keys.sort(function (a, b) { return items[a] - items[b]; });
+      keys.slice(0, keys.length - MAX).forEach(function (x) { delete items[x]; });
+    }
+  }
+  function seen(id) {
+    var h = loadHist();
+    var t = Number(h.items[id]);
+    return t && (now() - t < SPAN);
+  }
+  function mark(id, at) {
+    if (!id) return;
+    var h = loadHist();
+    h.items[id] = at || now();
+    saveHist();
+  }
+  function lastSeen(id) {
+    var h = loadHist();
+    return Number(h.items[id]) || 0;
+  }
+
+  function normGrade(g) {
+    g = String(g || '').toLowerCase();
+    if (/^a[0-4]$/.test(g)) return ['e1', 'e3', 'e5', 'm1', 'h1'][Number(g[1])];
+    return g;
+  }
+  function normSubject(s) {
+    s = String(s || '').toLowerCase();
+    return (s === 'hist' || s === 'his' || s === 'life') ? 'soc' : s;
+  }
+  function keyOf(g, s) { return normGrade(g) + '_' + normSubject(s); }
+
+  function ensure(grade, subject) {
+    var g = normGrade(grade), s = normSubject(subject);
+    if (!g || !s || !SUBJ[s]) return Promise.reject(new Error('bad grade/subject'));
+    var key = g + '_' + s;
+    if (cache[key]) return Promise.resolve(cache[key]);
+    if (loading[key]) return loading[key];
+    var url = BASE + key + '.json';
+    loading[key] = fetch(url, { credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        cache[key] = d;
+        return d;
+      })
+      .catch(function (e) {
+        try { console.warn('[QB] ' + key + ' 불러오기 실패', e); } catch (x) { }
+        return null;
+      });
+    return loading[key];
+  }
+
+  function prime(grade, subjects) {
+    (subjects || ['kor', 'math', 'eng', 'soc', 'sci']).forEach(function (s) {
+      ensure(grade, s);
+    });
+  }
+
+  function unitNames(d) { return (d.units || []).map(function (u) { return u.name; }); }
+
+  function choose(d, type, n, opt) {
+    opt = opt || {};
+    var pool = d.q.filter(function (q) { return type === 'sa' ? q.t === 'sa' : q.t === 'mc'; });
+    if (!pool.length) return [];
+    var units = opt.units || [];
+    var lv = opt.level || '';
+    function unitHit(q) {
+      if (!units.length) return true;
+      var name = (d.units[q.u] || {}).name || '';
+      return units.some(function (t) {
+        t = String(t || '');
+        return t && (name.indexOf(t) >= 0 || t.indexOf(name) >= 0);
+      });
+    }
+    // 1) 단원이 맞고 안 낸 문제 → 2) 단원 무관 안 낸 문제 → 3) 가장 오래전에 낸 문제
+    var pref = pool.filter(unitHit);
+    var unseenPref = pref.filter(function (q) { return !seen(q.id); });
+    var unseenAll = pool.filter(function (q) { return !seen(q.id); });
+    var cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref.length ? pref : pool);
+    if (lv === 'advanced' || lv === 'adv') {
+      var adv = cands.filter(function (q) { return q.lv === 'advanced'; });
+      if (adv.length >= Math.min(n, 4)) cands = adv;
+    } else if (lv === 'basic') {
+      var ba = cands.filter(function (q) { return q.lv === 'basic'; });
+      if (ba.length >= Math.min(n, 4)) cands = ba;
+    }
+    // 섞기
+    var arr = cands.slice();
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    var out = arr.slice(0, n);
+    // 모자라면 14일 안에 낸 것 중 가장 오래된 것부터
+    if (out.length < n) {
+      var rest = pool.filter(function (q) { return out.indexOf(q) < 0; });
+      rest.sort(function (a, b) { return lastSeen(a.id) - lastSeen(b.id); });
+      out = out.concat(rest.slice(0, n - out.length));
+    }
+    out.forEach(function (q) { mark(q.id); });
+    return out;
+  }
+
+  function passageOf(q) {
+    return q.p ? '[자료] ' + q.p + ' ' : '';
+  }
+
+  function toStudy(d, q) {
+    var unit = d.units[q.u] || {};
+    var base = {
+      key: 'qb:' + q.id, qbId: q.id,
+      unitId: 'qb-' + d.grade + '-' + d.subject + '-' + (q.u || 0),
+      unitTitle: unit.name || d.subjectName,
+      pub: '공통',
+      level: q.lv === 'advanced' ? 'adv' : 'basic'
+    };
+    if (q.t === 'mc') {
+      return Object.assign(base, {
+        type: 'mc', stem: passageOf(q) + q.s, choices: q.o.slice(), ans: q.a,
+        explain: q.w
+      });
+    }
+    return Object.assign(base, {
+      type: 'short', stem: passageOf(q) + q.s, answers: [q.a].concat(q.ac || []),
+      explain: q.w
+    });
+  }
+
+  function take(grade, subject, opt) {
+    opt = opt || {};
+    var d = cache[keyOf(grade, subject)];
+    if (!d) return { mc: [], sa: [], all: [] };
+    var nMc = opt.mc || 0, nSa = opt.sa || 0;
+    var mcs = choose(d, 'mc', nMc, opt).map(function (q) { return toStudy(d, q); });
+    var sas = choose(d, 'sa', nSa, opt).map(function (q) { return toStudy(d, q); });
+    return { mc: mcs, sa: sas, all: mcs.concat(sas) };
+  }
+
+  function takeGame(grade, subject, n, opt) {
+    opt = opt || {};
+    var d = cache[keyOf(grade, subject)];
+    if (!d) return [];
+    return choose(d, 'mc', n || 1, opt).map(function (q) {
+      return {
+        k: 'mc', q: passageOf(q) + q.s, opts: q.o.slice(), a: q.a, why: q.w,
+        key: 'qb:' + q.id, qbId: q.id
+      };
+    });
+  }
+
+  function stats() {
+    var h = loadHist();
+    return { loaded: Object.keys(cache), history: Object.keys(h.items).length, days: DAYS };
+  }
+
+  window.QB = {
+    ensure: ensure, prime: prime, ready: function (g, s) { return !!cache[keyOf(g, s)]; },
+    take: take, takeGame: takeGame, mark: mark, seen: seen,
+    history: loadHist, stats: stats, KEY: KEY, DAYS: DAYS,
+    gradeKey: normGrade, subjectKey: normSubject, base: BASE
+  };
+})();
 
 /* ═══════════════ 채점 ═══════════════ */
 function checkShortAnswer(student, q){
@@ -7023,6 +7258,7 @@ function boot(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 </script>
+
 
 <!-- JMS_SPACE_PWA: 오프라인 저장 + 새 버전 자동 반영 -->
 <script>

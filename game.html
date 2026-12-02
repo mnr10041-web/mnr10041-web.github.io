@@ -9834,6 +9834,219 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   };
 })();
 
+/* ═══════════════ 공용 문제 은행(학습앱·게임앱 공통) ═══════════════
+   assets/questions/{학년}_{과목}.json (각 2,000문항)을 필요할 때만 불러오고,
+   두 앱이 같은 localStorage 기록(jaemin_shared_quiz_history_v1)을 함께 써서
+   당일은 물론 14일 안에 이미 낸 문제는 다시 내지 않는다.
+
+   window.QB
+     QB.ensure(grade, subject)        → Promise(은행 자료)
+     QB.ready(grade, subject)         → 불러왔는지
+     QB.take(grade, subject, opt)     → {mc:[], sa:[], all:[]}  (학습앱 형식)
+     QB.takeGame(grade, subject, n, opt) → [게임 형식]
+     QB.mark(id) / QB.history() / QB.stats()
+*/
+(function () {
+  'use strict';
+  var KEY = 'jaemin_shared_quiz_history_v1';
+  var DAYS = 14;
+  var SPAN = DAYS * 24 * 60 * 60 * 1000;
+  var MAX = 30000;
+  var cache = {};
+  var loading = {};
+  var HIST = null;
+  var BASE = 'assets/questions/';
+  var SUBJ = { kor: 1, math: 1, eng: 1, soc: 1, sci: 1, hist: 1 };
+
+  function now() { return Date.now(); }
+  function loadHist() {
+    if (HIST) return HIST;
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object' || !o.items || typeof o.items !== 'object') o = { v: 1, days: DAYS, items: {} };
+    HIST = o;
+    prune();
+    return HIST;
+  }
+  function saveHist() {
+    if (!HIST) return;
+    HIST.saved = now();
+    try { localStorage.setItem(KEY, JSON.stringify(HIST)); } catch (e) { }
+  }
+  function prune() {
+    var cut = now() - SPAN, items = HIST.items, keys = [], k;
+    for (k in items) {
+      if (!items.hasOwnProperty(k)) continue;
+      var t = Number(items[k]);
+      if (!(t >= cut)) delete items[k];
+      else keys.push(k);
+    }
+    if (keys.length > MAX) {
+      keys.sort(function (a, b) { return items[a] - items[b]; });
+      keys.slice(0, keys.length - MAX).forEach(function (x) { delete items[x]; });
+    }
+  }
+  function seen(id) {
+    var h = loadHist();
+    var t = Number(h.items[id]);
+    return t && (now() - t < SPAN);
+  }
+  function mark(id, at) {
+    if (!id) return;
+    var h = loadHist();
+    h.items[id] = at || now();
+    saveHist();
+  }
+  function lastSeen(id) {
+    var h = loadHist();
+    return Number(h.items[id]) || 0;
+  }
+
+  function normGrade(g) {
+    g = String(g || '').toLowerCase();
+    if (/^a[0-4]$/.test(g)) return ['e1', 'e3', 'e5', 'm1', 'h1'][Number(g[1])];
+    return g;
+  }
+  function normSubject(s) {
+    s = String(s || '').toLowerCase();
+    return (s === 'hist' || s === 'his' || s === 'life') ? 'soc' : s;
+  }
+  function keyOf(g, s) { return normGrade(g) + '_' + normSubject(s); }
+
+  function ensure(grade, subject) {
+    var g = normGrade(grade), s = normSubject(subject);
+    if (!g || !s || !SUBJ[s]) return Promise.reject(new Error('bad grade/subject'));
+    var key = g + '_' + s;
+    if (cache[key]) return Promise.resolve(cache[key]);
+    if (loading[key]) return loading[key];
+    var url = BASE + key + '.json';
+    loading[key] = fetch(url, { credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        cache[key] = d;
+        return d;
+      })
+      .catch(function (e) {
+        try { console.warn('[QB] ' + key + ' 불러오기 실패', e); } catch (x) { }
+        return null;
+      });
+    return loading[key];
+  }
+
+  function prime(grade, subjects) {
+    (subjects || ['kor', 'math', 'eng', 'soc', 'sci']).forEach(function (s) {
+      ensure(grade, s);
+    });
+  }
+
+  function unitNames(d) { return (d.units || []).map(function (u) { return u.name; }); }
+
+  function choose(d, type, n, opt) {
+    opt = opt || {};
+    var pool = d.q.filter(function (q) { return type === 'sa' ? q.t === 'sa' : q.t === 'mc'; });
+    if (!pool.length) return [];
+    var units = opt.units || [];
+    var lv = opt.level || '';
+    function unitHit(q) {
+      if (!units.length) return true;
+      var name = (d.units[q.u] || {}).name || '';
+      return units.some(function (t) {
+        t = String(t || '');
+        return t && (name.indexOf(t) >= 0 || t.indexOf(name) >= 0);
+      });
+    }
+    // 1) 단원이 맞고 안 낸 문제 → 2) 단원 무관 안 낸 문제 → 3) 가장 오래전에 낸 문제
+    var pref = pool.filter(unitHit);
+    var unseenPref = pref.filter(function (q) { return !seen(q.id); });
+    var unseenAll = pool.filter(function (q) { return !seen(q.id); });
+    var cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref.length ? pref : pool);
+    if (lv === 'advanced' || lv === 'adv') {
+      var adv = cands.filter(function (q) { return q.lv === 'advanced'; });
+      if (adv.length >= Math.min(n, 4)) cands = adv;
+    } else if (lv === 'basic') {
+      var ba = cands.filter(function (q) { return q.lv === 'basic'; });
+      if (ba.length >= Math.min(n, 4)) cands = ba;
+    }
+    // 섞기
+    var arr = cands.slice();
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    var out = arr.slice(0, n);
+    // 모자라면 14일 안에 낸 것 중 가장 오래된 것부터
+    if (out.length < n) {
+      var rest = pool.filter(function (q) { return out.indexOf(q) < 0; });
+      rest.sort(function (a, b) { return lastSeen(a.id) - lastSeen(b.id); });
+      out = out.concat(rest.slice(0, n - out.length));
+    }
+    out.forEach(function (q) { mark(q.id); });
+    return out;
+  }
+
+  function passageOf(q) {
+    return q.p ? '[자료] ' + q.p + ' ' : '';
+  }
+
+  function toStudy(d, q) {
+    var unit = d.units[q.u] || {};
+    var base = {
+      key: 'qb:' + q.id, qbId: q.id,
+      unitId: 'qb-' + d.grade + '-' + d.subject + '-' + (q.u || 0),
+      unitTitle: unit.name || d.subjectName,
+      pub: '공통',
+      level: q.lv === 'advanced' ? 'adv' : 'basic'
+    };
+    if (q.t === 'mc') {
+      return Object.assign(base, {
+        type: 'mc', stem: passageOf(q) + q.s, choices: q.o.slice(), ans: q.a,
+        explain: q.w
+      });
+    }
+    return Object.assign(base, {
+      type: 'short', stem: passageOf(q) + q.s, answers: [q.a].concat(q.ac || []),
+      explain: q.w
+    });
+  }
+
+  function take(grade, subject, opt) {
+    opt = opt || {};
+    var d = cache[keyOf(grade, subject)];
+    if (!d) return { mc: [], sa: [], all: [] };
+    var nMc = opt.mc || 0, nSa = opt.sa || 0;
+    var mcs = choose(d, 'mc', nMc, opt).map(function (q) { return toStudy(d, q); });
+    var sas = choose(d, 'sa', nSa, opt).map(function (q) { return toStudy(d, q); });
+    return { mc: mcs, sa: sas, all: mcs.concat(sas) };
+  }
+
+  function takeGame(grade, subject, n, opt) {
+    opt = opt || {};
+    var d = cache[keyOf(grade, subject)];
+    if (!d) return [];
+    return choose(d, 'mc', n || 1, opt).map(function (q) {
+      return {
+        k: 'mc', q: passageOf(q) + q.s, opts: q.o.slice(), a: q.a, why: q.w,
+        key: 'qb:' + q.id, qbId: q.id
+      };
+    });
+  }
+
+  function stats() {
+    var h = loadHist();
+    return { loaded: Object.keys(cache), history: Object.keys(h.items).length, days: DAYS };
+  }
+
+  window.QB = {
+    ensure: ensure, prime: prime, ready: function (g, s) { return !!cache[keyOf(g, s)]; },
+    take: take, takeGame: takeGame, mark: mark, seen: seen,
+    history: loadHist, stats: stats, KEY: KEY, DAYS: DAYS,
+    gradeKey: normGrade, subjectKey: normSubject, base: BASE
+  };
+})();
+
 /* 공용 문제 출제기 — 바이올렛 배틀·뿌요테트리스·포코피아가 함께 쓴다 */
 (function () {
   'use strict';
@@ -10077,6 +10290,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return JSON.parse(JSON.stringify(it));
   }
 
+  /* 게임을 열면 현재 학년의 문제 은행을 미리 받아 둔다(있으면 곧바로 사용) */
+  setTimeout(function () {
+    try {
+      if (!window.QB || !window.STORE) return;
+      const l = STORE.level();
+      const gid = (l && /^[emh][1-6]$/.test(l.id)) ? l.id : (['e1', 'e3', 'e5', 'm1', 'h1'][STORE.tier() || 0] || 'e4');
+      QB.prime(gid, ['kor', 'math', 'eng', 'soc', 'sci']);
+    } catch (e) { }
+  }, 1500);
+
   const QUIZ = {
     ATTACK: ATTACK,
     calc: calc,
@@ -10108,6 +10331,21 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (!tierPool || !tierPool.length) tierPool = [1];
       const tier = tierPool.length > 1 ? tierPool[rnd(tierPool.length)] : tierPool[0];
       const hard = !!opt.hard;
+      /* 공용 문제 은행(2,000제) — 학습앱과 같은 14일 기록을 쓴다 */
+      if (sid !== 'hanja' && window.QB) {
+        try {
+          const lvl = (window.STORE && STORE.level) ? STORE.level() : null;
+          let gid = lvl && lvl.id ? lvl.id : null;
+          if (!gid || !/^[emh][1-6]$/.test(gid)) gid = ['e1', 'e3', 'e5', 'm1', 'h1'][tier] || 'e4';
+          const bs = sid === 'hist' ? 'soc' : sid;
+          if (QB.ready(gid, bs)) {
+            const arr = QB.takeGame(gid, bs, 1, { level: hard ? 'advanced' : '' });
+            if (arr && arr.length) { arr[0].tier = tier; arr[0].subject = sid; return arr[0]; }
+          } else {
+            QB.ensure(gid, bs);
+          }
+        } catch (eBank) { }
+      }
       if (sid === 'hanja') return hanjaItem(opt.hanjaLevel, gameId);
       if (sid === 'math' && (opt.calc || Math.random() < 0.55)) { const c = calc(tier, rnd(30)); c.tier = tier; return c; }
       let p = pools(sid, tier, hard);
