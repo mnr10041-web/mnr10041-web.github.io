@@ -1026,11 +1026,6 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 @media print{.mission-bar,.mission-card{display:none !important}}
 @media print{.done-box{display:none !important}}
 </style>
-<link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#eef4ff">
-<meta name="color-scheme" content="light only">
-<link rel="icon" href="./icons/icon-192.png" sizes="192x192">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 </head>
 <body>
 <div id="storeWarn" class="store-warn" hidden></div>
@@ -1847,8 +1842,8 @@ function openSolutionGate(){
   var html='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>🔒 풀이해설은 관리자만 볼 수 있어요</h3>'+
     '<div class="m-sub">마스터코드를 입력하면 이번 사용 동안 풀이해설 탭이 열립니다.</div></div>'+
     '<button type="button" class="modal-close" data-act="sol-cancel" aria-label="닫기">✕</button></div>'+
-    '<label class="field" style="display:block;margin-top:6px"><span class="lbl">마스터코드</span>'+
-    '<input type="password" id="solCode" autocomplete="off" placeholder="마스터코드" aria-label="마스터코드"></label>'+
+    '<label class="field" style="margin-top:8px"><span class="lbl">마스터코드</span>'+
+    '<input type="password" id="solCode" autocomplete="off" placeholder="마스터코드" aria-label="마스터코드" style="width:100%"></label>'+
     '<div class="m-foot"><button type="button" class="btn" data-act="sol-cancel">취소</button>'+
     '<button type="button" class="btn primary" id="btnSolUnlock">확인</button></div>';
   openModal(html);
@@ -7022,47 +7017,6 @@ function boot(){
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
-</script>
-
-
-<!-- JMS_SPACE_PWA: 오프라인 저장 + 새 버전 자동 반영 -->
-<script>
-(function(){
-  "use strict";
-  if(!('serviceWorker' in navigator)) return;
-  try {
-    var reg = null, shown = false;
-    var hadController = !!navigator.serviceWorker.controller;
-    function badge(){
-      if (shown) return; shown = true;
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = '🔄 새 버전이 준비됐어요 · 새로고침';
-      b.setAttribute('style', [
-        'position:fixed','right:12px','bottom:calc(12px + env(safe-area-inset-bottom))',
-        'z-index:2147483000','border:0','border-radius:999px','padding:11px 15px',
-        'font:700 13px/1.2 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif',
-        'color:#fff','background:#15203a','box-shadow:0 10px 24px rgba(15,25,50,.35)',
-        'cursor:pointer','color-scheme:light only'
-      ].join(';'));
-      b.onclick = function(){ location.reload(); };
-      document.body.appendChild(b);
-      setTimeout(function(){ try{ b.remove(); shown = false; }catch(e){} }, 20000);
-    }
-    // 새 워커가 제어권을 넘겨받은 순간 알립니다(첫 설치 때는 안내하지 않음).
-    navigator.serviceWorker.addEventListener('controllerchange', function(){
-      if (!hadController) { hadController = true; return; }
-      badge();
-    });
-    navigator.serviceWorker.register('./sw.js', {scope:'./'}).then(function(r){
-      reg = r;
-      r.update().catch(function(){});
-    }).catch(function(){});
-    document.addEventListener('visibilitychange', function(){
-      if (document.visibilityState === 'visible' && reg) reg.update().catch(function(){});
-    });
-  } catch(e) {}
-})();
 </script>
 </body>
 </html>
