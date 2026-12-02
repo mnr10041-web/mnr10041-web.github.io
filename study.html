@@ -4520,6 +4520,78 @@ function scopeLabel(exam){
   var subj=subjById(exam.subject), u=findUnit(subj, exam.unitId);
   return '단원: '+(u?u.t:'');
 }
+/* 문제 은행 단원 이름과 교육과정 단원 이름을 맞추기 위한 정규화 */
+function normUnitName(s){
+  return String(s||'').toLowerCase()
+    .replace(/^\s*\[?\d+[\.\)]\s*/,'')
+    .replace(/[\s\u00a0·\.\,\-–—:;'"“”‘’()\[\]{}<>《》]/g,'');
+}
+/* 은행 문항의 단원 이름(q.unitTitle)을 교육과정 단원으로 바꾼다. 못 찾으면 null */
+function matchCurriculumUnit(q, units){
+  var want=normUnitName(q.unitTitle);
+  if(!want) return null;
+  var i, n, part=[];
+  for(i=0;i<units.length;i++){ if(normUnitName(units[i].t)===want) return units[i]; }
+  for(i=0;i<units.length;i++){
+    n=normUnitName(units[i].t);
+    if(n && n.length>1 && want.length>1 && (n.indexOf(want)>=0 || want.indexOf(n)>=0)) part.push(units[i]);
+  }
+  return part.length===1?part[0]:null;
+}
+/* 은행 문항과 자동 생성 문항을 합쳐 객관식 20 + 주관식 10을 만든다(같은 문제 중복 금지) */
+function buildExamSet(bankQs, genQs, units){
+  var pool=(bankQs||[]).concat(genQs||[]);
+  var mc=[], sa=[], seenStem={};
+  function seenQ(q){ var k=q?normText(q.stem||''):''; return !k || !!seenStem[k]; }
+  function push(q){
+    if(!q) return false;
+    var k=normText(q.stem||'');
+    if(!k || seenStem[k]) return false;
+    if(q.type==='mc'){ if(mc.length>=20) return false; }
+    else { if(sa.length>=10) return false; }
+    seenStem[k]=1;
+    (q.type==='mc'?mc:sa).push(q);
+    return true;
+  }
+  /* 학기·학년 범위는 단원마다 최소 한 문항씩 들어가게 한다(최대 8개 단원) */
+  if(units && units.length>1 && units.length<=8){
+    units.forEach(function(u){
+      var pick=pool.filter(function(q){ return q.unitId===u.id && q.type==='mc' && !seenQ(q); })[0];
+      if(!pick) pick=pool.filter(function(q){ return q.unitId===u.id && !seenQ(q); })[0];
+      if(pick) push(pick);
+    });
+  }
+  pool.forEach(push);
+  return mc.slice(0,20).concat(sa.slice(0,10));
+}
+/* 학기·학년 범위 시험에서 문제가 하나도 안 들어간 단원을 채운다(같은 유형끼리 교체) */
+function fillUnitCoverage(qs, o){
+  if(o.scope==='unit' || !o.units || o.units.length<2 || o.units.length>8 || !window.QB) return qs;
+  var have={};
+  qs.forEach(function(q){ have[q.unitId]=1; });
+  var missing=o.units.filter(function(u){ return !have[u.id]; });
+  if(!missing.length) return qs;
+  missing.forEach(function(u){
+    var take=QB.take(o.g.id, o.subj.id, {mc:3, sa:3, units:[u.t], unitStrict:true});
+    var cands=[];
+    take.mc.concat(take.sa).forEach(function(q){
+      var cu=matchCurriculumUnit(q, [u]);
+      if(cu && cu.id===u.id){ q.unitId=cu.id; q.unitTitle=cu.t; cands.push(q); }
+    });
+    if(!cands.length) return;
+    var counts={}, donor=null, best=-1;
+    qs.forEach(function(q){ counts[q.unitId]=(counts[q.unitId]||0)+1; });
+    Object.keys(counts).forEach(function(k){ if(counts[k]>best){ best=counts[k]; donor=k; } });
+    var j, ci, idx=-1, chosen=null;
+    for(ci=0;ci<cands.length && idx<0;ci++){
+      for(j=0;j<qs.length;j++){
+        if(qs[j].unitId===donor && qs[j].type===cands[ci].type){ idx=j; chosen=cands[ci]; break; }
+      }
+    }
+    if(idx>=0){ qs[idx]=chosen; have[u.id]=1; }
+  });
+  return qs;
+}
 function createExam(cfg){
   var g=curGrade(), subj=subjById(cfg.subj);
   if(!subj) return null;
@@ -4529,28 +4601,47 @@ function createExam(cfg){
   var round=(S.progress.rounds[key]||0)+1;
   var diff=cfg.diff||'basic';
   var seed=hashStr([g.id,subj.id,round,cfg.publisher||'all',cfg.scope,cfg.unitId||'',cfg.sem||'',cfg.mode||'regular',diff].join('|'));
-  var qs=null;
-  /* 공용 문제 은행(2,000제)이 준비돼 있으면 그것을 먼저 쓴다 */
+  var qs=null, bankQs=[];
+  /* 공용 문제 은행(2,000제)이 준비돼 있으면 그것을 먼저 쓴다.
+     단원을 하나 고른 시험은 그 단원 문항만 쓰고(unitStrict), 은행 단원 이름을
+     교육과정 단원 ID로 바꿔 붙인다. 모자라면 같은 단원의 자동 생성 문항으로 채운다. */
   try{
     if(window.QB && QB.ready(g.id, subj.id)){
       var bank=QB.take(g.id, subj.id, {
         mc:20, sa:10,
         units:units.map(function(u){ return u.t; }),
+        unitStrict: cfg.scope==='unit',
         level: diff==='adv'?'advanced':(diff==='basic'?'basic':'')
       });
-      if(bank.mc.length>=20 && bank.sa.length>=10){
-        var rngB=mulberry32((seed^0x85ebca6b)>>>0);
-        qs=shuffle(rngB, bank.mc.slice(0,20).concat(bank.sa.slice(0,10)));
-      }
+      var poolUnits=(cfg.scope==='unit')?units:allUnits(subj);
+      bank.mc.concat(bank.sa).forEach(function(q){
+        var cu=matchCurriculumUnit(q, poolUnits);
+        if(!cu) return;
+        if(cfg.scope==='unit' && cu.id!==cfg.unitId) return;
+        q.unitId=cu.id; q.unitTitle=cu.t;
+        bankQs.push(q);
+      });
     }
-  }catch(eBank){ qs=null; }
-  if(!qs) qs=generateForDifficulty({subj:subj, units:units, publisher:cfg.publisher||'all', seed:seed, diff:diff});
+  }catch(eBank){ bankQs=[]; }
+  var genQs=generateForDifficulty({subj:subj, units:units, publisher:cfg.publisher||'all', seed:seed, diff:diff});
+  if(bankQs.length){
+    qs=buildExamSet(bankQs, genQs, units);
+    var rngB=mulberry32((seed^0x85ebca6b)>>>0);
+    qs=shuffle(rngB, qs);
+  } else {
+    qs=genQs;
+  }
+  /* 학기·학년 범위에서 빠진 단원이 있으면 그 단원 문항으로 하나씩 바꿔 넣는다 */
+  qs=fillUnitCoverage(qs, {g:g, subj:subj, units:units, scope:cfg.scope});
+  /* 모든 문항에 1~30 번호를 반드시 붙인다(라디오 이름·답안 키가 이 번호를 쓴다) */
+  qs.forEach(function(q,i){ q.n=i+1; });
+  if(!qs.length){ toast('문항을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); return null; }
   /* 낸 문항을 14일 중복 방지 이력에 기록한다 */
   quizHistoryRecord(qs);
   S.progress.rounds[key]=round;
   var exam={
     id:uid('ex'), grade:g.id, gradeName:g.name, subject:subj.id, subjectName:subj.name,
-    publisher:cfg.publisher||'all', scope:cfg.scope, sem:cfg.sem||'1', unitId:cfg.unitId||null,
+    publisher:cfg.publisher||'all', scope:cfg.scope, sem:cfg.sem||'1', unitId:(cfg.scope==='unit'?(cfg.unitId||null):null),
     round:round, mode:cfg.mode||'regular', diff:diff, seed:seed, createdAt:nowStr(),
     limitSec:EXAM_LIMIT_SEC, remainingSec:EXAM_LIMIT_SEC, timerAt:Date.now(), paused:false, elapsedSec:0,
     startedAt:nowStr(), submitted:false,
@@ -4563,11 +4654,29 @@ function createExam(cfg){
   save();
   return exam;
 }
-function examById(id){ return (S.progress.exams||[]).filter(function(e){return e.id===id;})[0]||null; }
+/* 예전에 만든 시험지(문항 번호가 비어 있던 회차)도 번호를 다시 붙여 준다.
+   번호가 없으면 라디오 버튼 name과 답안 키가 모두 같아져 답이 서로 덮어쓰기 때문이다. */
+function ensureExamNumbering(exam){
+  if(!exam || !exam.questions || !exam.questions.length) return exam;
+  var dirty=false;
+  exam.questions.forEach(function(q,i){ if(q.n!==i+1){ q.n=i+1; dirty=true; } });
+  if(exam.answers){
+    ['undefined','null','NaN'].forEach(function(k){
+      if(Object.prototype.hasOwnProperty.call(exam.answers,k)){ delete exam.answers[k]; dirty=true; }
+    });
+  }
+  if(dirty){ try{ save(); }catch(e){} }
+  return exam;
+}
+function examById(id){
+  var e=(S.progress.exams||[]).filter(function(e){return e.id===id;})[0]||null;
+  return e?ensureExamNumbering(e):null;
+}
 function currentExam(){
   var ex=examById(S.examId);
   if(ex && ex.grade===curGrade().id) return ex;
-  return (S.progress.exams||[]).filter(function(e){return e.grade===curGrade().id;})[0]||null;
+  var first=(S.progress.exams||[]).filter(function(e){return e.grade===curGrade().id;})[0];
+  return first?examById(first.id):null;
 }
 /* 2주(14일) 중복 방지 이력 안내 · 비우기 */
 function showQuizHistoryModal(){
@@ -4681,6 +4790,7 @@ function renderExam(body){
     renderTab();
   });
   if($('#btnGoSolution')) $('#btnGoSolution').addEventListener('click', function(){ setTab('solution'); });
+  if($('#btnExamWrong')) $('#btnExamWrong').addEventListener('click', function(){ setTab('wrong'); });
   if($('#btnExamGrade')) $('#btnExamGrade').addEventListener('click', function(){
     var ex=currentExam(); if(!ex) return;
     var res=gradeExam(ex);
@@ -4734,14 +4844,15 @@ function answerPanelHtml(exam){
     var val=exam.answers[q.n]||'';
     if(q.type==='mc'){
       return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><div class="mc">'+
-        [0,1,2,3].map(function(i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="ans'+exam.id+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+
+        [0,1,2,3].map(function(i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="ans-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+
         '</div></div>';
     }
     return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><input type="text" data-ans="'+q.n+'" data-exam="'+exam.id+'" value="'+esc(val)+'" placeholder="답 쓰기" aria-label="'+q.n+'번 주관식 답"></div>';
   }).join('');
   return '<div class="answer-panel no-print"><div class="card pad">'+
     '<div class="row" style="margin-bottom:8px"><b>내 답안 입력</b><span class="tiny muted">답을 적으면 자동 저장됩니다. 종이에 푼 경우 아래 📷 스캔 패널을 쓰세요.</span>'+
-    '<span class="spacer"></span><button type="button" class="btn primary sm" id="btnExamGrade">✅ 자동채점 하기</button></div>'+
+    '<span class="spacer"></span><button type="button" class="btn sm" id="btnExamWrong" title="채점한 문제의 오답을 모아 보기">📌 오답노트</button>'+
+    '<button type="button" class="btn primary sm" id="btnExamGrade">✅ 자동채점 하기</button></div>'+
     '<div class="ans-grid" id="ansGrid">'+cells+'</div></div></div>';
 }
 
@@ -4750,7 +4861,7 @@ function scanPanelHtml(exam){
     var val=exam.answers[q.n]||'';
     if(q.type==='mc'){
       return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><div class="mc">'+
-        [0,1,2,3].map(function(i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="scan'+exam.id+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+'</div></div>';
+        [0,1,2,3].map(function(i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="scan-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+'</div></div>';
     }
     return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><input type="text" data-ans="'+q.n+'" data-exam="'+exam.id+'" value="'+esc(val)+'" placeholder="답" aria-label="'+q.n+'번 답"></div>';
   }).join('');
@@ -5075,11 +5186,19 @@ function quizHistorySeedFromExams(){
         return t && (name.indexOf(t) >= 0 || t.indexOf(name) >= 0);
       });
     }
-    // 1) 단원이 맞고 안 낸 문제 → 2) 단원 무관 안 낸 문제 → 3) 가장 오래전에 낸 문제
+    // 단원을 하나 고른 시험(unitStrict)에서는 그 단원 밖 문항을 절대 섞지 않는다.
+    //  1) 단원이 맞고 안 낸 문제 → 2) 단원이 맞고 예전에 낸 문제 → (모자라면 그대로 반환)
+    // 그 밖에는 3) 단원 무관 안 낸 문제 → 4) 가장 오래전에 낸 문제 순으로 채운다.
     var pref = pool.filter(unitHit);
     var unseenPref = pref.filter(function (q) { return !seen(q.id); });
-    var unseenAll = pool.filter(function (q) { return !seen(q.id); });
-    var cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref.length ? pref : pool);
+    var cands;
+    if (opt.unitStrict && units.length) {
+      cands = unseenPref.length ? unseenPref : pref;
+      if (!cands.length) return [];
+    } else {
+      var unseenAll = pool.filter(function (q) { return !seen(q.id); });
+      cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref.length ? pref : pool);
+    }
     if (lv === 'advanced' || lv === 'adv') {
       var adv = cands.filter(function (q) { return q.lv === 'advanced'; });
       if (adv.length >= Math.min(n, 4)) cands = adv;
@@ -7258,7 +7377,6 @@ function boot(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 </script>
-
 
 <!-- JMS_SPACE_PWA: 오프라인 저장 + 새 버전 자동 반영 -->
 <script>
