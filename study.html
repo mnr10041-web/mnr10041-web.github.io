@@ -2180,6 +2180,15 @@ function updateExamClock(ex, remOverride){
 }
 function autoSubmitExam(ex){
   if(!ex || ex.graded || ex.autoSubmitting) return;
+  /* 시간이 끝났어도 빈 문제가 5개 이상 남아 있으면 시험을 끝내지 않는다.
+     빈 문제가 4개 이하가 되면 그때 자동으로 채점한다. */
+  if(examBlankCount(ex) >= EXAM_MAX_BLANK){
+    if(Date.now()-(ex._minGateAt||0) > 20000){
+      ex._minGateAt=Date.now();
+      try{ toast('⏰ 제한 시간이 끝났어요. 빈 문제가 '+examBlankCount(ex)+'개 남아 채점할 수 없어요. '+(EXAM_MAX_BLANK-1)+'개 이하로 남을 때까지 풀어 주세요.', 5600); }catch(e){}
+    }
+    return;
+  }
   ex.autoSubmitting=true;
   ex.remainingSec=0; ex.elapsedSec=ex.limitSec||EXAM_LIMIT_SEC; ex.paused=false; ex.autoSubmitted=true;
   var res=null;
@@ -4750,6 +4759,46 @@ function showQuizHistoryModal(){
   });
 }
 
+/* ═══════════════ 시험 제출 빈 문제 게이트 ═══════════════
+   빈칸(미응답)이 5문제 이상 남아 있으면 시험을 끝내지 않습니다.
+   (30문항이면 26문제 이상 답해야 제출 — 빈 문제가 4개 이하일 때만 통과)
+   채점(gradeExam)이 단원 완료·스케줄러 미션·게임 입장코드의 유일한 입구라
+   여기서 막으면 어떤 화면에서 눌러도 우회할 수 없습니다. */
+var EXAM_MAX_BLANK = 5;                 /* 이 개수 이상 비면 제출 불가 */
+function examAnsweredCount(exam){
+  if(!exam || !exam.questions) return 0;
+  var n=0;
+  exam.questions.forEach(function(q){
+    var v=(exam.answers||{})[q.n];
+    if(v!=null && String(v).trim()!=='') n++;
+  });
+  return n;
+}
+function examBlankCount(exam){
+  var total=(exam && exam.questions) ? exam.questions.length : 0;
+  return Math.max(0, total-examAnsweredCount(exam));
+}
+/* 빈 문제가 5개 이상이면 안내를 띄우고 false */
+function examCanSubmit(exam, opts){
+  var blank=examBlankCount(exam);
+  if(blank < EXAM_MAX_BLANK) return true;
+  return examBlankNotice(exam, blank, opts);
+}
+function examBlankNotice(exam, blank, opts){
+  opts=opts||{};
+  var need=blank-(EXAM_MAX_BLANK-1);      /* 4개 이하로 만들려면 더 풀어야 하는 수 */
+  var msg='빈 문제가 '+blank+'개 남았어요. 5개 미만으로 남을 때까지('+(EXAM_MAX_BLANK-1)+'개 이하) 풀어 주세요. '+
+    need+'문제 더 답하면 제출할 수 있어요.';
+  if(opts.modal && typeof openModal==='function'){
+    openModal('<h3>아직 제출할 수 없어요</h3>'+
+      '<div class="m-sub">'+esc(msg)+'</div>'+
+      '<div class="hint" style="margin-top:8px">답을 고르거나 입력하면 자동으로 저장됩니다. '+
+      '빈 문제가 '+(EXAM_MAX_BLANK-1)+'개 이하가 되면 <b>자동채점 하기</b>를 눌러 주세요.</div>'+
+      '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">계속 풀기</button></div>');
+  }
+  if(typeof toast==='function') toast(msg, 4800);
+  return false;
+}
 /* ═══════════════ 탭 3. 시험문제 ═══════════════ */
 var MC_MARK=['①','②','③','④','⑤'];
 function renderExam(body){
@@ -4844,6 +4893,7 @@ function renderExam(body){
   if($('#btnExamGrade')) $('#btnExamGrade').addEventListener('click', function(){
     var ex=currentExam(); if(!ex) return;
     var res=gradeExam(ex);
+    if(!res) return;                       /* 5문제 미만이면 채점·완료하지 않는다 */
     renderTab();
     openGradeResult(ex,res);
   });
@@ -4939,6 +4989,7 @@ function bindScanEvents(){
   if(b) b.addEventListener('click', function(){
     var ex=currentExam(); if(!ex) return;
     var res=gradeExam(ex);
+    if(!res) return;                       /* 5문제 미만이면 채점·완료하지 않는다 */
     renderTab();
     openGradeResult(ex,res,true);
   });
@@ -5482,6 +5533,9 @@ function checkShortAnswer(student, q){
 }
 function gradeExam(exam){
   if(!exam) return null;
+  /* 빈 문제 게이트 — 빈칸이 5개 이상 남아 있으면 채점하지 않습니다.
+     (단원 완료·스케줄러 미션·게임 입장코드가 모두 이 채점에서만 이어집니다) */
+  if(!examCanSubmit(exam, {modal:true})) return null;   /* 빈 문제 5개 이상이면 제출 불가 */
   if(exam.limitSec && !exam.graded) syncExamTimer(exam);
   exam.submitted=true;
   var mcScore=0, shScore=0, per=[], wrongQs=[];
@@ -5509,6 +5563,7 @@ function gradeExam(exam){
    요약·강의·시험·오답 4단계가 모두 끝난 단원만 스케줄러에 기록됩니다. */
 function noteExamMissionSteps(exam){
   if(!exam) return;
+  if(examBlankCount(exam) >= EXAM_MAX_BLANK) return;   /* 빈 문제가 5개 이상이면 단원 완료로 넘기지 않는다 */
   var units={};
   (exam.questions||[]).forEach(function(q){ if(q.unitId && units[q.unitId]===undefined) units[q.unitId]=q.unitTitle||''; });
   if(exam.unitId && units[exam.unitId]===undefined) units[exam.unitId]='';
@@ -5692,6 +5747,7 @@ function bindSolutionEvents(body, exam){
     if(!ex){ toast('먼저 시험지를 만들어 주세요.'); return; }
     var empty=Object.keys(ex.answers||{}).filter(function(k){ return String(ex.answers[k]).trim()!==''; }).length;
     var res=gradeExam(ex);
+    if(!res) return;                       /* 빈 문제 5개 이상이면 채점하지 않는다 */
     renderTab();
     toast('채점 완료 · '+res.score+'점 (입력된 답안 '+empty+'개)');
   }

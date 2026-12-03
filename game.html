@@ -10941,7 +10941,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           const bs = sid === 'hist' ? 'soc' : sid;
           if (QB.ready(gid, bs)) {
             const arr = QB.takeGame(gid, bs, 1, { level: hard ? 'advanced' : '' });
-            if (arr && arr.length) { arr[0].tier = tier; arr[0].subject = sid; return arr[0]; }
+            /* 보기 검사 — 보기가 모자라거나 같은 보기가 두 번, 정답 번호가 어긋난 문항은 쓰지 않는다 */
+            const it0 = arr && arr.length ? arr[0] : null;
+            const sane = it0 && Array.isArray(it0.opts) && it0.opts.length >= 2 &&
+              it0.a >= 0 && it0.a < it0.opts.length &&
+              new Set(it0.opts.map(String)).size === it0.opts.length;
+            if (sane) { it0.tier = tier; it0.subject = sid; return it0; }
           } else {
             QB.ensure(gid, bs);
           }
@@ -28703,7 +28708,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (kind === 0) { const a = 2 + rnd(8), x = 1 + rnd(12), b = 1 + rnd(20); q = a + 'x + ' + b + ' = ' + (a * x + b); ans = x; why = a + 'x = ' + (a * x) + ', x = ' + x; }
       else if (kind === 1) { const a = 2 + rnd(12), b = 2 + rnd(9); q = a + ' × ' + b; ans = a * b; why = a + ' × ' + b + ' = ' + ans; }
       else if (kind === 2) { const a = 2 + rnd(30), b = 2 + rnd(20); q = '−' + a + ' + ' + b; ans = b - a; why = '−' + a + ' + ' + b + ' = ' + ans; }
-      else { const a = 2 + rnd(6), x = 2 + rnd(9); q = '(' + a + 'x) ÷ ' + a; ans = x; why = a + '의 배수를 ' + a + '로 나누면 ' + x; }
+      else { const a = 2 + rnd(6), x = 2 + rnd(9); q = (a * x) + ' ÷ ' + a; ans = x; why = (a * x) + ' ÷ ' + a + ' = ' + x; }
     } else {
       const kind = step % 4;
       if (kind === 0) { const a = 3 + rnd(15); q = a + '² '; ans = a * a; why = a + ' × ' + a + ' = ' + ans; }
