@@ -15784,6 +15784,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function stop() {
     running = false; cancelAnimationFrame(raf);
     if (battle.active) { try { endBattle(); } catch (e) { } }
+    /* 나갈 때 열려 있던 도감·가방 패널과 대화상자를 닫는다 */
+    try { if (curView) closeView(true); } catch (e) { }
+    try { if (dialogEl) closeDialog(true); } catch (e) { }
     save();
   }
   function ensureWeather() {
@@ -20300,13 +20303,21 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const k = (cx + dx) + ',' + (cy + dz);
       queuePropChunk(k);
     }
+    /* 대기 중인 청크 중 '지금 내 주변에 가까운 것'부터 만든다 — 먼 곳의 밀린 청크 때문에
+       발밑의 나무·바위가 오래 비어 보이지 않게 */
     let made = 0;
-    while (pqIdx < P_QUEUE.length && made < 1) {
-      const k = P_QUEUE[pqIdx++];
+    while (P_QUEUE.length && made < 2) {
+      let bi = -1, bd = 1e9;
+      for (let i = 0; i < P_QUEUE.length; i++) {
+        const p = P_QUEUE[i].split(',');
+        const d = Math.max(Math.abs(+p[0] - cx), Math.abs(+p[1] - cy));
+        if (d < bd) { bd = d; bi = i; }
+      }
+      if (bi < 0) break;
+      const k = P_QUEUE.splice(bi, 1)[0];
       P_QSET.delete(k);
       if (!PCHUNKS.has(k)) { makePropChunk(k); made++; }
     }
-    if (pqIdx > 64) { P_QUEUE.splice(0, pqIdx); pqIdx = 0; }
     PCHUNKS.forEach(function (ch, key) {
       if (!ch.group) return;
       const p = key.split(',');
@@ -26588,6 +26599,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     running = false;
     cancelAnimationFrame(raf);
     if (crEl) closeCreator();
+    /* 나갈 때 열려 있던 대화상자·패널을 닫는다 — 다시 들어왔을 때 예전 화면이 남지 않게 */
+    if (dlgEl) closeDialog(true);
+    if (curPanel) closePanel(true);
     saveState();
   }
   function hideHUDOnPause(v) {
@@ -27364,6 +27378,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         if (!fl) return null;
         this.walkTo(fl.o.x + 0.8, fl.o.y + 0.8);
         return { x: fl.o.x, z: fl.o.y };
+      },
+      bugNear: function () {
+        const b = nearestBug(50);
+        return b ? { name: b.sp.name, d: +dist(P.pos.x, P.pos.z, b.obj.position.x, b.obj.position.z).toFixed(2) } : null;
       },
       bugInfo: function () { return bugs.map(function (b) { return { name: b.sp.name, x: +b.obj.position.x.toFixed(2), z: +b.obj.position.z.toFixed(2) }; }); },
       spawnBug: function () { spawnBug(); return bugs.length; },
@@ -28600,9 +28618,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return !!scr;
   }
   /* 플레이 화면을 덮는 서브창(가방·도감·상점·제작·요리·변신·피크닉 …)이 열려 있는지 */
+  /* 화면에 실제로 보이는 요소만 — 게임을 나간 뒤 숨은 화면에 남은 패널·대화상자는 무시한다 */
+  function visibleIn(sel) {
+    const e = document.querySelector(sel);
+    return !!(e && e.getClientRects && e.getClientRects().length);
+  }
   function overlayOpen() {
-    if (document.querySelector('.p3-panel.on, #p3-panel.on, #v3-panel.on')) return 'panel';
-    if (document.querySelector('#v3pic-stage, .v3picnic')) return 'picnic';
+    if (visibleIn('.p3-panel.on, #p3-panel.on, #v3-panel.on')) return 'panel';
+    if (visibleIn('#v3pic-stage, .v3picnic')) return 'picnic';
+    /* 대화상자도 서브창 — 화면을 덮는 막 위에 홈 버튼을 올려 왼쪽 위에 둔다 */
+    if (visibleIn('.p3-dialog')) return 'dialog';
     return '';
   }
   function syncHomeBtn() {
