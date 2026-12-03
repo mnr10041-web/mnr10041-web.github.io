@@ -2462,6 +2462,13 @@ body {
   padding: 5px 10px; font-size: 11.5px; box-shadow: 0 2px 6px rgba(0,0,0,.18);
 }
 .game-home-btn b { font-weight: 800; }
+/* 서브창(가방·도감·상점·제작·요리·변신·피크닉 …)에서는 왼쪽 위로 — 제목·닫기 버튼과 겹치지 않게 */
+.game-home-btn.dock-left { left: 8px; right: auto; z-index: 9600; }
+body.home-left .p3p-head { padding-left: 104px; }
+body.home-left .v3pic-head { padding-left: 104px; }
+@media (max-width: 559px) {
+  body.home-left .p3p-head, body.home-left .v3pic-head { padding-left: 96px; }
+}
 
 /* ── 포코피아 HUD ── */
 .p3-hud, .v3-hud { position: absolute; inset: 0; pointer-events: none; z-index: 20; font-size: 12px; }
@@ -5190,6 +5197,24 @@ window.HUMAN_BUILD = function (THREE, toon) {
         body.position.y = bodyY + Math.sin(t * 2.4) * 0.03;
         body.rotation.x = bodyX; body.rotation.z = Math.sin(t * 2.2) * 0.08;
         if (state.emote) state.emote = null;
+      } else if (mode === 'fish') {
+        /* 낚시: 오른팔을 앞으로 뻗어 낚싯대를 쥐고, 천천히 까닥인다 */
+        const fb = Math.sin(t * 2.2);
+        parts.armR.rotation.x = -1.15 + fb * 0.06; parts.armR.rotation.z = 0.18;
+        parts.elbowR.rotation.x = -0.42;
+        parts.armL.rotation.x = -0.55; parts.armL.rotation.z = -0.28; parts.elbowL.rotation.x = -0.55;
+        parts.legL.rotation.x = 0.06; parts.legR.rotation.x = -0.06;
+        parts.kneeL.rotation.x = 0.05; parts.kneeR.rotation.x = 0.05;
+        body.position.y = 0; body.rotation.x = 0.05;
+      } else if (mode === 'water') {
+        /* 물주기: 오른팔을 아래로 기울여 물을 붓는다 */
+        const wv = Math.sin(t * 5);
+        parts.armR.rotation.x = -1.30 + wv * 0.06; parts.armR.rotation.z = 0.10;
+        parts.elbowR.rotation.x = -0.70;
+        parts.armL.rotation.x = -0.35; parts.armL.rotation.z = -0.30; parts.elbowL.rotation.x = -0.30;
+        parts.legL.rotation.x = 0.05; parts.legR.rotation.x = -0.05;
+        parts.kneeL.rotation.x = 0.06; parts.kneeR.rotation.x = 0.06;
+        body.position.y = 0; body.rotation.x = 0.10;
       } else if (mode === 'proud') {
         /* 완성! 들고 자랑하기 */
         bodyY = 0.03 + Math.abs(Math.sin(t * 4)) * 0.045;
@@ -8506,6 +8531,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
     const sp = new THREE.Sprite(mat);
+    sp.userData.tag = text;      // 검증용 — 이름표에 실제로 그려진 글자
     const scale = (opts.scale || 0.012);
     sp.scale.set(cv.width * scale, cv.height * scale, 1);
     sp.renderOrder = 999;
@@ -13368,7 +13394,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (!PS.mon) return;
     const sp = spOf(m.id) || spOf(m.no) || {};
     const f = m.form || (m.obj ? regionAt(m.obj.position.x, m.obj.position.z) : null);
-    startBattle({ id: m.id, lv: wildLevel(m.obj ? m.obj.position.x : P.pos.x, m.obj ? m.obj.position.z : P.pos.z),
+    /* 머리 위 이름표에 보이는 레벨과 배틀 레벨을 똑같이 — 스폰 때 정한 m.lv 를 그대로 쓴다.
+       (예전에는 배틀에 들어갈 때 wildLevel() 로 다시 뽑아 이름표와 달라졌다) */
+    const lv = (m.lv != null && m.lv > 0) ? m.lv
+      : wildLevel(m.obj ? m.obj.position.x : P.pos.x, m.obj ? m.obj.position.z : P.pos.z);
+    startBattle({ id: m.id, lv: lv,
       name: (sp.name || m.name || '포켓몬') + (f ? ' · ' + f.form : ''), wild: true, form: f || null });
   }
   /* 야생 포켓몬 레벨 — 마을 근처 1~5, 들판 6~15, 외곽 16~28, 먼 곳(폐허·산·호수) 28~42, 배지마다 +2 */
@@ -16194,6 +16224,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     surf: function (x, z) { return { h: +W.hAt(x, z).toFixed(2), t: W.typeAt(x, z), water: W.isWater(x, z), solid: !!solidAt(x, z, 0) }; },
     terr: function () { return { kids: terrainObj ? terrainObj.children.length : -1, vx: terrainObj && terrainObj.children[0] ? +terrainObj.children[0].geometry.attributes.position.array[1].toFixed(2) : null, waterY: water ? water.position.y : null }; },
     mons: function () { return monObjs.slice(0, 12).map(function (m) { return { no: m.no, name: m.name, lv: m.lv, zone: m.zone, water: m.water }; }); },
+    wildTag: function (i) {
+      const m = monObjs[i]; if (!m) return null;
+      const t = m.obj.children.filter(function (c) { return c.userData && c.userData.tag; })[0];
+      return { tag: t ? t.userData.tag : null, lv: m.lv, name: m.name, no: m.no };
+    },
     player: { pos: function () { return { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2) }; } },
     setTime: function (h) { PS.timeMode = 'custom'; PS.customHour = h | 0; applyWeather(); },
     story: function () { return PS.story; },
@@ -17623,21 +17658,22 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     move: function (dx) {
       const p = this.st.piece;
       if (!p || this.st.over) return;
+      this._mvTry = (this._mvTry || 0) + 1;
       const np = Object.assign({}, p, { x: p.x + dx });
-      if (!this.blocked(np)) { this.st.piece = np; SND.tap(); this.render(); }
+      if (!this.blocked(np)) { this.st.piece = np; this._mvN = (this._mvN || 0) + 1; SND.tap(); this.render(); }
     },
 
     rotate: function () {
       const p = this.st.piece;
       if (!p || this.st.over) return;
       const np = Object.assign({}, p, { rot: (p.rot + 1) % 4 });
-      if (!this.blocked(np)) { this.st.piece = np; SND.tap(); this.render(); return; }
+      if (!this.blocked(np)) { this.st.piece = np; this._rotN = (this._rotN || 0) + 1; SND.tap(); this.render(); return; }
       /* 월 킥 — 벽·바닥에 붙어 있어도 회전이 되도록 좌우·위로 밀어 본다
          (±1 → ±2 → 한 칸 위 → 위+좌우) */
       const KICKS = [[-1, 0], [1, 0], [-2, 0], [2, 0], [0, -1], [-1, -1], [1, -1]];
       for (let i = 0; i < KICKS.length; i++) {
         const kick = Object.assign({}, np, { x: np.x + KICKS[i][0], y: np.y + KICKS[i][1] });
-        if (!this.blocked(kick)) { this.st.piece = kick; SND.tap(); this.render(); return; }
+        if (!this.blocked(kick)) { this.st.piece = kick; this._rotN = (this._rotN || 0) + 1; SND.tap(); this.render(); return; }
       }
     },
 
@@ -18527,7 +18563,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           if (a === 'left') { self2.holdMove(-1); self2.startRepeat(-1); }
           else if (a === 'right') { self2.holdMove(1); self2.startRepeat(1); }
           else if (a === 'down') { self2.holdMove(2); self2.startRepeat(2); }
-          else if (a === 'rot') { self2.stopRepeat(); self2.rotate(); }
+          else if (a === 'rot') { self2.rotate(); self2.startRotRepeat(); }
           else if (a === 'drop') { self2.stopRepeat(); self2.down(true); }
           else if (a === 'hold') { self2.stopRepeat(); self2.holdPiece(); }
           else return false;
@@ -18972,7 +19008,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     },
 
     /* ── 방향키·버튼을 계속 누르고 있으면 그 방향으로 쭉 이동 (DAS/ARR) ── */
-    repeat: { dir: 0, t0: 0, last: 0, timer: null, delay: 170, rate: 50 },
+    repeat: { dir: 0, t0: 0, last: 0, timer: null, delay: 170, rate: 50, rotTimer: null, rotRate: 2000 },
     holdMove: function (dir) {
       if (!this.st || !this.st.running || this.st.over) return;
       if (dir === -1) this.move(-1);
@@ -18994,10 +19030,24 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         self.holdMove(self.repeat.dir);
       }, 16);
     },
+    /* 변환(회전)키를 누르고 있으면 2초에 한 번씩 방향을 바꿔 준다 */
+    startRotRepeat: function () {
+      this.stopRotRepeat();
+      const self = this;
+      this.repeat.rotTimer = setInterval(function () {
+        if (!self.st || !self.st.running || self.st.over) { self.stopRotRepeat(); return; }
+        self.rotate();
+      }, this.repeat.rotRate);
+    },
+    stopRotRepeat: function () {
+      if (this.repeat.rotTimer) clearInterval(this.repeat.rotTimer);
+      this.repeat.rotTimer = null;
+    },
     stopRepeat: function () {
       if (this.repeat.timer) clearInterval(this.repeat.timer);
       this.repeat.timer = null;
       this.repeat.dir = 0;
+      this.stopRotRepeat();
     },
 
     keys: function (e) {
@@ -19016,16 +19066,23 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         else if (R) { this.holdMove(1); this.startRepeat(1); }
         else { this.holdMove(2); this.startRepeat(2); }
       }
-      else if (k === 'ArrowUp' || k === 'w' || k === 'W') { this.rotate(); e.preventDefault(); }
+      else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
+        e.preventDefault();
+        if (e.repeat) return;                 // 누르고 있는 동안 2초마다 직접 돌린다
+        this.rotate(); this.startRotRepeat();
+      }
       else if (k === ' ') { this.down(true); e.preventDefault(); }
       else if (k === 'c' || k === 'C') { this.holdPiece(); e.preventDefault(); }
     },
     keyUp: function (e) {
       const k = e.key;
       if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'a', 'A', 'd', 'D', 's', 'S'].indexOf(k) >= 0) this.stopRepeat();
+      else if (['ArrowUp', 'w', 'W'].indexOf(k) >= 0) this.stopRotRepeat();
     },
 
     debug: {
+      inputCounts: function () { return { mv: PUZ._mvN || 0, mvTry: PUZ._mvTry || 0, rot: PUZ._rotN || 0 }; },
+      resetInput: function () { PUZ._mvN = 0; PUZ._rotN = 0; PUZ._mvTry = 0; return true; },
       faces: function () {
         return {
           faceIds: FACE.map(function (f) { return f.id; }),
@@ -19962,6 +20019,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   const PRE = {};                  /* key -> {t:[idx],r:[],f:[],b:[]} */
   const PCHUNKS = new Map();       /* key -> {group, slots} */
   const P_QUEUE = []; let pqIdx = 0;
+  const P_QSET = new Set();      /* 대기열 중복 방지 — 같은 청크를 매 틱 다시 넣지 않는다 */
+  function queuePropChunk(k) {
+    if (PCHUNKS.has(k) || P_QSET.has(k)) return;
+    P_QSET.add(k); P_QUEUE.push(k);
+  }
   function pkey(x, y) { return Math.floor(x / PCH) + ',' + Math.floor(y / PCH); }
   function propList(kind) { return kind === 't' ? W.trees : kind === 'r' ? W.rocks : kind === 'f' ? W.flowers : W.bushes; }
   function propShow(kind, i, hidden) {
@@ -19994,11 +20056,76 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     ['t', 'r', 'f', 'p'].forEach(function (k) {
       Object.keys(G2[k]).forEach(function (key) {
         const i = +key;
-        if (now >= G2[k][key]) { delete G2[k][key]; propShow(k, i, false); n++; }
+        if (now >= G2[k][key]) {
+          const moved = !!(PS.reloc && PS.reloc[k] && PS.reloc[k][i]);
+          delete G2[k][key]; n++;
+          if (moved) {
+            delete PS.reloc[k][i];
+            /* 9번 다 캐서 사라진 나무·바위 — 5분 뒤 섬의 다른 자리에 새로 난다 */
+            if (!relocateNode(k, i)) propShow(k, i, false);
+            return;
+          }
+          propShow(k, i, false);
+        }
       });
     });
     if (n) saveState();
     return n;
+  }
+  /* 자연물 하나를 다른 청크로 옮긴다 — 색인(PRE)에서 빼고 새 자리 청크에 넣은 뒤 다시 그린다 */
+  function dropPropChunk(key) {
+    const ch = PCHUNKS.get(key);
+    if (!ch) return;
+    if (ch.group && propRoot) propRoot.remove(ch.group);
+    ['trunk', 'leaves', 'leaves2', 'rocks', 'flowers', 'bushes'].forEach(function (k) {
+      if (ch[k] && ch[k].dispose) ch[k].dispose();
+    });
+    PCHUNKS.delete(key);
+  }
+  function findNodeSpot(kind, p) {
+    const arr = propList(kind);
+    /* 1차: 원래 사는 지형(바위=바위 지대, 나무=숲·풀밭) → 2차: 아무 육지(바위는 풀밭까지) */
+    const strict = kind === 'r' ? [T.ROCK] : [T.FOREST, T.MEADOW];
+    const loose = kind === 'r' ? [T.ROCK, T.MEADOW, T.GRASS] : [T.FOREST, T.MEADOW, T.GRASS];
+    const passes = [strict, loose];
+    for (let pass = 0; pass < passes.length; pass++) {
+      const ok = passes[pass];
+      for (let tries = 0; tries < 400; tries++) {
+        const x = 3 + Math.random() * (SIZE - 6), z = 3 + Math.random() * (SIZE - 6);
+        if (ok.indexOf(W.typeAt(x, z)) < 0) continue;
+        if (W.isWater(x, z) || blockedStep(x, z)) continue;
+        if (W.block[W.at(x, z)]) continue;
+        if (dist(x, z, p.x, p.y) < 12) continue;                    // 정말 '다른 자리'
+        if (dist(x, z, P.pos.x, P.pos.z) < 7) continue;             // 눈앞에 갑자기 생기지 않게
+        let clash = false;
+        for (let j = 0; j < arr.length; j++) {
+          const o = arr[j];
+          if (o === p) continue;
+          if (Math.abs(o.x - x) < 1.4 && Math.abs(o.y - z) < 1.4) { clash = true; break; }
+        }
+        if (clash) continue;
+        return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 };
+      }
+    }
+    return null;
+  }
+  function relocateNode(kind, i) {
+    const p = propList(kind)[i];
+    if (!p) return false;
+    const spot = findNodeSpot(kind, p);
+    if (!spot) return false;
+    const oldKey = p.ck;
+    const pre = oldKey && PRE[oldKey];
+    if (pre && pre[kind]) {
+      const at = pre[kind].indexOf(i);
+      if (at >= 0) pre[kind].splice(at, 1);
+    }
+    if (oldKey) dropPropChunk(oldKey);
+    p.x = spot.x; p.y = spot.z;
+    p.ck = pkey(p.x, p.y); p.sl = null;
+    (PRE[p.ck] || (PRE[p.ck] = { t: [], r: [], f: [], b: [] }))[kind].push(i);
+    dropPropChunk(p.ck);
+    return true;
   }
   /* 저장된 상태(사라진 자리)를 화면에 다시 적용 — 세계를 새로 그린 뒤 호출 */
   function applyGoneState() {
@@ -20171,11 +20298,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const cx = Math.floor(px / PCH), cy = Math.floor(pz / PCH);
     for (let dz = -PROP_VIEW; dz <= PROP_VIEW; dz++) for (let dx = -PROP_VIEW; dx <= PROP_VIEW; dx++) {
       const k = (cx + dx) + ',' + (cy + dz);
-      if (!PCHUNKS.has(k)) P_QUEUE.push(k);
+      queuePropChunk(k);
     }
     let made = 0;
     while (pqIdx < P_QUEUE.length && made < 1) {
       const k = P_QUEUE[pqIdx++];
+      P_QSET.delete(k);
       if (!PCHUNKS.has(k)) { makePropChunk(k); made++; }
     }
     if (pqIdx > 64) { P_QUEUE.splice(0, pqIdx); pqIdx = 0; }
@@ -21279,6 +21407,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return true;
     }
     if (wallNear(nx, nz)) return false;
+    /* 손에 물건(도구·아이템·음식)을 들고 있으면 물에 들어갈 수 없다 */
+    if (P.holding && !P.swimming && !P.diving && !W.isWater(fx, fz) && W.isWater(nx, nz)) {
+      if (!canWalk.holdWarn || Date.now() - canWalk.holdWarn > 2600) {
+        canWalk.holdWarn = Date.now();
+        toast('🎒 ' + P.holding.name + '을(를) 들고 있어서 물에 들어갈 수 없어요 — ✋로 내려놓고 다시 가 보세요');
+      }
+      P.target = null;
+      return false;
+    }
     return stepHeightOK(fx, fz, nx, nz);
   }
 
@@ -21489,6 +21626,137 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return best ? { o: best, i: bi, d: bd } : null;
   }
   function nearRock(maxd) { return nearList(W.rocks, 'r', maxd || 1.9); }
+  function nearFlower(maxd) { return nearList(W.flowers, 'f', maxd || 2.8); }
+
+  /* ══════════ 손에 든 도구 ══════════
+     도구 선택 버튼을 없앴으므로, 가방에서 '들기'로 손에 든 물건 이름으로 도구를 알아낸다. */
+  const HELD_TOOL = [['낚싯대', 'rod'], ['잠자리채', 'net'], ['물뿌리개', 'can'], ['물조리개', 'can'], ['곡괭이', 'pick'], ['도끼', 'axe'], ['삽', 'shovel']];
+  function heldTool() {
+    const nm = P.holding && P.holding.name;
+    if (nm) {
+      for (let i = 0; i < HELD_TOOL.length; i++) if (nm.indexOf(HELD_TOOL[i][0]) >= 0) return HELD_TOOL[i][1];
+    }
+    return P.tool || null;
+  }
+  function useHeldTool(kind, n) { return useTool(heldTool() === kind ? kind : null, n || 1); }
+
+  /* ══════════ 물가의 종류 — 바다 · 강 · 호수·웅덩이 ══════════ */
+  const WATER_KIND = {};
+  WATER_KIND[T.DEEP] = { key: 'sea', label: '바다' };
+  WATER_KIND[T.SEA] = { key: 'sea', label: '바다' };
+  WATER_KIND[T.RIVER] = { key: 'river', label: '강' };
+  WATER_KIND[T.LAKE] = { key: 'lake', label: '호수·웅덩이' };
+  function waterKindNear(r) {
+    r = r || 3.8;
+    let best = null, bd = r + 0.01;
+    for (let dz = -r; dz <= r + 0.001; dz += 0.8) {
+      for (let dx = -r; dx <= r + 0.001; dx += 0.8) {
+        const k = WATER_KIND[W.typeAt(P.pos.x + dx, P.pos.z + dz)];
+        if (!k) continue;
+        const d = Math.hypot(dx, dz);
+        if (d < bd) { bd = d; best = k; }
+      }
+    }
+    return best ? { key: best.key, label: best.label, d: bd } : null;
+  }
+
+  /* 서식지별 물고기 — 물의 종류마다 다른 종이 살고, 잡히는 종은 매번 랜덤이다 */
+  const FRESH_FISH = {
+    lake: [['붕어', 1], ['잉어', 3], ['금붕어', 4], ['미꾸라지', 1], ['송사리', 1], ['피라미', 1], ['참붕어', 2], ['돌고기', 2], ['베스', 3], ['가물치', 4], ['큰입배스', 3]],
+    river: [['은어', 2], ['송어', 3], ['산천어', 4], ['연어', 4], ['뱀장어', 3], ['꺽지', 2], ['쏘가리', 5], ['누치', 2], ['모래무지', 1], ['황어', 2], ['메기', 2], ['은붕어', 2]]
+  };
+  const FISH_W = { 1: 30, 2: 20, 3: 12, 4: 6, 5: 2 };
+  function seaFishPool() {
+    const m = gameMonth();
+    const all = CAT.sea.filter(function (s) { return s.group === '물고기' && !s.needDive; });
+    let pool = all.filter(function (s) { return s.months[m - 1]; });
+    /* 그 달에 잡히는 바다 물고기가 너무 적으면(겨울 등) 일 년 내내 사는 종까지 넓힌다 */
+    if (pool.length < 6) pool = all;
+    return pool;
+  }
+  function pickFishSeaNames() { return seaFishPool().map(function (s) { return s.name; }); }
+  function pickFish(key) {    if (key === 'sea') {
+      const pool = seaFishPool();
+      const sp = pickRarity(pool.length ? pool : CAT.sea);
+      return { name: sp.name, icon: sp.icon || '🐟', rarity: sp.rarity || 1, id: sp.id, sea: true };
+    }
+    const rows = FRESH_FISH[key] || FRESH_FISH.lake;
+    let sum = 0;
+    rows.forEach(function (r) { sum += FISH_W[r[1]] || 5; });
+    let x = Math.random() * sum, sel = rows[0];
+    for (let i = 0; i < rows.length; i++) { x -= (FISH_W[rows[i][1]] || 5); if (x <= 0) { sel = rows[i]; break; } }
+    return { name: sel[0], icon: '🐟', rarity: sel[1], id: null, sea: false };
+  }
+
+  /* 도구를 쓸 때 잠깐 취하는 자세 */
+  function actPose(pose, sec) {
+    P.pose = pose; P.poseT = sec;
+    if (playerChar) playerChar.setMode(pose);
+  }
+  /* 꽃에 물을 줄 때 튀는 물방울 */
+  function dropletFx(x, y, z, n) {
+    if (!G || G.fallback || !worldRoot) return;
+    const cnt = n || 9, drops = [];
+    for (let i = 0; i < cnt; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), new THREE.MeshBasicMaterial({ color: 0x9edeff }));
+      m.position.set(x, y, z);
+      worldRoot.add(m);
+      drops.push({ m: m, vx: (Math.random() - 0.5) * 1.4, vy: 1.2 + Math.random() * 1.1, vz: (Math.random() - 0.5) * 1.4 });
+    }
+    const t0 = performance.now();
+    const iv = setInterval(function () {
+      const k = (performance.now() - t0) / 700;
+      drops.forEach(function (d) {
+        d.vy -= 0.055; d.m.position.x += d.vx * 0.03; d.m.position.z += d.vz * 0.03; d.m.position.y += d.vy * 0.03;
+      });
+      if (k >= 1) { clearInterval(iv); drops.forEach(function (d) { if (d.m.parent) d.m.parent.remove(d.m); }); }
+    }, 24);
+  }
+
+  /* 낚싯대 + 채집하기 — 물가에서 자동으로 낚시, 물 종류에 맞는 물고기가 랜덤으로 */
+  function fishByWater() {
+    if (P.swimming || P.diving) { toast('🎣 낚시는 물가 땅에서 해요'); return; }
+    const wk = waterKindNear(3.8);
+    if (!wk) { toast('🎣 낚싯대를 들고 물가로 더 가까이 가 주세요'); return; }
+    if (!useStamina(2)) return;
+    if (!useHeldTool('rod', 1)) return;
+    P.actionCd = 1.7; P.target = null;
+    actPose('fish', 1.3);
+    SND.fish && SND.fish();
+    toast('🎣 ' + wk.label + '에 낚싯줄을 던졌어요…');
+    clearTimeout(fishByWater.tm);
+    fishByWater.tm = setTimeout(function () {
+      const sp = pickFish(wk.key);
+      const r = addItem(sp.name, sp.icon, 1, { cat: '해양생물', key: sp.id || undefined, stack1: true });
+      if (!r.ok) dropToGround(sp.name, sp.icon, 1, '해양생물');
+      if (sp.sea && sp.id) PS.dex.sea[sp.id] = 1;
+      toast('🎣 ' + sp.icon + ' ' + sp.name + '을(를) 낚았어요! (' + wk.label + ')');
+      SND.win && SND.win();
+      addExp(8 + (sp.rarity || 1) * 5); PS.stats.caught++; saveState();
+      if (curPanel) renderPanel();
+      if (playerChar) playerChar.emote('clap');
+    }, 1250);
+  }
+
+  /* 물조리개 + 행동하기 — 꽃에 물을 주는 동작 */
+  function waterFlower() {
+    const fl = nearFlower(2.8);
+    if (!fl) { toast('💧 물조리개를 들고 꽃 앞으로 가까이 가 주세요'); return; }
+    if (!useStamina(1)) return;
+    if (!useHeldTool('can', 1)) return;
+    P.actionCd = 1.2; P.target = null;
+    actPose('water', 1.1);
+    SND.splash && SND.splash();
+    dropletFx(fl.o.x, surfaceY(fl.o.x, fl.o.y) + 0.35, fl.o.y);
+    PS.stats.watered = (PS.stats.watered || 0) + 1;
+    if (Math.random() < 0.3) {
+      addItem('꽃잎', '🌸', 1, { cat: '꽃' });
+      toast('💧 꽃에 물을 줬어요 — 꽃잎을 얻었어요!');
+    } else {
+      toast('💧 꽃에 물을 줬어요 — 싱싱해졌어요!');
+    }
+    addExp(3); saveState();
+  }
 
   function contextAction() {
     if (INT.open) return interiorAction();
@@ -21498,6 +21766,19 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (wl) return { label: wl.p.k + '와 대화', icon: '💬', run: function () { talkWild(wl); } };
     const g = nearGroundItem();
     if (g) return { label: '줍기', icon: '🖐️', run: function () { pickupGround(g); } };
+    /* 손에 든 도구에 따라 행동 버튼이 바뀐다 — 낚싯대(채집하기)·물조리개(행동하기)·잠자리채(채집하기) */
+    const tool = heldTool();
+    if (tool === 'rod' && !P.swimming && !P.diving) {
+      return { label: '채집하기', icon: '🎣', run: fishByWater };
+    }
+    if (tool === 'can') {
+      return { label: '행동하기', icon: '💧', run: waterFlower };
+    }
+    if (tool === 'net' && !P.swimming) {
+      return { label: '채집하기', icon: '🦋', run: function () {
+        if (!catchBug()) toast('🦋 잠자리채를 들고 곤충 가까이 가 주세요');
+      } };
+    }
     const bug = nearestBug(2.6);
     if (bug) return { label: bug.sp.name + ' 잡기', icon: '🐛', run: function () { catchBug(); } };
     const n = nearNPC();
@@ -21527,9 +21808,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (W.isDeep(P.pos.x, P.pos.z)) return { label: '잠수하기', icon: '🫧', run: toggleDive };
       return { label: '낚시하기', icon: '🎣', run: fish };
     }
-    const nf = nearestFish(3.4);
-    if (nf) return { label: nf.sp.name + ' 잡기', icon: '🐟', run: fish };
-    if (!P.swimming && W.typeAt(P.pos.x, P.pos.z) === T.LAKE) return { label: '낚시하기', icon: '🎣', run: fish };
+    /* 물고기는 낚싯대를 들고 잡는다(위의 도구 행동) — 빈손으로는 물가에서 풀·조개를 줍는다 */
     const t = nearTree();
     if (t) return { label: '나무 흔들기', icon: '🌳', run: function () { gatherTree(t); } };
     const rk = nearRock(1.9);
@@ -21744,28 +22023,61 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   /* ── 채집 ── */
+  /* 나무·바위는 한 번에 사라지지 않고 같은 자리에서 9번까지 캘 수 있다.
+     9번을 다 캐면 사라지고, 5분 뒤 다른 자리에 새로 나타난다. */
+  const NODE_MAX = 9;
+  const NODE_RESPAWN_MS = 5 * 60 * 1000;
+  function nodeBook(kind) {
+    if (!PS.nodes) PS.nodes = { t: {}, r: {} };
+    if (!PS.nodes[kind]) PS.nodes[kind] = {};
+    return PS.nodes[kind];
+  }
+  function nodeHits(kind, i) { return nodeBook(kind)[i] | 0; }
+  function nodeUse(kind, i) {
+    const nb = nodeBook(kind);
+    const n = (nb[i] | 0) + 1;
+    if (n >= NODE_MAX) { delete nb[i]; depleteNode(kind, i); return { left: 0, done: true }; }
+    nb[i] = n;
+    return { left: NODE_MAX - n, done: false };
+  }
+  function depleteNode(kind, i) {
+    goneState()[kind][i] = Date.now() + NODE_RESPAWN_MS;
+    if (!PS.reloc) PS.reloc = { t: {}, r: {} };
+    if (!PS.reloc[kind]) PS.reloc[kind] = {};
+    PS.reloc[kind][i] = 1;
+    propShow(kind, i, true);
+    saveState();
+  }
   function gatherTree(t) {
     if (!useStamina(4)) return;
-    if (!useTool(P.tool === 'axe' ? 'axe' : null, 1)) return;
+    if (!useHeldTool('axe', 1)) return;
     const r = Math.random();
     if (r < 0.55) { addItem('나뭇가지', '🪵', 1 + rnd(3), { cat: '나무' }); toast('나뭇가지를 얻었어요'); }
     else if (r < 0.8) { addItem('나무', '🪵', 1, { cat: '나무' }); toast('나무를 얻었어요'); }
     else if (r < 0.9) { addItem('단단한 나무', '🪵', 1, { cat: '나무' }); toast('단단한 나무를 얻었어요!'); }
     else { addItem('별조각', '⭐', 1, {}); toast('어라? 나무에서 별조각이!'); }
-    /* 캔 그루는 자리에서 사라지고 10분 뒤 다시 자란다 */
     const i = W.trees.indexOf(t);
-    if (i >= 0) { propHide('t', i); toast('🌳 이 나무는 10분 뒤에 다시 자라요'); }
+    if (i >= 0) {
+      const st = nodeUse('t', i);
+      if (st.done) toast('🌳 이 나무는 쓰러졌어요 — 5분 뒤 섬의 다른 자리에 다시 자라요');
+      else toast('🌳 같은 자리에서 ' + st.left + '번 더 캘 수 있어요');
+    }
     PS.stats.gathered++; saveState(); renderPanel();
   }
   function mineRock(target) {
     if (!useStamina(5)) return;
-    if (!useTool(P.tool === 'pick' ? 'pick' : null, 1)) return;
+    if (!useHeldTool('pick', 1)) return;
     const near = target || nearRock();
     const r = Math.random();
-    if (r < 0.55) { addItem('돌', '🪨', 1 + rnd(3), {}); toast('돌을 얻었어요'); }
-    else if (r < 0.85) { addItem('철광석', '⛏️', 1, {}); toast('철광석을 얻었어요!'); }
+    if (r < 0.46) { addItem('돌', '🪨', 1 + rnd(3), {}); toast('돌을 얻었어요'); }
+    else if (r < 0.72) { addItem('철광석', '⛏️', 1, {}); toast('철광석을 얻었어요!'); }
+    else if (r < 0.9) { addItem('구리광석', '🟠', 1, {}); toast('구리광석을 얻었어요!'); }
     else { addItem('금광석', '🪙', 1, {}); toast('금광석을 얻었어요!!'); }
-    if (near && near.i >= 0) { propHide('r', near.i); toast('🪨 이 바위는 10분 뒤에 다시 생겨요'); }
+    if (near && near.i >= 0) {
+      const st = nodeUse('r', near.i);
+      if (st.done) toast('🪨 이 바위는 부서졌어요 — 5분 뒤 섬의 다른 자리에 다시 생겨요');
+      else toast('🪨 같은 자리에서 ' + st.left + '번 더 캘 수 있어요');
+    }
     PS.stats.gathered++; saveState(); renderPanel();
   }
   function gatherAround() {
@@ -22252,12 +22564,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (b.obj && b.obj.parent) b.obj.parent.remove(b.obj);
     bugs = bugs.filter(function (x) { return x !== b; });
   }
-  function catchBug() {
-    const bug = nearestBug(2.6);
+  function catchBug(maxd) {
+    const net = heldTool() === 'net';
+    const bug = nearestBug(maxd || (net ? 3.6 : 2.6));
     if (!bug) return false;
     const d = diffCfg();
-    const toolBonus = P.tool === 'net' ? 1.18 : 0.85;
-    let p = d.bugCatch * toolBonus * (1 - (bug.sp.rarity || 1) * 0.06) * (bug.flee > 0 ? 0.55 : 1);
+    /* 잠자리채를 들고 있으면 자동으로 잡힌다 */
+    const toolBonus = net ? 1.18 : 0.85;
+    let p = net ? 1 : d.bugCatch * toolBonus * (1 - (bug.sp.rarity || 1) * 0.06) * (bug.flee > 0 ? 0.55 : 1);
     if (!useStamina(2)) return false;
     if (Math.random() > p) {
       bug.flee = 2.2; bug.life = Math.min(bug.life, 4);
@@ -22530,7 +22844,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   /* ── 낚시 ── */
   function fish() {
     if (!useStamina(2)) return;
-    if (!useTool(P.tool === 'rod' ? 'rod' : null, 1)) return;
+    if (!useHeldTool('rod', 1)) return;
     const near = nearestFish(3.4);
     const d = diffCfg();
     if (!near) {
@@ -22813,20 +23127,19 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     bindBtn(hud.querySelector('#p3-portrait'), function () { SND.tap && SND.tap(); togglePanel('profile'); });
     const act = hud.querySelector('#p3-act');
     bindBtn(act, function () { SND.tap && SND.tap(); doAction(); });
-    // 도구 선택
-    const tools = [['손', '✋', null], ['잠자리채', '🦋', 'net'], ['낚싯대', '🎣', 'rod'], ['삽', '🪏', 'shovel'], ['도끼', '🪓', 'axe'], ['곡괭이', '⛏️', 'pick'], ['물뿌리개', '💧', 'can']];
+    /* 도구는 가방에서 '들기'로 손에 든다 — 화면의 낚시·나비·물주기·삽·도끼·곡괭이 버튼은 없앴다.
+       남은 ✋ 버튼은 손에 든 것을 내려놓는(빈손) 버튼이다. */
     const tw = hud.querySelector('#p3-tools');
-    tools.forEach(function (t, i) {
-      const b = el('button', 'p3-tool' + (i === 0 ? ' on' : ''), t[1]);
-      b.title = t[0];
-      b.addEventListener('click', function (e) {
-        e.stopPropagation();
-        tw.querySelectorAll('.p3-tool').forEach(function (x) { x.classList.remove('on'); });
-        b.classList.add('on'); P.tool = t[2];
-        if (t[2]) toast(t[0] + ' 선택 — ' + (PS.tools[t[2]] || 0) + ' 내구도');
-      });
-      tw.appendChild(b);
+    const hand = el('button', 'p3-tool on', '✋');
+    hand.title = '빈손 (손에 든 것 내려놓기)';
+    hand.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const had = P.holding ? P.holding.name : null;
+      setHolding(null); P.tool = null;
+      toast(had ? '✋ ' + had + '을(를) 내려놓았어요' : '✋ 빈손이에요 — 도구는 가방에서 들어요');
+      updateHUD();
     });
+    tw.appendChild(hand);
     updateHUD();
   }
 
@@ -22855,6 +23168,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (tint) tint.classList.toggle('on', !!P.diving);
     const runB = $('#p3-run');
     if (runB) runB.classList.toggle('on', !!P.sprint);
+    /* ✋ 버튼 — 손에 든 것(도구·아이템)의 아이콘을 보여 준다 */
+    const handB = $('#p3-tools .p3-tool');
+    if (handB) {
+      handB.textContent = P.holding ? (P.holding.icon || '✋') : '✋';
+      handB.title = P.holding ? P.holding.name + ' (눌러서 내려놓기)' : '빈손';
+      handB.classList.toggle('on', !P.holding);
+    }
     const a = contextAction();
     const act = $('#p3-act');
     if (act) { act.querySelector('.ico').textContent = a.icon; act.querySelector('.lab').textContent = a.label; }
@@ -24544,6 +24864,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       '<b>이동</b> 화면을 눌러 걸어가기 · D-pad · 키보드 WASD/방향키<br>' +
       '<b>달리기</b> Shift · <b>바이크</b> B · <b>잠수</b> F<br>' +
       '<b>행동</b> 오른쪽 아래(또는 Space/E) — 상황에 맞는 행동<br>' +
+      '<b>도구</b> 가방(🎒)에서 낚싯대·물조리개·잠자리채를 눌러 <b>들기</b> — 손에 들면 채집하기/행동하기로 써요<br>' +
+      '· 낚싯대 + 채집하기 = 물가에서 낚시 (바다·강·호수마다 다른 물고기)<br>' +
+      '· 물조리개 + 행동하기 = 꽃에 물 주기 · 잠자리채 + 채집하기 = 곤충 잡기<br>' +
+      '· 손에 물건을 들면 물에 들어갈 수 없어요 — ✋로 내려놓으면 들어갈 수 있어요<br>' +
+      '· 나무·바위는 같은 자리에서 9번 캘 수 있고, 다 캐면 5분 뒤 다른 자리에 새로 나요<br>' +
       '<b>가방</b> 🎒 · <b>도감</b> 📕 · <b>지도</b> 🗺️<br>' +
       '<b>계절</b> 실제 달에 따라 곤충·식물·해양생물이 달라져요<br>' +
       '<b>Lv.5</b> 실내 꾸미기 · <b>Lv.10</b> 요리 · <b>Lv.15</b> 2층 · <b>Lv.20</b> 라프라스 배 · <b>Lv.35</b> 3층 · <b>Lv.50</b> 지하</div>';
@@ -27010,6 +27335,50 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       bond: function (id) { return (PS.bond && PS.bond[id]) || 0; },
       spawnWild: spawnWild,
       walkTo: function (x, z) { P.pos.x = x; P.pos.z = z; if (playerObj) playerObj.position.set(x, Math.max(W.hAt(x, z), SEA), z); updateTerrain(x, z, true); updateProps(x, z); },
+      findWater: function (kind) {
+        const want = kind === 'sea' ? [T.SEA, T.DEEP] : kind === 'river' ? [T.RIVER] : [T.LAKE];
+        let best = null;
+        for (let y = 3; y < SIZE - 3; y += 2) {
+          for (let x = 3; x < SIZE - 3; x += 2) {
+            if (want.indexOf(W.type[y * SIZE + x]) < 0) continue;
+            const d = dist(x, y, P.pos.x, P.pos.z);
+            if (best && d > best.d) continue;
+            const dx = [1, -1, 0, 0, 1, 1, -1, -1], dz = [0, 0, 1, -1, 1, -1, 1, -1];
+            for (let k = 0; k < 8; k++) {
+              const nx = x + dx[k], nz = y + dz[k];
+              if (!W.isWater(nx, nz) && !blockedStep(nx, nz) && !wallNear(nx, nz)) { best = { x: nx, z: nz, wx: x, wz: y, d: d }; break; }
+            }
+          }
+        }
+        return best ? { x: best.x, z: best.z, wx: best.wx, wz: best.wz, d: +best.d.toFixed(1) } : null;
+      },
+      goBug: function () {
+        const b = nearestBug(200);
+        if (!b) return null;
+        const x = b.obj.position.x + 1.1, z = b.obj.position.z + 1.1;
+        this.walkTo(x, z);
+        return { name: b.sp.name, x: x, z: z };
+      },
+      goFlower: function () {
+        const fl = nearList(W.flowers, 'f', 1e9);
+        if (!fl) return null;
+        this.walkTo(fl.o.x + 0.8, fl.o.y + 0.8);
+        return { x: fl.o.x, z: fl.o.y };
+      },
+      bugInfo: function () { return bugs.map(function (b) { return { name: b.sp.name, x: +b.obj.position.x.toFixed(2), z: +b.obj.position.z.toFixed(2) }; }); },
+      spawnBug: function () { spawnBug(); return bugs.length; },
+      canWalkTo: function (x, z) { return canWalk(P.pos.x, P.pos.z, x, z); },
+      posFull: function () { return { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), swimming: !!P.swimming, diving: !!P.diving, holding: P.holding ? P.holding.name : null }; },
+      aim: function (yaw) { LOOK.yaw = yaw; return LOOK.yaw; },
+      stats: function () { return { gathered: PS.stats.gathered, caught: PS.stats.caught, watered: PS.stats.watered || 0 }; },
+      toastText: function () { const t = $('#p3-toast'); return t ? t.textContent : ''; },
+      bagNames: function () { return PS.bag.map(function (s) { return s.name + 'x' + s.n; }); },
+      goWater: function (kind) {
+        const s = this.findWater(kind || 'lake');
+        if (!s) return null;
+        this.walkTo(s.x, s.z);
+        return s;
+      },
       surface: function (x, z) { return { h: W.hAt(x, z), type: W.typeAt(x, z), water: W.isWater(x, z) }; },
       intStyles: function () { return { id: INT.id, floor: INT.floor, sig: INT.styleSig || null }; },
       /* 자연물 — 지면 붙임·채집 제거·10분 리스폰 검증용 */
@@ -27039,6 +27408,41 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           if (d < bd) { bd = d; best = i; }
         }
         return best == null ? null : { i: best, d: +bd.toFixed(2) };
+      },
+      /* 9회 채집 · 5분 다른 자리 리스폰 검증용 */
+      node: function (kind, i) {
+        const list = kind === 'r' ? W.rocks : W.trees;
+        const o = list[i]; if (!o) return null;
+        const g2 = goneState();
+        const rel = PS.reloc && PS.reloc[kind] && PS.reloc[kind][i];
+        return { kind: kind, i: i, hits: nodeHits(kind, i), max: NODE_MAX, x: +o.x.toFixed(2), z: +o.y.toFixed(2),
+          ck: o.ck, sl: o.sl, hidden: !!g2[kind][i], respawnIn: g2[kind][i] ? Math.round((g2[kind][i] - Date.now()) / 1000) : 0,
+          reloc: !!rel };
+      },
+      nodeForceDone: function (kind, i) {
+        const nb = nodeBook(kind);
+        nb[i] = NODE_MAX - 1;
+        return nb[i];
+      },
+      relocateNow: function (kind, i) { return relocateNode(kind, i); },
+      pre: function (key) { const e = PRE[key]; return e ? { t: e.t.length, r: e.r.length, f: e.f.length, b: e.b.length } : null; },
+      chunk: function (key) { const c = PCHUNKS.get(key); return c ? { group: !!c.group, rocks: c.rocks ? c.rocks.count : null, trees: c.trunk ? c.trunk.count : null, empty: !!c.empty } : null; },
+      chunkKeys: function () { return Array.from(PCHUNKS.keys()); },
+      forceChunk: function (key) { dropPropChunk(key); makePropChunk(key); return this.chunk(key); },
+      chunkHere: function () { return { x: P.pos.x, z: P.pos.z, key: pkey(P.pos.x, P.pos.z), PCH: PCH, SIZE: SIZE, SC: SC, queue: Math.max(0, P_QUEUE.length - pqIdx) }; },
+      tool: function () { return { held: P.holding ? P.holding.name : null, tool: heldTool(), water: waterKindNear(3.8) }; },
+      hold: function (name, icon) {
+        if (!name) { setHolding(null); return null; }
+        setHolding(name, icon || (name.indexOf('낚시') >= 0 ? '🎣' : name.indexOf('물') >= 0 ? '💧' : name.indexOf('잠자리') >= 0 ? '🦋' : name.indexOf('곡괭') >= 0 ? '⛏️' : name.indexOf('도끼') >= 0 ? '🪓' : name.indexOf('삽') >= 0 ? '🪏' : '📦'));
+        updateHUD();
+        return P.holding;
+      },
+      action: function () { return contextAction(); },
+      fishPools: function () {
+        const out = {};
+        Object.keys(FRESH_FISH).forEach(function (k) { out[k] = FRESH_FISH[k].map(function (r) { return r[0]; }); });
+        out.sea = pickFishSeaNames();
+        return out;
       },
       propGather: function (kind, i) {
         if (kind === 't') { gatherTree(W.trees[i]); return true; }
@@ -28195,15 +28599,29 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const scr = document.querySelector('#scr-battle.on, #scr-puzzle.on, #scr-poko.on');
     return !!scr;
   }
+  /* 플레이 화면을 덮는 서브창(가방·도감·상점·제작·요리·변신·피크닉 …)이 열려 있는지 */
+  function overlayOpen() {
+    if (document.querySelector('.p3-panel.on, #p3-panel.on, #v3-panel.on')) return 'panel';
+    if (document.querySelector('#v3pic-stage, .v3picnic')) return 'picnic';
+    return '';
+  }
   function syncHomeBtn() {
     const b = ensureBtn();
     const on = gameScreenOn();
     b.classList.toggle('on', on);
-    /* 패널(가방·도감·꾸미기…)이 화면을 덮고 있으면 홈 버튼은 HUD 안이 아니라
-       화면 위(fixed)로 빼서 언제나 눌리게 한다 */
-    const panelOpen = !!document.querySelector('#p3-panel.on, .p3-panel.on');
-    /* 왼쪽 레벨창(챕터·Lv·코인) 바로 밑으로 옮겨 단다 */
-    if (on && !panelOpen) {
+    /* 서브창이 열려 있으면 홈 버튼은 화면 위(fixed) 왼쪽 위로 옮긴다.
+       제목·닫기(✕) 버튼과 겹치지 않게 패널 머리는 CSS(body.home-left)에서 왼쪽 여백을 준다. */
+    const ov = on ? overlayOpen() : '';
+    const inBattle = document.body.classList.contains('in-battle');
+    const floating = !!ov || inBattle;
+    b.classList.toggle('dock-left', !!ov);
+    document.body.classList.toggle('home-left', !!ov);
+    if (on && floating) {
+      /* 플레이 창이 아닌 화면(패널·피크닉·배틀)은 HUD 위(fixed)에 띄운다 */
+      if (b.parentElement !== document.body) { document.body.appendChild(b); }
+      b.classList.remove('in-hud');
+    } else if (on) {
+      /* 왼쪽 레벨창(챕터·Lv·코인) 바로 밑으로 옮겨 단다 */
       const top = document.querySelector('#v3-stage .v3-top, #p3-stage .p3-top');
       if (top && b.parentElement !== top) { top.appendChild(b); b.classList.add('in-hud'); }
     } else if (b.parentElement && b.parentElement !== document.body) {
