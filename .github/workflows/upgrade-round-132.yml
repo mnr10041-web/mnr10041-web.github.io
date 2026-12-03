@@ -100,12 +100,14 @@ jobs:
           function numericOption(option){
             const text=String(option).trim().replaceAll('−','-');
             const fraction=text.match(/^(-?\d+)\s*\/\s*(\d+)$/);
-            const value=fraction?Number(fraction[1])/Number(fraction[2]):text?Number(text):NaN;
+            const value=fraction?Number(fraction[1])/Number(fraction[2]):text?Number(text.replace(/°$/,'')):NaN;
             return value;
           }
           function sameNumber(option,expected){
             const value=numericOption(option);
-            return expected!==null&&Number.isFinite(value)&&Math.abs(value-expected)<1e-9;
+            const angle=String(option).trim().match(/^-?\d+\.(\d+)°$/);
+            const tolerance=angle?0.5*10**-angle[1].length+1e-9:1e-9;
+            return expected!==null&&Number.isFinite(value)&&Math.abs(value-expected)<tolerance;
           }
           (async()=>{
             const b=await chromium.launch(),mobile=process.env.DEVICE==='mobile',base='http://127.0.0.1:8765/';
@@ -466,6 +468,22 @@ jobs:
                   check(name+' duplicate option questions',audit.filter(row=>row.duplicateCount>0).length,0);
                 }
                 await gp.screenshot({path:'evidence/math-source.png'});
+                if(fixture){
+                  await gp.evaluate(item=>{
+                    window.round132Answer=null;
+                    QUIZ.ask(item,correct=>{window.round132Answer=correct;},'수학');
+                  },fixture);
+                  const quiz=gp.locator('#qz-wrap');
+                  check('regression fixture rendered prompt',await quiz.locator('.qz-q').innerText(),fixture.q);
+                  check('regression fixture rendered option order',await quiz.locator('.qz-opt').allTextContents(),['27','51','15','14']);
+                  await gp.screenshot({path:'evidence/math-regression-rendered.png'});
+                  const correct=quiz.getByRole('button',{name:'14',exact:true});
+                  if(mobile)await correct.tap();else await correct.click();
+                  await quiz.locator('.qz-fb.on').waitFor();
+                  await gp.screenshot({path:'evidence/math-regression-correct.png'});
+                  await gp.waitForFunction(()=>window.round132Answer!==null);
+                  check('regression fixture real answer click graded correct',await gp.evaluate(()=>window.round132Answer),true);
+                }
               }finally{await gp.close();}
             });
             await attempt('fresh UI mission gate',async()=>{
@@ -536,6 +554,7 @@ jobs:
                     await fp.waitForTimeout(350);
                   }catch(error){check('submission action executed '+path+' '+count,String(error),'success');}
                   finally{fp.off('dialog',dialog);}
+                  await fp.waitForTimeout(300);
                   const stage=await capture('exam-submission-'+path+'-'+count);
                   const state=await examState();
                   const blanks=30-count;
@@ -558,13 +577,18 @@ jobs:
                 };
                 const examUrl=fp.url();
                 const initialStorage=await fp.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
+                await fp.addInitScript(initial=>{
+                  if(!sessionStorage.getItem('round132-restore-exam'))return;
+                  sessionStorage.removeItem('round132-restore-exam');
+                  localStorage.clear();
+                  for(const [key,value] of Object.entries(initial))localStorage.setItem(key,value);
+                },initialStorage);
                 const restoreExam=async()=>{
-                  await fp.evaluate(initial=>{
-                    localStorage.clear();
-                    for(const [key,value] of Object.entries(initial))localStorage.setItem(key,value);
-                  },initialStorage);
+                  await fp.evaluate(()=>sessionStorage.setItem('round132-restore-exam','1'));
                   await fp.goto(examUrl);
                   await fp.locator('#btnExamGrade:visible').waitFor();
+                  const state=await examState();
+                  if(state.answered!==0||state.graded)throw Error('Exam snapshot did not restore: '+JSON.stringify(state));
                 };
                 const answerCount=async count=>{
                   for(let i=0;i<count;i++)await answerQuestion(i);
