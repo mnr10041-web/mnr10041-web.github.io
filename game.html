@@ -1128,6 +1128,14 @@ body {
    모드 선택 — 게임 카드
    ══════════════════════════════════════════════════════════ */
 .sw-modes { padding: 14px; }
+.sw-modebar { display: flex; align-items: center; margin-bottom: 9px; }
+.sw-back {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 13px 7px 11px;
+  border-radius: 99px; background: #fff; border: 1px solid #DEE4F0; color: #45506B;
+  font: inherit; font-size: 12px; font-weight: 800; box-shadow: 0 2px 0 rgba(24,34,62,.06);
+}
+.sw-back .ar { font-size: 20px; line-height: .7; font-weight: 700; color: #2B3550; }
+.sw-back:active { transform: translateY(2px); box-shadow: none; }
 .sw-modehead { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
 .sw-modehead .badge {
   width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 23px;
@@ -9802,6 +9810,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       UI.renderModes(sid);
     },
 
+    /* 게임에서 벗어날 때 돌아오는 '3가지 게임 선택' 화면 */
+    goModes: function (sid) {
+      const st = S.state;
+      let id = sid || st.lastSubject || 'mix';
+      if (!S.subject(id)) id = 'mix';
+      if (st.partner && S.timeUp()) { UI.go('locked'); return; }
+      UI.go('modes');
+      UI.renderModes(id);
+    },
+
     /* ── 모드 선택 : 게임 카드 ── */
     renderModes: function (sid) {
       const s = S.subject(sid);
@@ -9813,6 +9831,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const COLORS = ['linear-gradient(135deg,#B98CFF,#7B4BE0)', 'linear-gradient(135deg,#4A6BFF,#21B7D6)', 'linear-gradient(135deg,#45B564,#2E8C4A)'];
 
       let html = '<div class="sw-modes">';
+      html += '<div class="sw-modebar"><button class="sw-back" id="mdHome"><span class="ar" aria-hidden="true">‹</span>처음 화면</button></div>';
       html += '<div class="sw-modehead">' +
         '<div class="badge" style="background:' + s.color + '">' + s.emoji + '</div>' +
         '<div><h2>' + s.name + ' 모험</h2>' +
@@ -9847,6 +9866,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       html += '</div>';
 
       $('#scr-modes').innerHTML = html;
+      const mh = $('#mdHome');
+      if (mh) mh.addEventListener('click', function () { SND.tap(); UI.go('home'); });
       const md = $('#mdDiff');
       if (md) md.addEventListener('click', function () { SND.tap(); UI.go('level'); });
       $$('#scr-modes .hanja-levels button, #scr-modes [data-hl]').forEach(function (b) {
@@ -16372,7 +16393,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       body.innerHTML =
         '<div class="p3p-info">⚙️ 테라 배틀 설정</div>' +
         '<div class="p3p-list">' +
-        '<div class="p3p-row"><span class="ic">💾</span><div class="tx"><b>저장하고 나가기</b><small>저장하고 홈으로 — 다음에 이 자리에서 이어져요</small></div><button class="p3p-buy" id="v3-exit">나가기</button></div>' +
+        '<div class="p3p-row"><span class="ic">💾</span><div class="tx"><b>저장하고 나가기</b><small>저장하고 게임 선택으로 — 다음에 이 자리에서 이어져요</small></div><button class="p3p-buy" id="v3-exit">나가기</button></div>' +
         '<div class="p3p-row"><span class="ic">🗒️</span><div class="tx"><b>저장하기</b><small>지금 진행 상황을 이 기기에 저장해요</small></div><button class="p3p-buy" id="v3-save">저장</button></div>' +
         '<div class="p3p-row"><span class="ic">🔄</span><div class="tx"><b>초기화</b><small>테라 배틀 진행(주인공·배지·도감)을 모두 지우고 처음부터</small></div><button class="p3p-buy" id="v3-reset">초기화</button></div>' +
         '</div>' +
@@ -18110,7 +18131,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     d.querySelector('#pzCloseBtn').addEventListener('click', function () { d.remove(); });
     d.querySelector('#pzExitBtn').addEventListener('click', function () {
       window.PUZZLE.saveNow(); d.remove();
-      if (window.UI) UI.toast('💾 저장했어요 — 홈으로 돌아갑니다');
+      if (window.UI) UI.toast('💾 저장했어요 — 게임 선택으로 돌아갑니다');
       setTimeout(function () { if (window.NAV) window.NAV.home(); else if (window.UI) UI.go('home'); }, 400);
     });
     d.querySelector('#pzSaveBtn').addEventListener('click', function () { window.PUZZLE.saveNow(); d.remove(); });
@@ -20009,7 +20030,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const cine = document.querySelector('.pz2-cine');
       if (cine) cine.remove();
       if (window.TK) TK.stop();
-      UI.go('home');
+      /* 첫 홈이 아니라 '3가지 게임 선택' 화면으로 */
+      if (window.NAV && NAV.quitToModes) NAV.quitToModes();
+      else UI.go('home');
     }
   };
 
@@ -25762,7 +25785,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     body.innerHTML = '';
     body.appendChild(el('div', 'p3p-info', '⚙️ 게임 설정'));
     const exitRow = el('div', 'p3p-row');
-    exitRow.innerHTML = '<span class="ic">💾</span><div class="tx"><b>저장하고 나가기</b><small>지금 상태를 저장하고 홈으로 돌아가요</small></div><button class="p3p-buy" id="p3-exit">나가기</button>';
+    exitRow.innerHTML = '<span class="ic">💾</span><div class="tx"><b>저장하고 나가기</b><small>지금 상태를 저장하고 게임 선택으로 돌아가요</small></div><button class="p3p-buy" id="p3-exit">나가기</button>';
     exitRow.querySelector('button').addEventListener('click', function () {
       saveState();
       toast('💾 저장했어요 — 다음에 재민이의 집 앞에서 시작해요');
@@ -25811,7 +25834,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       ]);
     });
     body.appendChild(reset);
-    body.appendChild(el('div', 'p3p-note', '저장은 자동이에요. 홈으로 나갔다 30초 안에 돌아오면 하던 자리 그대로 이어져요.'));
+    body.appendChild(el('div', 'p3p-note', '저장은 자동이에요. 게임 선택으로 나갔다 30초 안에 돌아오면 하던 자리 그대로 이어져요.'));
   }
   function panelCookingStation(body) { panelCook(body); }
   function panelDecor(body) {
@@ -29381,6 +29404,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   });
 
   /* ══════ 2. 게임 뷰 스택 · 뒤로가기 ══════ */
+  /* 게임을 벗어나면 첫 홈(타이틀·입장 코드) 화면이 아니라 '3가지 게임 선택' 화면으로 보낸다.
+     인증(입장 코드·세션 마스터)은 그대로라 바로 다른 게임을 고를 수 있고,
+     왼쪽 위 '‹ 처음 화면' 을 누르면 타이틀 화면으로 갈 수 있다. */
+  function leaveToModes() {
+    try {
+      if (window.UI && UI.goModes) { UI.goModes(); return; }
+      const sid = (S.state && S.state.lastSubject) || 'mix';
+      UI.go('modes');
+      UI.renderModes(S.subject(sid) ? sid : 'mix');
+    } catch (e) { try { UI.go('home'); } catch (e2) { } }
+  }
+
   const NAV = {
     mode: null,
     views: [],
@@ -29439,10 +29474,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (window.PUZZLE) window.PUZZLE._paused = false;
       const ovh = document.getElementById('pz-pause'); if (ovh) ovh.remove();
       this.mode = null; this.views = [];
-      UI.go('home');
+      try { history.replaceState({ app: 'modes' }, ''); } catch (e) { }
+      leaveToModes();
       syncHomeBtn();
       if (window.SND) SND.tap && SND.tap();
-      UI.toast && UI.toast('🏠 홈으로 — 30초 안에 다시 누르면 하던 곳에서 이어져요');
+      UI.toast && UI.toast('🎮 게임 선택으로 — 30초 안에 다시 누르면 하던 곳에서 이어져요');
     },
 
     claimResume: function (mode) {
@@ -29452,12 +29488,20 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return null;
     },
 
-    /* 게임을 나가서 홈으로 — 화면·상태 스냅샷은 5초만 유지된다 */
+    /* 게임을 나가서 게임 선택 화면으로 — 화면·상태 스냅샷은 남기지 않는다 */
     exitToHome: function () {
+      this.quitToModes();
+    },
+
+    /* 게임을 아예 그만두고 '3가지 게임 선택' 화면으로 (이어하기 스냅샷 없음) */
+    quitToModes: function () {
       const g = this.game(this.mode);
       try { g && g.stop && g.stop(); } catch (e) { }
+      if (window.PUZZLE) window.PUZZLE._paused = false;
+      const ov = document.getElementById('pz-pause'); if (ov) ov.remove();
       this.mode = null; this.views = [];
-      UI.go('home');
+      try { history.replaceState({ app: 'modes' }, ''); } catch (e) { }
+      leaveToModes();
       syncHomeBtn();
     },
 
@@ -29504,6 +29548,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   window.addEventListener('popstate', function () {
     if (!NAV.mode) {
+      // 게임 선택 화면에서 뒤로 → 첫 홈(타이틀) 화면으로
+      if (document.querySelector('#scr-modes.on')) { UI.go('home'); return; }
       // 홈에서 뒤로: 앱을 벗어나지 않게 되돌린다
       try { history.pushState({ app: 'home' }, ''); } catch (err) { }
       return;
@@ -29668,9 +29714,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (b.parentElement !== document.body) { document.body.appendChild(b); }
       b.classList.remove('in-hud');
     } else if (on) {
-      /* 왼쪽 레벨창(챕터·Lv·코인) 바로 밑으로 옮겨 단다 */
-      const top = document.querySelector('#v3-stage .v3-top, #p3-stage .p3-top');
-      if (top && b.parentElement !== top) { top.appendChild(b); b.classList.add('in-hud'); }
+      /* 왼쪽 레벨창(챕터·Lv·코인) 바로 밑으로 옮겨 단다.
+         지금 보고 있는 게임 화면의 HUD 안에서만 — 다른 게임(숨은 화면)의 HUD 로 새어 들어가지 않게. */
+      const onScr = document.querySelector('#scr-battle.on, #scr-poko.on, #scr-puzzle.on');
+      const top = onScr ? onScr.querySelector('.v3-top, .p3-top') : null;
+      if (top) {
+        if (b.parentElement !== top) { top.appendChild(b); }
+        if (!b.classList.contains('in-hud')) b.classList.add('in-hud');
+      } else if (b.parentElement !== document.body) {
+        document.body.appendChild(b); b.classList.remove('in-hud');
+      }
     } else if (b.parentElement && b.parentElement !== document.body) {
       document.body.appendChild(b); b.classList.remove('in-hud');
     }
@@ -29678,7 +29731,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   // 화면이 바뀔 때마다 버튼 표시를 갱신
   const screens = document.getElementById('screens');
   if (screens && window.MutationObserver) {
-    new MutationObserver(syncHomeBtn).observe(screens, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function (recs) {
+      /* 홈 버튼 자신의 class 변화로 다시 부르면 무한 반복이 된다 — 건너뛴다 */
+      if (recs && recs.length && recs.every(function (r) { return r.target && r.target.id === 'gameHomeBtn'; })) return;
+      syncHomeBtn();
+    }).observe(screens, { subtree: true, attributes: true, attributeFilter: ['class'] });
   }
   setInterval(syncHomeBtn, 700);
 
