@@ -757,6 +757,11 @@ jobs:
                 }
                 await fp.clock.install();
                 await auditAttempt(26,'timer',()=>fp.clock.fastForward(51*60*1000));
+                const wrongNotes=await fp.evaluate(()=>{
+                  const progress=JSON.parse(localStorage.getItem('studykr_v2')).progress;
+                  return progress.wrongs.filter(note=>note.unitId==='e5-math-1-1').length;
+                });
+                check('positive mission has no unresolved wrong-note records',wrongNotes,0);
                 const mission=await capture('study-after-valid-exam-and-wrong-note-check');
                 const steps=mission.steps?.units?.['e5-math-1-1'];
                 check('positive mission has all four study steps', ['summary','lecture','exam','wrong'].every(step=>!!steps?.[step]),true);
