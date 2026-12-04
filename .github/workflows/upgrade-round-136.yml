@@ -515,6 +515,8 @@ jobs:
                     if(!answers.length)await gp.screenshot({path:'evidence/fraction-fallback-rendered.png'});
                     const option=quiz.getByRole('button',{name:label,exact:true});
                     if(mobile)await option.tap();else await option.click();
+                    await quiz.locator('.qz-fb.on').waitFor();
+                    await gp.screenshot({path:'evidence/fraction-fallback-feedback-'+answers.length+'.png'});
                     await gp.waitForFunction(()=>window.round136FractionAnswer!==null);
                     const accepted=await gp.evaluate(()=>window.round136FractionAnswer);
                     answers.push({label,accepted});
