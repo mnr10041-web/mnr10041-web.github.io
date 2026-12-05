@@ -1,0 +1,1116 @@
+name: Round 146 verify keyboard hold and hard drop
+on:
+  push:
+    branches: [automation-validation]
+    paths: ['.github/workflows/upgrade-round-146.yml']
+concurrency:
+  group: deployed-exam-browser-boundaries
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  student:
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [desktop, mobile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.name == 'program-development' && '7a3431ced7b379cb8ec331e43f9ad23ea0fb1e8f' || 'eecf32e5069008ae1a9ca92d70b8bdc44f1bba80' }}
+          persist-credentials: false
+      - name: Record tested source
+        run: |
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source-commit.txt
+          sha256sum study.html planner.html game.html sw.js assets/questions/*_math.json > evidence/source-files.sha256
+          grep -q 'v-20261204-0835' sw.js
+          printf '%s\n' 'v-20261204-0835' > evidence/service-worker-version.txt
+      - run: git ls-files -z | xargs -0 sha256sum > /tmp/baseline
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium || npx playwright install --with-deps chromium
+      - name: Synthetic student interaction
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          mkdir -p evidence
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          cat > /tmp/round146-check.cjs <<'JS'
+          const fs=require('fs'),{chromium}=require('playwright');
+          const results=[],student={name:'가상학생 테스트01',grade:5,subject:'수학'};
+          function check(name,actual,expected){const r={name,actual,expected,pass:JSON.stringify(actual)===JSON.stringify(expected)};results.push(r);fs.writeFileSync('evidence/results.json',JSON.stringify({student,results},null,2));console.log(JSON.stringify(r))}
+          async function attempt(n,f){try{await f()}catch(e){check(n+' execution',String(e.message).slice(0,350),'no error')}}
+          function solveMath(stem){
+            const q=stem.trim().replaceAll('−','-');
+            const expression=q.replace(/(?:\s*=\s*\?|\s*는\?)$/,'').replaceAll('×','*').replaceAll('÷','/');
+            if(/^-?[\d\s()+*\/.-]+$/.test(expression)&&!/[*\/]{2}/.test(expression)){
+              try{const value=Function('return ('+expression+')')();if(Number.isFinite(value))return value;}catch{}
+            }
+            const mean=q.match(/^((?:-?\d+(?:\.\d+)?\s*,\s*)+-?\d+(?:\.\d+)?)\s*의 평균/);
+            if(mean){const values=mean[1].split(',').map(Number);return values.reduce((a,b)=>a+b,0)/values.length;}
+            const story=q.match(/(\d+)(?:개|권|송이|자루)를?\s*가지고 있었는데\s*(\d+)(?:개|권|송이|자루)를?\s*(?:샀습니다|빌렸습니다|더 넣었습니다|꺾었습니다|받았습니다)/);
+            if(story)return Number(story[1])+Number(story[2]);
+            const area=q.match(/^가로 (\d+)(?:cm|m), 세로 (\d+)(?:cm|m) (?:직사각형|밭)의 넓이/);
+            if(area)return Number(area[1])*Number(area[2]);
+            const side=q.match(/^넓이가 (\d+) cm²인 직사각형의 가로가 (\d+) cm일 때 세로는/);
+            if(side)return Number(side[1])/Number(side[2]);
+            const blank=q.match(/^□ × (\d+) = (\d+) 일 때 □/);
+            if(blank)return Number(blank[2])/Number(blank[1]);
+            const percent=q.match(/^(\d+)의 (\d+)%(?:는\?)?$/);
+            if(percent)return Number(percent[1])*Number(percent[2])/100;
+            const radius=q.match(/^반지름 (\d+)cm 원의 넓이 ÷ 3\.14/);
+            if(radius)return Number(radius[1])**2;
+            const examMean=q.match(/^(?:네 번의 시험 점수가 |세 수 )((?:\d+,\s*)+\d+)(?:점일 때 평균은|\s*의 평균은)/);
+            if(examMean){const values=examMean[1].split(',').map(Number);return values.reduce((a,b)=>a+b,0)/values.length;}
+            const shape=q.match(/^밑변 (\d+)\s*cm, 높이 (\d+)\s*cm인 (삼각형|평행사변형)의 넓이/);
+            if(shape)return Number(shape[1])*Number(shape[2])/(shape[3]==='삼각형'?2:1);
+            const trapezoid=q.match(/^윗변 (\d+)(?: cm)?, 아랫변 (\d+)(?: cm)?, 높이 (\d+)(?: cm)?인 사다리꼴/);
+            if(trapezoid)return (Number(trapezoid[1])+Number(trapezoid[2]))*Number(trapezoid[3])/2;
+            const marbles=q.match(/^한 봉지에 구슬 (\d+)개씩 (\d+)봉지가 있고, 따로 (\d+)개가 더 있습니다/);
+            if(marbles)return Number(marbles[1])*Number(marbles[2])+Number(marbles[3]);
+            const fractionCount=q.match(/^(\d+)\/(\d+)이 (\d+)개이면/);
+            if(fractionCount)return Number(fractionCount[1])*Number(fractionCount[3])/Number(fractionCount[2]);
+            const reduction=q.match(/^(\d+)\/(\d+)을 약분하면/);
+            if(reduction)return Number(reduction[1])/Number(reduction[2]);
+            const factors=q.match(/^(\d+)의 약수(?:의 개수는|는 모두 몇 개| 중 (\d+)는 몇 번째)/);
+            if(factors){
+              const value=Number(factors[1]);
+              const all=Array.from({length:value},(_,i)=>i+1).filter(divisor=>value%divisor===0);
+              return factors[2]?all.indexOf(Number(factors[2]))+1:all.length;
+            }
+            const shared=q.match(/^(\d+)와 (\d+)의 (최대공약수|최소공배수|공배수 중 가장 작은 수)/);
+            if(shared){
+              const a=Number(shared[1]),b=Number(shared[2]);
+              let p=a,r=b;
+              while(r)[p,r]=[r,p%r];
+              return shared[3]==='최대공약수'?p:a*b/p;
+            }
+            const sequence=q.match(/^수 배열 (\d+), (\d+), (\d+), (\d+), □/);
+            if(sequence)return 2*Number(sequence[4])-Number(sequence[3]);
+            const polygon=q.match(/^정(\d+)각형의 (한 내각|대각선)/);
+            if(polygon){const sides=Number(polygon[1]);return polygon[2]==='한 내각'?180*(sides-2)/sides:sides*(sides-3)/2;}
+            const remainder=q.match(/^(\d+)를 (\d+)로 나누었을 때 몫이 (\d+)이면 나머지/);
+            if(remainder)return Number(remainder[1])-Number(remainder[2])*Number(remainder[3]);
+
+            // The startup pool includes fixed concept and sequence questions.
+            const fixed = {
+              '1, 10, 2, 20, 3, 30, ___ 에 들어갈 수는?': 3 + 1,
+              '1, 2, 4, 8, 16, ___ 에 들어갈 수는?': 16 * 2,
+              '1, 3, 6, 10, 15, ___ 에 들어갈 수는?': 15 + 6,
+              '1, 4, 9, 16, 25, ___ 에 들어갈 수는?': 6 ** 2,
+              '2, 3, 5, 7, 11, ___ 에 들어갈 수는?': 13,
+              '2, 5, 10, 17, 26, ___ 에 들어갈 수는?': 6 ** 2 + 1,
+              '3, 5, 9, 15, 23, ___ 에 들어갈 수는?': 23 + 10,
+              '81, 27, 9, 3, ___ 에 들어갈 수는?': 3 / 3,
+              '1m² 는 몇 cm²일까요?': 100 ** 2,
+              '삼각형의 넓이 구하는 식은?': '밑변 × 높이 ÷ 2',
+              '평행사변형의 넓이 구하는 식은?': '밑변 × 높이',
+              '한 각이 90도인 삼각형은?': '직각삼각형',
+              '정육면체의 면은 몇 개일까요?': 6,
+              '원의 둘레를 구하는 식은? (지름 × ?)': 3.14,
+            };
+            if(Object.hasOwn(fixed,q))return fixed[q];
+            const ratio=q.match(/^비 (\d+) : (\d+)에서 \d+(?:에 해당하는 값)?이 (\d+)이면 \d+(?:에 해당하는 값은|는)\?$/);
+            if(ratio)return Number(ratio[3])*Number(ratio[2])/Number(ratio[1]);
+            const cards=q.match(/^두 카드 (\d)과 (\d)로 만들 수 있는 두 자리 수의 합은\? \(두 번 모두 사용\)$/);
+            if(cards)return 11*(Number(cards[1])+Number(cards[2]));
+            const summation=q.match(/^1부터 (\d+)까지 더한 값은\?$/);
+            if(summation){const end=Number(summation[1]);return end*(end+1)/2;}
+            const decimal=q.match(/^소수 (\d+(?:\.\d+)?)를 분수로 나타내면\?$/);
+            if(decimal)return Number(decimal[1]);
+            return null;
+          }
+          function numericOption(option){
+            const text=String(option).trim().replaceAll('−','-');
+            const fraction=text.match(/^(-?\d+)\s*\/\s*(\d+)$/);
+            const value=fraction?Number(fraction[1])/Number(fraction[2]):text?Number(text.replace(/(?:°|cm²|개)$/,'')):NaN;
+            return value;
+          }
+          function sameAnswer(option,expected){
+            if(typeof expected==='string')return String(option).trim()===expected;
+            return sameNumber(option,expected);
+          }
+          function sameNumber(option,expected){
+            const value=numericOption(option);
+            const angle=String(option).trim().match(/^-?\d+\.(\d+)°$/);
+            const tolerance=angle?0.5*10**-angle[1].length+1e-9:1e-9;
+            return expected!==null&&Number.isFinite(value)&&Math.abs(value-expected)<tolerance;
+          }
+          (async()=>{
+            const b=await chromium.launch(),mobile=process.env.DEVICE==='mobile',base='http://127.0.0.1:8765/';
+            const ctx=await b.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul'});
+            const p=await ctx.newPage();p.setDefaultTimeout(10000);const errors=[],external=[],bankRequests=[];p.on('response',r=>{if(r.url().includes('/assets/questions/'))bankRequests.push({url:r.url(),status:r.status()})});
+            p.on('pageerror',e=>errors.push(e.message.slice(0,150)));
+            await ctx.route('**/*',r=>{if(new URL(r.request().url()).origin!==new URL(base).origin){external.push(new URL(r.request().url()).hostname);return r.abort()}return r.continue()});
+            async function snapshot(label){const controls=await p.locator('button,input,select,[role=button],a').evaluateAll(xs=>xs.filter(x=>x.getClientRects().length).slice(0,100).map(x=>({id:x.id,tag:x.tagName,text:(x.innerText||x.placeholder||'').trim().slice(0,100)})));console.log(label+' '+JSON.stringify(controls));await p.screenshot({path:'evidence/'+label+'.png'});}
+            async function clickText(re){const x=p.getByRole('button',{name:re}).filter({visible:true}).first();if(await x.count()){await x.click();return true}return false}
+            await attempt('study UI',async()=>{
+              for(const file of ['study.html','planner.html','game.html']){const src=fs.readFileSync(file,'utf8');const re=/btnMakeExam|lvlDone|jaemin_study_completions_v1|gameEntryCode|입장 코드|채점하기/g;let m,count=0;while((m=re.exec(src))&&count++<35)console.log('SOURCE '+file+' '+src.slice(Math.max(0,m.index-100),m.index+220).replace(/\s+/g,' '));}await p.goto(base+'study.html');await snapshot('study-start');
+              for(const x of await p.locator('input:visible').all()){const hint=(await x.getAttribute('placeholder')||'')+' '+(await x.getAttribute('id')||'');if(/이름|학생명|nickname|name/i.test(hint))await x.fill(student.name)}
+              for(const x of await p.locator('select:visible').all()){const options=await x.locator('option').allTextContents();const i=options.findIndex(t=>/초등.*5|5학년/.test(t));if(i>=0)await x.selectOption({index:i})}
+              await clickText(/초등학교|초등/);await clickText(/5학년/);await clickText(/^수학$/);await clickText(/^좋아요!$/);await clickText(/자연수의 혼합 계산/);await clickText(/이 단원으로 시험 보기/);await clickText(/^좋아요!$/);await snapshot('study-after-selection');
+              await snapshot('exam-controls');const before=await p.evaluate(()=>localStorage.getItem('jaemin_study_completions_v1'));
+              await p.locator('#btnMakeExam').click();await p.locator('input[type=radio]:visible').first().waitFor();await snapshot('generated-exam');console.log('EXAM_UI '+JSON.stringify(await p.locator('input:visible,textarea:visible').evaluateAll(xs=>xs.map(x=>({type:x.type,name:x.name,value:x.value,placeholder:x.placeholder})))));console.log('BANK_REQUESTS '+JSON.stringify(bankRequests));check('selected grade subject bank fetched successfully',bankRequests.some(r=>r.url.includes('/e5_math.json')&&r.status===200),true);const inputs=p.locator('input[type=radio]:visible');check('exam has radio choices',await inputs.count()>0,true);check('no selected answers',await p.locator('input[type=radio]:visible:checked').count(),0);await clickText(/^좋아요!$|^닫기$|^확인$/);
+              const src=fs.readFileSync('study.html','utf8');
+              for(const term of ['function createExam(','function generateQuestions(','qbId:','function gradeExam(','function checkShortAnswer(']){let pos=src.indexOf(term);if(pos>=0)console.log('NUMBERING_TRACE '+JSON.stringify({term,context:src.slice(pos,pos+5500)}));}
+              const state=()=>p.evaluate(()=>{const v=JSON.parse(localStorage.getItem('studykr_v2')||'{}');return (v.progress?.exams||[]).map(e=>({id:e.id,answers:e.answers,questions:e.questions,graded:e.graded}));});
+              await p.waitForFunction(()=>{try{return JSON.parse(localStorage.getItem('studykr_v2')).progress.exams.length>0}catch{return false}});
+              const exam=(await state())[0];
+              const full=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('studykr_v2')||'{}'));
+              const original=(await full()).progress.exams[0];
+              const tableQuestions=original.questions.filter(q=>JSON.stringify(q).includes('다음 표'));
+              console.log('ORIGINAL_TABLE_RECORD '+JSON.stringify(tableQuestions));
+              const tableUI=await p.getByText(/다음 표의 ㉠/).evaluateAll(xs=>xs.map(x=>x.parentElement.parentElement.outerHTML));
+              console.log('ORIGINAL_TABLE_UI '+JSON.stringify(tableUI));
+              check('original exam table rendered',tableUI.some(h=>h.includes('<table')&&h.includes('여러 연산이 섞인 계산')),true);
+              fs.writeFileSync('evidence/original-table.json',JSON.stringify({questions:tableQuestions,ui:tableUI},null,2));
+              await snapshot('original-table-audit');
+              const bank=JSON.parse(fs.readFileSync('assets/questions/e5_math.json','utf8'));
+              const rows=Array.isArray(bank)?bank:Object.values(bank).find(v=>Array.isArray(v)&&v.length===2000);
+              const lookup=new Map(rows.map(q=>[q.id,q]));
+              const audit=original.questions.map(q=>({id:q.qbId,n:q.n??null,unitId:q.unitId,unitTitle:q.unitTitle,bankUnit:lookup.get(q.qbId)?.u??null,bankAnswer:lookup.get(q.qbId)?.a??null,examAnswer:q.type==='mc'?q.ans:q.answers}));
+              console.log('SCOPE_AUDIT '+JSON.stringify({scope:original.scope,selectedUnit:original.unitId,questions:audit}));
+              check('all present bank IDs resolve',audit.filter(q=>q.id!=null).every(q=>lookup.has(q.id)),true);
+              check('bank questions present',audit.some(q=>q.id!=null),true);
+              console.log('BANK_SCHEMA '+JSON.stringify({keys:Object.keys(bank),metadata:Object.fromEntries(Object.entries(bank).filter(([k,v])=>v!==rows)),sample:rows[0]}).slice(0,12000));
+              const unitLists=Object.entries(bank).filter(([k,v])=>Array.isArray(v)&&v!==rows&&v.some(x=>x==='자연수의 혼합 계산'||(x&&typeof x==='object'&&Object.values(x).includes('자연수의 혼합 계산'))));
+              const mapping=unitLists.map(([k,v])=>({key:k,index:v.findIndex(x=>x==='자연수의 혼합 계산'||(x&&typeof x==='object'&&Object.values(x).includes('자연수의 혼합 계산')))}));
+              console.log('BANK_UNIT_MAPPING '+JSON.stringify(mapping));
+              check('independent bank unit mapping exists',mapping.length>0,true);
+              check('bank source unit matches mapped index',mapping.length>0&&audit.filter(q=>q.id!=null).every(q=>q.bankUnit===mapping[0].index),true);
+              check('bank answers preserved',audit.filter(q=>q.id!=null).every(q=>JSON.stringify(q.bankAnswer)===JSON.stringify(q.examAnswer)),true);
+              fs.writeFileSync('evidence/bank-audit.json',JSON.stringify({mapping,audit},null,2));
+              check('30 questions',original.questions.length,30);
+              check('20 MC',original.questions.filter(q=>q.type==='mc').length,20);
+              check('10 short',original.questions.filter(q=>q.type!=='mc').length,10);
+              check('same-unit fallback present',audit.some(q=>q.id==null),true);
+              check('all exam questions use selected curriculum unit ID',audit.every(q=>q.unitId===original.unitId),true);
+              const expectedTitle='자연수의 혼합 계산';
+              check('all bank questions match selected unit title',audit.every(q=>q.unitTitle===expectedTitle),true);
+              console.log('UNIT_COUNTS '+JSON.stringify(audit.reduce((a,q)=>(a[q.unitTitle]=(a[q.unitTitle]||0)+1,a),{})));
+              for(const term of ['function take(','function toStudy','qbId:','function examScopeUnits(','function gradeExam(','function unitFour','function markUnit','function quizHistoryRecord(']){const pos=src.indexOf(term);if(pos>=0)console.log('LINKAGE_TRACE '+JSON.stringify({term,context:src.slice(pos,pos+6500)}));}
+              for(const term of ['studykr_mission_steps_v1','jaemin_study_completions_v1','missionDoneUnits','function gradeExam','function markMission','function mission']){for(const file of ['study.html','planner.html','game.html']){const t=fs.readFileSync(file,'utf8');let pos=-1,count=0;while((pos=t.indexOf(term,pos+1))>=0&&count++<12){console.log('POLICY_TRACE '+JSON.stringify({file,term,context:t.slice(Math.max(0,pos-500),pos+1800)}));}}}
+              await attempt('isolated mixed exam UI scoring',async()=>{
+                const storage=await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
+                const isolated=await b.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul'});
+                try{
+                  const lp=await isolated.newPage();
+                  await lp.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
+                  await lp.addInitScript(data=>{if(!sessionStorage.getItem('mixed_seed')){for(const [k,v] of Object.entries(data))localStorage.setItem(k,v);sessionStorage.setItem('mixed_seed','1')}},storage);
+                  await lp.goto(p.url());
+                  const controls=await lp.locator('button:visible').allTextContents();
+                  console.log('MIXED_START_CONTROLS '+JSON.stringify(controls));
+                  fs.writeFileSync('evidence/mixed-start.json',JSON.stringify({controls,body:await lp.locator('body').innerText()},null,2));
+                  await lp.screenshot({path:'evidence/mixed-start.png'});
+                  if(!await lp.locator('#btnExamGrade:visible').count()){
+                    const btn=lp.getByRole('button',{name:/시험 기록|시험 내역|시험 보기|시험지/}).filter({visible:true}).first();
+                    if(await btn.count())await btn.click();
+                  }
+                  const fields=await lp.locator('input:visible,textarea:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,name:x.name,type:x.type,value:x.value})));
+                  console.log('MIXED_FIELDS '+JSON.stringify(fields));
+                  fs.writeFileSync('evidence/mixed-fields.json',JSON.stringify(fields,null,2));
+                  check('mixed exam grade control available',await lp.locator('#btnExamGrade:visible').count(),1);
+                  if(await lp.locator('#btnExamGrade:visible').count()!==1)return;
+                  const groups=[...new Set(fields.filter(x=>x.type==='radio').map(x=>x.name))];
+                  check('mixed exam radio groups',groups.length,20);
+                  const textFields=lp.locator('textarea:visible,input[type=text]:visible');
+                  console.log('MIXED_QUESTION_DOM '+JSON.stringify(await textFields.evaluateAll(xs=>xs.map(x=>x.parentElement.parentElement.outerHTML))));
+                  await lp.screenshot({path:'evidence/mixed-controls.png'});
+                  const results=[];let shortIndex=0;
+                  for(const q of original.questions){
+                    const stem=q.stem;let answer=solveMath(stem);
+                    const mix=stem.match(/(\d+)\s*\+\s*(\d+)\s*×\s*(\d+)/);
+                    const simple=stem.match(/(\d+)\s*([+\-×÷])\s*(\d+)\s*=\s*\?/);
+                    const story=stem.match(/(\d+)(?:개|권|송이|자루)를?\s*가지고 있었는데\s*(\d+)(?:개|권|송이|자루)를?\s*(?:샀습니다|빌렸습니다|더 넣었습니다|꺾었습니다|받았습니다)/);
+                    if(answer===null&&mix)answer=Number(mix[1])+Number(mix[2])*Number(mix[3]);
+                    else if(answer===null&&simple){const a=Number(simple[1]),b=Number(simple[3]);answer=({'+':a+b,'-':a-b,'×':a*b,'÷':a/b})[simple[2]]}
+                    else if(answer===null&&story)answer=Number(story[1])+Number(story[2]);
+                    else if(stem.includes('다음 표'))answer='혼합 계산';
+                    else if(stem.includes('‘괄호’의 뜻'))answer='괄호 안을 먼저 계산하는 기호';
+                    else if(stem.includes('‘계산 순서’의 뜻'))answer='괄호, 곱셈과 나눗셈, 덧셈과 뺄셈 순서로 계산하는 규칙이다.';
+                    else if(stem.includes('‘검산’의 뜻'))answer='계산이 맞는지 확인하는 것';
+                    else if(stem.includes('‘어림’의 뜻'))answer='정확한 값 대신 가까운 값을 구하는 것';
+                    else if(stem.includes('계산이 맞는지 확인하는 것'))answer='검산';
+                    else if(stem.includes('괄호 → 곱셈·나눗셈 → 덧셈·뺄셈'))answer='계산 순서';
+                    const correct=q.n%2===1;let entered=null;
+                    if(q.type==='mc'){
+                      const group=groups.find(g=>g.endsWith('-'+q.n));
+                      const radios=lp.locator('input[type=radio][name="'+group+'"]');
+                      const labels=await radios.evaluateAll(xs=>xs.map(x=>({value:x.value,text:(x.closest('label')||x.parentElement).innerText.trim(),html:x.parentElement.outerHTML})));
+                      console.log('MIXED_CHOICE_DOM '+JSON.stringify({n:q.n,labels,options:q.options,choices:q.choices}));
+                      const options=q.options||q.choices||q.opts||[];
+                      const matches=labels.filter((x,i)=>{const t=String(options[i]??x.text).trim().replace(/^[①②③④]\s*/,'').replace(/^\d+[.)]\s+/,'');return t!==''&&Number(t)===answer;});
+                      if(answer!==null&&matches.length===1){entered=correct?matches[0].value:labels.find(x=>x.value!==matches[0].value).value;await radios.filter({visible:true}).nth(labels.findIndex(x=>x.value===entered)).check()}
+                    }else{
+                      const field=textFields.nth(shortIndex++);
+                      if(answer!==null){entered=correct?String(answer):'모르겠어요';await field.fill(entered)}
+                    }
+                    results.push({n:q.n,type:q.type,stem,answer,entered,correct});
+                  }
+                  console.log('MIXED_INDEPENDENT '+JSON.stringify(results));
+                  fs.writeFileSync('evidence/mixed-independent.json',JSON.stringify(results,null,2));
+                  check('mixed all answers independently resolved',results.filter(r=>r.entered!==null).length,30);
+                  if(results.some(r=>r.entered===null))return;
+                  await lp.locator('#btnExamGrade').click();await lp.waitForTimeout(1000);
+                  const graded=await lp.evaluate(()=>JSON.parse(localStorage.getItem('studykr_v2')).progress.exams[0].graded);
+                  const expected=results.filter(r=>r.correct).reduce((a,r)=>a+(r.type==='mc'?3:4),0);
+                  console.log('MIXED_SCORE '+JSON.stringify({graded,expected}));
+                  check('mixed independent score',graded?.score,expected);
+                  check('mixed independent wrong count',graded?.wrongCount,15);
+                  check('mixed per-question verdicts',graded?.per?.map(x=>({n:x.n,ok:x.ok})),results.map(x=>({n:x.n,ok:x.correct})));
+                  check('mixed per-question recorded responses',graded?.per?.map(x=>String(x.mine)),results.map(x=>String(x.entered)));
+                  check('mixed objective subtotal',graded?.mcScore,results.filter(x=>x.correct&&x.type==='mc').length*3);
+                  check('mixed subjective subtotal',graded?.shScore,results.filter(x=>x.correct&&x.type!=='mc').length*4);
+                  const wrongs=await lp.evaluate(()=>JSON.parse(localStorage.getItem('studykr_v2')).progress.wrongs);
+                  const expectedWrong=results.filter(x=>!x.correct).map(x=>x.stem).sort();
+                  check('mixed wrong-note exact stems',wrongs.map(x=>x.stem).sort(),expectedWrong);
+                  fs.writeFileSync('evidence/mixed-wrong-identity.json',JSON.stringify({wrongs,expectedWrong,graded},null,2));
+                  console.log('MIXED_WRONG_IDENTITY '+JSON.stringify({actual:wrongs.map(x=>x.stem),expected:expectedWrong}));
+
+                  await lp.reload();await lp.waitForTimeout(500);
+                  check('mixed score persists',await lp.evaluate(()=>JSON.parse(localStorage.getItem('studykr_v2')).progress.exams[0].graded?.score),expected);
+                  check('mixed wrong-note identity persists',await lp.evaluate(()=>JSON.parse(localStorage.getItem('studykr_v2')).progress.wrongs.map(x=>x.stem).sort()),expectedWrong);
+                  await lp.screenshot({path:'evidence/mixed-graded.png'});
+                }finally{await isolated.close()}
+              });
+              const beforeState=await full(); const missionBefore=await p.evaluate(()=>localStorage.getItem('studykr_mission_steps_v1'));
+              for(const q of original.questions){
+                const answers=p.locator('#ansGrid [data-ans="'+q.n+'"]');
+                if(q.type==='mc')await answers.nth((q.ans+1)%4).locator('..').click();
+                else await answers.fill('검사용 오답');
+              }
+              await p.locator('#btnExamGrade').click();await p.waitForTimeout(1000);
+              const afterState=await full(); const missionAfter=await p.evaluate(()=>localStorage.getItem('studykr_mission_steps_v1')); console.log('BLANK_STEP_EVIDENCE '+JSON.stringify({before:missionBefore,after:missionAfter})); fs.writeFileSync('evidence/blank-step.json',JSON.stringify({before:missionBefore,after:missionAfter},null,2));
+              const diff={};for(const k of Object.keys(afterState.progress||{})){if(JSON.stringify(beforeState.progress[k])!==JSON.stringify(afterState.progress[k]))diff[k]={before:beforeState.progress[k],after:afterState.progress[k]};}
+              fs.writeFileSync('evidence/progress-diff.json',JSON.stringify(diff,null,2));
+              console.log('PROGRESS_KEYS '+JSON.stringify(Object.keys(diff)));
+              for(const [k,v] of Object.entries(diff)){if(k!=='exams')console.log('PROGRESS_CHANGE '+JSON.stringify({key:k,...v}).slice(0,18000));}
+              const beforeSteps=JSON.parse(missionBefore||'{}'),afterSteps=JSON.parse(missionAfter||'{}');
+              console.log('BLANK_STAGE_OBSERVED '+JSON.stringify(afterSteps.units?.[original.unitId]));
+              const graded=afterState.progress.exams.find(e=>e.id===exam.id)?.graded;
+              check('explicitly wrong answers score zero',graded?.score??null,0);
+              check('explicitly wrong answers count thirty',graded?.wrongCount??null,30);
+              await p.reload();const reloaded=await full();
+              check('graded exam persists after reload',reloaded.progress.exams.find(e=>e.id===exam.id)?.graded?.score??null,0);
+              await snapshot('graded-reload');
+              const wrongTable=(await full()).progress.wrongs.filter(q=>JSON.stringify(q).includes('다음 표'));
+              console.log('WRONG_TABLE_RECORD '+JSON.stringify(wrongTable));
+              fs.writeFileSync('evidence/wrong-table-record.json',JSON.stringify(wrongTable,null,2));
+              check('wrong note retains table data',wrongTable.some(q=>q.figTable && JSON.stringify(q.figTable)===JSON.stringify(tableQuestions[0]?.figTable)),true);
+              await attempt('legacy figure migration isolated browser context',async()=>{
+                const legacy=await full();
+                const storage=await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
+                const legacyExam=legacy.progress.exams.find(e=>e.questions?.some(q=>q.stem?.includes('다음 표')));
+                if(!legacyExam)throw Error('legacy fixture exam missing '+JSON.stringify(legacy.progress.exams.map(e=>({id:e.id,keys:Object.keys(e)}))));
+                const legacyId=legacyExam.id;
+                const examTable=legacyExam.questions.find(q=>q.stem.includes('다음 표'));
+                const noteTable=legacy.progress.wrongs.find(q=>q.stem.includes('다음 표'));
+                const originalFigure=JSON.stringify(examTable.figTable);
+                delete examTable.figTable;delete noteTable.figTable;
+                const isolated=await b.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul'});
+                try{
+                  const lp=await isolated.newPage();
+                  await lp.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:')||route.request().url().startsWith('http://localhost:')?route.continue():route.abort());
+                  storage.studykr_v2=JSON.stringify(legacy);
+                  await lp.addInitScript(data=>{if(!sessionStorage.getItem('legacy_fixture_seeded')){for(const [k,v] of Object.entries(data))localStorage.setItem(k,v);sessionStorage.setItem('legacy_fixture_seeded','1');}},storage);
+                  await lp.goto(p.url());await lp.waitForTimeout(1000);
+                  const audit=await lp.evaluate(()=>({url:location.href,keys:Object.keys(localStorage),state:JSON.parse(localStorage.getItem('studykr_v2')||'{}')}));
+                  fs.writeFileSync('evidence/legacy-storage-audit.json',JSON.stringify({before:legacy,after:audit},null,2));
+                  console.log('LEGACY_STORAGE_AUDIT '+JSON.stringify({url:audit.url,keys:audit.keys,beforeExams:legacy.progress.exams.length,afterExams:audit.state.progress?.exams?.length}));
+                  await lp.screenshot({path:'evidence/legacy-startup.png'});
+                  const restored=await lp.evaluate(()=>JSON.parse(localStorage.getItem('studykr_v2')));
+                  const restoredExam=restored.progress.exams.find(e=>e.id===legacyId)||restored.progress.exams.find(e=>e.questions?.some(q=>q.stem?.includes('다음 표')));
+                  if(!restoredExam)throw Error('restored exam missing');
+                  const eq=restoredExam.questions.find(q=>q.stem.includes('다음 표'));
+                  const nq=restored.progress.wrongs.find(q=>q.stem.includes('다음 표'));
+                  check('legacy exam figure restored',!!eq.figTable,true);
+                  check('legacy wrong figure restored',!!nq.figTable,true);
+                  check('legacy exam exact figure',JSON.stringify(eq.figTable),originalFigure);
+                  check('legacy wrong exact figure',JSON.stringify(nq.figTable),originalFigure);
+                  check('legacy wrong count preserved',restored.progress.wrongs.length,legacy.progress.wrongs.length);
+                  fs.writeFileSync('evidence/legacy-figure.json',JSON.stringify({eq,nq,originalFigure},null,2));
+                  await lp.screenshot({path:'evidence/legacy-figure.png'});
+                }finally{await isolated.close()}
+              });
+              const wrongs=reloaded.progress.wrongs||[]; console.log('WRONG_NOTE_SCHEMA '+JSON.stringify({type:typeof wrongs,isArray:Array.isArray(wrongs),keys:Object.keys(wrongs).slice(0,35)}));
+              check('all thirty wrong notes persist',wrongs.length,30);
+              check('all wrong notes linked to selected curriculum unit',wrongs.every(q=>q.unitId===original.unitId),true);
+              console.log('WRONG_UNIT_COUNTS '+JSON.stringify(wrongs.reduce((a,q)=>(a[q.unitId]=(a[q.unitId]||0)+1,a),{})));
+              const opened=await clickText(/오답노트/);check('wrong note button clicked',opened,true);if(opened){await snapshot('wrong-note-ui');check('wrong note screen shows selected unit',(await p.locator('body').innerText()).includes(expectedTitle),true);fs.writeFileSync('evidence/wrong-note-ui.txt',await p.locator('body').innerText());console.log('WRONG_NOTE_UI '+JSON.stringify((await p.locator('body').innerText()).slice(0,8000)));}
+
+              await attempt('wrong note retry UI',async()=>{
+                const count=async()=>(await full()).progress.wrongs.length;
+                const initial=await count();
+                const retry=p.getByRole('button',{name:/다시 풀기/}).filter({visible:true});
+                check('retry controls count',await retry.count(),30);
+                const ids=async()=>(await full()).progress.wrongs.map(w=>JSON.stringify(w));
+                const originalIds=await ids();
+                const parse=t=>{const m=t.match(/(\d+)\s*\+\s*(\d+)\s*×\s*(\d+)/);return m?Number(m[1])+Number(m[2])*Number(m[3]):null};
+                await attempt('all wrong retry UI',async()=>{
+                  const seen=new Set();
+                  for(let i=0;i<initial;i++){
+                    const buttons=p.getByRole('button',{name:/다시 풀기/}).filter({visible:true});
+                    if(await buttons.count()<=i)throw Error('retry list changed at '+i);
+                    await buttons.nth(i).click();
+                    const input=p.locator('#retryText:visible');
+                    const radio=p.locator('input[type=radio]:visible');
+                    const body=await p.locator('body').innerText();
+                    console.log('RETRY_DISCOVERY '+JSON.stringify({i,body:body.slice(-5000),inputs:await p.locator('input:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,name:x.name,value:x.value,type:x.type})))}));
+                    if(await input.count()===1){
+                      const panel=await input.evaluate(el=>{let x=el;while(x&&!x.querySelector('#btnRetryCheck'))x=x.parentElement;return x?.innerText||''});
+                      let expected=parse(panel);
+                      if(expected===null){
+                        if(panel.includes('다음 표')){
+                          const rows=await p.locator('#modal table tr').allTextContents();
+                          check('table visible with blank and definition',rows.some(r=>r.includes('㉠')&&r.includes('여러 연산이 섞인 계산')),true);
+                          if(rows.some(r=>r.includes('㉠')&&r.includes('여러 연산이 섞인 계산')))expected='혼합 계산';
+                          await snapshot('table-independent');
+                        }
+                        else if(panel.includes('계산이 맞는지 확인하는 것'))expected='검산';
+                        else if(panel.includes('‘괄호’의 뜻'))expected='계산 순서를 나타내는 기호로 괄호 안을 먼저 계산한다.';
+                        else if(panel.includes('‘계산 순서’의 뜻'))expected='괄호, 곱셈과 나눗셈, 덧셈과 뺄셈 순서로 계산하는 규칙이다.';
+                        else if(panel.includes('괄호 → 곱셈·나눗셈 → 덧셈·뺄셈'))expected='계산 순서';
+                        else if(panel.includes('‘검산’의 뜻'))expected='계산이 맞는지 확인하는 것';
+                        else if(panel.includes('‘어림’의 뜻'))expected='정확한 값 대신 가까운 값을 구하는 것';
+                        else if(panel.includes('다음 표')){console.log('TABLE_AUDIT '+JSON.stringify({panel,html:await input.evaluate(el=>el.parentElement.parentElement.outerHTML)}));await snapshot('table-question');check('referenced table present in retry dialog',await p.locator('#modal table:visible, #modal img:visible, #modal svg:visible').count()>0,true);if((await p.locator('#modal table').innerText().catch(()=>'' )).includes('여러 연산이 섞인 계산'))expected='혼합 계산'}
+                      }
+                      if(expected===null){console.log('UNVERIFIED arithmetic type '+i);await p.reload();await clickText(/오답노트/);continue}
+                      if(i===2||i===23||i===20){
+                        for(const bad of ['바다는 넓고 파랗다','모르겠어요',...(i===20?['계산을 하지 않는 것']:[])]){
+                          const old=(await p.locator('body').innerText()).match(/오답 (\d+)개 남음/)?.[1];
+                          await input.fill(bad);await p.locator('#btnRetryCheck').click();await p.waitForTimeout(300);
+                          const result=await p.locator('#retryResult').innerText();
+                          check('negative answer rejected '+i+' '+bad,result.includes('❌'),true);
+                          check('negative answer count unchanged '+i+' '+bad,(await p.locator('body').innerText()).match(/오답 (\d+)개 남음/)?.[1],old);
+                        }
+                      }
+                      const before=await p.evaluate(()=>localStorage.getItem('studykr_v2'));
+                      const remainBefore=body.match(/오답 (\d+)개 남음/); const retryBefore=JSON.parse(before).progress.wrongs;
+                      await input.fill(String(expected));await p.locator('#btnRetryCheck').click();
+                      await p.waitForTimeout(400);
+                      const after=await p.evaluate(()=>localStorage.getItem('studykr_v2'));
+                      check('independent retry '+i+' changes state',after!==before,true);
+                      const remainAfter=(await p.locator('body').innerText()).match(/오답 (\d+)개 남음/);
+                      const retryAfter=JSON.parse(after).progress.wrongs;
+                      const accepted=(await p.locator('#retryResult').innerText()).includes('✅');
+                      check('text retry '+i+' independent answer accepted',accepted,true);
+                      console.log('RETRY_STATE_DIFF '+JSON.stringify({i,before:retryBefore.filter((x,j)=>JSON.stringify(x)!==JSON.stringify(retryAfter[j])),after:retryAfter.filter((x,j)=>JSON.stringify(x)!==JSON.stringify(retryBefore[j]))}));
+                      if(accepted&&after!==before)seen.add(i);
+                      console.log('TEXT_GRADING '+JSON.stringify({i,expected,result:await p.locator('#retryResult').innerText().catch(()=>''),before:remainBefore?.[1],after:remainAfter?.[1]}));
+                      if(i===2||i===23){
+                        const control=i===2?'먼저 계산할 부분을 묶는 기호':'대강의 값을 헤아리는 것';
+                        if(await input.count()===1 && await p.locator('#btnRetryCheck:visible').count()===1){
+                          await input.fill(control);await p.locator('#btnRetryCheck').click();await p.waitForTimeout(400);
+                          console.log('MODEL_ANSWER_CONTROL '+JSON.stringify({i,control,result:await p.locator('#retryResult').innerText().catch(()=>''),body:(await p.locator('body').innerText()).match(/오답 (\\d+)개 남음/)?.[1]}));
+                          await snapshot('model-control-'+i);
+                        }
+                      }
+                    }else if(await radio.count()===4){
+                      const panel=body.split('↻ 오답 다시 풀기').pop();
+                      const m=panel.match(/(\d+)\s*([+\-×÷])\s*(\d+)\s*=\s*\?/);
+                      const story=panel.match(/(\d+)(?:개|권)를?\s*가지고 있었는데\s*(\d+)(?:개|권)를?\s*(?:샀습니다|빌렸습니다|더 넣었습니다)/);
+                      let expected=null;
+                      if(m){const a=Number(m[1]),b=Number(m[3]);expected=({'+':a+b,'-':a-b,'×':a*b,'÷':a/b})[m[2]]}
+                      else if(story)expected=Number(story[1])+Number(story[2]);
+                      else {const more=panel.match(/(\d+)(?:송이|자루)를?\s*가지고 있었는데\s*(\d+)(?:송이|자루)를?\s*(?:꺾었습니다|받았습니다)/);if(more)expected=Number(more[1])+Number(more[2]);}
+                      const options=[...panel.matchAll(/([①②③④])\s*(-?\d+)\s*(?:\n|$)/g)];
+                      const matches=options.filter(x=>Number(x[2])===expected);
+                      if(expected!==null&&matches.length===1){
+                        const before=body.match(/오답 (\d+)개 남음/); const stateBefore=await full();
+                        await radio.nth('①②③④'.indexOf(matches[0][1])).check();
+                        await p.locator('#btnRetryCheck').click();
+                        await p.waitForTimeout(400);
+                        const after=(await p.locator('body').innerText()).match(/오답 (\d+)개 남음/);
+                        console.log('OBJECTIVE_GRADING '+JSON.stringify({i,expected,result:await p.locator('#retryResult').innerText().catch(()=>''),before:before?.[1],after:after?.[1]}));
+                        const stateAfter=await full();
+                        const accepted=(await p.locator('#retryResult').innerText()).includes('✅');
+                        check('objective retry '+i+' independent answer accepted',accepted,true);
+                        check('objective retry '+i+' state changes',JSON.stringify(stateBefore)!==JSON.stringify(stateAfter),true);
+                        console.log('RETRY_STATE_DIFF '+JSON.stringify({i,before:stateBefore.progress.wrongs.filter((x,j)=>JSON.stringify(x)!==JSON.stringify(stateAfter.progress.wrongs[j])),after:stateAfter.progress.wrongs.filter((x,j)=>JSON.stringify(x)!==JSON.stringify(stateBefore.progress.wrongs[j]))}));
+                        if(accepted&&JSON.stringify(stateBefore)!==JSON.stringify(stateAfter))seen.add(i);
+                      }else {console.log('UNVERIFIED_OBJECTIVE_DETAIL '+JSON.stringify({i,panel,html:await p.locator('#modal').innerHTML()}));await snapshot('unverified-objective-'+i)}
+                    }else{console.log('UNVERIFIED non-text retry '+i)}
+                    await p.reload();await clickText(/오답노트/);
+                  }
+                  console.log('RETRY_COVERAGE '+JSON.stringify({verified:[...seen],total:initial}));check('all independent retries verified',seen.size,initial);
+                  fs.writeFileSync('evidence/retry-coverage.json',JSON.stringify({verified:[...seen],total:initial,steps:await p.evaluate(()=>localStorage.getItem('studykr_mission_steps_v1')),state:await full()},null,2));
+                  await snapshot('retry-coverage');
+                });
+                await p.reload();await clickText(/오답노트/);
+                p.on('dialog',d=>d.accept());
+                const beforeDelete=await count();
+                const beforeSteps=await p.evaluate(()=>localStorage.getItem('studykr_mission_steps_v1'));
+                for(let i=0;i<beforeDelete;i++){
+                  const prior=await count();
+                  if(!await clickText(/^삭제$/))throw Error('Delete control missing at '+i);
+                  try{await p.waitForFunction(n=>JSON.parse(localStorage.getItem('studykr_v2')).progress.wrongs.length===n,prior-1,{timeout:5000})}catch{}
+                  check('delete '+(i+1)+' removes one note',await count(),prior-1);
+                }
+                check('all notes deleted through UI',await count(),0);
+                await snapshot('all-deleted');
+                const afterSteps=await p.evaluate(()=>localStorage.getItem('studykr_mission_steps_v1'));
+                const body=await p.locator('body').innerText();
+                console.log('DELETE_ALL_AUDIT '+JSON.stringify({beforeSteps,afterSteps,body}));
+                fs.writeFileSync('evidence/delete-all.json',JSON.stringify({beforeSteps,afterSteps,body},null,2));
+                await p.reload();await clickText(/오답노트/);
+                check('all deletions persist',await count(),0);
+                console.log('RETRY_DELETE_STATE '+JSON.stringify({initial,beforeDelete,after:await count(),steps:await p.evaluate(()=>localStorage.getItem('studykr_mission_steps_v1'))}));
+              });
+            });
+            await attempt('math question random sample',async()=>{
+              const gp=await ctx.newPage();
+              try{
+                await gp.goto(base+'game.html');
+                await gp.waitForFunction(()=>window.QUIZ&&window.QB);
+                const samples=await gp.evaluate(async()=>{
+                  await QB.ensure('e5','math');
+                  const bank=Array.from({length:25},()=>QB.takeGame('e5','math',40)).flat();
+                  const generated=Array.from({length:1000},(_,i)=>QUIZ.calc(i%3,Math.floor(i/3)%6));
+                  const fixture=QB.takeGame('e5','math',2500).find(item=>item.qbId==='e5-math-0115');
+                  const live=Array.from({length:1000},()=>QUIZ.next('math',{tier:2,gameId:'puzzle'}));
+                  return {bank,generated,live,fixture};
+                });
+                check('startup fallback equivalent fraction duplicates',samples.live.filter(item=>item.q==='3/4 − 1/4 는?'&&item.opts.filter(x=>sameNumber(x,1/4)).length>1).length,0);
+                const {fixture,...batches}=samples;
+                fs.writeFileSync('evidence/math-regression-e5-math-0115.json',JSON.stringify(fixture??null,null,2));
+                check('regression fixture prompt',fixture?.q,'(6 + 7) × 2 - 12 = ?');
+                check('regression fixture displayed option order',fixture?.opts,['27','51','15','14']);
+                check('regression fixture grading key selects 14',fixture?.opts?.[fixture.a],'14');
+                check('regression fixture independently computed',fixture?solveMath(fixture.q):null,14);
+                for(const [name,questions] of Object.entries(batches)){
+                  const audit=questions.map(item=>{
+                    const expected=solveMath(item.q);
+                    const matches=item.opts.filter(option=>sameAnswer(option,expected)).length;
+                    return {stem:item.q,opts:item.opts,answerIndex:item.a,expected,matches,
+                      gradedCorrect:expected===null?null:sameAnswer(item.opts[item.a],expected),
+                      duplicateCount:item.opts.filter((option,i)=>item.opts.slice(0,i).some(previous=>
+                        String(previous).trim()===String(option).trim() || sameNumber(previous,numericOption(option)))).length,
+                      key:item.qbId};
+                  });
+                  fs.writeFileSync('evidence/math-'+name+'.json',JSON.stringify(audit,null,2));
+                  check(name+' valid option count and grading indexes',questions.every(x=>Array.isArray(x.opts)&&x.opts.length>=2&&Number.isInteger(x.a)&&x.a>=0&&x.a<x.opts.length),true);
+                  check(name+' sample count',audit.length,1000);
+                  check(name+' unresolved stems',audit.filter(row=>row.expected===null).length,0);
+                  check(name+' missing correct options among resolved questions',audit.filter(row=>row.expected!==null&&row.matches===0).length,0);
+                  check(name+' multiple correct options among resolved questions',audit.filter(row=>row.expected!==null&&row.matches>1).length,0);
+                  check(name+' grading key mismatches among resolved questions',audit.filter(row=>row.gradedCorrect===false).length,0);
+                  check(name+' duplicate option questions',audit.filter(row=>row.duplicateCount>0).length,0);
+                }
+                await gp.screenshot({path:'evidence/math-source.png'});
+                const fallback=samples.live.find(item=>item.q==='3/4 − 1/4 는?');
+                check('fraction fallback observed in startup sample',!!fallback,true);
+                if(fallback){
+                  const expected=solveMath(fallback.q);
+                  const answers=[];
+                  for(const label of fallback.opts.filter(option=>sameNumber(option,1/4)||sameAnswer(option,expected))){
+                    await gp.evaluate(item=>{
+                      window.round146FractionAnswer=null;
+                      QUIZ.ask(item,correct=>{window.round146FractionAnswer=correct;},'수학');
+                    },fallback);
+                    const quiz=gp.locator('#qz-wrap');
+                    if(!answers.length)await gp.screenshot({path:'evidence/fraction-fallback-rendered.png'});
+                    const option=quiz.getByRole('button',{name:label,exact:true});
+                    if(mobile)await option.tap();else await option.click();
+                    await quiz.locator('.qz-fb.on').waitFor();
+                    await gp.screenshot({path:'evidence/fraction-fallback-feedback-'+answers.length+'.png'});
+                    await gp.waitForFunction(()=>window.round146FractionAnswer!==null);
+                    const accepted=await gp.evaluate(()=>window.round146FractionAnswer);
+                    answers.push({label,accepted});
+                    check('fraction fallback grades displayed option '+label,accepted,sameAnswer(label,expected));
+                  }
+                  fs.writeFileSync('evidence/fraction-fallback-clicks.json',JSON.stringify({fallback,expected,answers},null,2));
+                }
+                if(fixture){
+                  await gp.evaluate(item=>{
+                    window.round146Answer=null;
+                    QUIZ.ask(item,correct=>{window.round146Answer=correct;},'수학');
+                  },fixture);
+                  const quiz=gp.locator('#qz-wrap');
+                  check('regression fixture rendered prompt',await quiz.locator('.qz-q').innerText(),fixture.q);
+                  check('regression fixture rendered option order',await quiz.locator('.qz-opt').allTextContents(),['27','51','15','14']);
+                  await gp.screenshot({path:'evidence/math-regression-rendered.png'});
+                  const correct=quiz.getByRole('button',{name:'14',exact:true});
+                  if(mobile)await correct.tap();else await correct.click();
+                  await quiz.locator('.qz-fb.on').waitFor();
+                  await gp.screenshot({path:'evidence/math-regression-correct.png'});
+                  await gp.waitForFunction(()=>window.round146Answer!==null);
+                  check('regression fixture real answer click graded correct',await gp.evaluate(()=>window.round146Answer),true);
+                }
+              }finally{await gp.close();}
+            });
+            await attempt('fresh UI mission gate',async()=>{
+              const fresh=await b.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul'});
+              try{
+                await fresh.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+                let fp=await fresh.newPage();fp.setDefaultTimeout(8000);
+                const click=async re=>{const x=fp.getByRole('button',{name:re}).filter({visible:true}).first();if(!await x.count())return false;await x.click();return true};
+                const audit=[];
+                const capture=async label=>{const v=await fp.evaluate(()=>({steps:JSON.parse(localStorage.getItem('studykr_mission_steps_v1')||'null'),shared:JSON.parse(localStorage.getItem('jaemin_study_completions_v1')||'null'),controls:[...document.querySelectorAll('button,a,input,video')].filter(x=>x.getClientRects().length).map(x=>({id:x.id,text:(x.innerText||x.placeholder||'').trim().slice(0,180)})),body:document.body.innerText.slice(0,14000)}));audit.push({label,...v});console.log('FRESH_MISSION '+JSON.stringify({label,...v}));await fp.screenshot({path:'evidence/fresh-'+label+'.png'});fs.writeFileSync('evidence/fresh-mission.json',JSON.stringify(audit,null,2));return v};
+                await fp.goto(base+'study.html');
+                await capture('initial');
+                for(const [i,re] of [/^초5\s*고학년$/,/^수학$/,/자연수의 혼합 계산/].entries()){
+                  for(let j=0;j<3;j++){if(!await click(/^좋아요!$|^닫기$|^확인$/))break;await capture('dismiss-'+i+'-'+j);}
+                  await capture('before-select-'+i);
+                  try{check('fresh selection '+i,await click(re),true);}catch(e){await capture('blocked-'+i);console.log('FRESH_CLICK_BLOCK '+JSON.stringify({i,error:String(e),overlays:await fp.evaluate(()=>[...document.querySelectorAll('dialog,[role=dialog],#modal')].filter(x=>x.getClientRects().length).map(x=>x.outerHTML.slice(0,5000)))}));throw e;}
+                  await capture('after-select-'+i);
+                }
+                await click(/^좋아요!$|^닫기$|^확인$/);
+                const selected=await capture('selected');
+                check('fresh selected grade subject unit',/초등 5학년 · 수학/.test(selected.body)&&selected.body.includes('자연수의 혼합 계산'),true);
+                check('fresh summary panel active',selected.body.includes('이 단원 요약 마쳤어요'),true);
+                const summary=await capture('summary');
+                const summaryBtn=summary.controls.find(x=>/요약.*(완료|읽었|마쳤어요)|(?:완료|읽었).*요약/.test(x.text));
+                check('fresh summary completion control found',!!summaryBtn,true);
+                if(summaryBtn)await fp.getByRole('button',{name:summaryBtn.text,exact:true}).filter({visible:true}).first().click();
+                const summaryAfter=await capture('summary-action');
+                check('fresh summary step recorded',JSON.stringify(summaryAfter.steps)!==JSON.stringify(summary.steps),true);
+                check('fresh lecture direct action',await click(/강의 보기/),true);
+                const lecture=await capture('lecture');
+                console.log('FRESH_LECTURE_CONTROLS '+JSON.stringify(lecture.controls));
+                check('lecture opening alone does not complete step',!!lecture.steps?.units?.['e5-math-1-1']?.lecture,false);
+                await fp.locator('#chalkPlay').click();
+                await fp.waitForTimeout(300);
+                await capture('lecture-playing');
+                for(let i=0;i<8;i++){
+                  const next=fp.locator('#lecNext:visible');
+                  if(!await next.count()||!await next.isEnabled())break;
+                  await next.click();await fp.waitForTimeout(250);
+                  const stage=await capture('lecture-next-'+i);
+                  if(stage.steps?.units?.['e5-math-1-1']?.lecture)break;
+                  const done=stage.controls.find(x=>/강의.*(마쳤|완료)|수업.*(마쳤|완료)/.test(x.text));
+                  if(done){await fp.getByRole('button',{name:done.text,exact:true}).filter({visible:true}).first().click();await capture('lecture-done');break;}
+                }
+                const lectureEnd=await capture('lecture-end');
+                console.log('LECTURE_STAGE_RESULT '+JSON.stringify({before:lecture.steps,after:lectureEnd.steps}));
+
+                const summaryTab=fp.locator('[data-tab]').filter({hasText:'단원별 핵심 요약'}).first();
+                if(await summaryTab.count())await summaryTab.click();else await fp.getByText('단원별 핵심 요약',{exact:true}).first().click();
+                check('fresh direct exam action',await click(/이 단원으로 시험 보기/),true);
+                await capture('exam-entry');
+                if(await fp.locator('#btnMakeExam:visible').count())await fp.locator('#btnMakeExam').click();
+                await click(/^좋아요!$|^닫기$|^확인$/);
+                await fp.locator('#btnExamGrade:visible').waitFor();
+                const pre=await capture('five-or-more-blanks-before');
+                const examState=()=>fp.evaluate(()=>{
+                  const ex=JSON.parse(localStorage.getItem('studykr_v2')||'{}').progress?.exams?.[0];
+                  return {submitted:!!ex?.submitted,graded:!!ex?.graded,
+                    total:ex?.questions?.length,autoSubmitted:!!ex?.autoSubmitted,
+                    answered:(ex?.questions||[]).filter(q=>String(ex.answers?.[q.n]??'').trim()).length};
+                });
+                const auditAttempt=async (count,path,submit)=>{
+                  const messages=[];
+                  const dialog=async d=>{messages.push(d.message());await d.accept();};
+                  fp.on('dialog',dialog);
+                  try{
+                    await submit();
+                    await fp.waitForTimeout(350);
+                  }catch(error){check('submission action executed '+path+' '+count,String(error),'success');}
+                  finally{fp.off('dialog',dialog);}
+                  await fp.waitForTimeout(300);
+                  const stage=await capture('exam-submission-'+path+'-'+count);
+                  const state=await examState();
+                  const blanks=30-count;
+                  check('exam question total '+path+' '+count,state.total,30);
+                  check('exam answered count '+path+' '+count,state.answered,count);
+                  check('exam submission status '+path+' '+count,state.submitted,blanks<=4);
+                  check('exam grading status '+path+' '+count,state.graded,blanks<=4);
+                  if(path==='timer'||path==='mission-timer')check('timer automatic submission '+count,state.autoSubmitted,blanks<=4);
+                  if(blanks>=5){
+                    const notice=await fp.locator('#modal:visible,#toast:visible').allTextContents();
+                    fs.writeFileSync('evidence/exam-notice-'+path+'-'+count+'.json',JSON.stringify({notice,messages},null,2));
+                    check('five-or-more-blanks notice '+path+' '+count,new RegExp('빈 문제가 '+blanks+'개 남').test(notice.join('\n')+'\n'+messages.join('\n')),true);
+                    check('five-or-more-blanks shared completion '+path+' '+count,stage.shared,pre.shared);
+                    check('five-or-more-blanks exam step '+path+' '+count,!!stage.steps?.units?.['e5-math-1-1']?.exam,false);
+                  }
+                };
+                const answerQuestion=async index=>{
+                  const cell=fp.locator('#ansGrid .ans-cell').nth(index);
+                  const radio=cell.locator('input[type=radio]').first();
+                  if(await radio.count())await radio.locator('..').click();
+                  else await cell.locator('input[type=text]').fill('1');
+                };
+                const examUrl=fp.url();
+                await fp.waitForFunction(()=>{
+                  const saved=JSON.parse(localStorage.getItem('studykr_v2')||'{}');
+                  return saved.tab==='exam'&&saved.progress?.exams?.[0]?.questions?.length===30;
+                });
+                const originalPage=fp;
+                const initialStorage=await fresh.storageState();
+                const openExam=async()=>{
+                  await fp.goto(examUrl);
+                  if(!await fp.locator('#btnExamGrade:visible').count()){
+                    await fp.locator('[data-tab="exam"]:visible').click();
+                  }
+                  await fp.locator('#btnExamGrade:visible').waitFor();
+                };
+                const answerCount=async count=>{
+                  for(let i=0;i<count;i++)await answerQuestion(i);
+                };
+                const submitExam=()=>fp.locator('#btnExamGrade:visible').click({timeout:3000});
+                const runIsolated=async(count,path,action)=>{
+                  await attempt(path+' independent case '+count,async()=>{
+                    const isolated=await b.newContext({storageState:initialStorage,
+                      viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul'});
+                    try{
+                      await isolated.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+                      fp=await isolated.newPage();
+                      fp.setDefaultTimeout(8000);
+                      if(path==='timer')await fp.clock.install();
+                      await openExam();
+                      const initial=await examState();
+                      if(initial.total!==30||initial.answered!==0||initial.graded)
+                        throw Error('Unexpected starting exam: '+JSON.stringify(initial));
+                      await action(count);
+                    }catch(error){
+                      await capture('case-error-'+path+'-'+count);
+                      throw error;
+                    }finally{fp=originalPage;await isolated.close();}
+                  });
+                };
+                for(const count of [0,1,2,3,4,5,25,26]){
+                  await runIsolated(count,'exam',async()=>{
+                    await answerCount(count);
+                    await auditAttempt(count,'exam',submitExam);
+                  });
+                }
+                for(const count of [25,26]){
+                  await runIsolated(count,'scan',async()=>{
+                    if(!await fp.locator('#btnScanGrade:visible').count())await fp.locator('#btnScanToggle:visible').click();
+                    for(let i=0;i<count;i++){
+                      const cell=fp.locator('#scanGrid .ans-cell').nth(i);
+                      const radio=cell.locator('input[type=radio]').first();
+                      if(await radio.count())await radio.locator('..').click();
+                      else await cell.locator('input[type=text]').fill('1');
+                    }
+                    await auditAttempt(count,'scan',()=>fp.locator('#btnScanGrade:visible').click({timeout:3000}));
+                  });
+                  await runIsolated(count,'solution',async()=>{
+                    await answerCount(count);
+                    await fp.locator('[data-tab="solution"]:visible').click();
+                    await fp.locator('#solCode').fill(await fp.evaluate(()=>MASTER_CODE));
+                    await fp.locator('#btnSolUnlock').click();
+                    await auditAttempt(count,'solution',()=>fp.locator('#btnGradeExam:visible,#btnGradeExam2:visible').first().click({timeout:3000}));
+                  });
+                  await runIsolated(count,'timer',async()=>{
+                    await answerCount(count);
+                    await auditAttempt(count,'timer',()=>fp.clock.fastForward(51*60*1000));
+                  });
+                }
+
+                await openExam();
+                await answerCount(25);
+                await auditAttempt(25,'exam-planner-link',submitExam);
+                await fp.goto(base+'planner.html');
+                await fp.locator('#selGrade').selectOption({label:'초등 5학년'});
+                await fp.getByText('오늘의 미션',{exact:false}).filter({visible:true}).first().click();
+                const plannerFresh=await capture('fresh-planner');
+                const switcher=fp.getByRole('button',{name:/스스로 짜기로 전환/}).filter({visible:true}).first();
+                if(await switcher.count()){await switcher.click();await capture('planner-custom');}
+                const add=fp.getByText('이 날에 항목 추가',{exact:false}).filter({visible:true}).first();
+                if(await add.count()){await add.click();await capture('planner-add-controls');}
+                console.log('PLANNER_CUSTOM_FIELDS '+JSON.stringify(await fp.locator('input:visible,select:visible,textarea:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,type:x.type,placeholder:x.placeholder,value:x.value,options:x.tagName==='SELECT'?[...x.options].map(o=>({value:o.value,text:o.text})):undefined})))));
+                await fp.locator('#qSubject').fill('수학');
+                await fp.locator('#qUnit').fill('자연수의 혼합 계산');
+                await fp.locator('#qMinutes').fill('30');
+                check('matching custom mission add button',await click(/➕ 추가/),true);
+                const added=await capture('planner-matching-added');
+                check('matching custom mission visible',added.body.includes('자연수의 혼합 계산'),true);
+                const rows=await fp.locator('input[type=checkbox]:visible').evaluateAll(xs=>xs.map(x=>({checked:x.checked,disabled:x.disabled,html:x.parentElement.parentElement.outerHTML.slice(0,6000)})));
+                console.log('MATCHING_MISSION_ROWS '+JSON.stringify(rows));
+                fs.writeFileSync('evidence/matching-mission-rows.json',JSON.stringify(rows,null,2));
+                await fp.reload();
+                await fp.getByText('오늘의 미션',{exact:false}).filter({visible:true}).first().click();
+                const reloaded=await capture('planner-matching-reload');
+                const matching=fp.getByRole('checkbox',{name:'자연수의 혼합 계산 완료',exact:true});
+                check('five-or-more-blanks mission remains incomplete after reload',await matching.isChecked(),false);
+                check('unrelated missions remain incomplete',await fp.locator('input[type=checkbox].task-check:visible:checked').count(),0);
+                await fp.reload();await fp.getByText('오늘의 미션',{exact:false}).filter({visible:true}).first().click();
+                check('automatic credit not duplicated after second reload',await fp.locator('input[type=checkbox].task-check:visible:checked').count(),0);
+                await capture('planner-second-reload');
+                console.log('MISSION_IDENTITIES '+JSON.stringify(await fp.locator('.task-check').evaluateAll(xs=>xs.map(x=>({id:x.dataset.id,label:x.getAttribute('aria-label'),checked:x.checked,visible:!!x.getClientRects().length})))));
+                // Remove unrelated tasks via ordinary UI in this synthetic context only.
+                for(let i=0;i<4;i++){
+                  const row=fp.locator('.task:visible').filter({has:fp.locator('.task-check:visible:not(:checked)'),hasNot:matching}).first();
+                  if(!await row.count())break;
+                  fp.once('dialog',d=>d.accept());
+                  await row.locator('button[data-act="del-group"]').click();
+                  await fp.waitForTimeout(250);
+                  await capture('planner-delete-unrelated-'+i);
+                }
+                const isolated=await capture('planner-isolated');
+                console.log('ISOLATED_GATE '+JSON.stringify({body:isolated.body,controls:isolated.controls}));
+                check('isolated plan has one mission',await fp.locator('input[type=checkbox].task-check:visible').count(),1);
+                check('isolated five-or-more-blanks mission remains incomplete',await matching.isChecked(),false);
+                await fp.reload();await fp.getByText('오늘의 미션',{exact:false}).filter({visible:true}).first().click();
+                const blockedPlanner=await capture('planner-isolated-reload');
+                check('planner withholds code with five blanks',/JM-\d{4}-\d{4}/.test(blockedPlanner.body),false);
+                check('planner keeps the sole mission below 100 percent with five blanks',await matching.isChecked(),false);
+                const plannerState=await fp.evaluate(()=>localStorage.getItem('study-scheduler.state.v1'));
+                const withPlanner=JSON.parse(JSON.stringify(initialStorage));
+                const origin=withPlanner.origins.find(entry=>entry.origin===new URL(base).origin);
+                if(!plannerState||!origin)throw Error('Missing saved single-mission planner');
+                origin.localStorage=origin.localStorage.filter(entry=>entry.name!=='study-scheduler.state.v1');
+                origin.localStorage.push({name:'study-scheduler.state.v1',value:plannerState});
+                const koreanDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+                for(const time of ['08:55','08:59:59','09:00:00','09:05']){
+                  await attempt('Korean day wrong notes '+time,async()=>{
+                    const zoneContext=await b.newContext({storageState:withPlanner,
+                      viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul'});
+                    const label=time.replaceAll(':','');
+                    const savedPage=fp;
+                    try{
+                      await zoneContext.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+                      fp=await zoneContext.newPage();
+                      await fp.clock.setFixedTime(new Date(koreanDate+'T'+(time.length===5?time+':00':time)+'+09:00'));
+                      await openExam();
+                      await answerCount(26);
+                      await auditAttempt(26,'korean-day-'+label,submitExam);
+                      const snapshot=await fp.evaluate(()=>{
+                        const progress=JSON.parse(localStorage.getItem('studykr_v2')).progress;
+                        const unit='e5-math-1-1';
+                        const count=progress.wrongs.filter(note=>note.unitId===unit).length;
+                        return {browserTime:new Date().toString(),utcTime:new Date().toISOString(),
+                          countedWrongNotes:missionStepsOf(unit).wrongLeft,
+                          savedWrongNotes:count,
+                          completed:missionAllDone(unit),
+                          published:JSON.parse(localStorage.getItem('jaemin_study_completions_v1')||'null')};
+                      });
+                      fs.writeFileSync('evidence/korean-day-'+label+'.json',JSON.stringify(snapshot,null,2));
+                      await capture('korean-day-'+label);
+                      check('wrong notes exist '+time,snapshot.savedWrongNotes>0,true);
+                      check('Korean same-day wrong notes remain pending '+time,snapshot.countedWrongNotes,snapshot.savedWrongNotes);
+                      check('unit with unresolved wrong notes is incomplete '+time,snapshot.completed,false);
+                      check('incomplete unit has no scheduler credit '+time,snapshot.published,pre.shared);
+                      await fp.goto(base+'planner.html');
+                      const dayTab=fp.locator('button[data-act="tab"][data-view="day"]:visible');
+                      const popup=fp.locator('#gatePopup:visible');
+                      if(!await popup.count()&&!(await dayTab.getAttribute('class')||'').split(/\s+/).includes('on'))await dayTab.click();
+                      const view=await capture('planner-korean-day-'+label);
+                      const mission=fp.getByRole('checkbox',{name:'자연수의 혼합 계산 완료',exact:true});
+                      const issued=/JM-\d{4}-\d{4}/.test(view.body);
+                      const checked=await mission.isChecked();
+                      fs.writeFileSync('evidence/planner-korean-day-'+label+'.json',JSON.stringify({checked,issued},null,2));
+                      check('planner mission stays incomplete with outstanding wrong answers '+time,checked,false);
+                      check('planner has no entry code with outstanding wrong answers '+time,issued,false);
+                      if(time==='08:55'){
+                        await fp.clock.setFixedTime(new Date(koreanDate+'T09:05:00+09:00'));
+                        await fp.reload();
+                        const refreshed=await capture('planner-0855-history-reloaded-at-0905');
+                        const afterReload={
+                          checked:await mission.isChecked(),
+                          issued:/JM-\d{4}-\d{4}/.test(refreshed.body),
+                          published:refreshed.shared,
+                        };
+                        fs.writeFileSync('evidence/planner-0855-history-reloaded-at-0905.json',JSON.stringify(afterReload,null,2));
+                        check('reloaded planner has no incorrectly completed mission at 09:05',afterReload.checked,false);
+                        check('reloaded planner has no incorrectly issued code at 09:05',afterReload.issued,false);
+                        await fp.goto(examUrl);
+                        const reopened=await fp.evaluate(()=>{
+                          const unit='e5-math-1-1';
+                          const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'});
+                          const today=dateFormat.format(new Date());
+                          const wrongs=JSON.parse(localStorage.getItem('studykr_v2')).progress.wrongs;
+                          const sameDayRecords=wrongs.filter(note=>note.unitId===unit && (note.history||[])
+                            .some(event=>event.at&&dateFormat.format(new Date(event.at))===today)).length;
+                          return {today,sameDayRecords,pending:missionStepsOf(unit).wrongLeft,completed:missionAllDone(unit)};
+                        });
+                        fs.writeFileSync('evidence/study-0855-history-reopened-at-0905.json',JSON.stringify(reopened,null,2));
+                        await capture('study-0855-history-reopened-at-0905');
+                        check('persisted wrong records match Korean study date after reopen',reopened.sameDayRecords,snapshot.savedWrongNotes);
+                        check('Korean same-day wrong notes reappear at 09:05',reopened.pending,reopened.sameDayRecords);
+                        check('reopened study unit with pending wrong notes stays incomplete at 09:05',reopened.completed,false);
+
+                        await attempt('same-day persisted state after browser context restart',async()=>{
+                          const restart=await b.newContext({storageState:await zoneContext.storageState(),
+                            viewport:mobile?{width:390,height:844}:{width:1440,height:900},
+                            isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul'});
+                          try{
+                            await restart.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
+                            const reopenedPage=await restart.newPage();
+                            await reopenedPage.clock.setFixedTime(new Date(koreanDate+'T09:05:00+09:00'));
+                            await reopenedPage.goto(examUrl);
+                            const study=await reopenedPage.evaluate(()=>{
+                              const unit='e5-math-1-1';
+                              return {pending:missionStepsOf(unit).wrongLeft,complete:missionAllDone(unit)};
+                            });
+                            await reopenedPage.screenshot({path:'evidence/study-restored-context-0905.png'});
+                            await reopenedPage.goto(base+'planner.html');
+                            const planner=await reopenedPage.evaluate(()=>{
+                              const current=todayGateStats();
+                              return {today:current.today,complete:current.complete,
+                                visibleCode:[...document.querySelectorAll('.gg-code,#gatePopupCode')].some(node=>
+                                  node.getClientRects().length>0&&/^JM-\d{4}-\d{4}$/.test(node.textContent.trim()))};
+                            });
+                            await reopenedPage.screenshot({path:'evidence/planner-restored-context-0905.png'});
+                            fs.writeFileSync('evidence/restored-context-0905.json',JSON.stringify({study,planner},null,2));
+                            check('restored session same study date',planner.today,koreanDate);
+                            check('restored session counts persisted Korean-day wrong notes',study.pending,reopened.sameDayRecords);
+                            check('restored session leaves unresolved study unit incomplete',study.complete,false);
+                            check('restored session leaves planner mission incomplete',planner.complete,false);
+                            check('restored session does not display incorrect code',planner.visibleCode,false);
+                          }finally{await restart.close();}
+                        });
+                        const nextMidnight=new Date(new Date(koreanDate+'T00:00:00+09:00').getTime()+86400000);
+                        const nextDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(nextMidnight);
+                        const midnightEvidence=[];
+                        for(const [offset,label] of [[-1000,'235959'],[0,'000000'],[60000,'000100']]){
+                          await fp.clock.setFixedTime(new Date(nextMidnight.getTime()+offset));
+                          await fp.goto(base+'planner.html');
+                          const state=await fp.evaluate(()=>{
+                            const stats=todayGateStats();
+                            const visibleCode=[...document.querySelectorAll('.gg-code,#gatePopupCode')]
+                              .some(node=>node.getClientRects().length>0&&/^JM-\d{4}-\d{4}$/.test(node.textContent.trim()));
+                            return {today:stats.today,complete:stats.complete,visibleCode};
+                          });
+                          midnightEvidence.push({label,...state});
+                          await capture('planner-korean-midnight-'+label);
+                          check('planner Korean date at '+label,state.today,offset<0?koreanDate:nextDate);
+                          check('unresolved wrong notes do not complete planner at '+label,state.complete,false);
+                          check('unresolved wrong notes do not display code at '+label,state.visibleCode,false);
+                        }
+                        fs.writeFileSync('evidence/planner-korean-midnight.json',JSON.stringify(midnightEvidence,null,2));
+                      }
+                    }finally{fp=savedPage;await zoneContext.close();}
+                  });
+                }
+                await fp.clock.install();
+                await openExam();
+                // The mission also requires zero unresolved mistakes. Correctly answer 26 items,
+                // then use the real timer path, which leaves the four blank items out of the wrong-note list.
+                const questions=await fp.evaluate(()=>JSON.parse(localStorage.getItem('studykr_v2')).progress.exams[0].questions);
+                for(const q of questions.slice(0,26)){
+                  const answers=fp.locator('#ansGrid [data-ans="'+q.n+'"]');
+                  if(q.type==='mc')await answers.nth(q.ans).locator('..').click();
+                  else await answers.fill(String(q.answers[0]));
+                }
+                await auditAttempt(26,'mission-timer',async()=>{
+                  await fp.clock.fastForward(51*60*1000);
+                  await fp.clock.runFor(1500);
+                });
+                const wrongNotes=await fp.evaluate(()=>{
+                  const progress=JSON.parse(localStorage.getItem('studykr_v2')).progress;
+                  return progress.wrongs.filter(note=>note.unitId==='e5-math-1-1').length;
+                });
+                check('positive mission has no unresolved wrong-note records',wrongNotes,0);
+                const mission=await capture('study-after-valid-exam-and-wrong-note-check');
+                const steps=mission.steps?.units?.['e5-math-1-1'];
+                check('positive mission has all four study steps', ['summary','lecture','exam','wrong'].every(step=>!!steps?.[step]),true);
+                check('positive mission publishes study completion',JSON.stringify(mission.shared).includes('자연수의 혼합 계산'),true);
+                await fp.goto(base+'planner.html');
+                const dayTab=fp.locator('button[data-act="tab"][data-view="day"]:visible');
+                const codePopup=fp.locator('#gatePopup:visible');
+                if(!await codePopup.count()&&!(await dayTab.getAttribute('class')||'').split(/\s+/).includes('on')){
+                  await dayTab.click();
+                }
+                const positivePlanner=await capture('planner-after-valid-exam');
+                await fp.goto(base+'game.html');
+                await capture('game-gate-after-five-or-more-blanks');
+                await fp.locator('#btnStart').click();
+                await capture('game-after-start');
+                check('partner selection available',await click(/리코 & 나오하/),true);
+                await fp.waitForTimeout(500);
+                const partner=await capture('game-after-partner');
+                console.log('GAME_PARTNER_FIELDS '+JSON.stringify(await fp.locator('input:visible,button:visible,select:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,text:x.innerText,placeholder:x.placeholder,value:x.value})))));
+                fs.writeFileSync('evidence/game-partner.json',JSON.stringify(partner,null,2));
+                check('game grade mode selection',await click(/^학년별$/),true);
+                check('game fifth grade selection',await click(/초등 5학년/),true);
+                check('game basic difficulty selection',await click(/^기본$/),true);
+                await capture('game-level-selected');
+                await fp.locator('#lvlDone:visible').click();
+                await fp.waitForTimeout(700);
+                const level=await capture('game-level-confirmed');
+                fs.writeFileSync('evidence/game-level-confirmed.json',JSON.stringify(level,null,2));
+                console.log('GAME_LEVEL_FIELDS '+JSON.stringify(await fp.locator('input:visible,button:visible,select:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,text:x.innerText,placeholder:x.placeholder,value:x.value})))));
+                console.log('GAME_START_FIELDS '+JSON.stringify(await fp.locator('input:visible,button:visible,select:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,text:x.innerText,placeholder:x.placeholder})))));
+                console.log('GAME_GATE_FIELDS '+JSON.stringify(await fp.locator('input:visible,button:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,text:x.innerText,placeholder:x.placeholder})))));
+                const issued=positivePlanner.body.match(/JM-\d{4}-\d{4}/)?.[0];
+                check('planner issues code after valid completed mission',!!issued,true);
+                if(issued){
+                  const gate=fp.locator('#gateCode');
+                  await gate.fill('JM-0000-0000');
+                  await fp.locator('#gateCodeOk').click();
+                  await fp.waitForTimeout(500);
+                  check('invalid code rejected',await gate.isVisible(),true);
+                  await capture('game-invalid-code');
+                  if(await gate.isVisible()){
+                    await gate.fill(issued);
+                    await fp.locator('#gateCodeOk').click();
+                    await fp.waitForTimeout(800);
+                    const authenticated=await capture('game-issued-code-result');
+                    const accepted=!(await gate.isVisible());
+                    console.log('ISSUED_CODE_AUTH '+JSON.stringify({accepted,body:authenticated.body,controls:authenticated.controls}));
+                    check('planner issued code accepted by game',accepted,true);
+                    fs.writeFileSync('evidence/game-code-auth.json',JSON.stringify({accepted,authenticated},null,2));
+                    if(accepted){
+                      check('authenticated home has math adventure',authenticated.body.includes('수학'),true);
+                      await fp.reload();await fp.waitForTimeout(700);
+                      await capture('game-auth-reload-start');
+                      if(await fp.locator('#btnContinue:visible').count()){
+                        await fp.locator('#btnContinue:visible').click();
+                        await fp.waitForTimeout(800);
+                      }
+                      const resumed=await capture('game-auth-reload');
+                      check('game authentication persists reload',!(await fp.locator('#gateCode').isVisible())&&resumed.body.includes('수학'),true);
+                      check('math adventure selection',await click(/수학.*연산/s),true);
+                      await fp.waitForTimeout(500);
+                      const math=await capture('game-math-menu');
+                      console.log('GAME_MATH_MENU '+JSON.stringify({body:math.body,controls:math.controls}));
+                      fs.writeFileSync('evidence/game-math-menu.json',JSON.stringify(math,null,2));
+                      check('math menu has all three modes',[/테라 배틀/,/뿌요&테트리스/,/포코피아 마을 복원/].every(re=>math.controls.some(c=>re.test(c.text))),true);
+                      check('puzzle mode selected',await click(/뿌요&테트리스 퍼즐/),true);
+                      await fp.waitForTimeout(1000);
+                      const puzzle=await capture('game-puzzle-entry');
+                      const fields=await fp.locator('button:visible,input:visible,select:visible,canvas:visible').evaluateAll(xs=>xs.map(x=>({tag:x.tagName,id:x.id,text:x.innerText,aria:x.getAttribute('aria-label'),width:x.width,height:x.height})));
+                      console.log('PUZZLE_ENTRY '+JSON.stringify({body:puzzle.body,fields}));
+                      check('puzzle selection changes screen',puzzle.body!==math.body,true);
+                      fs.writeFileSync('evidence/puzzle-entry.json',JSON.stringify({puzzle,fields},null,2));
+                      await fp.locator('#pzModeSolo:visible').click();
+                      check('solo Tetris selection',await click(/🟦 테트리스/),true);
+                      check('easy difficulty selection',await click(/쉬움/),true);
+                      await capture('puzzle-solo-config');
+                      await fp.locator('#pzGo:visible').click();
+                      await fp.waitForTimeout(1200);
+                      const playing=await capture('puzzle-solo-playing');
+                      const board=await fp.locator('canvas:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,w:x.width,h:x.height})));
+                      check('puzzle gameplay canvas visible',board.length>0,true);
+                      const controls=await fp.locator('button:visible').evaluateAll(xs=>xs.map(x=>({id:x.id,text:x.innerText,title:x.title,aria:x.getAttribute('aria-label')})));
+                      console.log('PUZZLE_PLAYING '+JSON.stringify({body:playing.body,board,controls}));
+                      if(mobile){
+                        await attempt('puzzle real touch controls',async()=>{
+                          const readBoard=()=>fp.evaluate(()=>{
+                            const puzzle=window.PUZZLE;
+                            const {piece,hold,board}=puzzle.st;
+                            return {x:piece?.x,y:piece?.y,rotation:puzzle._rotN||0,
+                              held:!!hold,canHold:puzzle.st.canHold,heldShape:hold?.shape,occupied:board.filter(value=>value>=0).length};
+                          });
+                          const tap=action=>fp.locator('button[data-pz="'+action+'"]:visible').tap();
+                          const before=await readBoard();
+                          await tap('left');
+                          const left=await readBoard();
+                          check('mobile puzzle left tap moves piece left',left.x,before.x-1);
+                          await tap('right');
+                          const right=await readBoard();
+                          check('mobile puzzle right tap moves piece right',right.x,left.x+1);
+                          await tap('rot');
+                          const rotated=await readBoard();
+                          check('mobile puzzle rotation tap rotates piece',rotated.rotation,right.rotation+1);
+                          await tap('hold');
+                          const held=await readBoard();
+                          check('mobile puzzle hold tap stores piece',!rotated.held&&held.held,true);
+                          check('mobile puzzle hold unavailable before next piece',held.canHold,false);
+                          await tap('hold');
+                          const holdAgain=await readBoard();
+                          check('mobile puzzle second hold tap keeps stored piece',holdAgain.heldShape,held.heldShape);
+                          check('mobile puzzle second hold tap leaves hold disabled',holdAgain.canHold,false);
+                          await tap('down');
+                          const lowered=await readBoard();
+                          check('mobile puzzle down tap lowers the active piece',lowered.y>holdAgain.y,true);
+                          check('mobile puzzle down tap leaves blocks unlocked',lowered.occupied,holdAgain.occupied);
+                          await tap('drop');
+                          const dropped=await readBoard();
+                          check('mobile puzzle drop tap locks blocks on board',dropped.occupied>held.occupied,true);
+                          check('mobile puzzle next piece restores hold after drop',dropped.canHold,true);
+                          fs.writeFileSync('evidence/puzzle-touch-controls.json',JSON.stringify({before,left,right,rotated,held,holdAgain,lowered,dropped},null,2));
+                          await capture('puzzle-touch-controls');
+                        });
+                      }else{
+                        await attempt('puzzle keyboard controls',async()=>{
+                          const boardState=()=>fp.evaluate(()=>{
+                            const puzzle=window.PUZZLE;
+                            return {x:puzzle.st.piece?.x,y:puzzle.st.piece?.y,
+                              rotation:puzzle._rotN||0,held:puzzle.st.hold?.shape??null,
+                              canHold:puzzle.st.canHold,occupied:puzzle.st.board.filter(value=>value>=0).length};
+                          });
+                          const before=await boardState();
+                          await fp.keyboard.press('ArrowLeft');
+                          const left=await boardState();
+                          check('desktop puzzle left key moves piece left',left.x,before.x-1);
+                          await fp.keyboard.press('ArrowRight');
+                          const right=await boardState();
+                          check('desktop puzzle right key moves piece right',right.x,left.x+1);
+                          await fp.keyboard.press('ArrowUp');
+                          const rotated=await boardState();
+                          check('desktop puzzle up key rotates piece',rotated.rotation,right.rotation+1);
+                          await fp.keyboard.press('ArrowDown');
+                          const lowered=await boardState();
+                          check('desktop puzzle down key lowers the active piece',lowered.y>rotated.y,true);
+                          check('desktop puzzle down key leaves blocks unlocked',lowered.occupied,rotated.occupied);
+                          await fp.keyboard.press('c');
+                          const held=await boardState();
+                          check('desktop puzzle C stores a piece and disables hold',held.held!==null&&!held.canHold,true);
+                          await fp.keyboard.press('c');
+                          const heldAgain=await boardState();
+                          check('desktop puzzle consecutive C cannot swap stored piece',heldAgain.held,held.held);
+                          check('desktop puzzle consecutive C leaves hold disabled',heldAgain.canHold,false);
+                          await fp.keyboard.press('Space');
+                          const dropped=await boardState();
+                          check('desktop puzzle Space locks blocks on board',dropped.occupied>heldAgain.occupied,true);
+                          check('desktop puzzle next piece restores hold after Space',dropped.canHold,true);
+                          fs.writeFileSync('evidence/puzzle-keyboard-controls.json',JSON.stringify({before,left,right,rotated,lowered,held,heldAgain,dropped},null,2));
+                          await capture('puzzle-keyboard-controls');
+                        });
+                      }
+                      await fp.waitForTimeout(400);
+                      const moved=await capture('puzzle-solo-input');
+                      fs.writeFileSync('evidence/puzzle-solo.json',JSON.stringify({playing,board,controls,moved},null,2));
+                      const quizAudit=[];
+                      const unresolved=[];
+                      for(let i=0;i<12;i++){
+                        const question=fp.locator('.pz2-quiz .qh span:visible');
+                        if(!await question.count())break;
+                        const stem=await question.innerText();
+                        const choices=fp.locator('#pzOpts .bq-opt:visible');
+                        const opts=await choices.allTextContents();
+                        const expected=solveMath(stem);
+                        if(expected===null){unresolved.push({stem,opts});break;}
+                        const matches=opts.map((text,index)=>sameAnswer(text,expected)?index:-1).filter(index=>index>=0);
+                        check('puzzle independently calculated answer exists '+i,matches.length,1);
+                        check('puzzle has no duplicate displayed options '+i,new Set(opts.map(s=>s.trim())).size,opts.length);
+                        if(matches.length!==1){quizAudit.push({stem,expected,opts,matches});await capture('puzzle-no-unique-answer-'+i);break;}
+                        const before=await fp.locator('.pz2-stat span').filter({hasText:'FEVER'}).locator('b').innerText();
+                        const score=()=>fp.locator('.pz2-score:visible').evaluate(node=>Number(node.firstChild.textContent.trim()));
+                        const scoreBefore=await score();
+                        if(mobile)await choices.nth(matches[0]).tap();else await choices.nth(matches[0]).click();
+                        const scoreAfter=await score();
+                        check('puzzle correct answer score increase '+i,scoreAfter-scoreBefore,before==='2/3'?330:30);
+                        await fp.waitForTimeout(800);
+                        const after=await fp.locator('.pz2-stat span').filter({hasText:'FEVER'}).locator('b').innerText();
+                        if(['0/3','1/3','2/3'].includes(before))check('puzzle correct answer fever increment '+i,after,before==='2/3'?'MAX':(Number(before[0])+1)+'/3');
+                        quizAudit.push({stem,expected,opts,before,after,scoreBefore,scoreAfter});
+                        await capture('puzzle-quiz-'+i);
+                      }
+                      fs.writeFileSync('evidence/puzzle-unresolved.json',JSON.stringify(unresolved,null,2));
+                      check('puzzle twelve independently audited questions',quizAudit.filter(row=>row.after!==undefined).length,12);
+                      fs.writeFileSync('evidence/puzzle-independent.json',JSON.stringify(quizAudit,null,2));
+
+
+
+                    }
+
+                  }
+                }
+
+                console.log('FRESH_PLANNER_STAGE '+JSON.stringify({steps:plannerFresh.steps,shared:plannerFresh.shared,body:plannerFresh.body}));
+
+              }finally{await fresh.close()}
+            });
+            await attempt('blank exam planner credit',async()=>{
+              await p.goto(base+'planner.html');console.log('PLANNER_BEFORE '+JSON.stringify(await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage)))));await p.locator('#selGrade').selectOption({label:'초등 5학년'});await clickText(/오늘의 미션/);await snapshot('blank-planner-mission');const body=await p.locator('body').innerText();console.log('BLANK_MISSION_BODY '+JSON.stringify(body));fs.writeFileSync('evidence/blank-mission.txt',body);console.log('PLANNER_AFTER '+JSON.stringify(await p.evaluate(()=>Object.fromEntries(Object.entries(localStorage)))));await p.reload();await clickText(/오늘의 미션/);console.log('PLANNER_RELOAD '+JSON.stringify(await p.locator('body').innerText()));check('mission view visible',body.includes('미션'),true);check('unrelated scheduled missions remain locked',body.includes('현재 0/4 완료'),true);
+            });
+            check('browser uncaught errors',errors,[]);check('external hosts',external,[]);
+            fs.writeFileSync('evidence/results.json',JSON.stringify({student,results},null,2));await b.close();process.exitCode=results.some(r=>!r.pass)?1:0;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node --check /tmp/round146-check.cjs
+          NODE_PATH="$PWD/node_modules" node /tmp/round146-check.cjs
+      - if: always()
+        run: sha256sum -c /tmp/baseline
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: student-${{ matrix.device }}
+          path: evidence/
