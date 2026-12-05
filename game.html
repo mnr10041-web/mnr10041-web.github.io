@@ -10674,21 +10674,29 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     },
 
     confirmReset: function () {
+        /* 메인 설정의 초기화는 세 게임을 한꺼번에 지운다.
+           (게임 안 설정의 초기화는 그 게임 데이터만 지운다 — violet3d.js / pokopia3d.js / puzzle.js) */
         const html = '<div class="modal-back" id="rsBack"><div class="modal">' +
           '<h3>정말 처음부터 시작할까요?</h3>' +
-          '<div class="msub">파트너, 도감, 코인, 오답 노트가 모두 지워져요.</div>' +
-          '<div class="modal-btns"><button class="btn primary wide" id="rsYes">지우고 시작하기</button>' +
+          '<div class="msub"><b>바이올렛 · 포코피아 · 뿌요테트리스 3개 게임이 모두 초기화됩니다.</b><br>' +
+          '파트너, 도감, 코인, 오답 노트도 함께 지워져요.</div>' +
+          '<div class="modal-btns"><button class="btn primary wide" id="rsYes">3개 게임 모두 지우기</button>' +
           '<button class="btn wide" id="rsNo">취소</button></div></div></div>';
         $('#modal-root').innerHTML = html;
         const close = function () { $('#modal-root').innerHTML = ''; };
         $('#rsNo').addEventListener('click', close);
         $('#rsYes').addEventListener('click', function () {
+          try {
+            ['violet3d.v2', 'poko3d.v3',
+             'pokestudy.pzpref.v1', 'pokestudy.pzbest.v1', 'pokestudy.pzstory.v2', 'pokestudy.pzstory.v1'
+            ].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } });
+          } catch (e) { }
           S.reset();
           close();
           UI.renderSplash();
           UI.go('splash');
           SND.stopBgm();
-          UI.toast('새 모험을 시작해요');
+          UI.toast('3개 게임을 모두 초기화했어요');
         });
     },
 
@@ -14010,6 +14018,20 @@ window.HERO3D = (function () {
     topUpItems(false);
     save();
   }
+  /* 건물 거리 컬링 — 120칸 밖 건물은 그리지 않는다 */
+  let bldT = 0;
+  function tickBuildings(dt) {
+    bldT += dt;
+    if (bldT < 0.35) return;
+    bldT = 0;
+    for (let i = 0; i < W.buildings.length; i++) {
+      const b = W.buildings[i];
+      if (!b.obj) continue;
+      const d = Math.hypot(b.obj.position.x - P.pos.x, b.obj.position.z - P.pos.z);
+      const v = d < 120;
+      if (b.obj.visible !== v) b.obj.visible = v;
+    }
+  }
   /* 아이템 부유·회전 + 줄어들면 보충 */
   let itemTickT = (typeof performance !== 'undefined' ? performance.now() : 0), itemCullT = 0;
   function tickItems(dt) {
@@ -14592,7 +14614,7 @@ window.HERO3D = (function () {
         E3D.perfTick(G, dt);
       }
       if (playerChar) playerChar.update(dt);
-      tickItems(dt);
+      tickItems(dt); tickBuildings(dt);
       mpTick(dt); mpSendPos(dt);
       (INT.chars || []).forEach(function (c) { if (c) c.update(dt); });
       if (G && !G.fallback) G.renderer.render(G.scene, G.camera);
@@ -19972,15 +19994,15 @@ window.HERO3D = (function () {
     /* ⚙️ 설정 — 저장 / 초기화 */
     saveNow: function () { if (window.STORE) STORE.save(); if (window.UI) UI.toast('저장되었습니다!'); },
     resetAll: function () {
+      /* 뿌요&테트리스 안의 초기화 — 이 게임 데이터만 지운다(다른 게임·학습 기록은 그대로) */
       try {
         localStorage.removeItem(PREF_KEY);
-        const st = window.STORE && STORE.state;
-        if (st) {
-          st.best = {}; st.modeBest = {}; st.played = {}; st.wrongCount = {}; st.wrongList = [];
-          STORE.save();
-        }
+        localStorage.removeItem(REC_KEY);
+        localStorage.removeItem(STORY_KEY);
+        localStorage.removeItem(STORY_KEY_OLD);
       } catch (e) { }
-      if (window.UI) UI.toast('초기화되었습니다');
+      try { writeBest({}); writePref({}); writeStory({}); } catch (e) { }
+      if (window.UI) UI.toast('뿌요&테트리스를 초기화했습니다');
     },
 
     renderSetup: function () {
@@ -21891,7 +21913,7 @@ window.HERO3D = (function () {
       equipped: {}, clothesOwned: [], tools: { net: 40, rod: 40, shovel: 40, axe: 40, pick: 40, can: 40 },
       dex: { insects: {}, plants: {}, sea: {}, trees: {} },
       museum: [], museumItems: [],
-      farm: [], placed: [], facilities: [],
+      farm: [], tilled: [], placed: [], facilities: [],
       villagers: ['naoha', 'twater', 'kuwass', 'pawmot', 'eevee'],
       campsite: { visitor: null, day: 0 },
       islandDay: 1, lastRealDay: '', daySeed: '',
@@ -22001,7 +22023,7 @@ window.HERO3D = (function () {
   const T = { DEEP: 0, SEA: 1, SHORE: 2, SAND: 3, GRASS: 4, MEADOW: 5, FLOWER: 6, FOREST: 7, ROCK: 8, PATH: 9, PLAZA: 10, FARM: 11, SNOW: 12, RIVER: 13, LAKE: 14, CLIFF: 15 };
   const TYPE_COLOR = {
     0: 0x14456e, 1: 0x2a7fb8, 2: 0x64bcdc, 3: 0xf0dda6, 4: 0x77c256, 5: 0x8ad06a, 6: 0x9ad86e,
-    7: 0x4e9a48, 8: 0x9a9488, 9: 0xd8c49a, 10: 0xe6dfd0, 11: 0xa88456, 12: 0xeef4f8, 13: 0x3f9ad0, 14: 0x4aa8d8, 15: 0x8a8478
+    7: 0x4e9a48, 8: 0x9a9488, 9: 0xd8c49a, 10: 0xe6dfd0, 11: 0x5C3A21, 12: 0xeef4f8, 13: 0x3f9ad0, 14: 0x4aa8d8, 15: 0x8a8478
   };
   const W = {
     type: new Uint8Array(SIZE * SIZE), h: new Float32Array(SIZE * SIZE),
@@ -24631,6 +24653,8 @@ window.HERO3D = (function () {
     if (wl) return { label: wl.p.k + '와 대화', icon: '💬', run: function () { talkWild(wl); } };
     const g = nearGroundItem();
     if (g) return { label: '줍기', icon: '🖐️', run: function () { pickupGround(g); } };
+    const tt = tilledUnder();
+    if (tt) return { label: '🌱 심기', icon: '🌱', run: function () { openSeedPicker(tt.x, tt.z); } };
     /* 손에 든 도구에 따라 행동 버튼이 바뀐다 — 낚싯대(채집하기)·물조리개(행동하기)·잠자리채(채집하기) */
     const tool = heldTool();
     if (tool === 'rod' && !P.swimming && !P.diving) {
@@ -24904,24 +24928,42 @@ window.HERO3D = (function () {
   }
   /* 3D 오브젝트는 PS(저장 대상)에 담지 않는다 — 인덱스로만 맞춰 둔다 */
   const BUILD_OBJ = { b: [], l: [] };
+  /* 지오메트리·재질은 다리 하나에 1벌만 만들어 판자마다 재사용한다 */
+  const BR_GEO = {};
+  function brGeo(k, make) { if (!BR_GEO[k]) BR_GEO[k] = make(); return BR_GEO[k]; }
   function addBridgeMesh(b) {
     const root = builtRoot(); if (!root) return null;
     const g = new THREE.Group();
-    const y = SEA + 0.42;
     const wood = new THREE.MeshToonMaterial({ color: 0xB08355 });
     const dark = new THREE.MeshToonMaterial({ color: 0x86603A });
+    const deckGeo = brGeo('deck', function () { return new THREE.BoxGeometry(2.05, 0.14, 1.0); });
+    const railGeo = brGeo('rail', function () { return new THREE.BoxGeometry(2.05, 0.07, 0.08); });
+    const postGeo = brGeo('post', function () { return new THREE.BoxGeometry(0.08, 0.46, 0.08); });
+    const pillarGeo = brGeo('pillar', function () { return new THREE.CylinderGeometry(0.09, 0.11, 1, 6); });
+    const hs = b.hs || [];
     for (let t = 0; t < (b.len || 1); t++) {
       const px = b.x + Math.sin(b.dir) * t, pz = b.z + Math.cos(b.dir) * t;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 1.0), wood);
+      const y = (hs[t] != null) ? hs[t] : (SEA + 0.42);
+      const deck = new THREE.Mesh(deckGeo, wood);
       deck.position.set(px, y, pz); deck.rotation.y = b.dir - Math.PI / 2;
       deck.receiveShadow = true; deck.castShadow = true; g.add(deck);
       [-1, 1].forEach(function (sd) {
         const rx = px + Math.cos(b.dir) * sd * 0.46, rz = pz - Math.sin(b.dir) * sd * 0.46;
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.07, 0.08), dark);
+        const rail = new THREE.Mesh(railGeo, dark);
         rail.position.set(rx, y + 0.46, rz); rail.rotation.y = b.dir - Math.PI / 2; g.add(rail);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), dark);
+        const post = new THREE.Mesh(postGeo, dark);
         post.position.set(rx, y + 0.24, rz); g.add(post);
       });
+      /* 물속 기둥 — 물높이까지 내려 꽂는다 */
+      if (t % 2 === 0) {
+        [-1, 1].forEach(function (sd) {
+          const px2 = px + Math.cos(b.dir) * sd * 0.62, pz2 = pz - Math.sin(b.dir) * sd * 0.62;
+          const len = Math.max(0.25, y - (SEA - 0.25));
+          const pil = new THREE.Mesh(pillarGeo, dark);
+          pil.scale.y = len;
+          pil.position.set(px2, y - len / 2, pz2); g.add(pil);
+        });
+      }
     }
     root.add(g);
     return g;
@@ -24971,44 +25013,57 @@ window.HERO3D = (function () {
     if (!isFinite(dx) || !isFinite(dz) || (Math.abs(dx) < 0.02 && Math.abs(dz) < 0.02)) { dx = 0; dz = 1; }
     return { dx: dx, dz: dz };
   }
-  /* 건축 기술 — 눈앞 물길에 3칸 다리를 놓는다(나무 3) */
+  /* 건축 기술 — 눈앞 물길을 건너편 육지까지 잇는 다리를 놓는다.
+     · 플레이어가 바라보는 쪽(없으면 가장 가까운 물)에서 물이 시작되는 곳을 찾고
+     · 최대 24칸 건너편 육지가 나올 때까지 훑어 물 타일을 전부 이어 준다
+     · 양 끝 높이는 각 육지 지면에 맞춰 판자를 계단처럼 잇는다 */
+  const BRIDGE_MAX = 24;
   function buildBridge() {
     const dv = dirVec();
     let best = null;
     for (let a = 0; a < 8; a++) {
       const ang = a * Math.PI / 4;
       const dx = Math.sin(ang), dz = Math.cos(ang);
-      for (let d = 1.0; d <= 2.4; d += 0.5) {
+      for (let d = 0.8; d <= 3.2; d += 0.4) {
         const x = Math.round(P.pos.x + dx * d), z = Math.round(P.pos.z + dz * d);
         if (!W.isWater(x, z)) continue;
-        const sc = (dx * dv.dx + dz * dv.dz) * 2 + (2.4 - d);
+        const sc = (dx * dv.dx + dz * dv.dz) * 2 + (3.2 - d);
         if (!best || sc > best.sc) best = { x: x, z: z, dx: dx, dz: dz, sc: sc };
         break;
       }
     }
-    if (!best) return toast('🧱 물가에서 물 쪽으로 가까이 간 뒤 건축 기술을 써 보세요');
-    const dx = best.dx, dz = best.dz;
-    const dir = Math.atan2(dx, dz);
+    if (!best) return toast('🧱 물가에서 물 쪽을 바라보고 건축 기술을 써 보세요');
+    const dx = best.dx, dz = best.dz, dir = Math.atan2(dx, dz);
+    const h0 = W.hAt(P.pos.x, P.pos.z);
     const tiles = [];
-    for (let t = 0; t < 3; t++) {
+    let far = null;
+    for (let t = 0; t < BRIDGE_MAX; t++) {
       const x = Math.round(best.x + dx * t), z = Math.round(best.z + dz * t);
       const i = W.at(x, z);
       if (i < 0) break;
-      if (!W.isWater(x, z)) break;
+      if (!W.isWater(x, z)) { far = { x: x, z: z, i: i }; break; }
       tiles.push({ x: x, z: z, i: i });
     }
     if (!tiles.length) return toast('🧱 여기에는 다리를 놓을 물길이 없어요');
-    if (countItem('나무') < 3) return toast('🧱 다리를 놓으려면 나무 3개가 필요해요');
-    removeItem('나무', 3);
-    tiles.forEach(function (tl) {
-      W.type[tl.i] = T.PATH; W.h[tl.i] = SEA + 0.42; W.block[tl.i] = 0;
+    if (!far) return toast('🌉 건너편 육지가 ' + BRIDGE_MAX + '칸 안에 없어요 — 물길이 좁은 곳에서 놓아 주세요');
+    const h1 = W.hAt(far.x, far.z);
+    const cost = Math.max(3, tiles.length);
+    if (countItem('나무') < cost) return toast('🧱 다리 길이 ' + tiles.length + '칸 — 나무 ' + cost + '개가 필요해요');
+    removeItem('나무', cost);
+    const hs = [];
+    const n = tiles.length;
+    tiles.forEach(function (tl, t) {
+      const f = (t + 0.5) / (n + 0.5);
+      const y = Math.max(SEA + 0.30, h0 + (h1 - h0) * f + 0.04);
+      hs.push(y);
+      W.type[tl.i] = T.PATH; W.h[tl.i] = y; W.block[tl.i] = 0;
     });
-    const b = { x: tiles[0].x, z: tiles[0].z, dir: dir, len: tiles.length, at: Date.now() };
+    const b = { x: tiles[0].x, z: tiles[0].z, dir: dir, len: tiles.length, h0: h0, h1: h1, hs: hs, at: Date.now() };
     PS.bridges.push(b);
     BUILD_OBJ.b.push(addBridgeMesh(b));
     bumpStat('skillUse'); saveState(); updateTerrain(P.pos.x, P.pos.z, true);
-    toast('🌉 물 위에 다리를 놓았어요 — 걸어서 건너 보세요!');
-    return true;
+    toast('🌉 다리 ' + n + '칸 완성! 건너편 육지까지 이어졌어요');
+    return b;
   }
   /* 사다리 — 절벽·언덕 바로 앞에서 놓으면 높은 곳으로 올라간다 */
   function ladderSpotAhead() {
@@ -27313,6 +27368,62 @@ window.HERO3D = (function () {
     }).concat([{ label: '닫기', run: closeDialog }]));
   }
 
+  /* ── 밭(땅고르기) · 씨앗 심기 ────────────────────────────
+     · 땅고르기로 만든 타일은 진한 브라운(FARM)으로 남고 저장에도 남는다
+     · 그 위에서 행동하기를 누르면 가방의 씨앗·묘목·꽃씨를 골라 심는다 */
+  function applyTilled() {
+    if (!PS || !PS.tilled) return;
+    PS.tilled.forEach(function (v) {
+      const i = W.at(v.x, v.y);
+      if (i >= 0) W.type[i] = T.FARM;
+    });
+  }
+  function tilledUnder() {
+    const cands = [
+      [P.pos.x, P.pos.z],
+      [P.pos.x + Math.sin(playerObj ? playerObj.rotation.y : 0) * 1.3, P.pos.z + Math.cos(playerObj ? playerObj.rotation.y : 0) * 1.3]
+    ];
+    for (let i = 0; i < cands.length; i++) {
+      const x = Math.round(cands[i][0]), z = Math.round(cands[i][1]);
+      const k = W.at(x, z);
+      if (k >= 0 && W.type[k] === T.FARM) return { x: x, z: z };
+    }
+    return null;
+  }
+  function seedList() {
+    return (PS.bag || []).filter(function (b) { return b && /씨앗|묘목|꽃씨|구근/.test(b.name); });
+  }
+  function openSeedPicker(x, z) {
+    const seeds = seedList();
+    let html = '<div style="font-size:13px;color:#556">' + x + ',' + z + ' 밭에 심을 씨앗을 골라 주세요.</div>';
+    if (!seeds.length) html += '<div class="p3p-empty" style="margin-top:8px">가방에 씨앗·묘목·꽃씨가 없어요 — 프렌들리숍의 씨앗 코너에서 살 수 있어요</div>';
+    else {
+      html += '<div class="p3p-list" style="margin-top:8px">' + seeds.map(function (b, i) {
+        return '<div class="p3p-row"><span class="ic">' + (b.icon || '🌱') + '</span><div class="tx"><b>' + esc(b.name) + '</b><small>' + (b.n > 1 ? ('보유 ' + b.n) : '보유 1') + '</small></div><button class="seed-pick" data-i="' + i + '">심기</button></div>';
+      }).join('') + '</div>';
+    }
+    const d = showDialog('🌱 씨앗 심기', html, [{ label: '닫기', run: function () { closeDialog(); } }]);
+    if (d) d.querySelectorAll('.seed-pick').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const b = seeds[parseInt(btn.dataset.i, 10)];
+        if (b) plantAt(x, z, b.name);
+      });
+    });
+  }
+  function plantAt(x, z, seedName) {
+    const i = W.at(x, z);
+    if (i < 0 || W.type[i] !== T.FARM) { toast('먼저 땅고르기로 밭을 만들어 주세요'); return false; }
+    const slot = (PS.bag || []).find(function (b) { return b.name === seedName; });
+    if (!slot) { toast('가방에 ' + seedName + '이(가) 없어요'); return false; }
+    removeItem(seedName, 1);
+    const sp = CAT.plants.find(function (p) { return seedName.indexOf(p.name) >= 0; }) || CAT.plants[0];
+    PS.farm.push({ x: x, y: z, name: sp.name, icon: sp.icon, planted: Date.now(), grow: sp.growDays * 60000, watered: false });
+    saveState(); renderPanel();
+    closeDialog();
+    toast('🌱 밭에 ' + sp.name + '을(를) 심었어요');
+    return true;
+  }
+
   /* ── 밭 ── */
   function panelFarm(body) {
     body.innerHTML = '';
@@ -27324,12 +27435,10 @@ window.HERO3D = (function () {
       const row = el('div', 'p3p-row');
       row.innerHTML = '<span class="ic">' + s.icon + '</span><div class="tx"><b>' + esc(s.name) + '</b><small>심기</small></div><button class="p3p-buy">심기</button>';
       row.querySelector('button').addEventListener('click', function () {
-        const spot = nearestFreeGround(P.pos.x + 1, P.pos.z);
-        if (!spot) return toast('심을 자리가 없어요');
-        removeItem(s.name, 1);
-        const sp = CAT.plants.find(function (p) { return s.name.indexOf(p.name) >= 0; }) || CAT.plants[0];
-        PS.farm.push({ x: spot.x, y: spot.y, name: sp.name, icon: sp.icon, planted: Date.now(), grow: sp.growDays * 60000, watered: false });
-        saveState(); renderPanel(); toast(sp.name + '을(를) 심었어요');
+        const tl = tilledUnder();
+        const spot = tl ? { x: tl.x, z: tl.z } : null;
+        if (!spot) return toast('먼저 땅고르기로 밭을 만들어 주세요');
+        plantAt(spot.x, spot.z, s.name);
       });
       g.appendChild(row);
     });
@@ -29666,7 +29775,7 @@ window.HERO3D = (function () {
     if (window.STORE && !window.STORE.gateUnlocked()) { UI.showGate(); return; }
     // 오늘 2시간을 다 썼으면 들어갈 수 없다(마스터 코드만 연장)
     if (window.STORE && window.STORE.timeUp()) { UI.showLocked(); return; }
-    if (!W.ready) { genWorld(); W.ready = true; }
+    if (!W.ready) { genWorld(); W.ready = true; applyTilled(); }
     ensureDaily();
     // 화면 전환
     const scr = $('#scr-poko');
@@ -29686,7 +29795,7 @@ window.HERO3D = (function () {
 
   function enterWorld() {
     if (!PS.charCreated) return;
-    if (!W.ready) { genWorld(); W.ready = true; }
+    if (!W.ready) { genWorld(); W.ready = true; applyTilled(); }
     ensureDaily();
     /* 들어올 때마다 항상 재민이의 집 앞에서 시작한다(레벨·가방·증축은 그대로) */
     const hpStart = homeDoorPos();
@@ -30204,15 +30313,20 @@ window.HERO3D = (function () {
       return toast('💧 물대포!');
     }
     if (k === 'till') {
+      /* 땅고르기 — 밭(진한 브라운 흙)만 만든다. 씨앗 심기는 그 위에서 '행동하기'로 고른다. */
       var spot = landSpotP(P.pos.x + dirX() * 1.4, P.pos.z + dirZ() * 1.4);
       var t = W.typeAt(spot.x, spot.z);
+      var tx = Math.round(spot.x), tz = Math.round(spot.z);
+      if (t === T.FARM) return openSeedPicker(tx, tz);
       if (t !== T.GRASS && t !== T.MEADOW && t !== T.FLOWER) return toast('밭을 만들 수 있는 풀밭이 아니에요');
-      var seed = PS.bag.find(function (x) { return /씨앗|묘목/.test(x.name); });
-      var sp = seed ? (CAT.plants.find(function (p2) { return seed.name.indexOf(p2.name) >= 0; }) || CAT.plants[0]) : CAT.plants[0];
-      if (seed) removeItem(seed.name, 1);
-      PS.farm.push({ x: Math.round(spot.x), y: Math.round(spot.z), name: sp.name, icon: sp.icon, planted: Date.now(), grow: sp.growDays * 60000, watered: true });
-      bumpStat('skillUse'); addExp(6); saveState(); renderPanel();
-      return toast('🪏 밭을 골라 ' + sp.name + '을(를) 심었어요');
+      var ti = W.at(tx, tz);
+      if (ti < 0) return toast('밭을 만들 자리가 아니에요');
+      W.type[ti] = T.FARM;
+      PS.tilled = PS.tilled || [];
+      if (!PS.tilled.some(function (v) { return v.x === tx && v.y === tz; })) PS.tilled.push({ x: tx, y: tz });
+      if (typeof updateTerrain === 'function') updateTerrain(P.pos.x, P.pos.z, true);
+      bumpStat('skillUse'); addExp(4); saveState(); renderPanel();
+      return toast('🪏 진한 흙밭을 만들었어요 — 그 위에서 행동하기로 씨앗을 심어 보세요');
     }
     if (k === 'cut') {
       var tr = nearTree(2.8);
@@ -30509,6 +30623,13 @@ window.HERO3D = (function () {
       };
     },
     panel: function (n) { openPanel(n); },
+    buildBridge: function () { return buildBridge(); },
+    tillAt: function (x, z) { const i = W.at(Math.round(x), Math.round(z)); if (i < 0) return null; W.type[i] = T.FARM; PS.tilled = PS.tilled || []; if (!PS.tilled.some(function (v) { return v.x === Math.round(x) && v.y === Math.round(z); })) PS.tilled.push({ x: Math.round(x), y: Math.round(z) }); updateTerrain(P.pos.x, P.pos.z, true); saveState(); return true; },
+    tilledUnder: tilledUnder,
+    seeds: seedList,
+    plant: plantAt,
+    farmColor: function () { return '#' + (TYPE_COLOR[T.FARM] || 0).toString(16).padStart(6, '0'); },
+    face: function (rot) { if (playerObj) { playerObj.rotation.y = rot; } return playerObj ? playerObj.rotation.y : null; },
     closePanel: function () { closePanel(); },
     snapshot: function () {
       return { pos: { x: P.pos.x, z: P.pos.z }, panel: curPanel, stack: panelStack.slice(), page: page,
