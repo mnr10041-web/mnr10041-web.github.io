@@ -18156,6 +18156,7 @@ window.HERO3D = (function () {
      리코(나오하) · 로드(뜨아거) · 도트(꾸왁스) 중 홈에서 고른 파트너를 그대로 이어받는다.
      바이올렛 안에서는 주인공을 따로 바꾸지 않는다(홈에서 바꾸면 다음 입장부터 반영). */
   const PARTNER2PROTAG = { naoha: 'liko', twater: 'roy', kuwass: 'dot' };
+  const PARTNER_KEYS = ['naoha', 'twater', 'kuwass'];
   function syncPartner() {
     const key = PARTNER2PROTAG[S.state.partner] ? S.state.partner : 'twater';
     const id = PARTNER2PROTAG[key];
@@ -18165,13 +18166,31 @@ window.HERO3D = (function () {
     const changed = PS.protag !== id;
     PS.protag = id; PS.protagPicked = true; PS.name = PROTAG[id].name;
     if (pid) {
-      let m = (PS.party || []).find(function (x) { return line.stages.indexOf(x.id) >= 0; });
+      /* 파트너를 바꾸면 이전 파트너의 '지급' 스타팅은 파티에서 빼고,
+         새 파트너 포켓몬 1마리 + 직접 잡은 포켓몬만 남긴다. */
+      const stages = line.stages;
+      PS.party = (PS.party || []).filter(function (m) {
+        if (!m) return false;
+        if (stages.indexOf(m.id) >= 0) return true;
+        if (m.starter) return false;                       // 예전 파트너 지급분
+        /* 예전 저장(표시 없음): 다른 파트너 계열의 기본형이고 잡은 기록이 없으면 지급분으로 본다 */
+        const otherBase = PARTNER_KEYS.some(function (k) {
+          const L = POKE.LINES[k]; return L && L.stages && L.stages[0] === m.id;
+        });
+        if (otherBase && !(PS.caught && PS.caught[m.id])) return false;
+        return true;
+      });
+      let m = PS.party.find(function (x) { return stages.indexOf(x.id) >= 0; });
       if (!m) {
         m = mkMon(pid, (PS.mon && PS.mon.lv) || 5);
-        PS.party = [m].concat(PS.party || []);
+        m.starter = true;
+        PS.party = [m].concat(PS.party);
       }
+      m.starter = true;
       PS.mon = m;
-      PS.deck = [m.uid].concat((PS.deck || []).filter(function (u) { return u && u !== m.uid; }));
+      PS.deck = [m.uid].concat((PS.deck || []).filter(function (u) {
+        return u && u !== m.uid && PS.party.some(function (p2) { return p2.uid === u; });
+      }));
       normalizeMons();
     }
     save();
