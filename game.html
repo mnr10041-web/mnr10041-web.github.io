@@ -5433,15 +5433,17 @@ window.HUMAN_BUILD = function (THREE, toon) {
         if (props.hammer) props.hammer.visible = beat > 0;
         if (props.saw) props.saw.visible = beat <= 0;
       } else if (mode === 'ride') {
-        /* 바이크·라이드: 앉아서 다리 굽히고 팔은 앞으로 뻗어 핸들을 잡는다 */
+        /* 바이크·라이드: 엉덩이가 안장에 닿고, 다리는 양옆으로 벌려 페달 쪽으로 내린 자세.
+           (엉덩이 관절 높이 0.72 · 허벅지 0.29 · 종아리 0.34 — 안장 1.0, 페달 0.44 에 맞춘 각도) */
         const ph = Math.sin(t * 6);
-        parts.legL.rotation.x = -1.18 + ph * 0.03; parts.legR.rotation.x = -1.18 - ph * 0.03;
-        parts.kneeL.rotation.x = 1.15; parts.kneeR.rotation.x = 1.15;
-        parts.armL.rotation.x = -1.05; parts.armR.rotation.x = -1.05;
-        parts.armL.rotation.z = -0.26; parts.armR.rotation.z = 0.26;
-        parts.elbowL.rotation.x = -0.28; parts.elbowR.rotation.x = -0.28;
-        body.position.y = -0.14 + Math.sin(t * 6) * 0.012;
-        body.rotation.x = 0.18;
+        parts.legL.rotation.x = -0.52 + ph * 0.02; parts.legR.rotation.x = -0.52 - ph * 0.02;
+        parts.kneeL.rotation.x = 0.70; parts.kneeR.rotation.x = 0.70;
+        parts.legL.rotation.z = -0.30; parts.legR.rotation.z = 0.30;   /* 양옆으로 걸치기 */
+        parts.armL.rotation.x = -1.24; parts.armR.rotation.x = -1.24;
+        parts.armL.rotation.z = -0.18; parts.armR.rotation.z = 0.18;
+        parts.elbowL.rotation.x = -0.14; parts.elbowR.rotation.x = -0.14;
+        body.position.y = 0.0 + Math.sin(t * 6) * 0.010;
+        body.rotation.x = 0.30;
       } else if (mode === 'cook') {
         /* 요리: 국자로 냄비를 젓는다 */
         const st = t * 3.4;
@@ -13507,8 +13509,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }
     }
     /* 바이크에 타면 주인공이 시트 위에 올라탄다 */
-    const seatY = (P.ride && P.rideMode === 'ride') ? 0.79 : 0;   /* 바이크 2/3 축소에 맞춘 시트 높이 */
-    playerObj.position.set(P.pos.x, P.y + (P.jumpY || 0) + seatY, P.pos.z);
+    /* 바이크 시트(모델 기준 높이 1.0)에 엉덩이가 닿도록 — 캐릭터 엉덩이 관절 0.72.
+       안장은 중심보다 살짝 뒤(-z)에 있으므로 캐릭터도 그만큼 뒤로 앉힌다. */
+    const onBike = !!(P.ride && P.rideMode === 'ride');
+    const seatY = onBike ? 0.33 : 0;
+    const seatBack = onBike ? 0.19 : 0;
+    playerObj.position.set(P.pos.x - (P.dir.x || 0) * seatBack, P.y + (P.jumpY || 0) + seatY, P.pos.z - (P.dir.z || 0) * seatBack);
     if (playerChar) playerChar.setMode((P.ride && P.rideMode === 'ride') ? 'ride' : P.mode);
     /* 옆에서 따라오기 — 살짝 뒤에 붙어 다닌다 */
     if (followObj && !P.ride) {
@@ -17383,17 +17389,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     /* ── 차체: 앞은 낮고 뒤는 높은 미라이돈 실루엣 ── */
     const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 1.05, 6, 12), purple);
     hull.rotation.x = Math.PI / 2; hull.position.set(0, 0.72, -0.02);
-    hull.scale.set(1, 0.8, 0.82); hull.castShadow = true; g.add(hull);
+    /* 폭을 줄여 무릎·발이 차체 밖으로 보이게(라이더가 걸터앉은 모습) */
+    hull.scale.set(0.66, 0.72, 0.82); hull.castShadow = true; g.add(hull);
     /* 옆면 패널 — 미라이돈의 검은 갑옷 라인 */
-    [-0.24, 0.24].forEach(function (x) {
+    [-0.17, 0.17].forEach(function (x) {
       const pn = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.92), new THREE.MeshToonMaterial({ color: 0x332F55 }));
       pn.position.set(x, 0.66, -0.02); g.add(pn);
     });
-    const taper = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.7, 10), purple2);
+    const taper = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.23, 0.7, 10), purple2);
     taper.rotation.x = Math.PI / 2; taper.position.set(0, 0.72, 0.62); g.add(taper);
     /* 어깨·등 지느러미 */
     const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), purple2);
-    shoulder.position.set(0, 0.86, -0.42); shoulder.scale.set(1, 0.8, 1.4); g.add(shoulder);
+    shoulder.position.set(0, 0.86, -0.42); shoulder.scale.set(0.8, 0.75, 1.4); g.add(shoulder);
     const fin = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 4), cyan);
     fin.position.set(0, 1.06, 0.34); fin.rotation.x = -0.55; g.add(fin);
     /* 머리 — 눈 두 개와 뿔 */
@@ -17403,18 +17410,20 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const eyeR = eyeL.clone(); eyeR.position.x = 0.11; g.add(eyeR);
     /* 핸들 — 머리 뒤로 뻗은 바 */
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8), metal);
-    bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.1, 0.62); g.add(bar);
+    bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.08, 0.50); g.add(bar);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8), metal);
-    stem.position.set(0, 1.0, 0.66); stem.rotation.x = 0.3; g.add(stem);
+    stem.position.set(0, 0.99, 0.54); stem.rotation.x = 0.3; g.add(stem);
     /* 시트 */
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.46), purple2);
     seat.position.set(0, 0.95, -0.1); g.add(seat);
-    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.1), purple2);
+    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.26, 0.1), purple2);
     seatBack.position.set(0, 1.04, -0.34); seatBack.rotation.x = -0.2; g.add(seatBack);
     /* 발판 */
-    [-0.22, 0.22].forEach(function (x) {
-      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 6), metal);
+    [-0.26, 0.26].forEach(function (x) {
+      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 6), metal);
       peg.rotation.z = Math.PI / 2; peg.position.set(x, 0.44, 0.05); g.add(peg);
+      const pbase = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, 0.16), metal);
+      pbase.position.set(x * 0.72, 0.40, 0.05); g.add(pbase);
     });
     /* 부스터 불꽃 */
     const jc = document.createElement('canvas'); jc.width = 64; jc.height = 64;
@@ -17782,6 +17791,32 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     toggleRide: toggleRide,
     mount: function () { return mountRide(); },
     bike: function () { return rideObj ? { scale: +rideObj.scale.x.toFixed(3), visible: rideObj.visible, parts: rideObj.children.length } : null; },
+    /* 탑승 자세 수치 — 엉덩이 관절·발끝·안장·페달 높이 */
+    bikePose: function () {
+      const out = { seat: null, pegs: [], hip: null, foot: null, charMin: null };
+      if (rideObj) {
+        rideObj.children.forEach(function (c) {
+          if (!c.geometry) return;
+          const p = c.geometry.parameters || {};
+          const wp = new THREE.Vector3(); c.getWorldPosition(wp);
+          if (p.width === 0.36 && p.depth === 0.46) out.seat = { top: +(wp.y + 0.06).toFixed(3), z: +wp.z.toFixed(3) };
+          if (p.radiusTop === 0.045) out.pegs.push({ y: +wp.y.toFixed(3), x: +wp.x.toFixed(3), z: +wp.z.toFixed(3) });
+        });
+      }
+      if (playerChar && playerChar.parts) {
+        playerChar.parts.legL.updateWorldMatrix(true, true);
+        const hp = new THREE.Vector3().setFromMatrixPosition(playerChar.parts.legL.matrixWorld);
+        out.hip = { y: +hp.y.toFixed(3), z: +hp.z.toFixed(3), x: +hp.x.toFixed(3) };
+        const bb = new THREE.Box3().setFromObject(playerChar.parts.legL);
+        out.foot = { minY: +bb.min.y.toFixed(3), z: +((bb.min.z + bb.max.z) / 2).toFixed(3) };
+        if (playerChar.parts.handR) {
+          const hw = new THREE.Vector3().setFromMatrixPosition(playerChar.parts.handR.matrixWorld);
+          out.hand = { y: +hw.y.toFixed(3), z: +hw.z.toFixed(3) };
+        }
+      }
+      if (playerObj) { const b = new THREE.Box3().setFromObject(playerObj); out.charMin = { y: +b.min.y.toFixed(3), maxY: +b.max.y.toFixed(3) }; }
+      return out;
+    },
     surf: function (x, z) { return { h: +W.hAt(x, z).toFixed(2), t: W.typeAt(x, z), water: W.isWater(x, z), solid: !!solidAt(x, z, 0) }; },
     /* 건물이 땅 위에 서 있는지 점검용 — 대지 안 물 타일 수(wet) 0, 그룹 높이(meshY)=땅높이(ground) */
     buildings: function () {
@@ -23421,8 +23456,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
     return best;
   }
-  function nearTree() {
-    let best = null, bd = 1.6;
+  function nearTree(maxd) {
+    let best = null, bd = maxd || 1.6;
     const G2 = (PS.gone && PS.gone.t) || {};
     for (let i = 0; i < W.trees.length; i++) {
       if (G2[i]) continue;
@@ -23532,6 +23567,32 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     }, 24);
   }
 
+  /* 기술 발동 조각 효과 — 물·불·바위·잎·전기·반짝임 */
+  function fxBurst(x, y, z, color, n, kind) {
+    if (!G || G.fallback || !worldRoot) return;
+    const cnt = n || 10, arr = [];
+    const geo = (kind === 'leaf' || kind === 'cut') ? new THREE.ConeGeometry(0.07, 0.16, 4)
+      : (kind === 'rock' || kind === 'crush') ? new THREE.DodecahedronGeometry(0.06, 0)
+        : (kind === 'electric' || kind === 'power' || kind === 'teleport') ? new THREE.OctahedronGeometry(0.06, 0)
+          : new THREE.SphereGeometry(0.055, 5, 4);
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color || '#FFFFFF') });
+    for (let i = 0; i < cnt; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x + (Math.random() - 0.5) * 0.5, y + Math.random() * 0.3, z + (Math.random() - 0.5) * 0.5);
+      worldRoot.add(m);
+      arr.push({ m: m, vx: (Math.random() - 0.5) * 1.8, vy: 1.2 + Math.random() * 1.6, vz: (Math.random() - 0.5) * 1.8, sp: 0.6 + Math.random() * 0.8 });
+    }
+    const t0 = performance.now();
+    const iv = setInterval(function () {
+      const k = (performance.now() - t0) / 650;
+      arr.forEach(function (d) {
+        d.vy -= 0.075; d.m.position.x += d.vx * 0.035 * d.sp; d.m.position.z += d.vz * 0.035 * d.sp; d.m.position.y += d.vy * 0.035;
+        d.m.rotation.x += 0.15; d.m.rotation.y += 0.12;
+      });
+      if (k >= 1) { clearInterval(iv); arr.forEach(function (d) { if (d.m.parent) d.m.parent.remove(d.m); }); }
+    }, 24);
+  }
+
   /* 낚싯대 + 채집하기 — 물가에서 자동으로 낚시, 물 종류에 맞는 물고기가 랜덤으로 */
   function fishByWater() {
     if (P.swimming || P.diving) { toast('🎣 낚시는 물가 땅에서 해요'); return; }
@@ -23579,6 +23640,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   function contextAction() {
     if (INT.open) return interiorAction();
+    /* 메타몽 기술 변신 모드 — 행동하기 버튼이 곧 그 기술이다.
+       (사람 모습으로 돌아오면(🟣) 아래의 기본 행동으로 돌아간다) */
+    const skNow = activeSkill();
+    if (skNow) {
+      const sd = SKILL_DEF[skNow];
+      return { label: sd.name + ' 쓰기', icon: sd.icon, run: function () { castSkill(skNow); } };
+    }
     const mb = W.mailbox;
     if (mb && dist(P.pos.x, P.pos.z, mb.x, mb.z) < 2.2) return { label: '우편함 열기', icon: '📬', run: function () { openPanel('mail'); } };
     const wl = nearestWild(2.8);
@@ -23619,12 +23687,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         camp: ['캠핑장', '🏕️', function () { openPanel('camp'); }], plaza: ['광장', '🎪', function () { openPanel('plaza'); }] };
       const m = map[b.kind];
       if (m) return { label: m[0] + ' 둘러보기', icon: m[1], run: m[2] };
-    }
-    /* 메타몽 기술 변신 모드 — 기술창에서 '사용'을 누른 기술을 행동하기로 쓴다 */
-    const sk = activeSkill();
-    if (sk) {
-      const sd = SKILL_DEF[sk];
-      return { label: sd.name + ' 쓰기', icon: sd.icon, run: function () { useSkill(sk); } };
     }
     const bal = nearestBalloon(5.5);
     if (bal) return { label: '선물풍선 쏘기', icon: '🎈', run: shootBalloon };
@@ -29115,6 +29177,24 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     var d = dittoState();
     d.skill = null; TFX.persist = false; hideTransform(true); saveState(); updateHUD();
   }
+  /* 행동하기 버튼 = 선택한 기술의 실제 발동 (이펙트 + 대상 상호작용) */
+  const SKILL_FXB = { water: ['#9EDEFF', 'water'], fire: ['#FF9A3C', 'fire'], crush: ['#BEB6A6', 'rock'], cut: ['#7ED06A', 'cut'],
+    leaf: ['#8FD86A', 'leaf'], till: ['#A88456', 'rock'], power: ['#FFE066', 'power'], build: ['#D9A566', 'rock'], teleport: ['#D8B0FF', 'teleport'] };
+  function castSkill(k) {
+    const sd = SKILL_DEF[k];
+    if (!sd) return;
+    if (!learned()[k]) return toast('아직 배우지 않은 기술이에요');
+    const tx = P.pos.x + dirX() * 1.5, tz = P.pos.z + dirZ() * 1.5;
+    const ty = Math.max(W.hAt(tx, tz), SEA - 0.3);
+    const f = SKILL_FXB[k] || ['#FFFFFF', 'water'];
+    fxBurst(tx, ty + 0.35, tz, f[0], 12, f[1]);
+    if (k === 'water' || k === 'leaf') actPose('water', 0.9);
+    else if (k === 'cut' || k === 'crush' || k === 'till' || k === 'build') actPose('craft', 0.9);
+    else if (k === 'fire') actPose('craft', 0.9);
+    else if (k === 'teleport') actPose('jump', 0.8);
+    if (window.SND) { if (k === 'water') SND.splash && SND.splash(); else if (k === 'fire' || k === 'power') SND.ok && SND.ok(); else SND.tap && SND.tap(); }
+    useSkill(k);
+  }
   function useSkill(k) {
     var L = learned();
     if (!L[k]) return toast('아직 배우지 않은 기술이에요 — 포켓몬과 대화해 배워요');
@@ -29123,11 +29203,27 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     var FXK = SKILL_FX[k];
     if (FXK) showTransform(FXK, 6, dittoState().skill === k);
     if (k === 'water') {
-      var f = PS.farm && PS.farm[0];
-      if (!f) return toast('물을 줄 밭이 없어요 — 땅고르기로 밭을 먼저 만들어요');
-      f.watered = true; f.planted -= (f.grow || 60000) * 0.35;
-      addExp(6); bumpStat('skillUse'); saveState(); renderPanel();
-      return toast('💧 ' + f.name + '에 물을 줬어요 — 쑥쑥 자라요!');
+      /* 가까운 꽃 → 밭 → 눈앞의 땅 순서로 물을 뿌린다 */
+      var fl0 = nearFlower(3.0);
+      if (fl0) {
+        dropletFx(fl0.o.x, surfaceY(fl0.o.x, fl0.o.y) + 0.45, fl0.o.y, 14);
+        PS.stats.watered = (PS.stats.watered || 0) + 1;
+        bumpStat('skillUse'); addExp(5); saveState();
+        return toast('💧 물대포! 꽃에 물을 뿌렸어요 — 싱싱해졌어요');
+      }
+      var farm0 = null, bd0 = 3.4;
+      (PS.farm || []).forEach(function (f) { var d0 = dist(P.pos.x, P.pos.z, f.x, f.y); if (d0 < bd0) { bd0 = d0; farm0 = f; } });
+      if (farm0) {
+        farm0.watered = true; farm0.planted -= (farm0.grow || 60000) * 0.35;
+        addExp(6); bumpStat('skillUse'); saveState(); renderPanel();
+        return toast('💧 물대포! ' + farm0.name + ' 밭에 물을 줬어요 — 쑥쑥 자라요!');
+      }
+      var tx0 = P.pos.x + dirX() * 1.4, tz0 = P.pos.z + dirZ() * 1.4, tt0 = W.typeAt(tx0, tz0);
+      dropletFx(tx0, Math.max(W.hAt(tx0, tz0), SEA - 0.3) + 0.35, tz0, 12);
+      bumpStat('skillUse'); addExp(4); saveState();
+      if (W.isWater(tx0, tz0)) return toast('💧 물대포! 물을 크게 튀겼어요');
+      if (tt0 === T.GRASS || tt0 === T.MEADOW || tt0 === T.FLOWER || tt0 === T.FARM || tt0 === T.SAND) return toast('💧 물대포! 땅을 촉촉하게 적셨어요');
+      return toast('💧 물대포!');
     }
     if (k === 'till') {
       var spot = landSpotP(P.pos.x + dirX() * 1.4, P.pos.z + dirZ() * 1.4);
@@ -29141,13 +29237,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return toast('🪏 밭을 골라 ' + sp.name + '을(를) 심었어요');
     }
     if (k === 'cut') {
-      var tr = nearTree(3.2);
-      if (!tr) return toast('가까이에 나무가 없어요');
+      var tr = nearTree(2.8);
+      if (!tr) { bumpStat('skillUse'); return toast('🍃 풀베기! 나무·풀을 크게 베어 냈어요 — 가까이에 벨 나무가 있으면 나뭇가지·열매를 얻어요'); }
       gatherTree(tr); bumpStat('skillUse'); return;
     }
     if (k === 'crush') {
-      var rk = nearRock(3.2);
-      if (!rk) return toast('가까이에 바위가 없어요');
+      var rk = nearRock(3.4);
+      if (!rk) { bumpStat('skillUse'); return toast('🪨 바위 주먹! 바위를 내리쳤어요 — 가까이에 바위가 있으면 광석을 캐요'); }
       mineRock(rk); bumpStat('skillUse'); return;
     }
     if (k === 'fire') {
