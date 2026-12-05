@@ -3333,12 +3333,24 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .pk-cards.two .pk-face img { max-height: 104px; object-fit: contain; }
 .pk-cards.two .pk-ctx { align-items: center; }
 
+/* ── 문제 속 도표·SVG 그림 ───────────────── */
+.qz-fig {
+  margin: 6px 0 9px; border: 1px solid #E2D8F6; background: #FBFAFF;
+  border-radius: 12px; padding: 7px 8px 5px; max-height: 34vh; overflow: auto;
+}
+.qz-fig-label { font-size: 10px; font-weight: 900; color: #5C7CFA; margin-bottom: 3px; }
+.qz-fig svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.qz-fig-cap { font-size: 10px; color: #6B7A8D; text-align: center; margin-top: 2px; }
+.qz-fig-table table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+.qz-fig-table caption { caption-side: top; text-align: left; font-size: 9.5px; color: #6B7A8D; padding-bottom: 2px; }
+.qz-fig-table th, .qz-fig-table td { border: 1px solid #DCD3EC; padding: 3px 5px; vertical-align: top; }
+.qz-fig-table th { background: #F2EDFF; width: 32%; font-size: 10px; }
+@media (max-width: 420px) {
+  .qz-card { max-height: 94vh; overflow: auto; }
+  .qz-fig { max-height: 30vh; }
+}
+
 </style>
-<link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#eef4ff">
-<meta name="color-scheme" content="light only">
-<link rel="icon" href="./icons/icon-192.png" sizes="192x192">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 </head>
 <body>
 <div id="app">
@@ -10457,14 +10469,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 })();
 
 /* ═══════════════ 공용 문제 은행(학습앱·게임앱 공통) ═══════════════
-   assets/questions/{학년}_{과목}.json (각 2,000문항)을 필요할 때만 불러오고,
-   두 앱이 같은 localStorage 기록(jaemin_shared_quiz_history_v1)을 함께 써서
-   당일은 물론 14일 안에 이미 낸 문제는 다시 내지 않는다.
+   assets/questions/{학년}_{과목}/index.json + c001.json… 청크를 필요할 때만
+   비동기로 불러온다. 단원 시험은 그 단원이 든 청크만, 학년·학기 시험은 전 청크를
+   받는다. 두 앱이 같은 14일 출제 기록(jaemin_shared_quiz_history_v1)을 함께 쓰며,
+   기록은 해시 키·일 단위 시각으로 압축해 5MB 저장 한도에 걸리지 않게 한다.
 
    window.QB
-     QB.ensure(grade, subject)        → Promise(은행 자료)
-     QB.ready(grade, subject)         → 불러왔는지
-     QB.take(grade, subject, opt)     → {mc:[], sa:[], all:[]}  (학습앱 형식)
+     QB.ensure(grade, subject, units)  → Promise(은행 자료)
+     QB.ready(grade, subject)          → 불러왔는지
+     QB.take(grade, subject, opt)      → {mc:[], sa:[], all:[]}  (학습앱 형식)
      QB.takeGame(grade, subject, n, opt) → [게임 형식]
      QB.mark(id) / QB.history() / QB.stats()
 */
@@ -10475,25 +10488,56 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   var SPAN = DAYS * 24 * 60 * 60 * 1000;
   var MAX = 30000;
   var cache = {};
+  var metas = {};
   var loading = {};
+  var indexLoading = {};
   var HIST = null;
   var BASE = 'assets/questions/';
   var SUBJ = { kor: 1, math: 1, eng: 1, soc: 1, sci: 1, hist: 1 };
 
   function now() { return Date.now(); }
+  /* 기록 키를 12자 해시로 — 원래 id(예: e5-math-0115)보다 짧아 저장량이 절반 이하 */
+  function hid(id) {
+    var s = String(id || ''), h1 = 5381, h2 = 52711, i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charCodeAt(i);
+      h1 = ((h1 * 33) ^ c) >>> 0;
+      h2 = ((h2 * 31) + c) >>> 0;
+    }
+    return ('0000000' + h1.toString(36)).slice(-7) + ('0000000' + h2.toString(36)).slice(-5);
+  }
+  function isRawKey(k) { return /^[ehm]\d-/.test(k); }
   function loadHist() {
     if (HIST) return HIST;
     var o = null;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
-    if (!o || typeof o !== 'object' || !o.items || typeof o.items !== 'object') o = { v: 1, days: DAYS, items: {} };
+    if (!o || typeof o !== 'object' || !o.items || typeof o.items !== 'object') o = { v: 2, days: DAYS, items: {} };
+    var items = {}, k, t, migrated = false;
+    for (k in o.items) {
+      if (!o.items.hasOwnProperty(k)) continue;
+      t = Number(o.items[k]);
+      if (!(t > 0)) continue;
+      if (isRawKey(k)) { items[hid(k)] = t; migrated = true; }
+      else items[k] = t;
+    }
+    o.items = items;
+    o.v = 2;
     HIST = o;
     prune();
+    if (migrated) saveHist();
     return HIST;
   }
   function saveHist() {
     if (!HIST) return;
     HIST.saved = now();
-    try { localStorage.setItem(KEY, JSON.stringify(HIST)); } catch (e) { }
+    try { localStorage.setItem(KEY, JSON.stringify(HIST)); }
+    catch (e) {
+      /* 저장 한도를 넘으면 가장 오래된 절반을 버리고 다시 시도한다. */
+      var keys = Object.keys(HIST.items || {});
+      keys.sort(function (a, b) { return HIST.items[a] - HIST.items[b]; });
+      keys.slice(0, Math.ceil(keys.length / 2)).forEach(function (x) { delete HIST.items[x]; });
+      try { localStorage.setItem(KEY, JSON.stringify(HIST)); } catch (e2) { }
+    }
   }
   function prune() {
     var cut = now() - SPAN, items = HIST.items, keys = [], k;
@@ -10510,18 +10554,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function seen(id) {
     var h = loadHist();
-    var t = Number(h.items[id]);
+    var t = Number(h.items[hid(id)]);
     return t && (now() - t < SPAN);
   }
   function mark(id, at) {
     if (!id) return;
     var h = loadHist();
-    h.items[id] = at || now();
+    h.items[hid(id)] = at || now();
     saveHist();
   }
   function lastSeen(id) {
     var h = loadHist();
-    return Number(h.items[id]) || 0;
+    return Number(h.items[hid(id)]) || 0;
   }
 
   function normGrade(g) {
@@ -10535,32 +10579,85 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function keyOf(g, s) { return normGrade(g) + '_' + normSubject(s); }
 
-  function ensure(grade, subject) {
+  function fetchJSON(url) {
+    return fetch(url, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function loadIndex(g, s) {
+    var key = g + '_' + s;
+    if (metas[key]) return Promise.resolve(metas[key]);
+    if (indexLoading[key]) return indexLoading[key];
+    indexLoading[key] = fetchJSON(BASE + key + '/index.json').then(function (m) {
+      metas[key] = m;
+      if (!cache[key]) cache[key] = { grade: m.grade, subject: m.subject, gradeName: m.gradeName,
+        subjectName: m.subjectName, curriculum: m.curriculum, units: m.units, q: [], _got: {} };
+      return m;
+    }).catch(function (e) {
+      try { console.warn('[QB] ' + key + ' index 실패', e); } catch (x) { }
+      return null;
+    });
+    return indexLoading[key];
+  }
+
+  function loadChunk(g, s, c) {
+    var key = g + '_' + s;
+    var d = cache[key];
+    if (!d) return Promise.resolve(0);
+    if (d._got[c.f]) return Promise.resolve(0);
+    d._got[c.f] = 1;
+    return fetchJSON(BASE + key + '/' + c.f).then(function (part) {
+      if (part && part.q && part.q.length) d.q = d.q.concat(part.q);
+      return part && part.q ? part.q.length : 0;
+    }).catch(function (e) {
+      delete d._got[c.f];
+      try { console.warn('[QB] ' + key + '/' + c.f + ' 실패', e); } catch (x) { }
+      return 0;
+    });
+  }
+
+  function unitHit(name, units) {
+    return units.some(function (t) {
+      t = String(t || '');
+      return t && (name.indexOf(t) >= 0 || t.indexOf(name) >= 0);
+    });
+  }
+
+  function ensure(grade, subject, units) {
     var g = normGrade(grade), s = normSubject(subject);
     if (!g || !s || !SUBJ[s]) return Promise.reject(new Error('bad grade/subject'));
     var key = g + '_' + s;
-    if (cache[key]) return Promise.resolve(cache[key]);
+    if (cache[key] && cache[key]._all) return Promise.resolve(cache[key]);
     if (loading[key]) return loading[key];
-    var url = BASE + key + '.json';
-    loading[key] = fetch(url, { credentials: 'same-origin' })
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (d) {
-        cache[key] = d;
-        return d;
-      })
-      .catch(function (e) {
-        try { console.warn('[QB] ' + key + ' 불러오기 실패', e); } catch (x) { }
-        return null;
+    loading[key] = loadIndex(g, s).then(function (m) {
+      if (!m) return null;
+      var want = m.chunks || [];
+      if (units && units.length) {
+        var idx = {};
+        (m.units || []).forEach(function (u, i) {
+          if (unitHit(u.name || '', units)) idx[i] = 1;
+        });
+        want = want.filter(function (c) { return (c.u || []).some(function (i) { return idx[i]; }); });
+      }
+      var chain = Promise.resolve(0);
+      want.forEach(function (c) { chain = chain.then(function () { return loadChunk(g, s, c); }); });
+      return chain.then(function () {
+        cache[key]._done = true;
+        cache[key]._all = !(units && units.length);
+        return cache[key];
       });
+    }).catch(function (e) {
+      try { console.warn('[QB] ' + key + ' 불러오기 실패', e); } catch (x) { }
+      return null;
+    });
     return loading[key];
   }
 
   function prime(grade, subjects) {
     (subjects || ['kor', 'math', 'eng', 'soc', 'sci']).forEach(function (s) {
-      ensure(grade, s);
+      loadIndex(normGrade(grade), normSubject(s));
     });
   }
 
@@ -10572,19 +10669,21 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (!pool.length) return [];
     var units = opt.units || [];
     var lv = opt.level || '';
-    function unitHit(q) {
+    function unitHitQ(q) {
       if (!units.length) return true;
       var name = (d.units[q.u] || {}).name || '';
-      return units.some(function (t) {
-        t = String(t || '');
-        return t && (name.indexOf(t) >= 0 || t.indexOf(name) >= 0);
-      });
+      return unitHit(name, units);
     }
-    // 1) 단원이 맞고 안 낸 문제 → 2) 단원 무관 안 낸 문제 → 3) 가장 오래전에 낸 문제
-    var pref = pool.filter(unitHit);
+    var pref = pool.filter(unitHitQ);
     var unseenPref = pref.filter(function (q) { return !seen(q.id); });
-    var unseenAll = pool.filter(function (q) { return !seen(q.id); });
-    var cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref.length ? pref : pool);
+    var cands;
+    if (opt.unitStrict && units.length) {
+      cands = unseenPref.length ? unseenPref : pref;
+      if (!cands.length) return [];
+    } else {
+      var unseenAll = pool.filter(function (q) { return !seen(q.id); });
+      cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref.length ? pref : pool);
+    }
     if (lv === 'advanced' || lv === 'adv') {
       var adv = cands.filter(function (q) { return q.lv === 'advanced'; });
       if (adv.length >= Math.min(n, 4)) cands = adv;
@@ -10592,14 +10691,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       var ba = cands.filter(function (q) { return q.lv === 'basic'; });
       if (ba.length >= Math.min(n, 4)) cands = ba;
     }
-    // 섞기
     var arr = cands.slice();
     for (var i = arr.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
       var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
     }
     var out = arr.slice(0, n);
-    // 모자라면 14일 안에 낸 것 중 가장 오래된 것부터
     if (out.length < n) {
       var rest = pool.filter(function (q) { return out.indexOf(q) < 0; });
       rest.sort(function (a, b) { return lastSeen(a.id) - lastSeen(b.id); });
@@ -10622,6 +10719,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       pub: '공통',
       level: q.lv === 'advanced' ? 'adv' : 'basic'
     };
+    if (q.fig) base.fig = q.fig;
+    if (q.figTable) base.figTable = q.figTable;
     if (q.t === 'mc') {
       return Object.assign(base, {
         type: 'mc', stem: passageOf(q) + q.s, choices: q.o.slice(), ans: q.a,
@@ -10649,10 +10748,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     var d = cache[keyOf(grade, subject)];
     if (!d) return [];
     return choose(d, 'mc', n || 1, opt).map(function (q) {
-      return {
+      var o = {
         k: 'mc', q: passageOf(q) + q.s, opts: q.o.slice(), a: q.a, why: q.w,
         key: 'qb:' + q.id, qbId: q.id
       };
+      if (q.fig) o.fig = q.fig;
+      if (q.figTable) o.figTable = q.figTable;
+      return o;
     });
   }
 
@@ -10662,12 +10764,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   window.QB = {
-    ensure: ensure, prime: prime, ready: function (g, s) { return !!cache[keyOf(g, s)]; },
+    ensure: ensure, prime: prime, ready: function (g, s) { var d = cache[keyOf(g, s)]; return !!(d && d._done); },
     take: take, takeGame: takeGame, mark: mark, seen: seen,
     history: loadHist, stats: stats, KEY: KEY, DAYS: DAYS,
-    gradeKey: normGrade, subjectKey: normSubject, base: BASE
+    gradeKey: normGrade, subjectKey: normSubject, base: BASE, hash: hid
   };
 })();
+
 
 /* 공용 문제 출제기 — 바이올렛 배틀·뿌요테트리스·포코피아가 함께 쓴다 */
 (function () {
@@ -10985,6 +11088,122 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return it;
     },
 
+
+    /* 문제에 붙은 도표(figTable)·SVG 그림(fig)을 게임 화면에 그린다. */
+    figSvg: function (f) {
+      if (!f || !f.t) return '';
+      var W = 280, H = 160, pad = 28, i, n, maxv = 1, svg = '';
+      var vals = f.v || [], labs = f.l || [];
+      vals.forEach(function (v) { if (Number(v) > maxv) maxv = Number(v); });
+      var esc2 = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      var open = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160" width="280" height="160" role="img" style="max-width:100%;height:auto">';
+      var axis = '<line x1="' + pad + '" y1="' + (H - pad) + '" x2="' + (W - 8) + '" y2="' + (H - pad) + '" stroke="#9aa7b8"/><line x1="' + pad + '" y1="10" x2="' + pad + '" y2="' + (H - pad) + '" stroke="#9aa7b8"/>';
+      if (f.t === 'bar') {
+        n = vals.length; if (!n) return '';
+        var bw = (W - pad - 12) / n, bh = H - pad - 28;
+        svg = open + axis;
+        for (i = 0; i < n; i++) {
+          var v = Number(vals[i]) || 0, h = bh * v / maxv, x = pad + i * bw + bw * 0.16, y = H - pad - h;
+          svg += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (bw * 0.68).toFixed(1) + '" height="' + Math.max(0, h).toFixed(1) + '" rx="3" fill="#7c9cf5"/>';
+          svg += '<text x="' + (x + bw * 0.34).toFixed(1) + '" y="' + (y - 3).toFixed(1) + '" font-size="9" text-anchor="middle" fill="#44506a">' + esc2(vals[i]) + '</text>';
+          if (labs[i] != null) svg += '<text x="' + (x + bw * 0.34).toFixed(1) + '" y="' + (H - pad + 13) + '" font-size="9" text-anchor="middle" fill="#5d6b82">' + esc2(labs[i]) + '</text>';
+        }
+        return svg + '</svg>';
+      }
+      if (f.t === 'line') {
+        n = vals.length; if (n < 2) return '';
+        var step = (W - pad - 16) / (n - 1), bh2 = H - pad - 28, pts = [];
+        for (i = 0; i < n; i++) pts.push((pad + i * step).toFixed(1) + ',' + (H - pad - (bh2 * (Number(vals[i]) || 0) / maxv)).toFixed(1));
+        svg = open + axis + '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#6c8cf0" stroke-width="2.2"/>';
+        for (i = 0; i < n; i++) {
+          var x2 = pad + i * step, y2 = H - pad - (bh2 * (Number(vals[i]) || 0) / maxv);
+          svg += '<circle cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="3" fill="#6c8cf0"/>';
+          if (labs[i] != null) svg += '<text x="' + x2.toFixed(1) + '" y="' + (H - pad + 13) + '" font-size="9" text-anchor="middle" fill="#5d6b82">' + esc2(labs[i]) + '</text>';
+        }
+        return svg + '</svg>';
+      }
+      if (f.t === 'shape') {
+        var sh = f.s || 'rect'; svg = open;
+        if (sh === 'circle') {
+          var r = Number(f.w) || 10, rr = Math.min(52, 20 + r * 1.2);
+          svg += '<circle cx="140" cy="78" r="' + rr.toFixed(1) + '" fill="#e8eefc" stroke="#6c8cf0" stroke-width="2"/>';
+          svg += '<line x1="140" y1="78" x2="' + (140 + rr).toFixed(1) + '" y2="78" stroke="#44506a" stroke-dasharray="4 3"/>';
+          svg += '<text x="140" y="74" font-size="10" text-anchor="middle" fill="#44506a">r=' + esc2(f.w) + '</text>';
+        } else if (sh === 'tri') {
+          svg += '<polygon points="60,124 224,124 140,34" fill="#e8eefc" stroke="#6c8cf0" stroke-width="2"/>';
+          if (f.w != null) svg += '<text x="142" y="140" font-size="10" text-anchor="middle" fill="#44506a">' + esc2(f.w) + (f.h != null ? ' cm' : '') + '</text>';
+          if (f.h != null) svg += '<text x="148" y="82" font-size="10" fill="#44506a">h=' + esc2(f.h) + '</text>';
+          svg += '<path d="M140 34 L140 124" stroke="#9aa7b8" stroke-dasharray="3 3"/>';
+        } else if (sh === 'box') {
+          svg += '<polygon points="70,62 190,62 214,42 94,42" fill="#dbe6fb" stroke="#6c8cf0"/><polygon points="70,62 70,122 190,122 190,62" fill="#eef3fd" stroke="#6c8cf0"/><polygon points="190,62 214,42 214,102 190,122" fill="#d3e0fa" stroke="#6c8cf0"/>';
+          if (f.w != null) svg += '<text x="130" y="138" font-size="10" text-anchor="middle" fill="#44506a">' + esc2(f.w) + '</text>';
+          if (f.h != null) svg += '<text x="52" y="96" font-size="10" fill="#44506a">' + esc2(f.h) + '</text>';
+          if (f.d != null) svg += '<text x="218" y="88" font-size="10" fill="#44506a">' + esc2(f.d) + '</text>';
+        } else {
+          svg += '<rect x="62" y="48" width="150" height="72" rx="4" fill="#eef3fd" stroke="#6c8cf0" stroke-width="2"/>';
+          if (f.w != null) svg += '<text x="137" y="136" font-size="10" text-anchor="middle" fill="#44506a">가로 ' + esc2(f.w) + ' cm</text>';
+          if (f.h != null) svg += '<text x="38" y="88" font-size="10" fill="#44506a">세로 ' + esc2(f.h) + '</text>';
+        }
+        return svg + '</svg>';
+      }
+      if (f.t === 'numberline') {
+        var a = Number(f.a || 0), b = Number(f.b || 10), at = Number(f.x || 5);
+        svg = open + '<line x1="24" y1="80" x2="256" y2="80" stroke="#44506a" stroke-width="2"/>';
+        for (i = 0; i <= 10; i++) {
+          var xx = 24 + 232 * i / 10;
+          svg += '<line x1="' + xx.toFixed(1) + '" y1="74" x2="' + xx.toFixed(1) + '" y2="86" stroke="#44506a"/>';
+          svg += '<text x="' + xx.toFixed(1) + '" y="102" font-size="9" text-anchor="middle" fill="#5d6b82">' + esc2(Math.round(a + (b - a) * i / 10)) + '</text>';
+        }
+        var px = 24 + 232 * (at - a) / Math.max(1, (b - a));
+        return svg + '<circle cx="' + px.toFixed(1) + '" cy="80" r="4.5" fill="#e46a5a"/></svg>';
+      }
+      if (f.t === 'clock') {
+        var hh = Number(f.h || 3) % 12, mm = Number(f.m || 0);
+        var ha = (hh + mm / 60) * 30 * Math.PI / 180, ma = mm * 6 * Math.PI / 180;
+        svg = open + '<circle cx="140" cy="80" r="56" fill="#fbfdff" stroke="#44506a" stroke-width="2"/>';
+        for (i = 0; i < 12; i++) {
+          var ang = i * 30 * Math.PI / 180;
+          svg += '<line x1="' + (140 + 48 * Math.sin(ang)).toFixed(1) + '" y1="' + (80 - 48 * Math.cos(ang)).toFixed(1) + '" x2="' + (140 + 54 * Math.sin(ang)).toFixed(1) + '" y2="' + (80 - 54 * Math.cos(ang)).toFixed(1) + '" stroke="#9aa7b8"/>';
+        }
+        svg += '<line x1="140" y1="80" x2="' + (140 + 30 * Math.sin(ha)).toFixed(1) + '" y2="' + (80 - 30 * Math.cos(ha)).toFixed(1) + '" stroke="#44506a" stroke-width="4" stroke-linecap="round"/>';
+        svg += '<line x1="140" y1="80" x2="' + (140 + 46 * Math.sin(ma)).toFixed(1) + '" y2="' + (80 - 46 * Math.cos(ma)).toFixed(1) + '" stroke="#6c8cf0" stroke-width="2.4" stroke-linecap="round"/>';
+        return svg + '</svg>';
+      }
+      if (f.t === 'fraction') {
+        var den = Math.max(1, Number(f.d || 4)), num = Math.min(den, Number(f.n || 1)), cw = 200 / den;
+        svg = open;
+        for (i = 0; i < den; i++) svg += '<rect x="' + (40 + i * cw).toFixed(1) + '" y="52" width="' + cw.toFixed(1) + '" height="58" fill="' + (i < num ? '#7c9cf5' : '#f4f7fd') + '" stroke="#6c8cf0"/>';
+        return svg + '<text x="140" y="132" font-size="11" text-anchor="middle" fill="#44506a">' + num + '/' + den + '</text></svg>';
+      }
+      if (f.t === 'grid') {
+        svg = open;
+        for (i = 0; i <= 8; i++) {
+          svg += '<line x1="' + (24 + i * 28) + '" y1="16" x2="' + (24 + i * 28) + '" y2="140" stroke="#dbe3ee"/>';
+          svg += '<line x1="24" y1="' + (16 + i * 15.5) + '" x2="248" y2="' + (16 + i * 15.5) + '" stroke="#dbe3ee"/>';
+        }
+        if (f.x != null && f.y != null) {
+          var gx = 24 + Number(f.x) * 28, gy = 140 - Number(f.y) * 15.5;
+          svg += '<circle cx="' + gx + '" cy="' + gy + '" r="5" fill="#e46a5a"/>';
+          svg += '<text x="' + (gx + 7) + '" y="' + (gy - 5) + '" font-size="10" fill="#44506a">(' + esc2(f.x) + ', ' + esc2(f.y) + ')</text>';
+        }
+        return svg + '</svg>';
+      }
+      return '';
+    },
+    figHtml: function (q) {
+      var esc2 = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      if (q.figTable) {
+        var t = q.figTable;
+        return '<div class="qz-fig qz-fig-table"><div class="qz-fig-label">[자료]</div><table><caption>' + esc2(t.cap || '자료') + '</caption><tbody>' +
+          (t.r || []).map(function (r) { return '<tr><th>' + esc2(r[0]) + '</th><td>' + esc2(r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      }
+      if (q.fig) {
+        var svg = this.figSvg(q.fig);
+        if (svg) return '<div class="qz-fig"><div class="qz-fig-label">[자료]</div>' + svg + '<div class="qz-fig-cap">' + esc2(q.fig.cap || '') + '</div></div>';
+      }
+      return '';
+    },
+
     /* 문제를 화면에 띄우고 cb(맞혔는지) 를 부른다 — 바이올렛 배틀·맞춤 의상이 쓴다 */
     ask: function (q, cb, title) {
       if (!q || !q.opts || !q.opts.length) { try { cb(true); } catch (e) { } return; }
@@ -10996,7 +11215,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
       wrap.innerHTML = '<div class="qz-card">' +
         '<div class="qz-top"><b>' + esc(title || '문제') + '</b><span>맞히면 위력 2배! 틀려도 계속!</span></div>' +
-        '<div class="qz-q">' + esc(q.q) + '</div><div class="qz-opts"></div><div class="qz-fb"></div></div>';
+        '<div class="qz-q">' + esc(q.q) + '</div>' + QUIZ.figHtml(q) + '<div class="qz-opts"></div><div class="qz-fb"></div></div>';
       root.appendChild(wrap);
       const opts = wrap.querySelector('.qz-opts');
       const fb = wrap.querySelector('.qz-fb');
@@ -29849,46 +30068,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   else boot();
 })();
 
-</script>
-
-<!-- JMS_SPACE_PWA: 오프라인 저장 + 새 버전 자동 반영 -->
-<script>
-(function(){
-  "use strict";
-  if(!('serviceWorker' in navigator)) return;
-  try {
-    var reg = null, shown = false;
-    var hadController = !!navigator.serviceWorker.controller;
-    function badge(){
-      if (shown) return; shown = true;
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = '🔄 새 버전이 준비됐어요 · 새로고침';
-      b.setAttribute('style', [
-        'position:fixed','right:12px','bottom:calc(12px + env(safe-area-inset-bottom))',
-        'z-index:2147483000','border:0','border-radius:999px','padding:11px 15px',
-        'font:700 13px/1.2 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif',
-        'color:#fff','background:#15203a','box-shadow:0 10px 24px rgba(15,25,50,.35)',
-        'cursor:pointer','color-scheme:light only'
-      ].join(';'));
-      b.onclick = function(){ location.reload(); };
-      document.body.appendChild(b);
-      setTimeout(function(){ try{ b.remove(); shown = false; }catch(e){} }, 20000);
-    }
-    // 새 워커가 제어권을 넘겨받은 순간 알립니다(첫 설치 때는 안내하지 않음).
-    navigator.serviceWorker.addEventListener('controllerchange', function(){
-      if (!hadController) { hadController = true; return; }
-      badge();
-    });
-    navigator.serviceWorker.register('./sw.js', {scope:'./'}).then(function(r){
-      reg = r;
-      r.update().catch(function(){});
-    }).catch(function(){});
-    document.addEventListener('visibilitychange', function(){
-      if (document.visibilityState === 'visible' && reg) reg.update().catch(function(){});
-    });
-  } catch(e) {}
-})();
 </script>
 </body>
 </html>
