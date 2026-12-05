@@ -23000,7 +23000,10 @@ window.HERO3D = (function () {
     };
     return PG;
   }
-  const FCOL = [0xf26a8a, 0xf2d35c, 0xa88af2, 0xf2a05c, 0xffffff];
+  const FCOL = [0xf26a8a, 0xf2d35c, 0xa88af2, 0xf2a05c, 0xffffff, 0xe4573d, 0x5aa9f2, 0x8ad06a];
+  /* 나무·풀숲도 종류별 색으로 구분한다(같은 지오메트리를 색만 바꿔 재사용 — 용량 그대로) */
+  const LEAFCOL = [0x3f8a3a, 0x2f7a4a, 0x6aa83a, 0x4f9450, 0x7fae3a];
+  const BUSHCOL = [0x3f8a3a, 0x5a9a3a, 0x2f7a52, 0x77a83f];
   function makePropChunk(key) {
     if (PCHUNKS.has(key)) return;
     const pre = PRE[key];
@@ -23029,9 +23032,13 @@ window.HERO3D = (function () {
         trunk.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); t.m1 = dummy.matrix.clone();
         dummy.position.set(t.x, h + 1.5 * sc - 0.04, t.y); dummy.updateMatrix();
         leaves.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); t.m2 = dummy.matrix.clone();
+        col.setHex(LEAFCOL[gi % LEAFCOL.length]); leaves.setColorAt(si, col);
         dummy.position.set(t.x, h + 2.2 * sc - 0.04, t.y); dummy.updateMatrix();
         leaves2.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); t.m3 = dummy.matrix.clone();
+        leaves2.setColorAt(si, col);
       });
+      if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+      if (leaves2.instanceColor) leaves2.instanceColor.needsUpdate = true;
       grp.add(trunk); grp.add(leaves); grp.add(leaves2);
       slots.trunk = trunk; slots.leaves = leaves; slots.leaves2 = leaves2;
       grp.userData.trees = true;
@@ -23082,7 +23089,9 @@ window.HERO3D = (function () {
         dummy.scale.set(1, 0.7 + (si % 3) * 0.15, 1); dummy.rotation.set(0, si, 0); dummy.updateMatrix();
         const gone = isGone('p', gi);
         bushes.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); b.m = dummy.matrix.clone();
+        col.setHex(BUSHCOL[si % BUSHCOL.length]); bushes.setColorAt(si, col);
       });
+      if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true;
       grp.add(bushes); slots.bushes = bushes;
     }
     propRoot.add(grp);
@@ -24637,6 +24646,41 @@ window.HERO3D = (function () {
     }
     addExp(3); saveState();
   }
+
+  /* ── 물품 그림 아이콘 (경량 인라인 SVG) ─────────────────────
+     상점·안내소·의상실·가방·제작창 리스트에서 이모지 대신 실제 물품 모양을 그려 준다.
+     문자열만 만들 뿐이라 용량 부담이 거의 없다. */
+  const ICON_CACHE = {};
+  function pokIcon(name, fallback) {
+    const key = String(name || '');
+    if (ICON_CACHE[key]) return ICON_CACHE[key];
+    const n = key;
+    const pick = function (arr) { let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return arr[h % arr.length]; };
+    const S = function (inner) { return '<svg viewBox="0 0 32 32" width="26" height="26" style="display:block;margin:auto">' + inner + '</svg>'; };
+    let out;
+    if (/씨앗|구근/.test(n)) out = S('<ellipse cx="16" cy="19" rx="7" ry="9" fill="#8a5a2e"/><path d="M16 10c0-4 3-6 6-6 0 4-2 6-6 6z" fill="#5aa83a"/>');
+    else if (/묘목|나무|목재|나뭇가지/.test(n)) out = S('<rect x="14" y="16" width="4" height="12" fill="#7a5436"/><circle cx="16" cy="12" r="8" fill="#3f8a3a"/><circle cx="11" cy="15" r="5" fill="#5aa84a"/>');
+    else if (/꽃|장미|튤립|해바라기|국화/.test(n)) out = S('<circle cx="16" cy="12" r="4" fill="#f2c94c"/><circle cx="16" cy="6" r="3.4" fill="' + pick(['#f26a8a','#f2d35c','#a88af2','#f2a05c','#e4573d','#5aa9f2']) + '"/><circle cx="10" cy="12" r="3.4" fill="' + pick(['#f26a8a','#f2d35c','#a88af2','#f2a05c']) + '"/><circle cx="22" cy="12" r="3.4" fill="' + pick(['#f26a8a','#a88af2','#5aa9f2']) + '"/><rect x="15" y="16" width="2" height="12" fill="#3f8a3a"/>');
+    else if (/돌|광석|철|금|모래/.test(n)) out = S('<path d="M6 22l6-12 8 2 6 10z" fill="#8f8a80"/><path d="M12 10l3 6 5-4z" fill="#b8b2a6"/>');
+    else if (/열매|과일|딸기|토마토|사과|베리/.test(n)) out = S('<circle cx="16" cy="18" r="9" fill="' + pick(['#e4573d','#f2a05c','#c83a4a','#f2c94c']) + '"/><path d="M16 9c1-3 4-4 6-3-1 3-3 4-6 3z" fill="#3f8a3a"/>');
+    else if (/물고기|붕어|잉어|해초|조개|산호/.test(n)) out = S('<path d="M6 16c4-6 12-6 16 0-4 6-12 6-16 0z" fill="#5aa9f2"/><path d="M22 16l5-4v8z" fill="#3a86c8"/><circle cx="11" cy="15" r="1.4" fill="#123"/>');
+    else if (/곤충|나비|벌|매미|사슴벌레|잠자리|개미/.test(n)) out = S('<ellipse cx="16" cy="18" rx="5" ry="8" fill="#6a5a3a"/><circle cx="16" cy="10" r="4" fill="#3a2f22"/><path d="M16 8L9 3M16 8l7-5" stroke="#3a2f22" stroke-width="2" fill="none"/>');
+    else if (/옷|셔츠|티|재킷|코트|원피스|모자|신발|가방|리본/.test(n)) out = S('<path d="M10 8l6 3 6-3 5 6-4 3v9H9v-9l-4-3z" fill="' + pick(['#e4573d','#5aa9f2','#a88af2','#f2c94c','#7ac88a']) + '"/>');
+    else if (/의자|책상|침대|소파|테이블|선반|가구|화분|램프/.test(n)) out = S('<rect x="7" y="14" width="18" height="6" rx="2" fill="#b07a4a"/><rect x="9" y="20" width="3" height="7" fill="#8a5a32"/><rect x="20" y="20" width="3" height="7" fill="#8a5a32"/><rect x="9" y="6" width="14" height="8" rx="2" fill="#c8905a"/>');
+    else if (/벽지|바닥|타일/.test(n)) out = S('<rect x="6" y="6" width="20" height="20" rx="3" fill="' + pick(['#c8b090','#a8c8e0','#d8c8a8','#b0d0b0']) + '"/><path d="M6 16h20M16 6v20" stroke="#ffffff88" stroke-width="2"/>');
+    else if (/낚싯대|삽|도끼|곡괭이|잠자리채|물조리개|도구|사다리|망치/.test(n)) out = S('<rect x="14" y="6" width="4" height="20" rx="1.6" fill="#8a6134"/><path d="M8 6h16v5H8z" fill="#b8b2a6"/>');
+    else if (/약|해독/.test(n)) out = S('<rect x="10" y="6" width="12" height="20" rx="3" fill="#f2f2f4" stroke="#c8c8d0"/><rect x="10" y="13" width="12" height="4" fill="#5ac88a"/>');
+    else if (/음식|요리|과자|빵|밥/.test(n)) out = S('<circle cx="16" cy="17" r="9" fill="#e8c07a"/><path d="M9 14c4-4 10-4 14 0" stroke="#b08040" stroke-width="2" fill="none"/>');
+    else if (/흙|비료|퇴비|거름/.test(n)) out = S('<path d="M5 24c4-8 8-8 11 0 3-8 7-8 11 0z" fill="#6b4a2a"/><path d="M8 20c3-4 6-4 8 0" stroke="#8a6238" stroke-width="1.6" fill="none"/>');
+    else if (/물뿌리개|물조리개/.test(n)) out = S('<path d="M9 14h12v10H9z" fill="#5aa9f2"/><path d="M21 16l5-3v6z" fill="#3a86c8"/><path d="M12 10c2-3 6-3 8 0" stroke="#3a86c8" stroke-width="2" fill="none"/>');
+    else if (/호미|낫|괭이|삽|도끼|망치|곡괭이/.test(n)) out = S('<rect x="14" y="10" width="4" height="18" rx="2" fill="#8a6134"/><path d="M10 6h12v5l-6 3-6-3z" fill="#b8b2a6"/>');
+    else if (/액자|그림|조각|장식|화분/.test(n)) out = S('<rect x="6" y="6" width="20" height="20" rx="2" fill="#c8a86a"/><rect x="9" y="9" width="14" height="14" fill="#e8f2f8"/><path d="M9 20l4-5 3 3 3-4 4 6z" fill="#7ac88a"/>');
+    else if (/포켓몬|볼/.test(n)) out = S('<circle cx="16" cy="16" r="10" fill="#e4573d"/><path d="M6 16h20" stroke="#222" stroke-width="3"/><circle cx="16" cy="16" r="3.4" fill="#fff" stroke="#222" stroke-width="1.6"/><path d="M6 16a10 10 0 0 1 20 0" fill="#e4573d"/>');
+    else out = S('<rect x="7" y="7" width="18" height="18" rx="4" fill="#c9d6e2"/><text x="16" y="21" font-size="11" text-anchor="middle" fill="#42525f">' + (fallback && fallback.length <= 2 ? fallback : '?') + '</text>');
+    ICON_CACHE[key] = out;
+    return out;
+  }
+  window.POK_ICON = pokIcon;
 
   function contextAction() {
     if (INT.open) return interiorAction();
@@ -26505,7 +26549,7 @@ window.HERO3D = (function () {
     const grid = el('div', 'p3p-grid');
     PS.bag.forEach(function (s, i) {
       const c = el('button', 'p3p-item');
-      c.innerHTML = '<span class="ic">' + s.icon + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '');
+      c.innerHTML = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '');
       c.addEventListener('click', function () { openItemMenu(s, i); });
       grid.appendChild(c);
     });
@@ -26789,7 +26833,7 @@ window.HERO3D = (function () {
       const g = el('div', 'p3p-list');
       list.forEach(function (it) {
         const row = el('div', 'p3p-row');
-        row.innerHTML = '<span class="ic">' + it.icon + '</span><div class="tx"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small></div>' +
+        row.innerHTML = '<span class="ic">' + pokIcon(it.name, it.icon) + '</span><div class="tx"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small></div>' +
           '<button class="p3p-buy">🪙 ' + fmt(it.price) + '</button>';
         row.querySelector('.p3p-buy').addEventListener('click', function () { buyItem(it); });
         g.appendChild(row);
@@ -26872,7 +26916,7 @@ window.HERO3D = (function () {
         const seasonOK = !it.season || it.season === CAT.seasonOf(m);
         const owned = PS.clothesOwned.indexOf(it.id) >= 0;
         const row = el('div', 'p3p-row');
-        row.innerHTML = '<span class="ic" style="background:' + it.color + '22;border-color:' + it.color + '55">' + it.icon + '</span>' +
+        row.innerHTML = '<span class="ic" style="background:' + it.color + '22;border-color:' + it.color + '55">' + pokIcon(it.name, it.icon) + '</span>' +
           '<div class="tx"><b>' + esc(it.name) + '</b><small>' + (it.season || '사계절') + ' · ' + it.rarity + '성급</small></div>' +
           '<button class="p3p-buy"' + (seasonOK ? '' : ' disabled') + '>' + (owned ? '보유' : seasonOK ? '🪙 ' + fmt(it.price) : '계절 아님') + '</button>';
         if (!owned && seasonOK) row.querySelector('.p3p-buy').addEventListener('click', function () {
@@ -27030,7 +27074,7 @@ window.HERO3D = (function () {
         const lvOK = PS.level >= needLv;
         const can = lvOK && Object.keys(it.mats).every(function (k) { return countItem(k) >= it.mats[k]; });
         const row = el('div', 'p3p-row');
-        row.innerHTML = '<span class="ic">' + it.icon + '</span><div class="tx"><b>' + esc(it.name) + (it.hidden ? ' ✨' : '') + (needLv > 1 ? ' <i style="color:#8A7AA0">Lv.' + needLv + '~</i>' : '') + '</b><small>' +
+        row.innerHTML = '<span class="ic">' + pokIcon(it.name, it.icon) + '</span><div class="tx"><b>' + esc(it.name) + (it.hidden ? ' ✨' : '') + (needLv > 1 ? ' <i style="color:#8A7AA0">Lv.' + needLv + '~</i>' : '') + '</b><small>' +
           Object.keys(it.mats).filter(function (k) { return it.mats[k] > 0; }).map(function (k) { return k + ' ' + it.mats[k]; }).join(' · ') +
           (it.durability ? ' · 내구도 ' + it.durability : '') + (lvOK ? '' : ' · 🔒 Lv.' + needLv + '부터') + '</small></div><button class="p3p-buy"' + (can ? '' : ' disabled') + '>' + (lvOK ? '제작' : '🔒') + '</button>';
         if (can) row.querySelector('.p3p-buy').addEventListener('click', function () { craftItem(it); });
@@ -27086,7 +27130,7 @@ window.HERO3D = (function () {
       items.slice(page * per, page * per + per).forEach(function (it) {
         const can = station && Object.keys(it.mats).every(function (k) { return countItem(k) >= it.mats[k]; });
         const row = el('div', 'p3p-row');
-        row.innerHTML = '<span class="ic">' + it.icon + '</span><div class="tx"><b>' + esc(it.name) + (it.hidden ? ' ✨' : '') + '</b><small>' +
+        row.innerHTML = '<span class="ic">' + pokIcon(it.name, it.icon) + '</span><div class="tx"><b>' + esc(it.name) + (it.hidden ? ' ✨' : '') + '</b><small>' +
           Object.keys(it.mats).map(function (k) { return k + ' ' + it.mats[k]; }).join(' · ') + '</small></div><button class="p3p-buy"' + (can ? '' : ' disabled') + '>요리</button>';
         if (can) row.querySelector('.p3p-buy').addEventListener('click', function () {
           Object.keys(it.mats).forEach(function (k) { removeItem(k, it.mats[k]); });
@@ -27194,7 +27238,7 @@ window.HERO3D = (function () {
       const per = 60;
       list.slice(page * per, page * per + per).forEach(function (f) {
         const c = el('button', 'p3p-item');
-        c.innerHTML = '<span class="ic">' + f.icon + '</span><span class="nm">' + esc(f.name) + '</span><span class="nn">' + fmt(f.price) + '</span>';
+        c.innerHTML = '<span class="ic">' + pokIcon(f.name, f.icon) + '</span><span class="nm">' + esc(f.name) + '</span><span class="nn">' + fmt(f.price) + '</span>';
         c.addEventListener('click', function () { placeFacility(f); });
         grid.appendChild(c);
       });
@@ -27323,7 +27367,7 @@ window.HERO3D = (function () {
     const grid = el('div', 'p3p-grid');
     PS.storage.forEach(function (s, i) {
       const c = el('button', 'p3p-item');
-      c.innerHTML = '<span class="ic">' + s.icon + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '');
+      c.innerHTML = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '');
       c.addEventListener('click', function () {
         showDialog(s.name, '수납장에서 꺼낼까요?', [
           { label: '1개 꺼내기', run: function () { withdraw(s, 1); } },
@@ -27399,7 +27443,7 @@ window.HERO3D = (function () {
     if (!seeds.length) html += '<div class="p3p-empty" style="margin-top:8px">가방에 씨앗·묘목·꽃씨가 없어요 — 프렌들리숍의 씨앗 코너에서 살 수 있어요</div>';
     else {
       html += '<div class="p3p-list" style="margin-top:8px">' + seeds.map(function (b, i) {
-        return '<div class="p3p-row"><span class="ic">' + (b.icon || '🌱') + '</span><div class="tx"><b>' + esc(b.name) + '</b><small>' + (b.n > 1 ? ('보유 ' + b.n) : '보유 1') + '</small></div><button class="seed-pick" data-i="' + i + '">심기</button></div>';
+        return '<div class="p3p-row"><span class="ic">' + pokIcon(b.name, b.icon || '🌱') + '</span><div class="tx"><b>' + esc(b.name) + '</b><small>' + (b.n > 1 ? ('보유 ' + b.n) : '보유 1') + '</small></div><button class="seed-pick" data-i="' + i + '">심기</button></div>';
       }).join('') + '</div>';
     }
     const d = showDialog('🌱 씨앗 심기', html, [{ label: '닫기', run: function () { closeDialog(); } }]);
@@ -27433,7 +27477,7 @@ window.HERO3D = (function () {
     if (!seeds.length) g.appendChild(el('div', 'p3p-empty', '상점에서 씨앗이나 묘목을 사 보세요'));
     seeds.forEach(function (s) {
       const row = el('div', 'p3p-row');
-      row.innerHTML = '<span class="ic">' + s.icon + '</span><div class="tx"><b>' + esc(s.name) + '</b><small>심기</small></div><button class="p3p-buy">심기</button>';
+      row.innerHTML = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><div class="tx"><b>' + esc(s.name) + '</b><small>심기</small></div><button class="p3p-buy">심기</button>';
       row.querySelector('button').addEventListener('click', function () {
         const tl = tilledUnder();
         const spot = tl ? { x: tl.x, z: tl.z } : null;
@@ -27447,7 +27491,7 @@ window.HERO3D = (function () {
     PS.farm.forEach(function (f) {
       const ready = Date.now() - f.planted > f.grow;
       const c = el('button', 'p3p-item');
-      c.innerHTML = '<span class="ic">' + (ready ? f.icon : '🌱') + '</span><span class="nm">' + esc(f.name) + '</span><span class="nn">' + (ready ? '수확' : '자라는 중') + '</span>';
+      c.innerHTML = '<span class="ic">' + pokIcon(f.name, ready ? f.icon : '🌱') + '</span><span class="nm">' + esc(f.name) + '</span><span class="nn">' + (ready ? '수확' : '자라는 중') + '</span>';
       c.addEventListener('click', function () {
         if (!ready) { f.watered = true; toast('물을 줬어요'); return; }
         addItem(f.name, f.icon, 2, { cat: '작물' });
