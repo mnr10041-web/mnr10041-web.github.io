@@ -3203,10 +3203,12 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .v3picnic .v3pic-hero .fig { width: 58px; height: 84px; border-radius: 26px 26px 16px 16px;
   background: linear-gradient(160deg, #6B4FA8, #4A3380); box-shadow: 0 6px 14px rgba(40,20,80,.3); }
 .v3picnic .v3pic-hero b { margin-top: 3px; font-size: 11px; background: rgba(255,255,255,.85); border-radius: 8px; padding: 1px 6px; }
-/* 주인공 2D 그림 — 발밑이 땅에 닿게 두고, 그림자로 붙여 준다 */
-.v3picnic .v3pic-hero-art { width: 78px; height: 96px; display: flex; align-items: flex-end; justify-content: center;
-  filter: drop-shadow(0 6px 8px rgba(40, 20, 70, .32)); }
+/* 주인공 전신 2D 그림 — 발밑이 땅에 닿게 두고, 그림자로 붙여 준다 */
+.v3picnic .v3pic-hero-art { width: 132px; height: 182px; display: flex; align-items: flex-end; justify-content: center;
+  filter: drop-shadow(0 7px 9px rgba(40, 20, 70, .34)); animation: pichero 3.2s ease-in-out infinite; }
 .v3picnic .v3pic-hero-art img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+@keyframes pichero { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (max-height: 700px) { .v3picnic .v3pic-hero-art { width: 104px; height: 144px; } }
 .v3pic-mon { position: absolute; display: flex; flex-direction: column; align-items: center; animation: picbob 2.4s ease-in-out infinite; }
 .v3pic-mon b { font-size: 10.5px; background: rgba(255,255,255,.86); border-radius: 8px; padding: 0 5px; }
 @keyframes picbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
@@ -17628,11 +17630,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return '<div class="v3pic-mon" style="left:' + p[0] + '%;top:' + p[1] + '%;animation-delay:' + (i * 0.22) + 's">' +
         monImg(m, 58) + '<b>' + esc(m.name) + '</b></div>';
     }).join('');
-    /* 피크닉 주인공 — 보라색 도형 대신 고른 주인공(리코·로드·도트)의 공식 2D 그림 */
-    const heroUrl = portraitFor(protagId());
-    const heroFig = heroUrl
-      ? '<div class="v3pic-hero-art"><img src="' + heroUrl + '" alt="' + esc(PS.name || protagonistName()) + '"></div>'
-      : '<div class="fig"></div>';
+    /* 피크닉 주인공 — 얼굴 초상이 아니라 **전신 2D 그림**을 세운다.
+       assets/chars/{liko|roy|dot}_full.webp(애니메이션풍 전신) → 없으면 HEROIMG 전신 SVG → 그것도 없으면 초상. */
+    const heroId = protagId();
+    const heroName = esc(PS.name || protagonistName());
+    const fullUrl = 'assets/chars/' + (PROTAG[heroId] ? heroId : 'liko') + '_full.webp';
+    const svgUrl = (window.HEROIMG && HEROIMG.svg) ? HEROIMG.svg(heroId) : '';
+    const fallback = svgUrl || portraitFor(heroId);
+    const heroFig = '<div class="v3pic-hero-art"><img src="' + fullUrl + '" alt="' + heroName + '"' +
+      (fallback ? ' onerror="this.onerror=null;this.src=\'' + fallback + '\'"' : '') + '></div>';
     return '<div class="sky"><i class="sun"></i><i class="cloud c1"></i><i class="cloud c2"></i></div>' +
       '<div class="ground"><div class="blanket"></div>' +
       '<div class="v3pic-hero">' + heroFig + '<b>' + esc(PS.name || protagonistName()) + '</b></div>' + mons +
