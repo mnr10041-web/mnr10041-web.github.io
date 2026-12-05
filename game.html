@@ -875,9 +875,58 @@ img, svg { max-width: 100%; }
 .pz-next i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .dex-card.new::after { content: "NEW"; position: absolute; top: 4px; right: 4px; font-size: 8px; font-weight: 900; color: #fff; background: var(--red); border-radius: 5px; padding: 1px 4px; }
 
-/* ── 난이도 다중 선택(기본·도전·심화 + 두 가지 섞기) ───────── */
-.diff-row.diff-multi button.on { background: #E64A3B; border-color: #E64A3B; color: #fff; }
-.diff-row.diff-multi button.on + button.on { background: #7B4BE0; border-color: #7B4BE0; }
+/* ── 난이도 다중 선택(기본·도전·심화 — 1~3개 함께) ───────── */
+.diff-row.diff-multi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.diff-row.diff-multi .diff-btn {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  padding: 11px 4px 9px; min-height: 78px; border-radius: 15px;
+  background: #fff; border: 2px solid var(--line); box-shadow: 0 2px 0 #EADFC8;
+  font-weight: 900; color: #6B5A40; text-align: center;
+  transition: transform .08s ease, background .12s ease, border-color .12s ease;
+}
+.diff-row.diff-multi .diff-btn:active { transform: scale(.97); }
+.diff-btn .di { font-size: 19px; line-height: 1.15; }
+.diff-btn .dn { font-size: 14px; line-height: 1.2; }
+.diff-btn .dd { font-size: 10px; font-weight: 700; color: #8C8371; line-height: 1.2; }
+.diff-btn .ck {
+  position: absolute; top: 5px; right: 5px; width: 17px; height: 17px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 900; color: transparent; background: #F1E8D4; border: 1.5px solid #E2D6BB;
+}
+.diff-btn.on .ck { color: #fff; border-color: transparent; }
+.diff-btn.diff-basic.on { background: #EAF8EF; border-color: #3B8A55; box-shadow: 0 2px 0 #B6DFC4; }
+.diff-btn.diff-basic.on .dn { color: #2E7D4F; }
+.diff-btn.diff-basic.on .dd { color: #4B8A66; }
+.diff-btn.diff-basic.on .ck { background: #3B8A55; }
+.diff-btn.diff-challenge.on { background: #FFF1E9; border-color: #E4573D; box-shadow: 0 2px 0 #F3C2B6; }
+.diff-btn.diff-challenge.on .dn { color: #C4432B; }
+.diff-btn.diff-challenge.on .dd { color: #A96A55; }
+.diff-btn.diff-challenge.on .ck { background: #E4573D; }
+.diff-btn.diff-deep.on { background: #F3EEFF; border-color: #7C5CBF; box-shadow: 0 2px 0 #D6C8F2; }
+.diff-btn.diff-deep.on .dn { color: #6344A6; }
+.diff-btn.diff-deep.on .dd { color: #7E6AA8; }
+.diff-btn.diff-deep.on .ck { background: #7C5CBF; }
+.diff-hint { margin: 7px 0 0; text-align: center; font-size: 11.5px; font-weight: 700; color: #8B7A5C; }
+.diff-hint b { color: #C4432B; }
+
+/* ── 첫 화면: 수준·난이도 고르기 ───────────────── */
+.lvl-wrap { max-width: 640px; margin: 0 auto; }
+.lvl-head { text-align: center; margin: 2px 0 12px; }
+.lvl-head h2 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: -.3px; color: var(--ink); }
+.lvl-sub { margin-top: 5px; font-size: 12.5px; color: var(--ink2); }
+.lvl-sec { display: flex; align-items: center; gap: 7px; margin: 15px 0 8px; font-size: 12.5px; font-weight: 900; color: #6B5A40; }
+.lvl-sec b { width: 18px; height: 18px; border-radius: 50%; background: #E64A3B; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+.lvl-sec em { font-style: normal; font-size: 10.5px; font-weight: 900; color: #8B6A2C; background: #FFF3D9; border: 1px solid #EBD9B4; padding: 1px 7px; border-radius: 99px; }
+.lvl-sec .line { flex: 1; height: 1px; background: var(--line); }
+.lvl-start { margin-top: 14px; }
+.sw-levelpick .lvtxt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
+.sw-levelpick .lvtxt b { font-size: 13px; font-weight: 900; }
+.sw-levelpick .lvtxt small { font-size: 10.5px; font-weight: 800; color: #6344A6; background: #F3EEFF; border: 1px solid #DED1F7; border-radius: 99px; padding: 1px 8px; align-self: flex-start; white-space: nowrap; }
+@media (max-width: 374px) {
+  .diff-btn .dn { font-size: 13px; }
+  .diff-btn .dd { font-size: 9.5px; }
+  .lvl-head h2 { font-size: 18.5px; }
+}
 .sw-diffchip { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 11px; font-size: 11.5px; font-weight: 900; color: #6B5A40; }
 
 /* 파트너·주인공 공식 2D 그림 (작은 SVG 팬아트 대신) */
@@ -3364,7 +3413,6 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 
   <main id="screens">
     <section id="scr-splash" class="screen on nopad"></section>
-    <section id="scr-partner" class="screen"></section>
     <section id="scr-level" class="screen"></section>
     <section id="scr-home" class="screen"></section>
     <section id="scr-modes" class="screen"></section>
@@ -6833,7 +6881,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       played: {},
       wrongCount: {},
       wrongList: [],
-      level: { mode: 'grade', id: 'e4', diff: 'normal', diffs: ['basic'] },
+      level: { mode: 'grade', id: 'e4', diff: 'hard', diffs: ['basic', 'challenge'] },
       master: false,
       poko: null,
       battle: null,
@@ -6869,7 +6917,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         ['date', 'playedMs', 'remoteMs', 'extraMs', 'solved', 'expGained', 'pinHash', 'pinSalt'].forEach(function (k) {
           if (o.time[k] === undefined) o.time[k] = base.time[k];
         });
+        if (!o.level || typeof o.level !== 'object') o.level = base.level;
         this.state = o;
+        const beforeD = JSON.stringify(o.level.diffs);
+        o.level.diffs = this.cleanDiffs(o.level.diffs);     /* 문자열·1개짜리 예전 값도 2개 이상으로 */
+        o.level.diff = o.level.diffs.some(function (d) { return d !== 'basic'; }) ? 'hard' : 'normal';
+        if (JSON.stringify(o.level.diffs) !== beforeD) this.save();
         this.ensureToday();
         return true;
       } catch (e) { return false; }
@@ -6890,7 +6943,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (!s || !s.partner || !Array.isArray(s.wrongList)) throw new Error('이 파일은 게임 저장 파일이 아니에요.');
       const base = DEF();
       Object.keys(base).forEach(function (k) { if (s[k] === undefined) s[k] = base[k]; });
+      if (!s.level || typeof s.level !== 'object') s.level = base.level;
       this.state = s;
+      s.level.diffs = this.cleanDiffs(s.level.diffs);
+      s.level.diff = s.level.diffs.some(function (d) { return d !== 'basic'; }) ? 'hard' : 'normal';
       this.ensureToday();
       this.save();
       return true;
@@ -7125,38 +7181,59 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const l = this.level();
       return l.tier === null || l.tier === undefined ? null : l.tier;
     },
-    diff: function () { return this.state.level.diff === 'hard' ? 'hard' : 'normal'; },
+    diff: function () { return this.diffs().some(function (d) { return d !== 'basic'; }) ? 'hard' : 'normal'; },
     setDiff: function (d) {
-      this.state.level.diff = d === 'hard' ? 'hard' : 'normal';
-      this.state.level.diffs = [d === 'hard' ? 'challenge' : 'basic'];
-      this.save();
+      this.setDiffs([d === 'hard' ? 'challenge' : 'basic']);
     },
     /* ── 난이도: 기본 · 도전 · 심화 ──
-       한 개만 고르거나, 두 개를 함께 골라 문제를 섞어 낼 수 있다(반반). */
+       세 단계 중 2개 또는 3개를 함께 고를 수 있고 고른 단계의 문제가 섞여 나온다.
+       (1개만 저장돼 있던 예전 값은 2개로 보정하고, 단일 문자열도 배열로 바꿔 읽는다) */
     DIFF_OFFSET: { basic: 0, challenge: 1, deep: 2 },
     DIFF_NAME: { basic: '기본', challenge: '도전', deep: '심화' },
+    DIFF_ORDER: ['basic', 'challenge', 'deep'],
+    DIFF_MIN: 2,
+    DIFF_MAX: 3,
+    /* 저장된 값(배열·문자열·없음)을 항상 쓸 수 있는 배열로 정리한다 */
+    cleanDiffs: function (raw) {
+      const ok = this.DIFF_ORDER;
+      let a = [];
+      if (Array.isArray(raw)) a = raw.slice();
+      else if (typeof raw === 'string' && raw) a = [raw];   /* 예전 단일 문자열 저장 호환 */
+      a = a.map(function (d) { return String(d == null ? '' : d).toLowerCase(); })
+           .filter(function (d, i, arr) { return ok.indexOf(d) >= 0 && arr.indexOf(d) === i; });
+      if (!a.length) {
+        const old = (this.state && this.state.level) ? this.state.level.diff : '';
+        a = [old === 'hard' ? 'challenge' : 'basic'];
+      }
+      /* 최소 2단계 — 1개만 있으면 바로 단계를 더해 준다 */
+      while (a.length < this.DIFF_MIN) {
+        const add = ok.filter(function (d) { return a.indexOf(d) < 0; })[0];
+        if (!add) break;
+        a.push(add);
+      }
+      /* 화면·문제 순서가 늘 같도록 기본 → 도전 → 심화 순으로 */
+      a.sort(function (x, y) { return ok.indexOf(x) - ok.indexOf(y); });
+      return a.slice(0, this.DIFF_MAX);
+    },
     diffs: function () {
-      const ok = ['basic', 'challenge', 'deep'];
-      let arr = Array.isArray(this.state.level.diffs) ? this.state.level.diffs : [];
-      arr = arr.filter(function (d, i) { return ok.indexOf(d) >= 0 && arr.indexOf(d) === i; }).slice(0, 2);
-      if (!arr.length) arr = [this.diff() === 'hard' ? 'challenge' : 'basic'];
-      return arr;
+      const raw = (this.state && this.state.level) ? this.state.level.diffs : null;
+      const a = this.cleanDiffs(raw);
+      if (this.state && this.state.level) this.state.level.diffs = a;  /* 문자열·깨진 값도 바로잡아 둔다 */
+      return a;
     },
     setDiffs: function (arr) {
-      const ok = ['basic', 'challenge', 'deep'];
-      let a = (arr || []).filter(function (d, i) { return ok.indexOf(d) >= 0 && arr.indexOf(d) === i; }).slice(0, 2);
-      if (!a.length) a = ['basic'];
+      const a = this.cleanDiffs(arr);
       this.state.level.diffs = a;
-      this.state.level.diff = a.some(d => d !== 'basic') ? 'hard' : 'normal';
+      this.state.level.diff = a.some(function (d) { return d !== 'basic'; }) ? 'hard' : 'normal';
       this.save();
     },
-    /* 켜고 끄기 — 이미 2개면 가장 먼저 고른 것을 바꾼다 */
+    /* 켜고 끄기 — 최소 2개는 남긴다(2개일 때는 끄지 않음), 3개까지 함께 켤 수 있다 */
     toggleDiff: function (d) {
-      if (['basic', 'challenge', 'deep'].indexOf(d) < 0) return this.diffs();
+      if (this.DIFF_ORDER.indexOf(d) < 0) return this.diffs();
       let a = this.diffs().slice();
       const i = a.indexOf(d);
-      if (i >= 0) { if (a.length > 1) a.splice(i, 1); }
-      else { a.push(d); if (a.length > 2) a.shift(); }
+      if (i >= 0) { if (a.length > this.DIFF_MIN) a.splice(i, 1); }
+      else a.push(d);
       this.setDiffs(a);
       return this.diffs();
     },
@@ -7167,7 +7244,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const t = this.tier();
       if (t === null) return null;
       const off = this.DIFF_OFFSET;
-      return this.diffs().map(d => Math.min(4, t + (off[d] || 0)));
+      const out = [];
+      this.diffs().forEach(function (d) {
+        const v = Math.max(0, Math.min(4, t + (off[d] || 0)));
+        if (out.indexOf(v) < 0) out.push(v);
+      });
+      return out;
     },
     playTier: function () {
       const ts = this.playTiers();
@@ -9362,7 +9444,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (name === 'locked') UI.renderLocked();
       if (name === 'gate') UI.renderGate();
       if (name === 'level') UI.renderLevel();
-      if (name === 'partner') UI.renderPartner();
       if (window.TK) TK.render();
       window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
     },
@@ -9581,7 +9662,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
     /* ── 시작 화면 ── */
     renderSplash: function () {
-      const saved = !!S.state.partner;
+      /* 처음 화면에서는 캐릭터(파트너)를 고르지 않는다 — 각 게임 안에서 고른다.
+         처음이면 바로 수준·난이도 고르기로, 진행이 있으면 이어하기로 간다. */
+      const saved = !!S.state.seenIntro;
       const html =
         '<div class="splash">' +
         '<div class="sw-splash-hero">' +
@@ -9603,83 +9686,47 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         '<div class="start-row">' +
         (saved
           ? '<button class="btn primary wide" id="btnContinue">▶ 모험 이어하기</button>' +
-            '<button class="btn wide" id="btnNewPart">파트너 다시 고르기</button>'
+            '<button class="btn wide" id="btnNewStart">수준·난이도 다시 고르기</button>'
           : '<button class="btn primary wide" id="btnStart">▶ 모험 시작하기</button>') +
         '</div>' +
         '<div class="small-note">인터넷 없이도 즐길 수 있어요 · 진행 상황은 이 기기에 자동 저장</div>' +
         '</div>';
       $('#scr-splash').innerHTML = html;
-      const bs = $('#btnStart'), bc = $('#btnContinue'), bn = $('#btnNewPart');
-      if (bs) bs.addEventListener('click', function () { SND.resume(); SND.tap(); UI.go('partner'); });
+      const bs = $('#btnStart'), bc = $('#btnContinue'), bn = $('#btnNewStart');
+      if (bs) bs.addEventListener('click', function () { SND.resume(); SND.tap(); UI.go('level'); });
       if (bc) bc.addEventListener('click', function () {
         SND.resume(); SND.tap(); UI.startBgmIfNeeded();
         if (!S.gateUnlocked()) UI.showGate(); else UI.go('home');
       });
-      if (bn) bn.addEventListener('click', function () { SND.tap(); UI.go('partner'); });
+      if (bn) bn.addEventListener('click', function () { SND.resume(); SND.tap(); UI.go('level'); });
     },
 
     startBgmIfNeeded: function () {
       if (S.state.sound.bgm) SND.setBgm(true);
     },
 
-    /* ── 파트너 선택 ── */
-    renderPartner: function () {
-      const keys = Object.keys(LINES);
-      let html = '<div class="center" style="margin:4px 0 14px">' +
-        '<h2 style="font-size:21px;font-weight:900">파트너를 골라 주세요</h2>' +
-        '<div class="muted" style="font-size:12.5px;margin-top:4px">함께 모험할 트레이너와 포켓몬이에요</div></div>';
-      keys.forEach(function (k) {
-        const L = LINES[k], PM = P.LINES[k];
-        const st1 = P.byId[PM.stages[0]], st3 = P.byId[PM.stages[2]];
-        html += '<button class="partner-card" data-partner="' + k + '">' +
-          '<span class="pc-art">' + partnerArtFor(k) + '<span class="tr bust"><img src="' + ((window.HEROIMG && HEROIMG.bust) ? HEROIMG.bust(k) : '') + '" alt=""></span></span>' +
-          '<span class="pc-body">' +
-          '<span class="pc-name">' + PM.trainer + ' &amp; ' + st1.name + '</span>' +
-          '<span class="pc-line">' + st1.kind + ' · ' + st1.name + ' → ' + st3.name + '</span>' +
-          '<span class="pc-tags"><span class="pc-tag">' + esc(pickLineFor(k, 'greet')) + '</span></span>' +
-          '</span></button>';
-      });
-      html += '<div class="card" style="padding:12px 14px;margin-top:10px;background:#FFFBF0;border:2px dashed #E8D3A6">' +
-        '<div style="font-size:12px;font-weight:900;color:#B06A1E;margin-bottom:4px">📖 모험 이야기</div>' +
-        '<div style="font-size:12px;color:#5C5545;line-height:1.5">리코의 펜던트가 빛나면 전설의 테라파고스가 깨어난대요. 세 친구 리코·로드·도트와 함께 그 비밀을 찾아 문제의 세계로 떠나요!</div></div>';
-      html += '<div class="range-note">파트너는 문제를 맞힐수록 경험치를 얻고, 두 번 진화해요. 도감에는 ' + S.DEX.length + '종의 포켓몬이 있어요.</div>';
-      $('#scr-partner').innerHTML = html;
-      $$('#scr-partner .partner-card').forEach(function (b) {
-        b.addEventListener('click', function () {
-          const k = b.dataset.partner;
-          SND.tap();
-          SND.cry(P.LINES[k].stages[0]);
-          S.state.partner = k; S.state.stage = 0; S.state.exp = 0;
-          S.state.seenIntro = true;
-          S.state.dex[P.LINES[k].stages[0]] = true;
-          S.save();
-          UI.go('level');
-          UI.toast('파트너가 정해졌어요! 이제 수준을 골라 주세요');
-        });
-      });
-    },
-
-    /* ── 수준 선택 ── */
+    /* ── 첫 화면: 수준(학년·나이대·통합) + 난이도(기본·도전·심화) ──
+       캐릭터(파트너) 선택은 없다 — 각 게임 안에서 고른다.
+       난이도는 2~3개를 함께 고를 수 있고, 고른 단계가 문제에 섞여 나온다. */
     renderLevel: function () {
       const st = S.state;
       const mode = st.level.mode;
       let list = S.GRADES;
       if (mode === 'age') list = S.AGES;
       if (mode === 'mix') list = [S.MIX];
-      let html = '<div class="center" style="margin:2px 0 12px">' +
-        '<h2 style="font-size:20px;font-weight:900">수준을 골라 주세요</h2>' +
-        '<div class="muted" style="font-size:12.5px;margin-top:3px">고른 수준에 맞춰 문제와 난이도가 바뀌어요</div></div>' +
+      const ds = S.diffs();
+      const DIFF_ICON = { basic: '🌱', challenge: '🔥', deep: '💎' };
+      const DIFF_DESC = { basic: '해당 학년 기본', challenge: '한 단계 위', deep: '두 단계 위' };
+      let html = '<div class="lvl-wrap">' +
+        '<div class="lvl-head">' +
+        '<h2>수준과 난이도를 골라 주세요</h2>' +
+        '<div class="lvl-sub">학년·나이대로 문제 범위를, 난이도로 문제 단계를 정해요</div></div>' +
+        '<div class="lvl-sec"><b>1</b><span>수준</span><i class="line"></i></div>' +
         '<div class="tabs">' +
         '<button data-lmode="grade" class="' + (mode === 'grade' ? 'on' : '') + '">학년별</button>' +
         '<button data-lmode="age" class="' + (mode === 'age' ? 'on' : '') + '">나이대별</button>' +
         '<button data-lmode="mix" class="' + (mode === 'mix' ? 'on' : '') + '">통합</button>' +
-        '</div>' +
-        '<div class="diff-row diff-multi"><span>난이도</span>' +
-        ['basic', 'challenge', 'deep'].map(function (d) {
-          return '<button data-diffc="' + d + '" class="' + (S.diffs().indexOf(d) >= 0 ? 'on' : '') + '">' + S.DIFF_NAME[d] + '</button>';
-        }).join('') +
-        '</div>' +
-        '<div class="muted" style="font-size:11.5px;margin:-4px 0 8px;text-align:center">한 가지를 고르거나, 두 가지를 함께 골라 문제를 반반 섞어요</div>';
+        '</div>';
       if (mode === 'mix') {
         html += '<div class="grade-grid"><button class="grade-btn ' + (st.level.id === 'mix' ? 'on' : '') + '" data-lid="mix">' +
           '<span>🔀 통합</span><small>전 수준 혼합</small></button></div>';
@@ -9691,12 +9738,25 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         });
         html += '</div>';
       }
+      html += '<div class="lvl-sec"><b>2</b><span>난이도</span><em>' + ds.length + '/3 선택</em><i class="line"></i></div>' +
+        '<div class="diff-row diff-multi">' +
+        ['basic', 'challenge', 'deep'].map(function (d) {
+          const on = ds.indexOf(d) >= 0;
+          return '<button data-diffc="' + d + '" class="diff-btn diff-' + d + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+            '<span class="di">' + DIFF_ICON[d] + '</span>' +
+            '<span class="dn">' + S.DIFF_NAME[d] + '</span>' +
+            '<span class="dd">' + DIFF_DESC[d] + '</span>' +
+            '<span class="ck" aria-hidden="true">' + (on ? '✓' : '') + '</span></button>';
+        }).join('') +
+        '</div>' +
+        '<div class="diff-hint">' + (ds.length >= 3
+          ? '<b>3단계 모두</b> 골랐어요 — 기본·도전·심화 문제가 골고루 섞여 나와요'
+          : '고른 <b>' + ds.length + '단계</b> 문제가 섞여 나와요 · 최소 2개, 하나 더 고를 수 있어요') + '</div>';
       const t = S.tier();
       html += '<div class="range-note">' + (t === null
         ? '통합 모드예요. 쉬운 문제부터 어려운 문제까지 섞여 나와요.'
-        : '지금 수준: <b>' + esc(S.levelLabel()) + '</b> · 문제 단계 ' + (t + 1) + '/5 · 난이도 <b>' + esc(S.diffLabel()) + '</b>' +
-          (S.diffs().length > 1 ? ' (두 단계를 반반 섞어요)' : '')) + '</div>';
-      html += '<div style="margin-top:14px"><button class="btn primary wide" id="lvlDone">이 수준으로 시작</button></div>';
+        : '지금 수준: <b>' + esc(S.levelLabel()) + '</b> · 문제 단계 ' + (t + 1) + '/5 · 난이도 <b>' + esc(S.diffLabel()) + '</b>') + '</div>';
+      html += '<div class="lvl-start"><button class="btn primary wide" id="lvlDone">이 수준으로 시작</button></div></div>';
       $('#scr-level').innerHTML = html;
       $$('#scr-level .tabs button').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -9712,8 +9772,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       });
       $$('#scr-level [data-diffc]').forEach(function (b) {
         b.addEventListener('click', function () {
+          const d = b.dataset.diffc;
+          const cur = S.diffs();
+          if (cur.length <= 2 && cur.indexOf(d) >= 0) {       /* 최소 2개는 유지 */
+            SND.wrong();
+            UI.toast('난이도는 2개 이상 선택해 주세요');
+            return;
+          }
           SND.tap();
-          S.toggleDiff(b.dataset.diffc);
+          S.toggleDiff(d);
           UI.renderLevel();
         });
       });
@@ -9727,9 +9794,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       });
       $('#lvlDone').addEventListener('click', function () {
         SND.tap();
+        UI.startBgmIfNeeded();
         S.state.seenIntro = true; S.save();
         if (!S.gateUnlocked()) UI.showGate(); else UI.go('home');
-        if (S.state.sound.bgm) SND.setBgm(true);
       });
     },
 
@@ -9763,7 +9830,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         '</div>';
 
       html += '<button class="sw-levelpick" id="pickLevel">' +
-        '<span class="tag">LEVEL</span><span>🎯 ' + esc(S.levelLabel()) + '</span>' +
+        '<span class="tag">LEVEL</span>' +
+        '<span class="lvtxt"><b>🎯 ' + esc(S.levelLabel()) + '</b>' +
+        '<small>난이도 ' + esc(S.diffLabel()) + '</small></span>' +
         '<span class="go">변경 ›</span></button>';
 
       if (!S.gateUnlocked()) {
@@ -10685,6 +10754,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (lv === 'advanced' || lv === 'adv') {
       var adv = cands.filter(function (q) { return q.lv === 'advanced'; });
       if (adv.length >= Math.min(n, 4)) cands = adv;
+    } else if (lv === 'normal') {
+      var nm = cands.filter(function (q) { return q.lv === 'normal'; });
+      if (nm.length >= Math.min(n, 4)) cands = nm;
     } else if (lv === 'basic') {
       var ba = cands.filter(function (q) { return q.lv === 'basic'; });
       if (ba.length >= Math.min(n, 4)) cands = ba;
@@ -11043,17 +11115,27 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         it.atk = ATTACK[real];
         return it;
       }
-      /* 난이도: 한 단계(opt.tier) 또는 섞인 두 단계(opt.tiers) — 없으면 저장된 선택을 쓴다 */
-      let tierPool = null;
-      if (Array.isArray(opt.tiers) && opt.tiers.length) tierPool = opt.tiers.slice();
-      else if (opt.tier != null) tierPool = [opt.tier];
-      else if (window.STORE && STORE.playTiers) {
-        const ts = STORE.playTiers();
-        if (ts && ts.length) tierPool = ts.slice();
+      /* 난이도: 고른 단계 집합(기본·도전·심화 중 1~3개)에서 한 단계를 뽑는다.
+         - 단계(tier)는 그 단계의 문제 범위, 값(lv)은 공용 문제 은행의 문항 난이도로 쓴다. */
+      const OFF = (window.STORE && STORE.DIFF_OFFSET) || { basic: 0, challenge: 1, deep: 2 };
+      const OKD = ['basic', 'challenge', 'deep'];
+      let dsel = (Array.isArray(opt.diffs) && opt.diffs.length) ? opt.diffs.slice() : null;
+      if (!dsel && window.STORE && STORE.diffs) dsel = STORE.diffs();
+      dsel = (dsel || []).filter(function (d, i, a) { return OKD.indexOf(d) >= 0 && a.indexOf(d) === i; });
+      if (!dsel.length) dsel = ['basic'];
+      const di = rnd(dsel.length);
+      const dkey = dsel[di];
+      const baseTier = (opt.tier != null) ? opt.tier : ((window.STORE && STORE.tier) ? STORE.tier() : null);
+      let tier;
+      if (baseTier != null && baseTier !== undefined) {
+        tier = Math.max(0, Math.min(4, baseTier + (OFF[dkey] || 0)));
+      } else {
+        const ts0 = (Array.isArray(opt.tiers) && opt.tiers.length) ? opt.tiers
+          : ((window.STORE && STORE.playTiers) ? STORE.playTiers() : null);
+        tier = (ts0 && ts0.length) ? ts0[Math.min(di, ts0.length - 1)] : 1;
       }
-      if (!tierPool || !tierPool.length) tierPool = [1];
-      const tier = tierPool.length > 1 ? tierPool[rnd(tierPool.length)] : tierPool[0];
-      const hard = !!opt.hard;
+      const hard = !!opt.hard || dkey !== 'basic';
+      const bankLevel = { basic: 'basic', challenge: 'normal', deep: 'advanced' }[dkey] || '';
       /* 공용 문제 은행(2,000제) — 학습앱과 같은 14일 기록을 쓴다 */
       if (sid !== 'hanja' && window.QB) {
         try {
@@ -11062,7 +11144,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           if (!gid || !/^[emh][1-6]$/.test(gid)) gid = ['e1', 'e3', 'e5', 'm1', 'h1'][tier] || 'e4';
           const bs = sid === 'hist' ? 'soc' : sid;
           if (QB.ready(gid, bs)) {
-            const arr = QB.takeGame(gid, bs, 1, { level: hard ? 'advanced' : '' });
+            const arr = QB.takeGame(gid, bs, 1, { level: bankLevel });
             /* 보기 검사 — 보기가 모자라거나 같은 보기가 두 번, 정답 번호가 어긋난 문항은 쓰지 않는다 */
             const it0 = arr && arr.length ? arr[0] : null;
             const sane = it0 && Array.isArray(it0.opts) && it0.opts.length >= 2 &&
@@ -11079,8 +11161,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       let p = pools(sid, tier, hard);
       if (!p || !p.length) return calc(tier, rnd(30));
       const hardOnes = p.filter(x => x.lv === 2);
-      if (hard && hardOnes.length >= 2) p = hardOnes;
-      else if (!hard && hardOnes.length && Math.random() < 0.55) p = hardOnes;
+      if (dkey === 'deep' && hardOnes.length >= 1) p = hardOnes;
+      else if (dkey === 'basic' && hardOnes.length && p.length - hardOnes.length >= 4) p = p.filter(x => x.lv !== 2);
+      else if (dkey === 'challenge' && hardOnes.length && Math.random() < 0.5) p = hardOnes;
+      else if (hard && hardOnes.length >= 2) p = hardOnes;
       const it = normalize(pick(p, sid + ':' + tier + ':' + (hard ? 'h' : 'n'), gameId, pools(sid, tier, false)));
       it.tier = tier;
       return it;
@@ -29984,6 +30068,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function boot() {
     const S = window.STORE;
     S.load();
+    /* 처음 화면에서 캐릭터(파트너) 선택을 없앴으므로, 고른 적이 없으면 기본 파트너(리코·나오하)를 쓴다. */
+    if (!S.state.partner) { S.state.partner = 'naoha'; S.state.stage = 0; S.save(); }
     SND.setSfx(S.state.sound.sfx);
     SND.setVoice(S.state.sound.voice);
     SND.bgmOn = !!S.state.sound.bgm;
