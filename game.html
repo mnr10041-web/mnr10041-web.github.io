@@ -1236,6 +1236,10 @@ body {
 .sw-tile.hist { background: linear-gradient(135deg, #F5C862, #C98A22 55%, #8C5A0E); }
 .sw-tile.sci { background: linear-gradient(135deg, #5BE0E8, #2A9AA8 55%, #186E7A); }
 .sw-tile.hanja { background: linear-gradient(135deg, #8FD3F4, #3D7FB8 55%, #1E4E78); }
+/* 과목 묶음 타일 — 국+영+수 / 국+영+수+사+과+역사 */
+.sw-tile.core3 { background: linear-gradient(135deg, #FF8A5C, #E4453D 55%, #A82A50); }
+.sw-tile.all6 { background: linear-gradient(135deg, #6FA0FF, #4356DA 52%, #2A2F8C); }
+.sw-tile.wide { grid-column: 1 / -1; }
 .sw-tile .hanja-lv { position: relative; z-index: 1; font-size: 9.5px; font-weight: 800; color: #EAF7FF; }
 
 .sw-tip {
@@ -6925,6 +6929,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '블록을 쌓아 연쇄를 만들고 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
         { id: 'm3', name: '포코피아 마을 복원', desc: '문제로 기술·재료를 모아 황폐한 마을을 되살려요', icon: '🏡', kind: 'poko' }
       ] },
+    { id: 'soc', name: '사회', emoji: '🌏', color: '#6B7FC4', bg: '#EEF1FC', tag: '지리·경제·생활',
+      modes: [
+        { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '팔데아를 탐험하고 타입 상성·테라스탈로 싸워요', icon: '⚡', kind: 'tera' },
+        { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '블록을 쌓아 연쇄를 만들고 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
+        { id: 'm3', name: '포코피아 마을 복원', desc: '문제로 기술·재료를 모아 황폐한 마을을 되살려요', icon: '🏡', kind: 'poko' }
+      ] },
     { id: 'hanja', name: '한자', emoji: '🈚', color: '#2F6FA0', bg: '#EAF6FD', tag: '8급~4급', hanja: true,
       modes: [
         { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '팔데아를 탐험하고 타입 상성·테라스탈로 싸워요', icon: '⚡', kind: 'tera' },
@@ -6941,6 +6951,31 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       { id: 'm3', name: '포코피아 마을 복원', desc: '6과목 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
     ]
   };
+
+  /* ── 과목 묶음 — 홈 화면에서 고르는 세 가지 ──
+     국+영+수 · 국+영+수+사+과+역사 · 한자, 그리고 위의 '전과목 섞기' 배너.
+     묶음을 고르면 그 안의 과목 문제가 한 판에 골고루 섞여 나온다. */
+  const GROUPS = [
+    { id: 'core3', name: '국+영+수', emoji: '📚', color: '#E4573D', bg: '#FDECE8', tag: '국어·영어·수학 섞기',
+      subs: ['kor', 'eng', 'math'],
+      modes: [
+        { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '국어·영어·수학 문제를 풀며 팔데아를 탐험해요', icon: '⚡', kind: 'tera' },
+        { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '세 과목 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
+        { id: 'm3', name: '포코피아 마을 복원', desc: '세 과목 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
+      ] },
+    { id: 'all6', name: '국+영+수+사+과+역사', emoji: '🌏', color: '#3B6FD4', bg: '#EAF1FF', tag: '6과목 통합 모험', wide: true,
+      subs: ['kor', 'eng', 'math', 'soc', 'sci', 'hist'],
+      modes: [
+        { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '6과목 문제를 풀며 팔데아를 탐험해요', icon: '⚡', kind: 'tera' },
+        { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '6과목 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
+        { id: 'm3', name: '포코피아 마을 복원', desc: '6과목 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
+      ] }
+  ];
+  const GROUP_SUBS = {};
+  GROUPS.forEach(function (g) { GROUP_SUBS[g.id] = g.subs; });
+  const HANJA = SUBJECTS.filter(function (s) { return s.id === 'hanja'; })[0];
+  /* 홈에 보이는 카드 순서: 국+영+수 · 한자 · 6과목(맨 아래 전체 폭) */
+  const CHOICES = [GROUPS[0], HANJA, GROUPS[1]];
 
   const EVOLVE = [500, 1500];
   const DEX = window.POKE.SPECIES;
@@ -6977,6 +7012,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   const Store = {
     GRADES: GRADE, AGES: AGE, MIX: MIX, MIXSUB: MIXSUB, SUBJECTS: SUBJECTS, EVOLVE: EVOLVE,
+    GROUPS: GROUPS, GROUP_SUBS: GROUP_SUBS, CHOICES: CHOICES, HANJA: HANJA,
     DEX: DEX, WILD: WILD,
     BASE_MS: 120 * 60 * 1000,
     EXTRA_MAX_MS: 60 * 60 * 1000,
@@ -7337,7 +7373,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     },
 
     /* ── 과목 ── */
-    subject: function (id) { return id === 'mix' ? MIXSUB : SUBJECTS.find(s => s.id === id); },
+    /* 과목 묶음(core3·all6)도 과목처럼 다뤄진다 — 화면·모드·기록이 같은 경로를 탄다 */
+    isGroup: function (id) { return !!GROUP_SUBS[id]; },
+    groupSubs: function (id) { return GROUP_SUBS[id] || null; },
+    subject: function (id) {
+      if (id === 'mix') return MIXSUB;
+      const g = GROUPS.filter(function (x) { return x.id === id; })[0];
+      if (g) return g;
+      return SUBJECTS.find(s => s.id === id);
+    },
     mode: function (sid, mid) { const s = this.subject(sid); return s && s.modes.find(m => m.id === mid); },
     hanjaLevelName: function (id) {
       const L = (window.DATA && window.DATA.hanja.levels) || [];
@@ -9907,7 +9951,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const next = S.nextEvo();
       const lp = LINES[st.partner] || LINES.twater;
       const stageName = p ? p.name : '';
-      const subjClass = { kor: 'kor', math: 'math', eng: 'eng', hist: 'hist', sci: 'sci', hanja: 'hanja' };
+      const subjClass = { kor: 'kor', math: 'math', eng: 'eng', hist: 'hist', sci: 'sci', hanja: 'hanja', soc: 'soc', core3: 'core3', all6: 'all6' };
       const curPartner = LINES[st.partner] ? st.partner : 'twater';
 
       /* ── 내 파트너 바꾸기 — 과목 선택 화면 맨 위 ──
@@ -9962,13 +10006,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         '<small>6과목 문제를 한 판에 골고루 섞어요</small></span>' +
         '<span class="play">▶ 시작</span></button>';
 
-      html += '<div class="sw-sec"><b>과목을 골라 모험하기</b><span class="cnt">6과목 × 3게임</span><span class="line"></span></div>';
+      html += '<div class="sw-sec"><b>과목을 골라 모험하기</b><span class="cnt">3가지 묶음 × 3게임</span><span class="line"></span></div>';
       html += '<div class="sw-grid subj-grid">';
-      S.SUBJECTS.forEach(function (su) {
+      S.CHOICES.forEach(function (su) {
         const best = st.best[su.id] || 0;
         const bestTxt = best ? '최고 ' + best + '점' : '첫 도전';
         const hanjaTxt = su.hanja && st.hanjaLevel ? (st.hanjaLevel === 'all' ? '전체 급수' : S.hanjaLevelName(st.hanjaLevel)) : '';
-        html += '<button class="sw-tile subj ' + (subjClass[su.id] || '') + '" data-sub="' + su.id + '">' +
+        html += '<button class="sw-tile subj ' + (subjClass[su.id] || '') + (su.wide ? ' wide' : '') + '" data-sub="' + su.id + '">' +
           '<span class="em">' + su.emoji + '</span>' +
           '<div class="nm">' + su.name + (su.hanja && hanjaTxt ? ' <span class="hanja-lv">' + esc(hanjaTxt) + '</span>' : '') + '</div>' +
           '<div class="mt">' + esc(su.tag) + '</div>' +
@@ -10974,9 +11018,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); const t = b[i]; b[i] = b[j]; b[j] = t; }
     return b;
   };
-  const ATTACK = { kor: '노말', math: '에스퍼', eng: '비행', hist: '바위', sci: '전기', hanja: '강철' };
-  const REAL = ['kor', 'math', 'eng', 'hist', 'sci', 'hanja'];
-  const SNAME = { kor: '국어', math: '수학', eng: '영어', hist: '역사', sci: '과학', hanja: '한자' };
+  const ATTACK = { kor: '노말', math: '에스퍼', eng: '비행', hist: '바위', sci: '전기', soc: '강철', hanja: '강철' };
+  const REAL = ['kor', 'math', 'eng', 'hist', 'sci', 'hanja'];   /* 전과목 섞기 */
+  const SNAME = { kor: '국어', math: '수학', eng: '영어', hist: '역사', sci: '과학', soc: '사회', hanja: '한자' };
 
   function numOpts(ans, spread) {
     const set = [ans];
@@ -11230,12 +11274,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (typeof opt === 'string') opt = { gameId: opt };
       opt = opt || {};
       const gameId = GAMES[opt.gameId] ? opt.gameId : (typeof gameArg === 'string' && GAMES[gameArg] ? gameArg : null);
-      if (sid === 'mix') {
-        const real = REAL[rnd(REAL.length)];
+      const GRP = (window.STORE && STORE.groupSubs) ? STORE.groupSubs(sid) : null;
+      if (sid === 'mix' || GRP) {
+        const members = sid === 'mix' ? REAL : GRP;
+        const real = members[rnd(members.length)];
         const it = QUIZ.next(real, Object.assign({}, opt, { hanjaLevel: opt.hanjaLevel || 'all' }));
         it.subject = real;
         it.subjectName = SNAME[real];
         it.atk = ATTACK[real];
+        it.group = sid === 'mix' ? 'mix' : sid;
         return it;
       }
       /* 난이도: 고른 단계 집합(기본·도전·심화 중 1~3개)에서 한 단계를 뽑는다.
@@ -11265,9 +11312,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           const lvl = (window.STORE && STORE.level) ? STORE.level() : null;
           let gid = lvl && lvl.id ? lvl.id : null;
           if (!gid || !/^[emh][1-6]$/.test(gid)) gid = ['e1', 'e3', 'e5', 'm1', 'h1'][tier] || 'e4';
-          const bs = sid === 'hist' ? 'soc' : sid;
+          const bs = (sid === 'hist' || sid === 'soc') ? 'soc' : sid;
+          /* 역사는 사회 은행의 '역사' 단원만, 사회는 사회 은행 전체 */
+          const qopt = { level: bankLevel };
+          if (sid === 'hist') qopt.units = ['역사'];
           if (QB.ready(gid, bs)) {
-            const arr = QB.takeGame(gid, bs, 1, { level: bankLevel });
+            const arr = QB.takeGame(gid, bs, 1, qopt);
             /* 보기 검사 — 보기가 모자라거나 같은 보기가 두 번, 정답 번호가 어긋난 문항은 쓰지 않는다 */
             const it0 = arr && arr.length ? arr[0] : null;
             const sane = it0 && Array.isArray(it0.opts) && it0.opts.length >= 2 &&
@@ -11281,7 +11331,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }
       if (sid === 'hanja') return hanjaItem(opt.hanjaLevel, gameId);
       if (sid === 'math' && (opt.calc || Math.random() < 0.55)) { const c = calc(tier, rnd(30)); c.tier = tier; return c; }
-      let p = pools(sid, tier, hard);
+      /* 사회는 내장 문제가 따로 없다 — 은행을 못 불러왔을 때는 역사 문제로 대신한다(멈추지 않게) */
+      let p = pools(sid === 'soc' ? 'hist' : sid, tier, hard);
       if (!p || !p.length) return calc(tier, rnd(30));
       const hardOnes = p.filter(x => x.lv === 2);
       if (dkey === 'deep' && hardOnes.length >= 1) p = hardOnes;
@@ -14785,14 +14836,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }, 950);
       return;
     }
-    const sid = (S.state.lastSubject && REAL_SUBJECT.test(S.state.lastSubject)) ? S.state.lastSubject : 'sci';
+    const ls = S.state && S.state.lastSubject;
+    const sid = (ls && (REAL_SUBJECT.test(ls) || (S.isGroup && S.isGroup(ls)))) ? ls : 'sci';
     const q = (window.QUIZ && QUIZ.next) ? QUIZ.next(sid, { tiers: (S.playTiers && S.playTiers()) || [quizTier()], tier: quizTier(), hard: S.diff() === 'hard', gameId: 'violet' }) : null;
     if (!q || !window.QUIZ.ask) return performMove(mv, true);
     battle.busy = true;
     $('#bt-msg').textContent = '문제를 맞히면 위력이 2배!';
     QUIZ.ask(q, function (ok) { battle.busy = false; performMove(mv, ok); }, '기술 · ' + mv[0]);
   }
-  const REAL_SUBJECT = /^(kor|math|eng|hist|sci|hanja)$/;
+  const REAL_SUBJECT = /^(kor|math|eng|hist|sci|soc|hanja)$/;
   function performMove(mv, boosted) {
     battle.busy = true;
     const m = ensureMon(), e = battle.enemy;
@@ -19888,7 +19940,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         (showSkills && skillsHtml ? '<div class="pz2-skills">' + skillsHtml + '</div>' : '') +
         (st.partyFx > 0 && st.partyLog ? '<div class="pz2-partylog">' + esc(st.partyLog) + '</div>' : '') +
         '<div class="pz2-ctrls">' +
-        '<button data-pz="left">◀</button><button data-pz="right">▶</button><button data-pz="down">▼</button>' +
+        '<button data-pz="left">◀</button><button data-pz="down">▼</button><button data-pz="right">▶</button>' +
         '<button class="drop" data-pz="drop">⤓</button><button data-pz="rot">↻</button><button data-pz="hold">▣</button>' +
         '</div>' +
         (it && !st.over ? '<div class="pz2-quiz">' +
@@ -25284,11 +25336,17 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     };
     draw();
   }
+  /* 지금 고른 과목·묶음 — 포코피아 문제도 같은 과목에서 낸다 */
+  function curSubject() {
+    const ls = S.state && S.state.lastSubject;
+    if (ls && (/^(kor|math|eng|hist|sci|soc|hanja)$/.test(ls) || (S.isGroup && S.isGroup(ls)))) return ls;
+    return 'kor';
+  }
   function orderCustom(d, c, p, price) {
     if (PS.coins < price) return toast('코인이 부족해요');
     const diff = 1 + Math.floor((d + p) / 8);
-    const subj = S.subject('kor');
-    const q = window.QUIZ && QUIZ.next ? QUIZ.next('kor', { hard: S.diff() === 'hard', gameId: 'poko' }) : null;
+    const subj = S.subject(curSubject());
+    const q = window.QUIZ && QUIZ.next ? QUIZ.next(curSubject(), { hard: S.diff() === 'hard', gameId: 'poko' }) : null;
     closeDialog();
     if (q && window.QUIZ && QUIZ.ask) {
       QUIZ.ask(q, function (ok) {
