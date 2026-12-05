@@ -13712,6 +13712,17 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   const cam = { x: 72 * 6.25, z: 62 * 6.25 };
 
+  function kickLoop() {
+    /* 렌더 루프를 확실히 다시 돌린다.
+       cancelAnimationFrame 으로 예약을 지우면 loop.pending 이 1로 남아,
+       '!loop.pending' 일 때만 새 프레임을 예약하던 예전 코드는 영영 다시 돌지 않았다
+       (바이올렛에서 주인공을 바꾸면 그 자리에서 멈추던 원인). */
+    running = true;
+    last = performance.now();
+    cancelAnimationFrame(raf);
+    loop.pending = 1;
+    raf = requestAnimationFrame(loop);
+  }
   function loop(ts) {
     loop.pending = 0;
     if (!running) return;
@@ -17230,7 +17241,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function openProtagPicker() {
     const st = stage || $('#v3-stage');
     if (!st) return;
-    running = false; cancelAnimationFrame(raf);
+    running = false; cancelAnimationFrame(raf); loop.pending = 0;
     st.innerHTML = '';
     if (window.PICKER) {
       window.PICKER.open(st, {
@@ -17254,7 +17265,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (!host) return;
     closeDialog();
     const wasRunning = running;
-    running = false; cancelAnimationFrame(raf);
+    running = false; cancelAnimationFrame(raf); loop.pending = 0;
     window.PICKER.open(host, {
       title: '👤 주인공 바꾸기',
       sub: '지금은 ' + protag().name + '이에요. 누구로 바꿀까요?',
@@ -17263,8 +17274,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       onConfirm: function (id) {
         window.PICKER.close();
         applyProtag(id);
-        running = wasRunning; last = performance.now();
-        if (!loop.pending) { loop.pending = 1; raf = requestAnimationFrame(loop); }
+        if (wasRunning) kickLoop();
       }
     });
   }
@@ -17321,7 +17331,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     }
   }
   function stop() {
-    running = false; cancelAnimationFrame(raf);
+    running = false; cancelAnimationFrame(raf); loop.pending = 0;
     if (battle.active) { try { endBattle(); } catch (e) { } }
     /* 나갈 때 열려 있던 도감·가방 패널과 대화상자를 닫는다 */
     try { if (curView) closeView(true); } catch (e) { }
@@ -18925,7 +18935,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       this.sid = sid;
       const pref = readPref();
       this.setup = {
-        mode: pref.mode === 'solo' ? 'solo' : pref.mode === 'story' ? 'story' : pref.mode === 'pvp' ? 'pvp' : 'ai',
+        mode: pref.mode === 'solo' ? 'solo' : pref.mode === 'story' ? 'story' : 'ai',
         diff: typeof pref.diff === 'number' ? pref.diff : 1,
         opp: pref.opp || null,
         kind: ['puyo', 'tetro', 'mix'].indexOf(pref.kind) >= 0 ? pref.kind : 'mix',
@@ -19024,7 +19034,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         '<button class="pz-mode ' + (cfg.mode === 'ai' ? 'on' : '') + '" id="pzModeAi"><b>⚔️ 자유 대전</b><small>고른 캐릭터와 실시간 방해 블록 공방</small></button>' +
         '<button class="pz-mode ' + (cfg.mode === 'solo' ? 'on' : '') + '" id="pzModeSolo"><b>🏆 1인 기록</b><small>최고 점수·최고 연쇄에 도전</small></button>' +
         '<button class="pz-mode ' + (cfg.mode === 'story' ? 'on' : '') + '" id="pzModeStory"><b>🎖️ 20층 스토리</b><small>4개 세계 · 층마다 다른 룰과 만담</small></button>' +
-        '<button class="pz-mode ' + (cfg.mode === 'pvp' ? 'on' : '') + '" id="pzModePvp"><b>👥 1:1 대전</b><small>친구 초대 방으로 실시간 승부</small></button>' +
         '</div>' +
         '<div class="pz-setup-title">캐릭터 <span style="color:#9FB0D0;font-weight:800">— ' + esc(me.title || '') + '</span></div>' +
         '<div class="pz-charas">' + charBtns + '</div>' +
@@ -19033,7 +19042,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
             '</b><span>이 층의 룰: <b>' + esc(storyRule) + '</b> · 시작 전·클리어 후 만담 컷신이 나와요</span></div>'
           : '<div class="pz-setup-title">배틀 룰</div><div class="pz-rules">' + ruleBtns + '</div>') +
         (cfg.mode === 'ai' ? '<div class="pz-setup-title">상대 캐릭터</div><div class="pz-opps">' + oppBtns + '</div>' : '') +
-        ((cfg.mode === 'puyo' || cfg.mode === 'solo' || cfg.mode === 'ai' || cfg.mode === 'pvp')
+        ((cfg.mode === 'puyo' || cfg.mode === 'solo' || cfg.mode === 'ai')
           ? '<div class="pz-setup-title">플레이 종류</div><div class="pz-diffs pz-kinds">' + kinds + '</div>' : '') +
         '<div class="pz-setup-title">난이도</div>' +
         '<div class="pz-diffs">' + diffs + '</div>' +
@@ -19088,19 +19097,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           self.renderSetup();
         });
       });
-      const pvpB = $('#pzModePvp');
-      if (pvpB) pvpB.addEventListener('click', function () {
-        SND.tap(); self.setup.mode = 'pvp';
-        if (window.MP && !MP.isOn()) { try { MP.openPanel(); } catch (e) { } UI.toast('👥 친구 초대에서 방을 만들거나 코드로 들어오세요'); }
-        self.renderSetup();
-      });
       $('#pzGo').addEventListener('click', function () {
         SND.tap();
-        if (self.setup.mode === 'pvp' && !(window.MP && MP.isOn())) {
-          try { MP.openPanel(); } catch (e) { }
-          UI.toast('👥 먼저 친구 초대 방을 만들거나 들어와 주세요');
-          return;
-        }
         self.begin();
       });
       if (window.TK) TK.render();
@@ -19112,7 +19110,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const tier = S.playTier() == null ? 1 : S.playTier();
       const tiers = (S.playTiers && S.playTiers()) || [tier];
       const isStory = cfg.mode === 'story';
-      const isPvp = cfg.mode === 'pvp';
+      const isPvp = false;      /* 1:1 대전 제거 — 대전은 '자유 대전'(AI)만 */
       const storyRound = Math.max(0, Math.min(STORY.length - 1, typeof cfg.storyRound === 'number' ? cfg.storyRound : 0));
       const storySel = STORY[storyRound] || { opp: cfg.opp, rule: cfg.rule, tier: 'school' };
       const kind = ['puyo', 'tetro', 'mix'].indexOf(cfg.kind) >= 0 ? cfg.kind : 'mix';
@@ -19157,11 +19155,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         },
         pending: 0
       };
-      if (window.MP && MP.isOn() && MP.state.peer) {
-        this.st.mp = true;
-        this.st.oppName = MP.state.peer.name || this.st.oppName;
-        this.st.msg = '👥 ' + this.st.oppName + ' 님과 대전! 방해 블록을 주고받아요.';
-      }
+      /* 1:1 대전을 없앴으므로 친구 방이 열려 있어도 혼자(AI) 플레이한다. */
       this.st.items = Q.many(subject, 40, { tier: tier, tiers: tiers, hard: this.st.hard, hanjaLevel: S.state.hanjaLevel, gameId: 'puzzle' });
       this.st.next = this.makePiece(1);
       this.st.next2 = this.makePiece(2);
@@ -19170,10 +19164,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       UI.go('puzzle');
       this.render();
       const self = this;
-      /* 친구와 같은 룰·캐릭터로 맞춰 준다 */
-      if (isPvp && window.MP && MP.isOn()) {
-        MP.send({ t: 'cfg', rule: rule, chara: charaId, opp: oppId, kind: kind });
-      }
       /* 스토리: 층 시작 전 만담 컷신 → (건너뛰기 가능) → 배틀 */
       if (isStory && storySel.pre && storySel.pre.length) {
         this.showCutscene(storySel.pre, function () { self.startBattle(); });
@@ -19702,15 +19692,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       st.msg = '공격! ' + st.oppName + '에게 방해 블록 ' + rows + '줄!';
     },
 
-    /* ── 친구와의 실시간 대전 ── */
+    /* ── 친구 초대 ──
+       뿌요&테트리스는 1:1 대전을 없앴다. 친구가 방에 들어와도 대전으로 바뀌지 않고
+       각자 자기 판을 혼자(AI) 플레이한다. 초대는 포코피아·바이올렛에서만 함께 논다. */
     mpJoin: function (info) {
       const st = this.st;
       if (!st) return;
-      st.mp = true;
-      st.oppName = info.name || '친구';
-      if (this.aiTimer) { clearInterval(this.aiTimer); this.aiTimer = null; }
-      st.msg = '👥 ' + st.oppName + ' 님과 대전 시작! 방해 블록을 주고받아요.';
-      if (st.ai) { st.ai.alive = true; st.ai.garbage = 100; }
+      st.msg = '👥 ' + (info.name || '친구') + ' 님이 접속했어요 — 뿌요&테트리스는 각자 혼자 플레이해요';
       this.render();
       if (window.SND) SND.ok && SND.ok();
     },
@@ -20903,6 +20891,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       tutorial: 0, settings: { sound: true, shadow: true, difficulty: 'normal' },
       mail: { inbox: [], outbox: [], day: '' },
       houseFloors: 1, houseBasement: false, holdItem: null, status: null,
+      bridges: [], ladders: [], starterKit: false,
       interiors: {}, wallpaper: '', flooring: ''
     };
   }
@@ -20948,7 +20937,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return out.slice(0, 10);
   }
   function saveState() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(PS)); } catch (e) { }
+    /* 3D 오브젝트(obj)는 저장하지 않는다 — THREE 객체는 부모·자식 참조가 얽혀 있어
+       JSON 으로 만들면 순환 참조로 저장이 통째로 실패한다. 놓은 다리·사다리는
+       좌표만 남기고, 불러올 때 rebuildBuilt() 가 다시 세운다. */
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(PS, function (k, v) {
+        return (v && v.isObject3D) ? undefined : v;
+      }));
+    } catch (e) { }
   }
 
   /* ══════════ 노이즈 ══════════ */
@@ -21189,32 +21185,97 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     buildOuterIslands();
   }
 
-  /* 라프라스가 데려다주는 20개 바깥섬 — 바다 위 작은 섬 + 제작대 + 돌아오는 선착장 */
+  /* 라프라스가 데려다주는 20개 바깥섬 — 섬마다 기후·지형·생태계가 다르다.
+     · 크기: 예전 반지름 4~6 → 14~18 (면적 약 9~12배, 체감 10배)
+     · 청크(PCH 25타일)·인스턴스·컬링 위에 얹히므로 멀리 있으면 그리지 않는다 */
   const ISL_SPOTS = [];
+  /* 섬별 생태계 — core/edge 지형, 나무·꽃·바위 밀도, 절벽 유무, 서식 포켓몬 타입,
+     곤충 무리(bug), 식물 갈래(plant)가 모두 다르다. */
+  const ISL_BIOME = [
+    /* 0 별똥별섬 */ { theme: '별빛 밤섬', climate: '서늘한 밤', core: T.GRASS, edge: T.SAND, trees: 7, treeKind: 1, flowers: 24, rocks: 16, cliff: 1, hill: 1.5, types: ['고스트', '에스퍼', '얼음'], bug: ['반딧불', '나비', '거미'], plant: ['꽃'] },
+    /* 1 타란튤라섬 */ { theme: '안개 숲섬', climate: '안개·습함', core: T.FOREST, edge: T.GRASS, trees: 22, treeKind: 0, flowers: 6, rocks: 5, cliff: 0, hill: 0, types: ['벌레', '독', '풀'], bug: ['거미', '지네', '사마귀'], plant: ['꽃'] },
+    /* 2 전갈섬 */ { theme: '붉은 사막섬', climate: '건조·더움', core: T.SAND, edge: T.SAND, trees: 2, treeKind: 1, flowers: 3, rocks: 14, cliff: 1, hill: 1.2, types: ['땅', '바위', '독'], bug: ['개미', '거미', '메뚜기'], plant: ['작물'] },
+    /* 3 물고기섬 */ { theme: '잔잔한 물결섬', climate: '온화·습함', core: T.MEADOW, edge: T.SAND, trees: 6, treeKind: 0, flowers: 14, rocks: 4, cliff: 0, hill: 0, types: ['물', '비행'], bug: ['잠자리', '하루살이', '수서곤충'], plant: ['수생식물'] },
+    /* 4 과일섬 */ { theme: '달콤한 과수원섬', climate: '따뜻', core: T.MEADOW, edge: T.GRASS, trees: 20, treeKind: 1, flowers: 18, rocks: 3, cliff: 0, hill: 0, types: ['풀', '페어리'], bug: ['나비', '벌', '무당벌레'], plant: ['작물', '꽃'] },
+    /* 5 광물섬 */ { theme: '바위 동굴섬', climate: '건조·서늘', core: T.ROCK, edge: T.SAND, trees: 3, treeKind: 0, flowers: 3, rocks: 30, cliff: 1, hill: 1.8, types: ['바위', '강철', '땅'], bug: ['개미', '지네'], plant: ['작물'] },
+    /* 6 꽃섬 */ { theme: '사계절 꽃섬', climate: '온화', core: T.FLOWER, edge: T.MEADOW, trees: 8, treeKind: 1, flowers: 40, rocks: 2, cliff: 0, hill: 0, types: ['풀', '페어리'], bug: ['나비', '벌', '무당벌레'], plant: ['꽃'] },
+    /* 7 작물섬 */ { theme: '풍요로운 농장섬', climate: '따뜻', core: T.MEADOW, edge: T.GRASS, trees: 8, treeKind: 1, flowers: 12, rocks: 4, cliff: 0, hill: 0, types: ['풀', '땅'], bug: ['메뚜기', '귀뚜라미', '벌'], plant: ['작물'] },
+    /* 8 곤충섬 */ { theme: '곤충 소리 숲섬', climate: '습함', core: T.FOREST, edge: T.MEADOW, trees: 24, treeKind: 0, flowers: 20, rocks: 4, cliff: 0, hill: 0, types: ['벌레', '비행'], bug: ['매미', '사슴벌레', '풍뎅이'], plant: ['꽃'] },
+    /* 9 바다생물섬 */ { theme: '산호초 섬', climate: '따뜻한 바닷바람', core: T.SAND, edge: T.SAND, trees: 4, treeKind: 1, flowers: 6, rocks: 10, cliff: 0, hill: 0, types: ['물', '얼음'], bug: ['수서곤충', '잠자리', '달팽이'], plant: ['수생식물'] },
+    /* 10 님피아섬 */ { theme: '리본 들판섬', climate: '온화', core: T.FLOWER, edge: T.MEADOW, trees: 10, treeKind: 1, flowers: 30, rocks: 2, cliff: 0, hill: 0, types: ['페어리', '요정', '노말'], bug: ['나비', '무당벌레'], plant: ['꽃'] },
+    /* 11 두르보섬 */ { theme: '뜨개 공방섬', climate: '서늘', core: T.MEADOW, edge: T.GRASS, trees: 12, treeKind: 0, flowers: 16, rocks: 3, cliff: 0, hill: 0, types: ['벌레', '페어리'], bug: ['나방', '나비', '벌'], plant: ['꽃'] },
+    /* 12 나옹섬 */ { theme: '보물섬', climate: '건조한 바닷바람', core: T.SAND, edge: T.SAND, trees: 5, treeKind: 1, flowers: 8, rocks: 12, cliff: 1, hill: 1.0, types: ['노말', '고스트'], bug: ['개미', '거미'], plant: ['작물'] },
+    /* 13 모으령섬 */ { theme: '동전 언덕섬', climate: '서늘', core: T.GRASS, edge: T.SAND, trees: 6, treeKind: 0, flowers: 10, rocks: 16, cliff: 1, hill: 1.3, types: ['고스트', '강철'], bug: ['개미', '지네'], plant: ['꽃'] },
+    /* 14 피카츄섬 */ { theme: '번개 노을섬', climate: '폭풍·습함', core: T.MEADOW, edge: T.SAND, trees: 7, treeKind: 1, flowers: 14, rocks: 12, cliff: 1, hill: 1.1, types: ['전기', '비행'], bug: ['매미', '벌'], plant: ['꽃', '작물'] },
+    /* 15 이브이섬 */ { theme: '다정한 숲섬', climate: '온화', core: T.GRASS, edge: T.MEADOW, trees: 14, treeKind: 0, flowers: 18, rocks: 5, cliff: 0, hill: 0, types: ['노말', '페어리', '풀'], bug: ['나비', '다람쥐', '무당벌레'], plant: ['꽃'] },
+    /* 16 라프라스섬 */ { theme: '노래하는 해변섬', climate: '시원', core: T.SAND, edge: T.SAND, trees: 5, treeKind: 1, flowers: 6, rocks: 6, cliff: 0, hill: 0, types: ['물', '얼음', '비행'], bug: ['잠자리', '하루살이'], plant: ['수생식물'] },
+    /* 17 평화섬 */ { theme: '조용한 들판섬', climate: '온화', core: T.MEADOW, edge: T.GRASS, trees: 9, treeKind: 0, flowers: 16, rocks: 4, cliff: 0, hill: 0, types: ['노말', '풀'], bug: ['메뚜기', '귀뚜라미'], plant: ['꽃'] },
+    /* 18 풍요섬 */ { theme: '자원 풍요섬', climate: '습함', core: T.FOREST, edge: T.MEADOW, trees: 18, treeKind: 0, flowers: 12, rocks: 14, cliff: 1, hill: 0.9, types: ['풀', '바위'], bug: ['사슴벌레', '풍뎅이', '개미'], plant: ['작물', '꽃'] },
+    /* 19 무인도 */ { theme: '야생 무인도', climate: '거친 바람', core: T.GRASS, edge: T.SAND, trees: 3, treeKind: 1, flowers: 4, rocks: 8, cliff: 0, hill: 0, types: ['악', '드래곤', '격투'], bug: ['거미', '말벌', '지네'], plant: ['작물'] }
+  ];
+  function biomeOf(islId) {
+    const spot = ISL_SPOTS.find(function (x) { return x.id === islId; });
+    if (spot && spot.biome) return spot.biome;
+    const idx = Math.max(0, CAT.islands.findIndex(function (x) { return x.id === islId; }));
+    return ISL_BIOME[idx % ISL_BIOME.length];
+  }
+  /* 지금 서 있는 바깥섬의 생태계 (포코피아 본섬이면 null) */
+  function hereBiome() {
+    if (!PS || !PS.currentIsland) return null;
+    return biomeOf(PS.currentIsland);
+  }
   function buildOuterIslands() {
     CAT.islands.forEach(function (isl, idx) {
+      const bio = ISL_BIOME[idx % ISL_BIOME.length];
       const a = idx / CAT.islands.length * Math.PI * 2 + 0.35;
       const rad = (82 + (idx % 4) * 3) * SC * 0.92;
       const cx2 = Math.round(CX + Math.cos(a) * rad), cy2 = Math.round(CY + Math.sin(a) * rad);
-      const r = 4 + (idx % 3);
-      for (let y = -r - 1; y <= r + 1; y++) for (let x = -r - 1; x <= r + 1; x++) {
+      /* 10배 확장 — 반지름 14·16·18 (예전 4~6) */
+      const r = 14 + (idx % 3) * 2;
+      const baseH = 4.0, hill = bio.hill || 0;
+      /* 비탈길 방향(남쪽) — 절벽섬도 걸어 올라갈 길은 하나 둔다 */
+      const rampDir = Math.PI / 2;
+      for (let y = -r - 2; y <= r + 2; y++) for (let x = -r - 2; x <= r + 2; x++) {
         const d = Math.hypot(x, y);
-        if (d > r + 1) continue;
+        if (d > r + 2) continue;
         const i = W.at(cx2 + x, cy2 + y); if (i < 0) continue;
         if (d <= r) {
-          W.type[i] = d > r - 1 ? T.SAND : (idx % 4 === 0 ? T.FLOWER : T.GRASS);
-          W.h[i] = 4.0 + (d < r - 1 ? 0.2 : 0);
+          const ang = Math.atan2(y, x);
+          const onRamp = Math.abs(((ang - rampDir + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.16 && d < r - 1;
+          let t;
+          if (d > r - 1.6) t = T.SAND;
+          else if (d > r * 0.62) t = bio.edge;
+          else t = bio.core;
+          if (onRamp) t = T.PATH;
+          W.type[i] = t;
+          /* 절벽 테마: 가운데가 1.4~1.8 높은 대지, 비탈길은 계단식 */
+          let h = baseH;
+          if (hill && d < r * 0.78) h = baseH + hill;
+          if (onRamp) h = baseH + hill * Math.max(0, (1 - d / (r - 1))) ;
+          W.h[i] = h + (t === T.PATH ? 0 : (d < r - 2 ? 0.05 : 0));
         } else if (W.type[i] !== T.DEEP) { W.type[i] = T.SEA; W.h[i] = SEA - 0.5; }
       }
-      // 제작대
-      const bi = W.at(cx2 + 1, cy2);
-      if (bi >= 0) { W.type[bi] = T.PATH; W.h[bi] = 4.0; W.block[bi] = 0; }
-      // 나무 몇 그루
-      for (let k = 0; k < 3; k++) {
-        const ang = k * 2.2;
-        W.trees.push({ x: cx2 + Math.cos(ang) * (r - 1.4), y: cy2 + Math.sin(ang) * (r - 1.4), kind: 0 });
-      }
-      ISL_SPOTS.push({ id: isl.id, x: cx2, y: cy2, r: r });
+      /* 기본 제작대 자리(가운데) */
+      const bi = W.at(cx2, cy2);
+      if (bi >= 0) { W.type[bi] = T.PATH; W.h[bi] = baseH + (hill && 0 ? hill : (hill ? hill : 0)); W.block[bi] = 0; }
+      /* 나무·바위·꽃 — 섬마다 다른 구성 */
+      const rr = mulberry32(9000 + idx * 77);
+      const put = function (list, n, fn) {
+        for (let k = 0; k < n; k++) {
+          const ang2 = rr() * Math.PI * 2, dd = 1.5 + rr() * (r - 3);
+          const x = cx2 + Math.cos(ang2) * dd, y = cy2 + Math.sin(ang2) * dd;
+          const tt = W.typeAt(x, y);
+          if (tt === T.SEA || tt === T.DEEP || tt === T.SAND && rr() < 0.5) continue;
+          list.push(fn(x, y));
+        }
+      };
+      /* 넓어진 섬(면적 약 10배)에 맞춰 자연물도 넉넉히 — 청크 인스턴스라 시야 밖은 그리지 않는다 */
+      put(W.trees, Math.round(bio.trees * 1.6), function (x, y) { return { x: x, y: y, kind: bio.treeKind }; });
+      put(W.rocks, Math.round(bio.rocks * 1.3), function (x, y) { return { x: x, y: y, s: 0.5 + rr() * 0.8 }; });
+      put(W.flowers, Math.round(bio.flowers * 1.8), function (x, y) { return { x: x, y: y, c: rr() }; });
+      /* 바위는 통행 막힘 */
+      W.rocks.forEach(function (rk) { const ii = W.at(rk.x, rk.y); if (ii >= 0) W.block[ii] = 1; });
+      ISL_SPOTS.push({ id: isl.id, x: cx2, y: cy2, r: r, biome: bio });
     });
   }
 
@@ -21519,6 +21580,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       buildingRoot = new THREE.Group(); worldRoot.add(buildingRoot);
       buildBuildings();
       buildSolids();
+      BUILT_ROOT.grp = null;
+      rebuildBuilt();
       groundObj.name = 'groundItems'; worldRoot.add(groundObj);
       buildPlayer();
       buildNPCs();
@@ -22397,12 +22460,21 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     playerChar = E3D.buildCharacter(playerLook());
     playerObj = playerChar.group;
     worldRoot.add(playerObj);
-    const hp = homeDoorPos();
+    /* 바깥섬에 머무는 중이면 그 섬 해변에서, 아니면 우리 집 앞에서 시작 */
+    let hp = homeDoorPos();
+    if (PS.currentIsland) {
+      const sp = ISL_SPOTS.find(function (x) { return x.id === PS.currentIsland; });
+      if (sp) hp = { x: sp.x + 0.5, z: sp.y + sp.r - 1.4 };
+    }
     placePlayerAt(hp.x, hp.z);
     if (PS.status && playerChar.status) playerChar.status(PS.status.icon);
     decoratePokopiaHero(playerChar);
     ensureTransformRig(playerChar);
     if (TFX.kind) applyTransformScale(true);
+    /* 기술 변신 모드는 🟣를 누를 때까지 유지 — 다시 켜도 그대로 보인다 */
+    if (PS.ditto && PS.ditto.skill && SKILL_FX[PS.ditto.skill] && !dittoFormOn()) {
+      showTransform(SKILL_FX[PS.ditto.skill], 0, true);
+    }
   }
 
   /* 주인공 세부 장식 — 흰 캡의 노란 띠·캡 위 메타몽 뭉치, 자줏빛 튜닉의 흰 메타몽 마크 */
@@ -23061,6 +23133,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (i < 0) return true;
     if (W.block[i]) return true;
     if (solidAt(x, z, 0)) return true;   // 건물 박스는 그대로, 반지름은 wallNear 에서 한 번만
+    /* 둥근 구조물(광장 분수대) — 뚫고 지나가지 못하고 돌아서 지나간다 */
+    if (W.circles) {
+      for (let c = 0; c < W.circles.length; c++) {
+        const cc = W.circles[c];
+        if (Math.hypot(x - cc.x, z - cc.z) < cc.r + 0.22) return true;
+      }
+    }
     return false;
   }
   /* 건물마다 실제 3D 외벽이 차지하는 사각형(렌더 기준) */
@@ -23075,6 +23154,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function buildSolids() {
     W.solids = [];
+    /* 광장 분수대 — 원형 충돌. 반지름 1.5 분수대 + 몸 반지름 */
+    W.circles = [];
+    W.buildings.forEach(function (b) {
+      if (b.kind !== 'plaza') return;
+      W.circles.push({ x: b.cx, z: b.cy, r: 1.62 });
+    });
     W.buildings.forEach(function (b) {
       if (b.kind === 'plaza') return;          // 광장은 걸어다니는 곳
       let x0 = b.tx, x1 = b.tx + b.w, z0 = b.ty, z1 = b.ty + b.h;
@@ -23123,6 +23208,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const ramp = W.ramp[W.at(tox | 0, toz | 0)] || W.ramp[W.at(fromx | 0, fromz | 0)];
     if (W.isWater(tox, toz)) return true; // 수영
     if (P.swimming || P.diving) return (h2 - (SEA - 0.3)) <= 1.5;  // 물에서 육지로 기어오르기
+    /* 사다리를 놓은 자리 — 평지와 높이가 다른 절벽·언덕도 올라간다 */
+    if (h2 - h1 > (ramp ? 0.95 : 0.78) && ladderNear(tox, toz) && (h2 - h1) <= 8) return true;
     return (h2 - h1) <= (ramp ? 0.95 : 0.78);
   }
 
@@ -23509,6 +23596,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         if (!catchBug()) toast('🦋 잠자리채를 들고 곤충 가까이 가 주세요');
       } };
     }
+    /* 손에 사다리 — 절벽·언덕 앞에서 놓는다 */
+    if (P.holding && /사다리/.test(P.holding.name)) {
+      return { label: '사다리 놓기', icon: '🪜', run: placeLadder };
+    }
     const bug = nearestBug(2.6);
     if (bug) return { label: bug.sp.name + ' 잡기', icon: '🐛', run: function () { catchBug(); } };
     const n = nearNPC();
@@ -23526,6 +23617,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         camp: ['캠핑장', '🏕️', function () { openPanel('camp'); }], plaza: ['광장', '🎪', function () { openPanel('plaza'); }] };
       const m = map[b.kind];
       if (m) return { label: m[0] + ' 둘러보기', icon: m[1], run: m[2] };
+    }
+    /* 메타몽 기술 변신 모드 — 기술창에서 '사용'을 누른 기술을 행동하기로 쓴다 */
+    const sk = activeSkill();
+    if (sk) {
+      const sd = SKILL_DEF[sk];
+      return { label: sd.name + ' 쓰기', icon: sd.icon, run: function () { useSkill(sk); } };
     }
     const bal = nearestBalloon(5.5);
     if (bal) return { label: '선물풍선 쏘기', icon: '🎈', run: shootBalloon };
@@ -23752,6 +23849,157 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return !!(b && b.kind === 'home');
   }
 
+  /* ── 다리(건축 기술) · 사다리(제작) ──────────────────────────
+     놓은 자리에 실제 3D 오브젝트가 생기고, 그 위를 걸어서 건너거나 올라간다. */
+  const BUILT_ROOT = { grp: null };
+  function builtRoot() {
+    if (!worldRoot) return null;
+    if (!BUILT_ROOT.grp || BUILT_ROOT.grp.parent !== worldRoot) {
+      BUILT_ROOT.grp = new THREE.Group(); BUILT_ROOT.grp.name = 'builtStructures';
+      worldRoot.add(BUILT_ROOT.grp);
+    }
+    return BUILT_ROOT.grp;
+  }
+  /* 3D 오브젝트는 PS(저장 대상)에 담지 않는다 — 인덱스로만 맞춰 둔다 */
+  const BUILD_OBJ = { b: [], l: [] };
+  function addBridgeMesh(b) {
+    const root = builtRoot(); if (!root) return null;
+    const g = new THREE.Group();
+    const y = SEA + 0.42;
+    const wood = new THREE.MeshToonMaterial({ color: 0xB08355 });
+    const dark = new THREE.MeshToonMaterial({ color: 0x86603A });
+    for (let t = 0; t < (b.len || 1); t++) {
+      const px = b.x + Math.sin(b.dir) * t, pz = b.z + Math.cos(b.dir) * t;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 1.0), wood);
+      deck.position.set(px, y, pz); deck.rotation.y = b.dir - Math.PI / 2;
+      deck.receiveShadow = true; deck.castShadow = true; g.add(deck);
+      [-1, 1].forEach(function (sd) {
+        const rx = px + Math.cos(b.dir) * sd * 0.46, rz = pz - Math.sin(b.dir) * sd * 0.46;
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.07, 0.08), dark);
+        rail.position.set(rx, y + 0.46, rz); rail.rotation.y = b.dir - Math.PI / 2; g.add(rail);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), dark);
+        post.position.set(rx, y + 0.24, rz); g.add(post);
+      });
+    }
+    root.add(g);
+    return g;
+  }
+  function addLadderMesh(l) {
+    const root = builtRoot(); if (!root) return null;
+    const g = new THREE.Group();
+    const H = Math.max(1.0, (l.h1 - l.h0));
+    const wood = new THREE.MeshToonMaterial({ color: 0xC49A62 });
+    const wood2 = new THREE.MeshToonMaterial({ color: 0x9A7444 });
+    [-1, 1].forEach(function (sd) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.075, H + 0.5, 0.075), wood2);
+      rail.position.set(sd * 0.30, (H + 0.5) / 2, 0); rail.castShadow = true; g.add(rail);
+    });
+    const n = Math.max(2, Math.round(H / 0.30));
+    for (let i = 0; i < n; i++) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.055, 0.06), wood);
+      r.position.set(0, 0.22 + i * (H / n), 0.02); g.add(r);
+    }
+    g.position.set(l.x, l.h0, l.z);
+    g.rotation.y = l.dir || 0;
+    g.rotation.x = -0.10;
+    root.add(g);
+    return g;
+  }
+  function rebuildBuilt() {
+    if (!BUILT_ROOT.grp) builtRoot();
+    const g = BUILT_ROOT.grp;
+    if (!g) return;
+    g.children.slice().forEach(function (c) { g.remove(c); });
+    BUILD_OBJ.b = []; BUILD_OBJ.l = [];
+    (PS.bridges || []).forEach(function (b) { BUILD_OBJ.b.push(addBridgeMesh(b)); });
+    (PS.ladders || []).forEach(function (l) { BUILD_OBJ.l.push(addLadderMesh(l)); });
+  }
+  function ladderNear(x, z) {
+    const L = PS.ladders || [];
+    for (let i = 0; i < L.length; i++) {
+      if (Math.hypot(x - L[i].x, z - L[i].z) < 1.45) return L[i];
+    }
+    return null;
+  }
+  /* 바라보는 방향(플레이어 회전) — 8방향 후보를 함께 본다 */
+  function dirVec() {
+    let dx = Math.sin(playerObj ? playerObj.rotation.y : 0), dz = Math.cos(playerObj ? playerObj.rotation.y : 0);
+    if (!isFinite(dx) || !isFinite(dz) || (Math.abs(dx) < 0.02 && Math.abs(dz) < 0.02)) { dx = 0; dz = 1; }
+    return { dx: dx, dz: dz };
+  }
+  /* 건축 기술 — 눈앞 물길에 3칸 다리를 놓는다(나무 3) */
+  function buildBridge() {
+    const dv = dirVec();
+    let best = null;
+    for (let a = 0; a < 8; a++) {
+      const ang = a * Math.PI / 4;
+      const dx = Math.sin(ang), dz = Math.cos(ang);
+      for (let d = 1.0; d <= 2.4; d += 0.5) {
+        const x = Math.round(P.pos.x + dx * d), z = Math.round(P.pos.z + dz * d);
+        if (!W.isWater(x, z)) continue;
+        const sc = (dx * dv.dx + dz * dv.dz) * 2 + (2.4 - d);
+        if (!best || sc > best.sc) best = { x: x, z: z, dx: dx, dz: dz, sc: sc };
+        break;
+      }
+    }
+    if (!best) return toast('🧱 물가에서 물 쪽으로 가까이 간 뒤 건축 기술을 써 보세요');
+    const dx = best.dx, dz = best.dz;
+    const dir = Math.atan2(dx, dz);
+    const tiles = [];
+    for (let t = 0; t < 3; t++) {
+      const x = Math.round(best.x + dx * t), z = Math.round(best.z + dz * t);
+      const i = W.at(x, z);
+      if (i < 0) break;
+      if (!W.isWater(x, z)) break;
+      tiles.push({ x: x, z: z, i: i });
+    }
+    if (!tiles.length) return toast('🧱 여기에는 다리를 놓을 물길이 없어요');
+    if (countItem('나무') < 3) return toast('🧱 다리를 놓으려면 나무 3개가 필요해요');
+    removeItem('나무', 3);
+    tiles.forEach(function (tl) {
+      W.type[tl.i] = T.PATH; W.h[tl.i] = SEA + 0.42; W.block[tl.i] = 0;
+    });
+    const b = { x: tiles[0].x, z: tiles[0].z, dir: dir, len: tiles.length, at: Date.now() };
+    PS.bridges.push(b);
+    BUILD_OBJ.b.push(addBridgeMesh(b));
+    bumpStat('skillUse'); saveState(); updateTerrain(P.pos.x, P.pos.z, true);
+    toast('🌉 물 위에 다리를 놓았어요 — 걸어서 건너 보세요!');
+    return true;
+  }
+  /* 사다리 — 절벽·언덕 바로 앞에서 놓으면 높은 곳으로 올라간다 */
+  function ladderSpotAhead() {
+    const dv = dirVec();
+    const h0 = W.hAt(P.pos.x, P.pos.z);
+    let best = null;
+    for (let a = 0; a < 8; a++) {
+      const ang = a * Math.PI / 4;
+      const dx = Math.sin(ang), dz = Math.cos(ang);
+      for (let d = 1.0; d <= 2.8; d += 0.4) {
+        const x = P.pos.x + dx * d, z = P.pos.z + dz * d;
+        if (W.isWater(x, z)) continue;
+        const h1 = W.hAt(x, z);
+        if (h1 - h0 <= 0.95) continue;
+        const sc = (dx * dv.dx + dz * dv.dz) * 3 + h1 - h0 - d * 0.4;
+        if (!best || sc > best.sc) best = { x: x, z: z, h0: h0, h1: h1, dir: Math.atan2(dx, dz), sc: sc };
+        break;
+      }
+    }
+    return best;
+  }
+  function placeLadder() {
+    const sp = ladderSpotAhead();
+    if (!sp) return toast('🪜 사다리는 높이 차이가 나는 절벽·언덕 바로 앞에서 놓을 수 있어요');
+    const slot = PS.bag.find(function (it) { return /사다리/.test(it.name); });
+    if (!slot) return toast('🪜 가방에 사다리가 없어요 — 제작(Lv.5~)에서 만들어 보세요');
+    removeItem(slot.name, 1);
+    const l = { x: sp.x, z: sp.z, h0: sp.h0, h1: sp.h1, dir: sp.dir + Math.PI, at: Date.now() };
+    PS.ladders.push(l);
+    BUILD_OBJ.l.push(addLadderMesh(l));
+    saveState();
+    toast('🪜 사다리를 놓았어요 — 앞으로 걸어가면 높은 곳으로 올라가요');
+    return true;
+  }
+
   /* ── 채집 ── */
   /* 나무·바위는 한 번에 사라지지 않고 같은 자리에서 9번까지 캘 수 있다.
      9번을 다 캐면 사라지고, 5분 뒤 다른 자리에 새로 나타난다. */
@@ -23837,7 +24085,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
   function seasonalPlants() {
     const m = gameMonth();
-    return CAT.plants.filter(function (p) { return p.months[m - 1]; });
+    const bio = hereBiome();
+    let list = CAT.plants.filter(function (p) { return p.months[m - 1]; });
+    /* 바깥섬 — 섬마다 피는 식물 갈래가 다르다 */
+    if (bio && bio.plant && bio.plant.length) {
+      const sub = list.filter(function (p) { return bio.plant.indexOf(p.group) >= 0; });
+      if (sub.length) list = sub;
+    }
+    return list;
   }
 
   /* ══════════ 난이도 ══════════ */
@@ -24269,7 +24524,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (!running || !G || G.fallback || P.swimming || INT.open) return;
     if (bugs.length >= 3) return;
     const m = gameMonth();
-    const pool = CAT.insects.filter(function (i) { return i.months[m - 1]; });
+    const bio = hereBiome();
+    let pool = CAT.insects.filter(function (i) { return i.months[m - 1]; });
+    /* 바깥섬 — 그 섬에 사는 곤충 무리만 나온다 */
+    if (bio && bio.bug && bio.bug.length) {
+      const sub = pool.filter(function (i) { return bio.bug.indexOf(i.group) >= 0; });
+      if (sub.length) pool = sub;
+    }
     if (!pool.length) return;
     let sum = 0; pool.forEach(function (p) { sum += p.p; });
     let r = Math.random() * sum, chosen = pool[0];
@@ -25076,7 +25337,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const row = el('div', 'p3p-row');
       row.innerHTML = '<span class="ic">' + d.icon + '</span><div class="tx"><b>' + d.name + '</b><small>' + d.use + ' · ' + d.spec + ' 특기 포켓몬에게 배워요</small></div>' +
         (has ? '<button class="p3p-buy">사용</button>' : '<span class="p3p-note">미습득</span>');
-      if (has) row.querySelector('button').onclick = function () { closePanel(); useSkill(k); };
+      if (has) row.querySelector('button').onclick = function () { closePanel(); selectSkill(k); };
       g.appendChild(row);
     });
     body.appendChild(g);
@@ -25578,6 +25839,49 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   /* ── 제작 ── */
+  /* 🎁 초반 기본 레시피 — 처음부터( Lv.1 ) 만들 수 있게 재료를 가볍게 둔 네 가지.
+     제작대·잠자리채·물조리개·낚싯대는 초반 진행에 꼭 필요해서, 안내소 꾸러미로도 한 번에 받을 수 있다. */
+  var STARTER_RECIPES = [
+    { key: 'start_bench', name: '제작대', icon: '🔨', mats: { '나뭇가지': 2, '돌': 2 }, cat: '가구', lv: 1, desc: '어디서나 펼쳐 쓰는 휴대 제작대' },
+    { key: 'start_net', name: '잠자리채', icon: '🦋', mats: { '나뭇가지': 2, '돌': 1 }, cat: '도구', lv: 1, desc: '곤충을 잡는 채 — 채집하기' },
+    { key: 'start_can', name: '물조리개', icon: '💧', mats: { '나뭇가지': 2, '돌': 1 }, cat: '도구', lv: 1, desc: '꽃·밭에 물 주기 — 행동하기' },
+    { key: 'start_rod', name: '낚싯대', icon: '🎣', mats: { '나뭇가지': 3, '돌': 1 }, cat: '도구', lv: 1, desc: '물가에서 낚시 — 채집하기' }
+  ];
+  function starterRecipe(key) { return STARTER_RECIPES.find(function (r) { return r.key === key; }); }
+  function craftStarter(it) {
+    if (!it) return;
+    if (PS.level < (it.lv || 1)) return toast('🔒 Lv.' + it.lv + '부터 만들 수 있어요');
+    var lack = Object.keys(it.mats).filter(function (k) { return countItem(k) < it.mats[k]; });
+    if (lack.length) return toast('재료가 부족해요 — ' + lack.map(function (k) { return k + ' ' + it.mats[k]; }).join(', '));
+    Object.keys(it.mats).forEach(function (k) { removeItem(k, it.mats[k]); });
+    giveStarter(it);
+    PS.stats.crafted = (PS.stats.crafted || 0) + 1;
+    addExp(10); saveState(); renderPanel();
+    toast('🎁 ' + it.icon + ' ' + it.name + ' 완성! (기본 레시피)');
+    SND.win && SND.win();
+  }
+  /* 레시피를 보유로 만들고 도구·아이템을 실제로 준다 */
+  function giveStarter(it) {
+    if (!it) return;
+    PS.recipes = PS.recipes || {};
+    PS.recipes[it.key] = PS.recipes[it.key] || Date.now();
+    if (it.key === 'start_bench') {
+      PS.benchKit = true;
+      addItem('제작대', '🔨', 1, { cat: '가구' });
+    } else if (it.key === 'start_net') { PS.tools.net = (PS.tools.net || 0) + 40; addItem('잠자리채', '🦋', 1, { cat: '도구' }); }
+    else if (it.key === 'start_can') { PS.tools.can = (PS.tools.can || 0) + 40; addItem('물조리개', '💧', 1, { cat: '도구' }); }
+    else if (it.key === 'start_rod') { PS.tools.rod = (PS.tools.rod || 0) + 40; addItem('낚싯대', '🎣', 1, { cat: '도구' }); }
+  }
+  /* 안내소 — 초반 도구 꾸러미(한 번) */
+  function grantStarterKit() {
+    if (PS.starterKit) return toast('이미 받았어요 — 제작에서 다시 만들 수 있어요');
+    PS.starterKit = true;
+    STARTER_RECIPES.forEach(giveStarter);
+    saveState();
+    if (curPanel === 'info') renderPanel();
+    toast('🎁 초반 도구 꾸러미를 받았어요 — 제작대·잠자리채·물조리개·낚싯대');
+    SND.win && SND.win();
+  }
   function panelCraft(body) {
     body.innerHTML = '';
     const bench = nearCraftBench();
@@ -25585,6 +25889,21 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const draw = function () {
       body.innerHTML = '';
       body.appendChild(el('div', 'p3p-info', '🔨 제작대에서 한 번에 하나씩 · 재료: 나뭇가지·돌·철광석·금광석·별조각 · 숨은 레시피는 2% 확률로 발견'));
+      /* 🎁 초반 기본 레시피 — Lv.1부터 */
+      body.appendChild(el('div', 'p3p-info', '🎁 <b>초반 기본 레시피</b> — Lv.1부터 만들 수 있어요 · 제작대·잠자리채·물조리개·낚싯대'));
+      const sg = el('div', 'p3p-list');
+      STARTER_RECIPES.forEach(function (it) {
+        const own = !!(PS.recipes && PS.recipes[it.key]);
+        const can = Object.keys(it.mats).every(function (k) { return countItem(k) >= it.mats[k]; });
+        const row = el('div', 'p3p-row');
+        row.style.background = '#F4F9EE';
+        row.innerHTML = '<span class="ic">' + it.icon + '</span><div class="tx"><b>' + esc(it.name) + (own ? ' ✅' : '') + '</b><small>' +
+          Object.keys(it.mats).map(function (k) { return k + ' ' + it.mats[k]; }).join(' · ') + ' · ' + esc(it.desc) + '</small></div>' +
+          '<button class="p3p-buy"' + (can ? '' : ' disabled') + '>' + (own ? '더 만들기' : '제작') + '</button>';
+        if (can) row.querySelector('button').addEventListener('click', function () { craftStarter(it); });
+        sg.appendChild(row);
+      });
+      body.appendChild(sg);
       /* DIY 약 — 쏘임·물림 치료 */
       const med = el('div', 'p3p-row');
       med.style.background = '#EFF8EC';
@@ -25607,11 +25926,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const per = 25;
       const g = el('div', 'p3p-list');
       items.slice(page * per, page * per + per).forEach(function (it) {
-        const can = Object.keys(it.mats).every(function (k) { return countItem(k) >= it.mats[k]; });
+        /* 사다리는 Lv.5부터 — 절벽·언덕을 오르는 제작품 */
+        const needLv = /사다리/.test(it.name) ? 5 : 1;
+        const lvOK = PS.level >= needLv;
+        const can = lvOK && Object.keys(it.mats).every(function (k) { return countItem(k) >= it.mats[k]; });
         const row = el('div', 'p3p-row');
-        row.innerHTML = '<span class="ic">' + it.icon + '</span><div class="tx"><b>' + esc(it.name) + (it.hidden ? ' ✨' : '') + '</b><small>' +
+        row.innerHTML = '<span class="ic">' + it.icon + '</span><div class="tx"><b>' + esc(it.name) + (it.hidden ? ' ✨' : '') + (needLv > 1 ? ' <i style="color:#8A7AA0">Lv.' + needLv + '~</i>' : '') + '</b><small>' +
           Object.keys(it.mats).filter(function (k) { return it.mats[k] > 0; }).map(function (k) { return k + ' ' + it.mats[k]; }).join(' · ') +
-          (it.durability ? ' · 내구도 ' + it.durability : '') + '</small></div><button class="p3p-buy"' + (can ? '' : ' disabled') + '>제작</button>';
+          (it.durability ? ' · 내구도 ' + it.durability : '') + (lvOK ? '' : ' · 🔒 Lv.' + needLv + '부터') + '</small></div><button class="p3p-buy"' + (can ? '' : ' disabled') + '>' + (lvOK ? '제작' : '🔒') + '</button>';
         if (can) row.querySelector('.p3p-buy').addEventListener('click', function () { craftItem(it); });
         g.appendChild(row);
       });
@@ -25725,6 +26047,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     body.innerHTML = '';
     const m = PS.missions;
     body.appendChild(el('div', 'p3p-info', '섬 안내 · 임무 · 시설 구입을 도와드려요'));
+    /* 🎁 초반 도구 꾸러미 — 제작대·잠자리채·물조리개·낚싯대를 한 번에 */
+    if (!PS.starterKit) {
+      const kit = el('button', 'btn primary wide', '🎁 초반 도구 꾸러미 받기 (제작대·잠자리채·물조리개·낚싯대)');
+      kit.addEventListener('click', grantStarterKit);
+      body.appendChild(kit);
+    } else {
+      body.appendChild(el('div', 'p3p-note', '✅ 초반 도구 꾸러미를 받았어요 — 🔨 제작에서 다시 만들 수 있어요'));
+    }
     const guide = el('div', 'p3p-quests');
     guide.innerHTML =
       '<div class="p3p-quest"><b>🏠 집 확장 임무</b><span>' + (m.house >= 2 ? '완료!' : '나뭇가지 10 · 돌 5 모으기 (' + Math.min(10, countItem('나뭇가지')) + '/10)') + '</span><button data-q="house">진행</button></div>' +
@@ -26477,10 +26807,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (!spot) return toast('이 섬에는 아직 갈 수 없어요');
     PS.coins -= 500;
     PS.currentIsland = isl.id;
-    placePlayerAt(spot.x + 0.5, spot.y + 1.5);
+    placePlayerAt(spot.x + 0.5, spot.y + spot.r - 1.4);
     updateCamera(0, true);
     saveState(); closePanel();
-    showDialog('⛵ ' + isl.name, '라프라스가 노래하며 ' + isl.name + '에 도착했어요!<br>이 섬의 기본 제작대에서 ' + isl.mats.join('·') + '을(를) 모아 보세요.<br><br><i>(돌아오려면 선착장에서 라프라스를 불러요)</i>',
+    const bio = spot.biome || biomeOf(isl.id);
+    showDialog('⛵ ' + isl.name,
+      '라프라스가 노래하며 ' + isl.name + '에 도착했어요!<br>' +
+      '이 섬은 <b>' + esc(bio.theme) + '</b> (기후 ' + esc(bio.climate || '온화') + ') — ' + esc(bio.types.join('·')) + ' 타입 포켓몬과 ' + esc(bio.bug.slice(0, 2).join('·')) + ' 곤충이 살아요.<br>' +
+      '기본 제작대에서 ' + isl.mats.join('·') + '을(를) 모아 보세요.<br><br><i>(돌아오려면 선착장에서 라프라스를 불러요)</i>',
       [{ label: isl.name + ' 둘러보기', run: closeDialog },
        { label: '바로 돌아가기', run: function () { PS.currentIsland = null; placePlayerAt(CX, CY + 6); updateCamera(0, true); closeDialog(); toast('포코피아 섬으로 돌아왔어요'); } }]);
   }
@@ -26665,8 +26999,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         'crate:-4.4:1.5', 'crate:-3.2:2.2', 'crate:4.4:1.5', 'crate:4.4:2.4',
         'signstand:-4.5:-0.5', 'plantbig:4.7:3.5', 'plant:-4.7:3.5'],
       npcs: [
-        { kind: 'poke', id: 'meowth', name: '나옹 점장', x: -1.7, z: -1.0, lines: ['어서 옹~! 오늘은 뭘 살까냥?', '나한테 말을 걸면 바로 상품을 보여 줄게냥.'] },
-        { kind: 'poke', id: 'gimmighoul', name: '모으령', x: 1.9, z: -1.0, lines: ['동전... 코인... 좋아...', '가끔 희귀한 물건도 들어와요.'] }
+        { kind: 'poke', id: 'meowth', name: '나옹 점장', role: '판매', x: -1.7, z: -1.0, lines: ['어서 옹~! 물건은 내가 팔아냥. 뭐 살까냥?', '구매는 나한테, 되팔기는 모으령한테 말해냥.'] },
+        { kind: 'poke', id: 'gimmighoul', name: '모으령', role: '되팔기·물물교환', x: 1.9, z: -1.0, lines: ['동전... 코인... 내가 사 줄게...', '안 쓰는 물건은 나한테 팔거나 물물교환 해...'] }
       ]
     },
     boutique: {
@@ -26696,8 +27030,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         'bench2:-3.3:1.4', 'bench2:3.3:1.4',
         'plantbig:-4.9:3.6', 'plantbig:4.9:3.6', 'plant:-4.9:-0.6', 'plant:4.9:-0.6'],
       npcs: [
-        { kind: 'human', char: 'staff_m', name: '안내 직원', x: -1.35, z: -3.25, rot: 0, lines: ['어서 오세요! 섬 안내소입니다.', '집 확장, 다리 건설, 시설 설치를 도와드려요.'] },
-        { kind: 'human', char: 'staff_f', name: '안내 직원', x: 1.35, z: -3.25, rot: 0, lines: ['오늘도 좋은 하루 보내세요!', '궁금한 게 있으면 카운터에서 행동 버튼을 눌러 주세요.'] }
+        { kind: 'human', char: 'staff_m', name: '안내 직원 태호', role: '시설', x: -1.35, z: -3.25, rot: 0, lines: ['어서 오세요! 시설 담당 태호입니다.', '집 확장·다리 건설·시설 설치는 제가 도와드려요.'] },
+        { kind: 'human', char: 'staff_f', name: '안내 직원 세라', role: '주민', x: 1.35, z: -3.25, rot: 0, lines: ['안녕하세요! 주민 담당 세라예요.', '캠핑장 손님 모시기와 섬 지도는 제가 맡고 있어요.'] }
       ]
     }
   };
@@ -28038,13 +28372,31 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function talkInteriorNPC(id, n) {
     const lines = (n.lines || []).join('<br>') || '반가워요!';
     const acts = [];
-    if (id === 'shop') acts.push({ label: '🛒 구매 · 판매', run: function () { closeDialog(); openPanel('shop'); } });
+    /* 상점 — 두 NPC가 다른 일을 한다: 나옹=판매(구매), 모으령=되팔기·물물교환 */
+    if (id === 'shop') {
+      if (/모으령/.test(n.name)) {
+        acts.push({ label: '💰 물건 팔기', run: function () { closeDialog(); openPanel('shop'); setTimeout(function () { try { sellMenu(); } catch (e) { } }, 30); } });
+        acts.push({ label: '🔄 물물교환', run: function () { closeDialog(); openPanel('shop'); setTimeout(function () { try { barterMenu(); } catch (e) { } }, 30); } });
+      } else {
+        acts.push({ label: '🛒 상품 구매', run: function () { closeDialog(); openPanel('shop'); } });
+        acts.push({ label: '💊 해독약 사기', run: function () { closeDialog(); openPanel('shop'); } });
+      }
+    }
     if (id === 'boutique') {
       if (/님피아/.test(n.name)) acts.push({ label: '🎨 의상 커스텀 제작', run: function () { closeDialog(); openCustomOrder(); } });
       if (/두르보/.test(n.name)) acts.push({ label: '👗 의상 구매 · 판매', run: function () { closeDialog(); openPanel('boutique'); } });
       if (!acts.length) acts.push({ label: '👗 의상 구매 · 판매', run: function () { closeDialog(); openPanel('boutique'); } });
     }
-    if (id === 'info') acts.push({ label: '🏛️ 안내소 업무', run: function () { closeDialog(); openPanel('info'); } });
+    /* 안내소 — 두 NPC가 다른 일을 한다: 태호=시설(확장·다리·시설), 세라=주민(캠핑·지도) */
+    if (id === 'info') {
+      if (/세라/.test(n.name)) {
+        acts.push({ label: '🏕️ 캠핑장 손님 · 주민 보기', run: function () { closeDialog(); openPanel('camp'); } });
+        acts.push({ label: '🗺️ 섬 지도 보기', run: function () { closeDialog(); openPanel('map'); } });
+      } else {
+        acts.push({ label: '🏗️ 집 확장 · 다리 건설', run: function () { closeDialog(); openPanel('info'); } });
+        acts.push({ label: '🎪 시설 설치', run: function () { closeDialog(); openPanel('facility'); } });
+      }
+    }
     if (id === 'museum') acts.push({ label: '🏛️ 전시 둘러보기', run: function () {
       closeDialog();
       showDialog('박물관 전시', '지금 전시된 생물 <b>' + PS.museum.length + '</b>점 · 화석/유물 <b>' + PS.museumItems.length + '</b>점<br>밖에서 기증하면 이 전시관이 늘어나요.', [{ label: '닫기', run: closeDialog }]);
@@ -28400,7 +28752,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
      ══════════════════════════════════════════════════ */
   /* ── 메타몽 주인공 ── */
   function dittoState() {
-    if (!PS.ditto) PS.ditto = { form: 'human', pts: 30, learned: 0 };
+    if (!PS.ditto) PS.ditto = { form: 'human', pts: 30, learned: 0, skill: null };
     if (PS.ditto.form !== 'ditto') PS.ditto.form = 'human';
     if (PS.ditto.pts == null) PS.ditto.pts = 30;
     return PS.ditto;
@@ -28468,12 +28820,24 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       c.visible = !on;
     });
     if (blob) { blob.visible = on; blob.userData.bobT = 0; }
-    if (on) hideTransform(true);
+    if (on) { dittoState().skill = null; TFX.persist = false; hideTransform(true); }
     syncHeroPortrait();
     updateHUD();
   }
+  /* 🟣 메타몽 변신 버튼
+     · 기술 변신 모드(기술창에서 '사용'을 누른 상태)이면 → 사람 모습으로 돌아온다(기술 변신 해제)
+     · 그 밖에는 사람 ↔ 메타몽 본모습을 오간다. */
   function toggleDitto() {
     var d = dittoState();
+    if (d.skill || TFX.kind) {
+      d.skill = null;
+      TFX.persist = false;
+      hideTransform(true);
+      d.form = 'human';
+      applyDittoForm(); saveState();
+      toast('🧑 사람 모습으로 돌아왔어요 — 기술 변신을 풀었어요');
+      return;
+    }
     d.form = d.form === 'ditto' ? 'human' : 'ditto';
     applyDittoForm(); saveState();
     toast(d.form === 'ditto' ? '🟣 메타몽 본모습 — 다시 사람으로 변신할 수 있어요' : '🧑 메타몽이 사람 모습으로 변신했어요!');
@@ -28607,12 +28971,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       obj.scale.set(b.x * amp, b.y * amp, b.z * amp);
     });
   }
-  function showTransform(kind, holdSec) {
+  function showTransform(kind, holdSec, persist) {
     if (!TFX_DEF[kind]) return;
     ensureTransformRig();
     if (dittoFormOn()) return;   /* 메타몽 본모습일 때는 기술 변신을 겹치지 않는다 */
-    var sec = holdSec == null ? 6 : holdSec;
-    TFX.kind = kind; TFX.t = 0; TFX.hold = sec; TFX.until = performance.now() + sec * 1000; TFX.target = 1;
+    /* persist = 메타몽 변신 버튼을 누를 때까지 계속 유지(기술 변신 모드) */
+    var sec = persist ? 0 : (holdSec == null ? 6 : holdSec);
+    TFX.persist = !!persist;
+    TFX.kind = kind; TFX.t = 0; TFX.hold = sec; TFX.until = persist ? 0 : performance.now() + sec * 1000; TFX.target = 1;
     if (TFX.amp < 0.15) TFX.amp = 0.15;
     applyTransformScale();
     updateFxBadge();
@@ -28628,6 +28994,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     else TFX.until = Math.max(TFX.until || 0, performance.now() + sec * 1000);
   }
   function hideTransform(quiet) {
+    TFX.persist = false;
     TFX.target = 0;
     TFX.until = 0;
     TFX.hold = 0;
@@ -28636,7 +29003,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function updateTransformFx(dt) {
     if (!TFX.rig) { ensureTransformRig(); }
     /* 유지 시간은 화면 프레임과 무관하게 실제 시간으로 센다(저사양에서도 6초) */
-    if (TFX.until) {
+    if (TFX.until && !TFX.persist) {
       TFX.hold = Math.max(0, (TFX.until - performance.now()) / 1000);
       if (performance.now() >= TFX.until) { TFX.until = 0; TFX.hold = 0; TFX.target = 0; }
     }
@@ -28719,13 +29086,38 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     }
     return null;
   }
+  var SKILL_FX = { water: 'water', leaf: 'leaf', fire: 'fire', crush: 'rock', cut: 'rock', build: 'rock', power: 'electric', teleport: 'spark' };
+  /* 기술창의 '사용' — 그 기술을 행동하기 버튼에 올린다.
+     기술 변신 모드는 따로 🟣 메타몽 변신 버튼을 누르기 전까지 계속 유지된다. */
+  function selectSkill(k) {
+    var L = learned();
+    if (!L[k]) return toast('아직 배우지 않은 기술이에요 — 포켓몬과 대화해 배워요');
+    var d = dittoState();
+    d.skill = k;
+    if (d.form === 'ditto') d.form = 'human';
+    applyDittoForm();
+    var FXK = SKILL_FX[k];
+    if (FXK) showTransform(FXK, 0, true);
+    saveState(); updateHUD();
+    var sd = SKILL_DEF[k];
+    toast('✨ ' + sd.icon + ' ' + sd.name + ' 변신 — 아래 행동하기 버튼으로 써요 (🟣를 누르면 사람 모습)');
+    updateFxBadge();
+  }
+  function activeSkill() {
+    var d = dittoState();
+    return (d.skill && learned()[d.skill]) ? d.skill : null;
+  }
+  function clearSkillMode() {
+    var d = dittoState();
+    d.skill = null; TFX.persist = false; hideTransform(true); saveState(); updateHUD();
+  }
   function useSkill(k) {
     var L = learned();
     if (!L[k]) return toast('아직 배우지 않은 기술이에요 — 포켓몬과 대화해 배워요');
     var d = SKILL_DEF[k];
     /* 기술에 맞춰 몸의 일부가 변신한다(기술 변신 연출) */
-    var FXK = { water: 'water', leaf: 'leaf', fire: 'fire', crush: 'rock', cut: 'rock', build: 'rock', power: 'electric', teleport: 'spark' }[k];
-    if (FXK) showTransform(FXK, 6);
+    var FXK = SKILL_FX[k];
+    if (FXK) showTransform(FXK, 6, dittoState().skill === k);
     if (k === 'water') {
       var f = PS.farm && PS.farm[0];
       if (!f) return toast('물을 줄 밭이 없어요 — 땅고르기로 밭을 먼저 만들어요');
@@ -28768,15 +29160,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       bumpStat('skillUse'); saveState();
       return toast('🍃 꽃밭을 가꿨어요 — 밝음 +1');
     }
-    if (k === 'build') {
-      var bx = Math.round(P.pos.x + dirX() * 1.2), bz = Math.round(P.pos.z + dirZ() * 1.2);
-      if (!W.isWater(bx, bz)) return toast('물 위에서만 다리를 놓을 수 있어요');
-      if (countItem('나무') < 2) return toast('나무 2개가 필요해요');
-      removeItem('나무', 2);
-      W.type[W.at(bx, bz)] = T.PATH; W.h[W.at(bx, bz)] = SEA + 0.4;
-      bumpStat('skillUse'); saveState();
-      return toast('🧱 물 위에 다리를 놓았어요');
-    }
+    if (k === 'build') return buildBridge();
     if (k === 'power') {
       PS.powered = true; bumpStat('skillUse'); saveState();
       return toast('⚡ 가로등에 불이 들어왔어요 — 오늘 밤은 밝아요');
@@ -28845,6 +29229,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (wilds.some(function (w) { return w.id === p.i; })) return false;
       return true;
     });
+    /* 바깥섬에서는 그 섬의 기후·타입에 맞는 포켓몬만 찾아온다(섬마다 다른 생태계) */
+    var bio = hereBiome();
+    if (bio && bio.types && bio.types.length) {
+      var typed = pool.filter(function (p) {
+        return (p.t || []).some(function (t) { return bio.types.indexOf(t) >= 0; });
+      });
+      if (typed.length >= 5) pool = typed;
+    }
     if (!pool.length) return;
     /* 최적 환경이 지금과 맞는 종을 우선 */
     var good = pool.filter(function (p) { return (envs[p.e] || 0) > 0; });
@@ -29077,6 +29469,46 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       skills: function () { return Object.keys(learned()); },
       learn: function (k) { return learnSkill(k); },
       useSkill: useSkill,
+      selectSkill: selectSkill,
+      activeSkill: activeSkill,
+      placeLadder: placeLadder,
+      placeBridge: buildBridge,
+      bridges: function () { return (PS.bridges || []).map(function (b, i) { return { x: b.x, z: b.z, dir: +b.dir.toFixed(2), len: b.len, mesh: !!BUILD_OBJ.b[i] }; }); },
+      ladders: function () { return (PS.ladders || []).map(function (l, i) { return { x: +l.x.toFixed(1), z: +l.z.toFixed(1), h0: +l.h0.toFixed(2), h1: +l.h1.toFixed(2), mesh: !!BUILD_OBJ.l[i] }; }); },
+      starter: function () { return { kit: !!PS.starterKit, bench: !!PS.benchKit, recipes: Object.keys(PS.recipes || {}) }; },
+      grantKit: grantStarterKit,
+      nearObjs: function (x, z, r) {
+        const out = [];
+        if (!G || !G.scene) return out;
+        const RR = r || 6;
+        G.scene.traverse(function (o) {
+          if (!o.isMesh || !o.geometry) return;
+          const p = new THREE.Vector3(); o.getWorldPosition(p);
+          if (Math.hypot(p.x - x, p.z - z) > RR) return;
+          out.push({ type: o.type, geo: o.geometry.type, x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1),
+            color: (o.material && o.material.color) ? o.material.color.getHexString() : null,
+            par: o.parent && o.parent.name ? o.parent.name : (o.parent && o.parent.type) });
+        });
+        return out.slice(0, 60);
+      },
+      islands: function () {
+        return ISL_SPOTS.map(function (sp) {
+          return { id: sp.id, x: sp.x, z: sp.y, r: sp.r, area: Math.round(Math.PI * sp.r * sp.r),
+            theme: sp.biome.theme, climate: sp.biome.climate, types: sp.biome.types, bug: sp.biome.bug, plant: sp.biome.plant,
+            trees: sp.biome.trees, flowers: sp.biome.flowers, rocks: sp.biome.rocks };
+        });
+      },
+      gotoIsland: function (id) {
+        var sp = ISL_SPOTS.find(function (x) { return x.id === id; });
+        if (!sp) return false;
+        PS.currentIsland = id;
+        placePlayerAt(sp.x + 0.5, sp.y + sp.r - 1.4);
+        updateCamera(0, true); saveState();
+        return true;
+      },
+      islandHere: function () { return { id: PS.currentIsland, theme: hereBiome() ? hereBiome().theme : null }; },
+      spawnBug: spawnBug,
+      spawnWild: spawnWild,
       missions: function () { return todayMissions().map(function (m) { return { id: m.id, text: m.text, p: missionProgress(m), goal: m.goal }; }); },
       ditto: function () { return dittoState(); },
       perf: function () {
@@ -30553,9 +30985,15 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     resume: function () {
       const r = S.state && S.state.route;
       if (!r || !r.screen) return false;
-      /* 잠금 규칙 — 인증 전이면 잠금 화면 그대로, 시간을 다 썼으면 잠금 화면 */
+      /* 잠금 규칙 — 인증 전이면 잠금 화면 그대로, 시간을 다 썼으면 잠금 화면.
+         단, 첫 화면('▶ 모험 이어하기')에 서 있는 동안에는 저절로 입장 코드 화면으로 넘기지 않는다.
+         (예전에는 부팅 0.6초 뒤 ROUTE.resume 이 게이트를 띄워, 이어하기 화면이 깜빡이고 사라졌다)
+         사용자가 '모험 이어하기'를 눌러야 그때 게이트로 간다. */
       if (!S.gateUnlocked()) {
-        if (r.screen === 'gate' || r.screen === 'locked') { UI.go(r.screen); return true; }
+        const onSplash = !!document.querySelector('#scr-splash.on');
+        if (r.screen === 'locked') { UI.go('locked'); return true; }
+        if (r.screen === 'gate') { if (!onSplash) UI.go('gate'); return true; }
+        if (onSplash) return false;
         UI.showGate(); return true;
       }
       if (S.timeUp()) { UI.showLocked(); return true; }
