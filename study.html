@@ -4783,14 +4783,18 @@ function createExam(cfg){
     if(window.QB && QB.ready(g.id, subj.id)){
       var bank=QB.take(g.id, subj.id, {
         mc:20, sa:10,
-        units:units.map(function(u){ return u.t; }),
+        units:(cfg.scope==='all'?[]:units.map(function(u){ return u.t; })),
         unitStrict: cfg.scope==='unit',
         level: diff==='adv'?'advanced':(diff==='basic'?'basic':'')
       });
       var poolUnits=(cfg.scope==='unit')?units:allUnits(subj);
       bank.mc.concat(bank.sa).forEach(function(q){
         var cu=matchCurriculumUnit(q, poolUnits);
-        if(!cu) return;
+        if(!cu){
+          /* 앱 교육과정에 없는 이름의 단원 문항도 학년·학기 시험에서는 그대로 쓴다. */
+          if(cfg.scope!=='unit'){ q.unitTitle=q.unitTitle||subj.name; bankQs.push(q); }
+          return;
+        }
         if(cfg.scope==='unit' && cu.id!==cfg.unitId) return;
         q.unitId=cu.id; q.unitTitle=cu.t;
         bankQs.push(q);
