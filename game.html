@@ -1042,6 +1042,57 @@ body {
    ══════════════════════════════════════════════════════════ */
 .sw-home { padding: 14px 14px 8px; }
 
+/* ── 내 파트너 바꾸기 (과목 선택 화면 맨 위) ─────────────── */
+.pt-bar {
+  margin: 0 0 10px; padding: 8px 9px 9px;
+  background: #fff; border: 1px solid #E7ECF7; border-radius: 18px;
+  box-shadow: 0 4px 0 rgba(24,34,62,.06), 0 8px 18px rgba(30,45,80,.06);
+}
+.pt-hd { display: flex; align-items: center; gap: 6px; padding: 0 2px 7px; }
+.pt-hd b { font-size: 11.5px; font-weight: 900; color: #2B3350; letter-spacing: -.2px; white-space: nowrap; }
+.pt-hd span { font-size: 10px; font-weight: 800; color: #98A3BA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-hd .line { flex: 1; min-width: 6px; height: 1px; background: linear-gradient(90deg, #E1E7F4, transparent); }
+.pt-hd em { font-style: normal; font-size: 9.5px; font-weight: 900; color: #6B7AA0; background: #F2F5FC; border: 1px solid #E3E9F6; border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
+.pt-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.pt-btn {
+  position: relative; min-width: 0; display: flex; align-items: center; gap: 5px;
+  padding: 5px 6px; border-radius: 13px; text-align: left;
+  background: #F5F8FE; border: 1.5px solid #E4EAF6;
+  transition: background .12s ease, border-color .12s ease, transform .08s ease;
+}
+.pt-btn:active { transform: scale(.97); }
+.pt-av { flex: 0 0 26px; width: 26px; height: 26px; }
+.pt-av .mon-img, .pt-av svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pt-nm { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.pt-nm b { font-size: 11.5px; font-weight: 900; color: #47506A; white-space: nowrap; }
+.pt-nm small { font-size: 9px; font-weight: 800; color: #97A2B8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-ck {
+  position: absolute; top: -5px; right: -5px; width: 15px; height: 15px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 900; color: #fff; background: #2ECC71;
+  box-shadow: 0 1px 3px rgba(20,30,60,.28);
+  opacity: 0; transform: scale(.5); transition: opacity .12s ease, transform .12s ease;
+}
+.pt-btn.on { background: #FFF3EF; border-color: #E4573D; box-shadow: 0 2px 0 rgba(228,87,61,.20); }
+.pt-btn.on .pt-nm b { color: #C4432B; }
+.pt-btn.on .pt-nm small { color: #B5796A; }
+.pt-btn.on .pt-ck { opacity: 1; transform: none; background: #E4573D; }
+.pt-btn[data-partner="twater"].on { background: #EEF4FF; border-color: #3B6FD4; box-shadow: 0 2px 0 rgba(59,111,212,.20); }
+.pt-btn[data-partner="twater"].on .pt-nm b { color: #2C56AC; }
+.pt-btn[data-partner="twater"].on .pt-nm small { color: #7589B4; }
+.pt-btn[data-partner="twater"].on .pt-ck { background: #3B6FD4; }
+.pt-btn[data-partner="kuwass"].on { background: #F5F0FF; border-color: #7C5CBF; box-shadow: 0 2px 0 rgba(124,92,191,.20); }
+.pt-btn[data-partner="kuwass"].on .pt-nm b { color: #6344A6; }
+.pt-btn[data-partner="kuwass"].on .pt-nm small { color: #8D7BB6; }
+.pt-btn[data-partner="kuwass"].on .pt-ck { background: #7C5CBF; }
+@media (max-width: 374px) {
+  .pt-hd span { display: none; }
+  .pt-nm b { font-size: 11px; }
+  .pt-nm small { font-size: 8.5px; }
+  .pt-av { flex-basis: 24px; width: 24px; height: 24px; }
+  .pt-btn { padding: 5px 5px; gap: 4px; }
+}
+
 .sw-hero {
   position: relative;
   border-radius: 26px;
@@ -1064,6 +1115,35 @@ body {
   background-size: 120px 120px, 90px 90px, 70px 70px;
   opacity: .8; pointer-events: none;
 }
+/* 파트너별 히어로 색 — 위의 캐릭터를 바꾸면 배너 색도 함께 바뀐다 */
+.sw-hero[data-pt="naoha"] {
+  background:
+    radial-gradient(120% 90% at 88% 6%, rgba(184, 255, 140, .40), transparent 55%),
+    radial-gradient(90% 80% at 10% 100%, rgba(108, 244, 255, .26), transparent 60%),
+    linear-gradient(135deg, #12352A 0%, #21604A 46%, #2F7A52 100%);
+}
+.sw-hero[data-pt="naoha"] .sw-hello { color: #C6FFB4; }
+.sw-hero[data-pt="naoha"] .sw-hero-sub { color: #DCF6E4; }
+.sw-hero[data-pt="naoha"] .sw-exp-txt { color: #C8EED6; }
+.sw-hero[data-pt="twater"] {
+  background:
+    radial-gradient(120% 90% at 88% 6%, rgba(255, 214, 120, .40), transparent 55%),
+    radial-gradient(90% 80% at 10% 100%, rgba(255, 120, 90, .30), transparent 60%),
+    linear-gradient(135deg, #3A1611 0%, #7A2C1D 46%, #B8432A 100%);
+}
+.sw-hero[data-pt="twater"] .sw-hello { color: #FFD9A8; }
+.sw-hero[data-pt="twater"] .sw-hero-sub { color: #FFE3D4; }
+.sw-hero[data-pt="twater"] .sw-exp-txt { color: #FFD3BE; }
+.sw-hero[data-pt="kuwass"] {
+  background:
+    radial-gradient(120% 90% at 88% 6%, rgba(140, 220, 255, .40), transparent 55%),
+    radial-gradient(90% 80% at 10% 100%, rgba(190, 150, 255, .34), transparent 60%),
+    linear-gradient(135deg, #1A1B45 0%, #3B2F8A 46%, #5B4BC4 100%);
+}
+.sw-hero[data-pt="kuwass"] .sw-hello { color: #C9E6FF; }
+.sw-hero[data-pt="kuwass"] .sw-hero-sub { color: #DEE4FF; }
+.sw-hero[data-pt="kuwass"] .sw-exp-txt { color: #D2DAFF; }
+
 .sw-hero-art { position: relative; width: 122px; height: 122px; flex: 0 0 122px; z-index: 1; }
 .sw-hero-art .mon { width: 118px; height: 118px; filter: drop-shadow(0 8px 14px rgba(10, 0, 40, .45)); }
 .sw-hero-art .tr { position: absolute; left: -10px; bottom: -6px; width: 52px; }
@@ -6870,7 +6950,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return {
       v: 1,
       createdAt: Date.now(),
-      partner: null,
+      partner: 'twater',      /* 기본 파트너는 로드 & 뜨아거 */
       stage: 0,
       exp: 0,
       coins: 0,
@@ -7266,7 +7346,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     },
 
     /* ── 파트너 ── */
-    partnerLine: function () { return window.POKE.LINES[this.state.partner] || null; },
+    /* 기본 파트너는 로드 & 뜨아거(twater). 저장값이 비어 있거나 알 수 없는 값이면 로드로 본다. */
+    partnerLine: function () { return window.POKE.LINES[this.state.partner] || window.POKE.LINES.twater; },
     partnerId: function () {
       const L = this.partnerLine();
       return L ? L.stages[Math.min(this.state.stage, 2)] : null;
@@ -9382,7 +9463,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   };
 
   function linePack() {
-    return LINES[S.state.partner] || LINES.naoha;
+    return LINES[S.state.partner] || LINES.twater;
   }
 
   function pickLine(kind) {
@@ -9407,7 +9488,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   /* 트레이너 — 공식 2D 상반신 일러스트(작은 SVG 팬아트 대신) */
   function trainerArt(style) {
     const L = S.partnerLine();
-    const id = S.state.partner || 'naoha';
+    const id = S.state.partner || 'twater';
     if (!L) return '';
     const src = (window.HEROIMG && HEROIMG.bust) ? HEROIMG.bust(id) : '';
     return '<div class="tr bust" style="' + (style || '') + '">' +
@@ -9800,6 +9881,22 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       });
     },
 
+    /* ── 파트너(캐릭터) 바꾸기 ──
+       홈 화면 맨 위에서 언제든 바꿔도 경험치·진화 단계는 그대로 남아
+       키운 성장은 사라지지 않는다. 홈·게임·설정 모두 이 값을 함께 본다. */
+    setPartner: function (key) {
+      if (!LINES[key] || !P.LINES[key]) return false;
+      if ((S.state.partner || 'twater') === key) return false;
+      S.state.partner = key;
+      S.save();
+      const stg = P.LINES[key].stages[Math.min(S.state.stage || 0, 2)];
+      if (window.SND && SND.cry) { try { SND.cry(stg); } catch (e) {} }
+      UI.renderHome();
+      if (window.TK && TK.render) TK.render();
+      UI.toast(LINES[key].trainer + ' & ' + josa(LINES[key].partner, '으로', '로') + ' 바꿨어요');
+      return true;
+    },
+
     /* ── 홈 : 스위치 게임 런처 ── */
     renderHome: function () {
       const st = S.state;
@@ -9808,12 +9905,32 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const expMax = 120;
       const expPct = Math.min(100, Math.round((st.exp % expMax) / expMax * 100));
       const next = S.nextEvo();
-      const lp = LINES[st.partner] || LINES.naoha;
+      const lp = LINES[st.partner] || LINES.twater;
       const stageName = p ? p.name : '';
       const subjClass = { kor: 'kor', math: 'math', eng: 'eng', hist: 'hist', sci: 'sci', hanja: 'hanja' };
+      const curPartner = LINES[st.partner] ? st.partner : 'twater';
 
-      let html = '<div class="sw-home">';
-      html += '<div class="sw-hero">' +
+      /* ── 내 파트너 바꾸기 — 과목 선택 화면 맨 위 ──
+         리코·로드·도트를 한 번에 갈아 끼운다. 누르면 바로 저장되고
+         홈의 그림·색·이름·대사와 이후 게임·설정까지 같은 캐릭터로 이어진다.
+         (경험치·진화 단계는 그대로 두어 키운 성장은 사라지지 않는다) */
+      let ptHtml = '<div class="pt-bar" role="group" aria-label="내 파트너 바꾸기">' +
+        '<div class="pt-hd"><b>내 파트너</b><span>지금 함께하는 친구</span><i class="line"></i><em>탭해서 바꾸기</em></div>' +
+        '<div class="pt-row">';
+      ['naoha', 'twater', 'kuwass'].forEach(function (k) {
+        const pl = LINES[k], pl2 = P.LINES[k];
+        if (!pl || !pl2) return;
+        const on = curPartner === k;
+        ptHtml += '<button type="button" class="pt-btn' + (on ? ' on' : '') + '" data-partner="' + k + '" ' +
+          'aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(pl.trainer + ' & ' + pl.partner) + '">' +
+          '<span class="pt-av">' + monArt(pl2.stages[0]) + '</span>' +
+          '<span class="pt-nm"><b>' + esc(pl.trainer) + '</b><small>' + esc(pl.partner) + '</small></span>' +
+          '<span class="pt-ck" aria-hidden="true">✓</span></button>';
+      });
+      ptHtml += '</div></div>';
+
+      let html = '<div class="sw-home">' + ptHtml;
+      html += '<div class="sw-hero" data-pt="' + curPartner + '">' +
         '<div class="sw-hero-art">' + partnerArt(lp.anim) + trainerArt() + '</div>' +
         '<div class="sw-hero-info">' +
         '<div class="sw-hello">PALDEA ADVENTURE</div>' +
@@ -9868,6 +9985,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       html += '</div>';
 
       $('#scr-home').innerHTML = html;
+      $$('#scr-home .pt-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          SND.tap();
+          UI.setPartner(b.dataset.partner);
+        });
+      });
       $('#pickLevel').addEventListener('click', function () { SND.tap(); UI.go('level'); });
       const hg = $('#homeGate');
       if (hg) hg.addEventListener('click', function () { SND.tap(); UI.showGate(); });
@@ -9977,7 +10100,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const pct = Math.round(r.correct / r.total * 100);
       const stars = pct >= 90 ? 3 : pct >= 65 ? 2 : pct >= 35 ? 1 : 0;
       const st = S.state;
-      const lp = LINES[st.partner] || LINES.naoha;
+      const lp = LINES[st.partner] || LINES.twater;
       let html = '<div class="result-top">' +
         '<div class="stars">' + [0, 1, 2].map(i => '<span class="' + (i < stars ? 'on' : '') + '">★</span>').join('') + '</div>' +
         '<div class="result-title">' + (stars === 3 ? '완벽한 모험!' : stars === 2 ? '멋진 모험!' : stars === 1 ? '좋은 출발!' : '다시 도전!') + '</div>' +
@@ -11907,7 +12030,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function load() {
     try { const r = localStorage.getItem(SAVE); if (r) { const o = JSON.parse(r); PS = Object.assign(defState(), o); if (!PS.party || !PS.party.length) PS.party = PS.mon ? [PS.mon] : []; normalizeMons(); return; } } catch (e) { }
     PS = defState();
-    const line = (POKE.LINES[S.state.partner] || POKE.LINES.naoha);
+    const line = (POKE.LINES[S.state.partner] || POKE.LINES.twater);
     PS.mon = mkMon(line.stages[0], 1);
     PS.party = [PS.mon];
     normalizeMons();
@@ -12159,6 +12282,30 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return null;
   }
 
+  /* ── 건물·마을 대지 고르기 ──
+     대지(사각형)와 그 둘레 margin 타일이 모두 물이 아닌 땅인지 보고,
+     물에 걸렸으면 가장 가까운 땅자리를 빙 돌며 찾는다. (한 번만 도는 월드 생성용) */
+  function plotFits(bx, by, w, h, m) {
+    const mg = m == null ? 2 : m;
+    for (let y = by - mg; y < by + h + mg; y++) for (let x = bx - mg; x < bx + w + mg; x++) {
+      const i = W.at(x, y); if (i < 0) return false;
+      const t = W.type[i];
+      if (t === T.WATER || t === T.LAKE) return false;
+    }
+    return true;
+  }
+  function findLandSpot(bx, by, w, h, m) {
+    if (plotFits(bx, by, w, h, m)) return { x: bx, y: by, moved: 0 };
+    for (let r = 1; r <= 56; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const nx = bx + dx, ny = by + dy;
+        if (plotFits(nx, ny, w, h, m)) return { x: nx, y: ny, moved: r };
+      }
+    }
+    return null;
+  }
+
   function genWorld() {
     initNoise(777);
     for (let y = 0; y < SIZE; y++) {
@@ -12222,6 +12369,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
     // 마을 평탄화·길
     TOWNS.forEach(function (tw) {
+      /* (1) 마을 중심이 물 위면 가장 가까운 땅으로 민다 */
+      if (W.isWater(tw.x, tw.y)) {
+        const s0 = findLandSpot(tw.x - 3, tw.y - 3, 6, 6, 2);
+        if (s0) { tw.x = s0.x + 3; tw.y = s0.y + 3; tw.rx = tw.x; tw.ry = tw.y; }
+      }
       for (let y = tw.y - tw.r; y <= tw.y + tw.r; y++) for (let x = tw.x - tw.r; x <= tw.x + tw.r; x++) {
         if (dist(x, y, tw.x, tw.y) > tw.r) continue;
         const i = W.at(x, y); if (i < 0) continue;
@@ -12230,11 +12382,25 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }
     });
     BUILD_PLAN.forEach(function (b) {
+      /* (2) 건물 대지가 물(바다·호수·협곡·웅덩이)에 걸렸으면 가장 가까운 땅으로 옮긴다.
+         물을 메우지 않고 땅 위에 세우는 것이 목적이다 — 우리 집도 예외가 아니다. */
+      const spot = findLandSpot(b.x, b.y, b.w, b.h, 2);
+      if (spot && (spot.x !== b.x || spot.y !== b.y)) { b.x = spot.x; b.y = spot.y; b.moved = spot.moved; }
       b.tx = b.x; b.ty = b.y; b.cx = b.x + b.w / 2; b.cy = b.y + b.h / 2;
-      for (let y = b.ty - 2; y < b.ty + b.h + 2; y++) for (let x = b.tx - 2; x < b.tx + b.w + 2; x++) {
+      /* (3) 대지 높이 — 대지 안의 가장 높은 땅에 맞춰 평평하게 다진다.
+         (예전엔 무조건 5.2라 낮은 땅·물가에서는 건물이 땅에 잠겼다) */
+      let g = SEA + 0.9;            /* 최소한 물높이 위 */
+      for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) {
         const i = W.at(x, y); if (i < 0) continue;
         if (W.type[i] === T.WATER || W.type[i] === T.LAKE) continue;
-        W.type[i] = T.TOWN; W.h[i] = 5.2;
+        g = Math.max(g, W.h[i]);
+      }
+      g = Math.min(g, 9.5);        /* 산꾸대기까지 올려 땅을 깎지 않도록 */
+      b.ground = g;
+      for (let y = b.ty - 2; y < b.ty + b.h + 2; y++) for (let x = b.tx - 2; x < b.tx + b.w + 2; x++) {
+        const i = W.at(x, y); if (i < 0) continue;
+        if (W.type[i] === T.WATER || W.type[i] === T.LAKE) continue;   /* 물은 그대로 둔다 */
+        W.type[i] = T.TOWN; W.h[i] = g;
       }
       for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) {
         const i = W.at(x, y); if (i >= 0) W.block[i] = 1;
@@ -14233,7 +14399,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (!PS.mon.uid) { PS.mon.uid = newUid(); normalizeMons(); }
       return PS.mon;
     }
-    const line = (POKE.LINES[S.state.partner] || POKE.LINES.naoha);
+    const line = (POKE.LINES[S.state.partner] || POKE.LINES.twater);
     const id = line.stages[0];
     const lv0 = (PS.mon && PS.mon.lv) || 1;
     PS.mon = mkMon(id, lv0);
@@ -17394,6 +17560,21 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     mount: function () { return mountRide(); },
     bike: function () { return rideObj ? { scale: +rideObj.scale.x.toFixed(3), visible: rideObj.visible, parts: rideObj.children.length } : null; },
     surf: function (x, z) { return { h: +W.hAt(x, z).toFixed(2), t: W.typeAt(x, z), water: W.isWater(x, z), solid: !!solidAt(x, z, 0) }; },
+    /* 건물이 땅 위에 서 있는지 점검용 — 대지 안 물 타일 수(wet) 0, 그룹 높이(meshY)=땅높이(ground) */
+    buildings: function () {
+      return W.buildings.map(function (b) {
+        let wet = 0, n = 0, hi = -1e9, lo = 1e9;
+        for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) {
+          n++; if (W.isWater(x, y)) wet++;
+          const h = W.hAt(x, y); if (h > hi) hi = h; if (h < lo) lo = h;
+        }
+        return { id: b.id, name: b.name, x: +b.cx.toFixed(1), z: +b.cy.toFixed(1),
+                 ground: +(b.ground == null ? W.hAt(b.cx, b.cy) : b.ground).toFixed(2),
+                 meshY: b.obj ? +b.obj.position.y.toFixed(2) : null,
+                 wet: wet, tiles: n, minH: +lo.toFixed(2), maxH: +hi.toFixed(2),
+                 moved: b.moved || 0, water: W.isWater(b.cx, b.cy) };
+      });
+    },
     terr: function () { return { kids: terrainObj ? terrainObj.children.length : -1, vx: terrainObj && terrainObj.children[0] ? +terrainObj.children[0].geometry.attributes.position.array[1].toFixed(2) : null, waterY: water ? water.position.y : null }; },
     mons: function () { return monObjs.slice(0, 12).map(function (m) { return { no: m.no, name: m.name, lv: m.lv, zone: m.zone, water: m.water }; }); },
     wildTag: function (i) {
@@ -17509,7 +17690,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       isWater: function (x, z) { return W.isWater(x, z); },
       addCaught: function (id, lv) { const m = addCaught({ id: id || 'mankey', lv: lv || 8, name: (PBY(id || 'mankey') || {}).name }); save(); return m ? m.name : null; },
       waterMon: function () { return monObjs.filter(function (m) { return m.water; }).length; },
-      evolve: function () { const line = (POKE.LINES[S.state.partner] || POKE.LINES.naoha); evolveTo(line.stages[1]); },
+      evolve: function () { const line = (POKE.LINES[S.state.partner] || POKE.LINES.twater); evolveTo(line.stages[1]); },
       winBattle: function () { if (battle.enemy) { battle.enemy.hp = 0; winBatch(); } },
       fit: function () { fitView(); },
       /* 상태이상·연출 검증용 */
@@ -29560,7 +29741,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (body) body.appendChild(fb);
       fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       SND.speak(lp.trainer, line);
-      if (good) SND.cry(partner ? partner.id : 'naoha');
+      if (good) SND.cry(partner ? partner.id : 'twater');
       const palMon = $('#palMon');
       if (palMon) {
         palMon.classList.remove('jump', 'shake-motion');
@@ -30068,8 +30249,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function boot() {
     const S = window.STORE;
     S.load();
-    /* 처음 화면에서 캐릭터(파트너) 선택을 없앴으므로, 고른 적이 없으면 기본 파트너(리코·나오하)를 쓴다. */
-    if (!S.state.partner) { S.state.partner = 'naoha'; S.state.stage = 0; S.save(); }
+    /* 처음 화면에서 캐릭터(파트너) 선택을 없앴으므로, 고른 적이 없으면 기본 파트너(로드·뜨아거)를 쓴다. */
+    if (!S.state.partner) { S.state.partner = 'twater'; S.state.stage = 0; S.save(); }
     SND.setSfx(S.state.sound.sfx);
     SND.setVoice(S.state.sound.voice);
     SND.bgmOn = !!S.state.sound.bgm;
