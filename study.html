@@ -5473,9 +5473,7 @@ function quizHistorySeedFromExams(){
         });
         want = want.filter(function (c) { return (c.u || []).some(function (i) { return idx[i]; }); });
       }
-      var chain = Promise.resolve(0);
-      want.forEach(function (c) { chain = chain.then(function () { return loadChunk(g, s, c); }); });
-      return chain.then(function () {
+      return Promise.all(want.map(function (c) { return loadChunk(g, s, c); })).then(function () {
         cache[key]._done = true;
         cache[key]._all = !(units && units.length);
         return cache[key];
