@@ -17770,6 +17770,7 @@ window.HERO3D = (function () {
   }
   function winBattle() {
     const e = battle.enemy;
+    if (!e) return;   /* 이미 배틀이 끝난 뒤(이중 승리 콜백)에는 아무 것도 하지 않는다 */
     BMSG().textContent = e.name + '을(를) 이겼다!';
     const exp = 12 + e.lv * 4;
     gainExp(exp);
