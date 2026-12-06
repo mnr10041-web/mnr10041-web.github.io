@@ -23137,7 +23137,7 @@ window.HERO3D = (function () {
           const ii = W.at(fx + xx, fy + yy); if (ii >= 0) W.block[ii] = 1;
         }
         W.buildings.push({ id: 'islb' + idx, name: feat.name, kind: feat.kind, island: isl.id,
-          tx: fx, ty: fy, w: bw, h: bh, cx: fx + bw / 2, cy: fy + bh / 2,
+          tx: fx, ty: fy, w: bw * 2.4, h: bh * 2.4, cx: fx + bw / 2, cy: fy + bh / 2,
           color: feat.color, roof: feat.roof, icon: feat.icon });
       }
       /* 나무·바위·꽃 — 섬마다 다른 구성 */
@@ -23597,6 +23597,16 @@ window.HERO3D = (function () {
     TCH.set(key, mesh);
   }
   let T_MAT = null;
+  /* 도착지 주변 지형을 한 번에 만든다(섬 이동 순간의 빈 바다 방지) */
+  function buildTerrainNow(px, pz) {
+    if (!terrainGroup) return;
+    const cx = Math.floor(px / CHUNK), cy = Math.floor(pz / CHUNK);
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+      const kx = cx + dx, ky = cy + dz, key = kx + ',' + ky;
+      if (TCH.has(key)) continue;
+      try { makeTerrainChunk(kx, ky); } catch (e) { }
+    }
+  }
   function updateTerrain(px, pz, force) {
     if (!terrainGroup) return;
     const cx = Math.floor(px / CHUNK), cy = Math.floor(pz / CHUNK);
@@ -24530,10 +24540,9 @@ window.HERO3D = (function () {
     P.pos.x = sp.x; P.pos.z = sp.z;
     P.y = Math.max(W.hAt(sp.x, sp.z), SEA - 0.3);
     if (playerObj) playerObj.position.set(sp.x, P.y, sp.z);
-    /* 20차: 배로 섬에 도착·텔레포트하면 그 자리 지형을 바로 그려 빈 바다가 보이지 않게 한다 */
-    try { updateTerrain(sp.x, sp.z, true); } catch (e) { }
-    try { updateProps(sp.x, sp.z, true); } catch (e) { }
-    camPos.x = sp.x; camPos.z = sp.z;
+    /* 20차: 배로 섬에 도착·텔레포트하면 그 자리 지형을 '즉시' 다 그려 빈 바다가 보이지 않게 한다 */
+    try { buildTerrainNow(sp.x, sp.z); } catch (e) { }
+    try { camPos.x = sp.x; camPos.z = sp.z; } catch (e) { }
   }
 
   /* NPC */
@@ -25180,13 +25189,17 @@ window.HERO3D = (function () {
       W.solids.push({ id: b.id, kind: b.kind, x0: x0, x1: x1, z0: z0, z1: z1 });
     });
   }
+  function dryGround(x, z) {
+    const t = W.typeAt(x, z);
+    return !(t === T.SEA || t === T.DEEP || t === T.RIVER || t === T.LAKE) && W.hAt(x, z) > SEA + 0.05;
+  }
   function freeSpot(x, z) {
-    if (!wallNear(x, z)) return { x: x, z: z };
+    if (!wallNear(x, z) && dryGround(x, z)) return { x: x, z: z };
     for (let r = 0.5; r <= 12; r += 0.5) {
       for (let a = 0; a < 16; a++) {
         const ang = a / 16 * Math.PI * 2;
         const nx = x + Math.cos(ang) * r, nz = z + Math.sin(ang) * r;
-        if (!wallNear(nx, nz)) return { x: nx, z: nz };
+        if (!wallNear(nx, nz) && dryGround(nx, nz)) return { x: nx, z: nz };
       }
     }
     return { x: x, z: z };
@@ -29346,6 +29359,16 @@ window.HERO3D = (function () {
     body.appendChild(g);
     body.appendChild(el('div', 'p3p-note', '라프라스 선장은 목록과 상관없이 <b>매번 랜덤한 섬</b>으로 데려다줘요. 섬에는 수영·잠수로는 갈 수 없고 선장의 배로만 갈 수 있어요. 희귀한 섬일수록 귀한 재료가 있어요: ' + CAT.islands[0].mats.join(', ') + ' …'));
   }
+  /* 섬 상륙 지점 — 물결 모양 해안에서도 반드시 육지(모래사장)에 내린다 */
+  function islandLanding(sp) {
+    for (let d = sp.r * 0.95; d >= 0; d -= 0.5) {
+      const x = sp.x + 0.5, z = sp.y + d;
+      if (dryGround(x, z) && !W.block[W.at(x, z)]) return { x: x, z: z };
+      const x2 = sp.x - 0.5, z2 = sp.y + d;
+      if (dryGround(x2, z2) && !W.block[W.at(x2, z2)]) return { x: x2, z: z2 };
+    }
+    return { x: sp.x, z: sp.y };
+  }
   function sailTo(isl) {
     if (PS.coins < 500) return toast('뱃삯 500코인이 필요해요');
     /* 20차 19번 — 라프라스 선장은 어느 섬이든 '랜덤'으로 데려다준다.
@@ -29358,7 +29381,8 @@ window.HERO3D = (function () {
     if (!spot) return toast('이 섬에는 아직 갈 수 없어요');
     PS.coins -= 500;
     PS.currentIsland = isl.id;
-    placePlayerAt(spot.x + 0.5, spot.y + spot.r - 1.4);
+    const lp = islandLanding(spot);
+    placePlayerAt(lp.x, lp.z);
     updateCamera(0, true);
     saveState(); closePanel();
     const bio = spot.biome || biomeOf(isl.id);
