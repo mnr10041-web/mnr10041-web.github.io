@@ -24261,6 +24261,7 @@ window.HERO3D = (function () {
       buildSolids();
       BUILT_ROOT.grp = null;
       rebuildBuilt();
+      if (!groundObj) groundObj = new THREE.Group();
       groundObj.name = 'groundItems'; worldRoot.add(groundObj);
       buildPlayer();
       buildNPCs();
@@ -32321,7 +32322,9 @@ window.HERO3D = (function () {
     } catch (e) { }
     try { if (G && G.renderer && G.renderer.dispose) G.renderer.dispose(); } catch (e) { }
     G = null; stage = null; worldRoot = null; terrainGroup = null; terrainMesh = null; waterMesh = null;
-    playerObj = null; playerChar = null; propRoot = null; buildingRoot = null; groundObj = null;
+    playerObj = null; playerChar = null; propRoot = null; buildingRoot = null;
+    /* groundObj 는 모듈 초기화 때 한 번만 만들기 때문에 null 로 두면 initStage 가 깨진다 — 새로 만든다 */
+    try { groundObj = new THREE.Group(); } catch (e) { groundObj = null; }
     try { BUILT_ROOT.grp = null; } catch (e) { }
     try { DITTO_BLOB = null; } catch (e) { }
     try { TFX.rig = null; TFX.kind = null; TFX.target = 0; TFX.amp = 0; } catch (e) { }
