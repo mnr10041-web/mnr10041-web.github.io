@@ -28441,6 +28441,9 @@ window.HERO3D = (function () {
     openPanel(name);
   }
   function openPanel(name) {
+    /* 22차 — 패널을 열 때 남아 있던 대화상자는 닫는다.
+       (예: 장비창을 열었는데 이전 물품의 '입기 / 들기' 창이 같이 떠 있던 문제) */
+    if (dlgEl) { try { closeDialog(); } catch (e) { } }
     if (curPanel) panelStack.push(curPanel);
     curPanel = name; page = 0;
     if (window.NAV) window.NAV.pushView('poko:' + name);
@@ -28640,10 +28643,18 @@ window.HERO3D = (function () {
     body.querySelector('#p3p-expand').addEventListener('click', expandBag);
     body.querySelector('#p3p-storage').addEventListener('click', function () { openPanel('storage'); });
     const grid = el('div', 'p3p-grid');
+    /* 22차 — 장비창을 열자마자 보이던 첫 물품의 상세(들기 / 입기) 창이 자동으로 뜨지 않게.
+       · 목록이 그려진 직후 0.4초 안의 탭(여는 탭의 잔상)은 무시
+       · 코드로 만든 클릭(isTrusted=false)도 무시 — 사용자가 직접 고른 탭만 연다 */
+    const openedAt = performance.now();
     PS.bag.forEach(function (s, i) {
       const c = el('button', 'p3p-item');
       c.innerHTML = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '');
-      c.addEventListener('click', function () { openItemMenu(s, i); });
+      c.addEventListener('click', function (ev) {
+        if (ev && ev.isTrusted === false) return;
+        if (performance.now() - openedAt < 400) return;
+        openItemMenu(s, i);
+      });
       grid.appendChild(c);
     });
     for (let i = bagUsed(); i < PS.bagSlots; i++) grid.appendChild(el('div', 'p3p-item empty', '<span class="ic">·</span>'));
@@ -29546,10 +29557,13 @@ window.HERO3D = (function () {
     body.innerHTML = '';
     body.appendChild(el('div', 'p3p-info', '🗄️ 수납장 <b>' + PS.storage.length + ' / ' + PS.storageMax + '</b>칸 · 같은 물건 99개까지 한 칸 · 꺼내야 입거나 쓸 수 있어요'));
     const grid = el('div', 'p3p-grid');
+    const stOpenAt = performance.now();
     PS.storage.forEach(function (s, i) {
       const c = el('button', 'p3p-item');
       c.innerHTML = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '');
-      c.addEventListener('click', function () {
+      c.addEventListener('click', function (ev) {
+        if (ev && ev.isTrusted === false) return;
+        if (performance.now() - stOpenAt < 400) return;
         showDialog(s.name, '수납장에서 꺼낼까요?', [
           { label: '1개 꺼내기', run: function () { withdraw(s, 1); } },
           { label: '전부 꺼내기', run: function () { withdraw(s, s.n); } },
