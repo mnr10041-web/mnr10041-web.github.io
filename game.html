@@ -11248,6 +11248,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
              세 게임의 저장 키를 모두 지우고, 각 게임 모듈의 메모리 상태도 함께 초기화한다. */
           var KEYS = ['violet3d.v2', 'poko3d.v3',
             'pokestudy.pzpref.v1', 'pokestudy.pzbest.v1', 'pokestudy.pzstory.v2', 'pokestudy.pzstory.v1',
+            'pokestudy.pzresume.v1',
             'pokestudy.quizHistory.v1', 'jaemin_shared_quiz_history_v1'];
           try { KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } }); } catch (e) { }
           try { if (window.BATTLE && BATTLE.hardReset) BATTLE.hardReset(); } catch (e) { }
@@ -13266,6 +13267,8 @@ window.HERO3D = (function () {
     };
   }
   let PS = null;
+  /* 22차 — 저장하지 않은 변경이 있는지(localStorage 에는 아직 안 쓴 상태) */
+  let DIRTY = false;
 
   /* ── 세 주인공: 리코 · 로드 · 도트 (js/chars.js 명단을 쓴다) ── */
   const PROTAG = {
@@ -13351,10 +13354,23 @@ window.HERO3D = (function () {
     }).filter(Boolean);
   }
   function save() {
+    /* 22차 — 💾 저장하기 / 저장하고 나가기를 누르기 전에는 localStorage 에 쓰지 않는다.
+       메모리(PS)만 바뀌고, 저장하지 않고 나가면 다음 입장 때 직전 저장본으로 돌아간다. */
+    syncPos();
+    DIRTY = true;
+  }
+  function syncPos() {
     try {
       const src = (INT.open && INT.outside) ? INT.outside : P.pos;
       if (src) PS.position = { x: Math.round(src.x * 10) / 10, z: Math.round(src.z * 10) / 10, indoor: null };
+    } catch (e) { }
+  }
+  /* 명시적 저장 — 이때만 세이브 파일을 쓴다 */
+  function commit() {
+    try {
+      syncPos();
       localStorage.setItem(SAVE, JSON.stringify(PS));
+      DIRTY = false;
     } catch (e) { }
   }
 
@@ -15110,7 +15126,7 @@ window.HERO3D = (function () {
     const hud = el('div', 'v3-hud'); hud.id = 'v3-hud';
     hud.innerHTML =
       '<div class="v3-top"><div class="v3-chapter" id="v3-chapter"></div><div class="v3-stat"><span id="v3-who" class="v3-who"></span><span id="v3-badge">🏅 0</span><span id="v3-lv">Lv.5</span><span id="v3-coin">🪙 0</span></div></div>' +
-      '<div class="v3-right"><button class="v3-mini" data-v="map">🗺️</button><button class="v3-mini" data-v="dex">📕</button><button class="v3-mini" data-v="story">📖</button><button class="v3-mini" data-v="bag">🎒</button><button class="v3-mini" data-v="craft">⚗️</button><button class="v3-mini" data-v="party">🧬</button><button class="v3-mini" id="v3-ride" title="미라이돈 라이드">🟣</button><button class="v3-mini" id="v3-jump" title="바이크 점프">🦘</button><button class="v3-mini" id="v3-run" title="달리기">🏃</button><button class="v3-mini" id="v3-picnic" title="피크닉">🥪</button><button class="v3-mini" id="v3-go" title="레츠고">⚡</button><button class="v3-mini" data-v="settings">⚙️</button></div>' +
+      '<div class="v3-right"><button class="v3-mini" data-v="map">🗺️</button><button class="v3-mini" data-v="dex">📕</button><button class="v3-mini" data-v="story">📖</button><button class="v3-mini" data-v="bag">🎒</button><button class="v3-mini" data-v="craft">⚗️</button><button class="v3-mini" data-v="party">🧬</button><button class="v3-mini" id="v3-ride" title="미라이돈 라이드">🟣</button><button class="v3-mini" id="v3-jump" title="바이크 점프">🦘</button><button class="v3-mini" id="v3-run" title="달리기">🏃</button><button class="v3-mini" id="v3-picnic" title="피크닉">🥪</button><button class="v3-mini" data-v="settings">⚙️</button></div>' +
       '<button class="v3-act" id="v3-act">⚡<span>조사</span></button>' +
       '<div class="v3-hint" id="v3-hint"></div>';
     stage.appendChild(hud);
@@ -15130,8 +15146,7 @@ window.HERO3D = (function () {
     if (jb) jb.addEventListener('click', function (e) { e.stopPropagation(); rideJump(); });
     const pb = hud.querySelector('#v3-picnic');
     if (pb) pb.addEventListener('click', function (e) { e.stopPropagation(); picnic(); });
-    const gb = hud.querySelector('#v3-go');
-    if (gb) gb.addEventListener('click', function (e) { e.stopPropagation(); letsGo(); });
+    /* 22차 — 오른쪽 위 '레츠고' 미니 버튼은 없앴다(아래 큰 행동 버튼으로만 조사). */
     updateHUD();
   }
   function toast(m) {
@@ -19331,23 +19346,24 @@ window.HERO3D = (function () {
         '<div class="p3p-row"><span class="ic">🗒️</span><div class="tx"><b>저장하기</b><small>지금 진행 상황을 이 기기에 저장해요</small></div><button class="p3p-buy" id="v3-save">저장</button></div>' +
         '<div class="p3p-row"><span class="ic">🔄</span><div class="tx"><b>초기화</b><small>테라 배틀 진행(주인공·배지·도감)을 모두 지우고 처음부터</small></div><button class="p3p-buy" id="v3-reset">초기화</button></div>' +
         '</div>' +
-        '<div class="p3p-note">💾 <b>저장하고 나가기</b>는 진행을 저장한 뒤 3가지 게임 선택 화면으로 나가고, 화면 왼쪽 위 🏠 홈으로도 같은 곳으로 나갑니다. 이 화면의 ‘닫기’는 필드로 돌아가요.</div>';
+        '<div class="p3p-note">💾 <b>저장하고 나가기</b>·<b>저장하기</b>를 누른 때만 이 기기에 저장돼요. 저장하지 않고 나가면 다음에 시작할 때 직전 저장 상태로 돌아가요. 이 화면의 ‘닫기’는 필드로 돌아가요.</div>';
       body.querySelector('#v3-exit').addEventListener('click', function () {
         /* 저장하고 나가기: 진행을 저장한 뒤 3가지 게임 선택 화면으로 */
-        save();
+        commit();
         if (window.UI && UI.toast) UI.toast('💾 저장했어요 — 게임 선택 화면으로 돌아갑니다');
         if (window.NAV && NAV.home) { setTimeout(function () { NAV.home(); }, 150); }
         else closeView(true);
       });
       body.querySelector('#v3-save').addEventListener('click', function () {
-        save(); toast('저장되었습니다!');
+        commit(); toast('저장되었습니다!');
       });
       body.querySelector('#v3-reset').addEventListener('click', function () {
         showDialog('정말 초기화할까요?', '테라 배틀의 주인공·배지·도감·파티가 모두 사라지고 처음부터 시작해요. 되돌릴 수 없어요.', [
           { label: '취소', run: closeDialog },
           { label: '초기화', run: function () {
+            /* 22차 — 저장 파일까지 지운다(메모리 상태를 다시 쓰지 않는다) */
             try { localStorage.removeItem(SAVE); } catch (e) { }
-            PS = defState(); save();
+            PS = defState(); DIRTY = false;
             closeDialog(); location.reload();
           } }
         ]);
@@ -19561,6 +19577,8 @@ window.HERO3D = (function () {
   function start(sid) {
     if (!S.gateUnlocked()) { UI.showGate(); return; }   // 입장 코드 게이트
     if (S.timeUp()) { UI.showLocked(); return; }        // 오늘 2시간을 다 썼으면 시작 불가
+    /* 22차 — 항상 직전 저장 파일에서 전체 상태를 새로 읽는다(저장 안 한 변경은 버린다) */
+    const wasDirty = DIRTY;
     load();
     ensureMon();
     if (!W.ready) { genWorld(); W.ready = true; }
@@ -19572,7 +19590,20 @@ window.HERO3D = (function () {
     if (!scr.querySelector('#v3-stage')) { const st = el('div', ''); st.id = 'v3-stage'; scr.appendChild(st); }
     stage = $('#v3-stage');
     syncPartner();          // 홈에서 고른 파트너(리코·로드·도트)를 그대로 이어받는다
+    if (wasDirty) { try { resyncField(); } catch (e) { } }
     enterWorld();
+  }
+
+  /* 22차 — 저장하지 않은 채 나갔다 다시 시작할 때: 필드의 야생·아이템·NPC 도 저장본에 맞춘다 */
+  function resyncField() {
+    if (!G || !worldRoot) return;
+    try {
+      if (PS.position && typeof PS.position.x === 'number') { P.pos.x = PS.position.x; P.pos.z = PS.position.z; }
+    } catch (e) { }
+    try { buildWilds(); } catch (e) { }
+    try { buildGroundItems(); } catch (e) { }
+    try { buildNPCs(); } catch (e) { }
+    DIRTY = false;
   }
 
   function enterWorld() {
@@ -20273,7 +20304,7 @@ window.HERO3D = (function () {
     hardReset: function () {
       try { if (running) stop(); } catch (e) { }
       try { localStorage.removeItem(SAVE); } catch (e) { }
-      PS = defState();
+      PS = defState(); DIRTY = false;
       P.ride = false; P.rideMode = ''; P.jumpY = 0; P.jumpV = 0; P.target = null;
       const line = (POKE.LINES[S.state.partner] || POKE.LINES.twater);
       PS.mon = mkMon(line.stages[0], 1); PS.party = [PS.mon]; normalizeMons();
@@ -21459,25 +21490,30 @@ window.HERO3D = (function () {
     },
     /* 20차: 메인 설정의 전체 초기화 — 키를 다시 쓰지 않고 지우기만 한다 */
     hardReset: function () {
+      /* 22차 — 기록·설정·스토리와 함께 '저장한 판(이어하기)'까지 지운다 */
       try {
         localStorage.removeItem(PREF_KEY);
         localStorage.removeItem(REC_KEY);
         localStorage.removeItem(STORY_KEY);
         localStorage.removeItem(STORY_KEY_OLD);
+        localStorage.removeItem(RESUME_KEY);
       } catch (e) { }
       this.st = null; this.stopAll && this.stopAll();
       this.setup = { mode: 'ai', diff: 1, opp: null };
       return true;
     },
     resetAll: function () {
-      /* 뿌요&테트리스 안의 초기화 — 이 게임 데이터만 지운다(다른 게임·학습 기록은 그대로) */
+      /* 뿌요&테트리스 안의 초기화 — 이 게임 데이터만 지운다(다른 게임·학습 기록은 그대로).
+         22차 — 저장한 판(이어하기)까지 지우고, 빈 파일을 다시 만들지 않는다. */
       try {
         localStorage.removeItem(PREF_KEY);
         localStorage.removeItem(REC_KEY);
         localStorage.removeItem(STORY_KEY);
         localStorage.removeItem(STORY_KEY_OLD);
+        localStorage.removeItem(RESUME_KEY);
       } catch (e) { }
-      try { writeBest({}); writePref({}); writeStory({}); } catch (e) { }
+      this.st = null; try { this.stopAll && this.stopAll(); } catch (e) { }
+      this.setup = { mode: 'ai', diff: 1, opp: null };
       if (window.UI) UI.toast('뿌요&테트리스를 초기화했습니다');
     },
 
@@ -23303,6 +23339,11 @@ window.HERO3D = (function () {
     },
 
     quit: function () {
+      /* 22차 — 이미 뿌요&테트리스 자체 메인(모드 선택)이면 '‹'·뒤로가기는 3게임 선택으로 나간다 */
+      if (this.atSetup && this.atSetup()) {
+        if (window.NAV && NAV.quitToModes) { NAV.quitToModes(); return; }
+        if (window.UI) { UI.go('modes'); return; }
+      }
       this.stopAll();
       this.st = null;
       this._paused = false;
@@ -23449,6 +23490,10 @@ window.HERO3D = (function () {
     };
   }
   let PS = null;
+  /* 22차 — 저장하지 않은 변경이 있는지. true 면 화면·메모리만 바뀐 상태이고
+     localStorage(세이브 파일)에는 아직 쓰지 않았다는 뜻이다. */
+  let DIRTY = false;
+  let WORLD_SIG = '';   /* 마지막으로 읽거나 저장한 상태의 세계 서명 */
 
   function loadState() {
     try {
@@ -23491,13 +23536,22 @@ window.HERO3D = (function () {
   }
   function saveState() {
     try { if (PS) recipeMissionTick(); } catch (e) { }
-    /* 3D 오브젝트(obj)는 저장하지 않는다 — THREE 객체는 부모·자식 참조가 얽혀 있어
-       JSON 으로 만들면 순환 참조로 저장이 통째로 실패한다. 놓은 다리·사다리는
-       좌표만 남기고, 불러올 때 rebuildBuilt() 가 다시 세운다. */
+    /* 22차 — 💾 저장하기 / 저장하고 나가기를 누르기 전에는 localStorage 에 쓰지 않는다.
+       메모리(PS)만 바뀌고, 저장하지 않고 나가면 다음 입장 때 직전 저장본으로 돌아간다.
+       (3D 오브젝트(obj)는 저장하지 않는다 — THREE 객체는 부모·자식 참조가 얽혀 있어
+        JSON 으로 만들면 순환 참조로 저장이 통째로 실패한다. 놓은 다리·사다리는
+        좌표만 남기고, 불러올 때 rebuildBuilt() 가 다시 세운다.) */
+    DIRTY = true;
+  }
+  /* 명시적 저장 — 이때만 세이브 파일을 쓴다 */
+  function commitState() {
+    try { if (PS) recipeMissionTick(); } catch (e) { }
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(PS, function (k, v) {
         return (v && v.isObject3D) ? undefined : v;
       }));
+      DIRTY = false;
+      try { WORLD_SIG = worldSig(); } catch (e) { }
     } catch (e) { }
   }
 
@@ -23952,6 +24006,7 @@ window.HERO3D = (function () {
 
   /* ══════════ 저장 불러오기 ══════════ */
   loadState();
+  try { WORLD_SIG = worldSig(); } catch (e) { }
 
   /* ══════════ 시간·계절·날씨 ══════════ */
   function nowDate() {
@@ -24109,8 +24164,8 @@ window.HERO3D = (function () {
     }
     return null;
   }
-  function dropToGround(name, icon, n, cat) {
-    const p = P.pos;
+  function dropToGround(name, icon, n, cat, at) {
+    const p = at || P.pos;
     let placed = 0;
     for (let i = 0; i < n; i++) {
       const spot = nearestFreeGround(p.x, p.z);
@@ -25741,7 +25796,14 @@ window.HERO3D = (function () {
     else if (!(P.swimming || P.diving) && !dittoFormOn()) {
       const skBack = activeSkill();
       const fxBack = skBack ? SKILL_FX[skBack] : null;
-      if (fxBack && (!TFX.target || TFX.kind !== fxBack)) showTransform(fxBack, 0, true);
+      if (fxBack) {
+        if (!TFX.target || TFX.kind !== fxBack) showTransform(fxBack, 0, true);
+        else {
+          /* 변신 모드는 살아 있는데 물속에서 끔 둔 배지만 다시 켜 준다(매 프레임 innerHTML은 쓰지 않는다) */
+          const fb = document.getElementById('p3-fxbadge');
+          if (fb && !fb.classList.contains('on')) { fb.classList.add('on'); if (fb.style.display === 'none') fb.style.display = ''; }
+        }
+      }
     }
     mpTick(dt); mpSendPos(dt);
     if (G && !G.fallback) G.renderer.render(G.scene, G.camera);
@@ -26288,7 +26350,7 @@ window.HERO3D = (function () {
 
   /* ══════════ 손에 든 도구 ══════════
      도구 선택 버튼을 없앴으므로, 가방에서 '들기'로 손에 든 물건 이름으로 도구를 알아낸다. */
-  const HELD_TOOL = [['낚싯대', 'rod'], ['잠자리채', 'net'], ['물뿌리개', 'can'], ['물조리개', 'can'], ['곡괭이', 'pick'], ['도끼', 'axe'], ['삽', 'shovel']];
+  const HELD_TOOL = [['낚싯대', 'rod'], ['잠자리채', 'net'], ['새총', 'sling'], ['물뿌리개', 'can'], ['물조리개', 'can'], ['곡괭이', 'pick'], ['도끼', 'axe'], ['삽', 'shovel']];
   function heldTool() {
     const nm = P.holding && P.holding.name;
     if (nm) {
@@ -26628,6 +26690,11 @@ window.HERO3D = (function () {
     if (INT.open) return interiorAction();
     /* 22차 — 서브섬에서 메인섬으로 나가는 길은 남쪽 선착장의 라프라스 선장뿐이다.
        (제작대 옆에서 바로 돌아가던 길은 없앴다 — 안내는 HUD 힌트와 선착장 간판으로) */
+    /* 22차 — 새총을 들고 풍선 가까이 왔으면 행동 버튼이 '풍선 터트리기'(다른 채집보다 먼저) */
+    if (!P.swimming && !P.diving && heldTool() === 'sling') {
+      const balS = nearestBalloon(14);
+      if (balS) return { label: '선물풍선 터트리기', icon: '🎈', run: function () { shootBalloon(balS); } };
+    }
     /* 메타몽 기술 변신 모드 — 행동하기 버튼이 곧 그 기술이다.
        수영·잠수 중에는 기술 변신을 쓰지 않는다(변신·물대포 표시도 숨김).
        (사람 모습으로 돌아오면(🟣) 아래의 기본 행동으로 돌아간다) */
@@ -26679,8 +26746,9 @@ window.HERO3D = (function () {
       const m = map[b.kind];
       if (m) return { label: m[0] + ' 둘러보기', icon: m[1], run: m[2] };
     }
-    const bal = nearestBalloon(5.5);
-    if (bal) return { label: '선물풍선 쏘기', icon: '🎈', run: shootBalloon };
+    /* 22차 — 새총이 없을 때: 가까이에 풍선이 있으면 새총을 들라고 알려 준다 */
+    const bal = (P.swimming || P.diving) ? null : nearestBalloon(8);
+    if (bal) return { label: '🎈 선물풍선', icon: '🎈', run: function () { toast('🎯 새총을 손에 들고 풍선 근처에서 터트려 보세요 — 가방에서 새총을 들어요'); } };
     /* 20차 22번 — 물가에서만 '바다에 들어가기' */
     if (!P.swimming && !P.diving && !P.holding) {
       let seaSpot = null;
@@ -27998,17 +28066,23 @@ window.HERO3D = (function () {
     balloons = balloons.filter(function (x) { return x !== b; });
     const prizes = [['별조각', '⭐'], ['과일', '🍑'], ['철광석', '⛏️'], ['꽃', '🌸'], ['금광석', '🪙'], ['약', '💊']];
     const pz = prizes[rnd(prizes.length)];
-    const placed = dropToGround(pz[0], pz[1], 1, '일반');
+    /* 22차 — 물품은 풍선이 있던 자리 아래 땅에 떨어진다(다가가서 주워야 한다) */
+    const placed = dropToGround(pz[0], pz[1], 1, '일반', { x: b.obj ? b.obj.position.x : P.pos.x, z: b.obj ? b.obj.position.z : P.pos.z });
     PS.coins += 80; addExp(6); saveState(); updateHUD();
     SND.coin && SND.coin();
     toast('🎈 선물풍선을 터뜨렸어요! ' + pz[1] + ' ' + pz[0] + ' 낙하 +80코인');
   }
-  /* 새총(🎈 버튼) — 가까운 풍선을 쏘고, 없으면 새 풍선을 띄워 쏜다 */
-  function shootBalloon() {
-    if (!G || G.fallback) { toast('풍선은 3D 화면에서 쏠 수 있어요'); return; }
+  /* 22차 — 새총(가방에서 '들기')을 들고 가까운 선물풍선을 터트린다.
+     터진 풍선의 물품은 그 자리 땅에 떨어지고, 다가가 주워야 가방에 들어온다. */
+  function shootBalloon(b) {
+    if (!G || G.fallback) { toast('풍선은 3D 화면에서 터트릴 수 있어요'); return; }
+    if (heldTool() !== 'sling') {
+      toast('🎯 새총을 손에 들고 풍선 근처에서 터트려 보세요 — 가방(가방 → 새총 → 입기/들기)');
+      return;
+    }
+    b = b || nearestBalloon(14);
+    if (!b) { toast('🎈 가까이에 날아다니는 선물풍선이 없어요 — 하늘을 보고 풍선 쪽으로 걸어가요'); return; }
     if (!useStamina(2)) return;
-    let b = nearestBalloon(22);
-    if (!b) { b = spawnBalloon(true); if (!b) return toast('하늘에 풍선이 없어요. 조금 기다려 보세요'); }
     const grp = b.obj;
     /* 발사체 */
     const shot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff2a0 }));
@@ -28291,7 +28365,6 @@ window.HERO3D = (function () {
       '<button class="p3-mini" data-panel="skill" title="기술">✨</button>' +
       '<button class="p3-mini" data-panel="mission" title="오늘의 미션">📋</button>' +
       '<button class="p3-mini" data-panel="settings" title="설정">⚙️</button>' +
-      '<button class="p3-mini" id="p3-sling" title="새총">🎈</button>' +
       '</div>' +
       '<div class="p3-hint" id="p3-hint"></div>' +
       '<div class="p3-fxbadge" id="p3-fxbadge"></div>' +
@@ -28324,7 +28397,6 @@ window.HERO3D = (function () {
     hud.querySelectorAll('[data-panel]').forEach(function (b) {
       bindBtn(b, function () { SND.tap && SND.tap(); togglePanel(b.dataset.panel); });
     });
-    bindBtn(hud.querySelector('#p3-sling'), function () { shootBalloon(); });
     bindBtn(hud.querySelector('#p3-run'), function () {
       P.sprint = !P.sprint;
       toast(P.sprint ? '🏃 달리기 켜짐 — 빠르게 이동해요' : '🚶 달리기 꺼짐');
@@ -29102,7 +29174,8 @@ window.HERO3D = (function () {
     { key: 'start_bench', name: '제작대', icon: '🔨', mats: { '나뭇가지': 2, '돌': 2 }, cat: '가구', lv: 1, desc: '어디서나 펼쳐 쓰는 휴대 제작대' },
     { key: 'start_net', name: '잠자리채', icon: '🦋', mats: { '나뭇가지': 2, '돌': 1 }, cat: '도구', lv: 1, desc: '곤충을 잡는 채 — 채집하기' },
     { key: 'start_can', name: '물조리개', icon: '💧', mats: { '나뭇가지': 2, '돌': 1 }, cat: '도구', lv: 1, desc: '꽃·밭에 물 주기 — 행동하기' },
-    { key: 'start_rod', name: '낚싯대', icon: '🎣', mats: { '나뭇가지': 3, '돌': 1 }, cat: '도구', lv: 1, desc: '물가에서 낚시 — 채집하기' }
+    { key: 'start_rod', name: '낚싯대', icon: '🎣', mats: { '나뭇가지': 3, '돌': 1 }, cat: '도구', lv: 1, desc: '물가에서 낚시 — 채집하기' },
+    { key: 'start_sling', name: '새총', icon: '🎯', mats: { '나뭇가지': 2, '돌': 1 }, cat: '도구', lv: 1, desc: '하늘의 선물풍선 터트리기 — 들기' }
   ];
   function starterRecipe(key) { return STARTER_RECIPES.find(function (r) { return r.key === key; }); }
   /* 20차 11번 — 제작·요리 창에는 처음부터 기본 레시피만 보이고,
@@ -29194,6 +29267,7 @@ window.HERO3D = (function () {
     } else if (it.key === 'start_net') { PS.tools.net = (PS.tools.net || 0) + 40; addItem('잠자리채', '🦋', 1, { cat: '도구' }); }
     else if (it.key === 'start_can') { PS.tools.can = (PS.tools.can || 0) + 40; addItem('물조리개', '💧', 1, { cat: '도구' }); }
     else if (it.key === 'start_rod') { PS.tools.rod = (PS.tools.rod || 0) + 40; addItem('낚싯대', '🎣', 1, { cat: '도구' }); }
+    else if (it.key === 'start_sling') { addItem('새총', '🎯', 1, { cat: '도구' }); }
   }
   /* 안내소 — 초반 도구 꾸러미(한 번) */
   function grantStarterKit() {
@@ -29202,7 +29276,7 @@ window.HERO3D = (function () {
     STARTER_RECIPES.forEach(giveStarter);
     saveState();
     if (curPanel === 'info') renderPanel();
-    toast('🎁 초반 도구 꾸러미를 받았어요 — 제작대·잠자리채·물조리개·낚싯대');
+    toast('🎁 초반 도구 꾸러미를 받았어요 — 제작대·잠자리채·물조리개·낚싯대·새총');
     SND.win && SND.win();
   }
   function panelCraft(body) {
@@ -29216,7 +29290,7 @@ window.HERO3D = (function () {
       if (!bench) body.appendChild(el('div', 'p3p-note', '⚠️ 제작은 <b>제작대 앞에서만</b> 할 수 있어요 — 우리 집 옆 기본 제작대(또는 서브섬 제작대)로 가세요'));
       else body.appendChild(el('div', 'p3p-note', '🔨 제작대 앞이에요 — 망치와 톱으로 뚝딱거리면 완성돼요'));
       /* 🎁 초반 기본 레시피 — Lv.1부터 */
-      body.appendChild(el('div', 'p3p-info', '🎁 <b>초반 기본 레시피</b> — Lv.1부터 만들 수 있어요 · 제작대·잠자리채·물조리개·낚싯대'));
+      body.appendChild(el('div', 'p3p-info', '🎁 <b>초반 기본 레시피</b> — Lv.1부터 만들 수 있어요 · 제작대·잠자리채·물조리개·낚싯대·새총'));
       const sg = el('div', 'p3p-list');
       STARTER_RECIPES.forEach(function (it) {
         const own = !!(PS.recipes && PS.recipes[it.key]);
@@ -30400,7 +30474,7 @@ window.HERO3D = (function () {
     exitRow.innerHTML = '<span class="ic">💾</span><div class="tx"><b>저장하고 나가기</b><small>지금 상태를 저장하고 게임 선택 화면으로 나가요</small></div><button class="p3p-buy" id="p3-exit">나가기</button>';
     exitRow.querySelector('button').addEventListener('click', function () {
       /* 저장하고 나가기: 섬 진행을 저장한 뒤 3가지 게임 선택 화면으로 */
-      saveState();
+      commitState();
       closePanel(true);
       toast('💾 저장했어요 — 게임 선택 화면으로 돌아갑니다');
       if (window.NAV && NAV.home) setTimeout(function () { NAV.home(); }, 150);
@@ -30408,7 +30482,7 @@ window.HERO3D = (function () {
     body.appendChild(exitRow);
     const saveRow = el('div', 'p3p-row');
     saveRow.innerHTML = '<span class="ic">🗒️</span><div class="tx"><b>저장하기</b><small>지금 상태를 이 기기에 바로 저장해요</small></div><button class="p3p-buy" id="p3-save">저장</button>';
-    saveRow.querySelector('button').addEventListener('click', function () { saveState(); toast('저장되었습니다!'); });
+    saveRow.querySelector('button').addEventListener('click', function () { commitState(); toast('저장되었습니다!'); });
     body.appendChild(saveRow);
     body.appendChild(el('div', 'p3p-sec', '🎚️ 난이도 (곤충·물고기 속도·잡힐 확률·출현률)'));
     const diffs = [['easy', '🌱 쉬움', '느리고 잘 잡혀요'], ['normal', '🌤️ 보통', '기본 속도·확률'], ['hard', '🔥 도전', '빠르고 잘 도망가요']];
@@ -30440,12 +30514,12 @@ window.HERO3D = (function () {
         { label: '취소', run: closeDialog },
         { label: '초기화', run: function () {
           try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
-          PS = defaultState(); PS.charCreated = false; saveState(); location.reload();
+          PS = defaultState(); PS.charCreated = false; DIRTY = false; location.reload();
         } }
       ]);
     });
     body.appendChild(reset);
-    body.appendChild(el('div', 'p3p-note', '저장 버튼을 누르면 지금 상태가 이 기기에 남아요. 💾 저장하고 나가기는 저장한 뒤 3가지 게임 선택 화면으로, 왼쪽 위 🏠 홈으로도 같은 곳으로 나갑니다.'));
+    body.appendChild(el('div', 'p3p-note', '💾 저장하기·저장하고 나가기를 누른 때만 이 기기에 저장돼요. 저장하지 않고 나가면 다음에 시작할 때 직전 저장 상태로 돌아가요.'));
   }
   function panelCookingStation(body) { panelCook(body); }
   function panelDecor(body) {
@@ -30473,7 +30547,7 @@ window.HERO3D = (function () {
       '<b>이동</b> 화면을 눌러 걸어가기 · D-pad · 키보드 WASD/방향키<br>' +
       '<b>달리기</b> Shift · <b>바이크</b> B · <b>잠수</b> F<br>' +
       '<b>행동</b> 오른쪽 아래(또는 Space/E) — 상황에 맞는 행동<br>' +
-      '<b>도구</b> 가방(🎒)에서 낚싯대·물조리개·잠자리채를 눌러 <b>들기</b> — 손에 들면 채집하기/행동하기로 써요<br>' +
+      '<b>도구</b> 가방(🎒)에서 낚싯대·물조리개·잠자리채·새총을 눌러 <b>들기</b> — 손에 들면 채집하기/행동하기로 써요<br>' +
       '· 낚싯대 + 채집하기 = 물가에서 낚시 (바다·강·호수마다 다른 물고기)<br>' +
       '· 물조리개 + 행동하기 = 꽃에 물 주기 · 잠자리채 + 채집하기 = 곤충 잡기<br>' +
       '· 손에 물건을 들면 물에 들어갈 수 없어요 — ✋로 내려놓으면 들어갈 수 있어요<br>' +
@@ -32131,7 +32205,7 @@ window.HERO3D = (function () {
     if (!stageEl) return;
     stageEl.innerHTML = '';
     running = false; cancelAnimationFrame(raf);
-    if (!window.PICKER) { PS.charCreated = true; enterWorld(); return; }
+    if (!window.PICKER) { PS.charCreated = true; commitState(); enterWorld(); return; }
     const startId = PS.gender === '남' ? 'boy' : 'girl';
     const pokoHeroes = [
       { id: 'girl', name: '여자 주인공', role: '양갈래 머리 · 노란 운동화', art: (window.HEROIMG && HEROIMG.pokopiaGirl) || 'assets/chars/pokopia_girl.webp' },
@@ -32203,7 +32277,7 @@ window.HERO3D = (function () {
           if (hEl) PS.customHour = clamp(+hEl.value || 0, 0, 23);
         } else PS.customDate = '';
         PS.charCreated = true; PS.tutorial = 0;
-        saveState();
+        commitState();   /* 22차 — 캐릭터 만들기 완료는 첫 세이브 파일로 남긴다 */
         window.PICKER.close();
         crEl = null;
         enterWorld();
@@ -32220,8 +32294,59 @@ window.HERO3D = (function () {
   function finishCreator() { /* PICKER 가 처리한다 */ }
 
   /* ══════════ 시작 / 종료 ══════════ */
+  /* 22차 — 저장하지 않은 상태로 재입장할 때 세계를 저장본에 맞춰 새로 만든다 */
+  function scrubWorldForReload() {
+    try { running = false; cancelAnimationFrame(raf); } catch (e) { }
+    try { if (INT.open) leaveInterior(true); } catch (e) { }
+    try {
+      W.buildings.length = 0; W.trees.length = 0; W.rocks.length = 0; W.flowers.length = 0;
+      if (W.farmPlots) W.farmPlots.length = 0;
+      ISL_SPOTS.length = 0;
+      W.type.fill(0); W.h.fill(0); W.block.fill(0); W.ramp.fill(0);
+      W.ready = false;
+      npcObjs.forEach(function (n) { if (n.obj && n.obj.parent) n.obj.parent.remove(n.obj); });
+      npcObjs = [];
+      TCH.clear(); PCHUNKS.clear();
+      Object.keys(PRE).forEach(function (k) { delete PRE[k]; });
+    } catch (e) { }
+    try {
+      [[typeof wilds !== 'undefined' ? wilds : null], [typeof bugs !== 'undefined' ? bugs : null],
+       [typeof fishes !== 'undefined' ? fishes : null], [typeof seabed !== 'undefined' ? seabed : null],
+       [typeof balloons !== 'undefined' ? balloons : null]].forEach(function (grp) {
+        const arr = grp[0];
+        if (!Array.isArray(arr)) return;
+        arr.forEach(function (o) { if (o && o.obj && o.obj.parent) o.obj.parent.remove(o.obj); });
+        arr.length = 0;
+      });
+    } catch (e) { }
+    try { if (G && G.renderer && G.renderer.dispose) G.renderer.dispose(); } catch (e) { }
+    G = null; stage = null; worldRoot = null; terrainGroup = null; terrainMesh = null; waterMesh = null;
+    playerObj = null; playerChar = null; propRoot = null; buildingRoot = null; groundObj = null;
+    try { BUILT_ROOT.grp = null; } catch (e) { }
+    try { DITTO_BLOB = null; } catch (e) { }
+    try { TFX.rig = null; TFX.kind = null; TFX.target = 0; TFX.amp = 0; } catch (e) { }
+  }
+
+  /* 22차 — 세계(지형·건물·자연물)에 영향을 주는 상태 서명 — 저장본과 다를 때만 세계를 다시 만든다 */
+  function worldSig() {
+    try {
+      const g = PS && PS.gone ? JSON.stringify(PS.gone).length : 0;
+      return [PS ? (PS.currentIsland || '') : '',
+        (PS && PS.bridges || []).length, (PS && PS.ladders || []).length, (PS && PS.placed || []).length,
+        (PS && PS.tilled || []).length, (PS && PS.farm || []).length,
+        (PS && PS.villagers || []).slice().sort().join(','), (PS && PS.ground || []).length, g].join('|');
+    } catch (e) { return ''; }
+  }
+
   function open(sid) {
-    if (!PS) loadState();
+    /* 22차 — 저장하지 않고 나갔다가 다시 시작하면 직전 저장 파일 상태로 돌아간다.
+       세계에 영향을 준 변경(다리·밭·놓은 물건·주민·채집 등)이 저장본과 다를 때만
+       세계를 저장본 기준으로 다시 만든다. */
+    let needWorld = false;
+    try { needWorld = DIRTY && worldSig() !== WORLD_SIG; } catch (e) { needWorld = DIRTY; }
+    if (needWorld) { try { scrubWorldForReload(); } catch (e) { } }
+    loadState();
+    try { WORLD_SIG = worldSig(); } catch (e) { }
     // 입장 코드 — 오늘의 코드(또는 세션 마스터 코드)를 넣기 전에는 열리지 않는다
     if (window.STORE && !window.STORE.gateUnlocked()) { UI.showGate(); return; }
     // 오늘 2시간을 다 썼으면 들어갈 수 없다(마스터 코드만 연장)
@@ -33247,7 +33372,7 @@ window.HERO3D = (function () {
     hardReset: function () {
       try { if (running) stop(); } catch (e) { }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
-      PS = defaultState(); PS.charCreated = false;
+      PS = defaultState(); PS.charCreated = false; DIRTY = false;
       try {
         W.buildings.length = 0; W.trees.length = 0; W.rocks.length = 0; W.flowers.length = 0; W.farmPlots.length = 0;
         ISL_SPOTS.length = 0;
@@ -33501,7 +33626,7 @@ window.HERO3D = (function () {
       tool: function () { return { held: P.holding ? P.holding.name : null, tool: heldTool(), water: waterKindNear(3.8) }; },
       hold: function (name, icon) {
         if (!name) { setHolding(null); return null; }
-        setHolding(name, icon || (name.indexOf('낚시') >= 0 ? '🎣' : name.indexOf('물') >= 0 ? '💧' : name.indexOf('잠자리') >= 0 ? '🦋' : name.indexOf('곡괭') >= 0 ? '⛏️' : name.indexOf('도끼') >= 0 ? '🪓' : name.indexOf('삽') >= 0 ? '🪏' : '📦'));
+        setHolding(name, icon || (name.indexOf('낚시') >= 0 ? '🎣' : name.indexOf('물') >= 0 ? '💧' : name.indexOf('새총') >= 0 ? '🎯' : name.indexOf('잠자리') >= 0 ? '🦋' : name.indexOf('곡괭') >= 0 ? '⛏️' : name.indexOf('도끼') >= 0 ? '🪓' : name.indexOf('삽') >= 0 ? '🪏' : '📦'));
         updateHUD();
         return P.holding;
       },
@@ -33661,6 +33786,8 @@ window.HERO3D = (function () {
       sting: function () { stingPlayer('벌'); },
       spawnFish: spawnFish, spawnStinger: spawnStinger, spawnBalloon: function () { return !!spawnBalloon(true); },
       bugs: function () { return bugs.length; }, fishes: function () { return fishes.length; }, balloons: function () { return balloons.length; },
+      balloonInfo: function () { return balloons.map(function (b) { return { x: +b.obj.position.x.toFixed(1), z: +b.obj.position.z.toFixed(1), y: +b.obj.position.y.toFixed(1) }; }); },
+      groundItems: function () { return PS.ground.map(function (g) { return { name: g.name, x: g.x, z: g.y }; }); },
       mode: function () {
         if (!playerChar) return null;
         return { mode: playerChar.state.mode, hold: playerChar.state.holdKind, status: PS.status ? PS.status.icon : null,
@@ -34558,6 +34685,13 @@ window.HERO3D = (function () {
        모두 닫고 지금 플레이 화면으로 돌아가 계속 플레이한다. 게임은 끄지 않는다. */
     onBack: function () {
       if (!this.mode) return false;
+      /* 22차 — 설정창·모달이 열려 있으면 그것만 닫고 지금 화면(플레이/게임 메인)에 머문다.
+         (예전에는 퍼즐 메인에서 설정창을 연 채 뒤로가기를 누르면 설정창이 뜬 채 3게임 선택으로 나갔다) */
+      if (window.PUZZLE && PUZZLE.closeTop) {
+        let had = false;
+        try { had = !!PUZZLE.closeTop(); } catch (e) { had = false; }
+        if (had) { this.views.length = 0; anchor(); return true; }
+      }
       /* 25차: 뿌요&테트리스 '자체 메인'(모드 선택)에서 뒤로가기는 3게임 선택으로 나간다.
          진행 중인 판에서는 이탈하지 않고 일시정지/모드 선택으로만 돌아간다(PUZZLE.closeAll). */
       if (this.mode === 'puzzle' && window.PUZZLE && PUZZLE.atSetup && PUZZLE.atSetup()) {
