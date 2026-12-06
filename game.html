@@ -10196,6 +10196,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (!S.gateUnlocked()) { UI.showGate(); return; }
       S.state.lastSubject = sid;
       S.save();
+      /* 고른 과목(묶음)의 그 학년 문제 은행을 미리 받아 둔다 — 게임 첫 문제부터
+         해당 학년·과목 문항이 나오게 */
+      if (window.QUIZ && QUIZ.ensureFor) { try { QUIZ.ensureFor(sid); } catch (e) {} }
       UI.go('modes');
       UI.renderModes(sid);
     },
@@ -10277,6 +10280,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           else if (md && md.kind === 'puzzle' && window.PUZZLE) window.PUZZLE.start(sid);
           else if (md && md.kind === 'poko' && window.POKO) window.POKO.open(sid);
           else window.GAME.start(sid, b.dataset.mode);
+          if (window.QUIZ && QUIZ.ensureFor) QUIZ.ensureFor(sid);
         });
       });
     },
@@ -10869,10 +10873,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
    window.QB
      QB.ensure(grade, subject, units)  → Promise(은행 자료)
-     QB.ready(grade, subject)          → 불러왔는지
+     QB.ready(grade, subject, units)   → 그 학년·과목(·단원) 문항이 지금 쓸 수 있는지
      QB.take(grade, subject, opt)      → {mc:[], sa:[], all:[]}  (학습앱 형식)
      QB.takeGame(grade, subject, n, opt) → [게임 형식]
      QB.mark(id) / QB.history() / QB.stats()
+
+   2026-12-06 (21차) 수정
+   · 한 번 단원 일부만 받은 뒤 전체를 요청해도 나머지 청크를 이어서 받는다
+     (예전에는 부분 로딩 결과가 계속 재사용돼 다른 단원·학년 문제가 섞였다).
+   · ready(grade, subject, 단원)가 '요청한 청크가 모두 왔는지'로 판단한다.
+   · 14일 기록은 게임 3종과 학습앱이 함께 쓰며, 같은 문제는 2주 안에 다시 나오지 않는다.
 */
 (function () {
   'use strict';
@@ -10882,8 +10892,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   var MAX = 30000;
   var cache = {};
   var metas = {};
-  var loading = {};
-  var indexLoading = {};
+  var metaFail = {};
+  var pending = {};
   var HIST = null;
   var BASE = 'assets/questions/';
   var SUBJ = { kor: 1, math: 1, eng: 1, soc: 1, sci: 1, hist: 1 };
@@ -10982,17 +10992,22 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function loadIndex(g, s) {
     var key = g + '_' + s;
     if (metas[key]) return Promise.resolve(metas[key]);
-    if (indexLoading[key]) return indexLoading[key];
-    indexLoading[key] = fetchJSON(BASE + key + '/index.json').then(function (m) {
+    if (pending['i:' + key]) return pending['i:' + key];
+    var p = fetchJSON(BASE + key + '/index.json').then(function (m) {
       metas[key] = m;
-      if (!cache[key]) cache[key] = { grade: m.grade, subject: m.subject, gradeName: m.gradeName,
-        subjectName: m.subjectName, curriculum: m.curriculum, units: m.units, q: [], _got: {} };
+      metaFail[key] = 0;
+      if (!cache[key]) cache[key] = {
+        grade: m.grade, subject: m.subject, gradeName: m.gradeName,
+        subjectName: m.subjectName, curriculum: m.curriculum, units: m.units || [], q: [], _got: {}, _done: false
+      };
       return m;
     }).catch(function (e) {
       try { console.warn('[QB] ' + key + ' index 실패', e); } catch (x) { }
       return null;
     });
-    return indexLoading[key];
+    pending['i:' + key] = p;
+    p.then(function () { delete pending['i:' + key]; });
+    return p;
   }
 
   function loadChunk(g, s, c) {
@@ -11000,15 +11015,23 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     var d = cache[key];
     if (!d) return Promise.resolve(0);
     if (d._got[c.f]) return Promise.resolve(0);
-    d._got[c.f] = 1;
-    return fetchJSON(BASE + key + '/' + c.f).then(function (part) {
-      if (part && part.q && part.q.length) d.q = d.q.concat(part.q);
-      return part && part.q ? part.q.length : 0;
+    var ck = key + '/' + c.f;
+    if (pending['c:' + ck]) return pending['c:' + ck];
+    var p = fetchJSON(BASE + key + '/' + c.f).then(function (part) {
+      if (part && part.q && part.q.length) {
+        var seenId = d._ids || (d._ids = {});
+        part.q.forEach(function (q) { if (!q || !q.id) return; if (seenId[q.id]) return; seenId[q.id] = 1; d.q.push(q); });
+        d._got[c.f] = 1;
+        return part.q.length;
+      }
+      return 0;
     }).catch(function (e) {
-      delete d._got[c.f];
       try { console.warn('[QB] ' + key + '/' + c.f + ' 실패', e); } catch (x) { }
       return 0;
     });
+    pending['c:' + ck] = p;
+    p.then(function () { delete pending['c:' + ck]; });
+    return p;
   }
 
   function unitHit(name, units) {
@@ -11018,37 +11041,86 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
   }
 
+  /* 그 학년·과목에서 요청한 단원들이 들어 있는 청크 목록 (단원이 없으면 전체) */
+  function chunkList(m, units) {
+    var list = (m && m.chunks) || [];
+    if (!units || !units.length) return list;
+    var idx = {};
+    (m.units || []).forEach(function (u, i) {
+      if (unitHit(u.name || '', units)) idx[i] = 1;
+    });
+    var want = list.filter(function (c) { return (c.u || []).some(function (i) { return idx[i]; }); });
+    return want.length ? want : list;
+  }
+
+  /* 청크를 동시에 4개씩 받는다(휴대폰에서 한꺼번에 25개를 요청해 멈추지 않게) */
+  function loadMany(key, d, list) {
+    if (!list.length) return Promise.resolve(0);
+    var at = 0, got = 0;
+    function worker() {
+      if (at >= list.length) return Promise.resolve();
+      var c = list[at++];
+      return loadChunk(d.grade, d.subject, c).then(function (n) { got += n; return worker(); });
+    }
+    var ws = [];
+    for (var i = 0; i < Math.min(4, list.length); i++) ws.push(worker());
+    return Promise.all(ws).then(function () {
+      d._done = true;
+      var all = ((metas[key] || {}).chunks || []).every(function (c) { return d._got[c.f]; });
+      d._all = all;
+      return got;
+    });
+  }
+
   function ensure(grade, subject, units) {
     var g = normGrade(grade), s = normSubject(subject);
     if (!g || !s || !SUBJ[s]) return Promise.reject(new Error('bad grade/subject'));
     var key = g + '_' + s;
-    if (cache[key] && cache[key]._all) return Promise.resolve(cache[key]);
-    if (loading[key]) return loading[key];
-    loading[key] = loadIndex(g, s).then(function (m) {
-      if (!m) return null;
-      var want = m.chunks || [];
-      if (units && units.length) {
-        var idx = {};
-        (m.units || []).forEach(function (u, i) {
-          if (unitHit(u.name || '', units)) idx[i] = 1;
-        });
-        want = want.filter(function (c) { return (c.u || []).some(function (i) { return idx[i]; }); });
-      }
-      return Promise.all(want.map(function (c) { return loadChunk(g, s, c); })).then(function () {
-        cache[key]._done = true;
-        cache[key]._all = !(units && units.length);
-        return cache[key];
+    /* 같은 학년·과목 요청은 차례로 처리 — 부분 로딩이 전체 요청을 막지 않게 */
+    var prev = pending['e:' + key] || Promise.resolve();
+    var p = prev.then(function () {
+      return loadIndex(g, s).then(function (m) {
+        if (!m) return null;
+        var d = cache[key];
+        if (!d) return null;
+        var list = chunkList(m, units);
+        var todo = list.filter(function (c) { return !d._got[c.f]; });
+        if (!todo.length) { d._done = true; return d; }
+        return loadMany(key, d, todo).then(function () { return d; });
       });
     }).catch(function (e) {
       try { console.warn('[QB] ' + key + ' 불러오기 실패', e); } catch (x) { }
       return null;
     });
-    return loading[key];
+    pending['e:' + key] = p;
+    p.then(function () { if (pending['e:' + key] === p) delete pending['e:' + key]; });
+    return p;
   }
 
+  /* 그 학년·과목(·단원) 문항이 지금 곧바로 쓸 수 있는 상태인지 */
+  function ready(grade, subject, units) {
+    var g = normGrade(grade), s = normSubject(subject);
+    var key = g + '_' + s;
+    var d = cache[key];
+    if (!d) return false;
+    var m = metas[key];
+    if (!m) return false;
+    var list = chunkList(m, units);
+    if (!list.length) return false;
+    for (var i = 0; i < list.length; i++) if (!d._got[list[i].f]) return false;
+    return true;
+  }
+
+  /* 과목·묶음의 문제 은행을 미리 받아 둔다(학습앱·게임 공통) */
   function prime(grade, subjects) {
     (subjects || ['kor', 'math', 'eng', 'soc', 'sci']).forEach(function (s) {
       loadIndex(normGrade(grade), normSubject(s));
+    });
+  }
+  function prefetch(grade, subjects) {
+    (subjects || ['kor', 'math', 'eng', 'soc', 'sci']).forEach(function (s) {
+      if (!SUBJ[normSubject(s)]) return;
+      ensure(grade, s, null);
     });
   }
 
@@ -11065,7 +11137,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       var name = (d.units[q.u] || {}).name || '';
       return unitHit(name, units);
     }
-    var pref = pool.filter(unitHitQ);
+    var pref = units.length ? pool.filter(unitHitQ) : pool;
+    /* 요청한 단원에 문항이 없으면(예: 그 학년 사회에 '역사' 단원이 없음) 같은 학년·과목
+       전체에서 낸다 — 다른 학년·과목으로는 절대 넘어가지 않는다. */
+    if (!pref.length) pref = pool;
     var unseenPref = pref.filter(function (q) { return !seen(q.id); });
     var cands;
     if (opt.unitStrict && units.length) {
@@ -11073,7 +11148,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (!cands.length) return [];
     } else {
       var unseenAll = pool.filter(function (q) { return !seen(q.id); });
-      cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref.length ? pref : pool);
+      cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref);
     }
     if (lv === 'advanced' || lv === 'adv') {
       var adv = cands.filter(function (q) { return q.lv === 'advanced'; });
@@ -11092,6 +11167,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     }
     var out = arr.slice(0, n);
     if (out.length < n) {
+      /* 14일 안에 낸 문제뿐이면 가장 오래 전에 낸 것부터 다시 쓴다(게임이 멈추지 않게) */
       var rest = pool.filter(function (q) { return out.indexOf(q) < 0; });
       rest.sort(function (a, b) { return lastSeen(a.id) - lastSeen(b.id); });
       out = out.concat(rest.slice(0, n - out.length));
@@ -11144,7 +11220,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return choose(d, 'mc', n || 1, opt).map(function (q) {
       var o = {
         k: 'mc', q: passageOf(q) + q.s, opts: q.o.slice(), a: q.a, why: q.w,
-        key: 'qb:' + q.id, qbId: q.id
+        key: 'qb:' + q.id, qbId: q.id, lv: q.lv,
+        subject: d.subject, grade: d.grade
       };
       if (q.fig) o.fig = q.fig;
       if (q.figTable) o.figTable = q.figTable;
@@ -11154,17 +11231,25 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   function stats() {
     var h = loadHist();
-    return { loaded: Object.keys(cache), history: Object.keys(h.items).length, days: DAYS };
+    var out = { loaded: Object.keys(cache), history: Object.keys(h.items).length, days: DAYS, books: {} };
+    Object.keys(cache).forEach(function (k) {
+      var d = cache[k];
+      var m = metas[k] || {};
+      out.books[k] = { q: d.q.length, chunks: (m.chunks || []).length, got: Object.keys(d._got).length, done: !!d._done };
+    });
+    return out;
   }
 
   window.QB = {
-    ensure: ensure, prime: prime, ready: function (g, s) { var d = cache[keyOf(g, s)]; return !!(d && d._done); },
+    ensure: ensure, prime: prime, prefetch: prefetch, ready: ready,
     take: take, takeGame: takeGame, mark: mark, seen: seen,
     history: loadHist, stats: stats, KEY: KEY, DAYS: DAYS,
-    gradeKey: normGrade, subjectKey: normSubject, base: BASE, hash: hid
+    gradeKey: normGrade, subjectKey: normSubject, base: BASE, hash: hid,
+    /* 검증·디버그용 */
+    units: function (g, s) { var m = metas[keyOf(g, s)]; return m ? unitNames({ units: m.units }) : []; },
+    chunks: function (g, s, units) { var m = metas[keyOf(g, s)]; return m ? chunkList(m, units).map(function (c) { return c.f; }) : []; }
   };
 })();
-
 
 /* 공용 문제 출제기 — 바이올렛 배틀·뿌요테트리스·포코피아가 함께 쓴다 */
 (function () {
@@ -11251,24 +11336,41 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return H[levelId] || H.h8;
   }
 
+  /* 한자 14일 기록 — 공용 문제 은행 기록(QB)을 쓰면 게임 3종·학습앱이 함께 본다.
+     QB가 없을 때만 예전 게임별 기록으로 돌아간다. */
+  function hanjaSeen(c) {
+    if (window.QB && QB.seen) return QB.seen('hanja|' + c[0]);
+    return !!histGame('hanja')[h32('hanja|' + c[0])];
+  }
+  function hanjaLast(c) {
+    if (window.QB && QB.history && QB.hash) {
+      const h = QB.history();
+      return Number((h.items || {})[QB.hash('hanja|' + c[0])]) || 0;
+    }
+    return histGame('hanja')[h32('hanja|' + c[0])] || 0;
+  }
+  function hanjaMark(c) {
+    if (window.QB && QB.mark) { QB.mark('hanja|' + c[0]); return; }
+    histMark('hanja', c[0], 'hanja');
+  }
+
   function hanjaItem(levelId, gameId) {
     let pool = hanjaPool(levelId || 'h8');
-    /* 14일 중복 방지: 같은 게임에서 최근에 낸 한자는 건너뛴다 */
-    if (gameId && pool.length) {
-      const hist = histGame(gameId);
-      const fresh = pool.filter(function (c) { return !hist[h32('hanja|' + c[0])]; });
+    /* 14일 중복 방지: 최근에 낸 한자는 건너뛰고, 다 나왔으면 가장 오래 전 것부터 */
+    if (pool.length) {
+      const fresh = pool.filter(function (c) { return !hanjaSeen(c); });
       if (fresh.length) pool = fresh;
       else {
-        let best = pool[0], bestT = hist[h32('hanja|' + best[0])] || 0;
+        let best = pool[0], bestT = hanjaLast(best);
         for (let i = 1; i < pool.length; i++) {
-          const t = hist[h32('hanja|' + pool[i][0])] || 0;
+          const t = hanjaLast(pool[i]);
           if (t < bestT) { bestT = t; best = pool[i]; }
         }
         pool = [best];
       }
     }
     const c = pool[rnd(pool.length)];
-    if (gameId) histMark(gameId, c[0], 'hanja');
+    hanjaMark(c);
     const others = shuffle(pool.filter(x => x[0] !== c[0])).slice(0, 3);
     const mode = rnd(3);
     let opts, q, ans, why;
@@ -11409,21 +11511,80 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return JSON.parse(JSON.stringify(it));
   }
 
-  /* 게임을 열면 현재 학년의 문제 은행을 미리 받아 둔다(있으면 곧바로 사용) */
+  /* ── 고른 학년 고정 ──
+     초1~고3은 그 학년 문제 은행만 쓴다(난이도로 학년이 바뀌지 않는다).
+     나이대(a0~a4)는 대표 학년으로, 통합(mix)은 이번 실행에서 고른 한 학년의
+     기본·도전·심화를 섞는다. */
+  const GRADE_REPS = ['e1', 'e3', 'e5', 'm1', 'h1'];
+  let MIX_GID = '';
+  function levelOf() { return (window.STORE && STORE.level) ? STORE.level() : null; }
+  function curGradeId(fallbackTier) {
+    const lvl = levelOf();
+    const id = (lvl && lvl.id) ? String(lvl.id) : '';
+    if (/^[emh][1-6]$/.test(id)) return id;
+    if (/^a[0-4]$/.test(id)) return GRADE_REPS[Number(id.charAt(1))] || 'e1';
+    if (id === 'mix') {
+      if (!MIX_GID) MIX_GID = GRADE_REPS[rnd(GRADE_REPS.length)];
+      return MIX_GID;
+    }
+    const t = (fallbackTier == null ? 1 : fallbackTier);
+    return GRADE_REPS[Math.max(0, Math.min(4, t))] || 'e4';
+  }
+  /* 과목 id → 은행 과목(역사는 사회 은행의 '역사' 단원) */
+  function bankSubject(sid) { return (sid === 'hist' || sid === 'soc') ? 'soc' : sid; }
+  function bankUnits(sid) { return sid === 'hist' ? ['역사'] : null; }
+
+  /* 게임을 열면 고른 과목(묶음)의 문제 은행을 미리 받아 둔다(있으면 곧바로 사용) */
   setTimeout(function () {
     try {
-      if (!window.QB || !window.STORE) return;
-      const l = STORE.level();
-      const gid = (l && /^[emh][1-6]$/.test(l.id)) ? l.id : (['e1', 'e3', 'e5', 'm1', 'h1'][STORE.tier() || 0] || 'e4');
-      QB.prime(gid, ['kor', 'math', 'eng', 'soc', 'sci']);
+      if (!window.QUIZ || !window.STORE) return;
+      const sid = (STORE.state && STORE.state.lastSubject) || 'core3';
+      if (QUIZ.ensureFor) QUIZ.ensureFor(sid);
     } catch (e) { }
-  }, 1500);
+  }, 800);
 
   const QUIZ = {
     ATTACK: ATTACK,
     calc: calc,
     hanjaItem: hanjaItem,
     attackType: function (sid) { return ATTACK[sid] || '노말'; },
+
+    /* ── 문제 은행 준비 도우미 ──
+       게임이 시작될 때 그 과목(묶음)의 그 학년 문제 은행을 먼저 받아 두고,
+       아직이면 기다렸다가 첫 문제를 낸다(다른 학년 문제가 섞이지 않게). */
+    banksFor: function (sid) {
+      const GRP = (window.STORE && STORE.groupSubs) ? STORE.groupSubs(sid) : null;
+      const members = sid === 'mix' ? REAL : (GRP || [sid]);
+      const out = [];
+      const gid = curGradeId(null);
+      members.forEach(function (m) {
+        if (m === 'hanja') return;
+        if (!ATTACK[m] || m === 'hanja') return;
+        const bs = bankSubject(m), units = bankUnits(m);
+        const dup = out.some(function (x) { return x.gid === gid && x.bs === bs && String(x.units) === String(units); });
+        if (!dup) out.push({ gid: gid, bs: bs, units: units });
+      });
+      return out;
+    },
+    readyFor: function (sid) {
+      if (!window.QB) return true;
+      const need = QUIZ.banksFor(sid);
+      if (!need.length) return true;
+      return need.every(function (n) { return QB.ready(n.gid, n.bs, n.units); });
+    },
+    ensureFor: function (sid) {
+      if (!window.QB) return Promise.resolve([]);
+      const need = QUIZ.banksFor(sid);
+      return Promise.all(need.map(function (n) { return QB.ensure(n.gid, n.bs, n.units); })).catch(function () { return null; });
+    },
+    nextAsync: function (sid, opt, gameArg) {
+      if (!window.QB || QUIZ.readyFor(sid)) return Promise.resolve(QUIZ.next(sid, opt, gameArg));
+      return QUIZ.ensureFor(sid).then(function () { return QUIZ.next(sid, opt, gameArg); });
+    },
+    manyAsync: function (sid, n, opt) {
+      if (!window.QB || QUIZ.readyFor(sid)) return Promise.resolve(QUIZ.many(sid, n, opt));
+      return QUIZ.ensureFor(sid).then(function () { return QUIZ.many(sid, n, opt); });
+    },
 
     /* sid, {tier, hard, hanjaLevel} */
     next: function (sid, opt, gameArg) {
@@ -11462,27 +11623,27 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         tier = (ts0 && ts0.length) ? ts0[Math.min(di, ts0.length - 1)] : 1;
       }
       const hard = !!opt.hard || dkey !== 'basic';
+      const tierForGrade = (baseTier != null && baseTier !== undefined) ? baseTier : tier;
+      const gid = curGradeId(tierForGrade);
       const bankLevel = { basic: 'basic', challenge: 'normal', deep: 'advanced' }[dkey] || '';
-      /* 공용 문제 은행(2,000제) — 학습앱과 같은 14일 기록을 쓴다 */
+      /* 공용 문제 은행 — 고른 학년·과목 문항만, 학습앱과 같은 14일 기록을 쓴다 */
       if (sid !== 'hanja' && window.QB) {
         try {
-          const lvl = (window.STORE && STORE.level) ? STORE.level() : null;
-          let gid = lvl && lvl.id ? lvl.id : null;
-          if (!gid || !/^[emh][1-6]$/.test(gid)) gid = ['e1', 'e3', 'e5', 'm1', 'h1'][tier] || 'e4';
-          const bs = (sid === 'hist' || sid === 'soc') ? 'soc' : sid;
+          const bs = bankSubject(sid);
+          const units = bankUnits(sid);
           /* 역사는 사회 은행의 '역사' 단원만, 사회는 사회 은행 전체 */
           const qopt = { level: bankLevel };
-          if (sid === 'hist') qopt.units = ['역사'];
-          if (QB.ready(gid, bs)) {
+          if (units) qopt.units = units;
+          if (QB.ready(gid, bs, units)) {
             const arr = QB.takeGame(gid, bs, 1, qopt);
             /* 보기 검사 — 보기가 모자라거나 같은 보기가 두 번, 정답 번호가 어긋난 문항은 쓰지 않는다 */
             const it0 = arr && arr.length ? arr[0] : null;
             const sane = it0 && Array.isArray(it0.opts) && it0.opts.length >= 2 &&
               it0.a >= 0 && it0.a < it0.opts.length &&
               new Set(it0.opts.map(String)).size === it0.opts.length;
-            if (sane) { it0.tier = tier; it0.subject = sid; return it0; }
+            if (sane) { it0.tier = tier; it0.subject = sid; it0.grade = gid; it0.bank = true; return it0; }
           } else {
-            QB.ensure(gid, bs);
+            QB.ensure(gid, bs, units);
           }
         } catch (eBank) { }
       }
@@ -16532,22 +16693,35 @@ window.HERO3D = (function () {
     }
     const ls = S.state && S.state.lastSubject;
     const sid = (ls && (REAL_SUBJECT.test(ls) || (S.isGroup && S.isGroup(ls)))) ? ls : 'sci';
-    const q = (window.QUIZ && QUIZ.next) ? QUIZ.next(sid, { tiers: (S.playTiers && S.playTiers()) || [quizTier()], tier: quizTier(), hard: S.diff() === 'hard', gameId: 'violet' }) : null;
-    if (!q || !window.QUIZ.ask) return performMove(mv, true);
-    battle.busy = true;
-    say('문제를 맞히면 위력이 2배!');
-    /* 콜백이 두 번 와도 기술이 두 번 나가지 않게 막는다. 문제창이 답 없이 사라져
-       콜백이 오지 않는 경우는 화면 루프의 워치독이 잠금을 풀어 준다. */
-    let answered = false;
-    const settle = function (ok) {
-      if (answered) return;
-      answered = true;
-      if (!battle.active) { unlockTurn(); return; }
-      battle.busy = false;
-      battle.busyAt = 0;
-      performMove(mv, ok);
+    const qopt = { tiers: (S.playTiers && S.playTiers()) || [quizTier()], tier: (S.tier && S.tier() != null) ? S.tier() : quizTier(), hard: S.diff() === 'hard', gameId: 'violet' };
+    /* 문제 은행이 아직이면 먼저 받아 둔 뒤 낸다 — 다른 학년 문제가 섞이지 않게 */
+    const askNow = function (q) {
+      if (!q || !window.QUIZ.ask) return performMove(mv, true);
+      battle.busy = true;
+      say('문제를 맞히면 위력이 2배!');
+      /* 콜백이 두 번 와도 기술이 두 번 나가지 않게 막는다. 문제창이 답 없이 사라져
+         콜백이 오지 않는 경우는 화면 루프의 워치독이 잠금을 풀어 준다. */
+      let answered = false;
+      const settle = function (ok) {
+        if (answered) return;
+        answered = true;
+        if (!battle.active) { unlockTurn(); return; }
+        battle.busy = false;
+        battle.busyAt = 0;
+        performMove(mv, ok);
+      };
+      QUIZ.ask(q, settle, '기술 · ' + mv[0]);
     };
-    QUIZ.ask(q, settle, '기술 · ' + mv[0]);
+    if (window.QUIZ && QUIZ.readyFor && QUIZ.nextAsync && !QUIZ.readyFor(sid)) {
+      battle.busy = true; battle.busyAt = 0;
+      BMSG().textContent = '문제 은행 불러오는 중…';
+      QUIZ.nextAsync(sid, qopt).then(function (q) {
+        battle.busy = false; battle.busyAt = 0;
+        askNow(q);
+      }).catch(function () { battle.busy = false; battle.busyAt = 0; performMove(mv, true); });
+      return;
+    }
+    askNow((window.QUIZ && QUIZ.next) ? QUIZ.next(sid, qopt) : null);
   }
   const REAL_SUBJECT = /^(kor|math|eng|hist|sci|soc|hanja)$/;
   function performMoveBody(mv, boosted) {
@@ -18660,16 +18834,17 @@ window.HERO3D = (function () {
       body.innerHTML =
         '<div class="p3p-info">⚙️ 테라 배틀 설정</div>' +
         '<div class="p3p-list">' +
-        '<div class="p3p-row"><span class="ic">💾</span><div class="tx"><b>저장하기</b><small>지금 진행 상황을 이 기기에 저장해요</small></div><button class="p3p-buy" id="v3-exit">저장</button></div>' +
+        '<div class="p3p-row"><span class="ic">💾</span><div class="tx"><b>저장하고 나가기</b><small>지금 진행 상황을 저장하고 게임 선택 화면으로 나가요</small></div><button class="p3p-buy" id="v3-exit">나가기</button></div>' +
         '<div class="p3p-row"><span class="ic">🗒️</span><div class="tx"><b>저장하기</b><small>지금 진행 상황을 이 기기에 저장해요</small></div><button class="p3p-buy" id="v3-save">저장</button></div>' +
         '<div class="p3p-row"><span class="ic">🔄</span><div class="tx"><b>초기화</b><small>테라 배틀 진행(주인공·배지·도감)을 모두 지우고 처음부터</small></div><button class="p3p-buy" id="v3-reset">초기화</button></div>' +
         '</div>' +
-        '<div class="p3p-note">저장 버튼을 누르면 지금 상태가 이 기기에 남아요. 게임 선택으로 나가려면 왼쪽 위 🏠 홈으로를 누르세요.</div>';
+        '<div class="p3p-note">💾 <b>저장하고 나가기</b>는 진행을 저장한 뒤 3가지 게임 선택 화면으로 나가고, 화면 왼쪽 위 🏠 홈으로도 같은 곳으로 나갑니다. 이 화면의 ‘닫기’는 필드로 돌아가요.</div>';
       body.querySelector('#v3-exit').addEventListener('click', function () {
-        /* 25차: 하위 화면의 '나가기'는 게임 선택이 아니라 이 게임(필드)으로 돌아간다.
-           게임 선택으로 나가려면 화면의 🏠 홈으로를 누른다. */
-        save(); closeView(true);
-        toast('💾 저장했어요 — 하던 필드로 돌아왔어요 (게임 선택은 🏠 홈으로)');
+        /* 저장하고 나가기: 진행을 저장한 뒤 3가지 게임 선택 화면으로 */
+        save();
+        if (window.UI && UI.toast) UI.toast('💾 저장했어요 — 게임 선택 화면으로 돌아갑니다');
+        if (window.NAV && NAV.home) { setTimeout(function () { NAV.home(); }, 150); }
+        else closeView(true);
       });
       body.querySelector('#v3-save').addEventListener('click', function () {
         save(); toast('저장되었습니다!');
@@ -19264,7 +19439,7 @@ window.HERO3D = (function () {
        assets/chars/{liko|roy|dot}_full.webp(애니메이션풍 전신) → 없으면 HEROIMG 전신 SVG → 그것도 없으면 초상. */
     const heroId = protagId();
     const heroName = esc(PS.name || protagonistName());
-    const fullUrl = 'assets/chars/' + (PROTAG[heroId] ? heroId : 'liko') + '_full.webp';
+    const fullUrl = 'assets/chars/' + (PROTAG[heroId] ? heroId : 'liko') + '_full.webp?v=21';
     const svgUrl = (window.HEROIMG && HEROIMG.svg) ? HEROIMG.svg(heroId) : '';
     const fallback = svgUrl || portraitFor(heroId);
     const heroFig = '<div class="v3pic-hero-art"><img src="' + fullUrl + '" alt="' + heroName + '"' +
@@ -20647,6 +20822,19 @@ window.HERO3D = (function () {
   }
   const REC_KEY = 'pokestudy.pzbest.v1';
   const PREF_KEY = 'pokestudy.pzpref.v1';
+  /* '저장하고 나가기'로 남긴 판 — 다시 뿌요&테트리스를 열면 이어할 수 있다 */
+  const RESUME_KEY = 'pokestudy.pzresume.v1';
+  function readResume() {
+    try {
+      const o = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+      if (!o || !o.st || !o.at) return null;
+      if (Date.now() - o.at > 7 * 24 * 3600 * 1000) { localStorage.removeItem(RESUME_KEY); return null; }
+      return o;
+    } catch (e) { return null; }
+  }
+  function writeResume(snap) {
+    try { if (snap) localStorage.setItem(RESUME_KEY, JSON.stringify(snap)); else localStorage.removeItem(RESUME_KEY); } catch (e) { }
+  }
   function openPuzzleSettings() {
     const d = document.createElement('div');
     d.className = 'p3-dialog pz-dialog'; d.id = 'pz-settings';
@@ -20662,9 +20850,12 @@ window.HERO3D = (function () {
     d.querySelector('#pzCloseBtn').addEventListener('click', function () { d.remove(); });
     d.querySelector('#pzExitBtn').addEventListener('click', function () {
       window.PUZZLE.saveNow(); d.remove();
-      if (window.UI) UI.toast('💾 저장했어요 — 뿌요&테트리스 메인으로 돌아갑니다');
-      /* 25차: 게임 선택 화면이 아니라 뿌요&테트리스 자체 메인(모드 선택)으로 */
-      setTimeout(function () { window.PUZZLE.quit(); }, 200);
+      if (window.UI) UI.toast('💾 저장했어요 — 게임 선택 화면으로 돌아갑니다');
+      /* 저장하고 나가기: 진행을 저장한 뒤 3가지 게임 선택 화면으로 (하위 '나가기'는 게임 메인) */
+      setTimeout(function () {
+        if (window.NAV && NAV.home) NAV.home();
+        else window.PUZZLE.quit();
+      }, 200);
     });
     d.querySelector('#pzSaveBtn').addEventListener('click', function () { window.PUZZLE.saveNow(); d.remove(); });
     d.querySelector('#pzResetBtn').addEventListener('click', function () {
@@ -20738,6 +20929,7 @@ window.HERO3D = (function () {
     start: function (sid) {
       if (!S.gateUnlocked()) { UI.showGate(); return; }   // 입장 코드 게이트
       if (S.timeUp()) { UI.showLocked(); return; }
+      this._bankTried = false;
       this.sid = sid;
       const pref = readPref();
       this.setup = {
@@ -20763,7 +20955,13 @@ window.HERO3D = (function () {
     },
 
     /* ⚙️ 설정 — 저장 / 초기화 */
-    saveNow: function () { if (window.STORE) STORE.save(); if (window.UI) UI.toast('저장되었습니다!'); },
+    /* '저장하고 나가기' — 저장 기록(최고 점수·설정·스토리)과 함께 하던 판도 남긴다 */
+    saveNow: function () {
+      if (window.STORE) STORE.save();
+      try { const s = this.snapshot ? this.snapshot() : null; if (s) writeResume(s); } catch (e) { }
+      if (window.UI) UI.toast('저장되었습니다!');
+      return true;
+    },
     /* 20차: 메인 설정의 전체 초기화 — 키를 다시 쓰지 않고 지우기만 한다 */
     hardReset: function () {
       try {
@@ -20836,6 +21034,7 @@ window.HERO3D = (function () {
           '<div class="pz-floors">' + rows + '</div></div>';
       }).join('');
       const storySel = STORY[Math.max(0, Math.min(STORY.length - 1, cfg.storyRound || 0))] || STORY[0];
+      const resumeSnap = readResume();
       const storyRule = storySel ? ((T2 && T2.ruleById(storySel.rule)) || { full: 'VS' }).full : 'VS';
 
       $('#scr-puzzle').innerHTML =
@@ -20875,12 +21074,21 @@ window.HERO3D = (function () {
         '<button class="pz-go" id="pzGo">' + (cfg.mode === 'story'
           ? '▶ ' + (storySel ? storySel.name : '1층') + ' — ' + (storySel ? charaOf(storySel.opp).name : '') + ' 도전!'
           : '▶ 게임 시작') + '</button>' +
+        (resumeSnap ? '<button class="pz-go" id="pzResume" style="margin-top:8px;background:linear-gradient(135deg,#4A6BFF,#21B7D6)">💾 저장한 판 이어하기 · ' + Math.round(resumeSnap.st.score || 0) + '점</button>' : '') +
         '<div class="pz-setup-foot">문제를 맞히면 피버·MP가 차요. 연쇄를 만들면 상대에게 방해 블록이 날아가요.</div>' +
         '</div>' +
         '</div>';
 
       const self = this;
       $('#pzQuit').addEventListener('click', function () { self.quit(); });
+      const pr = $('#pzResume');
+      if (pr) pr.addEventListener('click', function () {
+        SND.tap();
+        const s = readResume();
+        if (!s) { UI.toast('저장한 판이 없어요'); self.renderSetup(); return; }
+        writeResume(null);
+        if (!self.resumeRound(s)) { UI.toast('저장한 판을 불러오지 못했어요'); self.renderSetup(); }
+      });
       $('#pzSet').addEventListener('click', function () { SND.tap(); openPuzzleSettings(); });
       $('#pzModeAi').addEventListener('click', function () { SND.tap(); self.setup.mode = 'ai'; self.renderSetup(); });
       $('#pzModeSolo').addEventListener('click', function () { SND.tap(); self.setup.mode = 'solo'; self.renderSetup(); });
@@ -20924,6 +21132,15 @@ window.HERO3D = (function () {
 
     begin: function (sid) {
       const subject = sid || this.sid;
+      /* 그 학년·과목 문제 은행이 아직이면 먼저 받아 두고 시작한다
+         (예전에는 즉시 옛 내장 문제로 40문항을 채워 다른 학년 문제가 섞였다) */
+      if (window.QUIZ && QUIZ.readyFor && !QUIZ.readyFor(subject) && !this._bankTried) {
+        const self0 = this;
+        this._bankTried = true;
+        if (UI && UI.toast) UI.toast('문제 은행 불러오는 중…');
+        QUIZ.ensureFor(subject).then(function () { self0.begin(subject); });
+        return;
+      }
       const cfg = this.setup;
       const tier = S.playTier() == null ? 1 : S.playTier();
       const tiers = (S.playTiers && S.playTiers()) || [tier];
@@ -20940,6 +21157,7 @@ window.HERO3D = (function () {
       const tierInfo = tierOf(floorNo);
       this.sid = subject;
       this.stopAll();
+      writeResume(null);   /* 새 판을 시작하면 저장해 둔 판은 지운다 */
       this.best = readBest();
       writePref({ mode: cfg.mode, diff: cfg.diff, opp: cfg.opp, kind: kind, rule: rule, chara: charaId, storyRound: storyRound, storyOpp: cfg.storyOpp || null });
       this.st = {
@@ -21667,6 +21885,7 @@ window.HERO3D = (function () {
       st.over = true;
       st.ended = true;
       st.result = who;
+      writeResume(null);   /* 끝난 판은 저장해 둔 판에서 지운다 */
       if (st.mp && window.MP && MP.isOn()) MP.send({ t: 'over', win: who !== 'win' });
       this.stopAll();
       const best = readBest();
@@ -21910,6 +22129,7 @@ window.HERO3D = (function () {
         '<div class="pz2-tint"></div>' +
         '<div class="pz2-top">' +
         '<button class="pz2-back" id="pzQuit" aria-label="나가기">‹</button>' +
+        '<button class="pz2-back" id="pzSaveExit" aria-label="저장하고 나가기" title="저장하고 나가기">💾</button>' +
         '<div class="pz2-title"><b>PUYO &amp; TETRIS 2S</b><small>' + esc(st.tierName) + ' · ' + esc(modeLabel) +
         ' · ' + (isAi ? 'vs ' + esc(st.oppName) : '1인 기록') + ' · ' + DIFFS[st.diff].name + '</small></div>' +
         '<div class="pz2-score">' + st.score + '<small>' + (isAi ? 'SCORE' : 'BEST ' + best.score) + '</small></div>' +
@@ -22009,6 +22229,15 @@ window.HERO3D = (function () {
       const st = this.st;
       const self = this;
       $('#pzQuit').addEventListener('click', function () { self.quit(); });
+      const pse = $('#pzSaveExit');
+      if (pse) pse.addEventListener('click', function () {
+        SND.tap();
+        window.PUZZLE.saveNow();
+        if (window.UI) UI.toast('💾 저장했어요 — 게임 선택 화면으로 돌아갑니다');
+        setTimeout(function () {
+          if (window.NAV && NAV.home) NAV.home(); else window.PUZZLE.quit();
+        }, 200);
+      });
       if ($('#pzQuit2')) $('#pzQuit2').addEventListener('click', function () { self.quit(); });
       if ($('#pzRetry')) $('#pzRetry').addEventListener('click', function () {
         SND.tap();
@@ -28246,15 +28475,25 @@ window.HERO3D = (function () {
   function orderCustom(d, c, p, price) {
     if (PS.coins < price) return toast('코인이 부족해요');
     const diff = 1 + Math.floor((d + p) / 8);
-    const subj = S.subject(curSubject());
-    const q = window.QUIZ && QUIZ.next ? QUIZ.next(curSubject(), { hard: S.diff() === 'hard', gameId: 'poko' }) : null;
-    closeDialog();
-    if (q && window.QUIZ && QUIZ.ask) {
-      QUIZ.ask(q, function (ok) {
-        if (!ok) { toast('문제를 틀려 주문이 취소됐어요. 다시 도전!'); return; }
-        finishCustom(d, c, p, price);
-      }, '맞춤 의상 주문 · 난이도 ' + diff);
-    } else finishCustom(d, c, p, price);
+    const sid = curSubject();
+    const start = function (q) {
+      closeDialog();
+      if (q && window.QUIZ && QUIZ.ask) {
+        QUIZ.ask(q, function (ok) {
+          if (!ok) { toast('문제를 틀려 주문이 취소됐어요. 다시 도전!'); return; }
+          finishCustom(d, c, p, price);
+        }, '맞춤 의상 주문 · 난이도 ' + diff);
+      } else finishCustom(d, c, p, price);
+    };
+    /* 문제 은행이 아직이면 먼저 받아 둔 뒤 낸다(다른 학년 문제가 섞이지 않게) */
+    if (window.QUIZ && QUIZ.readyFor && QUIZ.nextAsync && !QUIZ.readyFor(sid)) {
+      closeDialog();
+      toast('문제 은행 불러오는 중…');
+      QUIZ.nextAsync(sid, { hard: S.diff() === 'hard', gameId: 'poko' })
+        .then(start).catch(function () { start(null); });
+      return;
+    }
+    start(window.QUIZ && QUIZ.next ? QUIZ.next(sid, { hard: S.diff() === 'hard', gameId: 'poko' }) : null);
   }
   function finishCustom(d, c, p, price) {
     PS.coins -= price;
@@ -29448,12 +29687,13 @@ window.HERO3D = (function () {
     body.innerHTML = '';
     body.appendChild(el('div', 'p3p-info', '⚙️ 게임 설정'));
     const exitRow = el('div', 'p3p-row');
-    exitRow.innerHTML = '<span class="ic">💾</span><div class="tx"><b>저장하기</b><small>지금 상태를 이 기기에 저장해요</small></div><button class="p3p-buy" id="p3-exit">저장</button>';
+    exitRow.innerHTML = '<span class="ic">💾</span><div class="tx"><b>저장하고 나가기</b><small>지금 상태를 저장하고 게임 선택 화면으로 나가요</small></div><button class="p3p-buy" id="p3-exit">나가기</button>';
     exitRow.querySelector('button').addEventListener('click', function () {
-      /* 25차: 하위 화면의 '나가기'는 게임 선택이 아니라 섬(게임 자체 메인)으로 돌아간다. */
+      /* 저장하고 나가기: 섬 진행을 저장한 뒤 3가지 게임 선택 화면으로 */
       saveState();
       closePanel(true);
-      toast('💾 저장했어요 — 섬으로 돌아왔어요 (게임 선택은 🏠 홈으로)');
+      toast('💾 저장했어요 — 게임 선택 화면으로 돌아갑니다');
+      if (window.NAV && NAV.home) setTimeout(function () { NAV.home(); }, 150);
     });
     body.appendChild(exitRow);
     const saveRow = el('div', 'p3p-row');
@@ -32146,6 +32386,11 @@ window.HERO3D = (function () {
 
   window.POKO = {
     open: open, stop: stop,
+    /* 검증용 — 게임이 실제로 쓰는 옵션 그대로 다음 문제를 뽑는다 */
+    debugQuestion: function () {
+      if (!window.QUIZ || !QUIZ.nextAsync) return Promise.resolve(null);
+      return QUIZ.nextAsync(curSubject(), { hard: S.diff() === 'hard', gameId: 'poko' });
+    },
     canWalk: function (fx, fz, nx, nz) { return canWalk(fx, fz, nx, nz); },
     npcList: function () { return npcObjs.map(function (n) { return { id: n.id, name: n.name, kind: n.kind, mon: n.mon }; }); },
     talkTest: function (name) {
