@@ -2,7 +2,7 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  */
-const VERSION = 'v-20261207-1330';
+const VERSION = 'v-20261207-1400';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -46,6 +46,10 @@ const PRECACHE = [
   './assets/chars/pokopia_boy_f.webp',
   './assets/chars/pokopia_girl_f.webp',
   './assets/chars/pokopia_ditto_f.webp',
+  './assets/chars/pokopia_boy_old.webp',
+  './assets/chars/pokopia_girl_old.webp',
+  './assets/chars/pokopia_boy_f_old.webp',
+  './assets/chars/pokopia_girl_f_old.webp',
   './assets/chars3d/liko.glb',
   './assets/chars3d/roy.glb',
   './assets/chars3d/dot.glb',

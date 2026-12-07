@@ -3513,6 +3513,51 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .pk.no3d .pk-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
 .pk.no3d .pk-art { overflow: hidden; }
 
+/* 25차 — 첫 성별 선택: 변경 전(옛 3D) 옆에 변경 후(r163) 나란히 */
+.pk .pk-art .pk-pair {
+  position: relative; z-index: 1; display: flex; gap: 6px; width: 100%; height: 100%;
+  padding: 6px 7px 0; box-sizing: border-box;
+}
+.pk .pk-art .pk-pair[hidden] { display: none; }
+.pk .pk-art .pk-pane {
+  flex: 1 1 0; min-width: 0; margin: 0; display: flex; flex-direction: column; align-items: stretch;
+  background: rgba(255,255,255,.55); border: 1.5px solid rgba(255,255,255,.95); border-radius: 13px;
+  box-shadow: 0 2px 9px rgba(40,30,80,.13); overflow: hidden;
+}
+.pk .pk-art .pk-pane .im { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+/* 그림은 칸 높이에 맞춰 줄어든다(원래 크기로 칸을 밀어내지 않게 절대 배치) */
+.pk .pk-art .pk-pair .pk-pane img {
+  position: absolute; inset: 3px 3px 0; width: calc(100% - 6px); height: calc(100% - 3px);
+  object-fit: contain; object-position: center bottom;
+}
+.pk .pk-art .pk-pane figcaption {
+  flex: 0 0 auto; font-size: 10px; font-weight: 900; letter-spacing: -.2px; color: #4C3F72;
+  background: rgba(255,255,255,.9); text-align: center; padding: 2px 0 3px;
+}
+/* 카드 — 왼쪽 기존 · 오른쪽 새 그림 */
+.pk-cards.two .pk-face.pk-face-duo { display: flex; gap: 4px; background: transparent; height: 118px; width: 100%; }
+.pk-face-duo .pk-mini {
+  position: relative; flex: 1 1 0; min-width: 0; border-radius: 10px; overflow: hidden;
+  background: #EEF5FF; display: grid; place-items: center;
+}
+.pk-face-duo .pk-mini img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.pk-face-duo .pk-mini i {
+  position: absolute; left: 0; right: 0; bottom: 0; font-style: normal; font-size: 8.5px;
+  font-weight: 900; color: #4C3F72; background: rgba(255,255,255,.88); text-align: center; padding: 1px 0;
+}
+/* 두 칸일 때는 이름표가 그림을 가리지 않게 감춘다(이름은 아래 설명 줄·카드에 있음) */
+.pk.pairing .pk-tag { display: none; }
+@media (min-width: 620px) {
+  /* 넓은 화면에서는 두 칸을 그림 비율에 맞춰 가운데로 모으고 무대를 조금 더 쓴다 */
+  .pk.pairing .pk-stage { height: 42vh; max-height: 440px; }
+  .pk .pk-art .pk-pair { justify-content: center; gap: 10px; padding: 8px 10px 0; }
+  .pk .pk-art .pk-pane { flex: 0 1 340px; }
+}
+@media (max-width: 380px) {
+  .pk .pk-art .pk-pane figcaption { font-size: 9px; }
+  .pk-cards.two .pk-face.pk-face-duo { height: 104px; }
+}
+
 /* ══════════════════════════════════════════════════════════════
    23차 — 기기 크기별 최적화 (태블릿 기준)
    · 기본(폰) 배치는 그대로 두고, 600px 이상에서만 넓혀 쓴다.
@@ -4347,6 +4392,12 @@ window.CHARIMG = {
     pokopiaGirl: 'assets/chars/pokopia_girl.webp',
     pokopiaBoyF: 'assets/chars/pokopia_boy_f.webp',
     pokopiaGirlF: 'assets/chars/pokopia_girl_f.webp',
+    /* 25차 — 24차에 r163 렌더로 바뀌기 전의 기존 3D 그림(옛 그림). 첫 성별 선택 화면에서 나란히 보여 주고,
+       플레이 HUD 왼쪽 위 원형 얼굴은 이 기존 그림을 쓴다 */
+    pokopiaBoyOld: 'assets/chars/pokopia_boy_old.webp',
+    pokopiaGirlOld: 'assets/chars/pokopia_girl_old.webp',
+    pokopiaBoyFOld: 'assets/chars/pokopia_boy_f_old.webp',
+    pokopiaGirlFOld: 'assets/chars/pokopia_girl_f_old.webp',
     ditto: 'assets/chars/pokopia_ditto.webp',
     dittoF: 'assets/chars/pokopia_ditto_f.webp',
     /* 주인공 상태창·파트너 선택용 공식 2D 상반신 */
@@ -4359,6 +4410,8 @@ window.CHARIMG = {
     liko: ART.liko, roy: ART.roy, dot: ART.dot,
     pokopiaBoy: ART.pokopiaBoy, pokopiaGirl: ART.pokopiaGirl, ditto: ART.ditto,
     pokopiaBoyF: ART.pokopiaBoyF, pokopiaGirlF: ART.pokopiaGirlF, dittoF: ART.dittoF,
+    pokopiaBoyOld: ART.pokopiaBoyOld, pokopiaGirlOld: ART.pokopiaGirlOld,
+    pokopiaBoyFOld: ART.pokopiaBoyFOld, pokopiaGirlFOld: ART.pokopiaGirlFOld,
     ricoBust: ART.ricoBust, royBust: ART.royBust, dotBust: ART.dotBust,
     /* 주인공 id(리코·로드·도트)와 파트너 키(나오하·뜨아거·꾸왁스) 모두 받는다 */
     bust: function (id) {
@@ -4367,7 +4420,8 @@ window.CHARIMG = {
     },
     /* 성별(‘남’/‘여’)·메타몽 변신에 맞는 그림 — 포코피아 꾸미기·상태창·HUD 초상에 쓴다 */
     pokopiaArt: function (gender) { return gender === '남' ? ART.pokopiaBoy : ART.pokopiaGirl; },
-    pokopiaFace: function (gender, ditto) { return ditto ? ART.dittoF : (gender === '남' ? ART.pokopiaBoyF : ART.pokopiaGirlF); },
+    /* 25차 — HUD 원형 얼굴은 변경 전 기존 3D 얼굴 그림(메타몽 본모습은 지금 얼굴 그대로) */
+    pokopiaFace: function (gender, ditto) { return ditto ? ART.dittoF : (gender === '남' ? ART.pokopiaBoyFOld : ART.pokopiaGirlFOld); },
     byId: function (id) { return ART[id] || ART.liko; }, 
     svg: function (id) { return SVG[id] || SVG.liko; },
     LIST: [
@@ -10437,7 +10491,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       '<div class="pk-head"><b>' + (opts.title || '⚡ 누구로 모험을 시작할까요?') + '</b>' +
       '<span>' + (opts.sub || '리코 · 로드 · 도트 중 한 명을 고르세요. 언제든 바꿀 수 있어요') + '</span></div>' +
       '<div class="pk-stage">' +
-      '  <div class="pk-art" id="pk-art"><img id="pk-img" alt=""></div>' +
+      /* 25차 — 변경 전(옛 3D)과 변경 후(r163)를 나란히. 옛 그림이 없는 주인공은 지금처럼 한 장만 */
+      '  <div class="pk-art" id="pk-art"><img id="pk-img" alt="">' +
+      '    <div class="pk-pair" id="pk-pair" hidden>' +
+      '      <figure class="pk-pane"><span class="im"><img id="pk-img-old" alt="변경 전"></span><figcaption>변경 전 3D</figcaption></figure>' +
+      '      <figure class="pk-pane"><span class="im"><img id="pk-img-new" alt="변경 후"></span><figcaption>변경 후 3D</figcaption></figure>' +
+      '    </div>' +
+      '  </div>' +
       '  <div class="pk-view" id="pk-view"></div>' +
       '  <div class="pk-tag"><b id="pk-name">리코</b><span id="pk-partner">파트너 나오하</span></div>' +
       '</div>' +
@@ -10482,9 +10542,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       b.type = 'button';
       b.className = 'pk-card';
       b.dataset.id = c.id;
-      const art = artOf(c);
+      const art = artOf(c), artOld = c.artOld || null;
       b.innerHTML =
-        (art ? '<span class="pk-face"><img src="' + art + '" alt=""></span>' : '<span class="pk-face pk-emo">' + (c.icon || '🙂') + '</span>') +
+        (artOld
+          ? '<span class="pk-face pk-face-duo">' +
+            '<span class="pk-mini"><img src="' + artOld + '" alt="변경 전"><i>변경 전</i></span>' +
+            '<span class="pk-mini"><img src="' + (art || '') + '" alt="변경 후"><i>변경 후</i></span>' +
+            '</span>'
+          : (art ? '<span class="pk-face"><img src="' + art + '" alt=""></span>' : '<span class="pk-face pk-emo">' + (c.icon || '🙂') + '</span>')) +
         '<span class="pk-ctx"><b>' + (c.icon ? c.icon + ' ' : '') + c.name + '</b><small>' + (c.partner ? ('파트너 ' + c.partner) : (c.role || '')) + '</small></span>' +
         '<span class="pk-check">✓</span>';
       const pick = function (ev) {
@@ -10506,7 +10571,22 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const c = entry(sel) || window.CHARS.protags()[0];
     const img = $('#pk-img', el);
     const art = artOf(c);
-    if (img) { if (art) { img.src = art; img.style.display = ''; } else { img.removeAttribute('src'); img.style.display = 'none'; } }
+    const artOld = c.artOld || null;
+    const pair = $('#pk-pair', el);
+    /* 25차 — 옛 그림이 있으면 큰 미리보기도 '변경 전 · 변경 후' 두 칸으로 */
+    if (el) el.classList.toggle('pairing', !!artOld);
+    if (artOld) {
+      if (img) { img.removeAttribute('src'); img.style.display = 'none'; }
+      if (pair) {
+        pair.hidden = false;
+        const a = $('#pk-img-old', el), b2 = $('#pk-img-new', el);
+        if (a) a.src = artOld;
+        if (b2) { if (art) b2.src = art; else b2.removeAttribute('src'); }
+      }
+    } else {
+      if (pair) pair.hidden = true;
+      if (img) { if (art) { img.src = art; img.style.display = ''; } else { img.removeAttribute('src'); img.style.display = 'none'; } }
+    }
     const nm = $('#pk-name', el); if (nm) nm.textContent = c.name;
     const pt = $('#pk-partner', el); if (pt) pt.textContent = c.partner ? ('파트너 ' + c.partner) : (c.role || '');
     const view = $('#pk-view', el); if (view) view.classList.toggle('poko', !!(opts && opts.heroes));
@@ -33607,9 +33687,18 @@ window.GLBCHAR = (function () {
     running = false; cancelAnimationFrame(raf);
     if (!window.PICKER) { PS.charCreated = true; commitState(); enterWorld(); return; }
     const startId = PS.gender === '남' ? 'boy' : 'girl';
+    /* 25차 — 카드·큰 미리보기에 '변경 전 기존 3D'(artOld)와 '변경 후 r163'(art)을 나란히 보여 준다 */
     const pokoHeroes = [
-      { id: 'girl', name: '여자 주인공', role: '양갈래 머리 · 노란 운동화', art: (window.HEROIMG && HEROIMG.pokopiaGirl) || 'assets/chars/pokopia_girl.webp' },
-      { id: 'boy', name: '남자 주인공', role: '삐죽 단발 · 파란 운동화', art: (window.HEROIMG && HEROIMG.pokopiaBoy) || 'assets/chars/pokopia_boy.webp' }
+      {
+        id: 'girl', name: '여자 주인공', role: '양갈래 머리 · 노란 운동화',
+        art: (window.HEROIMG && HEROIMG.pokopiaGirl) || 'assets/chars/pokopia_girl.webp',
+        artOld: (window.HEROIMG && HEROIMG.pokopiaGirlOld) || 'assets/chars/pokopia_girl_old.webp'
+      },
+      {
+        id: 'boy', name: '남자 주인공', role: '삐죽 단발 · 파란 운동화',
+        art: (window.HEROIMG && HEROIMG.pokopiaBoy) || 'assets/chars/pokopia_boy.webp',
+        artOld: (window.HEROIMG && HEROIMG.pokopiaBoyOld) || 'assets/chars/pokopia_boy_old.webp'
+      }
     ];
     window.PICKER.open(stageEl, {
       title: '🏝️ 포코피아에 오신 것을 환영해요!',
@@ -33617,6 +33706,7 @@ window.GLBCHAR = (function () {
       heroes: pokoHeroes,
       initial: startId,
       no3d: true,           /* 24차 — 옛 절차 모델 대신 새 r163 남녀 이미지를 크게 */
+      pairArt: true,        /* 25차 — 변경 전 기존 3D 그림 + 변경 후 r163 그림을 나란히 */
       lookFor: function (id, ov) {
         return pokopiaHeroLook(id === 'boy' ? '남' : '여', Object.assign({ topColor: PS.ovTop }, ov || {}), PS.hairColor);
       },
