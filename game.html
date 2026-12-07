@@ -21012,6 +21012,16 @@ window.HERO3D = (function () {
       gainExp: function (n) { gainExp(n | 0); },
       wildLevel: function (x, z) { return wildLevel(x, z); },
       startBattle: function (id, lv) { startBattle({ id: id, lv: lv || 10, name: PBY(id).name, wild: true }); },
+      /* 24차 검증용 — 지금 테라스탈 상태(왕관·오라 구성 물체) */
+      tera: function () {
+        const T = battle.tera;
+        if (!T || !T.used) return { used: false };
+        return { used: true, mine: T.mine, type: T.type,
+          crown: !!(T.crown && T.crown.parent), sheen: !!(T.sheen && T.sheen.parent),
+          orbit: !!(T.orbit && T.orbit.parent), aura: !!(T.aura && T.aura.parent),
+          crownY: T.crown ? +T.crown.position.y.toFixed(2) : null,
+          flash: !!document.querySelector('#tera-flash') };
+      },
       cryState: function () { return window.CRY ? CRY.stats() : null; },
       /* 24차 검증용 — 포켓몬과의 대화창(울음소리 반복) / 기술 사용을 바로 재현 */
       talkMon: function (id) {
