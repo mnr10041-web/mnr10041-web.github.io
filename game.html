@@ -23976,6 +23976,13 @@ window.GLBCHAR = (function () {
   var CT = { 5120: ['Int8', 1], 5121: ['Uint8', 1], 5122: ['Int16', 2], 5123: ['Uint16', 2], 5125: ['Uint32', 4], 5126: ['Float32', 4] };
   var NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
 
+  /* 포코피아 주인공 GLB의 관절 이름(접두사 없는 마지막 조각으로 맞춘다) */
+  var LIMB_BONES = ['arm-1_pivot', 'arm1_pivot', 'leg-1_pivot', 'leg1_pivot',
+    'elbow_-1_pivot', 'elbow_1_pivot', 'knee_-1', 'knee_1',
+    'wrist_-1_pivot', 'wrist_1_pivot', 'ankle_-1', 'ankle_1'];
+  var NEED_BONES = ['arm-1_pivot', 'arm1_pivot', 'leg-1_pivot', 'leg1_pivot',
+    'elbow_-1_pivot', 'elbow_1_pivot', 'knee_-1', 'knee_1'];
+
   function readAccessor(bin, j, idx) {
     var a = j.accessors[idx];
     var bv = j.bufferViews[a.bufferView];
@@ -24034,6 +24041,8 @@ window.GLBCHAR = (function () {
       n = j.nodes[i];
       var o = isJoint[i] ? new THREE.Bone() : new THREE.Group();
       o.name = 'n' + i;
+      /* 원본 노드 이름(arm-1_pivot 등) — 관절을 이름으로 찾을 때 쓴다 */
+      o.userData.gltfName = n.name || '';
       if (n.translation) o.position.fromArray(n.translation);
       if (n.rotation) o.quaternion.fromArray(n.rotation);
       if (n.scale) o.scale.fromArray(n.scale);
@@ -24156,6 +24165,29 @@ window.GLBCHAR = (function () {
       if (tracks.length) clips.push(new THREE.AnimationClip(a.name || ('clip' + ai), -1, tracks));
     });
 
+    /* 사람형 리깅(팔·다리 관절)인지 — 이름이 겹치는 모델(수상·상자 변신형은 남/녀 두 벌)은 제외 */
+    var limbIdx = {}, limbDup = {}, limbCnt = 0;
+    for (i = 0; i < j.nodes.length; i++) {
+      var raw = j.nodes[i].name || '';
+      var sn = raw.indexOf('/') >= 0 ? raw.slice(raw.lastIndexOf('/') + 1) : raw;
+      if (LIMB_BONES.indexOf(sn) < 0 && sn !== 'motion_root') continue;
+      if (limbIdx[sn] == null) { limbIdx[sn] = i; if (LIMB_BONES.indexOf(sn) >= 0) limbCnt++; }
+      else limbDup[sn] = 1;
+    }
+    var human = limbCnt >= NEED_BONES.length;
+    for (i = 0; i < NEED_BONES.length; i++) if (limbIdx[NEED_BONES[i]] == null || limbDup[NEED_BONES[i]]) human = false;
+    /* 바인딩된 클립의 팔·다리 트랙은 12.6°·24.1°짜리 작은 흔들림뿐이다 —
+       절차 레이어가 대신 움직이므로 걷기·달리기·대기에서는 걷어낸다(뿌리 상하 흔들림도 우리가 맞춘다) */
+    if (human) {
+      var stripT = {};
+      for (i = 0; i < LIMB_BONES.length; i++) if (limbIdx[LIMB_BONES[i]] != null) stripT['n' + limbIdx[LIMB_BONES[i]] + '.quaternion'] = 1;
+      if (limbIdx['motion_root'] != null) stripT['n' + limbIdx['motion_root'] + '.position'] = 1;
+      clips.forEach(function (cl) {
+        if (!/^(Idle|Walk|Run)$/.test(cl.name)) return;
+        cl.tracks = cl.tracks.filter(function (tr) { return !stripT[tr.name]; });
+      });
+    }
+
     /* 키(height)에 맞춰 크기·발바닥 위치 정리 — 스킨 메시 바운딩은 바인드 포즈 기준 */
     root.updateMatrixWorld(true);
     var box = new THREE.Box3();
@@ -24167,7 +24199,7 @@ window.GLBCHAR = (function () {
       box.union(b);
     });
     var size = new THREE.Vector3(); box.getSize(size);
-    var info = { height: size.y || 1, bottom: box.min.y || 0, clips: clips.map(function (c) { return c.name; }) };
+    var info = { height: size.y || 1, bottom: box.min.y || 0, human: human, clips: clips.map(function (c) { return c.name; }) };
     if (opt.fit) {
       var s = (opt.height || 1.45) / (size.y || 1);
       root.scale.setScalar(s);
@@ -24203,22 +24235,162 @@ window.GLBCHAR = (function () {
     return fetchBuf(url).then(function (buf) {
       var data = parseGLB(buf);
       var out = build(data, THREE, opt);
+      out.pin = !!(opt && (opt.pin || opt.keep));   /* 기본형·미리 만든 변신 모델은 비우지 않는다 */
       built[url] = out;
       order = order.filter(function (u) { return u !== url; });
       order.push(url);
       /* 메모리: 오래 쓴 모델부터 비운다(지금 쓰는 건 dispose 하지 않는다) */
-      while (order.length > (opt && opt.keep ? opt.keep : KEEP)) {
+      var guard = order.length;
+      while (order.length > (opt && opt.keep ? opt.keep : KEEP) && guard-- > 0) {
         var old = order.shift();
         var b2 = built[old];
-        if (b2 && !b2.inUse) {
-          try {
-            b2.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
-          } catch (e) { }
-          delete built[old];
-        } else if (b2) { order.push(old); break; }
+        if (!b2) continue;
+        if (b2.inUse || b2.pin) { order.push(old); continue; }   /* 지금 쓰거나 고정한 모델은 건너뛴다 */
+        try {
+          b2.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+        } catch (e) { }
+        delete built[old];
       }
       return out;
     });
+  }
+
+  /* ── 사람형 리깅 절차 보행 레이어 ────────────────────────────────────
+     GLB에 들어 있는 Idle/Walk/Run 클립은 관절 회전이 12.6°·24.1°짜리 아주 작은
+     흔들림뿐이고, 대기 자세는 팔을 옆으로 벌린 바인드 포즈 그대로다.
+     그래서 걷거나 달려도 팔·다리가 거의 움직이지 않고, 서 있을 때는 T자 자세가 된다.
+     관절 뼈(arm-1_pivot·leg1_pivot·elbow_·knee_·ankle_)를 이름으로 찾아
+       · 팔을 자연스럽게 내린 대기 자세
+       · 이동 위상에 맞춘 팔·다리 스윙, 무릎·팔꿈치 굽힘, 발이 땅에 닿는 상하 흔들림
+     을 절차적으로 얹는다. 각도·속도 기준은 기존 절차 캐릭터(js/human.js)와 같다. */
+  function shortName(o) {
+    var n = (o.userData && o.userData.gltfName) || '';
+    if (!n) return '';
+    var i = n.lastIndexOf('/');
+    return i >= 0 ? n.slice(i + 1) : n;
+  }
+
+  function makeRig(g, THREE) {
+    var map = {}, i;
+    g.traverse(function (o) {
+      var k = shortName(o);
+      if (!k) return;
+      if (LIMB_BONES.indexOf(k) < 0 && k !== 'world' && k !== 'motion_root') return;
+      if (map[k] === undefined) map[k] = o;
+      else if (map[k] && map[k] !== o) map[k] = null;   /* 이름 중복이면 쓰지 않는다 */
+    });
+    for (i = 0; i < NEED_BONES.length; i++) if (!map[NEED_BONES[i]]) return null;
+    g.updateMatrixWorld(true);
+
+    var rig = { ph: 0, t: 0, bones: {}, rest: {}, adduct: {}, k: 1, legLen: 0.72 };
+    rig.k = Math.abs(g.scale.y) || 1;
+    var va = new THREE.Vector3(), vb = new THREE.Vector3(), qp = new THREE.Quaternion(), qi = new THREE.Quaternion();
+    var AX = new THREE.Vector3(1, 0, 0), AZ = new THREE.Vector3(0, 0, 1);
+
+    /* 팔을 내리는 각도 — 지금 팔 방향(어깨→손목)을 아래(조금 바깥)로 돌린다 */
+    function armDown(pivKey, tipKey, side) {
+      var piv = map[pivKey], tip = map[tipKey] || null;
+      var q = new THREE.Quaternion();
+      if (!tip || !piv.parent) return q;
+      piv.getWorldPosition(va); tip.getWorldPosition(vb);
+      var d = vb.clone().sub(va);
+      piv.parent.getWorldQuaternion(qp); qi.copy(qp).invert();
+      d.applyQuaternion(qi);                       /* 어깨 부모 기준 방향 */
+      var sx = side || (d.x < 0 ? -1 : 1);
+      var cur = Math.atan2(d.y, d.x);
+      var want = Math.atan2(-1, sx * 0.20);        /* 아래로, 살짝 바깥으로 */
+      var delta = want - cur;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      if (delta > 1.38) delta = 1.38; if (delta < -1.38) delta = -1.38;
+      q.setFromAxisAngle(AZ, delta);
+      return q;
+    }
+    rig.adduct.L = armDown('arm-1_pivot', 'wrist_-1_pivot');
+    rig.adduct.R = armDown('arm1_pivot', 'wrist_1_pivot');
+
+    /* 뼈·기본 자세 등록 */
+    function reg(key, bone) { if (!bone) return; rig.bones[key] = bone; rig.rest[key] = bone.quaternion.clone(); }
+    reg('armL', map['arm-1_pivot']); reg('armR', map['arm1_pivot']);
+    reg('legL', map['leg-1_pivot']); reg('legR', map['leg1_pivot']);
+    reg('elbL', map['elbow_-1_pivot']); reg('elbR', map['elbow_1_pivot']);
+    reg('kneeL', map['knee_-1']); reg('kneeR', map['knee_1']);
+    reg('ankL', map['ankle_-1']); reg('ankR', map['ankle_1']);
+    reg('wristL', map['wrist_-1_pivot']); reg('wristR', map['wrist_1_pivot']);
+    reg('world', map['world']);
+    rig.mr = map['motion_root'] || null;
+
+    /* 다리 길이(모델 단위) — 스윙할 때 골반을 그만큼 낮춰 발이 땅에 닿게 한다 */
+    var hip = map['leg-1_pivot'], ank = map['ankle_-1'] || map['leg-1_pivot'];
+    if (hip && ank) {
+      hip.getWorldPosition(va); ank.getWorldPosition(vb);
+      rig.legLen = Math.max(0.3, (va.y - vb.y) / (rig.k || 1));
+    }
+    return rig;
+  }
+
+  function makeStepper(rig, THREE, actions) {
+    var AX = new THREE.Vector3(1, 0, 0), AZ = new THREE.Vector3(0, 0, 1);
+    var q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qt = new THREE.Quaternion();
+    function wgt(a) { return (a && a.isRunning && a.isRunning()) ? a.getEffectiveWeight() : 0; }
+    /* qt(절차 자세)로 덮어쓰되, 다른 클립이 넘겨받는 중이면 그만큼만 섞는다 */
+    function put(bone, blend) {
+      if (!bone) return;
+      if (blend >= 0.999) bone.quaternion.copy(qt);
+      else if (blend > 0.002) bone.quaternion.slerp(qt, blend);
+    }
+    return function (dt) {
+      rig.t += dt;
+      var wi = wgt(actions.Idle), ww = wgt(actions.Walk), wr = wgt(actions.Run);
+      var sum = wi + ww + wr;
+      var k = Math.min(1, sum);
+      if (k > 0.002) {
+        var rate = sum > 0.001 ? (wi * 2.0 + ww * 9.2 + wr * 15.5) / sum : 2.0;
+        rig.ph += dt * rate;
+      }
+      var s = Math.sin(rig.ph), c = Math.cos(rig.ph);
+      var ampLeg = ww * 0.56 + wr * 0.86;
+      var ampArm = ww * 0.55 + wr * 0.86;
+      var legL = s * ampLeg, legR = -legL;
+      var armL = -s * ampArm, armR = -armL;
+      var sway = wi * 0.022 * Math.sin(rig.t * 1.7);
+      armL += sway; armR -= sway;
+      /* 무릎은 다리가 몸 아래를 지나 앞으로 나갈 때 가장 많이 굽는다(발을 끌지 않게) */
+      var kneeAmp = ww * 0.85 + wr * 1.10;
+      var kneeL = 0.04 + kneeAmp * Math.max(0, -c);
+      var kneeR = 0.04 + kneeAmp * Math.max(0, c);
+      var elbL = -(0.16 + Math.max(0, -armL) * 0.55 + wr * 0.30);
+      var elbR = -(0.16 + Math.max(0, -armR) * 0.55 + wr * 0.30);
+      var ankL = -(legL * 0.5 + kneeL * 0.6), ankR = -(legR * 0.5 + kneeR * 0.6);
+
+      if (k > 0.002) {
+        q.setFromAxisAngle(AX, legL); qt.copy(rig.rest.legL).premultiply(q); put(rig.bones.legL, k);
+        q.setFromAxisAngle(AX, legR); qt.copy(rig.rest.legR).premultiply(q); put(rig.bones.legR, k);
+        q.setFromAxisAngle(AX, kneeL); qt.copy(rig.rest.kneeL).premultiply(q); put(rig.bones.kneeL, k);
+        q.setFromAxisAngle(AX, kneeR); qt.copy(rig.rest.kneeR).premultiply(q); put(rig.bones.kneeR, k);
+        q.setFromAxisAngle(AX, ankL); qt.copy(rig.rest.ankL).premultiply(q); put(rig.bones.ankL, k);
+        q.setFromAxisAngle(AX, ankR); qt.copy(rig.rest.ankR).premultiply(q); put(rig.bones.ankR, k);
+        q.setFromAxisAngle(AX, armL); q2.copy(rig.adduct.L); q.multiply(q2); qt.copy(rig.rest.armL).premultiply(q); put(rig.bones.armL, k);
+        q.setFromAxisAngle(AX, armR); q2.copy(rig.adduct.R); q.multiply(q2); qt.copy(rig.rest.armR).premultiply(q); put(rig.bones.armR, k);
+        q.setFromAxisAngle(AX, elbL); qt.copy(rig.rest.elbL).premultiply(q); put(rig.bones.elbL, k);
+        q.setFromAxisAngle(AX, elbR); qt.copy(rig.rest.elbR).premultiply(q); put(rig.bones.elbR, k);
+      }
+      /* 몸통 — 달릴 때 살짝 앞으로 기울고 좌우로 흔들린다(클립이 건드리지 않는 노드) */
+      if (rig.bones.world && rig.rest.world) {
+        var lean = (ww * 0.03 + wr * 0.13) * k;
+        var roll = Math.sin(rig.ph) * (ww * 0.02 + wr * 0.03) * k;
+        q.setFromAxisAngle(AX, lean); q2.setFromAxisAngle(AZ, roll); q.multiply(q2);
+        qt.copy(rig.rest.world).premultiply(q);
+        rig.bones.world.quaternion.copy(qt);
+      }
+      /* 상하 흔들림 — 다리를 벌린 만큼 골반을 낮춰 발이 땅을 딛게 */
+      if (rig.mr && k > 0.002) {
+        var drop = rig.legLen * (1 - Math.cos(Math.max(Math.abs(legL), Math.abs(legR))));
+        var bob = ww * 0.004 + wr * 0.010 * Math.abs(Math.cos(rig.ph)) + wi * 0.003 * Math.sin(rig.t * 1.6);
+        /* 점프·기술 클립이 움직이는 중이면(k<1) 그 값을 섞어 남긴다 */
+        rig.mr.position.y = (bob - drop) * k + rig.mr.position.y * (1 - k);
+      }
+    };
   }
 
   function cloneRig(src, THREE) {
@@ -24243,8 +24415,10 @@ window.GLBCHAR = (function () {
     var mixer = new THREE.AnimationMixer(g);
     var actions = {};
     (src.clips || []).forEach(function (c) { actions[c.name] = mixer.clipAction(c); });
+    var rig = makeRig(g, THREE);
+    var step = rig ? makeStepper(rig, THREE, actions) : null;
     var inst = {
-      group: g, mixer: mixer, actions: actions, cur: null,
+      group: g, mixer: mixer, actions: actions, cur: null, rig: rig,
       play: function (name, fade) {
         var a = actions[name];
         if (!a || this.cur === a) return;
@@ -24268,7 +24442,25 @@ window.GLBCHAR = (function () {
         if (this.cur) this.cur.fadeOut(0.12);
         this.cur = a;
       },
-      update: function (dt) { mixer.update(dt || 0); },
+      update: function (dt) {
+        mixer.update(dt || 0);
+        /* 클립이 다 팔·다리를 썼으면 위상에 맞춰 절차 스윙을 얹는다 */
+        if (step) { try { step(dt || 0); } catch (e) { step = null; } }
+      },
+      /* 검증용 — 지금 관절 각도(도) */
+      rigInfo: function () {
+        if (!rig) return null;
+        var out = { phase: +rig.ph.toFixed(2), clips: {} };
+        ['Idle', 'Walk', 'Run'].forEach(function (n) { var a = actions[n]; out.clips[n] = a && a.isRunning() ? +a.getEffectiveWeight().toFixed(2) : 0; });
+        var keys = ['armL', 'armR', 'legL', 'legR', 'kneeL', 'kneeR']; var d = {};
+        keys.forEach(function (k) {
+          var b = rig.bones[k], r = rig.rest[k];
+          if (!b || !r) return;
+          var rel = r.clone().invert().multiply(b.quaternion);
+          d[k] = +(2 * Math.acos(Math.min(1, Math.abs(rel.w))) * 180 / Math.PI).toFixed(1);
+        });
+        out.deg = d; return out;
+      },
       dispose: function () {
         /* 형상(geometry)은 원본과 공유하므로 지우지 않고, 화면에서만 뗀다 */
         try { if (this.group.parent) this.group.parent.remove(this.group); } catch (e) { }
@@ -26426,7 +26618,11 @@ window.GLBCHAR = (function () {
   }
 
   /* ══════════ 카메라 · 루프 ══════════ */
+  /* 검증용 카메라 고정(24차) — fitView가 3초마다 거리를 되돌리는 것을 막는다 */
+  var CAMLOCK = { on: false, d: 16, p: 0.9, yaw: null };
   function updateCamera(dt, snap) {
+    /* 검증용 카메라 고정(24차) — fitView가 3초마다 거리를 되돌리는 것을 막는다 */
+    if (CAMLOCK.on) { LOOK.dist = CAMLOCK.d; LOOK.pitch = CAMLOCK.p; if (CAMLOCK.yaw != null) LOOK.yaw = CAMLOCK.yaw; }
     const tx = P.pos.x, tz = P.pos.z;
     const k = snap ? 1 : Math.min(1, dt * 6);
     camTarget.x += (tx - camTarget.x) * k;
@@ -26651,7 +26847,7 @@ window.GLBCHAR = (function () {
       const fxBack = skBack ? SKILL_FX[skBack] : null;
       if (fxBack) {
         if (!TFX.target || TFX.kind !== fxBack) showTransform(fxBack, 0, true);
-        else {
+        else { TFX.persist = true; TFX.until = 0; TFX.hold = 0;
           /* 변신 모드는 살아 있는데 물속에서 끔 둔 배지만 다시 켜 준다(매 프레임 innerHTML은 쓰지 않는다) */
           const fb = document.getElementById('p3-fxbadge');
           if (fb && !fb.classList.contains('on')) { fb.classList.add('on'); if (fb.style.display === 'none') fb.style.display = ''; }
@@ -29503,6 +29699,16 @@ window.GLBCHAR = (function () {
       row.innerHTML = '<span class="ic">' + d.icon + '</span><div class="tx"><b>' + d.name + '</b><small>' + d.use + ' · ' + d.spec + ' 특기 포켓몬에게 배워요</small></div>' +
         (has ? '<button class="p3p-buy">사용</button>' : '<span class="p3p-note">미습득</span>');
       if (has) row.querySelector('button').onclick = function () { closePanel(); selectSkill(k); };
+      else {
+        var lk = row.querySelector('.p3p-note');
+        if (lk) {
+          lk.textContent = '🔒 미습득';
+          lk.style.cursor = 'pointer';
+          lk.onclick = function () {
+            toast('🔒 ' + d.name + ' — ' + d.spec + ' 특기가 있는 포켓몬과 대화해 친해지면 배울 수 있어요 (배운 뒤에만 변신돼요)');
+          };
+        }
+      }
       g.appendChild(row);
     });
     body.appendChild(g);
@@ -33538,8 +33744,53 @@ window.GLBCHAR = (function () {
     if (!window.GLBCHAR) return;
     loadGlbMeta();
     ['01_boy', '02_girl', '03_blob'].forEach(function (id) {
-      GLBCHAR.load(glbUrl(id), THREE, { fit: true, height: GLBH.height, toon: E3D.toon }).catch(function () { });
+      GLBCHAR.load(glbUrl(id), THREE, { fit: true, height: GLBH.height, toon: E3D.toon, pin: true }).catch(function () { });
     });
+    prewarmGlbAll();
+  }
+
+  /* ── 24차 · 변신 GLB 미리 준비(prewarm) ─────────────────────────────
+     수상형(10_surf)은 108메시·48재질이라 첫 변신 때 내려받기·파싱·구축·셰이더 컴파일이
+     한 프레임에 몰려 잠깐 끊겼다. 포코피아에 들어온 뒤 노는 시간(requestIdleCallback,
+     없으면 setTimeout)에 하나씩 미리 만들어 두고 화면 밖에서 한 번 그려 셰이더까지 데운다. */
+  var GLB_WARM = { on: false, done: 0 };
+  function glbWarmList() {
+    var g = glbGenderGirl() ? '_girl' : '';
+    /* 물놀이 3종 + 가장 많이 쓰는 기술 변신 4종(현재 성별) — 메모리를 아끼려고 전부는 미리 만들지 않는다 */
+    var list = ['10_surf', '11_glide', '14_dive'];
+    ['04_water', '05_vine', '06_cut', '07_punch'].forEach(function (b) { list.push(b + g); });
+    return list;
+  }
+  function warmGlbOne(src) {
+    try {
+      var inst = GLBCHAR.instance(src, THREE);
+      if (G && G.scene && G.camera) {
+        inst.group.position.set(0, -80, 0);          /* 땅속 멀리 — 화면에 안 보이게 */
+        G.scene.add(inst.group);
+        try { if (G.renderer && G.renderer.compile) G.renderer.compile(G.scene, G.camera); } catch (e) { }
+        G.scene.remove(inst.group);
+      }
+      inst.dispose();
+    } catch (e) { }
+  }
+  function prewarmGlbAll() {
+    if (GLB_WARM.on || !window.GLBCHAR) return;
+    GLB_WARM.on = true;
+    var list = glbWarmList(), i = 0;
+    function sched(fn) {
+      var go = function () { setTimeout(fn, 60); };
+      if (window.requestIdleCallback) { try { requestIdleCallback(go, { timeout: 3000 }); return; } catch (e) { } }
+      setTimeout(go, 1200);
+    }
+    function next() {
+      if (!window.GLBCHAR || i >= list.length) return;
+      var id = list[i++];
+      GLBCHAR.load(glbUrl(id), THREE, { fit: true, height: GLBH.height, toon: E3D.toon, keep: 40 })
+        .then(function (src) { warmGlbOne(src); GLB_WARM.done++; })
+        .catch(function () { })
+        .then(function () { setTimeout(function () { sched(next); }, 700); });   /* 한 번에 몰아 만들지 않는다 */
+    }
+    sched(next);
   }
 
   /* ── 변신 링 효과: 보라(#a855f7)·하늘색(#38bdf8) 이중 토러스 + 반짝이 ── */
@@ -33648,13 +33899,16 @@ window.GLBCHAR = (function () {
   function toggleDitto() {
     var d = dittoState();
     if (d.skill || TFX.kind) {
+      var was = d.skill;
       d.skill = null;
       TFX.persist = false;
       hideTransform(true);
       d.form = 'human';
       applyDittoForm(); saveState();
       spawnTfRings();
-      toast('🧑 사람 모습으로 돌아왔어요 — 기술 변신을 풀었어요');
+      /* 24차 — 기술 변신을 풀면 지금 성별의 기본형(남 01_boy / 여 02_girl)으로 돌아온다 */
+      var who = (PS.gender === '남') ? '👦 남자' : '👧 여자';
+      toast('🧑 ' + who + ' 주인공 기본 모습으로 돌아왔어요' + (was ? ' — ' + (SKILL_DEF[was] ? SKILL_DEF[was].name : '기술') + ' 변신을 풀었어요' : ''));
       return;
     }
     d.form = d.form === 'ditto' ? 'human' : 'ditto';
@@ -33663,11 +33917,12 @@ window.GLBCHAR = (function () {
     toast(d.form === 'ditto' ? '🟣 메타몽 본모습 — 다시 사람으로 변신할 수 있어요' : '🧑 메타몽이 사람 모습으로 변신했어요!');
   }
 
-  /* ══════════ 기술·능력 변신 연출 ══════════
-     배운 기술을 쓰면 메타몽이 몸의 일부를 그 기술의 포켓몬처럼 바꾼다.
+  /* ══════════ 기술·능력 변신 연출 ══════════     배운 기술을 쓰면 메타몽이 몸의 일부를 그 기술의 포켓몬처럼 바꾼다.
      풀=머리·팔의 잎과 덩굴 / 물=등지느러미·물갈퀴 / 바위=거대 바위 주먹 /
      불꽃=머리 불꽃 / 전기=벼락 더듬이 / 활공=등의 날개 / 순간이동=몸을 두른 별빛 고리 */
   var TFX = { kind: null, t: 0, hold: 0, until: 0, amp: 0, target: 0, rig: null, burst: null };
+  /* 기술 변신 종류 → 이것을 배워야 변신할 수 있는 기술들 */
+  var FX_NEED = { water: ['water'], leaf: ['leaf'], fire: ['fire'], rock: ['crush', 'cut', 'build'], electric: ['power'], spark: ['teleport'], wing: [] };
   var TFX_DEF = {
     leaf: { label: '잎날리기', icon: '🍃' },
     water: { label: '물대포', icon: '💧' },
@@ -33793,6 +34048,18 @@ window.GLBCHAR = (function () {
   }
   function showTransform(kind, holdSec, persist) {
     if (!TFX_DEF[kind]) return;
+    /* 24차 — 기술 변신은 그 기술을 배운 뒤에만. (수영·잠수 중 물 모습은 이동 모습이라 예외) */
+    if (!(P.swimming || P.diving)) {
+      var need = FX_NEED[kind];
+      if (need && need.length) {
+        var L0 = learned(), has = need.some(function (k) { return !!L0[k]; });
+        if (!has) {
+          var nm = need.map(function (k) { return (SKILL_DEF[k] ? SKILL_DEF[k].name : k); }).join('·');
+          toast('🔒 ' + TFX_DEF[kind].label + ' 변신은 ' + nm + '을(를) 배운 뒤에 할 수 있어요 — 특기 포켓몬과 대화해 배워요');
+          return;
+        }
+      }
+    }
     ensureTransformRig();
     if (dittoFormOn()) return;   /* 메타몽 본모습일 때는 기술 변신을 겹치지 않는다 */
     /* persist = 메타몽 변신 버튼을 누를 때까지 계속 유지(기술 변신 모드) */
@@ -33814,7 +34081,7 @@ window.GLBCHAR = (function () {
   }
   function persistTransform(kind, sec) {
     if (TFX.kind !== kind || !TFX.target) showTransform(kind, sec);
-    else TFX.until = Math.max(TFX.until || 0, performance.now() + sec * 1000);
+    else { TFX.persist = true; TFX.until = 0; TFX.hold = 0; }
   }
   function hideTransform(quiet) {
     TFX.persist = false;
@@ -33974,9 +34241,13 @@ window.GLBCHAR = (function () {
     var L = learned();
     if (!L[k]) return toast('아직 배우지 않은 기술이에요 — 포켓몬과 대화해 배워요');
     var d = SKILL_DEF[k];
-    /* 기술에 맞춰 몸의 일부가 변신한다(기술 변신 연출) */
+    /* 기술에 맞춰 몸의 일부가 변신한다(기술 변신 연출) — 24차부터 🟣를 누를 때까지 계속 유지 */
     var FXK = SKILL_FX[k];
-    if (FXK) showTransform(FXK, 6, dittoState().skill === k);
+    if (FXK) {
+      var dk = dittoState();
+      if (!dk.skill) { dk.skill = k; saveState(); updateHUD(); }
+      showTransform(FXK, 0, true);
+    }
     if (k === 'water') {
       /* 가까운 꽃 → 밭 → 눈앞의 땅 순서로 물을 뿌린다 */
       var fl0 = nearFlower(3.0);
@@ -34545,6 +34816,9 @@ window.GLBCHAR = (function () {
         };
       },
       glbRing: function () { spawnTfRings(); return TF_RINGS.length; },
+      /* 24차 — 팔·다리 관절이 지금 얼마나 돌아가 있는지(도) */
+      glbRig: function () { return GLBH.inst && GLBH.inst.rigInfo ? GLBH.inst.rigInfo() : null; },
+      glbWarm: function () { return { on: GLB_WARM.on, done: GLB_WARM.done, list: glbWarmList() }; },
       setGender: function (g) { PS.gender = (g === '남' || g === 'boy') ? '남' : '여'; saveState(); rebuildPlayerLook(); return PS.gender; },
       setDitto: function (on) { dittoState().form = on ? 'ditto' : 'human'; applyDittoForm(); return dittoState().form; },
       glbMeta: function () { return { ready: GLBMETA.ready, ids: Object.keys(GLBMETA.byId), clips: Object.keys(GLBMETA.clips) }; },
@@ -34834,6 +35108,12 @@ window.GLBCHAR = (function () {
         tick.fitT = 0; clearTimeout(fitLater.tm); clearTimeout(fitLater.tm2);
         updateCamera(0, true);
         return { dist: LOOK.dist, pitch: LOOK.pitch, yaw: LOOK.yaw };
+      },
+      /* 검증용 — 카메라 거리·각도를 매 프레임 고정(3초마다 fitView에 풀리지 않게) */
+      camLock: function (d, p, yaw) {
+        CAMLOCK.on = d != null; CAMLOCK.d = d || 0; CAMLOCK.p = p || 0; CAMLOCK.yaw = (yaw == null ? null : yaw);
+        if (CAMLOCK.on) { LOOK.dist = CAMLOCK.d; LOOK.pitch = CAMLOCK.p; if (CAMLOCK.yaw != null) LOOK.yaw = CAMLOCK.yaw; updateCamera(0, true); }
+        return { on: CAMLOCK.on, d: CAMLOCK.d, p: CAMLOCK.p, yaw: CAMLOCK.yaw };
       },
       critterRow: function (kind) {
         const names = kind === 'sea'
