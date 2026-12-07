@@ -23965,6 +23965,321 @@ window.HERO3D = (function () {
   };
 })();
 
+/* GLBCHAR — 리깅·애니메이션이 들어 있는 GLB(포코피아 주인공 25종)를 게임에 올리는 최소 로더.
+   · three.js 코어만으로 glTF 2.0의 노드·스킨·애니메이션을 읽는다(GLTFLoader 없이).
+   · load(url) → {scene, clips} 를 만들고, instance() 로 캐릭터 하나를 찍어낸다.
+   · 캐시: 같은 모델을 다시 쓰면 다시 내려받지 않는다. 너무 많이 쌓이면 오래된 것부터 비운다.
+   · 실패하면 조용히 reject — 게임은 기존 절차적 캐릭터로 계속 돈다. */
+window.GLBCHAR = (function () {
+  'use strict';
+
+  var CT = { 5120: ['Int8', 1], 5121: ['Uint8', 1], 5122: ['Int16', 2], 5123: ['Uint16', 2], 5125: ['Uint32', 4], 5126: ['Float32', 4] };
+  var NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
+
+  function readAccessor(bin, j, idx) {
+    var a = j.accessors[idx];
+    var bv = j.bufferViews[a.bufferView];
+    var ct = CT[a.componentType], comps = NC[a.type];
+    var start = (bv.byteOffset || 0) + (a.byteOffset || 0);
+    var stride = bv.byteStride || ct[1] * comps;
+    var out = new Float32Array(a.count * comps);
+    var dv = new DataView(bin);
+    var kind = ct[0], size = ct[1];
+    for (var k = 0; k < a.count; k++) {
+      var o = start + k * stride;
+      for (var c = 0; c < comps; c++) {
+        var p = o + c * size, v;
+        if (kind === 'Float32') v = dv.getFloat32(p, true);
+        else if (kind === 'Uint8') v = dv.getUint8(p);
+        else if (kind === 'Int8') v = dv.getInt8(p);
+        else if (kind === 'Uint16') v = dv.getUint16(p, true);
+        else if (kind === 'Int16') v = dv.getInt16(p, true);
+        else v = dv.getUint32(p, true);
+        if (a.normalized && kind !== 'Float32') v = v / (kind === 'Uint8' ? 255 : kind === 'Uint16' ? 65535 : kind === 'Int8' ? 127 : 32767);
+        out[k * comps + c] = v;
+      }
+    }
+    return { data: out, comps: comps, count: a.count };
+  }
+
+  function parseGLB(buf) {
+    var dv = new DataView(buf);
+    if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not glb');
+    var off = 12, json = null, bin = null;
+    while (off + 8 <= buf.byteLength) {
+      var len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+      var body = buf.slice(off + 8, off + 8 + len);
+      if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(body));
+      else if (type === 0x004E4942) bin = body;
+      off += 8 + len;
+    }
+    if (!json || !bin) throw new Error('glb chunk');
+    return { json: json, bin: bin };
+  }
+
+  function build(data, THREE, opt) {
+    var j = data.json, bin = data.bin;
+    opt = opt || {};
+    var toon = opt.toon || null;
+    var root = new THREE.Group();
+    root.name = 'glbroot';
+
+    /* 관절(조인트) 노드인지 먼저 표시 */
+    var isJoint = {};
+    (j.skins || []).forEach(function (s) { (s.joints || []).forEach(function (id) { isJoint[id] = true; }); });
+
+    var nodeObj = [];
+    var i, n;
+    for (i = 0; i < j.nodes.length; i++) {
+      n = j.nodes[i];
+      var o = isJoint[i] ? new THREE.Bone() : new THREE.Group();
+      o.name = 'n' + i;
+      if (n.translation) o.position.fromArray(n.translation);
+      if (n.rotation) o.quaternion.fromArray(n.rotation);
+      if (n.scale) o.scale.fromArray(n.scale);
+      nodeObj[i] = o;
+    }
+    for (i = 0; i < j.nodes.length; i++) {
+      n = j.nodes[i];
+      if (!n.children) continue;
+      for (var c = 0; c < n.children.length; c++) nodeObj[i].add(nodeObj[n.children[c]]);
+    }
+
+    /* 재질 — glTF 기본 PBR 색만 쓴다(텍스처 없는 모델) */
+    var mats = (j.materials || []).map(function (m) {
+      var pbr = m.pbrMetallicRoughness || {};
+      var col = pbr.baseColorFactor || [0.8, 0.8, 0.8, 1];
+      var c = new THREE.Color().setRGB(col[0], col[1], col[2]);
+      var mat;
+      if (toon) mat = toon(c.getHex());
+      else mat = new THREE.MeshLambertMaterial({ color: c });
+      if (m.doubleSided) mat = mat.clone(), mat.side = THREE.DoubleSide;
+      return mat;
+    });
+    function matAt(k) { return mats[k] || (mats[0] || new THREE.MeshLambertMaterial({ color: 0xdddddd })); }
+
+    /* 스킨(관절 묶음·역바인드 행렬) — 한 번만 만든다 */
+    var skels = (j.skins || []).map(function (s) {
+      var bones = (s.joints || []).map(function (id) { return nodeObj[id]; });
+      var inv = [];
+      if (s.inverseBindMatrices != null) {
+        var ibm = readAccessor(bin, j, s.inverseBindMatrices).data;
+        for (var k = 0; k < bones.length; k++) inv.push(new THREE.Matrix4().fromArray(ibm, k * 16));
+      } else {
+        for (var k2 = 0; k2 < bones.length; k2++) inv.push(new THREE.Matrix4());
+      }
+      return new THREE.Skeleton(bones, inv);
+    });
+
+    function geometryOf(prim) {
+      var g = new THREE.BufferGeometry();
+      var P = readAccessor(bin, j, prim.attributes.POSITION);
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P.data), 3));
+      if (prim.attributes.NORMAL != null) {
+        var N = readAccessor(bin, j, prim.attributes.NORMAL);
+        g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N.data), 3));
+      } else g.computeVertexNormals();
+      if (prim.attributes.JOINTS_0 != null) {
+        var J = readAccessor(bin, j, prim.attributes.JOINTS_0);
+        var W = readAccessor(bin, j, prim.attributes.WEIGHTS_0);
+        g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(J.data), 4));
+        g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(W.data), 4));
+      }
+      if (prim.indices != null) {
+        var I = readAccessor(bin, j, prim.indices);
+        g.setIndex(new THREE.BufferAttribute(new Uint32Array(I.data), 1));
+      }
+      return g;
+    }
+
+    var skinned = [];
+    for (i = 0; i < j.nodes.length; i++) {
+      n = j.nodes[i];
+      if (n.mesh == null) continue;
+      var mesh = j.meshes[n.mesh];
+      var prims = mesh.primitives || [];
+      var parts = [];
+      for (var q = 0; q < prims.length; q++) {
+        var prim = prims[q];
+        var geo = geometryOf(prim);
+        if (n.skin != null && prim.attributes.JOINTS_0 != null) {
+          var sm = new THREE.SkinnedMesh(geo, matAt(prim.material));
+          sm.name = 'm' + i + '_' + q;
+          sm.bind(skels[n.skin]);
+          sm.frustumCulled = false;
+          sm.castShadow = false;
+          parts.push({ mesh: sm, skin: true });
+        } else {
+          var mm = new THREE.Mesh(geo, matAt(prim.material));
+          mm.name = 'm' + i + '_' + q;
+          mm.castShadow = false;
+          parts.push({ mesh: mm, skin: false });
+        }
+      }
+      if (parts.length === 1 && parts[0].skin) {
+        skinned.push(parts[0].mesh);
+      } else if (parts.length === 1) {
+        nodeObj[i].add(parts[0].mesh);
+      } else {
+        for (var r = 0; r < parts.length; r++) {
+          if (parts[r].skin) skinned.push(parts[r].mesh);
+          else nodeObj[i].add(parts[r].mesh);
+        }
+      }
+    }
+    /* 스킨 메시는 노드 변형을 무시하고 루트에 붙인다(glTF 규칙) */
+    for (i = 0; i < skinned.length; i++) root.add(skinned[i]);
+
+    /* 씬 루트 노드 */
+    var scene = j.scenes && j.scenes[j.scene || 0];
+    var roots = (scene && scene.nodes) || [];
+    if (!roots.length) {
+      for (i = 0; i < j.nodes.length; i++) if (!j.nodes.some(function (nn) { return (nn.children || []).indexOf(i) >= 0; })) roots.push(i);
+    }
+    for (i = 0; i < roots.length; i++) if (nodeObj[roots[i]]) root.add(nodeObj[roots[i]]);
+
+    /* 애니메이션 클립 */
+    var clips = [];
+    (j.animations || []).forEach(function (a, ai) {
+      var tracks = [];
+      (a.channels || []).forEach(function (ch) {
+        var s = a.samplers[ch.sampler];
+        if (!s) return;
+        var times = readAccessor(bin, j, s.input).data;
+        var vals = readAccessor(bin, j, s.output);
+        var nm = 'n' + ch.target.node;
+        var path = ch.target.path;
+        if (path === 'rotation') tracks.push(new THREE.QuaternionKeyframeTrack(nm + '.quaternion', times, vals.data));
+        else if (path === 'translation') tracks.push(new THREE.VectorKeyframeTrack(nm + '.position', times, vals.data));
+        else if (path === 'scale') tracks.push(new THREE.VectorKeyframeTrack(nm + '.scale', times, vals.data));
+      });
+      if (tracks.length) clips.push(new THREE.AnimationClip(a.name || ('clip' + ai), -1, tracks));
+    });
+
+    /* 키(height)에 맞춰 크기·발바닥 위치 정리 — 스킨 메시 바운딩은 바인드 포즈 기준 */
+    root.updateMatrixWorld(true);
+    var box = new THREE.Box3();
+    root.traverse(function (o) {
+      if (!o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      var b = o.geometry.boundingBox.clone();
+      b.applyMatrix4(o.matrixWorld);
+      box.union(b);
+    });
+    var size = new THREE.Vector3(); box.getSize(size);
+    var info = { height: size.y || 1, bottom: box.min.y || 0, clips: clips.map(function (c) { return c.name; }) };
+    if (opt.fit) {
+      var s = (opt.height || 1.45) / (size.y || 1);
+      root.scale.setScalar(s);
+      root.position.y = -box.min.y * s;
+    }
+    if (opt.yaw) root.rotation.y = opt.yaw;
+
+    return { scene: root, clips: clips, info: info };
+  }
+
+  /* ── 불러오기·캐시 ─────────────────────────────── */
+  var mem = {};        // url -> {data|promise}
+  var built = {};      // url -> {scene, clips}  (기본형은 계속, 나머지는 최근 몇 개만)
+  var order = [];
+  var KEEP = 5;
+
+  function fetchBuf(url) {
+    if (mem[url] && mem[url].buf) return Promise.resolve(mem[url].buf);
+    if (mem[url] && mem[url].p) return mem[url].p;
+    var p = fetch(url, { cache: 'force-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      mem[url] = { buf: buf };
+      return buf;
+    }).catch(function (e) { delete mem[url]; throw e; });
+    mem[url] = { p: p };
+    return p;
+  }
+
+  function load(url, THREE, opt) {
+    if (built[url]) return Promise.resolve(built[url]);
+    return fetchBuf(url).then(function (buf) {
+      var data = parseGLB(buf);
+      var out = build(data, THREE, opt);
+      built[url] = out;
+      order = order.filter(function (u) { return u !== url; });
+      order.push(url);
+      /* 메모리: 오래 쓴 모델부터 비운다(지금 쓰는 건 dispose 하지 않는다) */
+      while (order.length > (opt && opt.keep ? opt.keep : KEEP)) {
+        var old = order.shift();
+        var b2 = built[old];
+        if (b2 && !b2.inUse) {
+          try {
+            b2.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+          } catch (e) { }
+          delete built[old];
+        } else if (b2) { order.push(old); break; }
+      }
+      return out;
+    });
+  }
+
+  function cloneRig(src, THREE) {
+    var g = src.scene.clone(true);
+    var byName = {};
+    g.traverse(function (o) { if (o.name) byName[o.name] = o; });
+    var origSk = [], cloneSk = [];
+    src.scene.traverse(function (o) { if (o.isSkinnedMesh) origSk.push(o); });
+    g.traverse(function (o) { if (o.isSkinnedMesh) cloneSk.push(o); });
+    for (var i = 0; i < cloneSk.length; i++) {
+      var om = origSk[i];
+      if (!om) continue;
+      var bones = om.skeleton.bones.map(function (b) { return byName[b.name] || b; });
+      cloneSk[i].bind(new THREE.Skeleton(bones, om.skeleton.boneInverses));
+    }
+    return g;
+  }
+
+  function instance(src, THREE) {
+    var g = cloneRig(src, THREE);
+    /* clone 은 스킨·재질을 공유한다 — SkinnedMesh 는 관절을 새로 묶어야 움직인다 */
+    var mixer = new THREE.AnimationMixer(g);
+    var actions = {};
+    (src.clips || []).forEach(function (c) { actions[c.name] = mixer.clipAction(c); });
+    var inst = {
+      group: g, mixer: mixer, actions: actions, cur: null,
+      play: function (name, fade) {
+        var a = actions[name];
+        if (!a || this.cur === a) return;
+        var prev = this.cur;
+        a.reset();
+        a.setLoop(THREE.LoopRepeat, Infinity);
+        a.enabled = true;
+        a.setEffectiveWeight(1);
+        a.fadeIn(fade == null ? 0.18 : fade).play();
+        if (prev) prev.fadeOut(fade == null ? 0.18 : fade);
+        this.cur = a;
+      },
+      once: function (name, fade) {
+        var a = actions[name];
+        if (!a) return;
+        a.reset();
+        a.setLoop(THREE.LoopOnce, 1);
+        a.clampWhenFinished = true;
+        a.setEffectiveWeight(1);
+        a.fadeIn(0.08).play();
+        if (this.cur) this.cur.fadeOut(0.12);
+        this.cur = a;
+      },
+      update: function (dt) { mixer.update(dt || 0); },
+      dispose: function () {
+        /* 형상(geometry)은 원본과 공유하므로 지우지 않고, 화면에서만 뗀다 */
+        try { if (this.group.parent) this.group.parent.remove(this.group); } catch (e) { }
+      }
+    };
+    return inst;
+  }
+
+  return { load: load, instance: instance, parse: parseGLB, build: build };
+})();
+
 /* 🏝️ 포코피아 3D — 200×200 오픈월드 생활 게임
    · Three.js 3D 섬: 바다·해변·호수·강·계단식 언덕·절벽·비탈길·다리
    · 10×10 카메라, 터치/클릭 이동 + D-pad + 키보드
@@ -25819,6 +26134,8 @@ window.HERO3D = (function () {
     if (PS.status && playerChar.status) playerChar.status(PS.status.icon);
     decoratePokopiaHero(playerChar);
     ensureTransformRig(playerChar);
+    prefetchGlbBase();
+    syncGlbHero();
     if (TFX.kind) applyTransformScale(true);
     /* 기술 변신 모드는 🟣를 누를 때까지 유지 — 다시 켜도 그대로 보인다 */
     if (PS.ditto && PS.ditto.skill && SKILL_FX[PS.ditto.skill] && !dittoFormOn()) {
@@ -26320,8 +26637,12 @@ window.HERO3D = (function () {
       });
     }
     if (playerChar) playerChar.update(dt);
+    if (GLBH.inst) { try { GLBH.inst.update(dt); } catch (e) { } }
+    updateTfRings(dt);
     updateDittoAnim(dt);
     updateTransformFx(dt);
+    /* 상태가 바뀌면(걷기·달리기·수영·잠수) 모델도 바꿔 입힌다 — 같은 모델이면 즉시 반환 */
+    if (playerObj) syncGlbHero();
     /* 수영·잠수 중에는 물 변신을 계속 유지한다 */
     if ((P.swimming || P.diving) && !dittoFormOn()) persistTransform('water', 0.6);
     /* 22차 — 물 밖으로 나오면 선택해 둔 기술 변신(표시)을 다시 보여 준다 */
@@ -26734,6 +27055,7 @@ window.HERO3D = (function () {
       else mode = 'walk';
       playerChar.setMode(mode);
       P.mode = mode;
+      glbPlayMode(mode);
       if (P.poseT > 0) {
         P.poseT -= dt;
         if (P.poseT <= 0) { P.pose = null; playerChar.hold(P.holding ? 'item' : null, P.holding ? P.holding.color : null); }
@@ -30757,6 +31079,7 @@ window.HERO3D = (function () {
     playerObj = playerChar.group;
     decoratePokopiaHero(playerChar);
     ensureTransformRig(playerChar);
+    GLBH.wrap = null; GLBH.inst = null; GLBH.id = '';
     if (PS.mouthShape) playerChar.setFace(PS.mouthShape);
     if (P.holding) playerChar.hold('item', P.holding.color || null);
     if (PS.status && playerChar.status) playerChar.status(PS.status.icon);
@@ -32859,6 +33182,9 @@ window.HERO3D = (function () {
     try { BUILT_ROOT.grp = null; } catch (e) { }
     try { DITTO_BLOB = null; } catch (e) { }
     try { TFX.rig = null; TFX.kind = null; TFX.target = 0; TFX.amp = 0; } catch (e) { }
+    /* 23차 — GLB 주인공도 함께 정리(다음에 들어올 때 새 playerObj 에 다시 붙인다) */
+    try { if (GLBH.inst) GLBH.inst.dispose(); } catch (e) { }
+    try { GLBH.wrap = null; GLBH.inst = null; GLBH.id = ''; TF_RINGS.length = 0; } catch (e) { }
   }
 
   /* 22차 — 세계(지형·건물·자연물)에 영향을 주는 상태 서명 — 저장본과 다를 때만 세계를 다시 만든다 */
@@ -33093,6 +33419,213 @@ window.HERO3D = (function () {
     DITTO_BLOB.position.y = Math.max(0, Math.abs(Math.sin(t * 3.4)) * 0.055);
     DITTO_BLOB.rotation.z = Math.sin(t * 1.7) * 0.035;
   }
+  /* ══════════ 포코피아 주인공 3D 모델(ChatGPT 「포코피아 3D 모델 개발(46차~)」 120차 · 25종) ══════════
+     · 남/여/메타몽 기본형 + 기술 변신 7종(남·여) + 공용 변신형 8종
+     · 기본형은 바로, 기술·공용 변신형은 그 변신을 쓸 때 지연 로드한다(로드 전·실패 시 기존 절차 캐릭터 유지).
+     · 변신할 때 보라·하늘색 이중 링이 퍼지며 올라간다. */
+  var GLBH = { id: '', inst: null, wrap: null, req: 0, failed: {}, height: 1.46 };
+  var GLB_DIR = 'assets/pokopia_models/';
+  /* 기술 변신 종류 → 모델 이름(성별 접미사 _girl 은 따로 붙인다) */
+  var GLB_SKILL = {
+    water: '04_water', leaf: '05_vine', cut: '06_cut', rock: '07_punch',
+    fire: '09_strength', electric: '09_strength', spark: '13_magnet', wing: '11_glide'
+  };
+  var GLB_CLIP = {
+    idle: 'Idle', walk: 'Walk', run: 'Run', bike: 'Run', swim: 'Walk', dive: 'Walk',
+    carry: 'Walk', jump: 'Jump', craft: 'Skill', water: 'Skill', sit: 'Idle'
+  };
+  function glbGenderGirl() { return PS.gender !== '남'; }
+  function glbTargetId() {
+    if (dittoFormOn()) return '03_blob';
+    if (P.diving) return '14_dive';
+    if (P.swimming) return '10_surf';
+    if (TFX.kind && TFX.target > 0) {
+      var base = GLB_SKILL[TFX.kind];
+      if (base) return base + (glbGenderGirl() ? '_girl' : '');
+    }
+    return glbGenderGirl() ? '02_girl' : '01_boy';
+  }
+  /* models.json(리비전 163) — 파일 이름·성별 매핑과 이동 클립 정보를 그대로 읽어 쓴다 */
+  var GLBMETA = { ready: false, req: null, byId: {}, clips: {} };
+  function loadGlbMeta() {
+    if (GLBMETA.req) return GLBMETA.req;
+    GLBMETA.req = fetch(GLB_DIR + 'models.json', { cache: 'force-cache' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        (j && j.models ? j.models : []).forEach(function (m) {
+          var f = String(m.file || '').replace(/^models\//, '');
+          var id = f.replace(/\.glb$/i, '');
+          if (!id) return;
+          GLBMETA.byId[id] = f;
+          if (m.movementClips) GLBMETA.clips[id] = m.movementClips;
+        });
+        GLBMETA.ready = true;
+        return GLBMETA;
+      }).catch(function () { GLBMETA.ready = true; return GLBMETA; });
+    return GLBMETA.req;
+  }
+  function glbUrl(id) {
+    /* 기본형·공용형은 이름 그대로, 기술형은 성별 접미사가 이름에 포함된다 */
+    return GLB_DIR + (GLBMETA.byId[id] || (id + '.glb'));
+  }
+  function glbWrap() {
+    if (!playerObj) return null;
+    if (!GLBH.wrap || GLBH.wrap.parent !== playerObj) {
+      GLBH.wrap = new THREE.Group();
+      GLBH.wrap.name = 'glbhero';
+      GLBH.wrap.userData.keep = true;
+      playerObj.add(GLBH.wrap);
+    }
+    return GLBH.wrap;
+  }
+  function procHide(hide) {
+    if (!playerObj) return;
+    playerObj.children.forEach(function (c) {
+      if (c === GLBH.wrap || (c.userData && c.userData.keep)) return;
+      if (c === DITTO_BLOB) { c.visible = !hide && dittoFormOn(); return; }
+      c.visible = !hide && !dittoFormOn();
+    });
+  }
+  function glbPlayMode(mode) {
+    var inst = GLBH.inst;
+    if (!inst) return;
+    var mv = GLBMETA.clips[GLBH.id] || null;
+    var name = null;
+    /* 공용 변신형(수상·구르기·활공·잠수)은 제자리 이동 클립을 쓴다 —
+       원본 이동 클립은 모델 자체가 앞으로 나가므로 쓰지 않는다(미끄러짐 방지) */
+    if (mv && mv.inPlace && (mode === 'idle' || mode === 'walk' || mode === 'run' || mode === 'swim' || mode === 'dive')) name = mv.inPlace;
+    if (!name) name = GLB_CLIP[mode] || 'Idle';
+    try { inst.play(name); } catch (e) { }
+  }
+  function syncGlbHero() {
+    if (!playerObj || !G || G.fallback || !window.GLBCHAR) return;
+    if (!GLBMETA.req) loadGlbMeta();
+    var id = glbTargetId();
+    var wrap = glbWrap();
+    if (!wrap) return;
+    if (GLBH.inst && GLBH.id === id) {
+      wrap.visible = true;
+      procHide(true);
+      return;
+    }
+    if (GLBH.failed[id]) {           /* 이 모델을 못 불러왔으면 절차 캐릭터로 */
+      if (GLBH.inst) { GLBH.inst.dispose(); GLBH.inst = null; }
+      GLBH.id = '';
+      if (wrap) wrap.visible = false;
+      procHide(false);
+      return;
+    }
+    var token = ++GLBH.req;
+    GLBCHAR.load(glbUrl(id), THREE, { fit: true, height: GLBH.height, toon: E3D.toon }).then(function (src) {
+      if (token !== GLBH.req) return;
+      if (!playerObj) return;
+      var inst = GLBCHAR.instance(src, THREE);
+      inst.group.traverse(function (o) {
+        if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; o.receiveShadow = false; }
+      });
+      if (GLBH.inst) GLBH.inst.dispose();
+      glbWrap().add(inst.group);
+      GLBH.inst = inst; GLBH.id = id;
+      glbWrap().visible = true;
+      procHide(true);
+      inst.play(GLB_CLIP[P.mode] || 'Idle');
+    }).catch(function (e) {
+      GLBH.failed[id] = 1;
+      try { console.warn('poko glb', id, e && e.message); } catch (x) { }
+      if (token === GLBH.req) { if (GLBH.inst) { GLBH.inst.dispose(); GLBH.inst = null; } GLBH.id = ''; if (GLBH.wrap) GLBH.wrap.visible = false; procHide(false); }
+    });
+  }
+  function prefetchGlbBase() {
+    if (!window.GLBCHAR) return;
+    loadGlbMeta();
+    ['01_boy', '02_girl', '03_blob'].forEach(function (id) {
+      GLBCHAR.load(glbUrl(id), THREE, { fit: true, height: GLBH.height, toon: E3D.toon }).catch(function () { });
+    });
+  }
+
+  /* ── 변신 링 효과: 보라(#a855f7)·하늘색(#38bdf8) 이중 토러스 + 반짝이 ── */
+  var TF_RINGS = [];
+  function spawnTfRings(opt) {
+    if (!playerObj || !G || G.fallback) return;
+    opt = opt || {};
+    var grp = new THREE.Group();
+    grp.position.set(0, 0.02, 0);
+    var cols = [0x9B4DFF, 0x22C3FF];
+    var list = [];
+    cols.forEach(function (col, ci) {
+      for (var k = 0; k < 2; k++) {
+        /* k=0 선명한 색 고리, k=1 부드러운 발광 고리 */
+        var glow = k === 1;
+        var m = new THREE.MeshBasicMaterial({
+          color: col, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
+          blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending
+        });
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, glow ? 0.10 : 0.045, 8, 44), m);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.05 + ci * 0.03;
+        ring.scale.setScalar(0.5);
+        ring.visible = false;
+        grp.add(ring);
+        list.push({ mesh: ring, glow: glow, delay: ci * 0.12 + k * 0.10, dur: 0.82 + k * 0.2, y0: 0.04 + ci * 0.02, rise: 1.15 + ci * 0.35, spin: (k ? 1 : -1) * (1.2 + ci * 0.6) });
+      }
+    });
+    /* 반짝이 — 위로 떠오르며 사라지는 작은 마름모 */
+    var sparks = [];
+    for (var i = 0; i < 18; i++) {
+      var col2 = i % 2 ? 0x38BDF8 : 0xA855F7;
+      var sm = new THREE.MeshBasicMaterial({ color: col2, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      var sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.035 + (i % 3) * 0.012, 0), sm);
+      var a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+      var rad = 0.32 + Math.random() * 0.22;
+      sp.position.set(Math.cos(a) * rad, 0.12 + Math.random() * 0.5, Math.sin(a) * rad);
+      grp.add(sp);
+      sparks.push({ mesh: sp, a: a, rad: rad, rise: 0.9 + Math.random() * 0.8, t0: Math.random() * 0.18 });
+    }
+    grp.userData = { keep: true, t: 0, t0: performance.now(), list: list, sparks: sparks, life: opt.life || 1.45 };
+    playerObj.add(grp);
+    TF_RINGS.push(grp);
+    window.__ringprobe = function () {
+      return TF_RINGS.map(function (g) { return { t: +g.userData.t.toFixed(2), life: g.userData.life, rings: g.userData.list.map(function (r) { return { y: +r.mesh.position.y.toFixed(2), s: +r.mesh.scale.x.toFixed(2), op: +r.mesh.material.opacity.toFixed(2), vis: r.mesh.visible }; }) }; });
+    };
+    if (TF_RINGS.length > 4) { var old = TF_RINGS.shift(); if (old.parent) old.parent.remove(old); }
+    if (window.SND && SND.tap && opt.sound !== false) { try { SND.tap(); } catch (e) { } }
+  }
+  function updateTfRings(dt) {
+    for (var i = TF_RINGS.length - 1; i >= 0; i--) {
+      var g = TF_RINGS[i];
+      var u = g.userData;
+      /* 프레임이 느린 기기에서도 같은 속도로 퍼지도록 실제 시간으로 센다 */
+      u.t = (performance.now() - u.t0) / 1000;
+      for (var j = 0; j < u.list.length; j++) {
+        var r = u.list[j];
+        var p = (u.t - r.delay) / r.dur;
+        if (p < 0) { r.mesh.visible = false; continue; }
+        if (p > 1) { r.mesh.visible = false; continue; }
+        r.mesh.visible = true;
+        var s = 0.5 + p * 2.3;
+        r.mesh.scale.setScalar(s);
+        r.mesh.position.y = r.y0 + p * r.rise;
+        r.mesh.rotation.z = u.t * r.spin;
+        r.mesh.material.opacity = (1 - p) * (p < 0.15 ? p / 0.15 : 1) * (r.glow ? 0.38 : 1.0);
+      }
+      for (var k = 0; k < u.sparks.length; k++) {
+        var s2 = u.sparks[k];
+        var q = (u.t - s2.t0) / Math.max(0.5, u.life - 0.2);
+        if (q < 0) { s2.mesh.visible = false; continue; }
+        if (q > 1) { s2.mesh.visible = false; continue; }
+        s2.mesh.visible = true;
+        var rr = s2.rad * (1 + q * 0.5);
+        s2.mesh.position.set(Math.cos(s2.a + u.t * 1.2) * rr, 0.12 + q * s2.rise, Math.sin(s2.a + u.t * 1.2) * rr);
+        s2.mesh.material.opacity = (1 - q) * 0.9;
+        s2.mesh.rotation.y = u.t * 4; s2.mesh.rotation.x = u.t * 3;
+      }
+      if (u.t >= u.life) {
+        if (g.parent) g.parent.remove(g);
+        try { g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } catch (e) { }
+        TF_RINGS.splice(i, 1);
+      }
+    }
+  }
+
   function applyDittoForm() {
     if (!playerObj) return;
     var on = dittoFormOn();
@@ -33100,11 +33633,12 @@ window.HERO3D = (function () {
     /* 메타몽 모습일 때 사람 캐릭터의 몸통만 숨긴다 — playerObj 자체를 숨기면
        그 안에 붙인 메타몽까지 같이 사라져 캐릭터가 없어진다(예전 버그). */
     playerObj.children.forEach(function (c) {
-      if (c === blob) return;
+      if (c === blob || c === GLBH.wrap || (c.userData && c.userData.keep)) return;
       c.visible = !on;
     });
     if (blob) { blob.visible = on; blob.userData.bobT = 0; }
     if (on) { dittoState().skill = null; TFX.persist = false; hideTransform(true); }
+    syncGlbHero();
     syncHeroPortrait();
     updateHUD();
   }
@@ -33119,11 +33653,13 @@ window.HERO3D = (function () {
       hideTransform(true);
       d.form = 'human';
       applyDittoForm(); saveState();
+      spawnTfRings();
       toast('🧑 사람 모습으로 돌아왔어요 — 기술 변신을 풀었어요');
       return;
     }
     d.form = d.form === 'ditto' ? 'human' : 'ditto';
     applyDittoForm(); saveState();
+    spawnTfRings();
     toast(d.form === 'ditto' ? '🟣 메타몽 본모습 — 다시 사람으로 변신할 수 있어요' : '🧑 메타몽이 사람 모습으로 변신했어요!');
   }
 
@@ -33268,10 +33804,13 @@ window.HERO3D = (function () {
     updateFxBadge();
     if (!TFX.burst) {
       TFX.burst = new THREE.Mesh(new THREE.RingGeometry(0.10, 0.22, 24), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
-      TFX.burst.rotation.x = -Math.PI / 2; TFX.burst.visible = false;
+      TFX.burst.rotation.x = -Math.PI / 2; TFX.burst.visible = false; TFX.burst.userData.keep = true;
       if (playerObj) playerObj.add(TFX.burst);
     }
     TFX.burst.userData.t = 0; TFX.burst.visible = true; TFX.burst.position.y = 0.05;
+    /* 23차 — 변신 순간 보라·하늘색 이중 링 */
+    spawnTfRings();
+    syncGlbHero();
   }
   function persistTransform(kind, sec) {
     if (TFX.kind !== kind || !TFX.target) showTransform(kind, sec);
@@ -33283,6 +33822,7 @@ window.HERO3D = (function () {
     TFX.until = 0;
     TFX.hold = 0;
     if (quiet) { TFX.kind = null; TFX.amp = 0; applyTransformScale(true); updateFxBadge(); }
+    syncGlbHero();
   }
   function updateTransformFx(dt) {
     if (!TFX.rig) { ensureTransformRig(); }
@@ -33993,6 +34533,22 @@ window.HERO3D = (function () {
       loopAlive: function () { return { queued: tick.queued || 0, errs: tick.errs || 0 }; },
       wilds: function () { return wilds.map(function (w) { return { id: w.id, name: w.p.k, x: +w.pos.x.toFixed(1), z: +w.pos.z.toFixed(1) }; }); },
       skills: function () { return Object.keys(learned()); },
+      glb: function () {
+        const box = new THREE.Box3();
+        let h = 0;
+        try { if (playerObj) box.setFromObject(playerObj); h = box.max.y - box.min.y; } catch (e) { }
+        return {
+          id: GLBH.id, loaded: !!GLBH.inst, failed: Object.keys(GLBH.failed),
+          clips: GLBH.inst ? Object.keys(GLBH.inst.actions) : [],
+          rings: TF_RINGS.length, worldHeight: +h.toFixed(2),
+          wrap: !!(GLBH.wrap && GLBH.wrap.parent), procVisible: !!(playerChar && playerChar.group && playerChar.group.visible)
+        };
+      },
+      glbRing: function () { spawnTfRings(); return TF_RINGS.length; },
+      setGender: function (g) { PS.gender = (g === '남' || g === 'boy') ? '남' : '여'; saveState(); rebuildPlayerLook(); return PS.gender; },
+      setDitto: function (on) { dittoState().form = on ? 'ditto' : 'human'; applyDittoForm(); return dittoState().form; },
+      glbMeta: function () { return { ready: GLBMETA.ready, ids: Object.keys(GLBMETA.byId), clips: Object.keys(GLBMETA.clips) }; },
+      glbTarget: function () { return glbTargetId(); },
       learn: function (k) { return learnSkill(k); },
       useSkill: useSkill,
       selectSkill: selectSkill,
