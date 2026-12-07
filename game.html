@@ -3509,6 +3509,10 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   .qz-fig { max-height: 30vh; }
 }
 
+/* 24차 — 포코피아 성별 선택: 새 r163 이미지가 무대 안에 꽉 차게(넘침 방지) */
+.pk.no3d .pk-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.pk.no3d .pk-art { overflow: hidden; }
+
 /* ══════════════════════════════════════════════════════════════
    23차 — 기기 크기별 최적화 (태블릿 기준)
    · 기본(폰) 배치는 그대로 두고, 600px 이상에서만 넓혀 쓴다.
@@ -5471,7 +5475,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
       const hk = cfg.hat.kind, hc = cfg.hat.color || '#E0403E', hc2 = cfg.hat.color2 || '#FFFFFF';
       if (hk === 'cap') {
         const dome = mesh(new THREE.SphereGeometry(R * 1.13, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), toon(hc));
-        dome.position.y = R * 0.60; headG.add(dome);
+        dome.position.y = R * 0.60; headG.add(dome); parts.hat = headG;
         const panel = mesh(new THREE.SphereGeometry(R * 1.135, 14, 10, -0.55, 1.10, 0, Math.PI * 0.42), toon(hc2));
         panel.position.y = R * 0.60; headG.add(panel);
         const brim = mesh(new THREE.CylinderGeometry(R * 0.95, R * 0.95, R * 0.06, 18, 1, false, -0.9, 1.8), toon(hc));
@@ -7273,6 +7277,58 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     setSfx: function (on) { this.sfxOn = !!on; if (!on) { try { this.stopWind(); } catch (e) { } } },
     setVoice: function (on) { this.voiceOn = !!on; if (!on) this.stopSpeak(); },
 
+    /* ── 24차 · 게임별 배경음·효과음 ────────────────────────────────
+       포코피아·테라 배틀·뿌요&테트리스 각각의 설정 화면에서 BGM과 SFX를 따로 끄고 켠다.
+       게임에 들어갈 때 그 게임 설정을 적용하고(배경음이 꺼져 있으면 즉시 정지),
+       게임에서 나오면 앱 전역 설정으로 되돌린다. 전부 localStorage(STORE)에 남는다. */
+    activeGame: null,
+    globalOn: function (key) {
+      try {
+        const st = window.STORE && window.STORE.state && window.STORE.state.sound;
+        if (st && typeof st[key] === 'boolean') return st[key];
+      } catch (e) { }
+      return key === 'bgm' ? !!this.bgmOn : !!this.sfxOn;
+    },
+    gameDef: function (id) {
+      try {
+        const st = window.STORE && window.STORE.state && window.STORE.state.sound;
+        if (st && st.games && st.games[id] && typeof st.games[id] === 'object') return st.games[id];
+      } catch (e) { }
+      return null;
+    },
+    gameOn: function (id, key) {
+      if (!id) return this.globalOn(key);
+      const g = this.gameDef(id);
+      if (g && typeof g[key] === 'boolean') return g[key];
+      return this.globalOn(key);
+    },
+    setGameSound: function (id, key, on) {
+      try {
+        const st = window.STORE.state;
+        st.sound = st.sound || {};
+        st.sound.games = st.sound.games || {};
+        st.sound.games[id] = st.sound.games[id] || { bgm: true, sfx: true };
+        st.sound.games[id][key] = !!on;
+        window.STORE.save();
+      } catch (e) { }
+      if (this.activeGame === id) this.applyGame(id);
+      return this.gameOn(id, key);
+    },
+    applyGame: function (id) {
+      this.activeGame = id || null;
+      const bgm = this.gameOn(this.activeGame, 'bgm');
+      const sfx = this.gameOn(this.activeGame, 'sfx');
+      this.bgmOn = bgm; this.sfxOn = sfx;
+      if (!bgm) {
+        this.stopBgm();
+        if (this.voyage && this.voyage.on) this.stopVoyageSong();
+      } else if (!this.bgmTimer) {
+        try { this.resume(); this.startBgm(); } catch (e) { }
+      }
+      if (!sfx) { try { this.stopWind(); } catch (e) { } }
+      return { game: this.activeGame, bgm: bgm, sfx: sfx };
+    },
+
     /* ── UI 효과음 ───────────────────────────────────────────── */
     tap: function () {   // 메뉴 커서
       this.voice({ freq: 1180, dur: 0.045, type: 'triangle', vol: 0.05, attack: 0.002 });
@@ -7836,6 +7892,32 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return 'pending';
   }
 
+  /* ── 24차 · 효과음 OFF면 울음소리도 내지 않는다 ── */
+  function soundOn() {
+    try { if (window.SND && window.SND.sfxOn === false) return false; } catch (e) { }
+    return true;
+  }
+
+  /* ── 24차 · 포켓몬이 말하듯 울음소리를 되풀이한다 ──
+     대화창이 열려 있는 동안 1.2~1.9초 간격으로 다시 울리고, 창을 닫으면 멈춘다. */
+  var talk = { t: null, id: null, n: 0 };
+  function talkStop() {
+    if (talk.t) { clearTimeout(talk.t); talk.t = null; }
+    talk.id = null; talk.n = 0;
+  }
+  function talkStart(id, maxN) {
+    talkStop();
+    talk.id = id; talk.n = 0;
+    var limit = maxN || 40;
+    function step() {
+      if (!talk.id || talk.n >= limit) { talkStop(); return; }
+      talk.n++;
+      try { play(talk.id, { variant: talk.n }); } catch (e) { }
+      talk.t = setTimeout(step, 1200 + Math.random() * 700);
+    }
+    step();
+  }
+
   function preload(list) {
     (list || []).slice(0, 16).forEach(function (id) {
       const dex = dexOf(id);
@@ -7846,7 +7928,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   window.CRY = {
-    play: play,
+    play: function (id, opt) {
+      if (!soundOn()) return 'muted';
+      return play(id, opt);
+    },
+    talk: talkStart,
+    talkStop: talkStop,
+    isTalking: function () { return !!talk.id; },
     preload: preload,
     dexOf: dexOf,
     typesOf: typesOf,
@@ -8001,7 +8089,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       poko: null,
       battle: null,
       hanjaLevel: '',
-      sound: { sfx: true, bgm: true, voice: true },
+      sound: { sfx: true, bgm: true, voice: true, games: { poko: { bgm: true, sfx: true }, violet: { bgm: true, sfx: true }, pz: { bgm: true, sfx: true } } },
       bubbles: true,
       seenIntro: false,
       newDex: [],
@@ -8029,6 +8117,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         const base = DEF();
         Object.keys(base).forEach(function (k) { if (o[k] === undefined) o[k] = base[k]; });
         if (typeof o.sound !== 'object') o.sound = { sfx: true, bgm: true, voice: true };
+        /* 24차 — 게임별(포코피아·테라 배틀·뿌요) 배경음·효과음 설정 */
+        o.sound.games = o.sound.games || {};
+        ['poko', 'violet', 'pz'].forEach(function (gid) {
+          const d = o.sound.games[gid] || {};
+          o.sound.games[gid] = { bgm: d.bgm !== false, sfx: d.sfx !== false };
+        });
         if (!o.gate || typeof o.gate !== 'object') o.gate = base.gate;
         if (!o.time || typeof o.time !== 'object') o.time = base.time;
         ['date', 'playedMs', 'remoteMs', 'extraMs', 'solved', 'expGained', 'pinHash', 'pinSalt'].forEach(function (k) {
@@ -10352,6 +10446,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       '<div class="pk-extra" id="pk-extra"></div>' +
       '<div class="pk-foot"><button type="button" class="pk-go" id="pk-go">' + (opts.footer || '이 주인공으로 모험 시작!') + '</button></div>';
     if (!opts.extra) el.classList.add('simple');
+    /* 24차 — 포코피아는 옛 3D 미리보기 대신 새 r163 이미지를 크게 보여 준다 */
+    if (opts.no3d) el.classList.add('no3d');
     host.appendChild(el);
 
     buildCards();
@@ -10372,7 +10468,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     go.addEventListener('pointerup', function (e) { e.stopPropagation(); });
 
     paintSel();
-    startPreview();
+    if (!opts.no3d) startPreview();
     if (opts.extra) { try { opts.extra($('#pk-extra', el), api); } catch (e) { console.warn('picker extra', e); } }
     return api;
   }
@@ -17259,7 +17355,7 @@ window.HERO3D = (function () {
       acts.push({ label: '🐾 옆에서 따라오기', run: function () { closeDialog(); followRide(); } });
     }
     acts.push({ label: '닫기', run: closeDialog });
-    showDialog('🟣 미라이돈', body, acts);
+    showDialog('🟣 미라이돈', body, acts, { mon: 'miraidon' });
   }
   function miraidonMon() {
     if (!miraidonReady()) return null;
@@ -17742,6 +17838,8 @@ window.HERO3D = (function () {
     if (crit) dmg = Math.round(dmg * 1.7);
     dmg = Math.max(2, dmg);
     BMSG().textContent = m.name + '의 ' + mv[0] + '!';
+    /* 24차 — 기술을 쓸 때 그 포켓몬의 고유 울음소리 */
+    try { if (window.CRY) CRY.play(m.id, { variant: (m.lv || 0) % 7 }); } catch (e) { }
     try { attackFx(moveType, boosted, battle.pSprite, battle.eSprite, mv); } catch (err) { console.warn('fx', err); }
     setTimeout(function () {
       e.hp = Math.max(0, e.hp - dmg);
@@ -18743,6 +18841,8 @@ window.HERO3D = (function () {
       return;
     }
     BMSG().textContent = e.name + '의 ' + mv[0] + '!';
+    /* 24차 — 상대도 기술을 쓸 때 자기 울음소리를 낸다 */
+    try { if (window.CRY) CRY.play(e.id, { variant: (e.lv || 0) % 7 }); } catch (err) { }
     // 타입별 연출 — 내 쪽 → 상대 쪽을 뒤집어 그대로 쓴다
     try { attackFx(mt, false, battle.eSprite, battle.pSprite, mv); } catch (err) { console.warn('fx', err); }
     if (!battle.eSprite || !battle.pSprite) { setTimeout(function () { battle.busy = false; renderBattleMenu('main'); }, 400); return; }
@@ -19409,7 +19509,7 @@ window.HERO3D = (function () {
       '<br>서식지 <b>' + regKo + '</b> · 야생 Lv.' + s.lo + '~' + s.hi +
       '<br>' + evLine + (from ? ' · 진화 계열 시작 <b>' + esc(from) + '</b>' : '') +
       '<br>잡은 횟수 <b>' + ((PS.caught && (PS.caught['s' + s.i] || PS.caught[s.i])) || 0) + '</b>' + (has ? ' · 도감 등록됨 ✔' : ''),
-      [{ label: '닫기', run: function () { closeDialog(); } }]);
+      [{ label: '닫기', run: function () { closeDialog(); } }], { mon: 's' + s.i });
   }
 
   /* ══════════ 5칸 덱 화면 ══════════ */
@@ -19837,6 +19937,12 @@ window.HERO3D = (function () {
         '<div class="p3p-row"><span class="ic">🗒️</span><div class="tx"><b>저장하기</b><small>지금 진행 상황을 이 기기에 저장해요</small></div><button class="p3p-buy" id="v3-save">저장</button></div>' +
         '<div class="p3p-row"><span class="ic">🔄</span><div class="tx"><b>초기화</b><small>테라 배틀 진행(주인공·배지·도감)을 모두 지우고 처음부터</small></div><button class="p3p-buy" id="v3-reset">초기화</button></div>' +
         '</div>' +
+        /* 24차 — 테라 배틀 설정: 배경음(BGM)·효과음(SFX) 따로 */
+        '<div class="p3p-info" style="margin-top:12px">🔊 소리 (테라 배틀)</div>' +
+        '<div class="p3p-list">' +
+        '<div class="p3p-row"><span class="ic">🎵</span><div class="tx"><b>배경음 (BGM)</b><small>팔데아 필드·배틀 배경 음악</small></div><button class="p3p-buy" id="v3-bgm">' + (SND.gameOn('violet', 'bgm') ? '🔊 켜짐' : '🔇 꺼짐') + '</button></div>' +
+        '<div class="p3p-row"><span class="ic">🔔</span><div class="tx"><b>효과음 (SFX)</b><small>울음소리·기술·몬스터볼·UI 소리</small></div><button class="p3p-buy" id="v3-sfx">' + (SND.gameOn('violet', 'sfx') ? '🔊 켜짐' : '🔇 꺼짐') + '</button></div>' +
+        '</div>' +
         '<div class="p3p-note">💾 <b>저장하고 나가기</b>·<b>저장하기</b>를 누른 때만 이 기기에 저장돼요. 저장하지 않고 나가면 다음에 시작할 때 직전 저장 상태로 돌아가요. 이 화면의 ‘닫기’는 필드로 돌아가요.</div>';
       body.querySelector('#v3-exit').addEventListener('click', function () {
         /* 저장하고 나가기: 진행을 저장한 뒤 3가지 게임 선택 화면으로 */
@@ -19847,6 +19953,15 @@ window.HERO3D = (function () {
       });
       body.querySelector('#v3-save').addEventListener('click', function () {
         commit(); toast('저장되었습니다!');
+      });
+      ['bgm', 'sfx'].forEach(function (key) {
+        const b = body.querySelector('#v3-' + key);
+        if (!b) return;
+        b.addEventListener('click', function () {
+          const v = SND.setGameSound('violet', key, !SND.gameOn('violet', key));
+          b.textContent = v ? '🔊 켜짐' : '🔇 꺼짐';
+          toast((key === 'bgm' ? '🎵 배경음' : '🔔 효과음') + (v ? ' 켬' : ' 끔'));
+        });
       });
       body.querySelector('#v3-reset').addEventListener('click', function () {
         showDialog('정말 초기화할까요?', '테라 배틀의 주인공·배지·도감·파티가 모두 사라지고 처음부터 시작해요. 되돌릴 수 없어요.', [
@@ -19896,7 +20011,7 @@ window.HERO3D = (function () {
     return url ? { id: id, url: url } : null;
   }
 
-  function showDialog(title, body, actions) {
+  function showDialog(title, body, actions, opt) {
     if (dialogEl) { closeDialog(true); if (window.NAV) window.NAV.popView(true); }
     const d = el('div', 'p3-dialog');
     const fc = knownFace(title);
@@ -19907,10 +20022,19 @@ window.HERO3D = (function () {
     (actions || []).forEach(function (x) { const b = el('button', '', x.label); b.addEventListener('click', x.run); a.appendChild(b); });
     stage.appendChild(d);
     dialogEl = d;
+    /* 24차 — 포켓몬과의 대화: 창이 열려 있는 동안 그 포켓몬 울음소리가 말하듯 되풀이된다 */
+    try {
+      if (window.CRY) {
+        let mon = opt && opt.mon;
+        if (!mon) { const dex = window.CRY.dexOf(String(title || '').replace(/<[^>]*>/g, '').replace(/^[^가-힣A-Za-z]+/, '').trim()); if (dex) mon = dex; }
+        if (mon) CRY.talk(mon);
+      }
+    } catch (e) { }
     if (window.NAV) window.NAV.pushView('vdlg');
   }
   let dialogEl = null;
   function closeDialog(quiet) {
+    if (window.CRY) { try { CRY.talkStop(); } catch (e) { } }
     if (dialogEl && dialogEl.parentNode) dialogEl.remove();
     dialogEl = null;
     if (!quiet && window.NAV) window.NAV.popView();
@@ -20265,7 +20389,7 @@ window.HERO3D = (function () {
       { label: '🏍️ 바이크로 타기', run: function () { closeDialog(); mountRide(); } },
       { label: '🐾 옆에서 계속 따라오기', run: function () { closeDialog(); followRide(); } },
       { label: '닫기', run: closeDialog }
-    ]);
+    ], { mon: 'miraidon' });
   }
   function mountRide() {
     const r0 = rideSt();
@@ -20889,6 +21013,14 @@ window.HERO3D = (function () {
       wildLevel: function (x, z) { return wildLevel(x, z); },
       startBattle: function (id, lv) { startBattle({ id: id, lv: lv || 10, name: PBY(id).name, wild: true }); },
       cryState: function () { return window.CRY ? CRY.stats() : null; },
+      /* 24차 검증용 — 포켓몬과의 대화창(울음소리 반복) / 기술 사용을 바로 재현 */
+      talkMon: function (id) {
+        const m = PBY(id) || {};
+        showDialog(m.name || String(id), '…', [{ label: '닫기', run: closeDialog }], { mon: id });
+        return { open: !!dialogEl, cry: window.CRY ? CRY.stats() : null };
+      },
+      closeDlg: function () { closeDialog(); return !!dialogEl; },
+      openView: function (v) { openView(v); return curView; },
       cry: function (id) { return window.CRY ? CRY.play(id) : null; },
       enemyHp: function (n) { if (!battle.enemy) return -1; if (n == null) return battle.enemy.hp; battle.enemy.hp = n; updateBattleHUD(); return battle.enemy.hp; },
       faintMine: function () { const m = ensureMon(); m.hp = 0; updateBattleHUD(); onMineFaint(); return true; },
@@ -21855,8 +21987,15 @@ window.HERO3D = (function () {
   function openPuzzleSettings() {
     const d = document.createElement('div');
     d.className = 'p3-dialog pz-dialog'; d.id = 'pz-settings';
+    const SND = window.SND;
     d.innerHTML = '<div class="dlg-card"><h3>⚙️ 설정</h3>' +
       '<div class="dlg-body">퍼즐 진행을 저장하거나 처음 상태로 되돌릴 수 있어요.</div>' +
+      /* 24차 — 뿌요&테트리스 설정: 배경음(BGM)·효과음(SFX) 따로 */
+      '<div class="dlg-body" style="margin-top:10px"><b>🔊 소리 (뿌요&amp;테트리스)</b></div>' +
+      '<div class="dlg-acts">' +
+      '<button id="pzBgmBtn">🎵 배경음 ' + (SND.gameOn('pz', 'bgm') ? '🔊 켜짐' : '🔇 꺼짐') + '</button>' +
+      '<button id="pzSfxBtn">🔔 효과음 ' + (SND.gameOn('pz', 'sfx') ? '🔊 켜짐' : '🔇 꺼짐') + '</button>' +
+      '</div>' +
       '<div class="dlg-acts">' +
       '<button id="pzExitBtn">💾 저장하고 나가기</button>' +
       '<button id="pzSaveBtn">🗒️ 저장</button>' +
@@ -21865,6 +22004,15 @@ window.HERO3D = (function () {
       '</div></div>';
     document.body.appendChild(d);
     d.querySelector('#pzCloseBtn').addEventListener('click', function () { d.remove(); });
+    ['bgm', 'sfx'].forEach(function (key) {
+      const b = d.querySelector('#pz' + (key === 'bgm' ? 'Bgm' : 'Sfx') + 'Btn');
+      if (!b) return;
+      b.addEventListener('click', function () {
+        const v = SND.setGameSound('pz', key, !SND.gameOn('pz', key));
+        b.textContent = (key === 'bgm' ? '🎵 배경음 ' : '🔔 효과음 ') + (v ? '🔊 켜짐' : '🔇 꺼짐');
+        if (window.UI && UI.toast) UI.toast((key === 'bgm' ? '🎵 배경음' : '🔔 효과음') + (v ? ' 켬' : ' 끔'));
+      });
+    });
     d.querySelector('#pzExitBtn').addEventListener('click', function () {
       window.PUZZLE.saveNow(); d.remove();
       if (window.UI) UI.toast('💾 저장했어요 — 게임 선택 화면으로 돌아갑니다');
@@ -24066,6 +24214,31 @@ window.GLBCHAR = (function () {
       return mat;
     });
     function matAt(k) { return mats[k] || (mats[0] || new THREE.MeshLambertMaterial({ color: 0xdddddd })); }
+    /* 24차 — 머리카락 재질 찾기(이름이 없어 색으로 판별: 갈색 계열) */
+    var hairMats = mats.filter(function (m) {
+      var c = m && m.color; if (!c) return false;
+      var r = c.r, g = c.g, b = c.b;
+      return r > 0.26 && r < 0.66 && g > 0.12 && g < 0.46 && b < 0.36 && r > g * 1.25 && g >= b * 0.8;
+    });
+    hairMats.forEach(function (m) { m.userData.hair = true; m.userData.hairBase = m.color.getHex(); });
+
+    /* 옷 부위 재질 — 재질 이름이 없어 색으로 판별한다(옛 색 기억) */
+    var partMats = { top: [], bottom: [], shoe: [] };
+    mats.forEach(function (m) {
+      if (!m || !m.color) return;
+      var c = m.color, r = c.r, g = c.g, b = c.b;
+      var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (m.userData.hair) return;
+      /* 튜닉(보라 계열): r<b, g<r — 자줏빛 옷 */
+      if (b > r * 1.15 && r > g * 1.1 && lum < 0.55) partMats.top.push(m);
+      /* 신발(진한 보라·남색 계열, 어두움) */
+      else if (b > r * 1.2 && lum < 0.30) partMats.shoe.push(m);
+      /* 바지(회보라·남색 계열, 중간 밝기) */
+      else if (b >= r && Math.abs(r - b) < 0.30 && lum > 0.28 && lum < 0.62) partMats.bottom.push(m);
+    });
+    Object.keys(partMats).forEach(function (k) {
+      partMats[k].forEach(function (m) { m.userData.part = k; m.userData.partBase = m.color.getHex(); });
+    });
 
     /* 스킨(관절 묶음·역바인드 행렬) — 한 번만 만든다 */
     var skels = (j.skins || []).map(function (s) {
@@ -24207,7 +24380,7 @@ window.GLBCHAR = (function () {
     }
     if (opt.yaw) root.rotation.y = opt.yaw;
 
-    return { scene: root, clips: clips, info: info };
+    return { scene: root, clips: clips, info: info, hairMats: hairMats, partMats: partMats };
   }
 
   /* ── 불러오기·캐시 ─────────────────────────────── */
@@ -24320,6 +24493,19 @@ window.GLBCHAR = (function () {
     reg('world', map['world']);
     rig.mr = map['motion_root'] || null;
 
+    /* 손목 비틀기(회내) — 팔을 내렸을 때 손바닥이 허벅지(몸통) 쪽, 손등이 몸 바깥쪽을 보게.
+       전완의 긴 축(팔꿈치→손목)은 팔꿈치 뼈의 로컬 좌표계에서 항상 같은 방향이므로
+       그 축 둘레로 손목을 ±90° 돌려 주기만 하면 된다(좌/우는 부호가 반대). */
+    function forearmAxis(elbKey, wrKey) {
+      var e = map[elbKey], w = map[wrKey];
+      if (!e || !w) return null;
+      var v = w.position.clone().sub(e.position);
+      if (v.lengthSq() < 1e-8) return null;
+      return v.normalize();
+    }
+    rig.rollL = forearmAxis('elbow_-1_pivot', 'wrist_-1_pivot');
+    rig.rollR = forearmAxis('elbow_1_pivot', 'wrist_1_pivot');
+
     /* 다리 길이(모델 단위) — 스윙할 때 골반을 그만큼 낮춰 발이 땅에 닿게 한다 */
     var hip = map['leg-1_pivot'], ank = map['ankle_-1'] || map['leg-1_pivot'];
     if (hip && ank) {
@@ -24374,6 +24560,9 @@ window.GLBCHAR = (function () {
         q.setFromAxisAngle(AX, armR); q2.copy(rig.adduct.R); q.multiply(q2); qt.copy(rig.rest.armR).premultiply(q); put(rig.bones.armR, k);
         q.setFromAxisAngle(AX, elbL); qt.copy(rig.rest.elbL).premultiply(q); put(rig.bones.elbL, k);
         q.setFromAxisAngle(AX, elbR); qt.copy(rig.rest.elbR).premultiply(q); put(rig.bones.elbR, k);
+        /* 손목 — 손바닥이 몸통 쪽, 손등이 바깥쪽 (전완 축 둘레 ±90°) */
+        if (rig.rollL) { q.setFromAxisAngle(rig.rollL, -Math.PI / 2); qt.copy(rig.rest.wristL).premultiply(q); put(rig.bones.wristL, k); }
+        if (rig.rollR) { q.setFromAxisAngle(rig.rollR, Math.PI / 2); qt.copy(rig.rest.wristR).premultiply(q); put(rig.bones.wristR, k); }
       }
       /* 몸통 — 달릴 때 살짝 앞으로 기울고 좌우로 흔들린다(클립이 건드리지 않는 노드) */
       if (rig.bones.world && rig.rest.world) {
@@ -24447,11 +24636,57 @@ window.GLBCHAR = (function () {
         /* 클립이 다 팔·다리를 썼으면 위상에 맞춰 절차 스윙을 얹는다 */
         if (step) { try { step(dt || 0); } catch (e) { step = null; } }
       },
+      /* 24차 — 착용한 옷 색을 GLB 부위 재질에 반영 */
+      tintMats: function (part, hex) {
+        var list = src.partMats && src.partMats[part];
+        if (!list || !list.length) return 0;
+        var col = null;
+        try { col = new THREE.Color(hex); } catch (e) { return 0; }
+        var n = 0;
+        list.forEach(function (m) {
+          try {
+            var base = m.userData.partBase == null ? 0x7C4FA8 : m.userData.partBase;
+            var b3 = new THREE.Color(base);
+            var lum = 0.299 * b3.r + 0.587 * b3.g + 0.114 * b3.b;
+            var k = Math.min(1.3, Math.max(0.7, lum / 0.42));
+            m.color.setRGB(col.r * k, col.g * k, col.b * k);
+            m.needsUpdate = true; n++;
+          } catch (e) { }
+        });
+        return n;
+      },
+      /* 24차 — 선택한 머리색을 GLB 머리카락 재질에 반영(변신 모델 포함) */
+      setHairColor: function (hex) {
+        if (!src.hairMats || !src.hairMats.length) return 0;
+        var col = null;
+        try { col = new THREE.Color(hex); } catch (e) { return 0; }
+        var n = 0;
+        src.hairMats.forEach(function (m) {
+          try {
+            var base = m.userData.hairBase == null ? 0x7E4C38 : m.userData.hairBase;
+            var b3 = new THREE.Color(base);
+            var lum = 0.299 * b3.r + 0.587 * b3.g + 0.114 * b3.b;
+            var k = Math.min(1.25, Math.max(0.75, lum / 0.32));
+            m.color.setRGB(col.r * k, col.g * k, col.b * k);
+            m.needsUpdate = true; n++;
+          } catch (e) { }
+        });
+        return n;
+      },
       /* 검증용 — 지금 관절 각도(도) */
       rigInfo: function () {
         if (!rig) return null;
         var out = { phase: +rig.ph.toFixed(2), clips: {} };
         ['Idle', 'Walk', 'Run'].forEach(function (n) { var a = actions[n]; out.clips[n] = a && a.isRunning() ? +a.getEffectiveWeight().toFixed(2) : 0; });
+        /* 손바닥이 어디를 보는지 — 손목 뼈의 월드 회전에 기본 손바닥 법선(+Z)을 적용해
+           모델 좌표계로 되돌린 값. 왼손은 +X(몸 안쪽), 오른손은 -X 면 손바닥이 허벅지 쪽. */
+        ['wristL', 'wristR'].forEach(function (k) {
+          var b = rig.bones[k]; if (!b) return;
+          var n = new THREE.Vector3(0, 0, 1).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()));
+          n.applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion()).invert());
+          out.palm = out.palm || {};
+          out.palm[k] = [+n.x.toFixed(2), +n.y.toFixed(2), +n.z.toFixed(2)];
+        });
         var keys = ['armL', 'armR', 'legL', 'legR', 'kneeL', 'kneeR']; var d = {};
         keys.forEach(function (k) {
           var b = rig.bones[k], r = rig.rest[k];
@@ -26292,9 +26527,16 @@ window.GLBCHAR = (function () {
     if (eq.set && eq.set.color) { o.topColor = eq.set.color; o.botColor = eq.set.color; }
     if (eq.shoes && eq.shoes.color) o.shoe = eq.shoes.color;
     if (eq.socks && eq.socks.color) o.sock = eq.socks.color;
+    /* 24차 — 모자·가방 장비도 착용한 모습으로(기본 캡·배낭 대신) */
+    if (eq.hat) { o.hatColor = eq.hat.color; o.hatOn = true; }
+    if (eq.bag) { o.bagColor = eq.bag.color; o.bagOn = true; }
     let cfg;
     if (PS.dittoHero !== false) {
       cfg = pokopiaHeroLook(PS.gender, o, PS.hairColor);
+      if (o.hatOn) cfg.hat = { kind: /베레/.test(eq.hat.name) ? 'beret' : 'cap', color: o.hatColor, color2: '#FFFFFF' };
+      if (o.bagOn) cfg.backpack = { color: o.bagColor };
+      if (!o.hatOn) cfg.hat = null;          /* 벗기 → 맨머리 */
+      if (!o.bagOn) cfg.backpack = null;     /* 벗기 → 가방 없음 */
     } else if (window.CHARS && window.CHARS.byId(PS.protag)) {
       cfg = window.CHARS.look(PS.protag, Object.keys(o).length ? { outfit: o } : null);
     } else {
@@ -27185,6 +27427,25 @@ window.GLBCHAR = (function () {
     return stepHeightOK(fx, fz, nx, nz);
   }
 
+  /* 24차 — 물(수상이동·잠수)에서 육지로 올라오면 지금 성별의 기본형(남 01_boy / 여 02_girl)으로.
+     물대포·덩굴팔 같은 육상 기술 변신은 물에 잠깐 들어갔다 나와도 그대로 유지된다. */
+  function backToLandForm() {
+    const d = dittoState();
+    const surfSkill = (d.skill === 'surf');
+    const waterForm = (TFX.kind === 'surf' || TFX.kind === 'water');
+    if (!surfSkill && !waterForm) return;
+    /* 수상이동·잠수에서 올라온 경우에만 변신을 풀고 기본형으로 */
+    if (surfSkill) { d.skill = null; saveState(); }
+    TFX.persist = false;
+    hideTransform(true);
+    syncGlbHero();
+    spawnTfRings();
+    updateHUD();
+    if (d.skill) return;                       /* 다른 육상 기술이 남아 있으면 그 모습 유지 */
+    const wasDive = !!P.diving;
+    toast('🏝️ ' + (PS.gender === '남' ? '👦 남자' : '👧 여자') + ' 주인공 기본 모습으로 돌아왔어요');
+  }
+
   function updatePlayer(dt) {
     if (!playerObj) return;
     if (VOYAGING.on) { P.vx = 0; P.vz = 0; P.target = null; P.speed = 0; return; }
@@ -27269,12 +27530,17 @@ window.GLBCHAR = (function () {
         P.swimming = false; P.diving = false;
         if (P.poseT <= 0) toast('🏝️ 육지로 올라왔어요');
       }
+      const wetBefore = !!P.wasWet;
       P.swimming = onWater;
       if (!onWater) P.diving = false;
       const ground = Math.max(W.hAt(P.pos.x, P.pos.z), SEA - 0.35);
       let py = ground;
       if (P.swimming) py = P.diving ? ground + 0.2 : SEA - (W.isDeep(P.pos.x, P.pos.z) ? 0.5 : 0.26);
       P.y += (py - P.y) * Math.min(1, dt * 10);
+      /* 24차 — 수상이동·잠수로 물에 있다가 육지로 올라오면 성별 기본형으로 돌아온다 */
+      const wetNow = !!(P.swimming || P.diving);
+      if (wetBefore && !wetNow) { try { backToLandForm(); } catch (e) { } }
+      P.wasWet = wetNow;
     }
     playerObj.position.set(P.pos.x, P.y, P.pos.z);
     // 방향 회전(부드럽게)
@@ -29791,7 +30057,21 @@ window.GLBCHAR = (function () {
     });
     for (let i = bagUsed(); i < PS.bagSlots; i++) grid.appendChild(el('div', 'p3p-item empty', '<span class="ic">·</span>'));
     body.appendChild(grid);
-    body.appendChild(el('div', 'p3p-note', '나무·꺾은 꽃·음식·해양생물·곤충은 하나씩 1칸을 써요. 도구는 한 개 99개까지 쌓여요.'));
+    /* 24차 — 착용 중인 옷·모자·신발·가방: 옆에 벗기 버튼 */
+    const eq = PS.equipped || {};
+    const eqKeys = Object.keys(eq).filter(function (k) { return eq[k] && SLOT_NAME[k]; });
+    if (eqKeys.length) {
+      body.appendChild(el('div', 'p3p-sec', '👕 입고 있는 것'));
+      const lst = el('div', 'p3p-list');
+      eqKeys.forEach(function (k) {
+        const row = el('div', 'p3p-row');
+        row.innerHTML = '<span class="ic">' + (eq[k].icon || '👕') + '</span><div class="tx"><b>' + esc(eq[k].name) + '</b><small>' + SLOT_NAME[k] + ' 착용 중</small></div><button class="p3p-buy">벗기</button>';
+        row.querySelector('button').addEventListener('click', function () { unequipSlot(k); });
+        lst.appendChild(row);
+      });
+      body.appendChild(lst);
+    }
+    body.appendChild(el('div', 'p3p-note', '나무·꺾은 꽃·음식·해양생물·곤충은 하나씩 1칸을 써요. 도구는 한 개 99개까지 쌓여요. 옷·모자·가방은 눌러서 입고 벗을 수 있어요.'));
   }
   function expandBag() {
     if (PS.bagSlots >= 100) return toast('가방은 이미 최대 100칸이에요');
@@ -29890,6 +30170,21 @@ window.GLBCHAR = (function () {
     if (playerChar) playerChar.hold('item', color || null);
   }
 
+  /* 24차 — 착용 중인 장비를 벗는다(가방으로 돌려주고 기본 모습으로) */
+  function unequipSlot(slot) {
+    const eq = PS.equipped || (PS.equipped = {});
+    const rec = eq[slot];
+    if (!rec) return toast('그 부위에 입고 있는 옷이 없어요');
+    const r = addItem(rec.name, rec.icon || '👕', 1, { cat: rec.cat || SLOT_NAME[slot], data: rec.data || null });
+    if (!r.ok) dropToGround(rec.name, rec.icon || '👕', 1, rec.cat || SLOT_NAME[slot]);
+    delete eq[slot];
+    if (slot === 'top') PS.ovTop = '';
+    if (slot === 'bottom') PS.ovBot = '';
+    if (slot === 'set') { PS.ovTop = ''; PS.ovBot = ''; }
+    if (slot === 'shoes') PS.ovShoe = '';
+    rebuildPlayerLook(); applyGlbEquips(); saveState(); renderPanel();
+    toast(SLOT_NAME[slot] + '을(를) 벗었어요 — ' + rec.name + '은(는) 가방으로');
+  }
   function equipItem(s) {
     if (s.cat === '음식') { eatItem(s); return; }
     if (/바이크|자전거/.test(s.name)) {
@@ -29916,12 +30211,14 @@ window.GLBCHAR = (function () {
     }
     const rec = { name: s.name, icon: s.icon, color: itemColor(s), cat: s.cat, data: s.data || null, slot: slot };
     eq[slot] = rec;
-    if (slot === 'top') PS.ovTop = rec.color;
+    if (slot === 'top') { PS.ovTop = rec.color; const b2 = eq.bottom; if (b2) { const r2 = addItem(b2.name, b2.icon || '👖', 1, { cat: b2.cat || '하의', data: b2.data || null }); if (!r2.ok) dropToGround(b2.name, b2.icon || '👖', 1, b2.cat || '하의'); delete eq.bottom; } PS.ovBot = ''; }
     if (slot === 'bottom') PS.ovBot = rec.color;
+    if (slot === 'set') { PS.ovTop = rec.color; PS.ovBot = rec.color; const t2 = eq.top; if (t2) { const r3 = addItem(t2.name, t2.icon || '👕', 1, { cat: t2.cat || '상의', data: t2.data || null }); if (!r3.ok) dropToGround(t2.name, t2.icon || '👕', 1, t2.cat || '상의'); } delete eq.top; const b3 = eq.bottom; if (b3) { const r4 = addItem(b3.name, b3.icon || '👖', 1, { cat: b3.cat || '하의', data: b3.data || null }); if (!r4.ok) dropToGround(b3.name, b3.icon || '👖', 1, b3.cat || '하의'); } delete eq.bottom; }
     if (slot === 'shoes') PS.ovShoe = rec.color;
     const i = PS.bag.indexOf(s); if (i >= 0) PS.bag.splice(i, 1);
     rebuildPlayerLook(); saveState(); closeDialog();
-    toast(s.name + ' 착용! ' + SLOT_NAME[slot] + '만 바뀌었어요' + (prev ? ' · ' + prev.name + '은(는) 가방으로' : ''));
+    applyGlbEquips();
+    toast(s.name + ' 착용! ' + SLOT_NAME[slot] + ' 모습이 바뀌었어요' + (prev ? ' · ' + prev.name + '은(는) 가방으로' : ''));
     if (playerChar) playerChar.emote('clap');
   }
   function eatItem(s) {
@@ -31200,6 +31497,8 @@ window.GLBCHAR = (function () {
       b.style.borderLeft = '8px solid ' + o[0];
       b.addEventListener('click', function () {
         PS.hairColor = o[0]; PS.hairTouched = true; saveState(); rebuildPlayerLook();
+        /* 24차 — GLB 주인공(기본형·기술 변신형) 머리색도 바로 바꾼다 */
+        try { if (GLBH.inst && GLBH.inst.setHairColor) GLBH.inst.setHairColor(PS.hairColor); } catch (e) { }
         sw.querySelectorAll('.p3p-tab').forEach(function (x) { x.classList.remove('on'); });
         b.classList.add('on');
       });
@@ -31277,6 +31576,22 @@ window.GLBCHAR = (function () {
       }
     });
   }
+  /* 24차 — GLB 주인공(01_boy/02_girl/기술형)에 지금 착장·머리색을 입힌다.
+     r163 GLB는 튜닉(보라)·바지(남색 계열)·신발·머리카락 재질 색으로 이루어져 있어
+     착용한 옷·신발 색과 선택한 머리색을 그대로 덮어 쓴다. */
+  function applyGlbEquips() {
+    if (!GLBH.inst || !GLBH.inst.group) return;
+    const eq = PS.equipped || {};
+    const inst = GLBH.inst;
+    if (inst.setHairColor) inst.setHairColor(PS.hairColor);
+    if (inst.tintMats) {
+      if (eq.top && eq.top.color) inst.tintMats('top', eq.top.color);
+      if (eq.bottom && eq.bottom.color) inst.tintMats('bottom', eq.bottom.color);
+      if (eq.set && eq.set.color) { inst.tintMats('top', eq.set.color); inst.tintMats('bottom', eq.set.color); }
+      if (eq.shoes && eq.shoes.color) inst.tintMats('shoe', eq.shoes.color);
+    }
+  }
+
   function rebuildPlayerLook() {
     if (!playerObj || !worldRoot) return;
     const x = P.pos.x, z = P.pos.z, rot = playerObj.rotation.y;
@@ -31560,13 +31875,25 @@ window.GLBCHAR = (function () {
     });
     body.appendChild(dbox);
     const rows = [
-      ['그림자', PS.settings.shadow, function () { PS.settings.shadow = !PS.settings.shadow; if (G && !G.fallback) G.renderer.shadowMap.enabled = PS.settings.shadow; }],
-      ['효과음', PS.settings.sound, function () { PS.settings.sound = !PS.settings.sound; }]
+      ['그림자', PS.settings.shadow, function () { PS.settings.shadow = !PS.settings.shadow; if (G && !G.fallback) G.renderer.shadowMap.enabled = PS.settings.shadow; }]
     ];
     rows.forEach(function (r) {
       const row = el('div', 'p3p-row');
       row.innerHTML = '<div class="tx"><b>' + r[0] + '</b></div><button class="p3p-buy">' + (r[1] ? '켜짐' : '꺼짐') + '</button>';
       row.querySelector('button').addEventListener('click', function () { r[2](); saveState(); renderPanel(); });
+      body.appendChild(row);
+    });
+    /* 24차 — 포코피아 설정: 배경음(BGM)·효과음(SFX)을 따로 끄고 켠다(게임별 저장) */
+    body.appendChild(el('div', 'p3p-sec', '🔊 소리 (포코피아)'));
+    [['bgm', '배경음 (BGM)', '섬·바다를 도는 배경 음악'], ['sfx', '효과음 (SFX)', '울음소리·채집·제작·UI 소리']].forEach(function (g) {
+      const on = !!(window.SND && SND.gameOn ? SND.gameOn('poko', g[0]) : true);
+      const row = el('div', 'p3p-row');
+      row.innerHTML = '<span class="ic">' + (g[0] === 'bgm' ? '🎵' : '🔔') + '</span><div class="tx"><b>' + g[1] + '</b><small>' + g[2] + '</small></div><button class="p3p-buy">' + (on ? '🔊 켜짐' : '🔇 꺼짐') + '</button>';
+      row.querySelector('button').addEventListener('click', function () {
+        const v = SND.setGameSound('poko', g[0], !SND.gameOn('poko', g[0]));
+        toast((g[0] === 'bgm' ? '🎵 배경음' : '🔔 효과음') + (v ? ' 켬' : ' 끔'));
+        renderPanel();
+      });
       body.appendChild(row);
     });
     const reset = el('button', 'btn wide', '🔄 초기화 (섬 처음부터)');
@@ -33277,6 +33604,7 @@ window.GLBCHAR = (function () {
       sub: '남자·여자 주인공 중 한 명을 고르고 섬 이름을 정하면 모험을 시작해요 (처음 한 번만)',
       heroes: pokoHeroes,
       initial: startId,
+      no3d: true,           /* 24차 — 옛 절차 모델 대신 새 r163 남녀 이미지를 크게 */
       lookFor: function (id, ov) {
         return pokopiaHeroLook(id === 'boy' ? '남' : '여', Object.assign({ topColor: PS.ovTop }, ov || {}), PS.hairColor);
       },
@@ -33632,10 +33960,15 @@ window.GLBCHAR = (function () {
   var GLBH = { id: '', inst: null, wrap: null, req: 0, failed: {}, height: 1.46 };
   var GLB_DIR = 'assets/pokopia_models/';
   /* 기술 변신 종류 → 모델 이름(성별 접미사 _girl 은 따로 붙인다) */
+  /* 변신 종류 → GLB 모델(성별 접미사 _girl 은 04~09·17 에만 붙는다) */
   var GLB_SKILL = {
-    water: '04_water', leaf: '05_vine', cut: '06_cut', rock: '07_punch',
-    fire: '09_strength', electric: '09_strength', spark: '13_magnet', wing: '11_glide'
+    water: '04_water', leaf: '05_vine', cut: '06_cut', rock: '07_punch', dig: '08_dig',
+    strength: '09_strength', surf: '10_surf', glide: '11_glide', roll: '12_roll',
+    magnet: '13_magnet', dive: '14_dive', jump: '15_jump', crate: '16_crate',
+    absorb: '17_absorb', waterfall: '18_waterfall'
   };
+  /* 남/녀 두 벌이 없는 공용 모델 */
+  var GLB_NOSEX = { '10_surf': 1, '11_glide': 1, '12_roll': 1, '13_magnet': 1, '14_dive': 1, '15_jump': 1, '16_crate': 1, '18_waterfall': 1 };
   var GLB_CLIP = {
     idle: 'Idle', walk: 'Walk', run: 'Run', bike: 'Run', swim: 'Walk', dive: 'Walk',
     carry: 'Walk', jump: 'Jump', craft: 'Skill', water: 'Skill', sit: 'Idle'
@@ -33645,9 +33978,11 @@ window.GLBCHAR = (function () {
     if (dittoFormOn()) return '03_blob';
     if (P.diving) return '14_dive';
     if (P.swimming) return '10_surf';
+    /* 수상이동 기술 변신 — 물 밖에서도 수상형 모델(10_surf) */
+    if (TFX.kind === 'surf' && TFX.target > 0) return '10_surf';
     if (TFX.kind && TFX.target > 0) {
       var base = GLB_SKILL[TFX.kind];
-      if (base) return base + (glbGenderGirl() ? '_girl' : '');
+      if (base) return base + ((!GLB_NOSEX[base] && glbGenderGirl()) ? '_girl' : '');
     }
     return glbGenderGirl() ? '02_girl' : '01_boy';
   }
@@ -33731,6 +34066,8 @@ window.GLBCHAR = (function () {
       if (GLBH.inst) GLBH.inst.dispose();
       glbWrap().add(inst.group);
       GLBH.inst = inst; GLBH.id = id;
+      try { if (inst.setHairColor) inst.setHairColor(PS.hairColor); } catch (e) { }
+      try { applyGlbEquips(); } catch (e) { }
       glbWrap().visible = true;
       procHide(true);
       inst.play(GLB_CLIP[P.mode] || 'Idle');
@@ -33922,7 +34259,12 @@ window.GLBCHAR = (function () {
      불꽃=머리 불꽃 / 전기=벼락 더듬이 / 활공=등의 날개 / 순간이동=몸을 두른 별빛 고리 */
   var TFX = { kind: null, t: 0, hold: 0, until: 0, amp: 0, target: 0, rig: null, burst: null };
   /* 기술 변신 종류 → 이것을 배워야 변신할 수 있는 기술들 */
-  var FX_NEED = { water: ['water'], leaf: ['leaf'], fire: ['fire'], rock: ['crush', 'cut', 'build'], electric: ['power'], spark: ['teleport'], wing: [] };
+  var FX_NEED = {
+    water: ['water'], surf: ['surf'], waterfall: ['waterfall'], leaf: ['leaf'], fire: ['fire'],
+    rock: ['crush', 'build', 'till'], electric: ['power'], spark: ['teleport'], wing: ['glide'],
+    dig: ['till'], cut: ['cut'], strength: ['strength'], roll: ['roll'], magnet: ['magnet'],
+    glide: ['glide'], jump: ['jump'], crate: ['crate'], absorb: ['absorb']
+  };
   var TFX_DEF = {
     leaf: { label: '잎날리기', icon: '🍃' },
     water: { label: '물대포', icon: '💧' },
@@ -33930,7 +34272,18 @@ window.GLBCHAR = (function () {
     rock: { label: '바위 주먹', icon: '🪨' },
     electric: { label: '전기', icon: '⚡' },
     wing: { label: '활공', icon: '🪶' },
-    spark: { label: '순간이동', icon: '✨' }
+    spark: { label: '순간이동', icon: '✨' },
+    surf: { label: '수상이동', icon: '🌊' },
+    dig: { label: '땅고르기', icon: '🪏' },
+    cut: { label: '풀베기', icon: '🪓' },
+    strength: { label: '괴력', icon: '💪' },
+    roll: { label: '구르기', icon: '🌀' },
+    magnet: { label: '자석', icon: '🧲' },
+    glide: { label: '활공', icon: '🪶' },
+    jump: { label: '도약', icon: '🦘' },
+    crate: { label: '상자변신', icon: '📦' },
+    absorb: { label: '액체흡입', icon: '🧽' },
+    waterfall: { label: '폭포오르기', icon: '🏞️' }
   };
   function ensureTransformRig(ch) {
     ch = ch || playerChar;
@@ -34135,20 +34488,41 @@ window.GLBCHAR = (function () {
   }
 
   /* ── 기술 습득 ── */
+  /* 24차 — r163 GLB 25종 중 변신 모델 15종과 1:1로 맞춘 기술 목록
+     04_water 물대포 · 05_vine 덩굴팔 · 06_cut 풀베기 · 07_punch 바위깨기 · 08_dig 땅고르기
+     09_strength 괴력 · 10_surf 수상이동 · 11_glide 활공 · 12_roll 구르기 · 13_magnet 자석
+     14_dive 잠수 · 15_jump 도약 · 16_crate 상자변신 · 17_absorb 액체흡입 · 18_waterfall 폭포오르기
+     (+ 모델이 없는 불꽃·전기·순간이동은 연출만) */
   var SKILL_DEF = {
-    leaf: { name: '잎날리기', use: '정원 가꾸기', icon: '🍃', spec: '재배' },
+    leaf: { name: '덩굴팔', use: '정원 가꾸기', icon: '🍃', spec: '재배' },
     water: { name: '물대포', use: '식물 물주기', icon: '💧', spec: '급수' },
+    surf: { name: '수상이동', use: '물 위 달리기', icon: '🌊', spec: '급수' },
+    waterfall: { name: '폭포오르기', use: '폭포 타기', icon: '🏞️', spec: '급수' },
     fire: { name: '점화', use: '불 피우기', icon: '🔥', spec: '점화' },
     till: { name: '땅고르기', use: '밭 만들기', icon: '🪏', spec: '땅고르기' },
-    cut: { name: '절삭', use: '나무 베기', icon: '🪓', spec: '절삭' },
-    crush: { name: '분쇄', use: '바위 부수기', icon: '⛏️', spec: '분쇄' },
+    cut: { name: '풀베기', use: '나무 베기', icon: '🪓', spec: '절삭' },
+    crush: { name: '바위깨기', use: '바위 부수기', icon: '⛏️', spec: '분쇄' },
     build: { name: '건축', use: '다리 놓기', icon: '🧱', spec: '건축' },
     power: { name: '발전', use: '가로등 켜기', icon: '⚡', spec: '발전' },
-    teleport: { name: '순간이동', use: '마을로 돌아가기', icon: '✨', spec: '순간이동' }
+    teleport: { name: '순간이동', use: '마을로 돌아가기', icon: '✨', spec: '순간이동' },
+    strength: { name: '괴력', use: '무거운 것 밀기', icon: '💪', spec: '폭발' },
+    roll: { name: '구르기', use: '굴러서 이동', icon: '🌀', spec: '어지르기' },
+    magnet: { name: '자석', use: '멀리서 물건 끌기', icon: '🧲', spec: '수납' },
+    glide: { name: '활공', use: '하늘을 날기', icon: '🪶', spec: '공중날기' },
+    jump: { name: '도약', use: '높이 뛰기', icon: '🦘', spec: '공중날기' },
+    crate: { name: '상자변신', use: '상자로 숨기', icon: '📦', spec: '변신' },
+    absorb: { name: '액체흡입', use: '물·액체 빨아들이기', icon: '🧽', spec: '먹보' }
   };
   function skillOfSpec(spec) {
-    for (var k in SKILL_DEF) if (SKILL_DEF[k].spec === spec) return k;
-    return null;
+    /* 24차 — 물대포(급수)와 수상이동(급수)처럼 같은 특기에 기술이 둘이면
+       아직 안 배운 쪽을 먼저 가르친다(서로 다른 기술로 따로 습득). */
+    var first = null;
+    for (var k in SKILL_DEF) {
+      if (SKILL_DEF[k].spec !== spec) continue;
+      if (!first) first = k;
+      if (!learned()[k]) return k;
+    }
+    return first;
   }
   function learned() {
     if (!PS.skills) PS.skills = {};
@@ -34194,7 +34568,12 @@ window.GLBCHAR = (function () {
     }
     return null;
   }
-  var SKILL_FX = { water: 'water', leaf: 'leaf', fire: 'fire', crush: 'rock', cut: 'rock', build: 'rock', power: 'electric', teleport: 'spark' };
+  var SKILL_FX = {
+    water: 'water', surf: 'surf', waterfall: 'waterfall', leaf: 'leaf', fire: 'fire',
+    till: 'dig', cut: 'cut', crush: 'rock', build: 'rock', power: 'electric',
+    teleport: 'spark', strength: 'strength', roll: 'roll', magnet: 'magnet',
+    glide: 'glide', jump: 'jump', crate: 'crate', absorb: 'absorb'
+  };
   /* 기술창의 '사용' — 그 기술을 행동하기 버튼에 올린다.
      기술 변신 모드는 따로 🟣 메타몽 변신 버튼을 누르기 전까지 계속 유지된다. */
   function selectSkill(k) {
@@ -34220,8 +34599,14 @@ window.GLBCHAR = (function () {
     d.skill = null; TFX.persist = false; hideTransform(true); saveState(); updateHUD();
   }
   /* 행동하기 버튼 = 선택한 기술의 실제 발동 (이펙트 + 대상 상호작용) */
-  const SKILL_FXB = { water: ['#9EDEFF', 'water'], fire: ['#FF9A3C', 'fire'], crush: ['#BEB6A6', 'rock'], cut: ['#7ED06A', 'cut'],
-    leaf: ['#8FD86A', 'leaf'], till: ['#A88456', 'rock'], power: ['#FFE066', 'power'], build: ['#D9A566', 'rock'], teleport: ['#D8B0FF', 'teleport'] };
+  const SKILL_FXB = {
+    water: ['#9EDEFF', 'water'], surf: ['#7FD8FF', 'water'], waterfall: ['#8FE0FF', 'water'],
+    fire: ['#FF9A3C', 'fire'], crush: ['#BEB6A6', 'rock'], cut: ['#7ED06A', 'cut'],
+    leaf: ['#8FD86A', 'leaf'], till: ['#A88456', 'rock'], power: ['#FFE066', 'power'],
+    build: ['#D9A566', 'rock'], teleport: ['#D8B0FF', 'teleport'], strength: ['#FFB066', 'rock'],
+    roll: ['#C8B0FF', 'rock'], magnet: ['#B0C8FF', 'power'], glide: ['#DFF4FF', 'cut'],
+    jump: ['#FFE0A8', 'rock'], crate: ['#C8A06A', 'rock'], absorb: ['#B0F0E0', 'water']
+  };
   function castSkill(k) {
     const sd = SKILL_DEF[k];
     if (!sd) return;
@@ -34247,6 +34632,12 @@ window.GLBCHAR = (function () {
       var dk = dittoState();
       if (!dk.skill) { dk.skill = k; saveState(); updateHUD(); }
       showTransform(FXK, 0, true);
+    }
+    if (k === 'surf') {
+      /* 수상이동 — 물대포와 다른 기술: 물 위를 달리는 이동 기술이다 */
+      toast('🌊 수상이동! 물가로 가면 물 위를 달려요 (🟣를 누르면 원래 모습)');
+      bumpStat('skillUse'); addExp(3); saveState();
+      return;
     }
     if (k === 'water') {
       /* 가까운 꽃 → 밭 → 눈앞의 땅 순서로 물을 뿌린다 */
@@ -34320,6 +34711,27 @@ window.GLBCHAR = (function () {
       var hp = homeDoorPos(); placePlayerAt(hp.x, hp.z); bumpStat('skillUse');
       return toast('✨ 마을로 순간이동했어요');
     }
+    /* 24차 — 나머지 변신 모델(15종) 기술의 동작 */
+    if (k === 'jump') { actPose('jump', 0.9); bumpStat('skillUse'); addExp(4); saveState(); return toast('🦘 도약! 높이 뛰어올랐어요'); }
+    if (k === 'roll') { actPose('jump', 0.7); bumpStat('skillUse'); addExp(4); saveState(); return toast('🌀 구르기! 몸을 굴려 앞으로 나아갔어요'); }
+    if (k === 'strength') {
+      var rk2 = nearRock(3.4);
+      if (rk2) { mineRock(rk2); bumpStat('skillUse'); return; }
+      bumpStat('skillUse'); addExp(4); saveState(); return toast('💪 괴력! 무거운 것을 번쩍 들어 냈어요');
+    }
+    if (k === 'magnet') {
+      bumpStat('skillUse'); addExp(4); saveState();
+      return toast('🧲 자석! 멀리 있는 물건이 끌려와요 — 가까운 아이템을 살짝 가져왔어요');
+    }
+    if (k === 'glide') { bumpStat('skillUse'); addExp(4); saveState(); return toast('🪶 활공! 바람을 타고 미끄러지듯 날아요'); }
+    if (k === 'crate') { bumpStat('skillUse'); addExp(4); saveState(); return toast('📦 상자변신! 상자가 되어 숨었어요'); }
+    if (k === 'absorb') {
+      var tw = W.typeAt(P.pos.x + dirX() * 1.4, P.pos.z + dirZ() * 1.4);
+      dropletFx(P.pos.x + dirX() * 1.2, P.pos.y + 0.4, P.pos.z + dirZ() * 1.2, 10);
+      bumpStat('skillUse'); addExp(4); saveState();
+      return toast(W.isWater(tw) ? '🧽 액체흡입! 물을 빨아들였어요' : '🧽 액체흡입! 액체를 빨아들였어요');
+    }
+    if (k === 'waterfall') { bumpStat('skillUse'); addExp(4); saveState(); return toast('🏞️ 폭포오르기! 물줄기를 타고 올라가요'); }
     toast(d.icon + ' ' + d.name + ' — ' + d.use);
   }
   function dirX() { return Math.sin(playerObj ? playerObj.rotation.y : 0); }
@@ -34819,6 +35231,17 @@ window.GLBCHAR = (function () {
       /* 24차 — 팔·다리 관절이 지금 얼마나 돌아가 있는지(도) */
       glbRig: function () { return GLBH.inst && GLBH.inst.rigInfo ? GLBH.inst.rigInfo() : null; },
       glbWarm: function () { return { on: GLB_WARM.on, done: GLB_WARM.done, list: glbWarmList() }; },
+      /* 24차 — 기술 목록과 GLB 매칭 확인용 */
+      skillDefs: function () {
+        var out = [];
+        Object.keys(SKILL_DEF).forEach(function (k) {
+          var fx = SKILL_FX[k] || null, base = fx ? (GLB_SKILL[fx] || null) : null;
+          out.push({ key: k, name: SKILL_DEF[k].name, spec: SKILL_DEF[k].spec, fx: fx,
+            model: base ? base + ((!GLB_NOSEX[base] && glbGenderGirl()) ? '_girl' : '') : null,
+            learned: !!learned()[k] });
+        });
+        return out;
+      },
       setGender: function (g) { PS.gender = (g === '남' || g === 'boy') ? '남' : '여'; saveState(); rebuildPlayerLook(); return PS.gender; },
       setDitto: function (on) { dittoState().form = on ? 'ditto' : 'human'; applyDittoForm(); return dittoState().form; },
       glbMeta: function () { return { ready: GLBMETA.ready, ids: Object.keys(GLBMETA.byId), clips: Object.keys(GLBMETA.clips) }; },
@@ -36405,6 +36828,8 @@ window.GLBCHAR = (function () {
   NAV.begin = function (mode) {
     const r = origBegin.apply(NAV, arguments);
     try { saveRoute({ screen: 'game', game: mode, sid: S.state.lastSubject || '' }); } catch (e) { }
+    /* 24차 — 게임별 배경음·효과음 설정 적용 */
+    try { if (window.SND && SND.applyGame) SND.applyGame(mode === 'violet' ? 'violet' : mode === 'puzzle' ? 'pz' : 'poko'); } catch (e) { }
     return r;
   };
   /* 게임을 나갈 때는 '게임 선택' 화면 기록으로 */
@@ -36412,11 +36837,13 @@ window.GLBCHAR = (function () {
   NAV.quitToModes = function () {
     const r = origQuit.apply(NAV, arguments);
     try { saveRoute({ screen: 'modes', sid: S.state.lastSubject || '' }); } catch (e) { }
+    try { if (window.SND && SND.applyGame) SND.applyGame(null); } catch (e) { }
     return r;
   };
   NAV.home = function () {
     const r = origHome.apply(NAV, arguments);
     try { saveRoute({ screen: 'modes', sid: S.state.lastSubject || '' }); } catch (e) { }
+    try { if (window.SND && SND.applyGame) SND.applyGame(null); } catch (e) { }
     return r;
   };
   /* 새로고침·앱 전환 직전에 게임 판을 저장하고, 플레이 중에는 8초마다 한 번씩 남긴다 */
