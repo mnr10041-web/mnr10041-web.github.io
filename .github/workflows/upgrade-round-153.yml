@@ -1155,9 +1155,9 @@ jobs:
                         await fp.locator('canvas:visible').first().waitFor();
                         const state=await fp.evaluate(()=>{
                           const current=window.PUZZLE?.st;
-                          return {floor:current?.floor,mode:current?.mode,running:!!current?.running,hasPiece:!!current?.piece};
+                          return {floor:current?.floor,story:current?.story,mode:current?.mode,running:!!current?.running,hasPiece:!!current?.piece};
                         });
-                        check('story first floor starts a running battle',state,{floor:1,mode:'story',running:true,hasPiece:true});
+                        check('story first floor starts a running battle',state,{floor:1,story:true,mode:'ai',running:true,hasPiece:true});
                         fs.writeFileSync('evidence/puzzle-story-first-floor.json',JSON.stringify(state,null,2));
                         await capture('puzzle-story-first-floor-battle');
                       });
