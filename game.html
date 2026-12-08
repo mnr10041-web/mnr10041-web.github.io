@@ -19048,7 +19048,7 @@ window.HERO3D = (function () {
     dmg = Math.max(2, dmg);
     BMSG().textContent = m.name + '의 ' + mv[0] + '!';
     /* 24차 — 기술을 쓸 때 그 포켓몬의 고유 울음소리 */
-    try { if (window.CRY) CRY.play(m.id, { variant: (m.lv || 0) % 7 }); } catch (e) { }
+    try { if (window.CRY) CRY.play(m.id, { variant: (m.lv || 0) % 7, mood: 'battle' }); } catch (e) { }
     try { attackFx(moveType, boosted, battle.pSprite, battle.eSprite, mv); } catch (err) { console.warn('fx', err); }
     setTimeout(function () {
       e.hp = Math.max(0, e.hp - dmg);
@@ -35051,7 +35051,7 @@ window.GLBCHAR = (function () {
   /* ── 선착장 (라프라스) ── */
   function panelDock(body) {
     body.innerHTML = '';
-    try { if (window.CRY) CRY.play('lapras'); } catch (e) { }
+    try { if (window.CRY) CRY.play('lapras', { mood: 'calm' }); } catch (e) { }
     const left = laprasLeftToday();
     if (PS.currentIsland) {
       const isl = CAT.islands.find(function (x) { return x.id === PS.currentIsland; }) || { name: '바깥섬' };
@@ -35124,7 +35124,9 @@ window.GLBCHAR = (function () {
     b1.addEventListener('click', function () {
       if (PS.villagers.length < 10) {
         PS.villagers.push(v.id); PS.villagers = uniqueVillagers(PS.villagers); PS.campsite.visitor = null;
-        syncVillagerHomes(); buildNPCs(); saveState(); renderPanel(); closePanel(); toast(v.name + '이(가) 주민이 되었어요!');
+        syncVillagerHomes(); buildNPCs(); saveState(); renderPanel(); closePanel();
+        try { if (window.CRY) CRY.play(v.id, { mood: 'happy' }); } catch (e) { }
+        toast(v.name + '이(가) 주민이 되었어요!');
       } else {
         showDialog('주민이 가득 찼어요', '10명이 모두 있어요. 누구와 바꿀까요? (한 명은 이사를 가요)', PS.villagers.map(function (id, i) {
           const vv = VILLAGER_POOL.find(function (x) { return x.id === id; }) || VILLAGER_POOL[i];
