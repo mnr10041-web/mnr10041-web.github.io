@@ -25434,7 +25434,9 @@ window.GLBCHAR = (function () {
       lapras: { day: '', n: 0, song: -1 },
       interiors: {}, wallpaper: '', flooring: '',
       /* 26차 — 포켓몬 친구(채용)·맡긴 일, 사진 앨범, 내가 지은 건물·건축 편집·토목공사 기록, 진행 중인 공사 */
-      friends: [], sortKind: '쓰레기', album: [], town: [], edits: {}, terra: [], buildJob: null
+      friends: [], sortKind: '쓰레기', album: [], town: [], edits: {}, terra: [], buildJob: null,
+      /* 26차 28번 — 기술별 숙련도(사용 횟수)와 진화 단계(★1~★5) */
+      skillBook: {}
     };
   }
   let PS = null;
@@ -28235,6 +28237,8 @@ window.GLBCHAR = (function () {
     const stickFull = Math.hypot(jx, jy) > 0.86;
     const run = !!KEYS.shift || !!P.sprint || stickFull;
     let top = P.biking ? 8.4 : (P.diving ? 2.3 : P.swimming ? 3.2 : (run ? 6.6 : 4.2));
+    /* 26차 28번 — 수상이동 ★단계가 높을수록 물 위 이동이 빨라진다 */
+    if (P.swimming || P.diving) { try { if (waterSkillOn()) top *= skillMul('surf'); } catch (e) { } }
     const want = mag > 0 ? top * (0.45 + 0.55 * mag) : 0;
     const k = Math.min(1, dt * (mag > 0 ? 11 : 15));
     P.vx += (dirX * want - P.vx) * k;
@@ -28875,7 +28879,10 @@ window.GLBCHAR = (function () {
   function doAction() {
     if (VOYAGING.on) return;
     if (P.actionCd > 0) return;
-    P.actionCd = 0.35;
+    /* 26차 28번 — 쓰는 기술의 ★단계가 높을수록 다음 행동이 빨리 온다 */
+    let cd = 0.35;
+    try { const sk = activeSkill(); if (sk) cd = Math.max(0.14, 0.35 / (1 + (skillLv(sk) - 1) * 0.14)); } catch (e) { }
+    P.actionCd = cd;
     const a = contextAction();
     a.run();
   }
@@ -29430,8 +29437,10 @@ window.GLBCHAR = (function () {
     if (!useStamina(4)) return;
     if (!useHeldTool('axe', 1)) return;
     const r = Math.random();
-    if (r < 0.55) { addItem('나뭇가지', '🪵', 1 + rnd(3), { cat: '나무' }); toast('나뭇가지를 얻었어요'); }
-    else if (r < 0.8) { addItem('나무', '🪵', 1, { cat: '나무' }); toast('나무를 얻었어요'); }
+    const cutLv = (function () { try { return skillLv('cut'); } catch (e) { return 1; } })();
+    const bonus = (cutLv - 1) * 0.3;
+    if (r < 0.55) { addItem('나뭇가지', '🪵', 1 + rnd(3) + Math.floor(rnd(3) * bonus), { cat: '나무' }); toast('나뭇가지를 얻었어요' + (cutLv > 1 ? ' (★' + cutLv + ' 벌목 보너스)' : '')); }
+    else if (r < 0.8) { addItem('나무', '🪵', 1 + (cutLv >= 4 ? 1 : 0), { cat: '나무' }); toast('나무를 얻었어요' + (cutLv >= 4 ? ' (★' + cutLv + ' 보너스 +1)' : '')); }
     else if (r < 0.9) { addItem('단단한 나무', '🪵', 1, { cat: '나무' }); toast('단단한 나무를 얻었어요!'); }
     else { addItem('별조각', '⭐', 1, {}); toast('어라? 나무에서 별조각이!'); }
     const i = W.trees.indexOf(t);
@@ -29447,8 +29456,10 @@ window.GLBCHAR = (function () {
     if (!useHeldTool('pick', 1)) return;
     const near = target || nearRock();
     const r = Math.random();
-    if (r < 0.46) { addItem('돌', '🪨', 1 + rnd(3), {}); toast('돌을 얻었어요'); }
-    else if (r < 0.72) { addItem('철광석', '⛏️', 1, {}); toast('철광석을 얻었어요!'); }
+    const crLv = (function () { try { return skillLv('crush'); } catch (e) { return 1; } })();
+    const cb = (crLv - 1) * 0.3;
+    if (r < 0.46) { addItem('돌', '🪨', 1 + rnd(3) + Math.floor(rnd(3) * cb), {}); toast('돌을 얻었어요' + (crLv > 1 ? ' (★' + crLv + ' 채굴 보너스)' : '')); }
+    else if (r < 0.72) { addItem('철광석', '⛏️', 1 + (crLv >= 4 ? 1 : 0), {}); toast('철광석을 얻었어요!' + (crLv >= 4 ? ' (★' + crLv + ' 보너스 +1)' : '')); }
     else if (r < 0.9) { addItem('구리광석', '🟠', 1, {}); toast('구리광석을 얻었어요!'); }
     else { addItem('금광석', '🪙', 1, {}); toast('금광석을 얻었어요!!'); }
     if (near && near.i >= 0) {
@@ -29470,8 +29481,9 @@ window.GLBCHAR = (function () {
       if (fi) { propHide('f', fi.i); }
       toast(sp.name + '을(를) 꺾었어요' + (fi ? ' · 10분 뒤 다시 펴요' : '')); addExp(4);
     } else if (t === T.FOREST) {
-      addItem('나뭇잎', '🍃', 1 + rnd(2), { cat: '일반' });
-      toast('나뭇잎을 모았어요');
+      const lfLv = (function () { try { return skillLv('leaf'); } catch (e) { return 1; } })();
+      addItem('나뭇잎', '🍃', 1 + rnd(2) + (lfLv >= 3 ? 1 : 0), { cat: '일반' });
+      toast('나뭇잎을 모았어요' + (lfLv >= 3 ? ' (★' + lfLv + ' 보너스)' : ''));
     } else if (t === T.SAND || t === T.SHORE) {
       if (Math.random() < 0.5) {
         addItem('모래', '🏖️', 1 + rnd(2), {});
@@ -30843,6 +30855,14 @@ window.GLBCHAR = (function () {
   /* ══════════ 26차 · 상태창 ══════════
      레벨·누적 경험치·다음 레벨까지 남은 경험치와 HP/공격/방어, 상태이상,
      채용(친구) 가능 수·가공/분류 중인 일까지 한 화면에서 본다. */
+  function bestSkillStar() {
+    try {
+      const L = learned();
+      let best = 0, name = '';
+      Object.keys(L).forEach(function (k) { const l = skillLv(k); if (l > best) { best = l; name = (SKILL_DEF[k] || {}).name || k; } });
+      return best ? ('★' + best + ' ' + name) : '아직 없음';
+    } catch (e) { return '—'; }
+  }
   function heroStatBlock() {
     const lv = PS.level || 1;
     const need = needExp(lv);
@@ -30876,7 +30896,7 @@ window.GLBCHAR = (function () {
     body.appendChild(bar);
     const g = el('div', 'p3p-list');
     [['❤️ 체력', b.hp + ' / ' + b.maxHp], ['⚔️ 공격', b.atk], ['🛡️ 방어', b.def],
-     ['⚡ 기력', b.stamina + ' / 100'], ['✨ 기술', b.skills + '개'],
+     ['⚡ 기력', b.stamina + ' / 100'], ['✨ 기술', b.skills + '개 · 최고 ' + bestSkillStar()],
      ['👥 친구 채용', b.hired + ' / ' + b.cap + ' (Lv.' + b.lv + ' 기준)'],
      ['🛠️ 맡긴 일', b.jobs + '건']].forEach(function (r) {
       const row = el('div', 'p3p-row');
@@ -31074,10 +31094,14 @@ window.GLBCHAR = (function () {
     Object.keys(mats).forEach(function (k) { removeItem(k, mats[k]); });
     PS.buildJob = { kind: kind, data: data, title: title, startAt: Date.now(), endAt: Date.now() + secs * 1000 };
     saveState();
+    /* 화면 루프가 느려지거나 탭이 잠깐 가려져도 제때 완성되도록 타이머도 함께 건다 */
+    clearTimeout(beginBuild.tm);
+    beginBuild.tm = setTimeout(function () { try { applyBuildJob(); } catch (e) { } }, secs * 1000 + 80);
     toast('🏗️ ' + title + ' 시작! 약 ' + secs + '초 걸려요');
   }
   function applyBuildJob() {
     const j = PS.buildJob; if (!j) return;
+    clearTimeout(beginBuild.tm);
     PS.buildJob = null;
     try {
       if (j.kind === 'new') {
@@ -31188,7 +31212,9 @@ window.GLBCHAR = (function () {
             const data = { id: 'town' + Date.now(), name: st.name.replace(/^\S+\s/, '') + ' 건물', x: Math.round(dx * 10) / 10, y: Math.round(dy * 10) / 10,
               w: 4, h: 4, color: st.color, roof: st.roof, shape: st.shape };
             /* 12번 — 모양·크기·난이도에 따라 소요 시간이 다르다 */
-            const secs = Math.round(st.secs * scale);
+            /* 26차 28번 — 건축 기술 ★단계가 높으면 공사가 빨라진다 */
+            const bMul = 1 - (skillLv('build') - 1) * 0.08;
+            const secs = Math.max(8, Math.round(st.secs * scale * bMul));
             beginBuild('new', data, st.name + ' 신축', mats, secs);
             draw();
           });
@@ -31267,12 +31293,14 @@ window.GLBCHAR = (function () {
         '<button class="p3p-buy"' + (can ? '' : ' disabled') + '>가공</button>';
       if (can) row.querySelector('button').addEventListener('click', function () {
         Object.keys(pr.need).forEach(function (k) { removeItem(k, pr.need[k]); });
-        addItem(pr.out, pr.icon, 1, {});
+        /* 26차 28번 — 기술 ★단계가 높으면 한 번에 더 많이 나온다 */
+        const outN = 1 + Math.floor((skillLv(pr.skill) - 1) / 2);
+        addItem(pr.out, pr.icon, outN, {});
         PS.stats.processed = (PS.stats.processed || 0) + 1;
         addExp(8); saveState(); renderPanel();
         if (playerChar) playerChar.hold('hammer');
         playPose('craft', 0.9);
-        toast('🛠️ ' + pr.out + '을(를) 만들었어요 (' + pr.desc + ')');
+        toast('🛠️ ' + pr.out + ' ' + outN + '개를 만들었어요 (' + pr.desc + (outN > 1 ? ' · ★' + skillLv(pr.skill) + ' 보너스' : '') + ')');
       });
       g.appendChild(row);
     });
@@ -31425,13 +31453,15 @@ window.GLBCHAR = (function () {
     body.innerHTML = '';
     const L = learned();
     body.appendChild(el('div', 'p3p-info', '🟣 메타몽 포인트 <b>' + (PS.ditto.pts || 0) + '</b> · 배운 기술 <b>' + Object.keys(L).length + '</b>/' + Object.keys(SKILL_DEF).length +
-      ' · 오늘 배울 수 있는 기술 <b>' + skillLeftToday() + '</b>/' + skillDailyCap() + ' (Lv.' + (PS.level || 1) + (PS.level >= 30 ? ' · 하루 2개' : ' · 하루 1개') + ')'));
+      ' · <b>습득 제한 없음</b> — 조건을 채우면 바로 배워요 (Lv.' + (PS.level || 1) + ')'));
     const g = el('div', 'p3p-list');
     Object.keys(SKILL_DEF).forEach(function (k) {
       const d = SKILL_DEF[k];
       const has = !!L[k];
       const row = el('div', 'p3p-row');
-      row.innerHTML = '<span class="ic">' + d.icon + '</span><div class="tx"><b>' + d.name + '</b><small>' + d.use + ' · ' + d.spec + ' 특기 포켓몬에게 배워요</small></div>' +
+      const lvTxt = has ? ('<b style="color:#7C5CBF">' + skillStars(k) + ' ★' + skillLv(k) + '</b> · 사용 ' + skillUses(k) + '회') : '';
+      row.innerHTML = '<span class="ic">' + d.icon + '</span><div class="tx"><b>' + d.name + '</b><small>' +
+        (has ? lvTxt + '<br>' + skillUpText(k) + ' · ' + skillEffectText(k) : d.use + ' · ' + d.spec + ' 특기 포켓몬에게 배워요') + '</small></div>' +
         (has ? '<button class="p3p-buy">사용</button>' : '<span class="p3p-note">미습득</span>');
       if (has) row.querySelector('button').onclick = function () { closePanel(); selectSkill(k); };
       else {
@@ -31447,7 +31477,7 @@ window.GLBCHAR = (function () {
       g.appendChild(row);
     });
     body.appendChild(g);
-    body.appendChild(el('div', 'p3p-note', '포켓몬과 대화하고 친해지면 그 포켓몬의 특기에 맞는 기술을 배울 수 있어요. 기술은 하루에 ' + skillDailyCap() + '개까지만 배워요 (레벨 30부터 2개).'));
+    body.appendChild(el('div', 'p3p-note', '포켓몬과 대화하고 친해지면 그 포켓몬의 특기에 맞는 기술을 배울 수 있어요. <b>레벨·날짜·개수 제한 없이</b> 조건만 채우면 바로 배우고, 많이 쓸수록 ★1→★5로 진화해 효과가 강해져요.'));
   }
   function panelMission(body) {
     body.innerHTML = '';
@@ -36331,6 +36361,80 @@ window.GLBCHAR = (function () {
   }
   /* 20차 14번 — 하루에 배우는 기술 수 제한.
      레벨 1~29는 하루 1개, 30 이상은 하루 2개까지. (게임 날짜 기준, 자정에 새로 채워진다) */
+  /* ══════════ 26차 28번 · 기술 숙련 ★1~★5 ══════════
+     배운 기술은 사용할수록, 주인공 레벨이 오를수록 강해진다.
+     · ★2: 사용 5회 + Lv.3   · ★3: 15회 + Lv.6   · ★4: 30회 + Lv.12   · ★5: 50회 + Lv.20
+     단계가 오르면 이동 속도·채집량·가공 생산량·쿨타임·건축 시간이 실제로 좋아진다. */
+  const SKILL_EVOLVE = [
+    { lv: 1, uses: 0, plv: 1 },
+    { lv: 2, uses: 5, plv: 3 },
+    { lv: 3, uses: 15, plv: 6 },
+    { lv: 4, uses: 30, plv: 12 },
+    { lv: 5, uses: 50, plv: 20 }
+  ];
+  function skillBook() { if (!PS.skillBook || typeof PS.skillBook !== 'object') PS.skillBook = {}; return PS.skillBook; }
+  function skillRec(k) {
+    const b = skillBook();
+    if (!b[k] || typeof b[k] !== 'object') b[k] = { uses: 0, lv: 1 };
+    if (b[k].uses == null) b[k].uses = 0;
+    if (b[k].lv == null) b[k].lv = 1;
+    return b[k];
+  }
+  function skillLv(k) { return Math.max(1, Math.min(5, skillRec(k).lv | 0)); }
+  function skillUses(k) { return skillRec(k).uses | 0; }
+  function skillNext(k) { const l = skillLv(k); return l >= 5 ? null : SKILL_EVOLVE[l]; }
+  function skillMul(k) { return 1 + (skillLv(k) - 1) * 0.25; }
+  function skillStars(k) { let out = ''; const l = skillLv(k); for (let i = 0; i < 5; i++) out += i < l ? '★' : '☆'; return out; }
+  function skillEffectText(k) {
+    const lv = skillLv(k), m = Math.round(skillMul(k) * 100);
+    const d = SKILL_DEF[k] || {};
+    const parts = [];
+    if (k === 'surf' || k === 'waterfall') parts.push('수영 속도 ' + m + '%');
+    if (k === 'cut') parts.push('벌목 드롭 ' + (100 + (lv - 1) * 30) + '%');
+    if (k === 'crush') parts.push('채굴 드롭 ' + (100 + (lv - 1) * 30) + '%');
+    if (k === 'leaf' || k === 'water') parts.push('채집량 ' + (100 + (lv - 1) * 25) + '%');
+    if (k === 'fire' || k === 'crush' || k === 'cut') parts.push('가공 산출 ' + (1 + Math.floor((lv - 1) / 2)) + '개');
+    if (k === 'build') parts.push('건축 시간 −' + (lv - 1) * 8 + '%');
+    if (k === 'strength' || k === 'rock') parts.push('기술 위력 ' + m + '%');
+    if (!parts.length) parts.push('기술 효율 ' + m + '% · 쿨타임 −' + (lv - 1) * 8 + '%');
+    return parts.join(' · ');
+  }
+  function skillUpText(k) {
+    const nx = skillNext(k); const r = skillRec(k);
+    if (!nx) return '최고 단계 ★5';
+    const needU = Math.max(0, nx.uses - r.uses);
+    const needL = Math.max(0, nx.plv - (PS.level || 1));
+    return '★' + nx.lv + '까지 사용 ' + r.uses + '/' + nx.uses + (needL > 0 ? ' · Lv.' + (PS.level || 1) + '/' + nx.plv : ' · 레벨 조건 충족' + (needU ? '' : ''));
+  }
+  function skillUse(k) {
+    if (!k || !learned()[k]) return;
+    const r = skillRec(k);
+    r.uses = (r.uses | 0) + 1;
+    let up = 0;
+    while ((r.lv | 0) < 5) {
+      const nx = SKILL_EVOLVE[r.lv | 0];
+      if (nx && r.uses >= nx.uses && (PS.level || 1) >= nx.plv) { r.lv = (r.lv | 0) + 1; up++; }
+      else break;
+    }
+    saveState();
+    if (up) celebrateSkill(k);
+  }
+  function celebrateSkill(k) {
+    const d = SKILL_DEF[k] || { name: k, icon: '✨' };
+    const lv = skillLv(k);
+    try { SND.level ? SND.level() : (SND.win && SND.win()); } catch (e) { }
+    if (playerChar) { try { playerChar.emote('clap'); } catch (e) { } }
+    try { sxBurst(P.pos.x, P.y + 1.1, P.pos.z, 0xFFE066, 18); spawnTfRings(); } catch (e) { }
+    toast('🌟 ' + d.name + ' ★' + lv + ' 진화!');
+    showDialog('🌟 기술 진화 — ' + d.icon + ' ' + d.name + ' ★' + lv,
+      '기술이 <b>★' + lv + '</b> 단계로 진화했어요!<br><br>' +
+      '강화된 효과: <b>' + skillEffectText(k) + '</b><br>' +
+      (skillNext(k) ? '<small>다음 단계: ' + skillUpText(k) + '</small>' : '<small>이 기술은 최고 단계(★5)예요!</small>'),
+      [{ label: '✨ 기술창 보기', run: function () { closeDialog(); openPanel('skill'); } },
+       { label: '닫기', run: closeDialog }]);
+    if (curPanel === 'skill') renderPanel();
+  }
+
   function skillDailyCap() { return (PS.level || 1) >= 30 ? 2 : 1; }
   function skillDay() {
     var k = dateKey();
@@ -36340,13 +36444,12 @@ window.GLBCHAR = (function () {
   function skillLeftToday() { return Math.max(0, skillDailyCap() - (skillDay().n || 0)); }
   function learnSkill(k, quiet) {
     var L = learned();
-    if (!k || L[k]) return false;
-    var cap = skillDailyCap(), used = skillDay().n || 0;
-    if (used >= cap) {
-      if (!quiet) toast('🌙 오늘 배울 수 있는 기술(' + cap + '개)을 다 배웠어요 — 내일 다시 배워요');
-      return false;
-    }
-    PS.skillDay.n = used + 1;
+    if (!k || !SKILL_DEF[k] || L[k]) return false;
+    /* 26차 28번 — 레벨·일자·개수 제한 없이, 조건만 채우면 바로 배운다 */
+    if (!PS.skillDay) PS.skillDay = { day: dateKey(), n: 0 };
+    PS.skillDay.day = dateKey();
+    PS.skillDay.n = (PS.skillDay.n || 0) + 1;
+    skillRec(k);
     L[k] = Date.now();
     PS.ditto.pts = (PS.ditto.pts || 0) + 5;
     saveState(); updateHUD();
@@ -36360,7 +36463,7 @@ window.GLBCHAR = (function () {
   }
   /* 대화로 기술을 배운다: 그 포켓몬의 특기 → 기술, 친밀도 2 이상 */
   function tryLearnFrom(mon) {
-    if (skillLeftToday() <= 0) return null;    /* 하루 제한을 다 채웠다 */
+    /* 26차 28번 — 습득 제한 없음(하루·레벨·개수 제한을 모두 없앴다) */
     var p = (window.POKOPIA_BY_ID || {})[mon] || null;
     if (!p) return null;
     for (var i = 0; i < (p.s || []).length; i++) {
@@ -36434,6 +36537,7 @@ window.GLBCHAR = (function () {
   function useSkill(k) {
     var L = learned();
     if (!L[k]) return toast('아직 배우지 않은 기술이에요 — 포켓몬과 대화해 배워요');
+    skillUse(k);
     var d = SKILL_DEF[k];
     /* 기술에 맞춰 몸의 일부가 변신한다(기술 변신 연출) — 24차부터 🟣를 누를 때까지 계속 유지 */
     var FXK = SKILL_FX[k];
