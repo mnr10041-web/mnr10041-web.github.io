@@ -22343,8 +22343,12 @@ window.HERO3D = (function () {
         const face = b.cy + (b.entryFace == null ? b.h * 0.42 : b.entryFace);
         const baseY = b.obj.position.y;
         const rc = new THREE.Raycaster();
+        /* 건물 메쉬만 본다 — 지나가는 NPC·플레이어(동적)는 가림 판정에서 뺀다 */
         const others = [];
-        worldRoot.traverse(function (o) { if (o.isMesh && !o.isInstancedMesh) others.push(o); });
+        (W.buildings || []).forEach(function (bb) {
+          if (!bb.obj || bb === b) return;
+          bb.obj.traverse(function (o) { if (o.isMesh && !o.isInstancedMesh) others.push(o); });
+        });
         const probes = [];
         [[2.66, 0.665], [1.05, 0.12], [1.30, 0.115]].forEach(function (pt) {
           const from = new THREE.Vector3(b.cx, baseY + pt[0] + 0.9, face + 6.0);
