@@ -1238,9 +1238,34 @@ body {
 .sw-tile.hanja { background: linear-gradient(135deg, #8FD3F4, #3D7FB8 55%, #1E4E78); }
 /* 과목 묶음 타일 — 국+영+수 / 국+영+수+사+과+역사 */
 .sw-tile.core3 { background: linear-gradient(135deg, #FF8A5C, #E4453D 55%, #A82A50); }
+.sw-tile.socsci { background: linear-gradient(135deg, #7FA8FF, #3B7FC4 55%, #245E8C); }
 .sw-tile.all6 { background: linear-gradient(135deg, #6FA0FF, #4356DA 52%, #2A2F8C); }
 .sw-tile.wide { grid-column: 1 / -1; }
 .sw-tile .hanja-lv { position: relative; z-index: 1; font-size: 9.5px; font-weight: 800; color: #EAF7FF; }
+
+/* ── 28차 — 과목 그림(배지) ──
+   과목 카드·배너·모드 머리의 그림을 이모지 대신 과목 배지로 그린다.
+   어느 기기에서나 같은 색·같은 크기로 또렷하게 보이고, 잘리지 않는다. */
+.sx { display: inline-flex; align-items: center; gap: 5px; line-height: 0; }
+.sx .c {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
+  background: var(--c, #6B7FC4); color: #fff; font-style: normal; font-weight: 900;
+  font-size: 17px; letter-spacing: -.4px; line-height: 1;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), 0 3px 8px rgba(0, 0, 0, .18);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .16);
+}
+.sx.g2 { gap: 5px; }
+.sx.g2 .c { width: 27px; height: 27px; border-radius: 9px; font-size: 14px; }
+.sx.g3 { display: grid; grid-template-columns: repeat(3, auto); gap: 3px; }
+.sx.g3 .c { width: 17px; height: 17px; border-radius: 6px; font-size: 10px; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
+.sw-tile .em { line-height: 0; }
+.sw-mix .mix-ico { display: grid; place-items: center; line-height: 0; }
+.sw-modehead .badge .sx { display: grid; grid-template-columns: repeat(3, auto); gap: 2px; }
+.sw-modehead .badge .sx .c {
+  width: 13px; height: 13px; border-radius: 4px; font-size: 8px; letter-spacing: 0;
+  box-shadow: none; text-shadow: none;
+}
+.sw-modehead .badge .sx .c:only-child { width: 26px; height: 26px; border-radius: 9px; font-size: 14px; }
 
 .sw-tip {
   margin-top: 14px; padding: 12px 13px; border-radius: 16px; font-size: 12px; line-height: 1.5;
@@ -11005,6 +11030,23 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
   };
 
+  /* ── 28차 — 과목 그림 ──
+     이모지 한 글자에 기대던 과목 그림을 과목 배지(국·영·수·사·과·역·한)로 그린다.
+     기기·글꼴에 따라 이모지가 안 보이거나 잘리던 문제가 없어지고,
+     과목 묶음 카드에서 어떤 과목이 섞이는지 한눈에 보인다. */
+  const SUBJ_CHIP = {
+    kor: ['국', '#E4573D'], eng: ['영', '#4FA86B'], math: ['수', '#3B6FD4'],
+    soc: ['사', '#6B7FC4'], sci: ['과', '#2F8F9D'], hist: ['역', '#B8860B'], hanja: ['한', '#2F6FA0']
+  };
+  const subjChips = function (ids, cls) {
+    return '<span class="sx' + (cls ? ' ' + cls : '') + '" aria-hidden="true">' +
+      (ids || []).map(function (id) {
+        const c = SUBJ_CHIP[id];
+        if (!c) return '';
+        return '<i class="c" style="--c:' + c[1] + '">' + c[0] + '</i>';
+      }).join('') + '</span>';
+  };
+
   const LINES = {
     naoha: {
       trainer: '리코', partner: '나오하', color: '#E4573D', anim: 'leaf-sway',
@@ -11535,7 +11577,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }
 
       html += '<button class="mix-card sw-mix" data-sub="mix">' +
-        '<span class="mix-ico">🌈</span>' +
+        '<span class="mix-ico">' + subjChips(S.MIXSUB.subs, 'g3') + '</span>' +
         '<span class="mix-body"><b>전과목 섞기 · 통합 모험</b>' +
         '<small>국어·영어·수학·사회·과학·역사 6과목을 한 판에 골고루 섞어요</small></span>' +
         '<span class="play">▶ 시작</span></button>';
@@ -11547,7 +11589,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         const bestTxt = best ? '최고 ' + best + '점' : '첫 도전';
         const hanjaTxt = su.hanja && st.hanjaLevel ? (st.hanjaLevel === 'all' ? '전체 급수' : S.hanjaLevelName(st.hanjaLevel)) : '';
         html += '<button class="sw-tile subj ' + (subjClass[su.id] || '') + (su.wide ? ' wide' : '') + '" data-sub="' + su.id + '">' +
-          '<span class="em">' + su.emoji + '</span>' +
+          '<span class="em">' + subjChips(su.subs || [su.id]) + '</span>' +
           '<div class="nm">' + su.name + (su.hanja && hanjaTxt ? ' <span class="hanja-lv">' + esc(hanjaTxt) + '</span>' : '') + '</div>' +
           '<div class="mt">' + esc(su.tag) + '</div>' +
           '<div class="best">' + bestTxt + '</div>' +
@@ -11618,7 +11660,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       let html = '<div class="sw-modes">';
       html += '<div class="sw-modebar"><button class="sw-back" id="mdHome"><span class="ar" aria-hidden="true">‹</span>처음 화면</button></div>';
       html += '<div class="sw-modehead">' +
-        '<div class="badge" style="background:' + s.color + '">' + s.emoji + '</div>' +
+        '<div class="badge" style="background:' + s.color + '">' +
+        (s.subs ? subjChips(s.subs, 'g2') : s.emoji) + '</div>' +
         '<div><h2>' + s.name + ' 모험</h2>' +
         '<div class="sub">' + esc(S.levelLabel()) + ' · 3가지 게임 모드</div></div></div>';
 
@@ -12382,6 +12425,190 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     });
   }
 
+  /* ═══════════════ 28차 — 문제 품질 관문 ═══════════════
+     은행 60만 문항에는 숫자·단어만 바꿔 끼운 '문항 수 채우기' 문항이 많다.
+     게임과 학습앱이 함께 쓰는 이 자리에서 다음을 걸러 낸다.
+       ① 구조가 깨진 문항            보기 중복·정답 번호 오류·빈 발문·보기 부족
+       ② 같은 발문이 책 안에서 되풀이  첫 하나만 남긴다
+       ③ 과목 개념 없이 숫자만 다루는 과학·사회 문항
+          (길이 차이·무게 비교·측정값 평균·몇 년 차이·단위 환산 …)
+       ④ 분류 확인용('어느 갈래에 속하는가'), 상품/서비스 나열 같은 상식 문항
+       ⑤ 영어 뜻이 그 단어의 발음 표기 그대로인 문항, 한두 글자 약어
+       ⑥ 수학 '크기가 같은 분수'처럼 정답이 문제 속 분수와 똑같은 문항,
+          초3 이상에서 나오는 한 자리끼리 사칙연산
+     그리고 같은 틀의 문항은 한 책에서 60개까지만(과학·사회 계산형은 25개) 남긴다.
+     상한은 책에 실린 25개 청크 어디에서나 골고루 뽑히도록 무작위로 채운다. */
+  var QMEAS = /(측정값|관찰 ?(기간|기록|값)|다섯 ?번|값의 ?평균|값 ?중 ?가장|가장 ?(큰|작은) ?값|차이는\?|더 ?(긴|무거운|많은|더운|추운|빠른|느린) ?(것은|날은|쪽은)|가리키고 있습니다|모두 ?몇 ?cm|몇 ?년 ?차이|몇 ?년의 ?값|다섯 ?(해|항목)|의 ?합은\?|몇 ?(L|mL|kg|g|cm|m|km)입니까)/;
+  var QSOC_TRIV = /((물건|상품|서비스)에 해당하는|살아가는 데 꼭 필요한|없어도 살 수 있지만)/;
+  var QCALC = /(밀도|농도|속력|전력|전압|전류|저항|일률|열량|위치 ?에너지|압력|가속도|개체 수|먹이 사슬|이자|환율|달러|인구 ?밀도|할인|거스름돈|예산|축척|지도에서)/;
+
+  /* 한글 → 로마자(국어의 로마자 표기법 축약) — 영어 뜻이 발음 표기인지 볼 때만 쓴다 */
+  var QCHO = ['g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's', 'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h'];
+  var QJUNG = ['a', 'ae', 'ya', 'yae', 'eo', 'e', 'yeo', 'ye', 'o', 'wa', 'wae', 'oe', 'yo', 'u', 'wo', 'we', 'wi', 'yu', 'eu', 'ui', 'i'];
+  var QJONG = ['', 'g', 'kk', 'gs', 'n', 'nj', 'nh', 'd', 'l', 'lg', 'lm', 'lb', 'ls', 'lt', 'lp', 'lh', 'm', 'b', 'bs', 's', 'ss', 'ng', 'j', 'ch', 'k', 't', 'p', 'h'];
+  function qRom(s) {
+    var out = '', i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charCodeAt(i) - 0xAC00;
+      if (c >= 0 && c < 11172) out += QCHO[Math.floor(c / 588)] + QJUNG[Math.floor((c % 588) / 28)] + QJONG[c % 28];
+      else out += s.charAt(i);
+    }
+    return out;
+  }
+  function qLev(a, b) {
+    var n = b.length, i, j;
+    if (!a.length) return n;
+    if (!n) return a.length;
+    var prev = [], cur;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[n];
+  }
+  function qSim(a, b) {
+    var tot = a.length + b.length;
+    return tot ? 1 - qLev(a, b) / tot : 0;
+  }
+  function qTranslit(word, ans) {
+    if (!ans || ans.indexOf(' ') >= 0 || !/[가-힣]/.test(ans)) return false;
+    var a = qRom(ans).toLowerCase().replace(/[^a-z]/g, '');
+    var b = String(word).toLowerCase().replace(/[^a-z]/g, '');
+    if (!a || !b) return false;
+    return qSim(a, b) >= 0.72;
+  }
+
+  /* 같은 틀 문항 묶음의 이름 — 숫자·따옴표 속 단어만 지우고 나머지 문장 모양을 쓴다 */
+  function qSig(stem) {
+    return String(stem || '').replace(/\d+/g, 'N').replace(/‘[^’]*’/g, 'X').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '').slice(0, 60);
+  }
+
+  function qBadStruct(q) {
+    if (!q.s || String(q.s).replace(/\s/g, '').length < 4) return true;
+    if (q.t === 'sa') return !q.a;
+    var o = q.o;
+    if (!o || o.length < 2) return true;
+    if (q.a == null || q.a < 0 || q.a >= o.length) return true;
+    var seen = {};
+    for (var i = 0; i < o.length; i++) {
+      if (o[i] == null || String(o[i]).replace(/\s/g, '') === '') return true;
+      if (seen[String(o[i])]) return true;
+      seen[String(o[i])] = 1;
+    }
+    return false;
+  }
+
+  function qJunk(q, subj, grade) {
+    var s = String(q.s || '');
+    if (subj === 'sci' || subj === 'soc') {
+      if (QMEAS.test(s)) return 'measure';
+      if (s.indexOf('갈래') >= 0) return 'cat';
+      if (subj === 'soc' && QSOC_TRIV.test(s)) return 'triv';
+    }
+    if (subj === 'eng' && q.t === 'mc') {
+      var m = s.match(/‘([^’]*)’/);
+      if (m && /^[A-Za-z]{1,2}$/.test(m[1].replace(/\s/g, ''))) return 'abbr';
+      if (m && s.indexOf('뜻') >= 0 && qTranslit(m[1], String(q.o[q.a]))) return 'translit';
+    }
+    if (subj === 'math' && q.t === 'mc') {
+      /* 크기가 같은 분수 — 보기에 문제 속 분수와 똑같은 것이 정답이라 문제가 되지 않는다 */
+      var f = s.match(/^(\d+)\/(\d+)(?:와|과) 크기가 같은 분수는\?$/);
+      if (f) return 'frac';
+      /* 초3 이상에서 한 자리끼리 사칙연산만 물어보는 문항 */
+      var a = s.match(/^(\d+) ([+\-×÷]) (\d+) = \?$/);
+      if (a && grade && !/^e[12]$/.test(grade) && +a[1] <= 9 && +a[3] <= 9) return 'trivial';
+      if (!/[\d]/.test(s) && s.length < 15 && /\?$/.test(s) && !q.fig && !q.figTable) return 'nocontext';
+    }
+    return '';
+  }
+
+  /* 생성기가 남긴 조사 실수도 바로잡는다 — ‘피부으로’ → ‘피부로’, ‘수성와’ → ‘수성과’ */
+  function qPolish(s) {
+    s = qJosa(s);
+    /* 으로/로: 앞말에 받침이 없거나 ㄹ 받침이면 ‘로’ (따옴표 너머 앞말까지 본다) */
+    s = s.replace(/으로/g, function (m, off, str) {
+      var i = off - 1, c = 0;
+      while (i >= 0) {
+        c = str.charCodeAt(i);
+        if (c >= 0xAC00 && c <= 0xD7A3) break;
+        i--;
+      }
+      if (i < 0) return m;
+      var jong = (c - 0xAC00) % 28;
+      return (jong === 0 || jong === 8) ? '로' : '으로';
+    });
+    /* 행성 비교 문제의 ‘수성와’ 같은 받침 뒤 ‘와’ → ‘과’ (행성 이름만) */
+    s = s.replace(/(수성|금성|화성|목성|토성|천왕성|해왕성|지구|태양|달)와(?=\s)/g, function (m, w) {
+      var jong = (w.charCodeAt(w.length - 1) - 0xAC00) % 28;
+      return w + (jong !== 0 ? '과' : '와');
+    });
+    return s;
+  }
+
+  /* 한 책에서 같은 틀을 몇 개까지 남길지 */
+  function qCap(subj, stem) {
+    if ((subj === 'sci' || subj === 'soc') && QCALC.test(stem)) return 15;
+    return 60;
+  }
+
+  /* 생성기가 남긴 ‘는(는)’ ‘으로(로)’ 같은 조사 껍데기를 앞말 받침에 맞게 다듬는다 */
+  function qJosa(s) {
+    return String(s || '').replace(/(은|는|이|가|을|를|와|과|으로|로)\((은|는|이|가|을|를|와|과|으로|로)\)/g, function (m, p1, p2, off, str) {
+      var i = off - 1, c = 0;
+      while (i >= 0) {
+        c = str.charCodeAt(i);
+        if (c >= 0xAC00 && c <= 0xD7A3) break;
+        i--;
+      }
+      if (i < 0) return p2;
+      var jong = (c - 0xAC00) % 28, has = jong !== 0;
+      if (p1 === '으로' || p1 === '로' || p2 === '으로' || p2 === '로') return (has && jong !== 8) ? '으로' : '로';
+      if (p1 === '은' || p1 === '는' || p2 === '은' || p2 === '는') return has ? '은' : '는';
+      if (p1 === '이' || p1 === '가' || p2 === '이' || p2 === '가') return has ? '이' : '가';
+      if (p1 === '을' || p1 === '를' || p2 === '을' || p2 === '를') return has ? '을' : '를';
+      return has ? '과' : '와';
+    });
+  }
+
+  /* 품질 관문 — 통과하면 true. 같은 틀 상한을 넘기면 책 전체에 고르게 퍼지도록
+     이미 남긴 것 하나를 무작위로 바꿔치기한다(앞 청크만 남는 쏠림을 막는다). */
+  function qualityAccept(d, q) {
+    var s = String(q.s || '');
+    function by(reason) { d._why = d._why || {}; d._why[reason] = (d._why[reason] || 0) + 1; }
+    if (qBadStruct(q)) { by('bad'); return false; }
+    var fixed = qPolish(s);
+    if (fixed !== s) s = q.s = fixed;
+    var stems = d._stems || (d._stems = {});
+    if (stems[s]) { by('dup'); return false; }
+    var why = qJunk(q, d.subject, d.grade);
+    if (why) { by(why); return false; }
+    var k = qSig(s);
+    var fams = d._fam || (d._fam = {});
+    var e = fams[k];
+    if (!e) e = fams[k] = { n: 0, cap: qCap(d.subject, s), keep: [] };
+    e.n++;
+    if (e.keep.length < e.cap) {
+      e.keep.push(q);
+      stems[s] = 1;
+      return true;
+    }
+    var j = Math.floor(Math.random() * e.n);
+    if (j < e.cap) {
+      var old = e.keep[j];
+      old._drop = 1;
+      e.keep[j] = q;
+      stems[s] = 1;
+      by('capSwitch');
+      return true;
+    }
+    by('cap');
+    return false;
+  }
+
   function loadIndex(g, s) {
     var key = g + '_' + s;
     if (metas[key]) return Promise.resolve(metas[key]);
@@ -12413,7 +12640,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     var p = fetchJSON(BASE + key + '/' + c.f).then(function (part) {
       if (part && part.q && part.q.length) {
         var seenId = d._ids || (d._ids = {});
-        part.q.forEach(function (q) { if (!q || !q.id) return; if (seenId[q.id]) return; seenId[q.id] = 1; d.q.push(q); });
+        part.q.forEach(function (q) {
+          if (!q || !q.id) return;
+          if (seenId[q.id]) return;
+          seenId[q.id] = 1;
+          /* 28차 — 품질 관문: 걸러진 문항은 목록에 넣지 않는다 */
+          if (!qualityAccept(d, q)) return;
+          d.q.push(q);
+        });
         d._got[c.f] = 1;
         return part.q.length;
       }
@@ -12521,7 +12755,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
   function choose(d, type, n, opt) {
     opt = opt || {};
-    var pool = d.q.filter(function (q) { return type === 'sa' ? q.t === 'sa' : q.t === 'mc'; });
+    /* 28차 — 품질 관문에서 밀려난(_drop) 문항은 후보에서 뺀다 */
+    var pool = d.q.filter(function (q) { return !q._drop && (type === 'sa' ? q.t === 'sa' : q.t === 'mc'); });
     if (!pool.length) return [];
     var units = opt.units || [];
     var lv = opt.level || '';
@@ -12632,7 +12867,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     Object.keys(cache).forEach(function (k) {
       var d = cache[k];
       var m = metas[k] || {};
-      out.books[k] = { q: d.q.length, chunks: (m.chunks || []).length, got: Object.keys(d._got).length, done: !!d._done };
+      out.books[k] = { q: d.q.filter(function (x) { return !x._drop; }).length, chunks: (m.chunks || []).length, got: Object.keys(d._got).length, done: !!d._done, why: d._why || {} };
     });
     return out;
   }
