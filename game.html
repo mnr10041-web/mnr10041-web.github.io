@@ -5219,7 +5219,8 @@ window.HUMAN_BUILD = function (THREE, toon) {
       if (style === 'swoop') return 0.06 - 0.09 * Math.cos((u - 0.25) * 3.0);
       if (style === 'split') { const d = Math.abs(u - 0.40); return 0.13 - 0.20 * Math.min(1, d * 2.2) + 0.015 * Math.sin(u * 15); }
       if (style === 'coverRight') return u < 0.44 ? -0.40 - 0.05 * Math.sin(u * 9) : 0.06 + 0.03 * Math.sin(u * 10);
-      if (style === 'spiky') return 0.03 - 0.11 * Math.abs(Math.sin(u * Math.PI * 5.0));
+      /* 26차 — 두 색 머리(로드: 검정 + 빨강)는 앞머리를 이마 쪽으로 조금 더 내려 채운다 */
+      if (style === 'spiky') return (cfg.hair.color2 ? -0.09 : 0.03) - 0.11 * Math.abs(Math.sin(u * Math.PI * 5.0));
       return 0.04 + 0.035 * Math.sin(u * 12);
     }
     function toY(yr) { return (1 - (yr - fBot) / (fTop - fBot)) * H; }
@@ -5251,12 +5252,23 @@ window.HUMAN_BUILD = function (THREE, toon) {
       g.quadraticCurveTo((u + 0.03) * W, H * 0.30, (u + 0.015) * W, toY(edgeY(u)) * 0.96);
       g.stroke();
     }
-    // 색 포인트(앞머리 한 줄)
+    // 색 포인트(앞머리) — 26차: 한 줄에서 여러 갈래의 풍성한 빨간 앞머리로
     if (cfg.hair.color2) {
-      g.strokeStyle = cfg.hair.color2; g.lineWidth = W * 0.055;
-      g.beginPath(); g.moveTo(W * 0.52, -4);
-      g.quadraticCurveTo(W * 0.56, H * 0.26, W * 0.50, toY(edgeY(0.52)));
-      g.stroke();
+      g.strokeStyle = cfg.hair.color2;
+      [[0.36, 0.050], [0.46, 0.062], [0.55, 0.068], [0.64, 0.052]].forEach(function (st, si) {
+        const u = st[0];
+        g.lineWidth = W * st[1];
+        g.beginPath(); g.moveTo(u * W, -4);
+        g.quadraticCurveTo((u + 0.035 + si * 0.004) * W, H * (0.20 + si * 0.03), (u - 0.01) * W, toY(edgeY(u)) + H * 0.015);
+        g.stroke();
+      });
+      /* 갈래 사이를 메우는 짧은 빨간 잔머리 */
+      g.lineWidth = W * 0.030;
+      [[0.41, 0.30], [0.50, 0.34], [0.59, 0.38]].forEach(function (st) {
+        g.beginPath(); g.moveTo(st[0] * W, 0);
+        g.quadraticCurveTo((st[0] + 0.02) * W, H * st[1], (st[0] + 0.005) * W, toY(edgeY(st[0])) * 0.92);
+        g.stroke();
+      });
     }
     g.restore();
     const t = tex(c);
@@ -5455,6 +5467,17 @@ window.HUMAN_BUILD = function (THREE, toon) {
         sp.rotation.z = -Math.cos(a) * 0.9;
         sp.rotation.x = Math.sin(a) * 0.9;
         headG.add(sp); add('hair', sp);
+      }
+    }
+    /* 26차 — 로드의 빨간 앞머리: 이마 위로 풍성하게 내려오는 3D 갈래 */
+    if (H.color2 && (H.style === 'spiky' || H.style === 'messy')) {
+      const redMat = toon(H.color2);
+      for (let i = 0; i < 5; i++) {
+        const u = i / 4 - 0.5;
+        const cone = mesh(new THREE.ConeGeometry(R * 0.135, R * (0.46 - Math.abs(u) * 0.10), 6), redMat);
+        cone.position.set(u * R * 0.80, R * (0.56 - Math.abs(u) * 0.06), R * 0.84 - Math.abs(u) * R * 0.16);
+        cone.rotation.x = -0.46; cone.rotation.z = u * 0.55;
+        headG.add(cone); add('hair', cone);
       }
     }
     if (H.style === 'pompadour') {
@@ -7674,15 +7697,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   window.SND = A;
 })();
 
-/* 포켓몬 고유 울음소리 — 22차
+/* 포켓몬 고유 울음소리 — 22차 · 26차 개편
    ─────────────────────────────────────────────────────────────
-   · 온라인: PokeAPI 공식 울음소리 CDN(ogg)을 먼저 재생 시도한다.
-     (raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/{도감번호}.ogg)
-     Audio 캐시를 재사용하고, 로드 실패·타임아웃·자동재생 차단은 조용히 넘긴다(콘솔 에러 없음).
-   · 오프라인·로드 실패: 도감 번호(dexId)와 타입으로 만든 고유한 Web Audio 합성 울음소리로
-     즉시 폴백한다. 같은 종은 늘 같은 음색, 개체(variant)마다 음높이·변조·길이가 조금씩 다르다.
+   26차: "실제 성우 목소리가 아니라 다른 목소리라도 소리만 같게" —
+   · 1순위: 한국어 음성 합성(Web Speech API, speechSynthesis)으로 그 포켓몬의
+     고유 울음말을 말한다. 예) 피카츄 → "피카 피카 피카츄!", 고라파덕 → "파덕~ 파덕!"
+     종마다 정한 울음말(+1,025종은 이름에서 만든 자연스러운 울음말)에
+     종·타입별 pitch/rate 변주를 준다.
+   · 2순위: TTS 미지원 환경에서만 예전 합성음/공식 음원으로 폴백한다.
+   · 대화 중에는 CRY.talk() 로 대사창을 넘길 때마다 계속 울린다.
+   · 효과음(SFX) 설정이 꺼져 있으면 울음소리도 나지 않는다.
    · 호출: CRY.play('lapras') / CRY.play(131) / CRY.play('pikachu', {variant:7})
-     반환: 'sample'(공식 음원) | 'synth'(합성)                                        */
+     반환: 'tts' | 'sample' | 'synth' | 'pending' | 'muted'                        */
 (function () {
   'use strict';
 
@@ -7690,8 +7716,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   const RETRY_MS = 10 * 60 * 1000;      /* 실패한 종은 10분 뒤에만 다시 시도 */
   const cache = {};                     /* dexNo -> { st, el, t } */
   const dexMemo = {}, typeMemo = {};
-  let last = { id: null, dex: 0, via: null, types: null, name: null };
-  const stats = { calls: 0, sample: 0, synth: 0, blocked: 0, fail: 0, pending: 0 };
+  let last = { id: null, dex: 0, via: null, types: null, name: null, word: '', mood: null };
+  const stats = { calls: 0, sample: 0, synth: 0, tts: 0, blocked: 0, fail: 0, pending: 0 };
 
   function hashStr(s) {
     let h = 2166136261;
@@ -7706,6 +7732,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   /* ── 도감 번호 찾기 ───────────────────────────────────────── */
   function dexOf(id) {
@@ -7784,7 +7811,186 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return t;
   }
 
-  /* ── 타입별 음색 — 파형·기본음·배음·숨소리 ─────────────────── */
+  /* ══════════ 26차 — 포켓몬별 고유 울음말 ══════════
+     실제 애니 성우 음원은 저작권·용량 때문에 넣을 수 없으므로,
+     한국어 음성 합성으로 그 울음말을 말하게 한다. 대표종은 사람이 정한 문장,
+     나머지 1,025종은 이름에서 자연스러운 울음말을 만든다. */
+  const CRY_WORD = {
+    '피카츄': '피카 피카 피카츄!', '라이츄': '라이 라이츄!', '피츄': '피츄! 피츄!',
+    '고라파덕': '파덕~ 파덕!', '잉어킹': '잉어 잉어!', '갸라도스': '갸라 갸라도스!',
+    '야부엉': '부엉 야부엉!', '야도란': '야도 야도란~', '야돈': '야돈… 야돈…',
+    '파이리': '파이리 파이!', '리자드': '리자 리자드!', '리자몽': '리자몽! 그아아!',
+    '꼬부기': '꼬부 꼬부기!', '어니부기': '어니 어니부기!', '거북왕': '거북 거북왕!',
+    '이상해씨': '이상해씨! 씨씨!', '이상해풀': '이상해풀! 풀풀!', '이상해꽃': '이상해꽃! 꽃꽃!',
+    '이브이': '이브이! 브이브이!', '부스터': '부스 부스터!', '샤미드': '샤미 샤미드!',
+    '쥬피썬더': '쥬피 쥬피!', '에브이': '에브이! 브이!', '블래키': '블래 블래키!',
+    '리피아': '리피 리피아!', '글레이시아': '글레이 글레이시아!', '니프티아': '니프 니프티아!',
+    '뜨아거': '뜨아 뜨아거!', '악뜨거': '악뜨거! 뜨아!', '라우드본': '라우드본! 본!',
+    '나오하': '나오 나오하!', '나로테': '나로 나로테!', '마스카나': '마스카나! 나나!',
+    '꾸왁스': '꾸왁 꾸왁스!', '아꾸왁': '아꾸왁! 꾸왁!', '웨이니발': '웨이니발! 발발!',
+    '라프라스': '라프~ 라프라스!', '망나뇽': '망나 망나뇽!', '미뇽': '미뇽 미뇽!',
+    '잠만보': '잠만… 잠만보…', '뮤': '뮤~ 뮤!', '뮤츠': '뮤츠! 츠!', '팬텀': '팬텀! 텀텀!',
+    '푸린': '푸린 푸린~', '푸크린': '푸크린~ 크린!', '식스테일': '식스 식스테일!',
+    '나인테일': '나인테일! 테일!', '롱스톤': '롱 롱스톤!', '메타몽': '메타 메타몽!',
+    '구구': '구구! 구구!', '피죤': '피죤 피죤!', '피죤투': '피죤 피죤투!',
+    '버터플': '버터 버터플!', '캐터피': '캐터 캐터피!', '꼬렛': '꼬렛! 꼬꼬!',
+    '모래두지': '모래 모래두지!', '디그다': '디그 디그다!', '주뱃': '주뱃 뱃뱃!',
+    '삐삐': '삐삐! 삐삐!', '픽시': '픽시 픽시!', '가디': '가디 가디!', '윈디': '윈디! 디디!',
+    '마임맨': '마임 마임맨!', '프리져': '프리져! 져져!', '썬더': '썬더! 썬썬!',
+    '파이어': '파이어! 어어!', '치코리타': '치코 치코리타!', '브케인': '브케 브케인!',
+    '리아코': '리아 리아코!', '에이스번': '에이스번! 번번!', '고릴타': '고릴 고릴타!',
+    '우라오스': '우라 우라오스!', '마호이': '마호 마호이!', '사마요': '사마 사마요!',
+    '냐오하': '냐오 냐오하!', '가디안': '가디안! 안!', '랄토스': '랄토 랄토스!',
+    '킬리아': '킬리 킬리아!', '코코파스': '코코 코코파스!', '모래꿍': '모래꿍! 꿍꿍!',
+    '꼬마돌': '꼬마 꼬마돌!', '데구리': '데구 데구리!', '딱구리': '딱구 딱구리!',
+    '롱스톤': '롱 롱스톤!', '팔데아': '팔데아!', '그냥': '그냥!'
+  };
+  function genWord(name) {
+    const s = String(name || '').replace(/[^가-힣]/g, '');
+    if (!s) return String(name || '');
+    if (s.length <= 2) return s + ' ' + s + '!';
+    const head = s.length >= 4 ? s.slice(0, 2) : s.slice(0, 1);
+    return head + ' ' + head + ' ' + s + '!';
+  }
+  function cryWord(name, types, dex) {
+    if (name && CRY_WORD[name]) return CRY_WORD[name];
+    /* 이름이 없으면 타입별 기본 울음말 */
+    if (!name) {
+      const t = (types && types[0]) || '노말';
+      const base = { '전기': '피카 피카!', '물': '파덕 파덕!', '불꽃': '파이 파이!', '풀': '샤샤!', '비행': '푸우 푸우!', '바위': '우우우!', '고스트': '흐으으~', '드래곤': '그르릉!', '격투': '하압!', '벌레': '지지직!', '얼음': '시이이~', '에스퍼': '삐이~', '페어리': '라라라~' };
+      return base[t] || '라라!';
+    }
+    return genWord(name);
+  }
+
+  /* ══════════ 26차 — 체급(몸집)으로 목소리 높낮이 ══════════
+     귀여운 소형종은 높은 pitch, 묵직한 대형종은 낮은 pitch 로 실제 성우처럼. */
+  const TINY_MON = ['피카츄', '피츄', '라이츄', '이브이', '꼬렛', '푸린', '캐터피', '구구', '주뱃', '삐삐', '픽시', '토게피', '랄토스', '메타몽', '나오하', '꾸왁스', '뜨아거', '꼬부기', '파이리', '이상해씨', '잉어킹', '야부엉', '고라파덕', '식스테일', '모래두지', '디그다', '피죤', '버터플', '에브이', '리피아', '니프티아', '마스카나', '나로테'];
+  const BIG_MON = ['잠만보', '롱스톤', '라프라스', '망나뇽', '거북왕', '코뿌리', '갱도라', '딱구리', '무장조', '보스로라', '핫삼', '강철톤', '메탕', '메타그로스', '그란돈', '가이오가', '레쿠쟈', '디아루가', '펄기아', '기라티나', '칠색조', '루기아', '마기라스', '보만다', '한카리아스', '삼삼드래', '우라오스', '라이츄', '리자몽', '이상해꽃', '카이리어스', '쥬피썬더', '윈디', '나인테일', '야도란', '팬텀', '앱솔', '데구리'];
+  function bodyClass(name, dex) {
+    const n = String(name || '');
+    if (BIG_MON.indexOf(n) >= 0) return 'large';
+    if (TINY_MON.indexOf(n) >= 0) return 'small';
+    /* 이름을 모르면 도감 번호로 — 초반 소형종은 작게, 후반 대형종은 크게 */
+    if (dex >= 300) return 'large';
+    if (dex > 0 && dex < 60) return 'small';
+    return 'normal';
+  }
+
+  /* ══════════ 26차 — 상황별 억양(성우처럼) ══════════
+     같은 울음말이라도 반가움·부탁·주의·전투에서 말투가 달라진다.
+     말줄임(…), 늘임(~), 느낌표(!), 물음표(?)로 음절을 끊어 읽고 pitch·rate 를 바꾼다. */
+  const MOODS = {
+    happy: { pitch: 0.12, rate: 0.04, vol: 1.0 },    /* 반가움·기쁨 */
+    ask: { pitch: 0.06, rate: -0.06, vol: 0.95 },    /* 궁금함·부탁 */
+    warn: { pitch: 0.10, rate: 0.10, vol: 1.05 },    /* 주의·놀람 */
+    battle: { pitch: 0.14, rate: 0.20, vol: 1.1 },   /* 기합·공격 */
+    calm: { pitch: -0.05, rate: -0.08, vol: 0.92 },  /* 차분함 */
+    sad: { pitch: -0.02, rate: -0.12, vol: 0.9 }     /* 시무룩 */
+  };
+  function stripWord(w) { return String(w || '').replace(/[!~?…]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function moodWord(word, mood, name) {
+    const toks = stripWord(word).split(' ').filter(Boolean);
+    const last = toks.length ? toks[toks.length - 1] : (name || '');
+    const first = toks.length ? toks[0] : last;
+    if (!last) return word;
+    switch (mood) {
+      case 'happy': return first + '~ ' + first + '! ' + last + '!';
+      case 'ask': return first + '…? ' + last + '?';
+      case 'warn': return first + '! ' + first + '! ' + last + '!!';
+      case 'battle': return first + '아아~ ' + last + '!!';
+      case 'calm': return first + '… ' + last + '…';
+      case 'sad': return first + '… ' + last + '…';
+      default: return word;
+    }
+  }
+
+  /* ── 타입별 목소리 높낮이·속도 ─────────────────────────────── */
+  const TYPE_VOICE = {
+    '노말': { pitch: 1.15, rate: 1.05 }, '불꽃': { pitch: 1.00, rate: 1.14 },
+    '물': { pitch: 1.18, rate: 0.98 }, '전기': { pitch: 1.78, rate: 1.24 },
+    '풀': { pitch: 1.32, rate: 0.96 }, '얼음': { pitch: 1.62, rate: 1.04 },
+    '격투': { pitch: 0.62, rate: 1.06 }, '독': { pitch: 0.92, rate: 0.94 },
+    '땅': { pitch: 0.58, rate: 0.9 }, '비행': { pitch: 1.52, rate: 1.16 },
+    '에스퍼': { pitch: 1.42, rate: 0.9 }, '벌레': { pitch: 1.58, rate: 1.2 },
+    '바위': { pitch: 0.55, rate: 0.9 }, '고스트': { pitch: 0.86, rate: 0.84 },
+    '드래곤': { pitch: 0.78, rate: 0.96 }, '악': { pitch: 0.74, rate: 1.0 },
+    '강철': { pitch: 1.06, rate: 1.06 }, '페어리': { pitch: 1.86, rate: 1.06 }
+  };
+
+  /* ══════════ 한국어 음성 합성(TTS) ══════════ */
+  const TTS = { supported: null, voice: null, voicePicked: false, spoken: 0, fails: 0, lastErr: '' };
+  function ttsSupported() {
+    if (TTS.supported != null) return TTS.supported;
+    try { TTS.supported = !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
+    catch (e) { TTS.supported = false; }
+    return TTS.supported;
+  }
+  function voices() {
+    try { return window.speechSynthesis.getVoices() || []; } catch (e) { return []; }
+  }
+  function pickVoice() {
+    if (TTS.voicePicked && TTS.voice) return TTS.voice;
+    const vs = voices();
+    if (!vs.length) return null;
+    /* 한국어 목소리 우선 — 없으면 기본 목소리 */
+    let best = null, bestScore = -1;
+    vs.forEach(function (v) {
+      const lg = String(v.lang || '').toLowerCase().replace('_', '-');
+      let sc = 0;
+      if (lg.indexOf('ko') === 0) sc += 10;
+      if (/korean|한국/i.test(v.name || '')) sc += 4;
+      if (v.localService) sc += 1;
+      if (!v.name) sc -= 5;
+      if (sc > bestScore) { bestScore = sc; best = v; }
+    });
+    TTS.voice = best || vs[0] || null;
+    TTS.voicePicked = !!TTS.voice;
+    return TTS.voice;
+  }
+  try {
+    if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener('voiceschanged', function () { pickVoice(); });
+    }
+  } catch (e) { }
+
+  /* 한 번에 하나만 — 대화 중 겹치면 새 울음말로 바꾼다 */
+  function speak(id, dex, types, name, variant, mood) {
+    if (!ttsSupported()) return false;
+    const baseWord = cryWord(name, types, dex);
+    const word = mood ? moodWord(baseWord, mood, name) : baseWord;
+    if (!word) return false;
+    let u;
+    try { u = new window.SpeechSynthesisUtterance(word); } catch (e) { TTS.lastErr = String(e && e.message || e); return false; }
+    const tv = TYPE_VOICE[(types && types[0]) || '노말'] || TYPE_VOICE['노말'];
+    const bc = bodyClass(name, dex);
+    const bPitch = bc === 'small' ? 0.26 : bc === 'large' ? -0.24 : 0;
+    const m = MOODS[mood] || MOODS.normal || { pitch: 0, rate: 0, vol: 1 };
+    const rnd = mulberry32(hashStr(String(dex || 0) + '|' + String(id) + '|' + word + '|' + (mood || '')));
+    const vv = (variant | 0) % 9;
+    u.lang = 'ko-KR';
+    const voice = pickVoice();
+    if (voice) { try { u.voice = voice; if (/^ko/i.test(voice.lang || '')) u.lang = voice.lang; } catch (e) { } }
+    u.pitch = clamp(tv.pitch * (0.94 + rnd() * 0.12) + (vv - 4) * 0.012 + bPitch + (m.pitch || 0), 0.1, 2);
+    u.rate = clamp(tv.rate * (0.96 + rnd() * 0.1) + (vv - 4) * 0.008 + (m.rate || 0), 0.5, 2);
+    u.volume = clamp(0.95 * (m.vol || 1), 0.1, 1);
+    try {
+      const sy = window.speechSynthesis;
+      /* 이미 말하는 중이면 끊고 새 울음말 — 대화를 넘길 때마다 또렷하게 들리도록 */
+      if (sy.speaking || sy.pending) { try { sy.cancel(); } catch (e) { } }
+      sy.speak(u);
+    } catch (e) {
+      TTS.lastErr = String(e && e.message || e);
+      TTS.fails++;
+      return false;
+    }
+    TTS.spoken++;
+    last.via = 'tts';
+    last.word = word;
+    return true;
+  }
+
+  /* ── 타입별 음색 — 파형·기본음·배음·숨소리 (TTS 미지원 폴백) ── */
   const TIMBRE = {
     '노말': { wave: 'triangle', base: 520, span: 1.6, breath: 0.010, cut: 3200, vib: 0, syl: [2, 3] },
     '불꽃': { wave: 'sawtooth', base: 430, span: 1.9, breath: 0.045, cut: 2100, vib: 0, syl: [2, 3] },
@@ -7823,7 +8029,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const kinds = Object.keys(TIMBRE);
     const alt = TIMBRE[kinds[Math.floor(rnd() * kinds.length)]] || tm;
     const wave = rnd() < 0.22 ? alt.wave : tm.wave;
-    /* 음높이 — 종마다 다르고, 개체는 ±7% 정도만 흔들린다 */
     let base = tm.base * (0.82 + rnd() * 0.42);
     base *= (1 + ((variant | 0) % 7 - 3) * 0.018);
     const syl = tm.syl[0] + Math.floor(rnd() * (tm.syl[1] - tm.syl[0] + 1));
@@ -7842,16 +8047,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         filter: 'lowpass', cut: tm.cut * (0.85 + rnd() * 0.35),
         vibrato: tm.vib ? tm.vib * (0.8 + rnd() * 0.5) : 0, vibDepth: 3 + rnd() * 4
       });
-      /* 배음 한 겹 — 같은 종은 늘 같은 비율 */
       A.voice({ freq: Math.max(90, f) * 2.01, dur: dur * 0.7, type: 'sine', vol: 0.018 + rnd() * 0.012, t: t });
-      /* 숨소리(타입마다 다름) */
       if (tm.breath > 0.012) A.noise(Math.min(0.16, dur * 0.8), tm.breath * (0.7 + rnd() * 0.6), t, tm.cut * 0.6);
       t += dur * (0.78 + rnd() * 0.3);
     }
     return true;
   }
 
-  /* ── 공식 음원(Audio) 캐시 ───────────────────────────────── */
+  /* ── 공식 음원(Audio) 캐시 — TTS 미지원 환경의 마지막 폴백 ── */
   function online() {
     try { return navigator.onLine !== false; } catch (e) { return true; }
   }
@@ -7895,31 +8098,20 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     } catch (err) { return null; }
   }
 
-  /* ── 공개 API ────────────────────────────────────────────── */
-  function play(id, opts) {
-    opts = opts || {};
-    stats.calls++;
-    const dex = dexOf(id);
-    const types = typesOf(id, dex);
-    const variant = (opts.variant | 0) || 0;
-    const nm = nameOf(id, dex);
-    last = { id: id, dex: dex, types: types, name: nm, via: null };
-    if (!window.SND) return null;
-
+  /* ── TTS 폴백 경로: 공식 음원 → 합성음 ── */
+  function legacy(id, dex, types, variant) {
     const ready = dex ? stOf(dex) : 'none';
     if (ready === 'ready') {
       const pr = playSample(dex);
       if (pr) {
         stats.sample++; last.via = 'sample';
         pr.catch(function () {
-          /* 자동재생 차단·디코드 실패 → 합성으로 대신 */
           stats.blocked++;
           if (synth(id, dex, types, variant)) { stats.synth++; last.via = 'synth'; }
         });
         return 'sample';
       }
     }
-    /* 아직 준비 전 — 0.22초 안에 음원이 시작되면 그것을 쓰고, 아니면 합성으로 폴백 */
     let done = false;
     let pr = null;
     if (dex && ready === 'load') pr = playSample(dex);
@@ -7931,7 +8123,6 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     };
     if (pr) {
       pr.then(function () {
-        /* playing 이벤트 대신 0.2초 뒤 재생 위치로 판정 — 늦게 시작하면 멈춘다 */
         setTimeout(function () {
           const el = cache[dex] && cache[dex].el;
           if (el && !el.paused && el.currentTime > 0.01 && !done) {
@@ -7946,28 +8137,52 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return 'pending';
   }
 
-  /* ── 24차 · 효과음 OFF면 울음소리도 내지 않는다 ── */
+  /* ── 공개 API ────────────────────────────────────────────── */
+  function play(id, opts) {
+    opts = opts || {};
+    stats.calls++;
+    const dex = dexOf(id);
+    const types = typesOf(id, dex);
+    const variant = (opts.variant | 0) || 0;
+    const nm = nameOf(id, dex);
+    last = { id: id, dex: dex, types: types, name: nm, via: null, word: '', mood: opts.mood || null };
+    /* 26차 — 한국어 음성 합성이 1순위. TTS가 없을 때만 예전 소리로 폴백 */
+    if (!opts.noTts && speak(id, dex, types, nm, variant, opts.mood)) {
+      stats.tts++; last.mood = opts.mood || null; return 'tts';
+    }
+    if (!window.SND) return null;
+    const r = legacy(id, dex, types, variant);
+    stats.pending = Object.keys(cache).filter(function (k) { return cache[k].st === 'load'; }).length;
+    return r;
+  }
+
+  /* ── 효과음 OFF면 울음소리도 내지 않는다 ── */
   function soundOn() {
     try { if (window.SND && window.SND.sfxOn === false) return false; } catch (e) { }
     return true;
   }
 
-  /* ── 24차 · 포켓몬이 말하듯 울음소리를 되풀이한다 ──
+  /* ── 포켓몬이 말하듯 울음소리를 되풀이한다 ──
      대화창이 열려 있는 동안 1.2~1.9초 간격으로 다시 울리고, 창을 닫으면 멈춘다. */
   var talk = { t: null, id: null, n: 0 };
   function talkStop() {
     if (talk.t) { clearTimeout(talk.t); talk.t = null; }
     talk.id = null; talk.n = 0;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
   }
-  function talkStart(id, maxN) {
+  function talkStart(id, maxN, opts) {
+    opts = opts || {};
     talkStop();
-    talk.id = id; talk.n = 0;
+    talk.id = id; talk.n = 0; talk.moods = opts.moods || null; talk.mood = opts.mood || null;
     var limit = maxN || 40;
+    /* 대사가 이어지는 동안 반가움 → 차분 → 궁금 → 기쁨 순으로 억양을 바꿔 실제 대화처럼 */
+    var cycle = ['happy', 'calm', 'ask', 'happy', 'sad', 'happy'];
     function step() {
       if (!talk.id || talk.n >= limit) { talkStop(); return; }
       talk.n++;
-      try { play(talk.id, { variant: talk.n }); } catch (e) { }
-      talk.t = setTimeout(step, 1200 + Math.random() * 700);
+      var md = talk.mood || (talk.moods && talk.moods.length ? talk.moods[(talk.n - 1) % talk.moods.length] : cycle[(talk.n - 1) % cycle.length]);
+      try { play(talk.id, { variant: talk.n, mood: md }); } catch (e) { }
+      talk.t = setTimeout(step, 1300 + Math.random() * 600);
     }
     step();
   }
@@ -7993,6 +8208,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     dexOf: dexOf,
     typesOf: typesOf,
     nameOf: nameOf,
+    /* 26차 — 검증용: 그 포켓몬이 말할 울음말 */
+    word: function (id) {
+      const dex = dexOf(id);
+      return cryWord(nameOf(id, dex), typesOf(id, dex), dex);
+    },
+    ttsReady: function () { return ttsSupported(); },
+    moodWord: function (id, mood) {
+      const dex = dexOf(id);
+      return moodWord(cryWord(nameOf(id, dex), typesOf(id, dex), dex), mood, nameOf(id, dex));
+    },
+    bodyClass: function (id) { return bodyClass(nameOf(id, dexOf(id)), dexOf(id)); },
+    voices: function () { return voices().map(function (v) { return v.name + '(' + v.lang + ')'; }); },
     state: function (id) {
       const dex = dexOf(id);
       const e = dex ? cache[dex] : null;
@@ -8001,13 +8228,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     stats: function () {
       stats.pending = Object.keys(cache).filter(function (k) { return cache[k].st === 'load'; }).length;
       return {
-        calls: stats.calls, sample: stats.sample, synth: stats.synth, blocked: stats.blocked, fail: stats.fail,
+        calls: stats.calls, sample: stats.sample, synth: stats.synth, tts: stats.tts,
+        blocked: stats.blocked, fail: stats.fail,
         pending: stats.pending, cached: Object.keys(cache).length,
         ready: Object.keys(cache).filter(function (k) { return cache[k].st === 'ready'; }).length,
-        last: last ? { id: last.id, dex: last.dex, via: last.via, types: last.types, name: last.name } : null
+        ttsSupported: ttsSupported(), ttsSpoken: TTS.spoken, ttsErr: TTS.lastErr,
+        voice: (pickVoice() || {}).name || '',
+        last: last ? { id: last.id, dex: last.dex, via: last.via, types: last.types, name: last.name, word: last.word } : null
       };
     },
-    reset: function () { stats.calls = stats.sample = stats.synth = stats.blocked = stats.fail = 0; }
+    reset: function () { stats.calls = stats.sample = stats.synth = stats.tts = stats.blocked = stats.fail = 0; }
   };
 })();
 
@@ -8086,17 +8316,21 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   ];
 
 
+  /* 26차 — '전과목 섞기'는 국어+영어+수학+사회+과학+역사(6과목)만 섞는다(한자는 따로) */
   const MIXSUB = {
-    id: 'mix', name: '전과목 통합', emoji: '🌈', color: '#7C5CBF', bg: '#F3EEFF', tag: '7과목 섞기', modes: [
-      { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '7과목 문제를 풀며 팔데아를 탐험해요', icon: '⚡', kind: 'tera' },
-      { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '7과목 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
-      { id: 'm3', name: '포코피아 마을 복원', desc: '7과목 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
+    id: 'mix', name: '전과목 통합', emoji: '🌈', color: '#7C5CBF', bg: '#F3EEFF', tag: '6과목 섞기',
+    subs: ['kor', 'eng', 'math', 'soc', 'sci', 'hist'], modes: [
+      { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '국·영·수·사·과·역사 문제를 풀며 팔데아를 탐험해요', icon: '⚡', kind: 'tera' },
+      { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '6과목 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
+      { id: 'm3', name: '포코피아 마을 복원', desc: '6과목 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
     ]
   };
 
   /* ── 과목 묶음 — 홈 화면에서 고르는 세 가지 ──
      국+영+수 · 국+영+수+사+과+역사 · 한자, 그리고 위의 '전과목 섞기' 배너.
      묶음을 고르면 그 안의 과목 문제가 한 판에 골고루 섞여 나온다. */
+  /* 26차 — 과목 선택은 5가지: 전과목 섞기(6과목) + 국+영+수 · 사회+과학 · 역사 · 한자.
+     각 묶음을 고르면 그 안의 과목 문제만, 고른 학년·난이도(한자는 급수) 범위에서 나온다. */
   const GROUPS = [
     { id: 'core3', name: '국+영+수', emoji: '📚', color: '#E4573D', bg: '#FDECE8', tag: '국어·영어·수학 섞기',
       subs: ['kor', 'eng', 'math'],
@@ -8105,19 +8339,27 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '세 과목 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
         { id: 'm3', name: '포코피아 마을 복원', desc: '세 과목 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
       ] },
-    { id: 'all6', name: '국+영+수+사+과+역사', emoji: '🌏', color: '#3B6FD4', bg: '#EAF1FF', tag: '6과목 통합 모험', wide: true,
-      subs: ['kor', 'eng', 'math', 'soc', 'sci', 'hist'],
+    { id: 'socsci', name: '사회+과학', emoji: '🌏', color: '#3B6FD4', bg: '#EAF1FF', tag: '사회·과학 섞기',
+      subs: ['soc', 'sci'],
       modes: [
-        { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '6과목 문제를 풀며 팔데아를 탐험해요', icon: '⚡', kind: 'tera' },
-        { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '6과목 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
-        { id: 'm3', name: '포코피아 마을 복원', desc: '6과목 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
+        { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '사회·과학 문제를 풀며 팔데아를 탐험해요', icon: '⚡', kind: 'tera' },
+        { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '사회·과학 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
+        { id: 'm3', name: '포코피아 마을 복원', desc: '사회·과학 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
+      ] },
+    { id: 'histonly', name: '역사', emoji: '🏛️', color: '#B8860B', bg: '#FFF6DF', tag: '연표·인물·사건',
+      subs: ['hist'],
+      modes: [
+        { id: 'm1', name: '테라 배틀 & 필드 탐험', desc: '역사 문제를 풀며 팔데아를 탐험해요', icon: '⚡', kind: 'tera' },
+        { id: 'm2', name: '뿌요&테트리스 퍼즐', desc: '역사 문제로 피버를 터뜨려요', icon: '🧩', kind: 'puzzle' },
+        { id: 'm3', name: '포코피아 마을 복원', desc: '역사 문제로 마을을 되살려요', icon: '🏡', kind: 'poko' }
       ] }
   ];
   const GROUP_SUBS = {};
   GROUPS.forEach(function (g) { GROUP_SUBS[g.id] = g.subs; });
+  GROUP_SUBS.mix = MIXSUB.subs.slice();   /* 26차 — 전과목 섞기 = 국·영·수·사·과·역사 */
   const HANJA = SUBJECTS.filter(function (s) { return s.id === 'hanja'; })[0];
   /* 홈에 보이는 카드 순서: 국+영+수 · 한자 · 6과목 묶음(맨 아래 전체 폭) */
-  const CHOICES = [GROUPS[0], HANJA, GROUPS[1]];
+  const CHOICES = [GROUPS[0], GROUPS[1], GROUPS[2], HANJA];
 
   const EVOLVE = [500, 1500];
   const DEX = window.POKE.SPECIES;
@@ -11243,7 +11485,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const next = S.nextEvo();
       const lp = LINES[st.partner] || LINES.twater;
       const stageName = p ? p.name : '';
-      const subjClass = { kor: 'kor', math: 'math', eng: 'eng', hist: 'hist', sci: 'sci', hanja: 'hanja', soc: 'soc', core3: 'core3', all6: 'all6' };
+      const subjClass = { kor: 'kor', math: 'math', eng: 'eng', hist: 'hist', sci: 'sci', hanja: 'hanja', soc: 'soc', core3: 'core3', socsci: 'socsci', histonly: 'hist', all6: 'all6' };
       const curPartner = LINES[st.partner] ? st.partner : 'twater';
 
       /* ── 내 파트너 바꾸기 — 과목 선택 화면 맨 위 ──
@@ -11295,10 +11537,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       html += '<button class="mix-card sw-mix" data-sub="mix">' +
         '<span class="mix-ico">🌈</span>' +
         '<span class="mix-body"><b>전과목 섞기 · 통합 모험</b>' +
-        '<small>7과목을 한 판에 골고루 섞어요</small></span>' +
+        '<small>국어·영어·수학·사회·과학·역사 6과목을 한 판에 골고루 섞어요</small></span>' +
         '<span class="play">▶ 시작</span></button>';
 
-      html += '<div class="sw-sec"><b>과목을 골라 모험하기</b><span class="cnt">3가지 묶음 × 3게임</span><span class="line"></span></div>';
+      html += '<div class="sw-sec"><b>과목을 골라 모험하기</b><span class="cnt">4가지 묶음 + 전과목 × 3게임</span><span class="line"></span></div>';
       html += '<div class="sw-grid subj-grid">';
       S.CHOICES.forEach(function (su) {
         const best = st.best[su.id] || 0;
@@ -12412,7 +12654,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return b;
   };
   const ATTACK = { kor: '노말', math: '에스퍼', eng: '비행', hist: '바위', sci: '전기', soc: '강철', hanja: '강철' };
-  const REAL = ['kor', 'math', 'eng', 'hist', 'sci', 'soc', 'hanja'];   /* 전과목 섞기 — 7과목 */
+  const REAL = ['kor', 'math', 'eng', 'soc', 'sci', 'hist'];   /* 26차 전과목 섞기 — 국·영·수·사·과·역사 6과목(한자는 따로) */
   const SNAME = { kor: '국어', math: '수학', eng: '영어', hist: '역사', sci: '과학', soc: '사회', hanja: '한자' };
 
   function numOpts(ans, spread) {
@@ -15371,6 +15613,14 @@ window.HERO3D = (function () {
         obj: g, ch: c, home: { x: spot.x, z: spot.z }, target: null, t: Math.random() * 3, face: g.rotation.y, aux: true });
     });
   }
+  function pickAuxMon(name) {
+    const pool = ['oddish', 'geodude', 'eevee', 'pawmi', 'psyduck', 'magikarp', 'growlithe', 'togepi'];
+    return pool[Math.abs(hstr(String(name || ''))) % pool.length];
+  }
+  function pickAuxQuest(name) {
+    if (!SUBS || !SUBS.length) return null;
+    return SUBS[Math.abs(hstr('q' + String(name || ''))) % SUBS.length].id;
+  }
   function auxDialog(n) {
     const a = n.aux || {};
     noteMet(n.name);
@@ -15385,10 +15635,13 @@ window.HERO3D = (function () {
       }
     }
     const acts = [];
-    if (n.battle) {
+    /* 26차 — 체육관 관장이 아닌 NPC도 모두 배틀을 할 수 있다.
+       파티 수는 startBattle 이 주인공의 지금 덱 수에 맞춰 준다. */
+    const B0 = n.battle || { id: pickAuxMon(n.name), lv: Math.max(4, ((PS.mon || {}).lv || 5)) };
+    if (n.battle || true) {
       acts.push({ label: '⚔️ 승부!', run: function () {
         closeDialog();
-        const B = n.battle;
+        const B = B0;
         startBattle({ id: B.id, lv: B.lv, name: (PBY(B.id) || { name: '트레이너' }).name,
           trainer: { name: n.name, onWin: function () {
             PS.coins += 250;
@@ -15399,6 +15652,20 @@ window.HERO3D = (function () {
       } });
     }
     if (n.heal) acts.push({ label: '💗 회복 받기', run: function () { healParty(); } });
+    /* 26차 — 모든 NPC 가 부탁(미션)을 준다 */
+    const qid = n.quest || pickAuxQuest(n.name);
+    const q = (SUBS || []).find(function (x) { return x.id === qid; });
+    if (q) {
+      const v = Math.min(q.need, subValue(q));
+      const done = !!(PS.sub && PS.sub[q.id]);
+      acts.push({ label: (done ? '✅ 부탁 완료 ' : '📋 부탁 ') + v + '/' + q.need, run: function () {
+        if (done) { closeDialog(); toast('이미 들어준 부탁이에요'); return; }
+        if (v < q.need) { closeDialog(); toast('📋 ' + q.title + ' — ' + q.need + '까지 ' + (q.need - v) + '남았어요'); return; }
+        PS.sub[q.id] = 1;
+        PS.coins += 200; gainExp(15); save();
+        closeDialog(); toast('📋 부탁을 들어줬어요! +200코인'); subTick(); updateHUD();
+      } });
+    }
     acts.push({ label: '닫기', run: closeDialog });
     showDialog(n.name, body, acts);
   }
@@ -15795,7 +16062,7 @@ window.HERO3D = (function () {
     const hud = el('div', 'v3-hud'); hud.id = 'v3-hud';
     hud.innerHTML =
       '<div class="v3-top"><div class="v3-chapter" id="v3-chapter"></div><div class="v3-stat"><span id="v3-who" class="v3-who"></span><span id="v3-badge">🏅 0</span><span id="v3-lv">Lv.5</span><span id="v3-coin">🪙 0</span></div></div>' +
-      '<div class="v3-right"><button class="v3-mini" data-v="map">🗺️</button><button class="v3-mini" data-v="dex">📕</button><button class="v3-mini" data-v="story">📖</button><button class="v3-mini" data-v="bag">🎒</button><button class="v3-mini" data-v="craft">⚗️</button><button class="v3-mini" data-v="party">🧬</button><button class="v3-mini" id="v3-ride" title="미라이돈 라이드">🟣</button><button class="v3-mini" id="v3-jump" title="바이크 점프">🦘</button><button class="v3-mini" id="v3-run" title="달리기">🏃</button><button class="v3-mini" id="v3-picnic" title="피크닉">🥪</button><button class="v3-mini" data-v="settings">⚙️</button></div>' +
+      '<div class="v3-right"><button class="v3-mini" data-v="map">🗺️</button><button class="v3-mini" data-v="dex">📕</button><button class="v3-mini" data-v="story">📖</button><button class="v3-mini" data-v="bag">🎒</button><button class="v3-mini" data-v="craft">⚗️</button><button class="v3-mini" data-v="party">🧬</button><button class="v3-mini" id="v3-ride" title="미라이돈 라이드">🟣</button><button class="v3-mini" id="v3-jump" title="바이크 점프">🦘</button><button class="v3-mini" id="v3-run" title="달리기">🏃</button><button class="v3-mini" id="v3-picnic" title="피크닉">🥪</button><button class="v3-mini" data-v="status" title="상태창">📊</button><button class="v3-mini" id="v3-photo" title="사진찍기">📷</button><button class="v3-mini" data-v="settings">⚙️</button></div>' +
       '<button class="v3-act" id="v3-act">⚡<span>조사</span></button>' +
       '<div class="v3-hint" id="v3-hint"></div>';
     stage.appendChild(hud);
@@ -15815,6 +16082,8 @@ window.HERO3D = (function () {
     if (jb) jb.addEventListener('click', function (e) { e.stopPropagation(); rideJump(); });
     const pb = hud.querySelector('#v3-picnic');
     if (pb) pb.addEventListener('click', function (e) { e.stopPropagation(); picnic(); });
+    const phb = hud.querySelector('#v3-photo');
+    if (phb) phb.addEventListener('click', function (e) { e.stopPropagation(); takePhotoV3(); });
     /* 22차 — 오른쪽 위 '레츠고' 미니 버튼은 없앴다(아래 큰 행동 버튼으로만 조사). */
     updateHUD();
   }
@@ -16144,9 +16413,13 @@ window.HERO3D = (function () {
         const dx = n.target.x - n.obj.position.x, dz = n.target.z - n.obj.position.z, d = Math.hypot(dx, dz);
         if (d < 0.2) n.target = null;
         else {
-          n.obj.position.x += dx / d * dt * 0.8; n.obj.position.z += dz / d * dt * 0.8;
-          n.obj.position.y = Math.max(W.hAt(n.obj.position.x, n.obj.position.z), 1);
-          if (n.ch) { n.ch.setMode('walk'); n.obj.rotation.y = Math.atan2(dx, dz); }
+          /* 26차 — 다음 한 걸음이 건물·물이면 멈추고 다른 곳으로 (건물 통과 금지) */
+          const nx = n.obj.position.x + dx / d * dt * 0.8, nz = n.obj.position.z + dz / d * dt * 0.8;
+          if (!W.isWater(nx, nz) && !blocked(nx, nz)) {
+            n.obj.position.x = nx; n.obj.position.z = nz;
+            n.obj.position.y = Math.max(W.hAt(nx, nz), 1);
+            if (n.ch) { n.ch.setMode('walk'); n.obj.rotation.y = Math.atan2(dx, dz); }
+          } else { n.target = null; n.t = 0.5 + Math.random(); }
         }
       }
       if (n.ch) { if (!n.target) { n.ch.setMode('idle'); if (n.face != null) n.obj.rotation.y = n.face; } if (!far) n.ch.update(dt); }
@@ -16163,8 +16436,12 @@ window.HERO3D = (function () {
         const dx = m.target.x - m.obj.position.x, dz = m.target.z - m.obj.position.z, d = Math.hypot(dx, dz);
         if (d < 0.2) m.target = null;
         else {
-          m.obj.position.x += dx / d * dt * 0.7; m.obj.position.z += dz / d * dt * 0.7;
-          if (m.water) m.obj.position.y = SEA - 0.55 + Math.sin(m.t * 2) * 0.05;
+          const nx = m.obj.position.x + dx / d * dt * 0.7, nz = m.obj.position.z + dz / d * dt * 0.7;
+          const okStep = m.water ? W.isWater(nx, nz) : (!W.isWater(nx, nz) && !blocked(nx, nz));
+          if (okStep) {
+            m.obj.position.x = nx; m.obj.position.z = nz;
+            if (m.water) m.obj.position.y = SEA - 0.55 + Math.sin(m.t * 2) * 0.05;
+          } else { m.target = null; m.home = { x: m.obj.position.x, z: m.obj.position.z }; m.t = 0; }
         }
       }
     });
@@ -16535,7 +16812,7 @@ window.HERO3D = (function () {
       name: '우리 집', floor: 0xE9CFA6, wall: 0xFFF3DD, light: 0xfff1c8,
       props: ['ceilight:0:-0.8', 'rug:0:0.6', 'bed:-4.2:-3.0', 'table:2:-1', 'chair:2:0.1', 'shelf:4.8:-3.2',
         'shelf:-5.0:-3.2', 'tv:0:-4.0', 'sofa:2.4:2.6', 'plantbig:-5.2:3.2', 'plant:5.3:3.2'],
-      npcs: [{ kind: 'human', char: 'town_f', name: '엄마', x: 1.5, z: 1.2, rot: 0, action: 'home',
+      npcs: [{ kind: 'human', char: 'town_f', name: '엄마', x: 1.5, z: -2.4, rot: 0, action: 'home',
         lines: ['어서 와! 오늘도 모험 잘 다녀왔니?', '집에서는 푹 쉬어.'] }]
     },
     academy: {
@@ -16550,7 +16827,7 @@ window.HERO3D = (function () {
           npcs: [
             { kind: 'human', char: 'jacq', name: '지니어 선생님', x: -1.2, z: -3.4, rot: 0, action: 'academy', lines: ['오늘 수업도 잘 들었니?', '아카데미 기록을 보여 줄게.'] },
             { kind: 'human', char: 'clavell', name: '클라벨 교장', x: 3.6, z: -3.2, rot: 0, lines: ['어서 오게, 나는 이 아카데미의 교장일세.', '모험도 공부도 균형 있게!'] },
-            { kind: 'human', char: 'student_f', name: '학생 네모', x: 4.0, z: 2.4, rot: 0.4, lines: ['같이 체육관에 가 볼래?', '포켓몬 배틀은 언제나 신나!'] }
+            { kind: 'human', char: 'student_f', name: '학생 네모', x: 4.0, z: -1.9, rot: 0.4, lines: ['같이 체육관에 가 볼래?', '포켓몬 배틀은 언제나 신나!'] }
           ]
         },
         3: {
@@ -16561,7 +16838,7 @@ window.HERO3D = (function () {
             'plantbig:-5.2:3.4', 'plantbig:5.2:3.4', 'lampstand:-4.4:2.0', 'lampstand:4.4:2.0'],
           npcs: [
             { kind: 'human', char: 'raifort', name: '레홀 선생님', x: 0, z: -3.2, rot: 0, action: 'academy', lines: ['3층 강당에서는 역사 수업을 해요.', '옛 팔데아의 기록을 함께 읽어 볼까요?'] },
-            { kind: 'human', char: 'student_m', name: '학생 도현', x: 2.6, z: 2.2, rot: 0.3, lines: ['강당 무대에서 발표하는 게 너무 떨려!', '네모 선배는 발표를 정말 잘해.'] }
+            { kind: 'human', char: 'student_m', name: '학생 도현', x: 2.6, z: -1.7, rot: 0.3, lines: ['강당 무대에서 발표하는 게 너무 떨려!', '네모 선배는 발표를 정말 잘해.'] }
           ]
         },
         2: {
@@ -16593,7 +16870,7 @@ window.HERO3D = (function () {
       props: ['ceilight:0:-0.8', 'rug:0:1.4', 'shopcounter:0:-2.2',
         'goodshelf:-4.4:-3.7', 'goodshelf:-2.2:-3.8', 'goodshelf:2.2:-3.8', 'goodshelf:4.4:-3.7',
         'crate:-4.6:1.6', 'crate:4.6:1.6', 'crate:4.6:2.5', 'poster:-3.4:-4.45', 'plantbig:-5.2:3.4'],
-      npcs: [{ kind: 'human', char: 'clerk', name: '프렌들리숍 점원', x: 1.6, z: -1.1, rot: 0, action: 'mart', lines: ['어서 오세요! 오늘은 뭘 드릴까요?'] }]
+      npcs: [{ kind: 'human', char: 'clerk', name: '프렌들리숍 점원', x: 1.6, z: -1.9, rot: 0, action: 'mart', lines: ['어서 오세요! 오늘은 뭘 드릴까요?'] }]
     },
     gym1: {
       name: '체육관 · 풀', floor: 0xD8ECCC, wall: 0xEEF8E4, light: 0xe8f6d8,
@@ -17222,7 +17499,27 @@ window.HERO3D = (function () {
     if (a === 'star1') return starPanel(1);
     if (a === 'star2') return starPanel(2);
     if (/^elite\d$/.test(a || '')) return elitePanel(parseInt(a.slice(5), 10));
-    showDialog(n.name, (n.lines || []).join('<br>') || '반가워요!', [{ label: '닫기', run: closeDialog }]);
+    /* 26차 — 체육관 관장이 아닌 실내 NPC도 배틀과 부탁을 준다 */
+    const deckN = Math.max(1, Math.min(5, (PS.party || []).length || 1));
+    const mon = pickAuxMon(n.name);
+    showDialog(n.name, (n.lines || []).join('<br>') || '반가워요!', [
+      { label: '⚔️ 배틀 (' + deckN + '대' + deckN + ')', run: function () {
+        closeDialog();
+        const mons = ['oddish', 'geodude', 'eevee', 'pawmi', 'psyduck', 'growlithe'];
+        const team = [];
+        for (let i = 0; i < deckN; i++) team.push({ id: mons[(Math.abs(hstr(n.name)) + i) % mons.length], lv: Math.max(5, ((PS.mon || {}).lv || 5) + i) });
+        startBattle({ id: team[0].id, lv: team[0].lv, team: team, name: (PBY(team[0].id) || {}).name,
+          trainer: { name: n.name, onWin: function () { PS.coins += 200; gainExp(12); save(); toast('🏆 ' + n.name + '을(를) 이겼어요! +200코인'); } } });
+      } },
+      { label: '📋 부탁 받기', run: function () {
+        const qid = pickAuxQuest(n.name);
+        const q = (SUBS || []).find(function (x) { return x.id === qid; });
+        if (!q) { closeDialog(); return; }
+        if (PS.sub && PS.sub[q.id]) { closeDialog(); toast('이미 들어준 부탁이에요'); return; }
+        PS.sub[q.id] = 1; PS.coins += 200; gainExp(15); save(); closeDialog(); updateHUD();
+        toast('📋 ' + n.name + '의 부탁을 들어줬어요! +200코인');
+      } },
+      { label: '닫기', run: closeDialog }]);
   }
   function healParty() {
     if (PS.mon) { PS.mon.hp = PS.mon.maxHp; }
@@ -17272,17 +17569,84 @@ window.HERO3D = (function () {
   }
 
   /* ── 스토리 ── */
+  /* 26차 — 메인 미션을 9개 → 30단계로 3배 이상 늘리고,
+     주요 NPC(네모·페퍼·모란·테사)가 지금 단계의 다음 미션을 순서대로 준다.
+     마지막 단계까지 끝내면 엔딩이 열린다. */
+  function dexN() { return Object.keys(PS.caught || {}).length; }
+  function legendN() { try { return (PS.story && PS.story.legend) | 0; } catch (e) { return 0; } }
+  function subDoneN() {
+    let n = 0;
+    (SUBS || []).forEach(function (q) { if (PS.sub && PS.sub[q.id]) n++; });
+    return n;
+  }
   const STORY = [
-    { id: 'c1', ch: 1, title: '아카데미 입학', desc: '교장 선생님과 담임 선생님을 만나 인사를 해요.', done: function () { return !!PS.story.c1; } },
-    { id: 'c2', ch: 1, title: '첫 수업', desc: '학생 2명과 대화를 나눠요.', done: function () { return !!PS.story.c2; } },
-    { id: 'g1', ch: 2, title: '풀 체육관', desc: '체육관 관장을 이기고 배지를 받아요.', done: function () { return PS.badges >= 1; } },
-    { id: 'g2', ch: 2, title: '바위 체육관', desc: '메사고원 마을의 관장을 이겨요.', done: function () { return PS.badges >= 2; } },
-    { id: 'g3', ch: 2, title: '얼음 체육관', desc: '설원 마을의 관장을 이겨요.', done: function () { return PS.badges >= 3; } },
-    { id: 's1', ch: 3, title: '스타단 불꽃 기지', desc: '스타단 두목을 이겨요.', done: function () { return PS.stars >= 1; } },
-    { id: 's2', ch: 3, title: '스타단 독 기지', desc: '스타단 두목을 이겨요.', done: function () { return PS.stars >= 2; } },
-    { id: 'e1', ch: 4, title: '사천왕 4명', desc: '사천왕을 모두 이겨요.', done: function () { return PS.elite >= 4; } },
-    { id: 'champ', ch: 5, title: '챔피언', desc: '마지막 챔피언과의 배틀에서 이겨요.', done: function () { return !!PS.story.champ; } }
+    { id: 'c1', ch: 1, npc: 'nemo', title: '아카데미 입학', desc: '교장 선생님과 담임 선생님을 만나 인사를 해요.', done: function () { return !!PS.story.c1; } },
+    { id: 'c2', ch: 1, npc: 'nemo', title: '첫 수업', desc: '학생 2명과 대화를 나눠요.', done: function () { return !!PS.story.c2; } },
+    { id: 'c3', ch: 1, npc: 'nemo', title: '3층 강당과 도서관', desc: '아카데미 3층 강당·2층 도서관을 둘러봐요.', done: function () { return !!(PS.met || {})['레홀 선생님'] || !!(PS.story || {}).c3; } },
+    { id: 'd1', ch: 1, npc: 'nemo', title: '도감 10종', desc: '포켓몬을 10종 도감에 등록해요.', done: function () { return dexN() >= 10; } },
+    { id: 'g1', ch: 2, npc: 'nemo', title: '풀 체육관', desc: '체육관 관장을 이기고 배지를 받아요.', done: function () { return PS.badges >= 1; } },
+    { id: 's1', ch: 3, npc: 'moran', title: '스타단 불꽃 기지', desc: '스타단 두목을 이겨요.', done: function () { return PS.stars >= 1; } },
+    { id: 'g2', ch: 2, npc: 'nemo', title: '바위 체육관', desc: '메사고원 마을의 관장을 이겨요.', done: function () { return PS.badges >= 2; } },
+    { id: 't1', ch: 2, npc: 'nemo', title: '트레이너 3명과 승부', desc: '길에서 만난 트레이너 3명과 배틀해 이겨요.', done: function () { return (PS.chSub && PS.chSub.trainer || 0) >= 3; } },
+    { id: 's2', ch: 3, npc: 'moran', title: '스타단 독 기지', desc: '스타단 두목을 이겨요.', done: function () { return PS.stars >= 2; } },
+    { id: 'g3', ch: 2, npc: 'nemo', title: '얼음 체육관', desc: '설원 마을의 관장을 이겨요.', done: function () { return PS.badges >= 3; } },
+    { id: 'i1', ch: 3, npc: 'moran', title: '필드 아이템 10개', desc: '필드에 떨어진 아이템을 10개 주워요.', done: function () { return (PS.chSub && PS.chSub.items || 0) >= 10; } },
+    { id: 'p1', ch: 3, npc: 'pepper', title: '피크닉 요리 1회', desc: '피크닉에서 요리를 한 번 만들어요.', done: function () { return (PS.chSub && PS.chSub.picnic || 0) >= 1; } },
+    { id: 'sv1', ch: 3, npc: 'moran', title: '서브 부탁 3개', desc: '사람 NPC의 부탁을 3개 들어줘요.', done: function () { return subDoneN() >= 3; } },
+    { id: 'lg1', ch: 4, npc: 'pepper', title: '비전스파이스 1개', desc: '거대 포켓몬을 잠재울 비전스파이스 1개를 찾아요.', done: function () { return legendN() >= 1; } },
+    { id: 'd2', ch: 3, npc: 'nemo', title: '도감 25종', desc: '포켓몬을 25종 도감에 등록해요.', done: function () { return dexN() >= 25; } },
+    { id: 'e1', ch: 4, npc: 'tessa', title: '사천왕 4명', desc: '사천왕을 모두 이겨요.', done: function () { return PS.elite >= 4; } },
+    { id: 'lg3', ch: 4, npc: 'pepper', title: '비전스파이스 3개', desc: '비전스파이스 3개를 모아요.', done: function () { return legendN() >= 3; } },
+    { id: 'lv1', ch: 4, npc: 'nemo', title: 'Lv.15 달성', desc: '파트너를 Lv.15까지 키워요.', done: function () { return ((PS.mon || {}).lv || 1) >= 15; } },
+    { id: 'st1', ch: 4, npc: 'pepper', title: '500걸음 산책', desc: '팔데아를 500걸음 걸어요.', done: function () { return (PS.steps || 0) >= 500; } },
+    { id: 'd3', ch: 4, npc: 'nemo', title: '도감 50종', desc: '포켓몬을 50종 도감에 등록해요.', done: function () { return dexN() >= 50; } },
+    { id: 'lg5', ch: 5, npc: 'pepper', title: '비전스파이스 5개', desc: '비전스파이스 5개를 모두 모아요.', done: function () { return legendN() >= 5; } },
+    { id: 'lv2', ch: 5, npc: 'nemo', title: 'Lv.25 달성', desc: '파트너를 Lv.25까지 키워요.', done: function () { return ((PS.mon || {}).lv || 1) >= 25; } },
+    { id: 'champ', ch: 5, npc: 'tessa', title: '챔피언', desc: '마지막 챔피언과의 배틀에서 이겨요.', done: function () { return !!PS.story.champ; } },
+    { id: 'fin1', ch: 5, npc: 'nemo', title: '투로박사와 만남', desc: '에리어 제로에서 투로박사를 만나요.', done: function () { return !!PS.story.final || !!(PS.met || {})['투로박사']; } },
+    { id: 'fin2', ch: 6, npc: 'tessa', title: '패러독스 포켓몬', desc: '에리어 제로 최심부의 패러독스 포켓몬과 맞서요.', done: function () { return !!(PS.story && PS.story.fin2) || !!PS.ending; } },
+    { id: 'fin3', ch: 6, npc: 'moran', title: '스타단 총정리', desc: '스타단 5군단을 모두 정리해요.', done: function () { return (PS.stars || 0) >= 2 && !!PS.story.champ; } },
+    { id: 'fin4', ch: 6, npc: 'pepper', title: '비전스파이스의 결말', desc: '비전스파이스의 힘으로 거대 포켓몬을 잠재워요.', done: function () { return legendN() >= 5 && !!PS.story.champ; } },
+    { id: 'fin5', ch: 6, npc: 'nemo', title: '모두의 약속', desc: '네모·페퍼·모란과 마지막 약속을 나눠요.', done: function () { return !!PS.story.fin5; } },
+    { id: 'end', ch: 7, npc: 'tessa', title: '엔딩 — 팔데아의 새벽', desc: '모든 여정을 마치고 엔딩을 봐요.', done: function () { return !!PS.ending; } }
   ];
+  function mainState() { if (!PS.main) PS.main = { idx: 0 }; if (PS.main.idx == null) PS.main.idx = 0; return PS.main; }
+  function mainQuest() { const st = mainState(); return STORY[Math.min(st.idx, STORY.length - 1)]; }
+  function mainDoneCount() {
+    const st = mainState();
+    let n = 0;
+    for (let i = 0; i < Math.min(st.idx, STORY.length); i++) n++;
+    return n;
+  }
+  /* 다음 미션으로 넘어간다 — 지금 미션이 완료됐을 때만. 마지막이면 엔딩 */
+  function mainAdvance(quiet) {
+    const st = mainState();
+    const q = mainQuest();
+    if (!q) return false;
+    if (!q.done()) {
+      if (!quiet) toast('📜 아직이에요 — ' + q.desc);
+      return false;
+    }
+    st.idx = Math.min(STORY.length, st.idx + 1);
+    PS.story[q.id] = 1;
+    if (st.idx >= STORY.length - 1 && !PS.ending && q.id === 'fin5') PS.story.fin5 = 1;
+    if (q.id === 'end' || st.idx >= STORY.length) showEnding();
+    save(); updateHUD();
+    if (!quiet) toast('✅ ' + q.title + ' 완료! 다음 미션: ' + (mainQuest() ? mainQuest().title : '엔딩'));
+    return true;
+  }
+  function showEnding() {
+    if (PS.ending) return;
+    PS.ending = 1; PS.chapter = Math.max(PS.chapter || 0, 7);
+    save();
+    showDialog('🌅 엔딩 — 팔데아의 새벽',
+      '모든 여정을 마쳤어요.<br><br>네모와 체육관을 돌고, 페퍼와 비전스파이스의 비밀을 풀고, 모란과 스타단을 정리했어요.<br>' +
+      '테사와의 마지막 승부 끝에, 팔데아에 새벽이 밝아옵니다.<br><br>' +
+      '네모: "너와 함께여서 정말 즐거웠어!"<br>페퍼: "다음엔 내 요리를 꼭 먹어 봐!"<br>모란: "스타단도 이제 웃으며 인사할 수 있겠네."<br><br>' +
+      '<b>— 재민이와 리코와 로드의 모험 · 팔데아 편 끝 —</b>',
+      [{ label: '🌟 처음부터 다시 보기', run: function () { closeDialog(); openPanel('story'); } },
+       { label: '닫기', run: closeDialog }]);
+  }
   function storyDone(id) { PS.story[id] = 1; save(); updateHUD(); }
   /* ── 1장 미션 판정 ──
      c1 '아카데미 입학' = 교장·담임 선생님과 인사, c2 '첫 수업' = 학생 2명과 대화(또는 수업 듣기)
@@ -17510,6 +17874,17 @@ window.HERO3D = (function () {
     battle.active = true;
     battle.st = { mine: null, enemy: null };
     battle.tera = { used: false, mine: false, type: null, look: null, crown: null, sheen: null, orbit: null, aura: null, t: 0 };
+    /* 26차 — NPC 배틀은 주인공의 지금 덱 수만큼 포켓몬을 낸다.
+       cfg.team 이 있으면 그 목록, 없으면 같은 종을 덱 수만큼(레벨은 조금씩) 만든다. */
+    const deckN = Math.max(1, Math.min(5, (PS.party || []).length || 1));
+    battle.queue = [];
+    let team = Array.isArray(cfg.team) && cfg.team.length ? cfg.team.slice() : null;
+    if (!team && cfg.trainer && !cfg.wild) {
+      team = [];
+      for (let ti = 0; ti < deckN; ti++) team.push({ id: cfg.id, lv: Math.max(3, (cfg.lv || 10) + ti * 2) });
+      battle.queue = team.slice(1);
+      if (team.length) { cfg = Object.assign({}, cfg, { id: team[0].id, lv: team[0].lv }); }
+    } else if (team) battle.queue = team.slice(1);
     battle.enemy = {
       id: cfg.id, no: sp0.id || null, name: cfg.name || sp0.name || '포켓몬', lv: cfg.lv || 10,
       type: sp0.type || ['노말'],
@@ -17532,9 +17907,9 @@ window.HERO3D = (function () {
     /* 22차 — 해당 포켓몬 고유 울음소리: 적 등장 → 내 포켓몬 출전 */
     try {
       if (window.CRY) {
-        CRY.play(battle.enemy.id, { variant: (battle.enemy.lv || 0) % 7 });
+        CRY.play(battle.enemy.id, { variant: (battle.enemy.lv || 0) % 7, mood: 'battle' });
         setTimeout(function () {
-          try { if (battle.active && PS.mon) CRY.play(PS.mon.id, { variant: (PS.mon.lv || 0) % 7 }); } catch (e) { }
+          try { if (battle.active && PS.mon) CRY.play(PS.mon.id, { variant: (PS.mon.lv || 0) % 7, mood: 'warn' }); } catch (e) { }
         }, 620);
       }
     } catch (e) { }
@@ -17676,6 +18051,40 @@ window.HERO3D = (function () {
     G.camera.lookAt(0, 1.9, 0);
     G.scene.fog && G.scene.fog.color.setHex(0xd8ecff);
   }
+  /* ══════════ 26차 · 사진찍기 — 지금 3D 장면을 JPG로 저장 ══════════ */
+  function takePhotoV3() {
+    if (!G || G.fallback || !G.renderer || !window.THREE) return toast('지금은 사진을 찍을 수 없어요');
+    try {
+      const w = 640, h = Math.max(1, Math.round(w * (G.renderer.domElement.height || 9) / (G.renderer.domElement.width || 16)));
+      const rt = new THREE.WebGLRenderTarget(w, h);
+      G.renderer.setRenderTarget(rt);
+      G.renderer.render(G.scene, G.camera);
+      const buf = new Uint8Array(w * h * 4);
+      G.renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+      G.renderer.setRenderTarget(null);
+      rt.dispose();
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d');
+      const img = cx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        const srow = (h - 1 - y) * w * 4, drow = y * w * 4;
+        img.data.set(buf.subarray(srow, srow + w * 4), drow);
+      }
+      cx.putImageData(img, 0, 0);
+      const url = cv.toDataURL('image/jpeg', 0.82);
+      PS.album = PS.album || [];
+      PS.album.unshift({ t: Date.now(), url: url });
+      while (PS.album.length > 8) PS.album.pop();
+      save();
+      const a = document.createElement('a');
+      const d = new Date();
+      a.href = url; a.download = '바이올렛_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '_' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + String(d.getSeconds()).padStart(2, '0') + '.jpg';
+      document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 400);
+      const fl = el('div', 'p3-photoflash'); fl.style.cssText = 'position:absolute;inset:0;z-index:60;background:#fff;pointer-events:none;animation:p3flash .45s ease-out forwards;';
+      stage.appendChild(fl); setTimeout(function () { fl.remove(); }, 460);
+      toast('📷 사진을 찍었어요 — 다운로드에 저장했어요');
+    } catch (e) { toast('사진을 저장하지 못했어요'); }
+  }
   function endBattleScene() {
     if (battle.scene && G) { G.scene.remove(battle.scene); battle.scene = null; }
     /* 아레나에서만 쓰던 지오메트리·재질·텍스처 반환 — 배틀을 반복해도 메모리가 쌓이지 않는다 */
@@ -17815,7 +18224,7 @@ window.HERO3D = (function () {
     if (!m || (PS.mon && m === PS.mon)) return;
     PS.mon = m;
     /* 22차 — 교체 출전한 포켓몬의 고유 울음소리 */
-    try { if (window.CRY) CRY.play(m.id, { variant: (m.lv || 0) % 7 }); } catch (e) { }
+    try { if (window.CRY) CRY.play(m.id, { variant: (m.lv || 0) % 7, mood: 'battle' }); } catch (e) { }
     clearStatus('mine');                     // 교체하면 상태이상이 풀린다
     if (battle.pSprite && battle.scene) {
       battle.scene.remove(battle.pSprite);
@@ -18924,7 +19333,7 @@ window.HERO3D = (function () {
     }
     BMSG().textContent = e.name + '의 ' + mv[0] + '!';
     /* 24차 — 상대도 기술을 쓸 때 자기 울음소리를 낸다 */
-    try { if (window.CRY) CRY.play(e.id, { variant: (e.lv || 0) % 7 }); } catch (err) { }
+    try { if (window.CRY) CRY.play(e.id, { variant: (e.lv || 0) % 7, mood: 'battle' }); } catch (err) { }
     // 타입별 연출 — 내 쪽 → 상대 쪽을 뒤집어 그대로 쓴다
     try { attackFx(mt, false, battle.eSprite, battle.pSprite, mv); } catch (err) { console.warn('fx', err); }
     if (!battle.eSprite || !battle.pSprite) { setTimeout(function () { battle.busy = false; renderBattleMenu('main'); }, 400); return; }
@@ -18948,9 +19357,36 @@ window.HERO3D = (function () {
       setTimeout(endOfTurn, 500);
     }, 800);
   }
+  /* 26차 — NPC 파티의 다음 포켓몬이 나온다 */
+  function swapEnemy(nx) {
+    const BMSG2 = BMSG();
+    const sp = spOf(nx.id) || {};
+    battle.enemy = {
+      id: nx.id, no: sp.id || null, name: (PBY(nx.id) || {}).name || sp.name || '포켓몬', lv: nx.lv || 10,
+      type: sp.type || ['노말'], maxHp: Math.round(16 + (nx.lv || 10) * 2.4), hp: 0,
+      moves: movesFor(nx.id), wild: false, trainer: battle.enemy ? battle.enemy.trainer : null
+    };
+    battle.enemy.hp = battle.enemy.maxHp;
+    if (battle.scene && battle.eSprite) {
+      try { battle.scene.remove(battle.eSprite); } catch (e) { }
+      battle.eSprite = E3D.monSprite(nx.id, 2.3);
+      battle.eSprite.position.set(1.9, 0, -2.6);
+      battle.scene.add(battle.eSprite);
+    }
+    BMSG2.textContent = '상대가 ' + battle.enemy.name + '을(를) 꺼냈다! (남은 ' + (battle.queue.length + 1) + '마리)';
+    try { if (window.CRY) CRY.play(nx.id, { variant: 2, mood: 'battle' }); } catch (e) { }
+    updateBattleHUD();
+  }
   function winBattle() {
     const e = battle.enemy;
     if (!e) return;   /* 이미 배틀이 끝난 뒤(이중 승리 콜백)에는 아무 것도 하지 않는다 */
+    if (battle.queue && battle.queue.length) {
+      const nx = battle.queue.shift();
+      BMSG().textContent = e.name + '을(를) 이겼다!';
+      gainExp(8 + e.lv * 2);
+      setTimeout(function () { if (battle.active) swapEnemy(nx); }, 700);
+      return;
+    }
     BMSG().textContent = e.name + '을(를) 이겼다!';
     const exp = 12 + e.lv * 4;
     gainExp(exp);
@@ -19759,7 +20195,7 @@ window.HERO3D = (function () {
     let p = $('#v3-panel');
     if (!p) { p = el('div', 'p3-panel'); p.id = 'v3-panel'; stage.appendChild(p); }
     p.classList.add('on');
-    const T = { deck: '🧬 5칸 덱', party: '🧬 5칸 덱', bag: '🎒 가방', craft: '⚗️ 합성', story: '📖 스토리', map: '🗺️ 팔데아 지도', dex: '📕 도감', settings: '⚙️ 설정' }[curView] || curView;
+    const T = { deck: '🧬 5칸 덱', party: '🧬 5칸 덱', bag: '🎒 가방', craft: '⚗️ 합성', story: '📖 스토리', map: '🗺️ 팔데아 지도', dex: '📕 도감', settings: '⚙️ 설정', status: '📊 상태창' }[curView] || curView;
     if (stage) stage.classList.add('v3-panel-open');
     p.innerHTML = '<div class="p3p-head"><b>' + T + '</b><button class="p3p-x" id="v3p-x" aria-label="닫기">✕</button></div><div class="p3p-body" id="v3p-body"></div>';
     p.querySelector('#v3p-x').addEventListener('click', function () { closeView(); });
@@ -20011,6 +20447,24 @@ window.HERO3D = (function () {
         if (b) goPlace(b); else goTile(p.x, p.z);
       });
       draw();
+    } else if (curView === 'status') {
+      /* 26차 — 바이올렛 상태창: 레벨·누적 경험치·다음 레벨까지·덱 상태·배지·스토리 */
+      const m = ensureMon() || {};
+      const lv = m.lv || 1;
+      const exp = m.exp || 0;
+      const need = Math.max(1, Math.round(20 + lv * 8));
+      const pct = Math.max(0, Math.min(100, Math.round(exp / need * 100)));
+      const deckN = (PS.deck || []).length || (PS.party || []).length || 0;
+      const aliveN = (PS.party || []).filter(function (x) { return (x.hp || 0) > 0; }).length;
+      const mq = mainQuest();
+      body.innerHTML = '<div class="p3p-list">' +
+        '<div class="p3p-row"><span class="ic">' + monImg(m, 46) + '</span><div class="tx"><b>' + esc(m.name || '파트너') + ' Lv.' + lv + '</b><small>경험치 ' + exp + ' / ' + need + ' · 다음 레벨까지 ' + Math.max(0, need - exp) + '</small></div><span class="p3p-note">' + pct + '%</span></div>' +
+        '<div class="p3p-row"><span class="ic">❤️</span><div class="tx"><b>체력</b><small>' + Math.max(0, m.hp || 0) + ' / ' + (m.maxHp || 0) + '</small></div></div>' +
+        '<div class="p3p-row"><span class="ic">🧬</span><div class="tx"><b>덱</b><small>' + deckN + '칸 사용 · 살아 있는 포켓몬 ' + aliveN + '마리</small></div></div>' +
+        '<div class="p3p-row"><span class="ic">🏅</span><div class="tx"><b>체육관 배지</b><small>' + (PS.badges || 0) + ' / 3 · 사천왕 ' + (PS.elite || 0) + '/4 · 스타단 ' + (PS.stars || 0) + '/2</small></div></div>' +
+        '<div class="p3p-row"><span class="ic">📜</span><div class="tx"><b>메인 미션</b><small>' + (mq ? (mainState().idx + 1) + '/' + STORY.length + ' · ' + esc(mq.title) + ' — ' + esc(mq.desc) : '완료') + '</small></div></div>' +
+        '<div class="p3p-row"><span class="ic">📕</span><div class="tx"><b>도감</b><small>' + Object.keys(PS.caught || {}).length + '종 등록</small></div></div>' +
+        '</div>';
     } else if (curView === 'settings') {
       body.innerHTML =
         '<div class="p3p-info">⚙️ 테라 배틀 설정</div>' +
@@ -20109,7 +20563,11 @@ window.HERO3D = (function () {
       if (window.CRY) {
         let mon = opt && opt.mon;
         if (!mon) { const dex = window.CRY.dexOf(String(title || '').replace(/<[^>]*>/g, '').replace(/^[^가-힣A-Za-z]+/, '').trim()); if (dex) mon = dex; }
-        if (mon) CRY.talk(mon);
+        if (mon) {
+          const txt = String(bodyHtml || '');
+          const moods = /\?/.test(txt) ? ['ask', 'calm', 'ask'] : /!/.test(txt) ? ['happy', 'warn', 'happy'] : ['happy', 'calm'];
+          CRY.talk(mon, 30, { moods: moods });
+        }
       }
     } catch (e) { }
     if (window.NAV) window.NAV.pushView('vdlg');
@@ -20536,6 +20994,33 @@ window.HERO3D = (function () {
   function talkStoryNpc(id) {
     const n = STORY_NPC.find(function (x) { return x.id === id; });
     if (!n) return;
+    /* 26차 — 주요 NPC가 메인 스토리의 '다음 미션'을 순서대로 준다 */
+    const mq = mainQuest();
+    if (mq) {
+      const st0 = mainState();
+      const mine = !mq.npc || mq.npc === id;
+      const progress = STORY.slice(0, st0.idx).length + '/' + STORY.length;
+      if (mine) {
+        const done = mq.done();
+        showDialog('📜 메인 미션 ' + (st0.idx + 1) + ' / ' + STORY.length + ' · ' + n.name,
+          '<b>' + mq.title + '</b><br>' + mq.desc + '<br><small>진행 ' + progress + (done ? ' · 지금 완료할 수 있어요!' : ' · 아직 조건이 남았어요') + '</small>',
+          [{ label: done ? '✅ 완료하고 다음 미션' : '🔍 진행 확인', run: function () {
+            if (done) { closeDialog(); mainAdvance(); if (mainQuest()) talkStoryNpc(mainQuest().npc || id); }
+            else { closeDialog(); toast('📜 ' + mq.desc); }
+          } },
+           { label: '⚔️ 배틀', run: function () { closeDialog(); startBattle({ id: n.mon, lv: Math.max(8, ((PS.mon || {}).lv || 8) + 2), name: (PBY(n.mon) || {}).name, trainer: { name: n.name, onWin: function () { PS.coins += 400; gainExp(20); save(); toast('🏆 ' + n.name + '을(를) 이겼어요!'); } } }); } },
+           { label: '📖 스토리 목록', run: function () { closeDialog(); openPanel('story'); } },
+           { label: '닫기', run: closeDialog }]);
+        return;
+      }
+      if (!mine) {
+        const owner = STORY_NPC.find(function (x) { return x.id === mq.npc; });
+        showDialog('📖 ' + n.name, '지금 메인 미션은 <b>' + mq.title + '</b>이에요.<br><small>' + (owner ? owner.name + ' 님에게 가면 진행할 수 있어요.' : '') + '</small>',
+          [{ label: '📖 스토리 목록', run: function () { closeDialog(); openPanel('story'); } },
+           { label: '닫기', run: closeDialog }]);
+        return;
+      }
+    }
     const st = storyState();
     const pct = { champion: PS.badges, legend: st.legend, star: st.star, final: st.final };
     let body = n.line;
@@ -21113,6 +21598,27 @@ window.HERO3D = (function () {
       },
       closeDlg: function () { closeDialog(); return !!dialogEl; },
       openView: function (v) { openView(v); return curView; },
+    /* 26차 검증용 — 메인 미션 단계·적 파티 수·상태 */
+    dbg26: function () {
+      const m = ensureMon() || {};
+      return {
+        mainIdx: mainState().idx, mainLen: STORY.length, mainTitle: mainQuest() ? mainQuest().title : '',
+        ending: !!PS.ending, deck: (PS.party || []).length,
+        enemyQueue: (battle && battle.queue ? battle.queue.length : 0),
+        battleActive: !!(battle && battle.active),
+        album: (PS.album || []).length, mon: { name: m.name, lv: m.lv, exp: m.exp || 0, hp: m.hp },
+        npc: npcObjs.length
+      };
+    },
+    /* 검증용 — NPC 배틀을 바로 시작(파티 수 확인) */
+    testBattle: function (name) {
+      const a = (AUX_NPCS || []).find(function (x) { return x.name === (name || '학생 리나'); }) || AUX_NPCS[0];
+      if (!a) return null;
+      place(70 * SC, 60 * SC);
+      const n = npcObjs.find(function (x) { return x.aux && x.aux.name === a.name; });
+      if (n) auxDialog(n);
+      return { name: a.name };
+    },
       cry: function (id) { return window.CRY ? CRY.play(id) : null; },
       enemyHp: function (n) { if (!battle.enemy) return -1; if (n == null) return battle.enemy.hp; battle.enemy.hp = n; updateBattleHUD(); return battle.enemy.hp; },
       faintMine: function () { const m = ensureMon(); m.hp = 0; updateBattleHUD(); onMineFaint(); return true; },
@@ -21257,6 +21763,32 @@ window.HERO3D = (function () {
     }
   };
   function winBatch() { winBattle(); }
+
+  /* 26차 검증용 — 메인 스토리 단계·NPC 파티 수·상태창·사진 */
+  window.V3DBG = {
+    state: function () {
+      const m = ensureMon() || {};
+      return {
+        mainIdx: mainState().idx, mainLen: STORY.length, mainTitle: mainQuest() ? mainQuest().title : '',
+        ending: !!PS.ending, deck: (PS.party || []).length, chapter: PS.chapter,
+        enemyQueue: (battle && battle.queue ? battle.queue.length : 0),
+        battleActive: !!(battle && battle.active), enemyName: battle.enemy ? battle.enemy.name : null,
+        album: (PS.album || []).length, mon: { name: m.name, lv: m.lv, exp: m.exp || 0, hp: m.hp },
+        story: STORY.map(function (q) { return { id: q.id, title: q.title, done: !!q.done() }; })
+      };
+    },
+    openView: function (v) { openView(v); return curView; },
+    /* NPC 배틀 체험 — 파티 수가 주인공 덱 수와 같은지 */
+    npcBattle: function (name) {
+      const a = (AUX_NPCS || []).find(function (x) { return x.name === (name || '학생 리나'); }) || AUX_NPCS[0];
+      if (!a) return null;
+      const n = { aux: a, name: a.name, lines: a.lines, quest: a.quest, role: a.role, battle: a.battle, heal: a.heal };
+      auxDialog(n);
+      return { name: a.name, deck: (PS.party || []).length };
+    },
+    advance: function () { return mainAdvance(); },
+    photo: function () { return takePhotoV3(); }
+  };
 })();
 
 /* 🧩 뿌요뿌요 테트리스 2S — 설정 데이터
@@ -22121,9 +22653,11 @@ window.HERO3D = (function () {
   }
   const DIFFS = [
     /* 낙하 간격(ms) — 아래 학습문제를 읽고 풀 수 있도록 예전보다 30~40% 느리게 잡았다 */
-    { id: 0, name: '쉬움', drop: 1250, ai: 1500, garbage: 1, desc: '느린 낙하 · AI 실수 많음' },
-    { id: 1, name: '보통', drop: 900, ai: 1000, garbage: 2, desc: '기본 속도 · AI 견제' },
-    { id: 2, name: '어려움', drop: 640, ai: 680, garbage: 3, desc: '빠른 낙하 · AI 맹공' }
+    /* 26차 — 전체 난이도를 한 단계씩 완만하게: 예전 '쉬움'=지금 '보통',
+       새 '쉬움'은 더 느리게, '어려움'은 예전 '보통' 속도로 내렸다. */
+    { id: 0, name: '쉬움', drop: 1750, ai: 2100, garbage: 1, desc: '아주 느린 낙하 · AI 실수 많음' },
+    { id: 1, name: '보통', drop: 1250, ai: 1500, garbage: 2, desc: '느긋한 낙하 · AI 견제' },
+    { id: 2, name: '어려움', drop: 900, ai: 1000, garbage: 3, desc: '기본 속도 · AI 맹공' }
   ];
   /* 플레이 종류 — 뿌요뿌요만 / 테트리스만 / 섞어서 */
   const KINDS = [
@@ -24306,12 +24840,47 @@ window.GLBCHAR = (function () {
       return mat;
     });
     function matAt(k) { return mats[k] || (mats[0] || new THREE.MeshLambertMaterial({ color: 0xdddddd })); }
-    /* 24차 — 머리카락 재질 찾기(이름이 없어 색으로 판별: 갈색 계열) */
-    var hairMats = mats.filter(function (m) {
-      var c = m && m.color; if (!c) return false;
-      var r = c.r, g = c.g, b = c.b;
-      return r > 0.26 && r < 0.66 && g > 0.12 && g < 0.46 && b < 0.36 && r > g * 1.25 && g >= b * 0.8;
+    /* 26차 — 머리카락 재질 찾기.
+       r163 모델은 재질 이름이 없어 예전에는 '갈색 계열'이라는 색 조건으로 찾았는데,
+       입(continuous_smile)도 갈색이라 같이 물들고, 색을 바꿔도 일부 갈래가 남았다.
+       이제는 메시의 높이(정수리)로 찾는다 — 머리 꼭대기까지 올라오면서 높이를 가진 재질만 머리카락. */
+    var matY = {};
+    var topY = 0;
+    (j.meshes || []).forEach(function (mesh) {
+      (mesh.primitives || []).forEach(function (prim) {
+        var ai = prim.attributes && prim.attributes.POSITION;
+        if (ai == null || !j.accessors[ai]) return;
+        var ac = j.accessors[ai], mn = ac.min, mx = ac.max, mi = prim.material;
+        if (mi == null || !mn || !mx) return;
+        var rec = matY[mi] || (matY[mi] = { min: 1e9, max: -1e9, n: 0 });
+        rec.min = Math.min(rec.min, mn[1]); rec.max = Math.max(rec.max, mx[1]); rec.n++;
+        if (mx[1] > topY) topY = mx[1];
+      });
     });
+    function skinLike(k) {
+      var m = mats[k]; if (!m || !m.color) return false;
+      var c = m.color;
+      /* 살색(얼굴·팔·다리) — 밝은 살구빛은 머리카락이 아니다 */
+      return c.r > 0.88 && c.g > 0.55 && c.b > 0.42 && c.r > c.g && c.g > c.b;
+    }
+    var hairIdx = [];
+    Object.keys(matY).forEach(function (k) {
+      var r = matY[k];
+      /* 정수리(top)까지 닿고, 위아래로 머리카락 두께만큼(모델 높이의 9% 이상) 이어지며,
+         얼굴(살색)이 아닌 재질 */
+      if (topY > 0 && r.max >= topY * 0.94 && (r.max - r.min) >= topY * 0.09 && !skinLike(k)) hairIdx.push(Number(k));
+    });
+    /* 높이 정보가 없는 모델은 예전처럼 색으로 찾되, 아주 작은 메시(입·눈)는 뺀다 */
+    if (!hairIdx.length) {
+      Object.keys(matY).forEach(function (k) {
+        var m = mats[k];
+        if (!m || !m.color) return;
+        var c = m.color, r2 = c.r, g2 = c.g, b2 = c.b;
+        var big = matY[k] && (matY[k].max - matY[k].min) >= topY * 0.09;
+        if (big && r2 > 0.26 && r2 < 0.66 && g2 > 0.12 && g2 < 0.46 && b2 < 0.36 && r2 > g2 * 1.25) hairIdx.push(Number(k));
+      });
+    }
+    var hairMats = hairIdx.map(function (k) { return mats[k]; }).filter(Boolean);
     hairMats.forEach(function (m) { m.userData.hair = true; m.userData.hairBase = m.color.getHex(); });
 
     /* 옷 부위 재질 — 재질 이름이 없어 색으로 판별한다(옛 색 기억) */
@@ -24749,11 +25318,15 @@ window.GLBCHAR = (function () {
       },
       /* 24차 — 선택한 머리색을 GLB 머리카락 재질에 반영(변신 모델 포함) */
       setHairColor: function (hex) {
-        if (!src.hairMats || !src.hairMats.length) return 0;
         var col = null;
         try { col = new THREE.Color(hex); } catch (e) { return 0; }
-        var n = 0;
-        src.hairMats.forEach(function (m) {
+        var n = 0, seen = {};
+        /* 26차 — 이 인스턴스의 메시를 직접 훑어 머리카락 재질을 모두 물들인다.
+           (모델을 복제할 때 생긴 재질 사본까지 빠짐없이 반영) */
+        function tint(m) {
+          if (!m || !m.color || seen[m.uuid]) return;
+          if (!(m.userData && m.userData.hair)) return;
+          seen[m.uuid] = 1;
           try {
             var base = m.userData.hairBase == null ? 0x7E4C38 : m.userData.hairBase;
             var b3 = new THREE.Color(base);
@@ -24762,7 +25335,15 @@ window.GLBCHAR = (function () {
             m.color.setRGB(col.r * k, col.g * k, col.b * k);
             m.needsUpdate = true; n++;
           } catch (e) { }
-        });
+        }
+        try {
+          g.traverse(function (o) {
+            if (!o.isMesh && !o.isSkinnedMesh) return;
+            if (Array.isArray(o.material)) o.material.forEach(tint); else tint(o.material);
+          });
+        } catch (e) { }
+        /* 혹시 메시에 붙지 않은 원본 재질이 남아 있으면 함께 */
+        (src.hairMats || []).forEach(tint);
         return n;
       },
       /* 검증용 — 지금 관절 각도(도) */
@@ -24851,7 +25432,9 @@ window.GLBCHAR = (function () {
       bridges: [], ladders: [], starterKit: false,
       /* 22차 — 라프라스 선장 배: KST 날짜별 메인섬 출항 횟수(하루 2회)와 마지막 노래 */
       lapras: { day: '', n: 0, song: -1 },
-      interiors: {}, wallpaper: '', flooring: ''
+      interiors: {}, wallpaper: '', flooring: '',
+      /* 26차 — 포켓몬 친구(채용)·맡긴 일, 사진 앨범, 내가 지은 건물·건축 편집·토목공사 기록, 진행 중인 공사 */
+      friends: [], sortKind: '쓰레기', album: [], town: [], edits: {}, terra: [], buildJob: null
     };
   }
   let PS = null;
@@ -25131,6 +25714,38 @@ window.GLBCHAR = (function () {
       b.cx = bx + bw / 2; b.cy = by + bh / 2;
       if (vi < vhomeCount) W.buildings.push(b);
     });
+    /* 26차 — 내가 지은 건물과 건축 편집(색·외형·증축)을 세계에 반영 */
+    (PS.town || []).forEach(function (t, ti) {
+      const bx = Math.round(CX + t.x * SC), by = Math.round(CY + t.y * SC);
+      const bw = Math.max(3, Math.round(t.w * 1.15)), bh = Math.max(3, Math.round(t.h * 1.15));
+      flattenArea(bx, by, bw + 2, bh + 2, 4.0);
+      for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+        const i = W.at(bx + xx, by + yy); if (i >= 0) types[i] = T.PATH;
+      }
+      W.buildings.push({
+        id: t.id || ('town' + ti), name: t.name || '내가 지은 집', kind: 'custom', x: t.x, y: t.y,
+        w: bw, h: bh, color: t.color, roof: t.roof, icon: t.icon || '🏠', shape: t.shape || 'box',
+        tx: bx, ty: by, cx: bx + bw / 2, cy: by + bh / 2
+      });
+    });
+    Object.keys(PS.edits || {}).forEach(function (id) {
+      const b = W.buildings.find(function (x) { return x.id === id; });
+      const e = PS.edits[id]; if (!b || !e) return;
+      if (e.color) b.color = e.color;
+      if (e.roof) b.roof = e.roof;
+      if (e.shape) b.shape = e.shape;
+      if (e.w && e.h && b.kind !== 'plaza') {
+        const bw = Math.max(3, Math.round(e.w * 1.15)), bh = Math.max(3, Math.round(e.h * 1.15));
+        if (bw !== b.w || bh !== b.h) {
+          b.tx = Math.round(b.cx - bw / 2); b.ty = Math.round(b.cy - bh / 2);
+          b.w = bw; b.h = bh; b.cx = b.tx + bw / 2; b.cy = b.ty + bh / 2;
+          flattenArea(b.tx, b.ty, bw + 2, bh + 2, 4.0);
+          for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+            const i = W.at(b.tx + xx, b.ty + yy); if (i >= 0) types[i] = T.PATH;
+          }
+        }
+      }
+    });
     // 길: 광장 ↔ 각 건물, 선착장
     const pz = W.buildings.find(function (b) { return b.kind === 'plaza'; });
     W.buildings.forEach(function (b) {
@@ -25166,6 +25781,12 @@ window.GLBCHAR = (function () {
       }
     });
     W.rocks.forEach(function (r) { const i = W.at(r.x, r.y); if (i >= 0) W.block[i] = 1; });
+    /* 26차 — 토목공사로 바꾼 칸(물/육지·높이·바닥재)을 마지막에 덮어쓴다 */
+    (PS.terra || []).forEach(function (e) {
+      const i = W.at(e.x, e.y); if (i < 0) return;
+      if (e.t != null) types[i] = e.t;
+      if (e.h != null) hs[i] = e.h;
+    });
     buildOuterIslands();
   }
 
@@ -25590,7 +26211,10 @@ window.GLBCHAR = (function () {
 
   // 건물 안 직원(나옹·모으령·님피아·두르보·야부엉·안내 직원)은 이제 실내에 있다.
   const FIXED_NPC = [
-    { id: 'lapras_dock', name: '라프라스 선장', mon: 'lapras', role: '선착장', building: 'dock', color: '#5AAAD8' }
+    { id: 'lapras_dock', name: '라프라스 선장', mon: 'lapras', role: '선착장', building: 'dock', color: '#5AAAD8' },
+    /* 26차 — 안내소 접수 담당 사람 NPC. 남자 로이(안내·임무), 여자 로사(기술·공략 안내) */
+    { id: 'info_roy', name: '로이', role: '안내소 접수', building: 'info', human: true, char: 'staff_m', color: '#3B6FD4' },
+    { id: 'info_rosa', name: '로사', role: '기술·공략 안내', building: 'info', human: true, char: 'staff_f', color: '#E4573D' }
   ];
 
   /* ══════════ 3D ══════════ */
@@ -26213,21 +26837,27 @@ window.GLBCHAR = (function () {
   function buildBuildings() {
     if (!buildingRoot) return;
     while (buildingRoot.children.length) buildingRoot.remove(buildingRoot.children[0]);
-    function winMat(dark) { return new THREE.MeshBasicMaterial({ color: dark ? 0x3B4A5A : 0xffe9a8 }); }
+    /* 26차 — 유리 모자이크 깜빡임(Z-fighting) 해결.
+       창틀 앞면과 유리 면이 같은 평면에 겹쳐 있어 시선이 움직일 때마다 깜빡였다.
+       · 유리는 단색 한 겹(불투명)만, 창틀보다 3cm 앞으로 띄운다
+       · 유리는 depthWrite 를 끄고 polygonOffset 을 줘 겹침을 확실히 비킨다 */
+    function winMat() {
+      return new THREE.MeshBasicMaterial({ color: 0xBFE4F5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    }
     function windowsRow(g, w, d, y, n) {
       const mat = winMat();
-      const faces = [[0, d / 2 + 0.02, 0], [0, -d / 2 - 0.02, Math.PI], [w / 2 + 0.02, 0, Math.PI / 2], [-w / 2 - 0.02, 0, -Math.PI / 2]];
+      const faces = [[0, d / 2 + 0.055, 0], [0, -d / 2 - 0.055, Math.PI], [w / 2 + 0.055, 0, Math.PI / 2], [-w / 2 - 0.055, 0, -Math.PI / 2]];
       faces.forEach(function (f) {
         for (let i = 0; i < n; i++) {
           const m = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.58), mat);
           const off = (i - (n - 1) / 2) * (0.86);
           if (f[2] === 0 || f[2] === Math.PI) m.position.set(off, y, f[1]);
           else m.position.set(f[0], y, off);
-          m.rotation.y = f[2]; g.add(m);
-          // 창틀
-          const fr = new THREE.Mesh(new THREE.BoxGeometry(f[2] === 0 || f[2] === Math.PI ? 0.60 : 0.04, 0.66, f[2] === 0 || f[2] === Math.PI ? 0.04 : 0.60), new THREE.MeshToonMaterial({ color: 0xFBF3E2 }));
+          m.rotation.y = f[2]; m.renderOrder = 2; g.add(m);
+          // 창틀 — 유리보다 3cm 뒤(벽 쪽)에 두어 평면이 겹치지 않게
+          const fr = new THREE.Mesh(new THREE.BoxGeometry(f[2] === 0 || f[2] === Math.PI ? 0.60 : 0.05, 0.66, f[2] === 0 || f[2] === Math.PI ? 0.05 : 0.60), new THREE.MeshToonMaterial({ color: 0xFBF3E2 }));
           fr.position.copy(m.position); fr.position.y = y; fr.rotation.y = f[2];
-          fr.translateZ(-0.02); g.add(fr);
+          fr.translateZ(-0.035); g.add(fr);
         }
       });
     }
@@ -26498,6 +27128,29 @@ window.GLBCHAR = (function () {
       signb.position.set(0, 1.46, 0.5); bg.add(signb);
       buildingRoot.add(bg);
     })();
+    /* ── 26차 · 안내소 옆 제작대 — 지나갈 수 없게 충돌도 넣는다 ── */
+    (function () {
+      const ib = W.buildings.find(function (b) { return b.kind === 'info'; });
+      if (!ib) return;
+      const bx = ib.tx + ib.w + 2.0, bz = ib.ty + ib.h * 0.55;
+      const h = W.hAt(bx, bz);
+      W.infoBench = { x: bx, z: bz };
+      const bg = new THREE.Group();
+      bg.position.set(bx, h, bz);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.15, 0.95), new THREE.MeshToonMaterial({ color: 0xC89A62 }));
+      top.position.y = 0.85; top.castShadow = true; bg.add(top);
+      [[-0.58, -0.34], [0.58, -0.34], [-0.58, 0.34], [0.58, 0.34]].forEach(function (o) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.78, 0.11), new THREE.MeshToonMaterial({ color: 0x8A6A4A }));
+        leg.position.set(o[0], 0.39, o[1]); bg.add(leg);
+      });
+      const ham = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.38, 0.1), new THREE.MeshToonMaterial({ color: 0x8A6134 }));
+      ham.position.set(0.36, 1.1, 0.1); ham.rotation.z = 0.4; bg.add(ham);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.15), new THREE.MeshToonMaterial({ color: 0xA8B0B8 }));
+      head.position.set(0.44, 1.26, 0.1); bg.add(head);
+      const signb = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.3), new THREE.MeshBasicMaterial({ map: signTexture('제작대', '#FFF6E2', '#7A4A1A'), transparent: true, depthWrite: false }));
+      signb.position.set(0, 1.46, 0.5); bg.add(signb);
+      buildingRoot.add(bg);
+    })();
     /* ── 서브섬 기본 제작대 (모든 서브섬에 1개) ── */
     ISL_SPOTS.forEach(function (sp) {
       if (!sp.bench) return;
@@ -26755,12 +27408,20 @@ window.GLBCHAR = (function () {
     FIXED_NPC.forEach(function (n, i) {
       const b = spots[n.building];
       if (!b) return;
-      const obj = npcSpriteObj(n.mon, n.id === 'lapras_dock' ? 1.6 : 1.35);
-      const x = b.tx + b.w / 2 + (i % 2 ? -1 : 1) * 1.2;
-      const y = b.ty + b.h + 1.2;
+      /* 26차 — 사람 NPC(로이·로사)는 사람 3D 로 세운다 */
+      const obj = n.human ? humanNPC(n) : npcSpriteObj(n.mon, n.id === 'lapras_dock' ? 1.6 : 1.35);
+      let x, y;
+      if (n.human) {
+        const off = n.id === 'info_roy' ? 1.5 : 2.9;
+        x = b.tx + off; y = b.ty + b.h + 1.35;
+      } else {
+        x = b.tx + b.w / 2 + (i % 2 ? -1 : 1) * 1.2;
+        y = b.ty + b.h + 1.2;
+      }
       obj.position.set(x, W.hAt(x, y), y);
+      if (n.human) obj.rotation.y = Math.PI;   /* 건물(북쪽) 쪽을 바라보며 서서 안내 */
       worldRoot.add(obj);
-      npcObjs.push({ def: n, obj: obj, home: { x: x, y: y }, pos: { x: x, z: y }, target: null, timer: 0, kind: 'fixed', name: n.name, mon: n.mon });
+      npcObjs.push({ def: n, obj: obj, home: { x: x, y: y }, pos: { x: x, z: y }, target: null, timer: 0, kind: 'fixed', name: n.name, mon: n.mon, human: !!n.human });
     });
     /* 22차 — 서브섬마다 선착장에 라프라스 선장이 기다린다(서브섬 → 메인섬 귀환 담당) */
     ISL_SPOTS.forEach(function (sp) {
@@ -27388,6 +28049,10 @@ window.GLBCHAR = (function () {
       if (b.kind !== 'plaza') return;
       W.circles.push({ x: b.cx, z: b.cy, r: 1.62 });
     });
+    /* 26차 — 안내소 옆 제작대도 몸이 통과하지 못하는 물체로 등록한다 */
+    if (W.infoBench) {
+      W.solids.push({ id: 'infoBench', kind: 'bench', x0: W.infoBench.x - 0.82, x1: W.infoBench.x + 0.82, z0: W.infoBench.z - 0.55, z1: W.infoBench.z + 0.55 });
+    }
     W.buildings.forEach(function (b) {
       if (b.kind === 'plaza') return;          // 광장은 걸어다니는 곳
       let x0 = b.tx, x1 = b.tx + b.w, z0 = b.ty, z1 = b.ty + b.h;
@@ -27605,6 +28270,7 @@ window.GLBCHAR = (function () {
       playerChar.setMode(mode);
       P.mode = mode;
       glbPlayMode(mode);
+      try { syncHeld3D(); } catch (e) { }
       if (P.poseT > 0) {
         P.poseT -= dt;
         if (P.poseT <= 0) { P.pose = null; playerChar.hold(P.holding ? 'item' : null, P.holding ? P.holding.color : null); }
@@ -27625,13 +28291,19 @@ window.GLBCHAR = (function () {
       const wetBefore = !!P.wasWet;
       P.swimming = onWater;
       if (!onWater) P.diving = false;
+      if (onWater) { P.waterT = performance.now(); P.drySince = 0; }
       const ground = Math.max(W.hAt(P.pos.x, P.pos.z), SEA - 0.35);
       let py = ground;
       if (P.swimming) py = P.diving ? ground + 0.2 : SEA - (W.isDeep(P.pos.x, P.pos.z) ? 0.5 : 0.26);
       P.y += (py - P.y) * Math.min(1, dt * 10);
-      /* 24차 — 수상이동·잠수로 물에 있다가 육지로 올라오면 성별 기본형으로 돌아온다 */
+      /* 24차 — 수상이동·잠수로 물에 있다가 육지로 올라오면 성별 기본형으로 돌아온다.
+         26차 — 물가에서 한 프레임씩 오가는 깜빡임을 막으려고 0.55초 완전히 육지에
+         서 있을 때만 기본형으로 돌아온다(그 전에는 수상형 유지). */
       const wetNow = !!(P.swimming || P.diving);
-      if (wetBefore && !wetNow) { try { backToLandForm(); } catch (e) { } }
+      if (!wetNow && (wetBefore || P.waterT)) {
+        if (!P.drySince) P.drySince = performance.now();
+        if (performance.now() - P.drySince > 550) { try { backToLandForm(); } catch (e) { } P.drySince = 0; P.waterT = 0; }
+      }
       P.wasWet = wetNow;
     }
     playerObj.position.set(P.pos.x, P.y, P.pos.z);
@@ -27645,12 +28317,11 @@ window.GLBCHAR = (function () {
     // 잠수: 물속이면 물 표시 숨김
   }
 
+  /* 26차 — 포코피아에서는 바이크를 없앴다(바이올렛의 미라이돈 라이드는 그대로). */
+  function isBikeName(n) { return /바이크|자전거/.test(String(n || '')); }
   function toggleBike() {
-    if (!PS.equipped.bike && countItem('바이크') === 0 && !PS.bag.some(function (s) { return /바이크|자전거/.test(s.name); })) {
-      toast('바이크가 없어요. 제작대에서 만들어 보세요!'); return;
-    }
-    P.biking = !P.biking;
-    toast(P.biking ? '🚲 바이크를 탔어요! 빠르게 이동해요' : '바이크에서 내렸어요');
+    P.biking = false;
+    toast('🏝️ 포코피아에서는 바이크를 타지 않아요 — 걸어서 섬을 둘러봐요!');
   }
   function toggleDive() {
     if (!P.swimming) { toast('물속에서만 잠수할 수 있어요'); return; }
@@ -27691,12 +28362,19 @@ window.GLBCHAR = (function () {
         if (d < 0.2) { n.target = null; }
         else {
           const sp = (isFixed ? 0.7 : 0.9) * dt;
-          n.obj.position.x += dx / d * sp;
-          n.obj.position.z += dz / d * sp;
-          n.obj.position.y = Math.max(W.hAt(n.obj.position.x, n.obj.position.z), SEA - 0.3);
-          // 좌우 반전 느낌
-          const sp2 = n.obj.userData.sprite;
-          if (sp2) sp2.scale.x = Math.abs(sp2.scale.x) * (dx < 0 ? -1 : 1);
+          const nx = n.obj.position.x + dx / d * sp, nz = n.obj.position.z + dz / d * sp;
+          /* 26차 — 다음 한 걸음이 건물·제작대·물이면 멈추고 다른 방향을 고른다(건물 통과 금지) */
+          const canWater2 = n.id === 'lapras_dock' || n.kind === 'lapras';
+          if ((canWater2 || !W.isWater(nx, nz)) && !blockedStep(nx, nz)) {
+            n.obj.position.x = nx;
+            n.obj.position.z = nz;
+            n.obj.position.y = Math.max(W.hAt(nx, nz), SEA - 0.3);
+            const sp2 = n.obj.userData.sprite;
+            if (sp2) sp2.scale.x = Math.abs(sp2.scale.x) * (dx < 0 ? -1 : 1);
+          } else {
+            n.target = null;
+            n.timer = 0.3 + Math.random() * 1.2;
+          }
         }
         n.pos.x = n.obj.position.x; n.pos.z = n.obj.position.z;
       }
@@ -28213,12 +28891,58 @@ window.GLBCHAR = (function () {
     SND.coin && SND.coin();
   }
 
+  /* ── 26차 · 안내소 로이(임무 안내) ─────────────────────────── */
+  function talkRoy() {
+    const m = PS.missions || {};
+    const done = (m.house >= 2 ? 1 : 0) + (m.bridge >= 1 ? 1 : 0) + (PS.facilities.length >= 1 ? 1 : 0);
+    showDialog('🏛️ 로이 — 안내소 접수', 
+      '어서 오세요, ' + esc(PS.playerName) + '님! 저는 안내소 접수 담당 <b>로이</b>예요.<br>' +
+      '오늘 안내할 일은 <b>' + done + '/3</b> 진행 중이에요.<br><small>집 확장 · 다리 건설 · 섬 시설 설치를 도와드릴게요.</small>',
+      [{ label: '🏛️ 안내소 열기', run: function () { closeDialog(); openPanel('info'); } },
+       { label: '🧱 토목·건축', run: function () { closeDialog(); openPanel('build'); } },
+       { label: '닫기', run: closeDialog }]);
+  }
+  /* ── 26차 · 안내소 로사(기술 습득·게임 공략 안내) ─────────────── */
+  function talkRosa() {
+    const L = learned();
+    const specs = {};
+    Object.keys(SKILL_DEF).forEach(function (k) {
+      const sp = SKILL_DEF[k].spec;
+      (specs[sp] || (specs[sp] = [])).push(SKILL_DEF[k].name + (L[k] ? ' ✅' : ''));
+    });
+    const lines = [
+      '안녕하세요! 저는 <b>로사</b>예요. 포켓몬 기술과 모험 공략을 안내해 드려요.',
+      '기술은 그 <b>특기(spec)</b>를 가진 포켓몬과 대화하고 친해지면 배울 수 있어요.',
+      Object.keys(specs).slice(0, 6).map(function (sp) {
+        return '· <b>' + sp + '</b> → ' + specs[sp].join(' · ');
+      }).join('<br>'),
+      '섬에서 만나는 포켓몬에게 말을 걸고 <b>쓰다듬기·열매 주기</b>로 친해지면 기술을 가르쳐 줘요.',
+      '공략 힌트: 물 위를 달리려면 <b>수상이동</b>, 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 어두운 곳은 <b>점화</b>를 써 보세요.',
+      '가공도 기술로 해요 — <b>점화</b>(점토→벽돌), <b>분쇄</b>(깡통→철광석), <b>풀베기</b>(나무→목재), <b>바위깨기</b>(돌→석재).',
+      '레벨이 오르면 친구를 더 채용할 수 있어요. 친구에게 <b>가공·분류·채집</b>을 맡겨 섬을 운영해 보세요!'
+    ];
+    let i = 0;
+    const draw = function () {
+      const last = i >= lines.length - 1;
+      renderDialog('🏛️ 로사 — 기술·공략 안내', lines[i] + '<br><small style="color:#8A7A6A">' + (i + 1) + ' / ' + lines.length + '</small>', [
+        { label: last ? '✨ 기술창 열기' : '💬 계속 듣기', run: function () {
+          if (last) { closeDialog(); openPanel('skill'); } else { i++; draw(); }
+        } },
+        { label: '🛠️ 가공 안내', run: function () { closeDialog(); openPanel('process'); } },
+        { label: '닫기', run: closeDialog }
+      ]);
+    };
+    draw();
+  }
+
   function talkTo(n) {
     /* 22차 — 그 포켓몬의 고유 울음소리 */
-    try { if (window.CRY && n.mon) CRY.play(n.mon, { variant: hashStr(String(n.id || n.name || n.mon)) % 9 }); } catch (e) { }
+    try { if (window.CRY && n.mon) CRY.play(n.mon, { variant: hashStr(String(n.id || n.name || n.mon)) % 9, mood: 'happy' }); } catch (e) { }
     if (n.kind === 'named') return talkNamed(n);
     if (n.kind === 'lapras') return openPanel('dock');
     if (n.kind === 'fixed') {
+      if (n.def.id === 'info_roy') return talkRoy();
+      if (n.def.id === 'info_rosa') return talkRosa();
       if (n.def.building === 'shop') return openPanel('shop');
       if (n.def.building === 'boutique') return openPanel('boutique');
       if (n.def.building === 'museum') return openPanel('museum');
@@ -28270,7 +28994,19 @@ window.GLBCHAR = (function () {
     const lines = convLines(n, w);
     let i = 0;
     const name = w ? ('🤖 ' + w.p.k) : ('💬 ' + esc(n.name));
+    /* 대화를 넘길 때마다 그 마디 분위기에 맞는 억양으로 운다 */
+    const convCry = function (idx) {
+      try {
+        if (!window.CRY) return;
+        const mon = w ? w.p.i : n.mon;
+        if (!mon) return;
+        const txt = String(lines[idx] || '');
+        const mood = /\?/.test(txt) ? 'ask' : /!/.test(txt) ? 'happy' : /아프|슬퍼|걱정|무서/.test(txt) ? 'sad' : 'calm';
+        CRY.play(mon, { variant: idx, mood: mood });
+      } catch (e) { }
+    };
     const draw = function () {
+      convCry(i);
       const last = i >= lines.length - 1;
       renderDialog(name, esc(lines[i]) + '<br><small style="color:#8A7A6A">' + (i + 1) + ' / ' + lines.length + '마디</small>', [
         { label: last ? '💬 마무리' : '💬 계속 듣기', run: function () {
@@ -28470,6 +29206,7 @@ window.GLBCHAR = (function () {
   function nearCraftBench() {
     /* 26차: 집 옆에 세운 기본 제작대(또는 서브섬 제작대) 앞에서만 제작 */
     if (W.homeBench && Math.hypot(P.pos.x - W.homeBench.x, P.pos.z - W.homeBench.z) < 3.0) return true;
+    if (W.infoBench && Math.hypot(P.pos.x - W.infoBench.x, P.pos.z - W.infoBench.z) < 3.0) return true;
     if (PS.currentIsland) return true;
     const b = nearBuilding();
     return !!(b && (b.kind === 'home' || b.kind === 'camp' || b.kind === 'dock'));
@@ -28736,8 +29473,16 @@ window.GLBCHAR = (function () {
       addItem('나뭇잎', '🍃', 1 + rnd(2), { cat: '일반' });
       toast('나뭇잎을 모았어요');
     } else if (t === T.SAND || t === T.SHORE) {
-      addItem('조개껍질', '🐚', 1, { cat: '일반' });
-      toast('조개껍질을 주웠어요');
+      if (Math.random() < 0.5) {
+        addItem('모래', '🏖️', 1 + rnd(2), {});
+        toast('모래를 모았어요 — 점화로 유리를 만들 수 있어요');
+      } else if (Math.random() < 0.35) {
+        addItem('점토', '🧱', 1 + rnd(2), {});
+        toast('점토를 모았어요 — 점화로 벽돌을 만들 수 있어요');
+      } else {
+        addItem('조개껍질', '🐚', 1, { cat: '일반' });
+        toast('조개껍질을 주웠어요');
+      }
     } else {
       addItem('풀', '🌿', 1 + rnd(2), { cat: '일반' });
       const bi = nearList(PROP_BUSHES, 'p', 2.2);
@@ -29740,7 +30485,12 @@ window.GLBCHAR = (function () {
       '.p3v-bar{height:14px;border-radius:999px;background:#D3E9F7;overflow:hidden;border:2px solid #fff;box-shadow:inset 0 1px 3px rgba(20,70,110,.18);}',
       '.p3v-bar i{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#7BE495,#FFE066,#FF9A3C);}',
       '.p3v-cd{margin-top:8px;font-size:12.5px;font-weight:900;color:#2A6A9A;}',
-      '.p3v-cd b{font-size:18px;color:#E4573D;}'
+      '.p3v-cd b{font-size:18px;color:#E4573D;}',
+      '.p3-photoflash{position:absolute;inset:0;z-index:40;background:#fff;pointer-events:none;animation:p3flash .45s ease-out forwards;}',
+      '@keyframes p3flash{0%{opacity:.92}100%{opacity:0}}',
+      '.p3p-expbar{position:relative;height:16px;border-radius:999px;background:#E6E0F2;margin:6px 0 10px;overflow:hidden;}',
+      '.p3p-expbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8FD8F0,#7C5CBF);}',
+      '.p3p-expbar em{position:absolute;inset:0;font-style:normal;font-size:10.5px;font-weight:900;text-align:center;line-height:16px;color:#3A2E5A;}'
     ].join('');
     (document.head || document.body).appendChild(st);
   }
@@ -29772,6 +30522,9 @@ window.GLBCHAR = (function () {
       '<button class="p3-mini" id="p3-ditto" title="메타몽 변신">🟣</button>' +
       '<button class="p3-mini" data-panel="skill" title="기술">✨</button>' +
       '<button class="p3-mini" data-panel="mission" title="오늘의 미션">📋</button>' +
+      '<button class="p3-mini" data-panel="status" title="상태창">📊</button>' +
+      '<button class="p3-mini" id="p3-photo" title="사진찍기">📷</button>' +
+      '<button class="p3-mini" data-panel="album" title="사진 앨범">🖼️</button>' +
       '<button class="p3-mini" data-panel="settings" title="설정">⚙️</button>' +
       '</div>' +
       '<div class="p3-hint" id="p3-hint"></div>' +
@@ -29814,6 +30567,7 @@ window.GLBCHAR = (function () {
     bindBtn(hud.querySelector('#p3-dive'), function () { toggleDive(); });
     bindBtn(hud.querySelector('#p3-ditto'), function () { toggleDitto(); });
     bindBtn(hud.querySelector('#p3-portrait'), function () { SND.tap && SND.tap(); togglePanel('profile'); });
+    bindBtn(hud.querySelector('#p3-photo'), function () { SND.tap && SND.tap(); takePhoto(); });
     const act = hud.querySelector('#p3-act');
     bindBtn(act, function () { SND.tap && SND.tap(); doAction(); });
     /* 도구는 가방에서 '들기'로 손에 든다 — 화면의 낚시·나비·물주기·삽·도끼·곡괭이 버튼은 없앴다.
@@ -29833,6 +30587,7 @@ window.GLBCHAR = (function () {
   }
 
   function updateHUD() {
+    try { buildTick(); } catch (e) { }
     const c = $('#p3-clock'); if (!c) return;
     const d = nowDate(); const h = gameHour();
     const hh = String(Math.floor(h)).padStart(2, '0'), mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
@@ -29890,9 +30645,50 @@ window.GLBCHAR = (function () {
       hint.innerHTML = h2;
     }
     syncHeroPortrait();
+    try { syncHeroBadge(); } catch (e) { }
   }
 
   /* HUD 초상 — 지금 성별(또는 메타몽 본모습)의 얼굴 그림 */
+  /* ══════════ 26차 · 주인공 머리 위 상태이상 배지 ══════════
+     GLB 주인공이 보이는 동안에도 보이도록 절차 캐릭터가 아니라 playerObj 에 직접 단다. */
+  var HERO_BADGE = { spr: null, key: '' };
+  function ensureHeroBadge() {
+    if (!playerObj || !window.THREE) return null;
+    if (HERO_BADGE.spr && HERO_BADGE.spr.parent === playerObj) return HERO_BADGE.spr;
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+    const tx = new THREE.CanvasTexture(cv);
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, depthTest: false }));
+    spr.scale.set(0.62, 0.62, 1);
+    spr.position.y = 2.02;
+    spr.renderOrder = 8;
+    spr.userData.keep = true;
+    spr.userData.cv = cv;
+    playerObj.add(spr);
+    HERO_BADGE.spr = spr; HERO_BADGE.key = '';
+    return spr;
+  }
+  function syncHeroBadge() {
+    const want = PS.status ? (PS.status.icon || '🤕') : '';
+    const spr = ensureHeroBadge();
+    if (!spr) return;
+    if (!want) { spr.visible = false; HERO_BADGE.key = ''; return; }
+    spr.visible = true;
+    if (HERO_BADGE.key === want) return;
+    HERO_BADGE.key = want;
+    const cv = spr.userData.cv, g2 = cv.getContext('2d');
+    g2.clearRect(0, 0, 128, 128);
+    /* 흰 원 + 빨간 테두리 + 상태 아이콘 + 느낌표 — 머리 위에 또렷하게 */
+    g2.beginPath(); g2.arc(64, 58, 44, 0, Math.PI * 2);
+    g2.fillStyle = 'rgba(255,255,255,.97)'; g2.fill();
+    g2.lineWidth = 7; g2.strokeStyle = '#E4453D'; g2.stroke();
+    g2.font = '54px serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    g2.fillText(want, 64, 62);
+    g2.beginPath(); g2.arc(100, 20, 18, 0, Math.PI * 2);
+    g2.fillStyle = '#E4453D'; g2.fill();
+    g2.fillStyle = '#fff'; g2.font = 'bold 24px sans-serif'; g2.fillText('!', 100, 21);
+    spr.material.map.needsUpdate = true;
+  }
+
   function syncHeroPortrait() {
     const im = $('#p3-portrait-img');
     if (!im || !window.HEROIMG) return;
@@ -29996,7 +30792,8 @@ window.GLBCHAR = (function () {
       map: panelMap, custom: panelCustom, dock: panelDock, camp: panelCamp, plaza: panelPlaza,
       settings: panelSettings, guide: panelGuide, farm: panelFarm, cookstation: panelCookingStation,
       facility: panelInfo, decor: panelDecor, roomdecor: panelRoomDecor, mail: panelMail,
-      skill: panelSkill, mission: panelMission, profile: panelProfile
+      skill: panelSkill, mission: panelMission, profile: panelProfile, status: panelStatus, album: panelAlbum,
+      process: panelProcess, friend: panelFriend, build: panelBuild
     }[curPanel];
     p.innerHTML = '<div class="p3p-head"><b>' + panelTitle(curPanel) + '</b><button class="p3p-x" id="p3p-x" aria-label="닫기">✕</button></div><div class="p3p-body" id="p3p-body"></div>';
     p.querySelector('#p3p-x').addEventListener('click', function () { closePanel(); });
@@ -30043,6 +30840,586 @@ window.GLBCHAR = (function () {
     body.appendChild(b2);
     body.appendChild(el('div', 'p3p-note', '기술을 쓰면 메타몽 몸의 일부가 그 기술의 포켓몬처럼 변신해요 — 풀·물·바위·불꽃·전기·활공'));
   }
+  /* ══════════ 26차 · 상태창 ══════════
+     레벨·누적 경험치·다음 레벨까지 남은 경험치와 HP/공격/방어, 상태이상,
+     채용(친구) 가능 수·가공/분류 중인 일까지 한 화면에서 본다. */
+  function heroStatBlock() {
+    const lv = PS.level || 1;
+    const need = needExp(lv);
+    const exp = PS.exp || 0;
+    const L = learned();
+    const skills = Object.keys(L).length;
+    const atk = 12 + lv * 3 + skills * 2;
+    const def = 8 + lv * 2 + Math.floor((PS.houseFloors || 1) * 2);
+    const hp = PS.hp || PS.maxHp || 100;
+    return {
+      lv: lv, exp: exp, need: Math.max(0, need - exp), needAll: need,
+      pct: Math.max(0, Math.min(100, Math.round(exp / Math.max(1, need) * 100))),
+      hp: hp, maxHp: PS.maxHp || 100, atk: atk, def: def, skills: skills,
+      status: PS.status, cap: hireCap(), hired: hiredList().length,
+      jobs: jobList().length, stamina: Math.round(PS.stamina || 0)
+    };
+  }
+  function panelStatus(body) {
+    body.innerHTML = '';
+    const b = heroStatBlock();
+    const card = el('div', 'p3p-herocard');
+    card.innerHTML =
+      '<div class="pic"><img src="' + heroPortraitArt(dittoFormOn()) + '" alt=""></div>' +
+      '<div class="meta"><b>' + esc(PS.playerName) + ' <span style="font-size:12px;color:#7A6A9A">Lv.' + b.lv + '</span></b>' +
+      '<span>' + (dittoFormOn() ? '🟣 메타몽 본모습' : (PS.gender === '남' ? '👦 남자 주인공' : '👧 여자 주인공')) + ' · ' + esc(PS.islandName) + '</span>' +
+      '<span>누적 경험치 <b>' + fmt(b.exp) + '</b> / ' + fmt(b.needAll) + '</span>' +
+      '<span>다음 레벨까지 <b>' + fmt(b.need) + '</b> 남음</span></div>';
+    body.appendChild(card);
+    const bar = el('div', 'p3p-expbar');
+    bar.innerHTML = '<i style="width:' + b.pct + '%"></i><em>' + b.pct + '%</em>';
+    body.appendChild(bar);
+    const g = el('div', 'p3p-list');
+    [['❤️ 체력', b.hp + ' / ' + b.maxHp], ['⚔️ 공격', b.atk], ['🛡️ 방어', b.def],
+     ['⚡ 기력', b.stamina + ' / 100'], ['✨ 기술', b.skills + '개'],
+     ['👥 친구 채용', b.hired + ' / ' + b.cap + ' (Lv.' + b.lv + ' 기준)'],
+     ['🛠️ 맡긴 일', b.jobs + '건']].forEach(function (r) {
+      const row = el('div', 'p3p-row');
+      row.innerHTML = '<span class="ic">' + r[0].split(' ')[0] + '</span><div class="tx"><b>' + r[0].replace(/^\S+\s/, '') + '</b></div><span class="p3p-note">' + esc(String(r[1])) + '</span>';
+      g.appendChild(row);
+    });
+    const st = el('div', 'p3p-row');
+    st.style.background = b.status ? '#FFF0F2' : '#F2F8F2';
+    st.innerHTML = '<span class="ic">' + (b.status ? (b.status.icon || '🤕') : '✅') + '</span><div class="tx"><b>상태이상</b><small>' +
+      (b.status ? esc(b.status.name) + ' — 머리 위 표시가 떠 있어요. 약을 먹으면 사라져요' : '지금은 몸이 멀쩡해요') + '</small></div>' +
+      (b.status ? '<button class="p3p-buy">💊 약 먹기</button>' : '');
+    if (b.status) st.querySelector('button').addEventListener('click', function () { cureStatus(); renderPanel(); });
+    g.appendChild(st);
+    body.appendChild(g);
+    const row = el('div', 'p3p-tools');
+    const b1 = el('button', 'btn wide', '✨ 기술 보기');
+    b1.addEventListener('click', function () { closePanel(); togglePanel('skill'); });
+    const b2 = el('button', 'btn wide', '🎨 꾸미기');
+    b2.addEventListener('click', function () { closePanel(); togglePanel('custom'); });
+    row.appendChild(b1); row.appendChild(b2);
+    body.appendChild(row);
+    body.appendChild(el('div', 'p3p-note', '경험치는 문제를 맞히거나 채집·제작·대화로 쌓여요. 레벨이 오르면 친구를 더 채용하고, 더 큰 집·요리·배가 열려요.'));
+  }
+
+  /* ══════════ 26차 · 사진찍기 — 지금 3D 장면을 PNG로 저장 ══════════ */
+  const PHOTO_MAX = 8;
+  function album() { if (!Array.isArray(PS.album)) PS.album = []; return PS.album; }
+  function takePhoto() {
+    if (!G || G.fallback || !G.renderer || !THREE) return toast('지금은 사진을 찍을 수 없어요');
+    try {
+      const src = G.renderer.domElement;
+      const w = 640, h = Math.max(1, Math.round(w * (src.height || 9) / (src.width || 16)));
+      const rt = new THREE.WebGLRenderTarget(w, h);
+      G.renderer.setRenderTarget(rt);
+      G.renderer.render(G.scene, G.camera);
+      const buf = new Uint8Array(w * h * 4);
+      G.renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+      G.renderer.setRenderTarget(null);
+      rt.dispose();
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d');
+      const img = cx.createImageData(w, h);
+      /* WebGL은 아래부터 읽으므로 위아래를 뒤집어 담는다 */
+      for (let y = 0; y < h; y++) {
+        const srow = (h - 1 - y) * w * 4, drow = y * w * 4;
+        img.data.set(buf.subarray(srow, srow + w * 4), drow);
+      }
+      cx.putImageData(img, 0, 0);
+      const url = cv.toDataURL('image/jpeg', 0.82);
+      const list = album();
+      list.unshift({ t: Date.now(), url: url, island: PS.islandName || '' });
+      while (list.length > PHOTO_MAX) list.pop();
+      saveState();
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '_' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + String(d.getSeconds()).padStart(2, '0');
+      a.href = url; a.download = '포코피아_' + stamp + '.jpg';
+      document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 400);
+      const fl = el('div', 'p3-photoflash'); stage.appendChild(fl);
+      setTimeout(function () { fl.remove(); }, 460);
+      SND.tap && SND.tap();
+      toast('📷 사진을 찍었어요 — 앨범과 다운로드에 저장했어요');
+    } catch (e) {
+      toast('사진을 저장하지 못했어요');
+    }
+  }
+  function panelAlbum(body) {
+    body.innerHTML = '';
+    const list = album();
+    if (!list.length) { body.innerHTML = '<div class="p3p-empty">아직 찍은 사진이 없어요.<br>화면 아래 📷 버튼을 누르면 지금 장면이 사진으로 저장돼요.</div>'; return; }
+    body.appendChild(el('div', 'p3p-info', '🖼️ 최근 사진 <b>' + list.length + '</b> / ' + PHOTO_MAX + '장 · 기기에도 JPG로 저장돼요'));
+    const grid = el('div', 'p3p-grid');
+    list.forEach(function (ph) {
+      const c = el('button', 'p3p-item');
+      c.innerHTML = '<span class="ic" style="width:100%;height:64px;border-radius:8px;overflow:hidden;display:block"><img src="' + ph.url + '" alt="" style="width:100%;height:100%;object-fit:cover"></span>';
+      c.addEventListener('click', function () {
+        showDialog('🖼️ 사진', '<img src="' + ph.url + '" alt="" style="width:100%;border-radius:10px">', [
+          { label: '💾 다시 저장', run: function () {
+            const a = document.createElement('a'); a.href = ph.url; a.download = '포코피아_사진.jpg';
+            document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 400);
+            toast('사진을 다시 저장했어요');
+          } },
+          { label: '🗑️ 지우기', run: function () {
+            const i = list.indexOf(ph); if (i >= 0) list.splice(i, 1);
+            saveState(); closeDialog(); renderPanel();
+          } },
+          { label: '닫기', run: closeDialog }]);
+      });
+      grid.appendChild(c);
+    });
+    body.appendChild(grid);
+  }
+
+  /* ══════════ 26차 · 기술로 재료 가공 ══════════
+     점토+점화=벽돌 · 깡통+분쇄=철광석 · 나무+풀베기=목재 · 돌+바위깨기=석재 · 모래+점화=유리 … */
+  const PROCESS = [
+    { id: 'brick', out: '벽돌', icon: '🧱', need: { '점토': 2 }, skill: 'fire', desc: '점토 2 + 점화' },
+    { id: 'iron', out: '철광석', icon: '⛏️', need: { '깡통': 2 }, skill: 'crush', desc: '깡통 2 + 바위깨기' },
+    { id: 'lumber', out: '목재', icon: '🪵', need: { '나무': 1 }, skill: 'cut', desc: '나무 1 + 풀베기' },
+    { id: 'timber', out: '단단한 목재', icon: '🪵', need: { '단단한 나무': 1 }, skill: 'cut', desc: '단단한 나무 1 + 풀베기' },
+    { id: 'stone', out: '석재', icon: '🪨', need: { '돌': 2 }, skill: 'crush', desc: '돌 2 + 바위깨기' },
+    { id: 'glass', out: '유리', icon: '🔷', need: { '모래': 2 }, skill: 'fire', desc: '모래 2 + 점화' },
+    { id: 'charcoal', out: '숯', icon: '⚫', need: { '나뭇가지': 3 }, skill: 'fire', desc: '나뭇가지 3 + 점화' },
+    { id: 'sawdust', out: '톱밥', icon: '🌾', need: { '나뭇가지': 2 }, skill: 'cut', desc: '나뭇가지 2 + 풀베기' },
+    { id: 'wire', out: '철사', icon: '🧵', need: { '철광석': 1 }, skill: 'crush', desc: '철광석 1 + 바위깨기' },
+    { id: 'crystal', out: '수정', icon: '💎', need: { '모래': 3, '숯': 1 }, skill: 'fire', desc: '모래 3 + 숯 1 + 점화' }
+  ];
+  /* ══════════ 26차 · 토목공사 & 건축 ══════════
+     · 토목: 칸별로 물↔땅, 절벽/평지, 바닥재(잔디·흙·모래·돌길)를 바꾼다(레벨에 따라 해금).
+     · 건축: 안내소·박물관·상점·의상실을 뺀 모든 건물을 신축·외형 교체·증축·색 변경할 수 있고,
+       모양마다 필요한 재료와 걸리는 시간이 다르다. */
+  const TERRA_BRUSH = {
+    land: { name: '🌱 물→육지', t: T.GRASS, h: 'land', lv: 6 },
+    water: { name: '🌊 육지→물', t: T.SEA, h: 'water', lv: 8 },
+    cliff: { name: '⛰️ 절벽(높이 +2)', t: null, h: 'up', lv: 12 },
+    flat: { name: '🟩 평지(높이 낮춤)', t: null, h: 'down', lv: 4 },
+    grass: { name: '🟩 잔디 바닥', t: T.GRASS, h: 'same', lv: 4 },
+    dirt: { name: '🟫 흙 바닥', t: T.FARM, h: 'same', lv: 4 },
+    sand: { name: '🏖️ 모래 바닥', t: T.SAND, h: 'same', lv: 4 },
+    stone: { name: '🪨 돌길 바닥', t: T.PATH, h: 'same', lv: 4 }
+  };
+  const BUILD_STYLES = [
+    { id: 'leaf', name: '🍃 나뭇잎집', color: '#CFE8C0', roof: '#4FA86B', shape: 'dome', lv: 2,
+      mats: { '나뭇잎': 30, '나뭇가지': 30, '진흙': 30 }, secs: 40, hard: 1 },
+    { id: 'log', name: '🪵 통나무집', color: '#E8D0A8', roof: '#B06A3A', shape: 'gable', lv: 5,
+      mats: { '목재': 25, '나무': 20, '나뭇잎': 10 }, secs: 60, hard: 2 },
+    { id: 'brick', name: '🧱 벽돌집', color: '#E8C0A8', roof: '#8A4A3A', shape: 'box', lv: 8,
+      mats: { '벽돌': 20, '석재': 15, '진흙': 10 }, secs: 80, hard: 3 },
+    { id: 'glass', name: '🔷 유리온실', color: '#DDF2FA', roof: '#8AC8E0', shape: 'round', lv: 12,
+      mats: { '유리': 20, '철광석': 10, '목재': 10 }, secs: 100, hard: 4 },
+    { id: 'stone', name: '🪨 돌집', color: '#D8D2C8', roof: '#7A7468', shape: 'box', lv: 15,
+      mats: { '석재': 25, '돌': 30, '벽돌': 10 }, secs: 120, hard: 5 }
+  ];
+  const BUILD_COLORS = [['', '기본'], ['#F2D9B0', '크림'], ['#F6D8EA', '분홍'], ['#DDE8F2', '하늘'], ['#E8F0D8', '연두'], ['#E8D8F0', '보라'], ['#F8E8C0', '노랑']];
+  function editableBuilding(b) {
+    return b && ['info', 'museum', 'shop', 'boutique', 'plaza'].indexOf(b.kind) < 0;
+  }
+  function nearEditable() {
+    const b = nearBuilding();
+    if (b && editableBuilding(b)) return b;
+    let best = null, bd = 9;
+    W.buildings.forEach(function (x) {
+      if (!editableBuilding(x)) return;
+      const d = Math.hypot(P.pos.x - x.cx, P.pos.z - x.cy);
+      if (d < bd) { bd = d; best = x; }
+    });
+    return best;
+  }
+  function buildJobLeft() {
+    const j = PS.buildJob;
+    if (!j) return null;
+    const left = Math.max(0, Math.ceil((j.endAt - Date.now()) / 1000));
+    return { left: left, total: Math.max(1, Math.round((j.endAt - j.startAt) / 1000)), title: j.title };
+  }
+  function terraform(brushId) {
+    const br = TERRA_BRUSH[brushId]; if (!br) return;
+    if ((PS.level || 1) < br.lv) return toast('🔒 이 공사는 Lv.' + br.lv + '부터 할 수 있어요');
+    if (INT.open) return toast('실내에서는 토목공사를 할 수 없어요');
+    const bx = Math.floor(P.pos.x), bz = Math.floor(P.pos.z);
+    let n = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const x = bx + dx, z = bz + dz;
+      const i = W.at(x, z); if (i < 0) continue;
+      const base = Math.max(SEA + 0.4, W.h[i]);
+      let t = W.type[i], h = W.h[i];
+      if (br.t != null) t = br.t;
+      if (br.h === 'water') { t = T.SEA; h = SEA - 0.9; }
+      else if (br.h === 'land') { if (t === T.SEA || t === T.DEEP || t === T.RIVER || t === T.LAKE) t = T.GRASS; h = Math.max(SEA + 0.5, h); }
+      else if (br.h === 'up') h = base + 2.0;
+      else if (br.h === 'down') h = Math.max(SEA + 0.35, base - 2.0);
+      W.type[i] = t; W.h[i] = h;
+      /* 기록 — 세계를 다시 만들어도 유지 */
+      PS.terra = (PS.terra || []).filter(function (e) { return !(e.x === x && e.y === z); });
+      PS.terra.push({ x: x, y: z, t: t, h: Math.round(h * 100) / 100 });
+      n++;
+    }
+    /* 지형 메시 다시 만들기 */
+    try {
+      TCH.forEach(function (mesh) { if (terrainGroup) terrainGroup.remove(mesh); if (mesh.geometry) mesh.geometry.dispose(); });
+      TCH.clear();
+      buildTerrainNow(P.pos.x, P.pos.z);
+      updateTerrain(P.pos.x, P.pos.z, true);
+    } catch (e) { }
+    PS.stats.built = (PS.stats.built || 0) + 1;
+    addExp(10); saveState();
+    toast('🚧 ' + br.name + ' — ' + n + '칸을 바꿨어요');
+  }
+  function findBuilding(id) { return W.buildings.find(function (b) { return b.id === id; }); }
+  function defaultState_edits(id) { if (!PS.edits) PS.edits = {}; return PS.edits[id] || (PS.edits[id] = {}); }
+  function beginBuild(kind, data, title, mats, secs) {
+    if (PS.buildJob) return toast('🏗️ 이미 공사 중이에요 — 완성될 때까지 기다려요 (' + buildJobLeft().left + '초)');
+    if (!Object.keys(mats || {}).every(function (k) { return countItem(k) >= mats[k]; })) {
+      return toast('재료가 부족해요 — ' + Object.keys(mats || {}).map(function (k) { return k + ' ' + mats[k]; }).join(' · '));
+    }
+    Object.keys(mats).forEach(function (k) { removeItem(k, mats[k]); });
+    PS.buildJob = { kind: kind, data: data, title: title, startAt: Date.now(), endAt: Date.now() + secs * 1000 };
+    saveState();
+    toast('🏗️ ' + title + ' 시작! 약 ' + secs + '초 걸려요');
+  }
+  function applyBuildJob() {
+    const j = PS.buildJob; if (!j) return;
+    PS.buildJob = null;
+    try {
+      if (j.kind === 'new') {
+        const d = j.data;
+        PS.town = PS.town || [];
+        PS.town.push(d);
+        const bx = Math.round(CX + d.x * SC), by = Math.round(CY + d.y * SC);
+        const bw = Math.max(3, Math.round(d.w * 1.15)), bh = Math.max(3, Math.round(d.h * 1.15));
+        flattenArea(bx, by, bw + 2, bh + 2, 4.0);
+        for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+          const i = W.at(bx + xx, by + yy); if (i >= 0) W.type[i] = T.PATH;
+        }
+        W.buildings.push({ id: d.id, name: d.name, kind: 'custom', x: d.x, y: d.y, w: bw, h: bh,
+          color: d.color, roof: d.roof, icon: '🏠', shape: d.shape, tx: bx, ty: by, cx: bx + bw / 2, cy: by + bh / 2 });
+        /* 새 건물도 지나갈 수 없게 막는다 */
+        for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+          const i = W.at(bx + xx, by + yy); if (i >= 0) W.block[i] = 1;
+        }
+        flattenArea(bx - 1, by + bh, bw + 2, 2, 4.0);  /* 앞마당 */
+      } else if (j.kind === 'expand') {
+        const b = findBuilding(j.data.id);
+        if (b) {
+          const e = PS.edits[b.id] || (PS.edits[b.id] = {});
+          const nw = Math.round(b.w / 1.15) + 1, nh = Math.round(b.h / 1.15) + 1;
+          e.w = nw; e.h = nh;
+          const bw = Math.max(3, Math.round(nw * 1.15)), bh = Math.max(3, Math.round(nh * 1.15));
+          b.tx = Math.round(b.cx - bw / 2); b.ty = Math.round(b.cy - bh / 2);
+          b.w = bw; b.h = bh; b.cx = b.tx + bw / 2; b.cy = b.ty + bh / 2;
+          flattenArea(b.tx, b.ty, bw + 2, bh + 2, 4.0);
+          for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+            const i = W.at(b.tx + xx, b.ty + yy); if (i >= 0) W.type[i] = T.PATH;
+          }
+        }
+      } else if (j.kind === 'style') {
+        const b = findBuilding(j.data.id);
+        if (b) {
+          const st = BUILD_STYLES.find(function (x) { return x.id === j.data.style; }) || {};
+          b.shape = st.shape || b.shape; b.roof = st.roof || b.roof;
+          if (j.data.color) b.color = j.data.color;
+          const e = PS.edits[b.id] || (PS.edits[b.id] = {});
+          e.shape = b.shape; e.roof = b.roof; if (j.data.color) e.color = j.data.color;
+        }
+      }
+      rebuildBuildings();
+      buildSolids();
+      PS.stats.built = (PS.stats.built || 0) + 1;
+      addExp(40); saveState();
+      SND.win && SND.win();
+      toast('🏗️ ' + j.title + ' 완성!');
+      if (curPanel === 'build') renderPanel();
+    } catch (e) { }
+    saveState();
+  }
+  function buildTick() {
+    if (!PS.buildJob) return;
+    if (Date.now() >= (PS.buildJob.endAt || 0)) applyBuildJob();
+  }
+  function panelBuild(body) {
+    body.innerHTML = '';
+    let tab = 'terra';
+    const draw = function () {
+      body.innerHTML = '';
+      const bar = el('div', 'p3p-tools');
+      bar.innerHTML = '<button class="p3p-tab' + (tab === 'terra' ? ' on' : '') + '" data-t="terra">⛰️ 토목공사</button>' +
+        '<button class="p3p-tab' + (tab === 'bld' ? ' on' : '') + '" data-t="bld">🏠 건축</button>';
+      bar.querySelectorAll('[data-t]').forEach(function (b) {
+        b.onclick = function () { tab = b.dataset.t; draw(); };
+      });
+      body.appendChild(bar);
+      const jb = buildJobLeft();
+      if (jb) {
+        const box = el('div', 'p3p-info');
+        box.style.background = '#FFF6E0';
+        box.innerHTML = '🏗️ <b>' + esc(jb.title) + '</b> 공사 중 — 남은 시간 <b>' + jb.left + '초</b> / ' + jb.total + '초';
+        const pb = el('div', 'p3p-expbar');
+        pb.innerHTML = '<i style="width:' + Math.round((1 - jb.left / jb.total) * 100) + '%"></i><em>' + Math.round((1 - jb.left / jb.total) * 100) + '%</em>';
+        body.appendChild(box); body.appendChild(pb);
+      }
+      if (tab === 'terra') {
+        body.appendChild(el('div', 'p3p-info', '⛰️ <b>토목공사</b> — 내 앞 3×3칸의 물길·높낮이·바닥재를 바꿔요. 레벨이 오르면 더 큰 공사가 열려요.'));
+        const g = el('div', 'p3p-tools');
+        Object.keys(TERRA_BRUSH).forEach(function (k) {
+          const br = TERRA_BRUSH[k];
+          const can = (PS.level || 1) >= br.lv;
+          const b = el('button', 'p3p-tab' + (can ? '' : ''), br.name + (can ? '' : ' 🔒Lv.' + br.lv));
+          b.onclick = function () { if (!can) return toast('🔒 Lv.' + br.lv + '부터 열려요'); terraform(k); };
+          g.appendChild(b);
+        });
+        body.appendChild(g);
+        body.appendChild(el('div', 'p3p-note', '공사한 칸은 저장돼요. 물로 바꾸면 헤엄쳐 건너거나 다리를 놓아야 해요.'));
+      } else {
+        /* 신축 */
+        body.appendChild(el('div', 'p3p-sec', '🆕 새로 짓기 — 내 앞 빈 땅'));
+        const g0 = el('div', 'p3p-list');
+        BUILD_STYLES.forEach(function (st) {
+          const row = el('div', 'p3p-row');
+          const matTxt = Object.keys(st.mats).map(function (k) { return k + ' ' + st.mats[k]; }).join(' · ');
+          const lvOK = (PS.level || 1) >= st.lv;
+          row.innerHTML = '<span class="ic">' + st.name.split(' ')[0] + '</span><div class="tx"><b>' + st.name + (lvOK ? '' : ' 🔒Lv.' + st.lv) + '</b><small>' +
+            matTxt + ' · 약 ' + st.secs + '초</small></div><button class="p3p-buy"' + (lvOK ? '' : ' disabled') + '>짓기</button>';
+          if (lvOK) row.querySelector('button').addEventListener('click', function () {
+            const spot = nearestFreeGround(P.pos.x + 4, P.pos.z + 2);
+            if (!spot) return toast('지을 빈 땅이 없어요');
+            const dx = (spot.x - CX) / SC, dy = (spot.y - CY) / SC;
+            const scale = 1 + Math.round((st.hard - 1) * 0.25);
+            const mats = {};
+            Object.keys(st.mats).forEach(function (k) { mats[k] = st.mats[k] * scale; });
+            const data = { id: 'town' + Date.now(), name: st.name.replace(/^\S+\s/, '') + ' 건물', x: Math.round(dx * 10) / 10, y: Math.round(dy * 10) / 10,
+              w: 4, h: 4, color: st.color, roof: st.roof, shape: st.shape };
+            /* 12번 — 모양·크기·난이도에 따라 소요 시간이 다르다 */
+            const secs = Math.round(st.secs * scale);
+            beginBuild('new', data, st.name + ' 신축', mats, secs);
+            draw();
+          });
+          g0.appendChild(row);
+        });
+        body.appendChild(g0);
+        /* 기존 건물 고치기 */
+        const b = nearEditable();
+        body.appendChild(el('div', 'p3p-sec', '🔧 가까운 건물 고치기'));
+        if (!b) {
+          body.appendChild(el('div', 'p3p-empty', '고칠 건물 근처로 가 보세요 (안내소·박물관·상점·의상실은 고칠 수 없어요)'));
+        } else {
+          const info = el('div', 'p3p-info', '지금 가까운 건물: <b>' + esc(b.name) + '</b> · 크기 ' + b.w + '×' + b.h + ' · 색 ' + (b.color || '기본'));
+          body.appendChild(info);
+          const g1 = el('div', 'p3p-tools');
+          const lvOK = (PS.level || 1) >= 3;
+          const ex = el('button', 'p3p-tab', '➕ 증축 (+1칸)');
+          ex.onclick = function () {
+            beginBuild('expand', { id: b.id }, b.name + ' 증축', { '목재': 10, '석재': 6, '나무': 8 }, 60 + Math.round((b.w + b.h) * 2));
+            draw();
+          };
+          g1.appendChild(ex);
+          BUILD_STYLES.forEach(function (st) {
+            const sb = el('button', 'p3p-tab', st.name + ' 외형');
+            sb.onclick = function () {
+              if ((PS.level || 1) < st.lv) return toast('🔒 Lv.' + st.lv + '부터 바꿀 수 있어요');
+              beginBuild('style', { id: b.id, style: st.id }, b.name + ' 외형 교체', st.mats, Math.round(st.secs * 0.8));
+              draw();
+            };
+            g1.appendChild(sb);
+          });
+          body.appendChild(g1);
+          const cg = el('div', 'p3p-tools');
+          BUILD_COLORS.forEach(function (c) {
+            const cb = el('button', 'p3p-tab', c[1]);
+            if (c[0]) cb.style.borderLeft = '8px solid ' + c[0];
+            cb.onclick = function () {
+              b.color = c[0] || '#F2D9B0';
+              const e = PS.edits[b.id] || (PS.edits[b.id] = {});
+              e.color = b.color;
+              rebuildBuildings(); buildSolids(); saveState();
+              toast('🎨 ' + b.name + ' 색을 ' + c[1] + '(으)로 바꿨어요');
+              draw();
+            };
+            cg.appendChild(cb);
+          });
+          body.appendChild(el('div', 'p3p-sec', '🎨 색 바꾸기'));
+          body.appendChild(cg);
+          const ib = el('button', 'btn wide', '🎨 실내 인테리어 꾸미기');
+          ib.onclick = function () {
+            if (b.kind === 'vhome') { closePanel(true); enterInterior('vhome:' + b.slot); }
+            else if (INT_SPEC[b.kind]) { closePanel(true); enterInterior(b.kind); }
+            else toast('이 건물은 실내 꾸미기를 할 수 없어요');
+          };
+          body.appendChild(ib);
+        }
+        body.appendChild(el('div', 'p3p-note', '재료는 기술 가공(점화·풀베기·바위깨기)으로 만든 벽돌·목재·석재·유리가 쓰여요.'));
+      }
+    };
+    draw();
+  }
+
+  function panelProcess(body) {
+    body.innerHTML = '';
+    const L = learned();
+    const sk = Object.keys(SKILL_DEF).map(function (k) { return (L[k] ? '✅' : '🔒') + SKILL_DEF[k].icon + SKILL_DEF[k].name; }).join(' ');
+    body.appendChild(el('div', 'p3p-info', '🛠️ 제작대 앞에서 기술로 재료를 가공해요 · 배운 기술: <b>' + sk + '</b>'));
+    if (!nearCraftBench()) body.appendChild(el('div', 'p3p-note', '⚠️ 가공은 <b>제작대 앞</b>에서만 — 집 옆 · 안내소 옆 제작대로 가세요'));
+    const g = el('div', 'p3p-list');
+    PROCESS.forEach(function (pr) {
+      const hasSkill = !!L[pr.skill];
+      const can = hasSkill && Object.keys(pr.need).every(function (k) { return countItem(k) >= pr.need[k]; }) && !!nearCraftBench();
+      const row = el('div', 'p3p-row');
+      row.innerHTML = '<span class="ic">' + pr.icon + '</span><div class="tx"><b>' + esc(pr.out) + '</b><small>' + esc(pr.desc) + ' · ' +
+        (hasSkill ? '기술 보유' : '🔒 ' + (SKILL_DEF[pr.skill] ? SKILL_DEF[pr.skill].name : pr.skill) + ' 필요') + '</small></div>' +
+        '<button class="p3p-buy"' + (can ? '' : ' disabled') + '>가공</button>';
+      if (can) row.querySelector('button').addEventListener('click', function () {
+        Object.keys(pr.need).forEach(function (k) { removeItem(k, pr.need[k]); });
+        addItem(pr.out, pr.icon, 1, {});
+        PS.stats.processed = (PS.stats.processed || 0) + 1;
+        addExp(8); saveState(); renderPanel();
+        if (playerChar) playerChar.hold('hammer');
+        playPose('craft', 0.9);
+        toast('🛠️ ' + pr.out + '을(를) 만들었어요 (' + pr.desc + ')');
+      });
+      g.appendChild(row);
+    });
+    body.appendChild(g);
+    body.appendChild(el('div', 'p3p-note', '가공한 재료(벽돌·목재·석재·유리)는 건축과 제작에 그대로 쓰여요.'));
+  }
+
+  /* ══════════ 26차 · 포켓몬 친구(채용)와 맡길 일 ══════════
+     레벨이 오르면 친구를 더 채용할 수 있고, 어지르기·분류하기 특기를 가진 친구에게
+     섬 운영(쓰레기 뿌리기·분류 수거·채집·가공)을 맡긴다. */
+  function hireCap() { return Math.min(20, 2 + Math.floor((PS.level || 1) / 4)); }
+  function hiredList() { if (!Array.isArray(PS.friends)) PS.friends = []; return PS.friends; }
+  function jobList() { return hiredList().filter(function (f) { return f.job && f.job !== 'rest'; }); }
+  function monSpecs(mon) {
+    try { var p = (window.POKOPIA_BY_ID || {})[mon]; return (p && p.s) || []; } catch (e) { return []; }
+  }
+  function canDoJob(mon, job) {
+    const sp = monSpecs(mon);
+    if (job === 'scatter') return sp.indexOf('어지르기') >= 0 || sp.indexOf('변신') >= 0;
+    if (job === 'sort') return sp.indexOf('수납') >= 0 || sp.indexOf('어지르기') >= 0;
+    /* 채집은 어떤 친구든 도울 수 있다(특기가 있으면 더 잘한다) */
+    if (job === 'gather') return true;
+    if (job === 'process') return sp.indexOf('점화') >= 0 || sp.indexOf('분쇄') >= 0 || sp.indexOf('절삭') >= 0;
+    return false;
+  }
+  function panelFriend(body) {
+    body.innerHTML = '';
+    const list = hiredList();
+    body.appendChild(el('div', 'p3p-info', '👥 친구 <b>' + list.length + ' / ' + hireCap() + '</b> (Lv.' + (PS.level || 1) + ' 기준) · 맡긴 일 <b>' + jobList().length + '</b>건'));
+    /* 채용 — 지금 섬에 있는 야생 포켓몬 중 친해진 친구 */
+    const near = (typeof wilds !== 'undefined') ? wilds.slice(0, 8) : [];
+    body.appendChild(el('div', 'p3p-sec', '🤝 지금 섬에 있는 포켓몬'));
+    const g0 = el('div', 'p3p-list');
+    if (!near.length) g0.appendChild(el('div', 'p3p-empty', '가까이에 포켓몬이 없어요 — 조금 기다리면 찾아와요'));
+    near.forEach(function (w) {
+      const p = w.p || {};
+      const hired = list.some(function (f) { return f.mon === p.i; });
+      const bond = (PS.bond && PS.bond[p.i]) || 0;
+      const row = el('div', 'p3p-row');
+      row.innerHTML = '<span class="ic">' + pokIcon(p.k, '🐾') + '</span><div class="tx"><b>' + esc(p.k) + '</b><small>특기 ' + ((p.s || []).join('·') || '-') + ' · 친밀도 ' + bond + '</small></div>' +
+        '<button class="p3p-buy"' + (hired || list.length >= hireCap() || bond < 2 ? ' disabled' : '') + '>' + (hired ? '친구' : '채용') + '</button>';
+      if (!hired && list.length < hireCap() && bond >= 2) row.querySelector('button').addEventListener('click', function () {
+        list.push({ mon: p.i, name: p.k, job: 'rest', since: dateKey() });
+        PS.stats.hired = (PS.stats.hired || 0) + 1;
+        addExp(10); saveState(); renderPanel();
+        toast('🤝 ' + p.k + '이(가) 친구가 되었어요! — 맡길 일을 정해 주세요');
+      });
+      g0.appendChild(row);
+    });
+    body.appendChild(g0);
+    if (list.length && list.length < hireCap()) body.appendChild(el('div', 'p3p-note', '친밀도 2 이상인 포켓몬을 쓰다듬거나 열매를 주면 친구로 채용할 수 있어요.'));
+    else if (list.length >= hireCap()) body.appendChild(el('div', 'p3p-note', '지금 레벨의 채용 상한(' + hireCap() + '명)이에요. 레벨이 오르면 1명씩 늘어나요.'));
+    /* 맡긴 친구 */
+    body.appendChild(el('div', 'p3p-sec', '🛠️ 맡긴 일'));
+    const g = el('div', 'p3p-list');
+    if (!list.length) g.appendChild(el('div', 'p3p-empty', '아직 채용한 친구가 없어요'));
+    const JOBS = [['rest', '😴 쉬기'], ['scatter', '🗑️ 어지르기'], ['sort', '🧺 분류하기'], ['gather', '🌿 채집'], ['process', '🛠️ 가공']];
+    list.forEach(function (f, i) {
+      const row = el('div', 'p3p-row');
+      row.innerHTML = '<span class="ic">' + pokIcon(f.name, '🐾') + '</span><div class="tx"><b>' + esc(f.name) + '</b><small>맡긴 일: ' +
+        ((JOBS.find(function (j) { return j[0] === f.job; }) || ['rest', '쉬기'])[1]) + '</small></div><button class="p3p-buy">바꾸기</button>';
+      row.querySelector('button').addEventListener('click', function () {
+        showDialog('🛠️ ' + f.name + '에게 맡길 일', '할 수 있는 일만 고를 수 있어요.<br><small>특기: ' + (monSpecs(f.mon).join('·') || '-') + '</small>',
+          JOBS.map(function (j) {
+            const okJob = j[0] === 'rest' || canDoJob(f.mon, j[0]);
+            return { label: j[1] + (okJob ? '' : ' (특기 없음)'), run: function () {
+              if (!okJob) return toast('이 친구의 특기로는 할 수 없는 일이에요');
+              f.job = j[0]; saveState(); closeDialog(); renderPanel();
+              toast(f.name + ' → ' + j[1]);
+            } };
+          }).concat([{ label: '🗑️ 내보내기', run: function () { list.splice(i, 1); saveState(); closeDialog(); renderPanel(); } },
+                      { label: '닫기', run: closeDialog }]));
+      });
+      g.appendChild(row);
+    });
+    body.appendChild(g);
+    /* 분류할 종류 */
+    if (list.some(function (f) { return f.job === 'sort'; })) {
+      body.appendChild(el('div', 'p3p-sec', '🧺 분류할 종류'));
+      const kinds = ['쓰레기', '재료', '음식', '곤충', '꽃'];
+      const kd = el('div', 'p3p-tools');
+      kinds.forEach(function (k) {
+        const b = el('button', 'p3p-tab' + ((PS.sortKind || '쓰레기') === k ? ' on' : ''), k);
+        b.onclick = function () { PS.sortKind = k; saveState(); renderPanel(); toast('분류 기준: ' + k); };
+        kd.appendChild(b);
+      });
+      body.appendChild(kd);
+      body.appendChild(el('div', 'p3p-note', '분류 친구는 바닥에 떨어진 ' + (PS.sortKind || '쓰레기') + ' 를 주워 가방에 넣어요.'));
+    }
+    body.appendChild(el('div', 'p3p-note', '어지르기 친구는 섬에 쓰레기를 뿌리고, 분류 친구는 그 쓰레기를 종류별로 주워요. 채집·가공 친구는 재료를 모아 와요.'));
+  }
+  /* 친구들이 실제로 일한다 — 몇 초마다 한 번 */
+  var FRIEND_T = 0;
+  function friendTick(dt) {
+    const list = jobList();
+    if (!list.length) return;
+    FRIEND_T += dt;
+    if (FRIEND_T < 7) return;
+    FRIEND_T = 0;
+    const kind = PS.sortKind || '쓰레기';
+    list.forEach(function (f) {
+      /* 친구 위치 — 야생 목록에 있으면 그 자리, 없으면 광장 근처 */
+      let pos = null;
+      if (typeof wilds !== 'undefined') {
+        const w = wilds.find(function (x) { return (x.p || {}).i === f.mon; });
+        if (w) pos = { x: w.pos.x, z: w.pos.z };
+      }
+      if (!pos) { const pl = W.buildings.find(function (b) { return b.kind === 'plaza'; }); if (pl) pos = { x: pl.cx + 2, z: pl.cy + 2 }; }
+      if (!pos) return;
+      if (f.job === 'scatter' && Math.random() < 0.5) {
+        const nm = Math.random() < 0.6 ? '깡통' : '쓰레기';
+        dropToGround(nm, nm === '깡통' ? '🥫' : '🗑️', 1, '일반', { x: Math.round(pos.x + (Math.random() - 0.5) * 3), y: Math.round(pos.z + (Math.random() - 0.5) * 3) });
+        PS.stats.scattered = (PS.stats.scattered || 0) + 1;
+        saveState();
+      } else if (f.job === 'sort') {
+        const want = kind === '쓰레기' ? /깡통|쓰레기/ : kind === '재료' ? /돌|나뭇가지|나무|점토|모래|철광석|풀/ : kind === '음식' ? /열매|과일|음식/ : kind === '곤충' ? /나비|벌|곤충|매미|잠자리/ : /꽃/;
+        const hit = PS.ground.find(function (g) { return want.test(g.name) && Math.hypot(g.x - pos.x, g.y - pos.z) < 14; });
+        if (hit) {
+          const r = addItem(hit.name, hit.icon, 1, { cat: hit.cat });
+          if (r.ok) {
+            const i = PS.ground.indexOf(hit); if (i >= 0) PS.ground.splice(i, 1);
+            refreshGroundMeshes(); PS.stats.sorted = (PS.stats.sorted || 0) + 1; saveState();
+            toast('🧺 ' + f.name + '이(가) ' + hit.name + '을(를) 분류해 가방에 넣었어요');
+          }
+        }
+      } else if (f.job === 'gather' && Math.random() < 0.6) {
+        const it = pick(['나뭇가지', '풀', '돌', '점토', '모래']);
+        const icon = it === '돌' ? '🪨' : it === '점토' ? '🧱' : it === '모래' ? '🏖️' : '🌿';
+        const r = addItem(it, icon, 1, {});
+        if (r.ok) { PS.stats.gathered++; saveState(); }
+      } else if (f.job === 'process' && Math.random() < 0.5) {
+        /* 친구가 가공 재료를 만들어 온다 */
+        const L = learned();
+        const cand = PROCESS.filter(function (pr) { return L[pr.skill]; });
+        if (cand.length && Math.random() < 0.35) {
+          const pr = pick(cand);
+          if (Object.keys(pr.need).every(function (k) { return countItem(k) >= pr.need[k]; })) {
+            Object.keys(pr.need).forEach(function (k) { removeItem(k, pr.need[k]); });
+            addItem(pr.out, pr.icon, 1, {});
+            PS.stats.processed = (PS.stats.processed || 0) + 1; saveState();
+            toast('🛠️ ' + f.name + '이(가) ' + pr.out + '을(를) 가공했어요');
+          }
+        }
+      }
+    });
+  }
+
   function panelSkill(body) {
     /* 20차: 오늘 배울 수 있는 기술 수를 먼저 보여 준다 */
     body.innerHTML = '';
@@ -30090,7 +31467,9 @@ window.GLBCHAR = (function () {
       museum: '🏛️ 박물관', info: '🏛️ 안내소', home: '🏠 재민이의 집', craft: '🔨 제작', cook: '🍳 요리',
       storage: '🗄️ 수납장', map: '🗺️ 섬 지도', custom: '🎨 꾸미기', dock: '⛵ 선착장', camp: '🏕️ 캠핑장',
       plaza: '🎪 광장', settings: '⚙️ 설정', guide: '📖 게임 안내', farm: '🌾 밭', cookstation: '🍳 조리대',
-      roomdecor: '🎨 방 꾸미기', mail: '📬 우편함', skill: '✨ 메타몽 기술', mission: '📋 오늘의 미션' }[n] || n;
+      roomdecor: '🎨 방 꾸미기', mail: '📬 우편함', skill: '✨ 메타몽 기술', mission: '📋 오늘의 미션',
+      status: '📊 상태창', album: '🖼️ 사진 앨범', process: '🛠️ 재료 가공', friend: '👥 포켓몬 친구',
+      build: '🏗️ 토목·건축' }[n] || n;
   }
 
   function listToolbar(box, opts) {
@@ -30163,6 +31542,16 @@ window.GLBCHAR = (function () {
       });
       body.appendChild(lst);
     }
+    if (P.holding) {
+      const hr = el('div', 'p3p-row');
+      hr.style.background = '#F1F7FF';
+      hr.innerHTML = '<span class="ic">' + (P.holding.icon || '✋') + '</span><div class="tx"><b>손에 든 것: ' + esc(P.holding.name) + '</b><small>들고 이동·회전·행동해도 계속 손에 있어요</small></div><button class="p3p-buy">🎒 가방에 넣기</button>';
+      hr.querySelector('button').addEventListener('click', function () {
+        const hn = hr.querySelector('b').textContent.replace('손에 든 것: ', '');
+        setHolding(null); renderPanel(); toast('🎒 ' + hn + '을(를) 가방에 넣었어요');
+      });
+      body.appendChild(hr);
+    }
     body.appendChild(el('div', 'p3p-note', '나무·꺾은 꽃·음식·해양생물·곤충은 하나씩 1칸을 써요. 도구는 한 개 99개까지 쌓여요. 옷·모자·가방은 눌러서 입고 벗을 수 있어요.'));
   }
   function expandBag() {
@@ -30183,7 +31572,14 @@ window.GLBCHAR = (function () {
   }
   function openItemMenu(s, idx) {
     const edible = isEdible(s);
-    showDialog(s.icon + ' ' + s.name, '무엇을 할까요?', [
+    const heldThis = !!(P.holding && P.holding.name === s.name);
+    const menu = [];
+    if (heldThis) menu.push({ label: '🎒 가방에 넣기', run: function () {
+      setHolding(null); closeDialog(); renderPanel();
+      toast('🎒 ' + s.name + '을(를) 가방에 넣었어요');
+    } });
+    else if (!edible) menu.push({ label: '✋ 손에 들기', run: function () { equipItem(s); } });
+    showDialog(s.icon + ' ' + s.name, '무엇을 할까요?', menu.concat([
       { label: '내려놓기', run: function () {
         const i = PS.bag.indexOf(s); if (i < 0) return;
         const n = s.stack1 ? 1 : s.n;
@@ -30194,13 +31590,13 @@ window.GLBCHAR = (function () {
         saveState(); renderPanel();
       } },
       edible ? { label: '😋 먹기', run: function () { eatItem(s); } }
-             : { label: '입기 / 들기', run: function () { equipItem(s); } },
+             : { label: '👕 입기', run: function () { equipItem(s); } },
       { label: '놓기 / 설치하기', run: function () { installItem(s); } },
       { label: '버리기', run: function () {
         PS.bag.splice(PS.bag.indexOf(s), 1); saveState(); renderPanel(); toast('버렸어요');
       } },
       { label: '닫기', run: closeDialog }
-    ]);
+    ]));
   }
   const PLACEABLE = ['가구', '주방용품', '욕실용품', '운동기구', '장식품', '전등', '음식', '도구', '일반'];
   function installItem(s) {
@@ -30257,9 +31653,89 @@ window.GLBCHAR = (function () {
     }, sec * 1000);
   }
   function setHolding(name, icon, color) {
-    if (!name) { P.holding = null; if (playerChar) playerChar.hold(null); return; }
+    if (!name) { P.holding = null; if (playerChar) playerChar.hold(null); syncHeld3D(); updateHUD(); return; }
     P.holding = { name: name, icon: icon, color: color || null };
     if (playerChar) playerChar.hold('item', color || null);
+    syncHeld3D(); updateHUD();
+  }
+
+  /* ══════════ 26차 · 손에 든 물건을 GLB 손에 쥐여 준다 ══════════
+     r163 주인공(GLIB)은 손 뼈(wrist_1_pivot)가 있어서, 그 뼈에 도구 3D 를 붙이면
+     걷기·달리기·회전·행동 애니메이션을 따라가며 계속 손에 들려 있다.
+     '가방에 넣기'를 누르면 뼈에서 떼고 다시 장비창으로 돌아간다. */
+  var HELD3D = { key: '', grp: null };
+  function heldToolMesh(name) {
+    if (!window.THREE) return null;
+    const n = String(name || '');
+    const g = new THREE.Group();
+    const M = function (c) { return new THREE.MeshToonMaterial({ color: c }); };
+    const cyl = function (r1, r2, h, c, seg) { return new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg || 7), M(c)); };
+    if (/낚싯대/.test(n)) {
+      const rod = cyl(0.012, 0.022, 1.05, 0x8A5A2E); rod.position.y = 0.5; rod.rotation.z = 0.22; g.add(rod);
+      const reel = cyl(0.05, 0.05, 0.05, 0xC8C8D0); reel.rotation.x = Math.PI / 2; reel.position.set(0.06, 0.22, 0.02); g.add(reel);
+      const line = cyl(0.003, 0.003, 0.55, 0xEAF6FF); line.position.set(-0.17, 0.34, 0); line.rotation.z = 0.22; g.add(line);
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 4, 8), M(0xD8D8E0)); hook.position.set(-0.23, 0.06, 0); g.add(hook);
+    } else if (/잠자리채|채집망/.test(n)) {
+      const pole = cyl(0.014, 0.02, 0.82, 0xC8A06A); pole.position.y = 0.38; g.add(pole);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.016, 6, 18), M(0xD8D8E0)); ring.position.y = 0.82; ring.rotation.x = 0.25; g.add(ring);
+      const net = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xF4FBFF));
+      net.material.transparent = true; net.material.opacity = 0.55; net.position.y = 0.82; net.rotation.x = Math.PI; g.add(net);
+    } else if (/도끼/.test(n)) {
+      const hd = cyl(0.018, 0.022, 0.52, 0x8A6134); hd.position.y = 0.22; g.add(hd);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.13, 0.035), M(0xB8C0C8)); bl.position.set(0.07, 0.50, 0); bl.rotation.z = 0.12; g.add(bl);
+    } else if (/삽/.test(n)) {
+      const hd = cyl(0.016, 0.016, 0.55, 0x8A6134); hd.position.y = 0.24; g.add(hd);
+      const sp2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.20, 0.02), M(0xB0B8C0)); sp2.position.y = -0.05; g.add(sp2);
+    } else if (/물뿌리개|물조리개/.test(n)) {
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.11, 0.18, 12), M(0x6FB8E8)); can.position.y = 0.02; g.add(can);
+      const spout = cyl(0.012, 0.03, 0.24, 0x6FB8E8); spout.position.set(0.14, 0.08, 0); spout.rotation.z = -0.85; g.add(spout);
+      const head = cyl(0.045, 0.03, 0.05, 0x9AD0F0); head.position.set(0.235, 0.16, 0); head.rotation.z = -0.85; g.add(head);
+    } else if (/새총/.test(n)) {
+      const grip = cyl(0.016, 0.016, 0.20, 0x8A6134); grip.position.y = 0.06; g.add(grip);
+      [-1, 1].forEach(function (sd) {
+        const arm = cyl(0.012, 0.012, 0.18, 0x8A6134); arm.position.set(sd * 0.05, 0.22, 0); arm.rotation.z = sd * 0.5; g.add(arm);
+      });
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.006, 4, 10, Math.PI), M(0xE4573D)); band.position.y = 0.28; band.rotation.x = Math.PI / 2; g.add(band);
+    } else if (/곡괭이/.test(n)) {
+      const hd = cyl(0.016, 0.018, 0.58, 0x8A6134); hd.position.y = 0.26; g.add(hd);
+      const pk = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.05, 0.05), M(0xA8B0B8)); pk.position.y = 0.55; pk.rotation.z = 0.2; g.add(pk);
+    } else if (/사다리/.test(n)) {
+      [-1, 1].forEach(function (sd) {
+        const rail = cyl(0.014, 0.014, 0.9, 0xC8A06A); rail.position.set(sd * 0.12, 0.4, 0); g.add(rail);
+      });
+      for (let i = 0; i < 4; i++) { const st = cyl(0.010, 0.010, 0.24, 0xC8A06A); st.rotation.z = Math.PI / 2; st.position.y = 0.12 + i * 0.22; g.add(st); }
+    } else {
+      const cc = (P.holding && P.holding.color) || 0xC8A06A;
+      const bx = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.10), M(cc)); bx.position.y = 0.02; g.add(bx);
+    }
+    g.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+    g.userData.held3d = true;
+    g.scale.setScalar(1.0);
+    return g;
+  }
+  function syncHeld3D() {
+    if (!window.THREE) return;
+    const inst = GLBH.inst;
+    const rig = inst && inst.rig;
+    const bone = rig && rig.bones ? rig.bones.wristR : null;
+    if (!bone) {
+      if (HELD3D.grp && HELD3D.grp.parent) HELD3D.grp.parent.remove(HELD3D.grp);
+      HELD3D.grp = null; HELD3D.key = '';
+      return;
+    }
+    const name = P.holding ? P.holding.name : '';
+    if (!name) { if (HELD3D.grp) HELD3D.grp.visible = false; return; }
+    if (!HELD3D.grp || HELD3D.key !== name) {
+      if (HELD3D.grp && HELD3D.grp.parent) HELD3D.grp.parent.remove(HELD3D.grp);
+      HELD3D.grp = heldToolMesh(name);
+      HELD3D.key = name;
+      /* 뼈 좌표계 — 손목에서 손바닥 쪽으로 조금 내려 쥐고, 손끝 방향으로 세운다 */
+      HELD3D.grp.position.set(0.02, -0.10, 0.05);
+      HELD3D.grp.rotation.set(0.2, 0, -0.35);
+      HELD3D.grp.scale.setScalar(Math.max(0.55, Math.min(1.0, 0.8 / (rig.k || 1))));
+    }
+    if (HELD3D.grp.parent !== bone) bone.add(HELD3D.grp);
+    HELD3D.grp.visible = true;
   }
 
   /* 24차 — 착용 중인 장비를 벗는다(가방으로 돌려주고 기본 모습으로) */
@@ -30279,12 +31755,9 @@ window.GLBCHAR = (function () {
   }
   function equipItem(s) {
     if (s.cat === '음식') { eatItem(s); return; }
-    if (/바이크|자전거/.test(s.name)) {
-      removeItem(s.name, 1);
-      PS.equipped.bike = { name: s.name, icon: s.icon, color: null };
-      saveState(); closeDialog();
-      toast('바이크를 준비했어요 — B키나 🚲 버튼으로 타세요');
-      return;
+    if (isBikeName(s.name)) {
+      /* 26차 — 포코피아에서는 바이크를 쓰지 않는다(가방에 그대로) */
+      return toast('🏝️ 포코피아에서는 바이크를 타지 않아요');
     }
     const slot = slotOf(s);
     if (!slot) {
@@ -30432,9 +31905,10 @@ window.GLBCHAR = (function () {
     let tab = CAT.shopCats[0];
     const draw = function () {
       body.innerHTML = '';
-      const info = el('div', 'p3p-info', '🪙 <b>' + fmt(PS.coins) + '</b> 코인 · 매주 5종씩 새로 들어와요 · <button class="p3p-link" id="p3p-sell">물건 팔기</button> · <button class="p3p-link" id="p3p-barter">물물교환</button>');
+      const info = el('div', 'p3p-info', '🪙 <b>' + fmt(PS.coins) + '</b> 코인 · 매주 5종씩 새로 들어와요 · <button class="p3p-link" id="p3p-sell">물건 팔기</button> · <button class="p3p-link" id="p3p-multi">🛒 여러 개 사고팔기</button> · <button class="p3p-link" id="p3p-barter">물물교환</button>');
       body.appendChild(info);
       body.querySelector('#p3p-sell').addEventListener('click', sellMenu);
+      body.querySelector('#p3p-multi').addEventListener('click', function () { openMultiTrade(tab); });
       body.querySelector('#p3p-barter').addEventListener('click', barterMenu);
       /* 상비약 — 쏘임·물림 상태를 치료 */
       const med = el('div', 'p3p-row');
@@ -30454,7 +31928,7 @@ window.GLBCHAR = (function () {
       });
       const weekly = CAT.rotation(CAT.shop[tab], 5, 'shop:' + tab, nowDate());
       const m = gameMonth();
-      const list = weekly.filter(function (x) { return !x.season || x.season === CAT.seasonOf(m); });
+      const list = weekly.filter(function (x) { return (!x.season || x.season === CAT.seasonOf(m)) && !isBikeName(x.name); });
       const g = el('div', 'p3p-list');
       list.forEach(function (it) {
         const row = el('div', 'p3p-row');
@@ -30469,6 +31943,119 @@ window.GLBCHAR = (function () {
     };
     draw();
   }
+  /* ══════════ 26차 · 상점 여러 개(여러 종류·수량) 한 번에 사고팔기 ══════════ */
+  function sellPriceOf(s) {
+    let base = 50;
+    try {
+      const all = [];
+      Object.keys(CAT.shop).forEach(function (k) { all.push.apply(all, CAT.shop[k] || []); });
+      const hit = all.find(function (x) { return x.name === s.name; });
+      if (hit && hit.price) base = Math.floor(hit.price * 0.4);
+    } catch (e) { }
+    return Math.max(5, base);
+  }
+  function openMultiTrade(tab) {
+    const old = document.getElementById('p3-trade'); if (old) old.remove();
+    const wrap = el('div', 'p3-panel on'); wrap.id = 'p3-trade';
+    wrap.style.zIndex = 60;
+    wrap.innerHTML = '<div class="p3p-head"><b>🛒 여러 개 사고팔기</b><button class="p3p-x" id="p3tr-x" aria-label="닫기">✕</button></div><div class="p3p-body" id="p3tr-body"></div>';
+    stage.appendChild(wrap);
+    const body = wrap.querySelector('#p3tr-body');
+    let mode = 'buy';
+    const qty = {};
+    const draw = function () {
+      body.innerHTML = '';
+      body.appendChild(el('div', 'p3p-tools', '')).innerHTML =
+        '<button class="p3p-tab' + (mode === 'buy' ? ' on' : '') + '" data-m="buy">🛒 사기</button>' +
+        '<button class="p3p-tab' + (mode === 'sell' ? ' on' : '') + '" data-m="sell">💰 팔기</button>';
+      body.querySelectorAll('[data-m]').forEach(function (b) {
+        b.onclick = function () { mode = b.dataset.m; Object.keys(qty).forEach(function (k) { delete qty[k]; }); draw(); };
+      });
+      let pool = [];
+      if (mode === 'buy') {
+        const m = gameMonth();
+        const cat = tab || CAT.shopCats[0];
+        const weekly = CAT.rotation(CAT.shop[cat], 5, 'shop:' + cat, nowDate());
+        pool = weekly.filter(function (x) { return (!x.season || x.season === CAT.seasonOf(m)) && !isBikeName(x.name); })
+          .map(function (x) { return { key: x.name, name: x.name, icon: x.icon, price: x.price, max: 99 }; });
+      } else {
+        pool = PS.bag.map(function (s) {
+          return { key: s.name, name: s.name, icon: s.icon, price: sellPriceOf(s), max: s.stack1 ? s.n : 1 };
+        });
+        const seen = {};
+        pool = pool.filter(function (x) { if (seen[x.key]) return false; seen[x.key] = 1; return true; });
+      }
+      if (!pool.length) body.appendChild(el('div', 'p3p-empty', mode === 'buy' ? '이번 주 이 분류에는 살 수 있는 물건이 없어요' : '팔 물건이 없어요'));
+      const list = el('div', 'p3p-list');
+      pool.forEach(function (it) {
+        const n = qty[it.key] || 0;
+        const row = el('div', 'p3p-row');
+        row.innerHTML = '<span class="ic">' + pokIcon(it.name, it.icon) + '</span>' +
+          '<div class="tx"><b>' + esc(it.name) + '</b><small>🪙 ' + fmt(it.price) + ' · 최대 ' + it.max + '개</small></div>' +
+          '<div class="p3p-tools" style="margin:0"><button class="p3p-tab" data-d="-1">−</button><b id="q-' + esc(it.key) + '" style="min-width:24px;text-align:center">' + n + '</b><button class="p3p-tab" data-d="1">＋</button></div>';
+        row.querySelectorAll('[data-d]').forEach(function (b) {
+          b.onclick = function () {
+            const d = +b.dataset.d;
+            qty[it.key] = Math.max(0, Math.min(it.max, (qty[it.key] || 0) + d));
+            row.querySelector('b').textContent = qty[it.key];
+            total();
+          };
+        });
+        list.appendChild(row);
+      });
+      body.appendChild(list);
+      const sum = el('div', 'p3p-info');
+      sum.id = 'p3tr-sum';
+      body.appendChild(sum);
+      const btn = el('button', 'btn primary wide', mode === 'buy' ? '🛒 한 번에 사기' : '💰 한 번에 팔기');
+      btn.addEventListener('click', function () { confirmTrade(pool, mode, qty, wrap); });
+      body.appendChild(btn);
+      total();
+      function total() {
+        let t = 0, c = 0;
+        pool.forEach(function (it) { const n = qty[it.key] || 0; if (n) { t += it.price * n; c += n; } });
+        const el2 = document.getElementById('p3tr-sum');
+        if (el2) el2.innerHTML = mode === 'buy'
+          ? ('🪙 가진 코인 <b>' + fmt(PS.coins) + '</b> · 고른 물건 <b>' + c + '</b>개 · 합계 <b>' + fmt(t) + '</b> 코인' + (t > PS.coins ? ' <span style="color:#D8362E">(코인 부족)</span>' : ''))
+          : ('고른 물건 <b>' + c + '</b>개 · 받을 코인 <b>' + fmt(t) + '</b>');
+      }
+    };
+    draw();
+    wrap.querySelector('#p3tr-x').addEventListener('click', function () { wrap.remove(); });
+    if (window.NAV) { try { NAV.pushView('poko:trade'); } catch (e) { } }
+  }
+  function confirmTrade(pool, mode, qty, wrap) {
+    const picked = pool.filter(function (it) { return (qty[it.key] || 0) > 0; });
+    if (!picked.length) return toast('아무것도 고르지 않았어요');
+    let totalPrice = 0, totalN = 0, out = [];
+    picked.forEach(function (it) { totalPrice += it.price * qty[it.key]; totalN += qty[it.key]; out.push(it.name + ' ×' + qty[it.key]); });
+    if (mode === 'buy') {
+      if (PS.coins < totalPrice) return toast('코인이 부족해요 (' + fmt(totalPrice) + ' 필요)');
+      /* 가방 칸이 모자라면 아무것도 사지 않는다 */
+      let needSlots = 0;
+      picked.forEach(function (it) {
+        const has = PS.bag.some(function (s) { return s.name === it.name; });
+        if (!has) needSlots += 1;
+      });
+      if (freeBagSlots() < needSlots) return toast('가방 칸이 모자라요 — 정리하고 다시 시도해요');
+      PS.coins -= totalPrice;
+      picked.forEach(function (it) {
+        const r = addItem(it.name, it.icon, qty[it.key], { cat: it.cat });
+        if (!r.ok) dropToGround(it.name, it.icon, qty[it.key], it.cat || '일반');
+      });
+      SND.coin && SND.coin();
+      toast('🛒 ' + totalN + '개를 샀어요 — ' + fmt(totalPrice) + ' 코인');
+    } else {
+      picked.forEach(function (it) { removeItem(it.name, qty[it.key]); });
+      PS.coins += totalPrice;
+      SND.coin && SND.coin();
+      toast('💰 ' + totalN + '개를 팔았어요 — +' + fmt(totalPrice) + ' 코인');
+    }
+    saveState();
+    if (wrap) wrap.remove();
+    renderPanel();
+  }
+
   function buyItem(it) {
     if (PS.coins < it.price) return toast('코인이 부족해요');
     const res = addItem(it.name, it.icon, 1, { cat: it.cat });
@@ -30580,6 +32167,23 @@ window.GLBCHAR = (function () {
     draw();
   }
   /* 지금 고른 과목·묶음 — 포코피아 문제도 같은 과목에서 낸다 */
+  /* 26차 — 포코피아 흐름 안에서 한 문제를 낸다.
+     제작·요리·기술 습득·라프라스 출항 직전에 불러, 맞히면 진행하고 틀리면 다시 도전한다. */
+  function askQuiz(then, label) {
+    const sid = curSubject();
+    const go = function (q) {
+      if (q && window.QUIZ && QUIZ.ask) {
+        QUIZ.ask(q, function (ok) { then(!!ok); }, label || '포코피아 미션');
+      } else then(true);
+    };
+    if (window.QUIZ && QUIZ.readyFor && QUIZ.nextAsync && !QUIZ.readyFor(sid)) {
+      toast('📚 문제 은행 불러오는 중…');
+      QUIZ.nextAsync(sid, { hard: (window.STORE && STORE.diff && STORE.diff() === 'hard'), gameId: 'poko' })
+        .then(go).catch(function () { go(null); });
+      return;
+    }
+    go(window.QUIZ && QUIZ.next ? QUIZ.next(sid, { hard: (window.STORE && STORE.diff && STORE.diff() === 'hard'), gameId: 'poko' }) : null);
+  }
   function curSubject() {
     const ls = S.state && S.state.lastSubject;
     if (ls && (/^(kor|math|eng|hist|sci|soc|hanja)$/.test(ls) || (S.isGroup && S.isGroup(ls)))) return ls;
@@ -30680,6 +32284,16 @@ window.GLBCHAR = (function () {
     if (got) { saveState(); toast('📜 미션 완료 — 새 레시피 ' + got + '개를 얻었어요!'); }
   }
   function craftStarter(it) {
+    /* 26차 — 기본 레시피도 물품 제작이므로 직전에 학습문제 */
+    if (!it.quizPassed) {
+      askQuiz(function (ok) {
+        if (!ok) return toast('📚 문제를 틀려 제작이 취소됐어요 — 다시 도전!');
+        var it2 = Object.assign({}, it, { quizPassed: true });
+        addExp(4); saveState();
+        craftStarter(it2);
+      }, '제작 · ' + it.name);
+      return;
+    }
     if (!it) return;
     if (!nearCraftBench()) return toast('🔨 제작대 앞에서만 만들 수 있어요 — 우리 집 옆 제작대로 가세요');
     if (PS.level < (it.lv || 1)) return toast('🔒 Lv.' + it.lv + '부터 만들 수 있어요');
@@ -30731,7 +32345,9 @@ window.GLBCHAR = (function () {
   function panelCraft(body) {
     body.innerHTML = '';
     const bench = nearCraftBench();
-    let cat = CAT.craftCats[0];
+    /* 26차 — 포코피아에서는 바이크를 없앴다(바이올렛 미라이돈 라이드는 유지) */
+    const CATS = CAT.craftCats.filter(function (c) { return c !== '바이크'; });
+    let cat = CATS[0];
     const draw = function () {
       body.innerHTML = '';
       body.appendChild(el('div', 'p3p-info', '🔨 제작대에서 한 번에 하나씩 · 재료: 나뭇가지·돌·철광석·금광석·별조각 · 숨은 레시피는 2% 확률로 발견'));
@@ -30741,7 +32357,7 @@ window.GLBCHAR = (function () {
       /* 🎁 초반 기본 레시피 — Lv.1부터 */
       body.appendChild(el('div', 'p3p-info', '🎁 <b>초반 기본 레시피</b> — Lv.1부터 만들 수 있어요 · 제작대·잠자리채·물조리개·낚싯대·새총'));
       const sg = el('div', 'p3p-list');
-      STARTER_RECIPES.forEach(function (it) {
+      STARTER_RECIPES.filter(function (x) { return !isBikeName(x.name); }).forEach(function (it) {
         const own = !!(PS.recipes && PS.recipes[it.key]);
         const can = !!bench && Object.keys(it.mats).every(function (k) { return countItem(k) >= it.mats[k]; });
         const row = el('div', 'p3p-row');
@@ -30766,15 +32382,15 @@ window.GLBCHAR = (function () {
         saveState(); renderPanel(); toast('💊 약을 만들었어요');
       });
       body.appendChild(med);
-      const bar = listToolbar(body, { tabs: CAT.craftCats.map(function (c) { return [c, c]; }) });
+      const bar = listToolbar(body, { tabs: CATS.map(function (c) { return [c, c]; }) });
       bar.querySelectorAll('.p3p-tab').forEach(function (b, i) {
-        b.classList.toggle('on', CAT.craftCats[i] === cat);
-        b.onclick = function () { cat = CAT.craftCats[i]; page = 0; draw(); };
+        b.classList.toggle('on', CATS[i] === cat);
+        b.onclick = function () { cat = CATS[i]; page = 0; draw(); };
       });
       /* 20차 11번: 기본은 잠겨 있고, 얻은 레시피만 목록에 보인다 */
       const rc = recipeCount('craft');
       body.appendChild(el('div', 'p3p-note', '📖 보유 레시피 ' + rc.have + ' / ' + rc.all + ' — 레벨업·미션·상점·숨은 레시피로 더 얻어요'));
-      const items = CAT.craft[cat].filter(recipeOpen).concat(CAT.craftHidden[cat].filter(recipeOpen));
+      const items = CAT.craft[cat].filter(recipeOpen).concat(CAT.craftHidden[cat].filter(recipeOpen)).filter(function (x) { return !isBikeName(x.name); });
       const per = 25;
       const g = el('div', 'p3p-list');
       items.slice(page * per, page * per + per).forEach(function (it) {
@@ -30797,6 +32413,14 @@ window.GLBCHAR = (function () {
   function craftItem(it) {
     if (!nearCraftBench()) return toast('🔨 제작대 앞에서만 만들 수 있어요 — 우리 집 옆 제작대로 가세요');
     if (P.crafting) return toast('이미 제작 중이에요');
+    /* 26차 — 물품 제작 직전에 학습문제. 맞히면 보너스 경험치와 함께 완성 */
+    if (!it.quizPassed) askQuiz(function (ok) {
+      if (!ok) return toast('📚 문제를 틀려 제작이 취소됐어요 — 다시 도전!');
+      var it2 = Object.assign({}, it, { quizPassed: true });
+      addExp(6); saveState();
+      craftItem(it2);
+    }, '제작 · ' + it.name);
+    if (!it.quizPassed) return;
     Object.keys(it.mats).forEach(function (k) { removeItem(k, it.mats[k]); });
     P.crafting = true;
     const sec = Math.min(4, it.duration / 1000);
@@ -30848,16 +32472,20 @@ window.GLBCHAR = (function () {
         row.innerHTML = '<span class="ic">' + pokIcon(it.name, it.icon) + '</span><div class="tx"><b>' + esc(it.name) + (it.hidden ? ' ✨' : '') + '</b><small>' +
           Object.keys(it.mats).map(function (k) { return k + ' ' + it.mats[k]; }).join(' · ') + '</small></div><button class="p3p-buy"' + (can ? '' : ' disabled') + '>요리</button>';
         if (can) row.querySelector('.p3p-buy').addEventListener('click', function () {
-          Object.keys(it.mats).forEach(function (k) { removeItem(k, it.mats[k]); });
-          if (playerChar) playerChar.hold('ladle');
-          playPose('cook', 1.3);
-          toast(it.name + ' 요리 중…');
-          setTimeout(function () {
-            const r = addItem(it.name, it.icon, 1, { cat: '음식' });
-            if (!r.ok) dropToGround(it.name, it.icon, 1, '음식');
-            PS.stats.cooked++; addExp(12); saveState(); if (curPanel === 'cook') renderPanel();
-            toast(it.name + ' 완성! 먹으면 ' + it.buff + ' +' + it.buffPct + '%');
-          }, 1200);
+          /* 26차 — 요리 직전 학습문제 */
+          askQuiz(function (ok) {
+            if (!ok) return toast('📚 문제를 틀려 요리가 취소됐어요 — 다시 도전!');
+            Object.keys(it.mats).forEach(function (k) { removeItem(k, it.mats[k]); });
+            if (playerChar) playerChar.hold('ladle');
+            playPose('cook', 1.3);
+            toast(it.name + ' 요리 중…');
+            setTimeout(function () {
+              const r = addItem(it.name, it.icon, 1, { cat: '음식' });
+              if (!r.ok) dropToGround(it.name, it.icon, 1, '음식');
+              PS.stats.cooked++; addExp(12); saveState(); if (curPanel === 'cook') renderPanel();
+              toast(it.name + ' 완성! 먹으면 ' + it.buff + ' +' + it.buffPct + '%');
+            }, 1200);
+          }, '요리 · ' + it.name);
         });
         g.appendChild(row);
       });
@@ -30870,7 +32498,7 @@ window.GLBCHAR = (function () {
   /* ── 박물관 ── */
   function panelMuseum(body) {
     body.innerHTML = '';
-    body.appendChild(el('div', 'p3p-info', '기증한 생물 ' + PS.museum.length + '종 · 기증하면 해설을 읽고 전시관을 꾸밀 수 있어요'));
+    body.appendChild(el('div', 'p3p-info', '🦉 야부엉 관장 · 기증한 생물 <b>' + PS.museum.length + '종</b> · 기증품 <b>' + PS.museumItems.length + '점</b><br>기증한 생물은 박물관 안 전시대에 실제로 전시돼요'));
     const donate = el('button', 'btn primary', '🎁 기증할 생물 고르기');
     donate.style.margin = '0 0 10px';
     donate.addEventListener('click', function () {
@@ -30913,6 +32541,13 @@ window.GLBCHAR = (function () {
     } else {
       body.appendChild(el('div', 'p3p-note', '✅ 초반 도구 꾸러미를 받았어요 — 🔨 제작에서 다시 만들 수 있어요'));
     }
+    const shortcuts = el('div', 'p3p-tools');
+    [['🛠️ 재료 가공', 'process'], ['👥 포켓몬 친구', 'friend'], ['🏗️ 토목·건축', 'build']].forEach(function (x) {
+      const b = el('button', 'btn wide', x[0]);
+      b.addEventListener('click', function () { openPanel(x[1]); });
+      shortcuts.appendChild(b);
+    });
+    body.appendChild(shortcuts);
     const guide = el('div', 'p3p-quests');
     guide.innerHTML =
       '<div class="p3p-quest"><b>🏠 집 확장 임무</b><span>' + (m.house >= 2 ? '완료!' : '나뭇가지 10 · 돌 5 모으기 (' + Math.min(10, countItem('나뭇가지')) + '/10)') + '</span><button data-q="house">진행</button></div>' +
@@ -31755,6 +33390,15 @@ window.GLBCHAR = (function () {
 
   function startVoyage(dir, target) {
     if (VOYAGING.on) return false;
+    if (!startVoyage.quizzed) {
+      startVoyage.quizzed = true;
+      askQuiz(function (ok) {
+        if (!ok) { startVoyage.quizzed = false; return toast('📚 문제를 틀려 출항하지 못했어요 — 선장에게 다시 말을 걸어요'); }
+        startVoyage(dir, target);
+      }, '라프라스 출항');
+      return false;
+    }
+    startVoyage.quizzed = false;
     VOYAGING.on = true; VOYAGING.dir = dir; VOYAGING.target = target || null;
     VOYAGING.t = 0; VOYAGING.startAt = performance.now();
     VOYAGING.song = -1; VOYAGING.songName = '';
@@ -32136,8 +33780,8 @@ window.GLBCHAR = (function () {
         'bench2:-3.3:1.4', 'bench2:3.3:1.4',
         'plantbig:-4.9:3.6', 'plantbig:4.9:3.6', 'plant:-4.9:-0.6', 'plant:4.9:-0.6'],
       npcs: [
-        { kind: 'human', char: 'staff_m', name: '안내 직원 태호', role: '시설', x: -1.35, z: -3.25, rot: 0, lines: ['어서 오세요! 시설 담당 태호입니다.', '집 확장·다리 건설·시설 설치는 제가 도와드려요.'] },
-        { kind: 'human', char: 'staff_f', name: '안내 직원 세라', role: '주민', x: 1.35, z: -3.25, rot: 0, lines: ['안녕하세요! 주민 담당 세라예요.', '캠핑장 손님 모시기와 섬 지도는 제가 맡고 있어요.'] }
+        { kind: 'human', char: 'staff_m', name: '로이', role: '시설·임무', x: -1.35, z: -3.25, rot: 0, lines: ['어서 오세요! 안내소 접수 담당 로이입니다.', '집 확장·다리 건설·시설 설치·토목공사는 제가 도와드려요.'] },
+        { kind: 'human', char: 'staff_f', name: '로사', role: '기술·공략 안내', x: 1.35, z: -3.25, rot: 0, lines: ['안녕하세요! 기술·공략 안내 담당 로사예요.', '포켓몬 기술을 배우는 방법과 모험 공략을 알려 드릴게요.'] }
       ]
     }
   };
@@ -32223,6 +33867,7 @@ window.GLBCHAR = (function () {
     INT.look = { yaw: LOOK.yaw, pitch: LOOK.pitch, dist: LOOK.dist };
     INT.root = new THREE.Group(); INT.root.name = 'interior';
     buildInteriorRoom(spec, id);
+    if (id === 'museum') { try { buildMuseumDisplays(); } catch (e) { } }
     G.scene.add(INT.root);
     if (G.scene) { INT.bg = G.scene.background; G.scene.background = new THREE.Color(0xEDE6D6); if (G.scene.fog) G.scene.fog.color.setHex(0xEDE6D6); }
     if (worldRoot) worldRoot.visible = false;
@@ -32837,6 +34482,40 @@ window.GLBCHAR = (function () {
     if (playerObj) playerObj.position.set(P.pos.x, P.y, P.pos.z);
     const d = dist(P.pos.x, P.pos.z, x, z);
     return { ok: ok && d < 0.45, x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), d: +d.toFixed(2), steps: n };
+  }
+
+  /* ══════════ 26차 · 박물관 전시 — 기증한 생물을 전시대에 놓는다 ══════════ */
+  var MUSEUM_SHOWN = 0;
+  function buildMuseumDisplays() {
+    if (!INT.root || !window.THREE) return;
+    const items = (PS.museumItems || []).slice(-12);
+    MUSEUM_SHOWN = items.length;
+    const spots = [
+      { x: -3.6, z: -2.9, y: 1.18 }, { x: 0, z: -3.5, y: 1.18 }, { x: 3.6, z: -2.9, y: 1.18 },
+      { x: -4.8, z: 1.9, y: 1.05 }, { x: 4.8, z: 1.9, y: 1.05 },
+      { x: -4.7, z: -0.5, y: 1.10 }, { x: 4.7, z: -0.5, y: 1.10 },
+      { x: -2.0, z: -4.2, y: 1.75 }, { x: 2.0, z: -4.2, y: 1.75 },
+      { x: -2.9, z: 2.7, y: 0.95 }, { x: 2.9, z: 2.7, y: 0.95 }, { x: 0, z: 1.4, y: 1.05 }
+    ];
+    items.forEach(function (it, i) {
+      const sp = spots[i % spots.length];
+      /* 유리 전시함 안의 받침 + 생물 그림(스프라이트) */
+      const g = new THREE.Group();
+      const podium = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 0.16, 12), E3D.toon(0xF2EFE8));
+      podium.position.y = sp.y - 0.12; g.add(podium);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const cx2 = cv.getContext('2d');
+      cx2.font = '86px serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle';
+      cx2.fillText(it.icon || '🪶', 64, 70);
+      const tx = new THREE.CanvasTexture(cv);
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
+      spr.scale.set(0.72, 0.72, 1); spr.position.y = sp.y + 0.18; g.add(spr);
+      /* 이름 팻말 */
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.16), new THREE.MeshBasicMaterial({ map: signTexture(String(it.name || '').slice(0, 8), '#FFFDF6', '#4A3A22'), transparent: true }));
+      plate.position.set(0, sp.y - 0.02, 0.30); g.add(plate);
+      g.position.set(sp.x, 0, sp.z);
+      INT.root.add(g);
+    });
   }
 
   function buildInteriorRoom(spec, id) {
@@ -33493,9 +35172,12 @@ window.GLBCHAR = (function () {
       if (/두르보/.test(n.name)) acts.push({ label: '👗 의상 구매 · 판매', run: function () { closeDialog(); openPanel('boutique'); } });
       if (!acts.length) acts.push({ label: '👗 의상 구매 · 판매', run: function () { closeDialog(); openPanel('boutique'); } });
     }
-    /* 안내소 — 두 NPC가 다른 일을 한다: 태호=시설(확장·다리·시설), 세라=주민(캠핑·지도) */
+    /* 안내소 — 로이는 시설·임무, 로사는 기술 습득·공략 안내를 맡는다 */
     if (id === 'info') {
-      if (/세라/.test(n.name)) {
+      if (/로사/.test(n.name)) {
+        acts.push({ label: '✨ 기술 습득 안내', run: function () { closeDialog(); openPanel('skill'); } });
+        acts.push({ label: '🛠️ 재료 가공 안내', run: function () { closeDialog(); openPanel('process'); } });
+        acts.push({ label: '📖 게임 공략 보기', run: function () { closeDialog(); openPanel('guide'); } });
         acts.push({ label: '🏕️ 캠핑장 손님 · 주민 보기', run: function () { closeDialog(); openPanel('camp'); } });
         acts.push({ label: '🗺️ 섬 지도 보기', run: function () { closeDialog(); openPanel('map'); } });
       } else {
@@ -33531,10 +35213,13 @@ window.GLBCHAR = (function () {
       PS.coins -= 400; saveState(); closeDialog(); renderPanel();
       toast('📖 새 레시피를 배웠어요! (제작·요리 창에서 확인)');
     } });
-    if (id === 'museum') acts.push({ label: '🏛️ 전시 둘러보기', run: function () {
-      closeDialog();
-      showDialog('박물관 전시', '지금 전시된 생물 <b>' + PS.museum.length + '</b>점 · 화석/유물 <b>' + PS.museumItems.length + '</b>점<br>밖에서 기증하면 이 전시관이 늘어나요.', [{ label: '닫기', run: closeDialog }]);
-    } });
+    if (id === 'museum') {
+      acts.push({ label: '🎁 생물 기증하기', run: function () { closeDialog(); openPanel('museum'); } });
+      acts.push({ label: '🏛️ 전시 둘러보기', run: function () {
+        closeDialog();
+        showDialog('🏛️ 야부엉 관장의 박물관', '지금 전시된 생물 <b>' + PS.museum.length + '</b>점 · 기증품 <b>' + PS.museumItems.length + '</b>점<br>기증한 생물은 이 전시관의 전시대에 실제로 놓여요.', [{ label: '닫기', run: closeDialog }]);
+      } });
+    }
     acts.push({ label: '닫기', run: closeDialog });
     showDialog(n.name, lines, acts);
   }
@@ -33627,6 +35312,18 @@ window.GLBCHAR = (function () {
       acts.appendChild(b);
     });
   }
+  /* 26차 — 대화창이 열려 있는 동안 그 포켓몬이 말하듯 계속 운다(대사 분위기에 맞춘 억양) */
+  function cryForDialog(title, bodyHtml, quiet) {
+    try {
+      if (!window.CRY) return;
+      const t = String(title || '').replace(/<[^>]*>/g, '');
+      const dex = CRY.dexOf(t.replace(/^[^가-힣A-Za-z]+/, '').trim());
+      if (!dex) return;
+      const txt = String(bodyHtml || '');
+      const moods = /\?/.test(txt) ? ['ask', 'calm', 'ask'] : /!/.test(txt) ? ['happy', 'warn', 'happy'] : ['happy', 'calm'];
+      CRY.talk(dex, quiet ? 3 : 26, { moods: moods });
+    } catch (e) { }
+  }
   function showDialog(title, bodyHtml, actions) {
     if (dlgEl) { closeDialog(true); if (window.NAV) window.NAV.popView(true); }
     dlgEl = el('div', 'p3-dialog');
@@ -33634,6 +35331,7 @@ window.GLBCHAR = (function () {
     dlgEl.userData = { openedAt: Date.now() };
     bindDialogActs(dlgEl.querySelector('.dlg-acts'), actions, dlgEl.userData.openedAt);
     stage.appendChild(dlgEl);
+    cryForDialog(title, bodyHtml);
     if (window.NAV) window.NAV.pushView('dialog');
     return dlgEl;
   }
@@ -33649,6 +35347,7 @@ window.GLBCHAR = (function () {
     return dlgEl;
   }
   function closeDialog(quiet) {
+    try { if (window.CRY) CRY.talkStop(); } catch (e) { }
     if (dlgEl && dlgEl.parentNode) dlgEl.parentNode.removeChild(dlgEl);
     dlgEl = null;
     if (!quiet && window.NAV) window.NAV.popView();
@@ -33731,11 +35430,7 @@ window.GLBCHAR = (function () {
           '<select id="pk-hour" style="border:1.5px solid #DCD3EC;border-radius:9px;padding:5px 7px;font:inherit;font-size:11.5px">' +
           (function () { let h = ''; for (let i = 0; i < 24; i++) h += '<option value="' + i + '"' + (+PS.customHour === i ? ' selected' : '') + '>' + String(i).padStart(2, '0') + ':00</option>'; return h; })() +
           '</select></div></div>' +
-          '<div class="pk-field"><label>옷 색</label><div class="pk-chips" id="pk-top">' +
-          [['', '기본'], ['#2E5FA8', '파랑'], ['#D8362E', '빨강'], ['#6A4FA0', '보라'], ['#3F8A4A', '초록'], ['#E8A02A', '노랑'], ['#2B2B33', '검정'], ['#F2EFE8', '흰색']]
-            .map(function (o) { return '<button type="button" class="pk-chip' + ((PS.ovTop || '') === o[0] ? ' on' : '') + '" data-c="' + o[0] + '">' + o[1] + '</button>'; }).join('') +
-          '</div></div>' +
-          '<div class="pk-note">옷 색과 표정·감정 표현은 게임 안 🎨 버튼에서 언제든 바꿀 수 있어요.</div>';
+          '<div class="pk-note">의상·머리색·표정은 게임 안 🎨 버튼에서 언제든 바꿀 수 있어요.</div>';
 
         box.querySelector('#pk-island-inp').addEventListener('input', function () { PS.islandName = this.value; saveState(); });
         box.querySelector('#pk-name-inp').addEventListener('input', function () { PS.playerName = this.value; saveState(); });
@@ -33749,13 +35444,6 @@ window.GLBCHAR = (function () {
         });
         box.querySelector('#pk-date').addEventListener('change', function () { PS.customDate = this.value; PS.timeMode = 'custom'; saveState(); });
         box.querySelector('#pk-hour').addEventListener('change', function () { PS.customHour = clamp(+this.value || 0, 0, 23); PS.timeMode = 'custom'; saveState(); });
-        box.querySelectorAll('#pk-top .pk-chip').forEach(function (bt) {
-          bt.addEventListener('click', function () {
-            PS.ovTop = bt.dataset.c; saveState();
-            box.querySelectorAll('#pk-top .pk-chip').forEach(function (x) { x.classList.toggle('on', x === bt); });
-            api.setLookOverride(PS.ovTop ? { outfit: { topColor: PS.ovTop } } : null);
-          });
-        });
       },
       onConfirm: function (id) {
         const ni = $('#pk-island-inp'), nn = $('#pk-name-inp');
@@ -34076,17 +35764,27 @@ window.GLBCHAR = (function () {
     carry: 'Walk', jump: 'Jump', craft: 'Skill', water: 'Skill', sit: 'Idle'
   };
   function glbGenderGirl() { return PS.gender !== '남'; }
+  /* 26차 — 물 위 이동형은 한 번 물에 닿으면 잠깐(0.6초) 유지한다.
+     물가·얕은 여울을 지날 때 물 타일과 땅 타일이 한 프레임씩 오가며
+     수상형과 기본형이 깜빡이던 문제를 막는다. */
+  function waterFormOn() {
+    if (P.swimming || P.diving) return true;
+    return !!(P.waterT && performance.now() - P.waterT < 650);
+  }
+  /* 수상이동·잠수 스킬(수상이동)을 배우기 전에는 사람 모습으로 헤엄치고 잠수한다 */
+  function waterSkillOn() { try { return !!learned().surf; } catch (e) { return false; } }
+  function baseHeroId() { return glbGenderGirl() ? '02_girl' : '01_boy'; }
   function glbTargetId() {
     if (dittoFormOn()) return '03_blob';
-    if (P.diving) return '14_dive';
-    if (P.swimming) return '10_surf';
+    if (P.diving) return waterSkillOn() ? '14_dive' : baseHeroId();
+    if (waterFormOn()) return waterSkillOn() ? '10_surf' : baseHeroId();
     /* 수상이동 기술 변신 — 물 밖에서도 수상형 모델(10_surf) */
-    if (TFX.kind === 'surf' && TFX.target > 0) return '10_surf';
+    if (TFX.kind === 'surf' && TFX.target > 0 && waterSkillOn()) return '10_surf';
     if (TFX.kind && TFX.target > 0) {
       var base = GLB_SKILL[TFX.kind];
       if (base) return base + ((!GLB_NOSEX[base] && glbGenderGirl()) ? '_girl' : '');
     }
-    return glbGenderGirl() ? '02_girl' : '01_boy';
+    return baseHeroId();
   }
   /* models.json(리비전 163) — 파일 이름·성별 매핑과 이동 클립 정보를 그대로 읽어 쓴다 */
   var GLBMETA = { ready: false, req: null, byId: {}, clips: {} };
@@ -34173,6 +35871,7 @@ window.GLBCHAR = (function () {
       glbWrap().visible = true;
       procHide(true);
       inst.play(GLB_CLIP[P.mode] || 'Idle');
+      try { syncHeld3D(); } catch (e) { }
     }).catch(function (e) {
       GLBH.failed[id] = 1;
       try { console.warn('poko glb', id, e && e.message); } catch (x) { }
@@ -34666,9 +36365,17 @@ window.GLBCHAR = (function () {
     if (!p) return null;
     for (var i = 0; i < (p.s || []).length; i++) {
       var k = skillOfSpec(p.s[i]);
-      if (k && !learned()[k]) { learnSkill(k); return k; }
+      if (k && !learned()[k]) { P.pendingLearn = { k: k, mon: mon }; return k; }
     }
     return null;
+  }
+  /* 26차 — 기술 습득도 학습문제를 통과해야 한다 */
+  function learnWithQuiz(k) {
+    if (!k) return;
+    askQuiz(function (ok) {
+      if (!ok) return toast('📚 문제를 틀려 기술을 배우지 못했어요 — 포켓몬과 다시 대화해요');
+      if (learnSkill(k)) toast('✨ ' + (SKILL_DEF[k] ? SKILL_DEF[k].name : k) + ' 습득! — ' + (SKILL_DEF[k] ? SKILL_DEF[k].use : ''));
+    }, '기술 습득 · ' + (SKILL_DEF[k] ? SKILL_DEF[k].name : k));
   }
   var SKILL_FX = {
     water: 'water', surf: 'surf', waterfall: 'waterfall', leaf: 'leaf', fire: 'fire',
@@ -34885,6 +36592,23 @@ window.GLBCHAR = (function () {
     for (var k in FIXED_SPECIES) set[k] = 1;
     return set;
   }
+  /* 오늘의 메인섬 야생 15종 — 날짜 시드로 매일 새로 뽑는다 */
+  var DAILY_WILD = { day: '', set: null, list: [] };
+  function dailyWildSet() {
+    var dk = dateKey();
+    if (DAILY_WILD.day === dk && DAILY_WILD.set) return DAILY_WILD.set;
+    var r = mulberry32(hashStr('wild15:' + dk));
+    var ban = forbiddenSpecies();
+    var pool = (window.POKOPIA || []).filter(function (p) { return p && !ban[p.i]; });
+    for (var i = pool.length - 1; i > 0; i--) {
+      var j = Math.floor(r() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    var pick15 = pool.slice(0, 15);
+    var set = {};
+    pick15.forEach(function (p) { set[p.i] = 1; });
+    DAILY_WILD = { day: dk, set: set, list: pick15.map(function (p) { return p.k; }) };
+    return set;
+  }
   function spawnWild() {
     if (!G || G.fallback || !window.POKOPIA) return;
     var ban = forbiddenSpecies();
@@ -34900,15 +36624,11 @@ window.GLBCHAR = (function () {
        고정 NPC·요일/히든 방문·라프라스·캠핑장·주민은 forbiddenSpecies 로 이미 빠진다. */
     var mainIsland = !bio;
     if (mainIsland) {
-      var dk = dateKey();
-      if (!PS.visitorDay || PS.visitorDay.day !== dk) PS.visitorDay = { day: dk, types: {} };
-      var usedT = PS.visitorDay.types;
-      /* 타입이 하나라도 이미 쓰였으면 이 포켓몬은 오늘 오지 않는다 —
-         그래야 '타입별 1마리'가 정확히 지켜진다. */
-      var fresh = pool.filter(function (p2) {
-        return (p2.t || []).length && (p2.t || []).every(function (t) { return !usedT[t]; });
-      });
-      if (!fresh.length) return;      /* 오늘 18타입을 다 만났다 */
+      /* 26차 — 메인섬은 NPC·주민을 뺀 '오늘의 15종'만 찾아온다(날짜 시드로 매일 순환).
+         서브섬은 지금처럼 그 섬의 생태계를 따른다. */
+      var set15 = dailyWildSet();
+      var fresh = pool.filter(function (p2) { return set15[p2.i]; });
+      if (!fresh.length) return;
       pool = fresh;
     }
     if (bio && bio.types && bio.types.length) {
@@ -34922,12 +36642,6 @@ window.GLBCHAR = (function () {
     var good = pool.filter(function (p) { return (envs[p.e] || 0) > 0; });
     var cand = (good.length && Math.random() < 0.72) ? good : pool;
     var p = cand[Math.floor(Math.random() * cand.length)];
-    if (mainIsland) {
-      var tt = (p.t || []).filter(function (t) { return !PS.visitorDay.types[t]; });
-      if (!tt.length) return;
-      tt.forEach(function (t) { PS.visitorDay.types[t] = p.i; });
-      saveState();
-    }
     var spot = null;
     for (var k = 0; k < 24; k++) {
       var a = Math.random() * Math.PI * 2, r = 7 + Math.random() * 26;
@@ -34959,6 +36673,7 @@ window.GLBCHAR = (function () {
         if (w.life <= 0 || far) { if (w.obj.parent) w.obj.parent.remove(w.obj); wilds.splice(i, 1); }
       }
       if (wilds.length < WILD_MAX) spawnWild();
+      try { friendTick(7); } catch (e) { }
     }
     wilds.forEach(function (w) {
       w.t += dt;
@@ -34970,8 +36685,11 @@ window.GLBCHAR = (function () {
         }
       }
       if (w.obj) {
-        w.obj.position.x += (w.pos.x - w.obj.position.x) * dt * 1.2;
-        w.obj.position.z += (w.pos.z - w.obj.position.z) * dt * 1.2;
+        /* 26차 — 야생 포켓몬도 건물을 통과하지 않는다: 막히면 되돌아가 다른 자리로 */
+        const sx = (w.pos.x - w.obj.position.x) * dt * 1.2, sz = (w.pos.z - w.obj.position.z) * dt * 1.2;
+        const wx = w.obj.position.x + sx, wz = w.obj.position.z + sz;
+        if (!blockedStep(wx, wz) && !W.isWater(wx, wz)) { w.obj.position.x = wx; w.obj.position.z = wz; }
+        else { w.pos.x = w.obj.position.x; w.pos.z = w.obj.position.z; w.home.x = w.pos.x; w.home.z = w.pos.z; }
         w.obj.position.y = Math.max(surfaceY(w.obj.position.x, w.obj.position.z), SEA);
         var sp2 = w.obj.userData.sprite;
         if (sp2 && Math.abs(w.pos.x - w.obj.position.x) > 0.08) sp2.scale.x = Math.abs(sp2.scale.x) * (w.pos.x > w.obj.position.x ? 1 : -1);
@@ -35008,7 +36726,7 @@ window.GLBCHAR = (function () {
     dittoState();
     var p = w.p;
     /* 22차 — 야생 포켓몬 고유 울음소리(개체마다 조금씩 다르게) */
-    try { if (window.CRY && p.i) CRY.play(p.i, { variant: hashStr(String(w.id || p.i)) % 9 }); } catch (e) { }
+    try { if (window.CRY && p.i) CRY.play(p.i, { variant: hashStr(String(w.id || p.i)) % 9, mood: 'happy' }); } catch (e) { }
     var bond = (PS.bond && PS.bond[p.i]) || 0;
     var learned = tryLearnFrom(p.i);
     var acts = [];
@@ -35021,7 +36739,7 @@ window.GLBCHAR = (function () {
       toast(p.k + '이(가) 기뻐해요! 친밀도 ' + (bond + 1));
     } });
     acts.push({ label: '🍓 열매 주기', run: function () { giveBerry(w); } });
-    if (learned) acts.push({ label: '✨ 기술 배우기', run: function () { closeDialog(); } });
+    if (learned) acts.push({ label: '✨ 기술 배우기 (문제 풀기)', run: function () { closeDialog(); learnWithQuiz(learned); } });
     acts.push({ label: '닫기', run: closeDialog });
     showDialog('🟣 ' + p.k + ' (최적 환경 ' + p.e + ')', esc(monLine(p, w)) +
       '<br><small>특기: ' + (p.s.join(' · ') || '-') + ' · 서식지: ' + ((p.h || []).slice(0, 2).join(', ') || '-') + '</small>', acts);
@@ -35040,18 +36758,26 @@ window.GLBCHAR = (function () {
   }
 
   /* ── 오늘의 미션(매일 바뀐다) ── */
+  /* 26차 — 부탁 미션을 12가지로 늘리고 매일 4개씩 돌린다.
+     (아이템 구해오기 · 가공품 전달 · 분류/청소 돕기 · 특정 행동 등) */
   var MISSION_DEF = [
     { id: 'habitat', text: '서식지 가구 설치하기', goal: 2, get: function () { return PS.stats.habitat || 0; } },
     { id: 'skill', text: '포켓몬 기술 사용하기', goal: 3, get: function () { return PS.stats.skillUse || 0; } },
     { id: 'dive', text: '잠수해서 해양생물 채집', goal: 2, get: function () { return PS.stats.diveCatch || 0; } },
     { id: 'gift', text: '포켓몬에게 열매 주기', goal: 2, get: function () { return PS.stats.gift || 0; } },
     { id: 'bond', text: '포켓몬과 친해지기', goal: 3, get: function () { return PS.stats.bond || 0; } },
-    { id: 'craft', text: '제작대로 물건 만들기', goal: 2, get: function () { return PS.stats.crafted || 0; } }
+    { id: 'craft', text: '제작대로 물건 만들기', goal: 2, get: function () { return PS.stats.crafted || 0; } },
+    { id: 'process', text: '기술로 재료 가공하기', goal: 2, get: function () { return PS.stats.processed || 0; } },
+    { id: 'sort', text: '바닥 쓰레기 분류 돕기', goal: 2, get: function () { return PS.stats.sorted || 0; } },
+    { id: 'hire', text: '포켓몬 친구 채용하기', goal: 1, get: function () { return PS.stats.hired || 0; } },
+    { id: 'donate', text: '박물관에 생물 기증하기', goal: 2, get: function () { return PS.stats.donated || 0; } },
+    { id: 'build', text: '건축·토목 공사 마치기', goal: 1, get: function () { return PS.stats.built || 0; } },
+    { id: 'quiz', text: '학습 문제 맞히기 (제작·요리·기술)', goal: 3, get: function () { return PS.stats.quizOk || 0; } }
   ];
   function todayMissions() {
     var r = mulberry32(hashStr('ms' + dateKey()));
     var idx = [];
-    while (idx.length < 3) { var k = Math.floor(r() * MISSION_DEF.length); if (idx.indexOf(k) < 0) idx.push(k); }
+    while (idx.length < 4) { var k = Math.floor(r() * MISSION_DEF.length); if (idx.indexOf(k) < 0) idx.push(k); }
     return idx.map(function (i) { return MISSION_DEF[i]; });
   }
   function missionProgress(m) { return Math.min(m.goal, m.get()); }
@@ -35275,6 +37001,52 @@ window.GLBCHAR = (function () {
       };
     },
     panel: function (n) { openPanel(n); },
+    /* 26차 검증용 — 머리색·손에 든 3D·NPC 이름·물놀이 폼·제작대·토목 상태 */
+    dbg26: function () {
+      const hair = [];
+      try {
+        if (GLBH.inst && GLBH.inst.rig) { /* 뼈 정보 */ }
+        const src = GLBH.inst;
+        if (src && src.group) {
+          src.group.traverse(function (o) {
+            if (!o.isMesh || !o.material || !o.material.color) return;
+            if (o.material.userData && o.material.userData.hair) hair.push('#' + o.material.color.getHexString());
+          });
+        }
+      } catch (e) { }
+      const bone = GLBH.inst && GLBH.inst.rig && GLBH.inst.rig.bones ? GLBH.inst.rig.bones.wristR : null;
+      let heldInHand = false;
+      try { if (HELD3D.grp && bone) heldInHand = (HELD3D.grp.parent === bone) && HELD3D.grp.visible; } catch (e) { }
+      let hairDetail = [];
+      try {
+        const seen = {};
+        if (GLBH.inst) GLBH.inst.group.traverse(function (o) {
+          if (!o.isMesh || !o.material || !o.material.color) return;
+          const m = o.material;
+          if (!m.userData || !m.userData.hair) return;
+          if (seen[m.uuid]) return;
+          seen[m.uuid] = 1;
+          hairDetail.push({ hex: '#' + m.color.getHexString(), base: m.userData.hairBase, name: o.name, mesh: !!o.isSkinnedMesh });
+        });
+      } catch (e) { }
+      return {
+        glbId: GLBH.id, hair: hair, hairDetail: hairDetail, held: P.holding ? P.holding.name : null, heldInHand: heldInHand,
+        dailyN: (DAILY_WILD.list || []).length, pokoN: (window.POKOPIA || []).length,
+        npcs: npcObjs.map(function (n) { return n.name; }),
+        infoBench: W.infoBench || null, homeBench: W.homeBench || null,
+        swimming: !!P.swimming, diving: !!P.diving, waterSkill: waterSkillOn(), formId: glbTargetId(),
+        buildJob: PS.buildJob ? { left: buildJobLeft().left, title: PS.buildJob.title } : null,
+        friends: hiredList().length, cap: hireCap(), jobs: jobList().length,
+        museum: (PS.museumItems || []).length, museumShown: MUSEUM_SHOWN, album: (PS.album || []).length,
+        benchSolid: !!(W.solids || []).find(function (x) { return x.id === 'infoBench'; }),
+        badge: !!(HERO_BADGE.spr && HERO_BADGE.spr.visible), status: PS.status ? PS.status.icon : null,
+        quizOpen: !!document.getElementById('qz-wrap'),
+        terra: (PS.terra || []).length, town: (PS.town || []).length,
+        daily: (dailyWildSet(), (DAILY_WILD.list || []).slice(0, 15))
+      };
+    },
+    hold: function (n) { setHolding(n || null, '🎣', null); return P.holding; },
+    setHair: function (hex) { PS.hairColor = hex; PS.hairTouched = true; try { if (GLBH.inst && GLBH.inst.setHairColor) GLBH.inst.setHairColor(hex); } catch (e) { } saveState(); return hex; },
     buildBridge: function () { return buildBridge(); },
     tillAt: function (x, z) { const i = W.at(Math.round(x), Math.round(z)); if (i < 0) return null; W.type[i] = T.FARM; PS.tilled = PS.tilled || []; if (!PS.tilled.some(function (v) { return v.x === Math.round(x) && v.y === Math.round(z); })) PS.tilled.push({ x: Math.round(x), y: Math.round(z) }); updateTerrain(P.pos.x, P.pos.z, true); saveState(); return true; },
     tilledUnder: tilledUnder,
