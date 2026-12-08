@@ -2782,6 +2782,7 @@ body.home-left .v3pic-head { padding-left: 104px; }
   overflow: hidden;
 }
 .p3p-item .ic { font-size: 22px; line-height: 1.1; }
+.p3p-item.on { border-color: #7C5CBF; box-shadow: 0 0 0 3px rgba(124,92,191,.20); background: #F6F0FF; }
 .p3p-item .nm { font-weight: 700; font-size: 10px; line-height: 1.2; word-break: keep-all; }
 .p3p-item .nn { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: #8a7a5a; font-weight: 800; }
 .p3p-item .rr { position: absolute; left: 4px; top: 2px; font-size: 8px; color: #E0A000; }
@@ -5938,7 +5939,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
     }
 
     /* ── 애니메이션 ── */
-    const state = { mode: 'idle', t: 0, phase: Math.random() * 6, emote: null, emoteT: 0, face: 'smile', blink: 0, blinkT: 2 + Math.random() * 3, holdKind: null, chew: 0 };
+    const state = { mode: 'idle', t: 0, phase: Math.random() * 6, emote: null, emoteT: 0, emoteHold: false, face: 'smile', blink: 0, blinkT: 2 + Math.random() * 3, holdKind: null, chew: 0 };
     function update(dt) {
       state.t += dt;
       const t = state.t + state.phase;
@@ -6085,7 +6086,8 @@ window.HUMAN_BUILD = function (THREE, toon) {
         } else if (state.emote === 'bow') {
           body.rotation.x = Math.min(0.7, et * 3); parts.armL.rotation.x = 0.3; parts.armR.rotation.x = 0.3;
         }
-        if (et > 3.0) { state.emote = null; state.emoteT = 0; body.rotation.z = 0; body.rotation.x = 0; }
+        /* 30차 — hold 로 건 감정 표현은 행동하기 버튼을 누를 때까지 계속한다 */
+        if (et > 3.0 && !state.emoteHold) { state.emote = null; state.emoteT = 0; body.rotation.z = 0; body.rotation.x = 0; }
       }
       // 눈 깜빡임
       state.blinkT -= dt;
@@ -6118,7 +6120,7 @@ window.HUMAN_BUILD = function (THREE, toon) {
       if (m === 'eat' || m === 'proud') { state.chew = 0; }
       if (m !== 'craft') { if (props.hammer) props.hammer.visible = false; if (props.saw) props.saw.visible = false; }
     }
-    function emote(e) { state.emote = e; state.emoteT = 0; }
+    function emote(e, hold) { state.emote = e; state.emoteT = 0; state.emoteHold = !!hold && !!e; }
     function setFace(f) { state.face = f; cfg.face.mouth = f; paintFace(fc, cfg); faceTex.needsUpdate = true; }
     function setColors(c) {
       if (c.skin) { cfg.skin = c.skin; paintFace(fc, cfg); faceTex.needsUpdate = true; }
@@ -7966,10 +7968,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     '강철': { pitch: 1.00, rate: 1.02 }, '페어리': { pitch: 1.18, rate: 1.02 }
   };
 
-  /* ══════════ 한국어 음성 합성(TTS) ══════════ */
+  /* ══════════ 한국어 음성 합성(TTS) ══════════
+     30차 — "아직도 기계음"의 원인을 없앴다.
+     · 예전에는 not-allowed·synthesis-failed·900ms 무응답 한 번에 TTS.ok=false 로
+       세션 전체 TTS 를 영구히 꺼 버려, 그 뒤로는 모든 울음이 WebAudio 기계음으로 떨어졌다.
+       → 이제 speechSynthesis 객체 자체가 없는 브라우저에서만 기계음으로 간다.
+     · 안드로이드 크롬/웹뷰는 첫 터치 전에 발화를 막고(not-allowed), 첫 엔진 초기화에
+       1~2초가 걸린다 → 첫 사용자 터치에서 resume()+무음 워밍업으로 잠금을 풀고,
+       응답이 늦으면 끄지 않고 한 번 더 말해 본다. */
   const TTS = {
-    supported: null, ok: null, voice: null, voicePicked: false,
-    spoken: 0, fails: 0, silent: 0, lastErr: '', lastStartAt: 0, tmr: 0
+    supported: null, voice: null, voicePicked: false, unlocked: false,
+    spoken: 0, fails: 0, silent: 0, lastErr: '', lastStartAt: 0, tmr: 0, warm: 0,
+    q: [], busy: false
   };
   function ttsSupported() {
     if (TTS.supported != null) return TTS.supported;
@@ -8012,74 +8022,144 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   } catch (e) { }
 
   /* 지금 TTS로 말할 수 있는가
-     · 한국어 음성이 있는 기기 → 말한다
-     · 음성 목록이 아직 비어 있음(안드로이드 크롬 첫 로딩) → 일단 시도
-     · 음성 목록은 있는데 한국어가 없음 → 말하지 않고 울음 톤으로 간다 */
+     30차 — speechSynthesis 객체가 있으면 언제나 말해 본다.
+     · 음성 목록이 비어 있어도(안드로이드 크롬 첫 로딩) u.lang='ko-KR' 만으로 한국어로 읽힌다
+     · 목록에 한국어 음성이 있으면 그 음성을 고른다(pickVoice)
+     · 목록에 한국어가 없어도 포기하지 않는다 — 기계음으로 떨어지는 것보다 낫다 */
   function ttsUsable() {
-    if (!ttsSupported()) return false;
-    if (TTS.ok === false) return false;
-    const vs = voices();
-    if (!vs.length) return true;
-    return !!pickVoice();
+    return ttsSupported();
   }
 
+  /* ── 안드로이드 브라우저의 음성 잠금 풀기 ──
+     첫 터치/클릭에서 resume() 을 부르고, 아주 짧고 조용한 발화를 한 번 흘려
+     엔진을 깨워 둔다. (이 워밍업이 없으면 첫 울음이 통째로 무시되는 기기가 있다) */
+  function unlockTTS() {
+    try {
+      const sy = window.speechSynthesis;
+      if (!sy) return;
+      try { sy.resume && sy.resume(); } catch (e) { }
+      if (TTS.unlocked) return;
+      TTS.unlocked = true;
+      try {
+        const u = new window.SpeechSynthesisUtterance(' ');
+        const v = pickVoice();
+        u.lang = (v && v.lang) || 'ko-KR';
+        if (v) { try { u.voice = v; } catch (e) { } }
+        u.volume = 0.01; u.rate = 1.5; u.pitch = 1;
+        sy.speak(u);
+        TTS.warm++;
+      } catch (e) { }
+    } catch (e) { }
+  }
+  try {
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function (ev) {
+      window.addEventListener(ev, function () { unlockTTS(); }, { passive: true });
+    });
+  } catch (e) { }
+
   /* 한 번에 하나만 — 앞 울음이 끝난 뒤 다음 울음을 잇는다(끊김 방지) */
-  function speakCry(s, done) {
+  function makeUtter(s) {
     let u;
     try { u = new window.SpeechSynthesisUtterance(s.text); }
-    catch (e) { TTS.lastErr = String(e && e.message || e); return false; }
+    catch (e) { TTS.lastErr = String(e && e.message || e); return null; }
     const voice = pickVoice();
     u.lang = (voice && voice.lang) || 'ko-KR';
     if (voice) { try { u.voice = voice; } catch (e) { } }
     u.pitch = s.pitch;
     u.rate = s.rate;
     u.volume = s.vol;
-    let started = 0, finished = false, watchdog = 0;
-    const finish = function (fallback) {
+    return u;
+  }
+  /* 30차 — 실패해도 TTS 를 끄지 않는다.
+     · 한 번에 하나씩 '줄을 세워' 말한다 → 대화·배틀 발화가 서로 씹히지 않는다.
+     · 응답이 늦으면(모바일 엔진 초기화) 한 번 더 말해 보고,
+       그래도 안 되면 이번 울음만 조용히 넘긴다(기계음으로 떨어지지 않게). */
+  function attemptSpeak(s, onDone) {
+    let started = 0, finished = false, watchdog = 0, attempt = 0;
+    function finish() {
       if (finished) return;
       finished = true;
-      if (watchdog) clearTimeout(watchdog);
-      if (fallback && !started) {
-        last.via = 'synth';
-        softVoice(s, done);
+      if (watchdog) { clearTimeout(watchdog); watchdog = 0; }
+      if (!started) last.via = 'silent';
+      if (onDone) onDone();
+    }
+    function scheduleRetry() {
+      attempt++;
+      if (watchdog) { clearTimeout(watchdog); watchdog = 0; }
+      try { window.speechSynthesis.cancel(); } catch (e) { }
+      try { window.speechSynthesis.resume && window.speechSynthesis.resume(); } catch (e) { }
+      setTimeout(function () { if (!started && !finished) go(); }, 150);
+    }
+    function go() {
+      if (finished) return;
+      const u = makeUtter(s);
+      if (!u) { TTS.fails++; finish(); return; }
+      u.onstart = function () {
+        started = Date.now(); TTS.lastStartAt = started; TTS.spoken++; TTS.silent = 0;
+        stats.tts++; last.via = 'tts';
+      };
+      u.onend = function () { finish(); };
+      u.onerror = function (ev) {
+        const err = String((ev && ev.error) || '');
+        TTS.lastErr = err; TTS.fails++;
+        if (/interrupted|canceled|cancelled/i.test(err)) { finish(); return; }
+        /* not-allowed·synthesis-failed·language-unavailable 은 대개 일시적이다
+           (첫 터치 전 잠금, 엔진 초기화 지연). 끄지 않고 한 번 더 시도한다. */
+        if (!started && attempt < 1) { scheduleRetry(); return; }
+        finish();
+      };
+      try {
+        const sy = window.speechSynthesis;
+        try { sy.resume && sy.resume(); } catch (e) { }
+        /* 안드로이드 크롬은 cancel() 직후 바로 speak() 하면 무음이 되는 경우가 있어
+           한 박자 뒤에 말한다 */
+        setTimeout(function () {
+          if (finished) return;
+          try { sy.speak(u); } catch (e) { TTS.lastErr = String(e && e.message || e); finish(); }
+        }, attempt ? 90 : 30);
+      } catch (e) {
+        TTS.lastErr = String(e && e.message || e);
+        TTS.fails++;
+        finish();
         return;
       }
-      if (done) done();
-    };
-    u.onstart = function () {
-      started = Date.now(); TTS.lastStartAt = started; TTS.spoken++; TTS.silent = 0;
-      stats.tts++;
-      last.via = 'tts';
-    };
-    u.onend = function () { finish(false); };
-    u.onerror = function (ev) {
-      const err = String((ev && ev.error) || '');
-      TTS.lastErr = err; TTS.fails++;
-      if (/language-unavailable|synthesis-failed|not-allowed|text-to-speech|unsupported/i.test(err)) TTS.ok = false;
-      finish(!started);
-    };
-    try {
-      const sy = window.speechSynthesis;
-      if (sy.speaking || sy.pending) { try { sy.cancel(); } catch (e) { } }
-      /* 안드로이드 크롬은 cancel() 직후 바로 speak() 하면 무음이 되는 경우가 있어
-         한 박자(40ms) 뒤에 말한다 */
-      clearTimeout(TTS.tmr);
-      TTS.tmr = setTimeout(function () {
-        try { sy.speak(u); } catch (e) { TTS.ok = false; finish(true); }
-      }, 40);
-      /* 첫 발화가 900ms 안에 시작하지 않으면 무음 환경으로 보고 울음 톤으로 넘어간다 */
+      if (watchdog) clearTimeout(watchdog);
+      /* 첫 발화가 2.2초 안에 시작하지 않으면(모바일 엔진 초기화) 한 번 더 말해 본다 */
       watchdog = setTimeout(function () {
         if (started || finished) return;
+        if (attempt < 1) { scheduleRetry(); return; }
         TTS.silent++;
-        if (TTS.silent >= 2) TTS.ok = false;
         try { window.speechSynthesis.cancel(); } catch (e) { }
-        finish(true);
-      }, 900);
-    } catch (e) {
-      TTS.lastErr = String(e && e.message || e);
-      TTS.fails++;
-      return false;
+        finish();
+      }, 2200);
     }
+    go();
+  }
+
+  /* 말할 거리를 줄 세운다 — 앞 울음이 끝나면 다음 울음이 이어서 나온다 */
+  function say(s, done) {
+    TTS.q.push({ s: s, done: done });
+    /* 너무 밀리면 오래된 것부터 버린다(화면 전환·연속 공격에서 발화가 끝없이 늘어지지 않게) */
+    while (TTS.q.length > 3) {
+      const d = TTS.q.shift();
+      if (d && d.done) { try { setTimeout(d.done, 0); } catch (e) { } }
+    }
+    pump();
+  }
+  function pump() {
+    if (TTS.busy || !TTS.q.length) return;
+    const item = TTS.q.shift();
+    if (!item) return;
+    TTS.busy = true;
+    attemptSpeak(item.s, function () {
+      TTS.busy = false;
+      if (item.done) { try { item.done(); } catch (e) { } }
+      setTimeout(pump, 24);
+    });
+  }
+  function speakCry(s, done) {
+    if (!ttsSupported()) return false;
+    say(s, done);
     return true;
   }
 
@@ -8198,12 +8278,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       text: s.text, pitch: s.pitch, rate: s.rate
     };
     const done = typeof opts.done === 'function' ? opts.done : null;
-    /* 1순위 — 한국어 음성 */
-    if (!opts.noTts && ttsUsable()) {
+    /* 1순위 — 한국어 음성. speechSynthesis 가 있는 브라우저에서는 언제나 이 길로 간다.
+       (효과음 설정이 꺼져 있으면 CRY.play 가 먼저 'muted' 로 돌려보낸다) */
+    if (!opts.noTts) {
       last.requested = 'tts';
       if (speakCry(s, done)) return 'tts';
     }
-    /* 2순위 — 부드러운 울음 톤 */
+    /* 2순위 — speechSynthesis API 자체가 없는 구형 환경에서만 최소 폴백 */
     if (opts.sample) {
       const ready = s.dex ? stOf(s.dex) : 'none';
       if (ready === 'ready' && playSample(s.dex)) {
@@ -8231,6 +8312,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function talkStop() {
     talk.on = false;
     if (talk.t) { clearTimeout(talk.t); talk.t = null; }
+    /* 30차 — 창을 닫으면 줄 서 있던 울음도 비운다 */
+    try { TTS.q.length = 0; } catch (e) { }
     talk.id = null; talk.n = 0;
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
   }
@@ -8305,12 +8388,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     ttsInfo: function () {
       const vs = voices();
       return {
-        supported: ttsSupported(), usable: ttsUsable(), ok: TTS.ok, silent: TTS.silent,
+        supported: ttsSupported(), usable: ttsUsable(), unlocked: TTS.unlocked, warm: TTS.warm, silent: TTS.silent,
         voices: vs.length, ko: vs.filter(isKo).length,
         chosen: pickVoice() ? (pickVoice().name + '(' + pickVoice().lang + ')') : '',
         spoken: TTS.spoken, fails: TTS.fails, err: TTS.lastErr
       };
     },
+    /* 30차 검증용 — 음성 잠금 풀기·현재 경로 */
+    unlock: function () { unlockTTS(); return TTS.unlocked; },
     state: function (id) {
       const dex = dexOf(id);
       const e = dex ? cache[dex] : null;
@@ -27119,7 +27204,7 @@ window.GLBCHAR = (function () {
   let worldRoot = null, terrainMesh = null, waterMesh = null, playerObj = null, playerChar = null;
   let npcObjs = [], groundObj = new THREE.Group(), propRoot = null, buildingRoot = null;
   let camTarget = { x: 0, z: 0 }, camPos = { x: 0, z: 0 };
-  const P = { pos: { x: CX, z: CY }, y: 4, mode: 'idle', target: null, dir: { x: 0, z: 0 }, speed: 0, swimming: false, diving: false, biking: false, climbing: false, actionCd: 0, vx: 0, vz: 0, sprint: false, holding: null, pose: null, poseT: 0, tool: null };
+  const P = { pos: { x: CX, z: CY }, y: 4, mode: 'idle', target: null, dir: { x: 0, z: 0 }, speed: 0, swimming: false, diving: false, biking: false, climbing: false, actionCd: 0, vx: 0, vz: 0, sprint: false, holding: null, pose: null, poseT: 0, tool: null, emoteHold: null, faceHold: null, emoteAt: 0 };
   const PLAYER_R = 0.36;
 
   const CAM = { fov: 52, look: 1.2 };
@@ -29096,6 +29181,7 @@ window.GLBCHAR = (function () {
     if (playerChar) playerChar.update(dt);
     if (GLBH.inst) { try { GLBH.inst.update(dt); } catch (e) { } }
     try { glbWaterPose(dt); } catch (e) { }
+    try { tickEmoteHold(); } catch (e) { }
     try { updateWaterFx(dt); } catch (e) { }
     try { updateFires(dt); } catch (e) { }
     updateTfRings(dt);
@@ -29103,20 +29189,10 @@ window.GLBCHAR = (function () {
     updateTransformFx(dt);
     /* 상태가 바뀌면(걷기·달리기·수영·잠수) 모델도 바꿔 입힌다 — 같은 모델이면 즉시 반환 */
     if (playerObj) syncGlbHero();
-    /* 27차 — 물에 들어갔다고 자동으로 기술 변신하지 않는다.
-       직접 고른 기술 변신만 유지·복원한다(물속에서도 그대로). */
-    if (!dittoFormOn() && !(P.swimming || P.diving) && activeSkill()) {
-      const skBack = activeSkill();
-      const fxBack = skBack ? SKILL_FX[skBack] : null;
-      if (fxBack) {
-        if (!TFX.target || TFX.kind !== fxBack) showTransform(fxBack, 0, true);
-        else { TFX.persist = true; TFX.until = 0; TFX.hold = 0;
-          /* 변신 모드는 살아 있는데 물속에서 끔 둔 배지만 다시 켜 준다(매 프레임 innerHTML은 쓰지 않는다) */
-          const fb = document.getElementById('p3-fxbadge');
-          if (fb && !fb.classList.contains('on')) { fb.classList.add('on'); if (fb.style.display === 'none') fb.style.display = ''; }
-        }
-      }
-    }
+    /* 27차 — 물에 들어갔다고 자동으로 '기술 변신'하지 않는다. 직접 고른 기술 변신만 유지·복원한다.
+       30차 — 같은 기술을 매 프레임 다시 걸면 링·소리가 계속 울려 ‘계속 변신하는' 것처럼 보였다.
+       고른 기술이 바뀔 때만 새로 걸고(syncSkillMode), 그 전에는 형태만 유지한다. */
+    try { syncSkillMode(); } catch (e) { }
     mpTick(dt); mpSendPos(dt);
     if (G && !G.fallback) G.renderer.render(G.scene, G.camera);
     else if (G && G.fallback) draw2D();
@@ -29251,11 +29327,8 @@ window.GLBCHAR = (function () {
     const tx = clamp(p.x, 1, SIZE - 2), tz = clamp(p.z, 1, SIZE - 2);
     P.target = { x: tx, z: tz };
     P.dir.x = 0; P.dir.z = 0;
-    // 물이면 수영
-    const t = W.typeAt(tx, tz);
-    P.swimming = (t === T.DEEP || t === T.SEA || t === T.RIVER || t === T.LAKE);
-    P.diving = false;
-    playerChar && playerChar.setMode(P.swimming ? 'swim' : 'walk');
+    /* 30차 — 여기서 P.swimming 을 직접 바꾸면 탭한 지점의 타일(물가·모래)에 따라
+       수영/변신 상태가 한 프레임 튀었다. 물 판정은 이동 갱신 한 곳에서만 한다. */
   }
 
   function onKeyDown(e) {
@@ -29460,18 +29533,18 @@ window.GLBCHAR = (function () {
      물대포·덩굴팔 같은 육상 기술 변신은 물에 잠깐 들어갔다 나와도 그대로 유지된다. */
   function backToLandForm() {
     const d = dittoState();
-    const surfSkill = (d.skill === 'surf');
-    const waterForm = (TFX.kind === 'surf' || TFX.kind === 'water');
-    if (!surfSkill && !waterForm) return;
-    /* 수상이동·잠수에서 올라온 경우에만 변신을 풀고 기본형으로 */
-    if (surfSkill) { d.skill = null; saveState(); }
+    /* 30차 — 물에서 쓰는 변신(수상이동·잠수)은 육지로 올라오면 풀어 준다 */
+    const waterSel = (d.skill === 'surf' || d.skill === 'dive');
+    const waterForm = (TFX.kind === 'surf' || TFX.kind === 'water' || TFX.kind === 'dive');
+    if (!waterSel && !waterForm) return;
+    if (waterSel) { d.skill = null; SKILL_APPLIED = null; saveState(); }
     TFX.persist = false;
     hideTransform(true);
+    WATER_LATCH.t = 0;
     syncGlbHero();
-    spawnTfRings();
+    if (!d.skill) spawnTfRings();
     updateHUD();
     if (d.skill) return;                       /* 다른 육상 기술이 남아 있으면 그 모습 유지 */
-    const wasDive = !!P.diving;
     toast('🏝️ ' + (PS.gender === '남' ? '👦 남자' : '👧 여자') + ' 주인공 기본 모습으로 돌아왔어요');
   }
 
@@ -29531,6 +29604,8 @@ window.GLBCHAR = (function () {
     }
     const spd = Math.hypot(P.vx, P.vz);
     P.speed = spd;
+    /* 30차 — 감정 표현(춤·앉기 등) 중에 움직이면 표현을 풀고 걷는다(표정은 유지) */
+    if (P.emoteHold && spd > 0.8) { try { clearEmote(true); } catch (e) { } }
     if (playerChar) {
       let mode;
       if (P.pose && P.poseT > 0) mode = P.pose;
@@ -29556,7 +29631,17 @@ window.GLBCHAR = (function () {
       P.y += (0 - P.y) * Math.min(1, dt * 10);
     } else {
       const tw = W.typeAt(P.pos.x, P.pos.z);
-      const onWater = (tw === T.DEEP || tw === T.SEA || tw === T.RIVER || tw === T.LAKE);
+      const wetTile = (tw === T.DEEP || tw === T.SEA || tw === T.RIVER || tw === T.LAKE);
+      /* 30차 — 깜박임의 진짜 원인:
+         해안선의 얕은 물가(SHORE, 수면 높이의 물口·젖은 모래)는 isWater 가 아니라 '땅'으로 취급됐다.
+         수상이동형(10_surf)으로 바다를 돌다가 섬 언저리의 이 물가 타일을 밟으면
+         P.swimming 이 false 가 되고 → 0.55초 뒤 backToLandForm() 이 변신을 풀어
+         기본형(01_boy/02_girl)으로 바꿨다가, 다시 바다로 나가면 수상이동형으로 돌아오는
+         반복 전환이 일어났다.
+         이제는 '이미 물에 들어와 있으면(수영·수상이동·잠수)' 얕은 물가도 물로 본다.
+         걸어 다니는 사람은 예전처럼 물가를 그대로 걸을 수 있다. */
+      const wasWetNow = !!(P.swimming || P.diving || P.wasWet || P.waterT);
+      const onWater = wetTile || (tw === T.SHORE && wasWetNow);
       /* 물에서 해변·육지에 닿으면 자동으로 걸어서 올라온다 */
       if (!onWater && (P.swimming || P.diving)) {
         P.swimming = false; P.diving = false;
@@ -29583,9 +29668,15 @@ window.GLBCHAR = (function () {
          26차 — 물가에서 한 프레임씩 오가는 깜빡임을 막으려고 0.55초 완전히 육지에
          서 있을 때만 기본형으로 돌아온다(그 전에는 수상형 유지). */
       const wetNow = !!(P.swimming || P.diving);
+      if (wetNow) { WATER_LATCH.t = performance.now(); }
       if (!wetNow && (wetBefore || P.waterT)) {
         if (!P.drySince) P.drySince = performance.now();
-        if (performance.now() - P.drySince > 550) { try { backToLandForm(); } catch (e) { } P.drySince = 0; P.waterT = 0; }
+        /* 30차 — 바다를 돌다가 물가·모래톱을 스치는 정도로는 변신이 풀리지 않게 1.2초로 늘렸다.
+           물에서 멀리, 확실히 육지로 올라와야 기본형으로 돌아간다. */
+        if (performance.now() - P.drySince > 1200) {
+          try { backToLandForm(); } catch (e) { }
+          P.drySince = 0; P.waterT = 0; WATER_LATCH.t = 0;
+        }
       }
       P.wasWet = wetNow;
     }
@@ -29610,14 +29701,22 @@ window.GLBCHAR = (function () {
     if (!P.swimming) { toast('물속에서만 잠수할 수 있어요'); return; }
     P.diving = !P.diving;
     if (P.diving) {
-      toast('🫧 잠수했어요 — 바닥의 해양생물에게 다가가 잡아 보세요');
+      /* 30차 — 잠수 기술을 배웠으면 잠수형(14_dive)으로 변신해 심해로 내려간다 */
+      const diveOK = diveSkillOn();
+      toast(diveOK ? '🫧 잠수형으로 변신! — 심해로 내려가 바닥의 해양생물에게 다가가 보세요'
+                    : '🫧 잠수했어요 — 바닥의 해양생물에게 다가가 잡아 보세요');
       SND.splash && SND.splash();
       if (playerChar) playerChar.emote('jump');
+      if (diveOK) { try { spawnTfRings(); } catch (e) { } }
       for (let i = 0; i < 2; i++) spawnSeabed();
     } else {
-      toast('🌊 수면으로 떠올랐어요');
+      /* 30차 — 수면으로 올라오면 수상이동을 배웠을 때 수상이동형으로 돌아온다 */
+      const surfOK = waterSkillOn();
+      toast(surfOK ? '🌊 수면으로 떠올라 수상이동형으로 돌아왔어요' : '🌊 수면으로 떠올랐어요');
       SND.splash && SND.splash();
+      if (surfOK) { try { spawnTfRings(); } catch (e) { } }
     }
+    try { syncGlbHero(); } catch (e) { }
     applyWeatherVisual();
     updateHUD();
   }
@@ -30251,7 +30350,13 @@ window.GLBCHAR = (function () {
         P.y = SEA - 0.26; P.vx = 0; P.vz = 0; P.target = null;
         if (playerChar) playerChar.emote && playerChar.emote('jump');
         SND.splash && SND.splash();
-        toast('🏊 바다에 들어왔어요 — 🫧 버튼으로 잠수할 수 있어요');
+        /* 30차 — 수상이동을 배웠으면 물에 들어가자마자 수상이동형으로 변신해 이동한다.
+           못 배웠으면 사람이 눕혀 헤엄치는 자세(glbWaterPose)로 이동한다. */
+        var surfOK = waterSkillOn();
+        if (surfOK) { try { spawnTfRings(); } catch (e) { } }
+        try { syncGlbHero(); } catch (e) { }
+        toast(surfOK ? '🌊 수상이동형으로 변신해 물 위를 이동해요 — 🫧 버튼을 누르면 잠수형이 돼요'
+                     : '🏊 바다에 들어왔어요 — 🫧 버튼으로 잠수할 수 있어요');
       } };
     }
     if (P.swimming) {
@@ -30275,6 +30380,8 @@ window.GLBCHAR = (function () {
   function doAction() {
     if (VOYAGING.on) return;
     if (P.actionCd > 0) return;
+    /* 30차 — 표정·감정 표현을 걸어 둔 상태라면, 행동하기 버튼을 누를 때 기본으로 돌아온다 */
+    try { clearEmoteFace(true); } catch (e) { }
     /* 26차 28번 — 쓰는 기술의 ★단계가 높을수록 다음 행동이 빨리 온다 */
     let cd = 0.35;
     try { const sk = activeSkill(); if (sk) cd = Math.max(0.14, 0.35 / (1 + (skillLv(sk) - 1) * 0.14)); } catch (e) { }
@@ -31930,6 +32037,7 @@ window.GLBCHAR = (function () {
       '<button class="p3-mini" id="p3-cure" title="약 먹기" style="display:none">💊</button>' +
       '<button class="p3-mini" id="p3-dive" title="잠수" style="display:none">🫧</button>' +
       '<button class="p3-mini" id="p3-ditto" title="메타몽 변신">🟣</button>' +
+      '<button class="p3-mini" data-panel="emote" title="표정·감정 표현">😊</button>' +
       '<button class="p3-mini" data-panel="skill" title="기술">✨</button>' +
       '<button class="p3-mini" data-panel="mission" title="오늘의 미션">📋</button>' +
       '<button class="p3-mini" data-panel="status" title="상태창">📊</button>' +
@@ -31962,7 +32070,9 @@ window.GLBCHAR = (function () {
         if (now - last < 320) return;
         last = now; fn();
       };
-      b.addEventListener('pointerup', go);
+      /* 30차 — pointerup 과 click 을 같이 걸면 안드로이드에서 한 번 탭이 두 번 들어가거나,
+         늦게 도착한 click 이 새로 열린 창의 버튼을 눌러 창이 바로 닫히고 엉뚱한 기술로
+         변신했다. 이제 click 하나만 받는다. */
       b.addEventListener('click', go);
     }
     hud.querySelectorAll('[data-panel]').forEach(function (b) {
@@ -32020,6 +32130,9 @@ window.GLBCHAR = (function () {
     }
     const tint = $('#p3-dive-tint');
     if (tint) { tint.classList.toggle('on', !!P.diving); tint.classList.toggle('deep', !!P.diving); }
+    /* 30차 — 표정·감정 표현을 걸어 두면 😊 버튼에 불을 켜 상태를 보여 준다 */
+    const emoB = document.querySelector('#p3-hud button[data-panel="emote"]');
+    if (emoB) emoB.classList.toggle('on', !!(P.emoteHold || P.faceHold));
     /* 22차 — 수영·잠수 중에는 변신(🟣) 버튼과 '변신 · 물대포' 표시를 숨긴다(물 밖에서 다시 표시) */
     const inWater = !!(P.swimming || P.diving);
     const dittoB = $('#p3-ditto');
@@ -32123,7 +32236,13 @@ window.GLBCHAR = (function () {
   let filter = '';
 
   function togglePanel(name) {
-    if (curPanel === name) return closePanel();
+    /* 30차 — 보이지 않는 패널이 '열린 상태(curPanel)'로 남아 있으면
+       같은 버튼을 눌렀을 때 열기가 아니라 닫기로 동작해
+       "기술창이 안 열린다"처럼 보였다. 실제로 보일 때만 닫는다. */
+    const p = $('#p3-panel');
+    const visible = !!(p && p.classList.contains('on'));
+    if (curPanel === name && visible) return;
+    if (!visible) { panelStack.length = 0; curPanel = null; }
     openPanel(name);
   }
   function openPanel(name) {
@@ -32203,6 +32322,7 @@ window.GLBCHAR = (function () {
       settings: panelSettings, guide: panelGuide, farm: panelFarm, cookstation: panelCookingStation,
       facility: panelInfo, decor: panelDecor, roomdecor: panelRoomDecor, mail: panelMail,
       skill: panelSkill, mission: panelMission, profile: panelProfile, status: panelStatus, album: panelAlbum,
+      emote: panelEmote,
       process: panelProcess, friend: panelFriend, build: panelBuild
     }[curPanel];
     p.innerHTML = '<div class="p3p-head"><b>' + panelTitle(curPanel) + '</b><button class="p3p-x" id="p3p-x" aria-label="닫기">✕</button></div><div class="p3p-body" id="p3p-body"></div>';
@@ -32906,20 +33026,32 @@ window.GLBCHAR = (function () {
   function panelSkill(body) {
     /* 20차: 오늘 배울 수 있는 기술 수를 먼저 보여 준다 */
     body.innerHTML = '';
+    /* 30차 — 창이 열리는 순간 같은 손가락(또는 늦게 도착한 click)이 첫 줄의 '사용'을
+       눌러 창이 바로 닫히고 한 가지 기술로만 변신하던 문제를 막는다(0.45초 잠금). */
+    const openedAt = performance.now();
     const L = learned();
     body.appendChild(el('div', 'p3p-info', '🟣 메타몽 포인트 <b>' + (PS.ditto.pts || 0) + '</b> · 배운 기술 <b>' + Object.keys(L).length + '</b>/' + Object.keys(SKILL_DEF).length +
       ' · <b>습득 제한 없음</b> — 조건을 채우면 바로 배워요 (Lv.' + (PS.level || 1) + ')'));
     const g = el('div', 'p3p-list');
+    g.id = 'p3p-skill-list';
     Object.keys(SKILL_DEF).forEach(function (k) {
       const d = SKILL_DEF[k];
       const has = !!L[k];
       const row = el('div', 'p3p-row');
+      row.dataset.skill = k;
       const lvTxt = has ? ('<b style="color:#7C5CBF">' + skillStars(k) + ' ★' + skillLv(k) + '</b> · 사용 ' + skillUses(k) + '회') : '';
       row.innerHTML = '<span class="ic">' + d.icon + '</span><div class="tx"><b>' + d.name + '</b><small>' +
         (has ? lvTxt + '<br>' + skillUpText(k) + ' · ' + skillEffectText(k) : d.use + ' · ' + d.spec + ' 특기 포켓몬에게 배워요') + '</small></div>' +
         (has ? '<button class="p3p-buy">사용</button>' : '<span class="p3p-note">미습득</span>');
-      if (has) row.querySelector('button').onclick = function () { closePanel(); selectSkill(k); };
-      else {
+      if (has) {
+        const btn = row.querySelector('button');
+        btn.dataset.skill = k;
+        btn.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          if (performance.now() - openedAt < 450) return;   /* 창이 열리며 눌린 잔상 무시 */
+          closePanel(); selectSkill(k);
+        });
+      } else {
         var lk = row.querySelector('.p3p-note');
         if (lk) {
           lk.textContent = '🔒 미습득';
@@ -32953,6 +33085,7 @@ window.GLBCHAR = (function () {
       storage: '🗄️ 수납장', map: '🗺️ 섬 지도', custom: '🎨 꾸미기', dock: '⛵ 선착장', camp: '🏕️ 캠핑장',
       plaza: '🎪 광장', settings: '⚙️ 설정', guide: '📖 게임 안내', farm: '🌾 밭', cookstation: '🍳 조리대',
       roomdecor: '🎨 방 꾸미기', mail: '📬 우편함', skill: '✨ 메타몽 기술', mission: '📋 오늘의 미션',
+      emote: '😊 표정·감정 표현',
       status: '📊 상태창', album: '🖼️ 사진 앨범', process: '🛠️ 재료 가공', friend: '👥 포켓몬 친구',
       build: '🏗️ 토목·건축' }[n] || n;
   }
@@ -34826,23 +34959,114 @@ window.GLBCHAR = (function () {
     });
     body.appendChild(applyT);
 
-    /* 표정 · 감정 */
-    sec('✨ 표정과 감정 표현');
-    const emo = el('div', 'p3p-grid');
-    [['wave', '👋 손 흔들기'], ['clap', '👏 박수'], ['dance', '💃 춤추기'], ['sit', '🪑 앉기'], ['jump', '🦘 점프'], ['cheer', '🙌 만세'],
-     ['smile', '😊 웃기'], ['grin', '😄 활짝'], ['sad', '😢 슬프기'], ['open', '😮 놀라기'], ['calm', '😐 차분']].forEach(function (e) {
-      const b = el('button', 'p3p-item', '<span class="ic">' + e[1].split(' ')[0] + '</span><span class="nm">' + e[1].split(' ')[1] + '</span>');
-      b.addEventListener('click', function () {
-        if (['smile', 'grin', 'sad', 'open', 'calm'].indexOf(e[0]) >= 0) {
-          PS.mouthShape = e[0]; saveState();
-          if (playerChar) playerChar.setFace(e[0]);
-        } else { if (playerChar) playerChar.emote(e[0]); }
-        toast(e[1]);
+    /* 30차 — 표정·감정 표현은 꾸미기 창에서 빼고, 오른쪽 😊 버튼(전용 창)으로 옮겼다 */
+    note('성별·머리색·이름을 바꿀 수 있어요. 표정과 감정 표현은 오른쪽 <b>😊</b> 버튼에서 골라요. 남자 주인공은 삐죽 단발과 파란 신발, 여자 주인공은 양갈래와 노란 신발이에요.');
+  }
+
+  /* ══════════ 30차 — 표정 · 감정 표현 전용 창 ══════════
+     꾸미기(🎨)에 있던 표정·감정 표현을 따로 빼서, 누르면 바로 적용된다.
+     행동하기 버튼을 누르면 기본 모습으로 돌아온다. */
+  var EMOTES = [
+    ['wave', '👋', '손 흔들기', 'Skill'], ['clap', '👏', '박수', 'Skill'], ['dance', '💃', '춤추기', 'Skill'],
+    ['sit', '🪑', '앉기', 'Idle'], ['jump', '🦘', '점프', 'Jump'], ['cheer', '🙌', '만세', 'Skill'],
+    ['bow', '🙇', '인사', 'Skill']
+  ];
+  var FACES = [['smile', '😊', '웃기'], ['grin', '😄', '활짝'], ['sad', '😢', '슬프기'], ['open', '😮', '놀라기'], ['calm', '😐', '차분']];
+  function emoteDef(k) { for (var i = 0; i < EMOTES.length; i++) if (EMOTES[i][0] === k) return EMOTES[i]; return null; }
+  function faceDef(k) { for (var i = 0; i < FACES.length; i++) if (FACES[i][0] === k) return FACES[i]; return null; }
+  /* 감정 표현 적용 — 사람 모델(절차)과 3D GLB 주인공 모두에 보이게 */
+  function applyEmote(k) {
+    var e = emoteDef(k); if (!e) return;
+    P.emoteHold = k; P.pose = null; P.poseT = 0;
+    try { if (playerChar) playerChar.emote(k, true); } catch (err) { }
+    try {
+      if (GLBH.inst) {
+        /* GLB 는 뼈 애니메이션 클립으로 비슷한 동작을 보여 준다 */
+        if (k === 'sit') glbPlayMode('sit');
+        else { try { GLBH.inst.play(e[3] || 'Skill'); } catch (err2) { } }
+      }
+    } catch (err) { }
+    try { if (E3D.emote && playerObj) E3D.emote(playerObj, e[1]); } catch (err) { }
+    P.emoteAt = performance.now();
+    toast(e[1] + ' ' + e[2] + ' — 행동하기 버튼을 누르면 기본으로 돌아와요');
+    updateHUD();
+  }
+  /* 표정 적용 — GLB 주인공은 얼굴 텍스처가 없어 머리 위 표정 아이콘으로 함께 보여 준다 */
+  function applyFace(k) {
+    var f = faceDef(k); if (!f) return;
+    P.faceHold = k;
+    try { if (playerChar) playerChar.setFace(k); } catch (err) { }
+    try { if (E3D.emote && playerObj) E3D.emote(playerObj, f[1]); } catch (err) { }
+    P.emoteAt = performance.now();
+    toast(f[1] + ' ' + f[2] + ' — 행동하기 버튼을 누르면 기본으로 돌아와요');
+    updateHUD();
+  }
+  /* 감정 표현만 풀기(이동할 때) */
+  function clearEmote(quiet) {
+    if (!P.emoteHold) return false;
+    P.emoteHold = null;
+    try { if (playerChar) playerChar.emote(null, false); } catch (e) { }
+    try { glbPlayMode(P.mode); } catch (e) { }
+    return true;
+  }
+  /* 표정·감정 표현 모두 풀고 기본으로 */
+  function clearEmoteFace(quiet) {
+    var had = !!(P.emoteHold || P.faceHold);
+    clearEmote(true);
+    if (P.faceHold) {
+      P.faceHold = null;
+      try { if (playerChar) playerChar.setFace(PS.mouthShape || 'smile'); } catch (e) { }
+    }
+    if (had) { try { glbPlayMode(P.mode); } catch (e) { } updateHUD(); }
+    return had;
+  }
+  /* 걸어 둔 표정·행동이 시간이 지나도 화면에서 사라지지 않도록 머리 위 아이콘을 다시 띄운다 */
+  function tickEmoteHold() {
+    if (!P.emoteHold && !P.faceHold) return;
+    var now = performance.now();
+    if (now - (P.emoteAt || 0) < 2600) return;
+    P.emoteAt = now;
+    var icon = P.emoteHold ? (emoteDef(P.emoteHold) || [0, '✨'])[1] : (faceDef(P.faceHold) || [0, '🙂'])[1];
+    try { if (E3D.emote && playerObj) E3D.emote(playerObj, icon); } catch (e) { }
+  }
+  function panelEmote(body) {
+    body.innerHTML = '';
+    const openedAt = performance.now();
+    body.appendChild(el('div', 'p3p-info', '누르면 그 표정·행동이 <b>바로</b> 적용돼요. <b>행동하기</b> 버튼을 누르면 기본으로 돌아와요.'));
+    body.appendChild(el('div', 'p3p-sec', '🎭 감정 표현'));
+    const g1 = el('div', 'p3p-grid');
+    EMOTES.forEach(function (x) {
+      const b = el('button', 'p3p-item' + (P.emoteHold === x[0] ? ' on' : ''));
+      b.dataset.emote = x[0];
+      b.innerHTML = '<span class="ic">' + x[1] + '</span><span class="nm">' + x[2] + '</span>';
+      b.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (performance.now() - openedAt < 380) return;
+        applyEmote(x[0]); closePanel();
       });
-      emo.appendChild(b);
+      g1.appendChild(b);
     });
-    body.appendChild(emo);
-    note('성별·머리색·이름·표정을 바꿀 수 있어요. 남자 주인공은 삐죽 단발과 파란 신발, 여자 주인공은 양갈래와 노란 신발이에요.');
+    body.appendChild(g1);
+    body.appendChild(el('div', 'p3p-sec', '🙂 표정'));
+    const g2 = el('div', 'p3p-grid');
+    FACES.forEach(function (x) {
+      const b = el('button', 'p3p-item' + (P.faceHold === x[0] ? ' on' : ''));
+      b.dataset.face = x[0];
+      b.innerHTML = '<span class="ic">' + x[1] + '</span><span class="nm">' + x[2] + '</span>';
+      b.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (performance.now() - openedAt < 380) return;
+        applyFace(x[0]); closePanel();
+      });
+      g2.appendChild(b);
+    });
+    body.appendChild(g2);
+    const row = el('div', 'p3p-tools');
+    const b0 = el('button', 'btn wide', '🧍 기본으로 돌아가기');
+    b0.addEventListener('click', function () { clearEmoteFace(false); closePanel(); toast('🧍 기본 모습으로 돌아왔어요'); });
+    row.appendChild(b0);
+    body.appendChild(row);
+    body.appendChild(el('div', 'p3p-note', '춤·박수 같은 감정 표현은 행동하기 버튼을 누르거나 걸어가면 풀리고, 표정은 행동하기 버튼을 누를 때까지 유지돼요.'));
   }
   function openProtagSwitch() {
     if (!window.PICKER) return;
@@ -37348,23 +37572,31 @@ window.GLBCHAR = (function () {
   /* 26차 — 물 위 이동형은 한 번 물에 닿으면 잠깐(0.6초) 유지한다.
      물가·얕은 여울을 지날 때 물 타일과 땅 타일이 한 프레임씩 오가며
      수상형과 기본형이 깜빡이던 문제를 막는다. */
+  /* 30차 — 수상이동형 유지 기억(latch)
+     물에서 나온 뒤에도 1.5초는 '물 모습'을 유지해, 물가·타일 경계에서 한 프레임이라도
+     판정이 흔들리면 바로 기본형으로 튀었다가 돌아오는 깜빡임을 막는다. */
+  const WATER_LATCH = { t: 0 };
   function waterFormOn() {
-    if (P.swimming || P.diving) return true;
-    return !!(P.waterT && performance.now() - P.waterT < 650);
+    if (P.swimming || P.diving) { WATER_LATCH.t = performance.now(); return true; }
+    return !!WATER_LATCH.t && performance.now() - WATER_LATCH.t < 1500;
   }
-  /* 수상이동·잠수 스킬(수상이동)을 배우기 전에는 사람 모습으로 헤엄치고 잠수한다 */
+  /* 수상이동·잠수 스킬을 배우기 전에는 사람 모습으로 헤엄치고 잠수한다 */
   function waterSkillOn() { try { return !!learned().surf; } catch (e) { return false; } }
+  function diveSkillOn() { try { return !!learned().dive; } catch (e) { return false; } }
   function baseHeroId() { return glbGenderGirl() ? '02_girl' : '01_boy'; }
   function glbTargetId() {
     if (dittoFormOn()) return '03_blob';
-    /* 27차 — 기술 변신은 '기술창/퀵슬롯에서 직접 고른 기술'일 때만.
-       물에 들어갔다거나 잠수를 눌렀다는 이유로 자동 변신하지 않는다.
-       (고르지 않았으면 사람 모습으로 헤엄치고 잠수한다 — glbWaterPose) */
-    /* 잠수는 🫧 잠수 버튼을 '직접 눌렀을 때'만 잠수형(14_dive).
-       수상이동을 배우기 전에는 사람 모습으로 잠수한다. */
-    if (P.diving && waterSkillOn()) return '14_dive';
+    /* 30차 — 물속 이동 모습은 '물 기술을 배웠는지'로 정한다.
+       · 🫧 잠수 버튼으로 잠수 중이고 잠수(14_dive)를 배웠으면 → 잠수형
+       · 물 위(수영·수상이동)이고 수상이동(10_surf)을 배웠으면 → 수상이동형
+       · 못 배웠으면 사람(01_boy/02_girl)이 눕혀 헤엄치고 잠수하는 자세(glbWaterPose)
+       · 육지로 올라오면 24차 규칙대로 성별 기본형
+       기술 변신은 '기술창에서 직접 고른 기술'일 때만 건다(27차 규칙 유지). */
+    if (P.diving) return diveSkillOn() ? '14_dive' : baseHeroId();
+    if (P.swimming || waterFormOn()) return waterSkillOn() ? '10_surf' : baseHeroId();
     if (TFX.kind && TFX.target > 0) {
-      if (TFX.kind === 'surf' && waterSkillOn()) return '10_surf';
+      if (TFX.kind === 'surf') return waterSkillOn() ? '10_surf' : baseHeroId();
+      if (TFX.kind === 'dive') return diveSkillOn() ? '14_dive' : baseHeroId();
       var base = GLB_SKILL[TFX.kind];
       if (base) return base + ((!GLB_NOSEX[base] && glbGenderGirl()) ? '_girl' : '');
     }
@@ -37413,6 +37645,11 @@ window.GLBCHAR = (function () {
   function glbPlayMode(mode) {
     var inst = GLBH.inst;
     if (!inst) return;
+    /* 30차 — 감정 표현(춤·박수·앉기 등) 중에는 그 동작 클립을 유지한다 */
+    if (P.emoteHold && (mode === 'idle' || mode === 'sit')) {
+      var em = emoteDef(P.emoteHold);
+      if (em) { try { inst.play(em[3] || 'Skill'); } catch (e0) { } return; }
+    }
     var mv = GLBMETA.clips[GLBH.id] || null;
     var name = null;
     /* 공용 변신형(수상·구르기·활공·잠수)은 제자리 이동 클립을 쓴다 —
@@ -37647,7 +37884,7 @@ window.GLBCHAR = (function () {
   var TFX = { kind: null, t: 0, hold: 0, until: 0, amp: 0, target: 0, rig: null, burst: null };
   /* 기술 변신 종류 → 이것을 배워야 변신할 수 있는 기술들 */
   var FX_NEED = {
-    water: ['water'], surf: ['surf'], waterfall: ['waterfall'], leaf: ['leaf'], fire: ['fire'],
+    water: ['water'], surf: ['surf'], dive: ['dive'], waterfall: ['waterfall'], leaf: ['leaf'], fire: ['fire'],
     rock: ['crush', 'build', 'till'], electric: ['power'], spark: ['teleport'], wing: ['glide'],
     dig: ['till'], cut: ['cut'], strength: ['strength'], roll: ['roll'], magnet: ['magnet'],
     glide: ['glide'], jump: ['jump'], crate: ['crate'], absorb: ['absorb']
@@ -37661,6 +37898,7 @@ window.GLBCHAR = (function () {
     wing: { label: '활공', icon: '🪶' },
     spark: { label: '순간이동', icon: '✨' },
     surf: { label: '수상이동', icon: '🌊' },
+    dive: { label: '잠수', icon: '🫧' },
     dig: { label: '땅고르기', icon: '🪏' },
     cut: { label: '풀베기', icon: '🪓' },
     strength: { label: '괴력', icon: '💪' },
@@ -37884,6 +38122,7 @@ window.GLBCHAR = (function () {
     leaf: { name: '덩굴팔', use: '정원 가꾸기', icon: '🍃', spec: '재배' },
     water: { name: '물대포', use: '식물 물주기', icon: '💧', spec: '급수' },
     surf: { name: '수상이동', use: '물 위 달리기', icon: '🌊', spec: '급수' },
+    dive: { name: '잠수', use: '물속 깊이 잠수', icon: '🫧', spec: '급수' },
     waterfall: { name: '폭포오르기', use: '폭포 타기', icon: '🏞️', spec: '급수' },
     fire: { name: '점화', use: '불 피우기', icon: '🔥', spec: '점화' },
     till: { name: '땅고르기', use: '밭 만들기', icon: '🪏', spec: '땅고르기' },
@@ -38037,7 +38276,7 @@ window.GLBCHAR = (function () {
     }, '기술 습득 · ' + (SKILL_DEF[k] ? SKILL_DEF[k].name : k));
   }
   var SKILL_FX = {
-    water: 'water', surf: 'surf', waterfall: 'waterfall', leaf: 'leaf', fire: 'fire',
+    water: 'water', surf: 'surf', dive: 'dive', waterfall: 'waterfall', leaf: 'leaf', fire: 'fire',
     till: 'dig', cut: 'cut', crush: 'rock', build: 'rock', power: 'electric',
     teleport: 'spark', strength: 'strength', roll: 'roll', magnet: 'magnet',
     glide: 'glide', jump: 'jump', crate: 'crate', absorb: 'absorb'
@@ -38050,12 +38289,20 @@ window.GLBCHAR = (function () {
     var d = dittoState();
     d.skill = k;
     if (d.form === 'ditto') d.form = 'human';
+    /* 30차 — 물속에서 수상이동을 고르면 물 위로, 잠수를 고르면 그 자리에서 잠수한다 */
+    if (P.swimming) {
+      if (k === 'dive') P.diving = true;
+      else if (k === 'surf') P.diving = false;
+    }
+    SKILL_APPLIED = k;
     applyDittoForm();
     var FXK = SKILL_FX[k];
     if (FXK) showTransform(FXK, 0, true);
     saveState(); updateHUD();
     var sd = SKILL_DEF[k];
-    toast('✨ ' + sd.icon + ' ' + sd.name + ' 변신 — 아래 행동하기 버튼으로 써요 (🟣를 누르면 사람 모습)');
+    var inWaterNow = !!(P.swimming || P.diving);
+    toast('✨ ' + sd.icon + ' ' + sd.name + ' 변신 — ' +
+      (inWaterNow ? '지금 이 물속 모습으로 이동해요 (🟣를 누르면 사람 모습)' : '아래 행동하기 버튼으로 써요 (🟣를 누르면 사람 모습)'));
     updateFxBadge();
   }
   function activeSkill() {
@@ -38066,9 +38313,39 @@ window.GLBCHAR = (function () {
     var d = dittoState();
     d.skill = null; TFX.persist = false; hideTransform(true); saveState(); updateHUD();
   }
+  /* 30차 — '고른 기술' 변신 모드를 프레임마다 안전하게 유지한다.
+     같은 기술인데 링·소리를 다시 내면 ‘계속 변신하는' 것처럼 보이고,
+     한 프레임씩 모델이 오가며 깜빡이기도 했다. 이미 그 기술로 변신해 있으면 형태만 살린다. */
+  var SKILL_APPLIED = null;
+  function syncSkillMode() {
+    var sk = activeSkill();
+    /* 물속·메타몽 본모습에서는 기술 변신 모드를 걸지 않는다(물 모습이 우선) */
+    if (!sk || P.swimming || P.diving || dittoFormOn()) { SKILL_APPLIED = null; return; }
+    var fx = SKILL_FX[sk];
+    if (!fx) return;
+    if (TFX.kind === fx && TFX.target) {
+      TFX.persist = true; TFX.until = 0; TFX.hold = 0; SKILL_APPLIED = sk;
+      var fb = document.getElementById('p3-fxbadge');
+      if (fb && !fb.classList.contains('on')) fb.classList.add('on');
+      return;
+    }
+    if (SKILL_APPLIED === sk) {
+      /* 연출(링·소리) 없이 형태만 되돌린다 — 물에서 나왔거나 다른 연출이 변신을 지운 경우 */
+      try {
+        ensureTransformRig();
+        TFX.persist = true; TFX.kind = fx; TFX.t = 0; TFX.until = 0; TFX.target = 1;
+        if (TFX.amp < 0.15) TFX.amp = 0.15;
+        applyTransformScale();
+        syncGlbHero(); updateFxBadge();
+      } catch (e) { }
+      return;
+    }
+    SKILL_APPLIED = sk;
+    showTransform(fx, 0, true);
+  }
   /* 행동하기 버튼 = 선택한 기술의 실제 발동 (이펙트 + 대상 상호작용) */
   const SKILL_FXB = {
-    water: ['#9EDEFF', 'water'], surf: ['#7FD8FF', 'water'], waterfall: ['#8FE0FF', 'water'],
+    water: ['#9EDEFF', 'water'], surf: ['#7FD8FF', 'water'], dive: ['#8FE0FF', 'water'], waterfall: ['#8FE0FF', 'water'],
     fire: ['#FF9A3C', 'fire'], crush: ['#BEB6A6', 'rock'], cut: ['#7ED06A', 'cut'],
     leaf: ['#8FD86A', 'leaf'], till: ['#A88456', 'rock'], power: ['#FFE066', 'power'],
     build: ['#D9A566', 'rock'], teleport: ['#D8B0FF', 'teleport'], strength: ['#FFB066', 'rock'],
@@ -38925,6 +39202,74 @@ window.GLBCHAR = (function () {
         return PS.equipped[part].color;
       },
       selectSkill: function (k) { selectSkill(k); return { skill: activeSkill(), kind: TFX.kind, formId: glbTargetId() }; },
+      /* 30차 검증용 — 기술창 상태·기술 선택·물가 이동 */
+      /* 30차 검증용 — 기술창 상태·기술 선택·물가 이동 */
+      skillPanel: function () {
+        const p = $('#p3-panel');
+        const open = !!(p && p.classList.contains('on') && curPanel === 'skill');
+        return {
+          open: open, panel: curPanel,
+          title: open ? ((p.querySelector('.p3p-head b') || {}).textContent || '') : '',
+          rows: open ? Array.prototype.map.call(p.querySelectorAll('.p3p-row'), function (r) {
+            const b = r.querySelector('button');
+            return { k: r.dataset.skill || '', name: ((r.querySelector('b') || {}).textContent || ''), has: !!b };
+          }) : []
+        };
+      },
+      pickSkill: function (k) {
+        const p = $('#p3-panel');
+        if (!p) return false;
+        const btn = p.querySelector('.p3p-row[data-skill="' + k + '"] button');
+        if (!btn) return false;
+        btn.click(); return true;
+      },
+      panelOpen: function () { const p = $('#p3-panel'); return !!(p && p.classList.contains('on')); },
+      /* 30차 검증용 — 표정·감정 표현 */
+      emoteInfo: function () {
+        return {
+          emote: P.emoteHold, face: P.faceHold, mode: P.mode, held: !!(P.emoteHold || P.faceHold),
+          charEmote: playerChar && playerChar.state ? playerChar.state.emote : null,
+          charFace: playerChar && playerChar.state ? playerChar.state.face : null,
+          mouth: PS.mouthShape || '', glbClip: (GLBH.inst && GLBH.inst.cur && GLBH.inst.cur._clip) ? GLBH.inst.cur._clip.name : null
+        };
+      },
+      applyEmote: function (k) { applyEmote(k); return this.emoteInfo(); },
+      applyFace: function (k) { applyFace(k); return this.emoteInfo(); },
+      clearEmoteFace: function () { const h = clearEmoteFace(false); return { had: h, info: this.emoteInfo() }; },
+      shore: function () {
+        /* 검증용 — 행동 버튼이 '바다에 들어가기'가 되는 물가로 옮긴다 */
+        for (let t = 0; t < 4000; t++) {
+          const x = 12 + Math.random() * 476, z = 12 + Math.random() * 476;
+          if (W.isWater(x, z)) continue;
+          P.pos.x = x; P.pos.z = z; P.target = null; P.vx = 0; P.vz = 0;
+          P.swimming = false; P.diving = false;
+          let lab = '';
+          try { lab = contextAction().label; } catch (e) { }
+          if (lab !== '바다에 들어가기') continue;
+          if (playerObj) playerObj.position.set(x, P.y, z);
+          try { camPos.x = x; camPos.z = z; } catch (e) { }
+          return { x: +x.toFixed(1), z: +z.toFixed(1), action: lab };
+        }
+        return null;
+      },
+      resetHeroForm: function () {
+        var d = dittoState();
+        d.skill = null; d.form = 'human'; SKILL_APPLIED = null;
+        TFX.persist = false; hideTransform(true); applyDittoForm(); saveState();
+        return this.formNow();
+      },
+      timing: function () { return { wt: P.waterT ? Math.round(performance.now() - P.waterT) : -1, dry: P.drySince ? Math.round(performance.now() - P.drySince) : -1 }; },
+      /* 30차 검증용 — 탭 이동처럼 목표 지점으로 걸어가게 한다 */
+      walkTo: function (x, z) {
+        P.target = { x: x, z: z }; P.vx = 0; P.vz = 0;
+        return { target: P.target, tile: W.typeAt(x, z) };
+      },
+      tileAt: function (x, z) { return W.typeAt(x === undefined ? P.pos.x : x, z === undefined ? P.pos.z : z); },
+      closeAny: function () { try { closePanel(true); } catch (e) { } try { closeDialog(true); } catch (e) { } return true; },
+      formNow: function () {
+        return { formId: glbTargetId(), glbId: GLBH.id, skill: activeSkill(), kind: TFX.kind,
+          diving: !!P.diving, swimming: !!P.swimming, poseOn: WPOSE.on, rings: TF_RINGS.length };
+      },
       tfx: function () { return { skill: activeSkill(), kind: TFX.kind, target: +TFX.target.toFixed(2), form: dittoState().form, formId: glbTargetId(), glbId: GLBH.id }; },
       dittoBtn: function () { toggleDitto(); return { skill: activeSkill(), kind: TFX.kind, form: dittoState().form, formId: glbTargetId() }; },
       actionLabel: function () { try { return contextAction().label; } catch (e) { return ''; } },
