@@ -7722,26 +7722,30 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   window.SND = A;
 })();
 
-/* 포켓몬 고유 울음소리 — 22차 · 26차 개편
+/* 포켓몬 고유 울음소리 — 22차 · 26차 · 29차 개편
    ─────────────────────────────────────────────────────────────
-   26차: "실제 성우 목소리가 아니라 다른 목소리라도 소리만 같게" —
-   · 1순위: 한국어 음성 합성(Web Speech API, speechSynthesis)으로 그 포켓몬의
-     고유 울음말을 말한다. 예) 피카츄 → "피카 피카 피카츄!", 고라파덕 → "파덕~ 파덕!"
-     종마다 정한 울음말(+1,025종은 이름에서 만든 자연스러운 울음말)에
-     종·타입별 pitch/rate 변주를 준다.
-   · 2순위: TTS 미지원 환경에서만 예전 합성음/공식 음원으로 폴백한다.
+   29차: "포켓몬들 소리가 이상해 — 피카피카 이런 식으로 상황에 맞게" 를 고친 판.
+   · 1순위: 한국어 음성 합성(speechSynthesis)으로 그 포켓몬의 울음말을 또렷하게 말한다.
+     예) 피카츄 → "피카 피카! 피카츄!", 꼬부기 → "꼬북! 꼬부기!"
+     → 26차의 문제 셋을 고쳤다.
+        ① 음높이(pitch)가 2.0까지 치솟아 괴성처럼 깨지던 것 → 0.55~1.55 범위로 조인다
+        ② 한국어 음성이 없는데 영어 음성으로 한글을 읽어 이상하게 들리던 것
+           → 한국어 음성이 확인될 때만 TTS를 쓴다(없으면 부드러운 울음 톤)
+        ③ 대사가 넘어갈 때마다 cancel()로 끊어 "뚝뚝" 끊기던 것
+           → 앞 울음이 끝난 뒤(onend) 다음 울음을 잇는다
+   · 2순위: TTS가 없는 기기(또는 무음)에서는 8비트 비프음 대신
+     부드러운 사인·삼각파 멜로디(포켓몬 말소리 톤)로 울린다.
    · 대화 중에는 CRY.talk() 로 대사창을 넘길 때마다 계속 울린다.
    · 효과음(SFX) 설정이 꺼져 있으면 울음소리도 나지 않는다.
-   · 호출: CRY.play('lapras') / CRY.play(131) / CRY.play('pikachu', {variant:7})
-     반환: 'tts' | 'sample' | 'synth' | 'pending' | 'muted'                        */
+   · 호출: CRY.play('lapras') / CRY.play(131) / CRY.play('pikachu', {variant:7, mood:'battle'})
+     반환: 'tts' | 'synth' | 'none' | 'muted'                                     */
 (function () {
   'use strict';
 
-  const BASE = 'https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/';
-  const RETRY_MS = 10 * 60 * 1000;      /* 실패한 종은 10분 뒤에만 다시 시도 */
-  const cache = {};                     /* dexNo -> { st, el, t } */
+  const RETRY_MS = 10 * 60 * 1000;
+  const cache = {};                     /* dexNo -> { st, el, t } (공식 음원 캐시 — 29차부터 기본 경로 아님) */
   const dexMemo = {}, typeMemo = {};
-  let last = { id: null, dex: 0, via: null, types: null, name: null, word: '', mood: null };
+  let last = { id: null, dex: 0, via: null, types: null, name: null, word: '', mood: null, text: '', pitch: 0, rate: 0 };
   const stats = { calls: 0, sample: 0, synth: 0, tts: 0, blocked: 0, fail: 0, pending: 0 };
 
   function hashStr(s) {
@@ -7758,6 +7762,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     };
   }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function r2(v) { return Math.round(v * 100) / 100; }
 
   /* ── 도감 번호 찾기 ───────────────────────────────────────── */
   function dexOf(id) {
@@ -7836,46 +7841,64 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return t;
   }
 
-  /* ══════════ 26차 — 포켓몬별 고유 울음말 ══════════
+  /* ══════════ 29차 — 포켓몬별 고유 울음말 ══════════
      실제 애니 성우 음원은 저작권·용량 때문에 넣을 수 없으므로,
-     한국어 음성 합성으로 그 울음말을 말하게 한다. 대표종은 사람이 정한 문장,
-     나머지 1,025종은 이름에서 자연스러운 울음말을 만든다. */
+     한국어 음성 합성으로 그 울음말을 말하게 한다.
+     · 사람이 정한 대표종은 "피카 피카! 피카츄!"처럼 자연스러운 두 마디로 적는다
+     · 나머지 1,025종은 이름에서 어색하게 자르지 않고 만든다(genWord) */
   const CRY_WORD = {
-    '피카츄': '피카 피카 피카츄!', '라이츄': '라이 라이츄!', '피츄': '피츄! 피츄!',
-    '고라파덕': '파덕~ 파덕!', '잉어킹': '잉어 잉어!', '갸라도스': '갸라 갸라도스!',
-    '야부엉': '부엉 야부엉!', '야도란': '야도 야도란~', '야돈': '야돈… 야돈…',
-    '파이리': '파이리 파이!', '리자드': '리자 리자드!', '리자몽': '리자몽! 그아아!',
-    '꼬부기': '꼬부 꼬부기!', '어니부기': '어니 어니부기!', '거북왕': '거북 거북왕!',
-    '이상해씨': '이상해씨! 씨씨!', '이상해풀': '이상해풀! 풀풀!', '이상해꽃': '이상해꽃! 꽃꽃!',
-    '이브이': '이브이! 브이브이!', '부스터': '부스 부스터!', '샤미드': '샤미 샤미드!',
-    '쥬피썬더': '쥬피 쥬피!', '에브이': '에브이! 브이!', '블래키': '블래 블래키!',
-    '리피아': '리피 리피아!', '글레이시아': '글레이 글레이시아!', '니프티아': '니프 니프티아!',
-    '뜨아거': '뜨아 뜨아거!', '악뜨거': '악뜨거! 뜨아!', '라우드본': '라우드본! 본!',
-    '나오하': '나오 나오하!', '나로테': '나로 나로테!', '마스카나': '마스카나! 나나!',
-    '꾸왁스': '꾸왁 꾸왁스!', '아꾸왁': '아꾸왁! 꾸왁!', '웨이니발': '웨이니발! 발발!',
-    '라프라스': '라프~ 라프라스!', '망나뇽': '망나 망나뇽!', '미뇽': '미뇽 미뇽!',
-    '잠만보': '잠만… 잠만보…', '뮤': '뮤~ 뮤!', '뮤츠': '뮤츠! 츠!', '팬텀': '팬텀! 텀텀!',
-    '푸린': '푸린 푸린~', '푸크린': '푸크린~ 크린!', '식스테일': '식스 식스테일!',
-    '나인테일': '나인테일! 테일!', '롱스톤': '롱 롱스톤!', '메타몽': '메타 메타몽!',
-    '구구': '구구! 구구!', '피죤': '피죤 피죤!', '피죤투': '피죤 피죤투!',
-    '버터플': '버터 버터플!', '캐터피': '캐터 캐터피!', '꼬렛': '꼬렛! 꼬꼬!',
-    '모래두지': '모래 모래두지!', '디그다': '디그 디그다!', '주뱃': '주뱃 뱃뱃!',
-    '삐삐': '삐삐! 삐삐!', '픽시': '픽시 픽시!', '가디': '가디 가디!', '윈디': '윈디! 디디!',
-    '마임맨': '마임 마임맨!', '프리져': '프리져! 져져!', '썬더': '썬더! 썬썬!',
-    '파이어': '파이어! 어어!', '치코리타': '치코 치코리타!', '브케인': '브케 브케인!',
-    '리아코': '리아 리아코!', '에이스번': '에이스번! 번번!', '고릴타': '고릴 고릴타!',
-    '우라오스': '우라 우라오스!', '마호이': '마호 마호이!', '사마요': '사마 사마요!',
-    '냐오하': '냐오 냐오하!', '가디안': '가디안! 안!', '랄토스': '랄토 랄토스!',
-    '킬리아': '킬리 킬리아!', '코코파스': '코코 코코파스!', '모래꿍': '모래꿍! 꿍꿍!',
-    '꼬마돌': '꼬마 꼬마돌!', '데구리': '데구 데구리!', '딱구리': '딱구 딱구리!',
-    '롱스톤': '롱 롱스톤!', '팔데아': '팔데아!', '그냥': '그냥!'
+    /* 1세대 인기종 */
+    '이상해씨': '이상해~ 씨!', '이상해풀': '이상해~ 풀!', '이상해꽃': '이상해~ 꽃!',
+    '파이리': '파이! 파이리!', '리자드': '리자! 리자드!', '리자몽': '리자몽! 그아아!',
+    '꼬부기': '꼬북! 꼬부기!', '어니부기': '어니! 어니부기!', '거북왕': '거북! 거북왕!',
+    '캐터피': '캐터! 캐터피!', '버터플': '버터! 버터플!', '꼬렛': '꼬렛! 꼬꼬!',
+    '피카츄': '피카 피카! 피카츄!', '라이츄': '라이! 라이츄!', '피츄': '피츄! 피츄!',
+    '식스테일': '식스! 식스테일!', '나인테일': '나인! 나인테일!', '푸린': '푸린~ 푸린!',
+    '푸크린': '푸크린~ 크린!', '주뱃': '주뱃! 뱃뱃!', '모래두지': '모래! 모래두지!',
+    '디그다': '디그! 디그다!', '고라파덕': '파덕~ 파덕! 파덕!', '마임맨': '마임! 마임맨!',
+    '가디': '가디! 가디!', '윈디': '윈디! 디디!', '야돈': '야돈~ 야돈~', '야도란': '야도~ 야도란!',
+    '구구': '구구! 구구!', '피죤': '피죤! 피죤!', '피죤투': '피죤! 피죤투!',
+    '삐삐': '삐삐! 삐삐!', '픽시': '픽시! 픽시!', '롱스톤': '롱! 롱스톤!',
+    '메타몽': '메타몽! 메타!', '이브이': '이브이~! 브이!',
+    '부스터': '부스! 부스터!', '샤미드': '샤미! 샤미드!', '쥬피썬더': '쥬피! 쥬피!',
+    '에브이': '에브이! 브이!', '블래키': '블래! 블래키!', '리피아': '리피! 리피아!',
+    '프리져': '프리져! 져져!', '썬더': '썬더! 썬썬!', '파이어': '파이어! 어어!',
+    '미뇽': '미뇽! 미뇽!', '망나뇽': '망나! 망나뇽!', '잠만보': '잠만~ 잠만보~',
+    '갸라도스': '갸라! 갸라도스!', '라프라스': '라프~ 라프라스!', '메타몽': '메타! 메타몽!',
+    '뮤츠': '뮤츠! 츠!', '뮤': '뮤~ 뮤!', '팬텀': '팬텀! 텀텀!', '잉어킹': '잉어! 잉어!',
+    '야부엉': '부엉! 야부엉!', '코뿌리': '코뿌! 코뿌리!', '갱도라': '갱도! 갱도라!',
+    /* 2~5세대 */
+    '치코리타': '치코! 치코리타!', '베이리프': '베이! 베이리프!', '메가니움': '메가! 메가니움!',
+    '브케인': '브케! 브케인!', '리아코': '리아! 리아코!', '토게피': '토게! 토게피!',
+    '랄토스': '랄토! 랄토스!', '킬리아': '킬리! 킬리아!', '가디안': '가디! 가디안!',
+    '꼬마돌': '꼬마! 꼬마돌!', '데구리': '데구! 데구리!', '딱구리': '딱구! 딱구리!',
+    '삼삼드래': '삼삼! 드래!', '한카리아스': '한카! 리아스!', '보만다': '보만! 보만다!',
+    '마기라스': '마기! 마기라스!', '앱솔': '앱솔! 솔솔!', '강철톤': '강철! 톤톤!',
+    '무장조': '무장! 무장조!', '보스로라': '보스! 보스로라!', '핫삼': '핫삼! 핫!',
+    '메탕': '메탕! 탕탕!', '메타그로스': '메타! 그로스!', '그란돈': '그란~ 돈!',
+    '가시오가': '가이! 오가!', '가이오가': '가이! 오가!', '레쿠쟈': '레쿠! 쟈아!',
+    '디아루가': '디아! 루가!', '펄기아': '펄! 기아!', '기라티나': '기라! 티나!',
+    '칠색조': '칠색! 조아!', '루기아': '루기! 아아!', '카이리어스': '카이! 리어스!',
+    /* 6~9세대 스타터·인기종 */
+    '개굴닌자': '개굴! 닌자!', '님피아': '님프! 님피아!', '니프티아': '니프! 니프티아!',
+    '글레이시아': '글레이! 시아!', '에이스번': '에이스! 번!', '고릴타': '고릴! 고릴타!',
+    '우라오스': '우라! 우라오스!', '마호이': '마호! 마호이!', '사마요': '사마! 사마요!',
+    '나오하': '나오~ 하!', '나로테': '나로! 나로테!', '마스카나': '마스카나! 나나!',
+    '뜨아거': '뜨아~ 거!', '악뜨거': '악뜨! 악뜨거!', '라우드본': '라우드! 본!',
+    '꾸왁스': '꾸왁! 꾸왁스!', '아꾸왁': '아꾸왁! 꾸왁!', '웨이니발': '웨이! 니발!',
+    '빠르모트': '빠르! 모트!', '푸린': '푸린~ 푸린!'
   };
+  /* 이름에서 울음말 만들기 — 첫 두 음절을 살짝 되풀이하고 마지막에 이름을 온전히 부른다.
+     모음으로 끝나는 이름은 늘임(~), 받침으로 끝나면 짧게 끊는다. */
   function genWord(name) {
     const s = String(name || '').replace(/[^가-힣]/g, '');
-    if (!s) return String(name || '');
-    if (s.length <= 2) return s + ' ' + s + '!';
-    const head = s.length >= 4 ? s.slice(0, 2) : s.slice(0, 1);
-    return head + ' ' + head + ' ' + s + '!';
+    if (!s) return String(name || '') + '!';
+    const n = s.length;
+    if (n === 1) return s + '~ ' + s + '!';
+    if (n === 2) return s + '! ' + s + '!';
+    const head = s.slice(0, 2);
+    const soft = /[아야어여오요우유으이애에워]/.test(s.slice(-1)) ? '~' : '!';
+    return head + ' ' + head + '! ' + s + soft;
   }
   function cryWord(name, types, dex) {
     if (name && CRY_WORD[name]) return CRY_WORD[name];
@@ -7888,63 +7911,66 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return genWord(name);
   }
 
-  /* ══════════ 26차 — 체급(몸집)으로 목소리 높낮이 ══════════
-     귀여운 소형종은 높은 pitch, 묵직한 대형종은 낮은 pitch 로 실제 성우처럼. */
-  const TINY_MON = ['피카츄', '피츄', '라이츄', '이브이', '꼬렛', '푸린', '캐터피', '구구', '주뱃', '삐삐', '픽시', '토게피', '랄토스', '메타몽', '나오하', '꾸왁스', '뜨아거', '꼬부기', '파이리', '이상해씨', '잉어킹', '야부엉', '고라파덕', '식스테일', '모래두지', '디그다', '피죤', '버터플', '에브이', '리피아', '니프티아', '마스카나', '나로테'];
-  const BIG_MON = ['잠만보', '롱스톤', '라프라스', '망나뇽', '거북왕', '코뿌리', '갱도라', '딱구리', '무장조', '보스로라', '핫삼', '강철톤', '메탕', '메타그로스', '그란돈', '가이오가', '레쿠쟈', '디아루가', '펄기아', '기라티나', '칠색조', '루기아', '마기라스', '보만다', '한카리아스', '삼삼드래', '우라오스', '라이츄', '리자몽', '이상해꽃', '카이리어스', '쥬피썬더', '윈디', '나인테일', '야도란', '팬텀', '앱솔', '데구리'];
+  /* ══════════ 체급(몸집)으로 목소리 높낮이 ══════════ */
+  const TINY_MON = ['피카츄', '피츄', '라이츄', '이브이', '꼬렛', '푸린', '캐터피', '구구', '주뱃', '삐삐', '픽시', '토게피', '랄토스', '메타몽', '나오하', '꾸왁스', '뜨아거', '꼬부기', '파이리', '이상해씨', '잉어킹', '야부엉', '고라파덕', '식스테일', '모래두지', '디그다', '피죤', '버터플', '에브이', '리피아', '니프티아', '마스카나', '나로테', '빠르모트'];
+  const BIG_MON = ['잠만보', '롱스톤', '라프라스', '망나뇽', '거북왕', '코뿌리', '갱도라', '딱구리', '무장조', '보스로라', '핫삼', '강철톤', '메탕', '메타그로스', '그란돈', '가이오가', '레쿠쟈', '디아루가', '펄기아', '기라티나', '칠색조', '루기아', '마기라스', '보만다', '한카리아스', '삼삼드래', '우라오스', '리자몽', '이상해꽃', '카이리어스', '쥬피썬더', '윈디', '나인테일', '야도란', '팬텀', '앱솔', '데구리'];
   function bodyClass(name, dex) {
     const n = String(name || '');
     if (BIG_MON.indexOf(n) >= 0) return 'large';
     if (TINY_MON.indexOf(n) >= 0) return 'small';
-    /* 이름을 모르면 도감 번호로 — 초반 소형종은 작게, 후반 대형종은 크게 */
     if (dex >= 300) return 'large';
     if (dex > 0 && dex < 60) return 'small';
     return 'normal';
   }
 
-  /* ══════════ 26차 — 상황별 억양(성우처럼) ══════════
-     같은 울음말이라도 반가움·부탁·주의·전투에서 말투가 달라진다.
-     말줄임(…), 늘임(~), 느낌표(!), 물음표(?)로 음절을 끊어 읽고 pitch·rate 를 바꾼다. */
+  /* ══════════ 상황별 억양 ══════════
+     같은 울음말이라도 반가움·부탁·주의·전투에서 말투가 달라진다. */
   const MOODS = {
-    happy: { pitch: 0.12, rate: 0.04, vol: 1.0 },    /* 반가움·기쁨 */
-    ask: { pitch: 0.06, rate: -0.06, vol: 0.95 },    /* 궁금함·부탁 */
-    warn: { pitch: 0.10, rate: 0.10, vol: 1.05 },    /* 주의·놀람 */
-    battle: { pitch: 0.14, rate: 0.20, vol: 1.1 },   /* 기합·공격 */
-    calm: { pitch: -0.05, rate: -0.08, vol: 0.92 },  /* 차분함 */
-    sad: { pitch: -0.02, rate: -0.12, vol: 0.9 }     /* 시무룩 */
+    happy: { pitch: 0.05, rate: 0.03, vol: 1.0 },     /* 반가움·기쁨 */
+    ask: { pitch: 0.02, rate: -0.04, vol: 0.96 },     /* 궁금함·부탁 */
+    warn: { pitch: 0.06, rate: 0.06, vol: 1.05 },     /* 주의·놀람 */
+    battle: { pitch: 0.07, rate: 0.09, vol: 1.1 },    /* 기합·공격 */
+    calm: { pitch: -0.04, rate: -0.06, vol: 0.93 },   /* 차분함 */
+    sad: { pitch: -0.03, rate: -0.09, vol: 0.9 }      /* 시무룩 */
   };
-  function stripWord(w) { return String(w || '').replace(/[!~?…]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function stripWord(w) { return String(w || '').replace(/[!~?…,.]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   function moodWord(word, mood, name) {
     const toks = stripWord(word).split(' ').filter(Boolean);
-    const last = toks.length ? toks[toks.length - 1] : (name || '');
-    const first = toks.length ? toks[0] : last;
-    if (!last) return word;
+    if (!toks.length) return word;
+    const lastW = toks[toks.length - 1] || name || '';
+    const first = toks[0] || lastW;
+    if (!lastW) return word;
     switch (mood) {
-      case 'happy': return first + '~ ' + first + '! ' + last + '!';
-      case 'ask': return first + '…? ' + last + '?';
-      case 'warn': return first + '! ' + first + '! ' + last + '!!';
-      case 'battle': return first + '아아~ ' + last + '!!';
-      case 'calm': return first + '… ' + last + '…';
-      case 'sad': return first + '… ' + last + '…';
+      case 'happy': return first + '~ ' + first + '! ' + lastW + '!';
+      case 'ask': return first + '? ' + lastW + '?';
+      case 'warn': return first + '! ' + first + '! ' + lastW + '!!';
+      case 'battle': return first + '! ' + lastW + '!!';
+      case 'calm': return first + '… ' + lastW + '…';
+      case 'sad': return first + '… ' + lastW + '…';
       default: return word;
     }
   }
 
-  /* ── 타입별 목소리 높낮이·속도 ─────────────────────────────── */
+  /* ── 타입별 목소리 높낮이·속도 ───────────────────────────────
+     26차 값은 전기 1.78·페어리 1.86까지 올라가 pitch 한계(2.0)에 붙어
+     기계음처럼 깨졌다. 29차는 0.82~1.18 안에서만 움직인다. */
   const TYPE_VOICE = {
-    '노말': { pitch: 1.15, rate: 1.05 }, '불꽃': { pitch: 1.00, rate: 1.14 },
-    '물': { pitch: 1.18, rate: 0.98 }, '전기': { pitch: 1.78, rate: 1.24 },
-    '풀': { pitch: 1.32, rate: 0.96 }, '얼음': { pitch: 1.62, rate: 1.04 },
-    '격투': { pitch: 0.62, rate: 1.06 }, '독': { pitch: 0.92, rate: 0.94 },
-    '땅': { pitch: 0.58, rate: 0.9 }, '비행': { pitch: 1.52, rate: 1.16 },
-    '에스퍼': { pitch: 1.42, rate: 0.9 }, '벌레': { pitch: 1.58, rate: 1.2 },
-    '바위': { pitch: 0.55, rate: 0.9 }, '고스트': { pitch: 0.86, rate: 0.84 },
-    '드래곤': { pitch: 0.78, rate: 0.96 }, '악': { pitch: 0.74, rate: 1.0 },
-    '강철': { pitch: 1.06, rate: 1.06 }, '페어리': { pitch: 1.86, rate: 1.06 }
+    '노말': { pitch: 1.00, rate: 1.00 }, '불꽃': { pitch: 0.98, rate: 1.02 },
+    '물': { pitch: 1.04, rate: 0.98 }, '전기': { pitch: 1.16, rate: 1.05 },
+    '풀': { pitch: 1.06, rate: 0.98 }, '얼음': { pitch: 1.12, rate: 1.00 },
+    '격투': { pitch: 0.86, rate: 1.00 }, '독': { pitch: 0.92, rate: 0.96 },
+    '땅': { pitch: 0.84, rate: 0.94 }, '비행': { pitch: 1.10, rate: 1.04 },
+    '에스퍼': { pitch: 1.08, rate: 0.94 }, '벌레': { pitch: 1.12, rate: 1.04 },
+    '바위': { pitch: 0.82, rate: 0.94 }, '고스트': { pitch: 0.90, rate: 0.92 },
+    '드래곤': { pitch: 0.88, rate: 0.98 }, '악': { pitch: 0.88, rate: 1.00 },
+    '강철': { pitch: 1.00, rate: 1.02 }, '페어리': { pitch: 1.18, rate: 1.02 }
   };
 
   /* ══════════ 한국어 음성 합성(TTS) ══════════ */
-  const TTS = { supported: null, voice: null, voicePicked: false, spoken: 0, fails: 0, lastErr: '' };
+  const TTS = {
+    supported: null, ok: null, voice: null, voicePicked: false,
+    spoken: 0, fails: 0, silent: 0, lastErr: '', lastStartAt: 0, tmr: 0
+  };
   function ttsSupported() {
     if (TTS.supported != null) return TTS.supported;
     try { TTS.supported = !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
@@ -7954,136 +7980,160 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function voices() {
     try { return window.speechSynthesis.getVoices() || []; } catch (e) { return []; }
   }
+  function isKo(v) {
+    const lg = String(v.lang || '').toLowerCase().replace('_', '-');
+    return lg.indexOf('ko') === 0 || /korean|한국/i.test(v.name || '');
+  }
+  /* 한국어 음성만 쓴다 — 영어 음성으로 한글을 읽으면 괴상한 소리가 난다 */
   function pickVoice() {
-    if (TTS.voicePicked && TTS.voice) return TTS.voice;
+    if (TTS.voicePicked) return TTS.voice;
     const vs = voices();
     if (!vs.length) return null;
-    /* 한국어 목소리 우선 — 없으면 기본 목소리 */
-    let best = null, bestScore = -1;
+    let best = null, bestScore = 0;
     vs.forEach(function (v) {
-      const lg = String(v.lang || '').toLowerCase().replace('_', '-');
-      let sc = 0;
-      if (lg.indexOf('ko') === 0) sc += 10;
-      if (/korean|한국/i.test(v.name || '')) sc += 4;
-      if (v.localService) sc += 1;
-      if (!v.name) sc -= 5;
+      if (!isKo(v)) return;
+      let sc = 20;
+      if (/ko-kr/i.test(String(v.lang || '').replace('_', '-'))) sc += 6;
+      if (v.localService) sc += 2;
+      if (/google|samsung|yuna|sora|siri/i.test(v.name || '')) sc += 1;
       if (sc > bestScore) { bestScore = sc; best = v; }
     });
-    TTS.voice = best || vs[0] || null;
-    TTS.voicePicked = !!TTS.voice;
-    return TTS.voice;
+    TTS.voice = best;
+    TTS.voicePicked = true;
+    return best;
   }
   try {
     if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
-      window.speechSynthesis.addEventListener('voiceschanged', function () { pickVoice(); });
+      window.speechSynthesis.addEventListener('voiceschanged', function () {
+        TTS.voicePicked = false; TTS.voice = null;
+        pickVoice();
+      });
     }
   } catch (e) { }
 
-  /* 한 번에 하나만 — 대화 중 겹치면 새 울음말로 바꾼다 */
-  function speak(id, dex, types, name, variant, mood) {
+  /* 지금 TTS로 말할 수 있는가
+     · 한국어 음성이 있는 기기 → 말한다
+     · 음성 목록이 아직 비어 있음(안드로이드 크롬 첫 로딩) → 일단 시도
+     · 음성 목록은 있는데 한국어가 없음 → 말하지 않고 울음 톤으로 간다 */
+  function ttsUsable() {
     if (!ttsSupported()) return false;
-    const baseWord = cryWord(name, types, dex);
-    const word = mood ? moodWord(baseWord, mood, name) : baseWord;
-    if (!word) return false;
+    if (TTS.ok === false) return false;
+    const vs = voices();
+    if (!vs.length) return true;
+    return !!pickVoice();
+  }
+
+  /* 한 번에 하나만 — 앞 울음이 끝난 뒤 다음 울음을 잇는다(끊김 방지) */
+  function speakCry(s, done) {
     let u;
-    try { u = new window.SpeechSynthesisUtterance(word); } catch (e) { TTS.lastErr = String(e && e.message || e); return false; }
-    const tv = TYPE_VOICE[(types && types[0]) || '노말'] || TYPE_VOICE['노말'];
-    const bc = bodyClass(name, dex);
-    const bPitch = bc === 'small' ? 0.26 : bc === 'large' ? -0.24 : 0;
-    const m = MOODS[mood] || MOODS.normal || { pitch: 0, rate: 0, vol: 1 };
-    const rnd = mulberry32(hashStr(String(dex || 0) + '|' + String(id) + '|' + word + '|' + (mood || '')));
-    const vv = (variant | 0) % 9;
-    u.lang = 'ko-KR';
+    try { u = new window.SpeechSynthesisUtterance(s.text); }
+    catch (e) { TTS.lastErr = String(e && e.message || e); return false; }
     const voice = pickVoice();
-    if (voice) { try { u.voice = voice; if (/^ko/i.test(voice.lang || '')) u.lang = voice.lang; } catch (e) { } }
-    u.pitch = clamp(tv.pitch * (0.94 + rnd() * 0.12) + (vv - 4) * 0.012 + bPitch + (m.pitch || 0), 0.1, 2);
-    u.rate = clamp(tv.rate * (0.96 + rnd() * 0.1) + (vv - 4) * 0.008 + (m.rate || 0), 0.5, 2);
-    u.volume = clamp(0.95 * (m.vol || 1), 0.1, 1);
+    u.lang = (voice && voice.lang) || 'ko-KR';
+    if (voice) { try { u.voice = voice; } catch (e) { } }
+    u.pitch = s.pitch;
+    u.rate = s.rate;
+    u.volume = s.vol;
+    let started = 0, finished = false, watchdog = 0;
+    const finish = function (fallback) {
+      if (finished) return;
+      finished = true;
+      if (watchdog) clearTimeout(watchdog);
+      if (fallback && !started) {
+        last.via = 'synth';
+        softVoice(s, done);
+        return;
+      }
+      if (done) done();
+    };
+    u.onstart = function () {
+      started = Date.now(); TTS.lastStartAt = started; TTS.spoken++; TTS.silent = 0;
+      stats.tts++;
+      last.via = 'tts';
+    };
+    u.onend = function () { finish(false); };
+    u.onerror = function (ev) {
+      const err = String((ev && ev.error) || '');
+      TTS.lastErr = err; TTS.fails++;
+      if (/language-unavailable|synthesis-failed|not-allowed|text-to-speech|unsupported/i.test(err)) TTS.ok = false;
+      finish(!started);
+    };
     try {
       const sy = window.speechSynthesis;
-      /* 이미 말하는 중이면 끊고 새 울음말 — 대화를 넘길 때마다 또렷하게 들리도록 */
       if (sy.speaking || sy.pending) { try { sy.cancel(); } catch (e) { } }
-      sy.speak(u);
+      /* 안드로이드 크롬은 cancel() 직후 바로 speak() 하면 무음이 되는 경우가 있어
+         한 박자(40ms) 뒤에 말한다 */
+      clearTimeout(TTS.tmr);
+      TTS.tmr = setTimeout(function () {
+        try { sy.speak(u); } catch (e) { TTS.ok = false; finish(true); }
+      }, 40);
+      /* 첫 발화가 900ms 안에 시작하지 않으면 무음 환경으로 보고 울음 톤으로 넘어간다 */
+      watchdog = setTimeout(function () {
+        if (started || finished) return;
+        TTS.silent++;
+        if (TTS.silent >= 2) TTS.ok = false;
+        try { window.speechSynthesis.cancel(); } catch (e) { }
+        finish(true);
+      }, 900);
     } catch (e) {
       TTS.lastErr = String(e && e.message || e);
       TTS.fails++;
       return false;
     }
-    TTS.spoken++;
-    last.via = 'tts';
-    last.word = word;
     return true;
   }
 
-  /* ── 타입별 음색 — 파형·기본음·배음·숨소리 (TTS 미지원 폴백) ── */
-  const TIMBRE = {
-    '노말': { wave: 'triangle', base: 520, span: 1.6, breath: 0.010, cut: 3200, vib: 0, syl: [2, 3] },
-    '불꽃': { wave: 'sawtooth', base: 430, span: 1.9, breath: 0.045, cut: 2100, vib: 0, syl: [2, 3] },
-    '물': { wave: 'sine', base: 470, span: 1.5, breath: 0.030, cut: 2600, vib: 14, syl: [2, 3] },
-    '전기': { wave: 'square', base: 900, span: 2.2, breath: 0.020, cut: 4200, vib: 26, syl: [3, 4] },
-    '풀': { wave: 'triangle', base: 610, span: 1.7, breath: 0.018, cut: 3000, vib: 7, syl: [2, 3] },
-    '얼음': { wave: 'sine', base: 980, span: 1.4, breath: 0.038, cut: 5200, vib: 9, syl: [3, 4] },
-    '격투': { wave: 'sawtooth', base: 300, span: 1.8, breath: 0.035, cut: 1500, vib: 0, syl: [1, 2] },
-    '독': { wave: 'sawtooth', base: 340, span: 1.5, breath: 0.030, cut: 1200, vib: 12, syl: [2, 3] },
-    '땅': { wave: 'square', base: 260, span: 1.6, breath: 0.030, cut: 1000, vib: 0, syl: [1, 2] },
-    '비행': { wave: 'triangle', base: 880, span: 2.0, breath: 0.026, cut: 4600, vib: 18, syl: [3, 4] },
-    '에스퍼': { wave: 'sine', base: 760, span: 2.4, breath: 0.008, cut: 4000, vib: 22, syl: [2, 4] },
-    '벌레': { wave: 'square', base: 660, span: 1.5, breath: 0.022, cut: 2800, vib: 30, syl: [3, 4] },
-    '바위': { wave: 'sawtooth', base: 220, span: 1.4, breath: 0.040, cut: 900, vib: 0, syl: [1, 2] },
-    '고스트': { wave: 'sine', base: 380, span: 2.6, breath: 0.020, cut: 1600, vib: 16, syl: [3, 4] },
-    '드래곤': { wave: 'sawtooth', base: 360, span: 2.1, breath: 0.028, cut: 2400, vib: 6, syl: [2, 3] },
-    '악': { wave: 'square', base: 320, span: 1.7, breath: 0.026, cut: 1400, vib: 10, syl: [2, 3] },
-    '강철': { wave: 'square', base: 780, span: 1.6, breath: 0.014, cut: 3600, vib: 8, syl: [2, 3] },
-    '페어리': { wave: 'triangle', base: 1050, span: 2.0, breath: 0.012, cut: 5400, vib: 12, syl: [3, 4] }
+  /* ── 부드러운 포켓몬 말소리(폴백) — 8비트 비프음 대신 사인·삼각 멜로디 ──
+     울음말의 마디 수만큼 음을 이어 붙이고, 끝을 살짝 올리거나 내려 성우 억양처럼 만든다. */
+  const SOFT = {
+    '노말': { base: 520, wave: 'triangle' }, '불꽃': { base: 470, wave: 'triangle' },
+    '물': { base: 560, wave: 'sine' }, '전기': { base: 700, wave: 'triangle' },
+    '풀': { base: 600, wave: 'triangle' }, '얼음': { base: 760, wave: 'sine' },
+    '격투': { base: 300, wave: 'triangle' }, '독': { base: 360, wave: 'triangle' },
+    '땅': { base: 270, wave: 'triangle' }, '비행': { base: 720, wave: 'sine' },
+    '에스퍼': { base: 640, wave: 'sine' }, '벌레': { base: 660, wave: 'triangle' },
+    '바위': { base: 250, wave: 'triangle' }, '고스트': { base: 380, wave: 'sine' },
+    '드래곤': { base: 340, wave: 'triangle' }, '악': { base: 330, wave: 'triangle' },
+    '강철': { base: 620, wave: 'sine' }, '페어리': { base: 800, wave: 'sine' }
   };
-  function timbreOf(types) {
-    for (let i = 0; i < types.length; i++) if (TIMBRE[types[i]]) return TIMBRE[types[i]];
-    return TIMBRE['노말'];
-  }
-
-  /* ── 합성 울음소리 — 종·개체마다 다른 음높이·변조·파형 ───────── */
-  function synth(id, dex, types, variant) {
+  function softVoice(s, done) {
     const A = window.SND;
-    if (!A) return false;
+    stats.synth++;
+    last.via = 'synth';
+    if (!A || !A.ctx) { if (done) setTimeout(done, 260); return false; }
     try { A.resume && A.resume(); } catch (e) { }
-    if (!A.ctx) return false;
-    const tm = timbreOf(types);
-    const seed = hashStr(String(dex || 0) + '|' + String(id) + '|' + tm.wave);
-    const rnd = mulberry32((seed ^ Math.imul(variant | 0, 2654435761)) >>> 0);
-    const t0 = A.now() + 0.01;
-    const kinds = Object.keys(TIMBRE);
-    const alt = TIMBRE[kinds[Math.floor(rnd() * kinds.length)]] || tm;
-    const wave = rnd() < 0.22 ? alt.wave : tm.wave;
-    let base = tm.base * (0.82 + rnd() * 0.42);
-    base *= (1 + ((variant | 0) % 7 - 3) * 0.018);
-    const syl = tm.syl[0] + Math.floor(rnd() * (tm.syl[1] - tm.syl[0] + 1));
-    const scale = [0, 2, 4, 5, 7, 9, 11, 12];
-    let t = t0;
-    for (let i = 0; i < syl; i++) {
-      const up = i === 0 || rnd() < 0.5;
-      const step = scale[Math.floor(rnd() * scale.length)];
-      const f = base * Math.pow(2, step / 12) * (up ? 1 : 0.82);
-      const dur = (0.075 + rnd() * 0.13) * (i === syl - 1 ? 1.35 : 1);
+    if (!A.ctx) { if (done) setTimeout(done, 260); return false; }
+    const tm = SOFT[(s.types && s.types[0]) || '노말'] || SOFT['노말'];
+    const rnd = mulberry32(hashStr(String(s.dex || 0) + '|' + String(s.id) + '|' + (s.mood || '')));
+    const n = s.parts || 3;
+    const scale = [0, 2, 4, 5, 7, 9, 12];
+    const up = s.mood === 'happy' || s.mood === 'battle' || s.mood === 'warn';
+    let t = A.now() + 0.02;
+    const base = tm.base * (0.92 + rnd() * 0.16) * s.pitch;
+    for (let i = 0; i < n; i++) {
+      const step = scale[Math.floor(rnd() * scale.length)] * (up ? 1 : -0.5);
+      const f = Math.max(90, base * Math.pow(2, (step + (i === n - 1 ? 2 : 0)) / 12));
+      const dur = 0.105 + rnd() * 0.045;
       A.voice({
-        freq: Math.max(90, f), dur: dur, type: wave,
-        vol: 0.052 + rnd() * 0.028, t: t,
-        slideTo: Math.max(80, f * (up ? 1.12 + rnd() * 0.35 : 0.66 + rnd() * 0.2)),
-        attack: 0.006 + rnd() * 0.012,
-        filter: 'lowpass', cut: tm.cut * (0.85 + rnd() * 0.35),
-        vibrato: tm.vib ? tm.vib * (0.8 + rnd() * 0.5) : 0, vibDepth: 3 + rnd() * 4
+        freq: f, dur: dur, type: tm.wave, vol: 0.075, t: t,
+        attack: 0.022, slideTo: f * (i % 2 ? 0.94 : 1.07),
+        filter: 'lowpass', cut: 1700, q: 0.7,
+        vibrato: 5.5, vibDepth: 2.2
       });
-      A.voice({ freq: Math.max(90, f) * 2.01, dur: dur * 0.7, type: 'sine', vol: 0.018 + rnd() * 0.012, t: t });
-      if (tm.breath > 0.012) A.noise(Math.min(0.16, dur * 0.8), tm.breath * (0.7 + rnd() * 0.6), t, tm.cut * 0.6);
-      t += dur * (0.78 + rnd() * 0.3);
+      /* 한 옥타브 위 약한 배음 — 목소리처럼 들리게 */
+      A.voice({ freq: f * 2, dur: dur * 0.85, type: 'sine', vol: 0.018, t: t, attack: 0.02 });
+      t += dur * 0.92 + 0.035;
     }
+    if (done) setTimeout(done, Math.max(160, (t - A.now()) * 1000 + 40));
     return true;
   }
 
-  /* ── 공식 음원(Audio) 캐시 — TTS 미지원 환경의 마지막 폴백 ── */
+  /* ── 공식 음원(Audio) 캐시 — 29차부터 기본 경로가 아니다(opts.sample 일 때만) ── */
   function online() {
     try { return navigator.onLine !== false; } catch (e) { return true; }
   }
   function entry(dex) {
+    const BASE = 'https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/';
     let e = cache[dex];
     if (e) return e;
     e = cache[dex] = { st: 'load', el: null, t: Date.now() };
@@ -8091,18 +8141,13 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     try {
       const a = new Audio();
       a.preload = 'auto';
-      a.volume = 0.55;
+      a.volume = 0.5;
       a.addEventListener('canplaythrough', function () { e.st = 'ready'; }, { once: true });
-      a.addEventListener('loadeddata', function () { if (e.st !== 'ready') e.st = 'ready'; }, { once: true });
-      a.addEventListener('error', function () {
-        e.st = 'fail'; e.t = Date.now(); stats.fail++;
-      }, { once: true });
+      a.addEventListener('error', function () { e.st = 'fail'; e.t = Date.now(); stats.fail++; }, { once: true });
       a.src = BASE + dex + '.ogg';
       e.el = a;
       try { a.load(); } catch (e2) { }
-    } catch (err) {
-      e.st = 'fail'; e.t = Date.now(); stats.fail++;
-    }
+    } catch (err) { e.st = 'fail'; e.t = Date.now(); stats.fail++; }
     return e;
   }
   function stOf(dex) {
@@ -8111,74 +8156,67 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     if (e.st === 'fail' && Date.now() - e.t > RETRY_MS) { delete cache[dex]; return 'none'; }
     return e.st;
   }
-
   function playSample(dex) {
     const e = entry(dex);
     if (!e || !e.el || stOf(dex) === 'fail') return null;
     const el = e.el;
-    try {
-      el.currentTime = 0;
-      const pr = el.play();
-      return pr && pr.catch ? pr : Promise.resolve();
-    } catch (err) { return null; }
-  }
-
-  /* ── TTS 폴백 경로: 공식 음원 → 합성음 ── */
-  function legacy(id, dex, types, variant) {
-    const ready = dex ? stOf(dex) : 'none';
-    if (ready === 'ready') {
-      const pr = playSample(dex);
-      if (pr) {
-        stats.sample++; last.via = 'sample';
-        pr.catch(function () {
-          stats.blocked++;
-          if (synth(id, dex, types, variant)) { stats.synth++; last.via = 'synth'; }
-        });
-        return 'sample';
-      }
-    }
-    let done = false;
-    let pr = null;
-    if (dex && ready === 'load') pr = playSample(dex);
-    const fallback = function () {
-      if (done) return;
-      done = true;
-      if (synth(id, dex, types, variant)) { stats.synth++; last.via = 'synth'; }
-      else last.via = 'none';
-    };
-    if (pr) {
-      pr.then(function () {
-        setTimeout(function () {
-          const el = cache[dex] && cache[dex].el;
-          if (el && !el.paused && el.currentTime > 0.01 && !done) {
-            done = true; stats.sample++; last.via = 'sample'; clearTimeout(tm);
-          } else if (el && (el.paused || el.currentTime <= 0.01)) {
-            try { el.pause(); } catch (e) { }
-          }
-        }, 60);
-      }).catch(function () { });
-    }
-    const tm = setTimeout(fallback, 220);
-    return 'pending';
+    try { el.currentTime = 0; const pr = el.play(); return pr && pr.catch ? pr : Promise.resolve(); }
+    catch (err) { return null; }
   }
 
   /* ── 공개 API ────────────────────────────────────────────── */
+  function buildCry(id, opts) {
+    const dex = dexOf(id);
+    const types = typesOf(id, dex);
+    const nm = nameOf(id, dex);
+    const variant = (opts.variant | 0) || 0;
+    const mood = opts.mood || null;
+    const baseWord = cryWord(nm, types, dex);
+    const word = mood ? moodWord(baseWord, mood, nm) : baseWord;
+    const tv = TYPE_VOICE[(types[0])] || TYPE_VOICE['노말'];
+    const bc = bodyClass(nm, dex);
+    const bPitch = bc === 'small' ? 0.10 : bc === 'large' ? -0.10 : 0;
+    const m = MOODS[mood] || { pitch: 0, rate: 0, vol: 1 };
+    const rnd = mulberry32(hashStr(String(dex || 0) + '|' + String(id) + '|' + word + '|' + (mood || '')));
+    const vv = ((variant % 9) + 9) % 9;
+    const text = String(word).replace(/\s+/g, ' ').trim();
+    const parts = Math.max(2, Math.min(4, text.split(' ').length));
+    return {
+      id: id, dex: dex, types: types, name: nm, mood: mood, text: text, parts: parts,
+      pitch: r2(clamp(tv.pitch * (0.97 + rnd() * 0.06) + (vv - 4) * 0.006 + bPitch + m.pitch, 0.55, 1.55)),
+      rate: r2(clamp(tv.rate * (0.98 + rnd() * 0.05) + (vv - 4) * 0.004 + m.rate, 0.78, 1.18)),
+      vol: r2(clamp(0.95 * (m.vol || 1), 0.5, 1))
+    };
+  }
+
   function play(id, opts) {
     opts = opts || {};
     stats.calls++;
-    const dex = dexOf(id);
-    const types = typesOf(id, dex);
-    const variant = (opts.variant | 0) || 0;
-    const nm = nameOf(id, dex);
-    last = { id: id, dex: dex, types: types, name: nm, via: null, word: '', mood: opts.mood || null };
-    /* 26차 — 한국어 음성 합성이 1순위. TTS가 없을 때만 예전 소리로 폴백 */
-    if (!opts.noTts && speak(id, dex, types, nm, variant, opts.mood)) {
-      stats.tts++; last.mood = opts.mood || null; return 'tts';
+    const s = buildCry(id, opts);
+    last = {
+      id: id, dex: s.dex, types: s.types, name: s.name, via: null, requested: null, word: s.text, mood: s.mood,
+      text: s.text, pitch: s.pitch, rate: s.rate
+    };
+    const done = typeof opts.done === 'function' ? opts.done : null;
+    /* 1순위 — 한국어 음성 */
+    if (!opts.noTts && ttsUsable()) {
+      last.requested = 'tts';
+      if (speakCry(s, done)) return 'tts';
     }
-    if (!window.SND) return null;
-    const r = legacy(id, dex, types, variant);
-    stats.pending = Object.keys(cache).filter(function (k) { return cache[k].st === 'load'; }).length;
-    return r;
+    /* 2순위 — 부드러운 울음 톤 */
+    if (opts.sample) {
+      const ready = s.dex ? stOf(s.dex) : 'none';
+      if (ready === 'ready' && playSample(s.dex)) {
+        stats.sample++; last.via = 'sample'; last.requested = 'sample';
+        if (done) setTimeout(done, 400);
+        return 'sample';
+      }
+    }
+    last.requested = 'synth';
+    if (softVoice(s, done)) return 'synth';
+    last.via = 'none';
+    if (done) setTimeout(done, 200);
+    return 'none';
   }
 
   /* ── 효과음 OFF면 울음소리도 내지 않는다 ── */
@@ -8188,9 +8226,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   }
 
   /* ── 포켓몬이 말하듯 울음소리를 되풀이한다 ──
-     대화창이 열려 있는 동안 1.2~1.9초 간격으로 다시 울리고, 창을 닫으면 멈춘다. */
-  var talk = { t: null, id: null, n: 0 };
+     대화창이 열려 있는 동안 앞 울음이 끝난 뒤 0.7~1.1초 쉬고 다시 울리고, 창을 닫으면 멈춘다. */
+  var talk = { t: null, id: null, n: 0, on: false };
   function talkStop() {
+    talk.on = false;
     if (talk.t) { clearTimeout(talk.t); talk.t = null; }
     talk.id = null; talk.n = 0;
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
@@ -8198,16 +8237,25 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function talkStart(id, maxN, opts) {
     opts = opts || {};
     talkStop();
-    talk.id = id; talk.n = 0; talk.moods = opts.moods || null; talk.mood = opts.mood || null;
+    talk.on = true;
+    talk.id = id; talk.n = 0;
+    talk.moods = opts.moods || null; talk.mood = opts.mood || null;
     var limit = maxN || 40;
     /* 대사가 이어지는 동안 반가움 → 차분 → 궁금 → 기쁨 순으로 억양을 바꿔 실제 대화처럼 */
     var cycle = ['happy', 'calm', 'ask', 'happy', 'sad', 'happy'];
     function step() {
-      if (!talk.id || talk.n >= limit) { talkStop(); return; }
+      if (!talk.on || !talk.id || talk.n >= limit) { if (!talk.on || talk.n >= limit) talkStop(); return; }
       talk.n++;
       var md = talk.mood || (talk.moods && talk.moods.length ? talk.moods[(talk.n - 1) % talk.moods.length] : cycle[(talk.n - 1) % cycle.length]);
-      try { play(talk.id, { variant: talk.n, mood: md }); } catch (e) { }
-      talk.t = setTimeout(step, 1300 + Math.random() * 600);
+      var next = false;
+      var go = function () {
+        if (next || !talk.on) return;
+        next = true;
+        talk.t = setTimeout(step, 700 + Math.random() * 420);
+      };
+      try { play(talk.id, { variant: talk.n, mood: md, done: go }); } catch (e) { go(); }
+      /* done 이 오지 않는 환경(무음·차단)에서도 다음 울음이 계속되게 하는 안전장치 */
+      talk.t = setTimeout(go, 2600);
     }
     step();
   }
@@ -8228,23 +8276,41 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     },
     talk: talkStart,
     talkStop: talkStop,
-    isTalking: function () { return !!talk.id; },
+    isTalking: function () { return !!talk.on; },
     preload: preload,
     dexOf: dexOf,
     typesOf: typesOf,
     nameOf: nameOf,
-    /* 26차 — 검증용: 그 포켓몬이 말할 울음말 */
+    /* 검증용: 그 포켓몬이 말할 울음말 */
     word: function (id) {
       const dex = dexOf(id);
       return cryWord(nameOf(id, dex), typesOf(id, dex), dex);
     },
-    ttsReady: function () { return ttsSupported(); },
+    ttsReady: function () { return ttsUsable(); },
     moodWord: function (id, mood) {
       const dex = dexOf(id);
       return moodWord(cryWord(nameOf(id, dex), typesOf(id, dex), dex), mood, nameOf(id, dex));
     },
     bodyClass: function (id) { return bodyClass(nameOf(id, dexOf(id)), dexOf(id)); },
     voices: function () { return voices().map(function (v) { return v.name + '(' + v.lang + ')'; }); },
+    /* 29차 검증용 — 방금 울린 소리의 경로·문구·억양 */
+    last: function () {
+      return {
+        id: last.id, dex: last.dex, name: last.name, via: last.via, requested: last.requested,
+        word: last.word, mood: last.mood, text: last.text, pitch: last.pitch, rate: last.rate, types: last.types
+      };
+    },
+    /* 29차 검증용 — 어떤 포켓몬이 어떤 문구·억양으로 울릴지 미리 계산 */
+    preview: function (id, mood) { return buildCry(id, { mood: mood }); },
+    ttsInfo: function () {
+      const vs = voices();
+      return {
+        supported: ttsSupported(), usable: ttsUsable(), ok: TTS.ok, silent: TTS.silent,
+        voices: vs.length, ko: vs.filter(isKo).length,
+        chosen: pickVoice() ? (pickVoice().name + '(' + pickVoice().lang + ')') : '',
+        spoken: TTS.spoken, fails: TTS.fails, err: TTS.lastErr
+      };
+    },
     state: function (id) {
       const dex = dexOf(id);
       const e = dex ? cache[dex] : null;
@@ -14974,7 +15040,8 @@ window.HERO3D = (function () {
   const CAM = { fov: 52 };
   const CAM_HOME = new THREE.Vector3(0, 5.2, 11.5);   /* 배틀 카메라 기준점 — 매 프레임 새로 만들지 않는다 */
   /* 시선(카메라) — yaw 좌우 · pitch 위아래 · dist 화면에 담기는 거리(10×10 맞춤) */
-  const LOOK = { yaw: 0, pitch: 1.15, dist: 21, minPitch: 0.40, maxPitch: 1.38 };
+  /* 29차 — 위아래 시야각 상한을 79° → 90°(π/2)로 넓혔다 */
+  const LOOK = { yaw: 0, pitch: 1.15, dist: 21, minPitch: 0.40, maxPitch: Math.PI / 2 };
   let JOY = null;
 
   function initStage() {
@@ -14989,7 +15056,7 @@ window.HERO3D = (function () {
       buildWater();
       buildProps();
       buildBuildings();
-      buildCraftTables();
+      buildCraftTables();   /* 29차 — 제작대는 없앴다(빈 함수) */
       buildSolids();
       buildPlayer();
       place(85 * SC, 69 * SC);
@@ -15264,9 +15331,6 @@ window.HERO3D = (function () {
       inst(new THREE.DodecahedronGeometry(0.55, 0), E3D.toon(0xB09070), W.valleyRocks, 0.3, function (o) { return { x: o.s, y: o.s * 0.8, z: o.s }; }, true);
     }
     /* 동굴 입구 — 바위 아치 + 어두운 입. 가까이 가면 들어갈 수 있다 */
-    /* 26차: 제작대 앞 — 여기서만 제작 창이 열린다 */
-    const bench0 = nearBenchV(2.6);
-    if (bench0) return { label: '🔨 제작대 열기', run: function () { openView('craft'); } };
     if (W.caves && W.caves.length) {
       const cg = new THREE.Group();
       W.caves.forEach(function (c) {
@@ -15349,12 +15413,57 @@ window.HERO3D = (function () {
           }
         });
       }
-      function door(label) {
-        const dm = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.12), new THREE.MeshToonMaterial({ color: 0x4A3A2A }));
-        dm.position.set(0, 0.85, d / 2 + 0.02); grp.add(dm);
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.07, 6, 14, Math.PI), new THREE.MeshToonMaterial({ color: 0xE8E0D0 }));
-        arch.position.set(0, 1.66, d / 2 + 0.03); grp.add(arch);
-        if (label) vAddSign(grp, label, 0.22 + fh * 0.62, d / 2 + 0.09, Math.min(2.6, w * 0.9), '#FFF8E8', '#3A2A1A');
+      /* 29차 — 어떤 건물이든 입구와 이름이 정면에서 보이게
+         기둥·상인방(이름판 받침)·두 짝 문·등붙·디딤돌을 벽면 밖으로 내민다.
+         이름판은 기둥·차양·장식(최대 0.32 돌출)보다 더 앞(z+0.65)에 있어 가려지지 않는다. */
+      function entrance(label, frontZ) {
+        const fz = frontZ == null ? d / 2 : frontZ;
+        const PW = Math.max(1.9, Math.min(3.4, w * 0.52));
+        const cream = new THREE.MeshToonMaterial({ color: 0xF6EEDC });
+        const darkWood = new THREE.MeshToonMaterial({ color: 0x4A3A2A });
+        /* 좌우 기둥 */
+        [-1, 1].forEach(function (s) {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.62, 0.24), cream);
+          p.position.set(s * (PW / 2 + 0.11), 1.31, fz + 0.46); p.castShadow = true; grp.add(p);
+        });
+        /* 두 짝 문 + 유리창 + 손잡이 */
+        [-1, 1].forEach(function (s) {
+          const dm = new THREE.Mesh(new THREE.BoxGeometry(PW * 0.42, 2.05, 0.12), darkWood);
+          dm.position.set(s * PW * 0.22, 1.05, fz + 0.05); grp.add(dm);
+          const gl = new THREE.Mesh(new THREE.PlaneGeometry(PW * 0.30, 0.62), new THREE.MeshBasicMaterial({ color: 0xBFE4F5 }));
+          gl.position.set(s * PW * 0.22, 1.52, fz + 0.115); grp.add(gl);
+          const kn = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd44f }));
+          kn.position.set(s * 0.10, 1.02, fz + 0.12); grp.add(kn);
+        });
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(PW * 0.30, 0.07, 6, 16, Math.PI), cream);
+        arch.position.set(0, 2.04, fz + 0.13); grp.add(arch);
+        /* 이름판 — 상인방 앞면에 크게 */
+        const bW = Math.min(PW + 0.6, 3.6);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.24, bW * 0.32 + 0.14, 0.26), cream);
+        beam.position.set(0, 2.66, fz + 0.52); beam.castShadow = true; grp.add(beam);
+        if (label) {
+          const back2 = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.08, bW * 0.32 + 0.06, 0.04), new THREE.MeshToonMaterial({ color: 0x6A5A4A }));
+          back2.position.set(0, 2.66, fz + 0.635); grp.add(back2);
+          const signM = new THREE.Mesh(new THREE.PlaneGeometry(bW, bW * 0.32), new THREE.MeshBasicMaterial({ map: vSign(label, '#FFF8E8', '#3A2A1A'), transparent: true }));
+          signM.position.set(0, 2.66, fz + 0.665); grp.add(signM);
+        }
+        /* 등붙 2개 */
+        [-1, 1].forEach(function (s) {
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xFFF2C0 }));
+          lamp.position.set(s * (PW / 2 + 0.30), 2.22, fz + 0.34); grp.add(lamp);
+        });
+        /* 디딤돌 2단 */
+        const st1 = new THREE.Mesh(new THREE.BoxGeometry(PW + 0.5, 0.14, 0.74), new THREE.MeshToonMaterial({ color: 0xE0D8C8 }));
+        st1.position.set(0, 0.07, fz + 0.30); st1.receiveShadow = true; grp.add(st1);
+        const st2 = new THREE.Mesh(new THREE.BoxGeometry(PW + 0.2, 0.14, 0.44), new THREE.MeshToonMaterial({ color: 0xEDE6D6 }));
+        st2.position.set(0, 0.20, fz + 0.16); grp.add(st2);
+        return fz;
+      }
+      function door(label, frontZ) {
+        const fz = entrance(label, frontZ);
+        b.entryFace = fz;
+        b.entrySign = fz + 0.665;
+        return fz;
       }
       function pyramid(h2, col, yBase) {
         const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(b.w, b.h) * 0.58, h2, 4), new THREE.MeshToonMaterial({ color: col, flatShading: true }));
@@ -15397,6 +15506,7 @@ window.HERO3D = (function () {
         const bodyMat = new THREE.MeshToonMaterial({ color: wallCol });
         const H = Math.max(3.2, floorsN * fh * 0.95);
         hgt = H;
+        let frontZ = d / 2;            /* 29차 — 몸체 앞면(입구가 붙는 면) */
         if (b.shape === 'round') {
           const rad = Math.min(w, d) * 0.52;
           const body = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.04, H, 26), bodyMat);
@@ -15410,6 +15520,7 @@ window.HERO3D = (function () {
             win.position.set(Math.cos(a) * rad * 1.005, 0.22 + H * 0.62, Math.sin(a) * rad * 1.005);
             win.rotation.y = -a + Math.PI / 2; grp.add(win);
           }
+          frontZ = rad * 1.04;
         } else if (b.shape === 'cyl') {
           const rad = Math.min(w, d) * 0.44;
           const body = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.06, H * 1.25, 20), bodyMat);
@@ -15421,6 +15532,7 @@ window.HERO3D = (function () {
           const roof = new THREE.Mesh(new THREE.ConeGeometry(rad * 1.22, 1.6, 20), new THREE.MeshToonMaterial({ color: roofCol }));
           roof.position.y = 0.22 + H * 1.26 + 0.7; roof.castShadow = true; grp.add(roof);
           hgt = H * 1.25;
+          frontZ = rad * 1.06;
         } else if (b.shape === 'heart') {
           /* 하트 집 — 원 두 개 + 아래로 모이는 삼각 */
           const r0 = Math.min(w, d) * 0.30;
@@ -15432,6 +15544,7 @@ window.HERO3D = (function () {
           tip.position.y = 0.22 + H * 0.16; tip.rotation.z = Math.PI; tip.castShadow = true; grp.add(tip);
           const heartRoof = new THREE.Mesh(new THREE.SphereGeometry(r0 * 0.55, 14, 10), new THREE.MeshToonMaterial({ color: roofCol }));
           heartRoof.position.set(0, 0.22 + H * 1.02, 0); heartRoof.scale.set(1.5, 0.7, 1.2); grp.add(heartRoof);
+          frontZ = r0;
         } else if (b.shape === 'star') {
           /* 별 모양 — 오각기둥 몸체 + 별빛 지붕 */
           const rad = Math.min(w, d) * 0.55;
@@ -15443,6 +15556,7 @@ window.HERO3D = (function () {
           spike.position.y = 0.22 + H + 0.82; spike.rotation.y = Math.PI / 10; grp.add(spike);
           const orb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshBasicMaterial({ color: 0xFFF2B0 }));
           orb.position.y = 0.22 + H + 1.7; grp.add(orb);
+          frontZ = rad * 0.95;
         } else if (b.shape === 'dome') {
           const body = new THREE.Mesh(new THREE.BoxGeometry(w, H * 0.78, d), bodyMat);
           body.position.y = 0.22 + H * 0.39; body.castShadow = true; body.receiveShadow = true; grp.add(body);
@@ -15451,8 +15565,9 @@ window.HERO3D = (function () {
           dome(Math.min(w, d) * 0.5, 0.22 + H * 0.78 + 0.66, roofCol);
           winRow(0.22 + H * 0.44, 3);
           hgt = H * 0.78;
+          frontZ = d / 2;
         }
-        door(b.name);
+        door(b.name, frontZ);
         if (b.kind === 'academy') { /* 아카데미는 모양이 아니라 아래 장식을 쓴다 */ }
       }
       /* 지하층(반지하) — 어둡게 꺼진 창이 있는 아래층 */
@@ -15498,8 +15613,10 @@ window.HERO3D = (function () {
         dome(Math.min(w, d) * 0.34, 0.22 + hgt + 0.4, roofCol);
         const roof2 = new THREE.Mesh(new THREE.ConeGeometry(w * 0.30, 2.2, 4), new THREE.MeshToonMaterial({ color: roofCol, flatShading: true }));
         roof2.position.y = 0.22 + hgt + 1.6; roof2.rotation.y = Math.PI / 4; roof2.castShadow = true; grp.add(roof2);
-        vAddSign(grp, 'ORANGE ACADEMY', 0.22 + hgt * 0.72, d / 2 + 0.32, Math.min(w * 0.9, 6.2), '#FBF3DE', '#7A4A18');
-        door('오렌지 아카데미');
+        /* 29차 — 이름을 기둥(0.30)보다 앞에 세워 가리지 않게, 한국어 이름 크게 */
+        vAddSign(grp, '오렌지 아카데미', 0.22 + hgt * 0.72, d / 2 + 0.42, Math.min(w * 0.9, 6.4), '#FBF3DE', '#7A4A18');
+        vAddSign(grp, 'ORANGE ACADEMY', 0.22 + hgt * 0.72 - 0.78, d / 2 + 0.42, Math.min(w * 0.55, 3.6), '#FBF3DE', '#8A5A20');
+        door('오렌지 아카데미', d / 2 - 0.10);
       } else if (b.kind === 'elite') {
         columns(4, 3.4, '#C8B070');
         dome(2.1, 0.22 + hgt + 0.5, roofCol);
@@ -15543,45 +15660,14 @@ window.HERO3D = (function () {
       b.obj = grp; worldRoot.add(grp);
     });
   }
-  /* ── 제작대 (2026-12-06 26차) ─────────────────────────────────
-     물품 제작은 이 제작대 앞에서만 된다. 주인공의 집 옆에 기본 제작대를 하나 두고,
-     아카데미 광장에도 하나 더 둔다. */
+  /* ── 제작대 (2026-12-06 26차 → 2026-12-08 29차 폐지) ─────────────
+     사용자 요청: "바이올렛은 제작대 없이 재료와 레시피 있으면 학습문제 풀고 제작할 수 있게
+     해주고 제작대 없애줘" — 그래서 바이올렛에는 제작대 3D 오브젝트를 두지 않고,
+     가방의 '제작' 화면에서 어디서든 문제를 풀고 만들 수 있게 바꿨다.
+     (포코피아의 제작대는 그대로 둔다.) */
   W.benches = [];
-  function buildCraftTables() {
-    W.benches = [];
-    const home = W.buildings.find(function (b) { return b.kind === 'home'; });
-    const spots = [];
-    if (home) spots.push({ x: home.cx - 2.6, z: home.ty + home.h + 2.2 });
-    const ac = W.buildings.find(function (b) { return b.kind === 'academy'; });
-    if (ac) spots.push({ x: ac.cx + ac.w / 2 + 2.6, z: ac.ty + ac.h + 2.2 });
-    spots.forEach(function (sp) {
-      const st = landSpot(sp.x, sp.z);
-      const g = new THREE.Group();
-      const y = Math.max(W.hAt(st.x, st.z), SEA + 0.2);
-      g.position.set(st.x, y, st.z);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 1.05), E3D.toon(0xC89A62));
-      top.position.y = 0.92; top.castShadow = true; top.receiveShadow = true; g.add(top);
-      const top2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.9), E3D.toon(0xE8C89A));
-      top2.position.y = 1.01; g.add(top2);
-      [[-0.7, -0.4], [0.7, -0.4], [-0.7, 0.4], [0.7, 0.4]].forEach(function (o) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.86, 0.12), E3D.toon(0x8A6A4A));
-        leg.position.set(o[0], 0.43, o[1]); g.add(leg);
-      });
-      /* 망치 · 톱 · 나무판 */
-      const ham = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.42, 0.10), E3D.toon(0x8A6134));
-      ham.position.set(0.42, 1.2, 0.12); ham.rotation.z = 0.42; g.add(ham);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.15, 0.16), E3D.toon(0xA8B0B8));
-      head.position.set(0.50, 1.38, 0.12); g.add(head);
-      const saw = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.16), E3D.toon(0xB8C0C8));
-      saw.position.set(-0.32, 1.06, 0.1); saw.rotation.y = 0.2; g.add(saw);
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.3), E3D.toon(0xB08050));
-      plank.position.set(-0.1, 1.12, -0.25); g.add(plank);
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.34), new THREE.MeshBasicMaterial({ map: vSign('제작대', '#FFF6E2', '#7A4A1A'), transparent: true }));
-      sign.position.set(0, 1.62, 0.55); sign.rotation.y = 0; g.add(sign);
-      worldRoot.add(g);
-      W.benches.push({ x: st.x, z: st.z, obj: g });
-    });
-  }
+  function buildCraftTables() { W.benches = []; }
+
   function nearBenchV(r) {
     const R = r || 2.8;
     for (let i = 0; i < (W.benches || []).length; i++) {
@@ -16021,9 +16107,9 @@ window.HERO3D = (function () {
     add('q_picnic2', 'picnic', '피크닉 요리 2번 하기', 2, 'picnic', null, 280, '나무열매', 4);
     add('q_picnic3', 'picnic', '피크닉 요리 3번 하기', 3, 'picnic', null, 420, '우유', 3);
     /* ⑮ 합성 */
-    add('q_craft1', 'craft', '제작대에서 1번 합성하기', 1, 'craft', null, 250, '철조각', 2);
-    add('q_craft2', 'craft', '제작대에서 2번 합성하기', 2, 'craft', null, 400, '철조각', 3);
-    add('q_craft3', 'craft', '제작대에서 3번 합성하기', 3, 'craft', null, 560, '별의모래', 2);
+    add('q_craft1', 'craft', '물품 1번 합성하기', 1, 'craft', null, 250, '철조각', 2);
+    add('q_craft2', 'craft', '물품 2번 합성하기', 2, 'craft', null, 400, '철조각', 3);
+    add('q_craft3', 'craft', '물품 3번 합성하기', 3, 'craft', null, 560, '별의모래', 2);
     /* ⑯ 회복 */
     add('q_heal1', 'heal', '포켓몬센터에서 1번 회복하기', 1, 'heal', null, 180, '상처약', 2);
     add('q_heal2', 'heal', '포켓몬센터에서 2번 회복하기', 2, 'heal', null, 300, '상처약', 3);
@@ -17023,9 +17109,11 @@ window.HERO3D = (function () {
     cam.x += (P.pos.x - cam.x) * k; cam.z += (P.pos.z - cam.z) * k;
     if (G && !G.fallback && !battle.active) {
       const D = LOOK.dist;
-      const cx = cam.x + Math.sin(LOOK.yaw) * Math.cos(LOOK.pitch) * D;
+      /* 90°(바로 위에서 내려다보기)에서도 화면이 뒤집히지 않게 아주 작은 수평 오프셋을 남긴다 */
+      const horiz = Math.max(Math.cos(LOOK.pitch), 0.035);
+      const cx = cam.x + Math.sin(LOOK.yaw) * horiz * D;
       const cy = P.y + Math.sin(LOOK.pitch) * D;
-      const cz = cam.z + Math.cos(LOOK.yaw) * Math.cos(LOOK.pitch) * D;
+      const cz = cam.z + Math.cos(LOOK.yaw) * horiz * D;
       G.camera.position.set(cx, cy, cz);
       if (INT.open) G.camera.lookAt(cam.x * 0.35, P.y + 0.95, cam.z - 2.0);
       else G.camera.lookAt(cam.x, P.y + 1.0, cam.z);
@@ -17436,7 +17524,7 @@ window.HERO3D = (function () {
       props: ['ceilight:0:-0.8', 'anvil:-3.0:-2.4', 'anvil:2.6:-2.4', 'labbench:0:0.4',
         'shelf:-5.2:-4.0', 'shelf:5.2:-4.0', 'crate:-4.6:2.6', 'crate:4.6:2.6', 'board:0:-4.44'],
       npcs: [{ kind: 'human', char: 'town_m', name: '장인 목동', x: 0, z: 2.4, rot: Math.PI,
-        lines: ['공방에 잘 왔어! 나무와 돌로 뭐든 만들지.', '제작대 도구는 곧 만들 수 있어.'] }]
+        lines: ['공방에 잘 왔어! 나무와 돌로 뭐든 만들지.', '가방에서 바로 만들 수 있어 — 문제만 맞히면 돼.'] }]
     },
     bakery: {
       name: '빵집', floor: 0xF2E0C8, wall: 0xFFF6EA, light: 0xfff0d0,
@@ -18922,6 +19010,23 @@ window.HERO3D = (function () {
     askNow((window.QUIZ && QUIZ.next) ? QUIZ.next(sid, qopt) : null);
   }
   const REAL_SUBJECT = /^(kor|math|eng|hist|sci|soc|hanja)$/;
+  /* 29차 — 바이올렛 제작: 제작대 없이, 문제를 맞혀야 완성된다.
+     과목은 지금 고른 마지막 과목(없으면 과학)에서 낸다. */
+  function askCraftQuiz(then, label) {
+    const ls = S.state && S.state.lastSubject;
+    const sid = (ls && (REAL_SUBJECT.test(ls) || (S.isGroup && S.isGroup(ls)))) ? ls : 'sci';
+    const qopt = { tiers: (S.playTiers && S.playTiers()) || [quizTier()], tier: (S.tier && S.tier() != null) ? S.tier() : quizTier(), hard: S.diff() === 'hard', gameId: 'violet' };
+    const go = function (q) {
+      if (q && window.QUIZ && QUIZ.ask) QUIZ.ask(q, function (ok) { then(!!ok); }, '제작 · ' + (label || '물품'));
+      else then(true);
+    };
+    if (window.QUIZ && QUIZ.readyFor && QUIZ.nextAsync && !QUIZ.readyFor(sid)) {
+      toast('📚 문제 은행 불러오는 중…');
+      QUIZ.nextAsync(sid, qopt).then(go).catch(function () { go(null); });
+      return;
+    }
+    go(window.QUIZ && QUIZ.next ? QUIZ.next(sid, qopt) : null);
+  }
   function performMoveBody(mv, boosted) {
     battle.busy = true;
     const m = ensureMon(), e = battle.enemy;
@@ -20851,39 +20956,39 @@ window.HERO3D = (function () {
         { n: '진화의돌', mat: { '별의모래': 3, '철조각': 2 }, out: '진화의돌', desc: '특정 포켓몬을 진화' },
         { n: '불꽃의돌', mat: { '불꽃꽃': 3, '별의모래': 1 }, out: '불꽃의돌', desc: '불꽃 포켓몬 진화' }
       ];
-      /* 26차: 제작은 제작대 앞에서만. 멀리 있으면 목록은 보되 버튼은 잠근다. */
-      const nearB = nearBenchV();
-      body.innerHTML = '<div class="p3p-note">🔨 물품 제작은 <b>제작대 앞에서만</b> 할 수 있어요. 제작대에서 뚝딱거리면 완성돼요.</div>' +
-        (nearB ? '<div class="p3p-note" style="color:#2F7A4A">⚒️ 제작대 앞이에요 — 만들 수 있어요!</div>'
-          : '<div class="p3p-note" style="color:#C8532F">⚒️ 지금은 제작대에서 멀어요 — 우리 집 옆 제작대(또는 아카데미 광장 제작대)로 가세요</div>') +
+      /* 29차 — 제작대 없이: 재료와 레시피만 있으면 어디서든 학습 문제를 풀고 만든다 */
+      body.innerHTML = '<div class="p3p-note">🧪 <b>재료와 레시피만 있으면 어디서든</b> 만들 수 있어요. 문제를 맞히면 뚝딱 완성!</div>' +
         '<div class="p3p-list">' + recipes.map(function (r, i) {
-        const can = !!nearB && !P.crafting && Object.keys(r.mat).every(function (k) { return (PS.materials[k] || 0) >= r.mat[k]; });
+        const can = !P.crafting && Object.keys(r.mat).every(function (k) { return (PS.materials[k] || 0) >= r.mat[k]; });
         return '<div class="p3p-row"><span class="ic">⚗️</span><div class="tx"><b>' + r.n + '</b><small>' + r.desc + ' · ' + Object.keys(r.mat).map(function (k) { return k + ' ' + r.mat[k]; }).join(', ') + '</small></div><button class="p3p-buy" data-cr="' + i + '"' + (can ? '' : ' disabled') + '>합성</button></div>';
       }).join('') + '</div>';
       body.querySelectorAll('[data-cr]').forEach(function (b) {
         b.addEventListener('click', function () {
           const r = recipes[+b.dataset.cr];
-          if (!nearBenchV()) return toast('⚒️ 제작대 앞에서만 만들 수 있어요 — 우리 집 옆 제작대로 가세요');
           if (P.crafting) return toast('이미 만들고 있어요');
           if (!Object.keys(r.mat).every(function (k) { return (PS.materials[k] || 0) >= r.mat[k]; })) return toast('재료가 부족해요');
-          /* 뚝딱거리는 액션(망치·톱) → 불똥 → 완성 */
-          P.crafting = true;
-          if (playerChar) { playerChar.setMode('craft'); }
-          try { SND.tap && SND.tap(); } catch (e) { }
-          craftSparks(10);
-          toast('🔨 ' + r.n + ' 만드는 중…');
-          setTimeout(function () {
-            P.crafting = false;
-            if (playerChar && !P.ride) playerChar.setMode('idle');
-            if (!nearBenchV()) { toast('제작대에서 멀어져 취소됐어요'); renderView(); return; }
-            Object.keys(r.mat).forEach(function (k) { PS.materials[k] -= r.mat[k]; });
-            PS.bag[r.out] = (PS.bag[r.out] || 0) + 1;
-            bump('craft');
-            save(); renderView();
-            toast('✅ ' + r.n + ' 완성!');
-            try { SND.ok && SND.ok(); } catch (e) { }
-            craftSparks(14);
-          }, 1500);
+          /* 문제를 맞혀야 완성 — 틀리면 재료는 그대로 두고 처음부터 */
+          askCraftQuiz(function (ok) {
+            if (!ok) { toast('문제를 틀려 제작이 취소됐어요 — 다시 도전!'); return; }
+            if (P.crafting) return;
+            if (!Object.keys(r.mat).every(function (k) { return (PS.materials[k] || 0) >= r.mat[k]; })) return toast('재료가 부족해요');
+            P.crafting = true;
+            if (playerChar) { playerChar.setMode('craft'); }
+            try { SND.tap && SND.tap(); } catch (e) { }
+            craftSparks(10);
+            toast('🔨 ' + r.n + ' 만드는 중…');
+            setTimeout(function () {
+              P.crafting = false;
+              if (playerChar && !P.ride) playerChar.setMode('idle');
+              Object.keys(r.mat).forEach(function (k) { PS.materials[k] -= r.mat[k]; });
+              PS.bag[r.out] = (PS.bag[r.out] || 0) + 1;
+              bump('craft');
+              save(); renderView();
+              toast('✅ ' + r.n + ' 완성!');
+              try { SND.ok && SND.ok(); } catch (e) { }
+              craftSparks(14);
+            }, 1400);
+          }, r.n);
         });
       });
     } else if (curView === 'map') {
@@ -22012,7 +22117,12 @@ window.HERO3D = (function () {
     },
     canGo: function (x, z) { return canGoV(x, z); },
     benches: function () { return (W.benches || []).map(function (b) { return { x: +b.x.toFixed(1), z: +b.z.toFixed(1) }; }); },
-    nearBench: function () { return !!nearBenchV(); },
+    nearBench: function () { return false; },
+    benches: function () { return (W.benches || []).length; },
+    /* 29차 검증용 — 제작 화면이 제작대 없이 열리고 문제를 내는지 */
+    craftInfo: function () {
+      return { benches: (W.benches || []).length, view: curView, hasAsk: typeof askCraftQuiz === 'function' };
+    },
     craftTest: function (i) {
       /* 검증용: 제작 버튼과 같은 경로를 탄다 */
       P.crafting = true; if (playerChar) playerChar.setMode('craft');
@@ -22221,6 +22331,58 @@ window.HERO3D = (function () {
       } else if (s.view) openView(s.view);
     },
     debug: {
+      /* 29차 — 건물 입구·이름판 검사용 */
+      blds: function () {
+        return (W.buildings || []).map(function (b) {
+          return { id: b.id, kind: b.kind, name: b.name, shape: b.shape || '', cx: +b.cx.toFixed(1), cy: +b.cy.toFixed(1), w: b.w, h: b.h, face: b.entryFace == null ? null : +b.entryFace.toFixed(2) };
+        });
+      },
+      entryCheck: function (id) {
+        const b = (W.buildings || []).find(function (x) { return x.id === id; });
+        if (!b || !b.obj || !G || G.fallback) return null;
+        const face = b.cy + (b.entryFace == null ? b.h * 0.42 : b.entryFace);
+        const baseY = b.obj.position.y;
+        const rc = new THREE.Raycaster();
+        const others = [];
+        worldRoot.traverse(function (o) { if (o.isMesh && !o.isInstancedMesh) others.push(o); });
+        const probes = [];
+        [[2.66, 0.665], [1.05, 0.12], [1.30, 0.115]].forEach(function (pt) {
+          const from = new THREE.Vector3(b.cx, baseY + pt[0] + 0.9, face + 6.0);
+          const to = new THREE.Vector3(b.cx, baseY + pt[0], face + pt[1]);
+          rc.set(from, to.clone().sub(from).normalize());
+          rc.far = from.distanceTo(to) + 0.3;
+          let first = null, self = null;
+          others.forEach(function (o) {
+            let h = null; try { h = rc.intersectObject(o, false); } catch (e) { h = null; }
+            if (h && h.length && (!first || h[0].distance < first.distance)) first = h[0];
+          });
+          try { const hs = rc.intersectObject(b.obj, true); if (hs.length) self = hs[0]; } catch (e) { }
+          probes.push({ y: pt[0], self: self ? +self.distance.toFixed(2) : null,
+            blocked: first ? +first.distance.toFixed(2) : null,
+            ok: !!self && (!first || self.distance <= first.distance + 0.05) });
+        });
+        return { id: id, kind: b.kind, name: b.name, shape: b.shape || '', face: +face.toFixed(2), probes: probes };
+      },
+      place: function (x, z) { place(x, z); updateCamera(0, true); return { x: P.pos.x, z: P.pos.z }; },
+      camInfo: function () {
+        const c = (G && G.camera) ? G.camera.position : null;
+        return {
+          pitch: +LOOK.pitch.toFixed(4), minPitch: LOOK.minPitch, maxPitch: +LOOK.maxPitch.toFixed(4),
+          deg: +(LOOK.pitch * 180 / Math.PI).toFixed(1), dist: +LOOK.dist.toFixed(2),
+          camY: c ? +c.y.toFixed(2) : null, playerY: +P.y.toFixed(2),
+          camRelY: c ? +(c.y - P.y).toFixed(2) : null,
+          finite: c ? (isFinite(c.x) && isFinite(c.y) && isFinite(c.z)) : false
+        };
+      },
+      pitchTest: function (p) {
+        LOOK.pitch = Math.max(LOOK.minPitch, Math.min(LOOK.maxPitch, p));
+        updateCamera(0, true);
+        return this.camInfo();
+      },
+      addMat: function (k, n) { PS.materials[k] = (PS.materials[k] || 0) + (n || 1); save(); return PS.materials; },
+      bag: function () { return PS.bag; },
+      pos: function () { return { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1) }; },
+      look: function (yaw, pitch, dist) { LOOK.yaw = yaw; LOOK.pitch = pitch; if (dist != null) LOOK.dist = dist; updateCamera(0, true); return { yaw: LOOK.yaw, pitch: LOOK.pitch, dist: LOOK.dist }; },
       floor: function () { return INT.floor; },
       interior: function () {
         return { id: INT.id, open: INT.open, floor: INT.floor, stair: !!INT.stair,
@@ -26479,10 +26641,26 @@ window.GLBCHAR = (function () {
       for (let i = 0; i < W.doors.length; i++) { const d = W.doors[i]; if (Math.hypot(x - d.x, z - d.z) < d.r) return true; }
       return false;
     };
+    /* 29차 — 현관 베란다·푯말이 서는 앞마당(직사각형)도 비운다.
+       모양 건물은 몸체가 둥글게 퍼져 문 앞이 좁아 나무·풀숲이 가리기 쉬웠다. */
+    W.entries = W.buildings.map(function (b) {
+      if (b.kind === 'plaza') return null;
+      const fz = b.cy + (b.h * 0.86) / 2;
+      const hw = (b.w * 0.86) / 2 + 1.9;
+      return { x0: b.cx - hw, x1: b.cx + hw, z0: fz - 0.6, z1: fz + 3.6 };
+    }).filter(Boolean);
+    W.inEntry = function (x, z) {
+      for (let i = 0; i < W.entries.length; i++) {
+        const e = W.entries[i];
+        if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1) return true;
+      }
+      return false;
+    };
     for (let y = 2; y < SIZE - 2; y++) {
       for (let x = 2; x < SIZE - 2; x++) {
         const i = y * SIZE + x, t = types[i];
         if (W.nearDoor(x + 0.5, y + 0.5)) continue;
+        if (W.inEntry(x + 0.5, y + 0.5)) continue;
         if (t === T.FOREST && tr() < 0.55 * dn * 2.2) W.trees.push({ x: x + 0.2 + tr() * 0.6, y: y + 0.2 + tr() * 0.6, kind: 0 });
         else if (t === T.MEADOW && tr() < 0.06 * dn * 2.2) W.trees.push({ x: x + 0.3 + tr() * 0.4, y: y + 0.3 + tr() * 0.4, kind: tr() < 0.15 ? 1 : 0 });
         else if (t === T.ROCK && tr() < 0.35 * dn * 2.2) W.rocks.push({ x: x + 0.5, y: y + 0.5, s: 0.5 + tr() * 0.7 });
@@ -26942,7 +27120,9 @@ window.GLBCHAR = (function () {
 
   const CAM = { fov: 52, look: 1.2 };
   /* 시선(카메라) — yaw 좌우 · pitch 위아래 · dist 화면에 담기는 거리(10×10 맞춤) */
-  const LOOK = { yaw: 0, pitch: 1.15, dist: 22.5, minPitch: 0.40, maxPitch: 1.38 };
+  /* 29차 — 위아래 시야각을 90°(π/2)까지 올릴 수 있게 넓혔다.
+     (땅속으로 들어가지 않게 최소값은 그대로 두고, 위쪽 상한만 79° → 90°) */
+  const LOOK = { yaw: 0, pitch: 1.15, dist: 22.5, minPitch: 0.40, maxPitch: Math.PI / 2 };
   let JOY = null;
 
   function initStage() {
@@ -27308,7 +27488,11 @@ window.GLBCHAR = (function () {
         const i = y * SIZE + x; const t = W.type[i];
         if (t !== T.GRASS && t !== T.MEADOW && t !== T.FOREST) continue;
         if (W.block[i]) continue;
-        if (rb() < 0.055) W.bushes.push({ x: x + rb() * 2, y: y + rb() * 2 });
+        const bx = x + rb() * 2, bz = y + rb() * 2;
+        /* 29차 — 건물 입구 앞에는 풀숲을 두지 않는다(문·푯말 가림 방지) */
+        if (W.inEntry && W.inEntry(bx, bz)) continue;
+        if (W.nearDoor && W.nearDoor(bx, bz)) continue;
+        if (rb() < 0.055) W.bushes.push({ x: bx, y: bz });
       }
     }
     PROP_BUSH_LIST = W.bushes;
@@ -27542,6 +27726,8 @@ window.GLBCHAR = (function () {
         const n2 = villagerNameForSlot(b.slot) + '의 집';
         if (b.name !== n2) { b.name = n2; setSignText(b.sign, n2); }
       }
+      /* 29차 — 집주인 포켓몬이 바뀌면 푯말도 그 자리에서 다시 그린다 */
+      if (b.postSign) redrawPostSign(b);
     });
     const sp = (typeof INT_SPEC !== 'undefined') ? INT_SPEC.home : null;
     if (sp) {
@@ -27573,6 +27759,219 @@ window.GLBCHAR = (function () {
       new THREE.MeshToonMaterial({ color: 0x8A6A4A }));
     back.position.set(0, y, z - 0.04); g.add(back);
     return m;
+  }
+
+  /* ══════════ 29차 — 어떤 모양 건물이라도 입구가 보이게 ══════════
+     27차까지 모양 건물(별·하트·달·나비·꽃잎·원뿔·구름·버섯 등)은 문 위치(doorD)가
+     몸체 앞면보다 안쪽이라 문과 이름 간판이 건물 속에 파묻혔다.
+     이제는 몸체 앞면(frontZ) 밖으로 현관 베란다를 세우고, 그 앞면에 문·이름판·차양·
+     디딤돌을 붙인다. 앞면 좌표만 건물 모양별로 맞추면 어떤 모양이어도 입구가 보인다. */
+  const ENTRY_W = 1.9, ENTRY_H = 2.16, ENTRY_D = 0.92;
+  function addEntry(g, frontZ, b, opt) {
+    opt = opt || {};
+    const wallCol = opt.color || b.color || '#F2E2C0';
+    const roofCol = opt.roof || b.roof || '#C8603E';
+    const wall = new THREE.MeshToonMaterial({ color: new THREE.Color(wallCol) });
+    const cream = new THREE.MeshToonMaterial({ color: 0xFBF3E2 });
+    const wood = new THREE.MeshToonMaterial({ color: 0x6A4A2A });
+    const W2 = opt.w || ENTRY_W, H2 = opt.h || ENTRY_H, D2 = opt.d || ENTRY_D;
+    const back = frontZ - 0.12;                    /* 몸체 안쪽에 살짝 물려 세운다 */
+    const body = new THREE.Mesh(new THREE.BoxGeometry(W2, H2, D2), wall);
+    body.position.set(0, H2 / 2 + 0.06, back + D2 / 2);
+    body.castShadow = true; body.receiveShadow = true; g.add(body);
+    /* 앞 모서리 기둥 — 현관 테두리가 또렷하게 */
+    [-1, 1].forEach(function (s) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, H2, 0.15), cream);
+      p.position.set(s * (W2 / 2 - 0.075), H2 / 2 + 0.06, back + D2 - 0.075); g.add(p);
+    });
+    /* 처마(차양) — 앞으로 내민 지붕 */
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(W2 + 0.36, 0.15, D2 + 0.44), new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol) }));
+    awn.position.set(0, H2 + 0.20, back + D2 / 2 + 0.06); awn.rotation.x = -0.07; awn.castShadow = true; g.add(awn);
+    const awn2 = new THREE.Mesh(new THREE.BoxGeometry(W2 + 0.10, 0.08, D2 + 0.16), cream);
+    awn2.position.set(0, H2 - 0.02, back + D2 / 2); g.add(awn2);
+    /* 문 — 현관 앞면에 붙인다(정면에서 반드시 보인다) */
+    const face = back + D2;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.60, 0.10), wood);
+    door.position.set(0, 0.86, face - 0.03); g.add(door);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd44f }));
+    knob.position.set(0.33, 0.86, face + 0.03); g.add(knob);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ color: 0xBFE4F5 }));
+    win.position.set(0, 1.32, face + 0.015); g.add(win);
+    /* 디딤돌 2단 — 앞마당으로 돌출 */
+    const st1 = new THREE.Mesh(new THREE.BoxGeometry(W2 + 0.24, 0.10, 0.52), new THREE.MeshToonMaterial({ color: 0xE0D8C8 }));
+    st1.position.set(0, 0.05, face + 0.20); st1.receiveShadow = true; g.add(st1);
+    const st2 = new THREE.Mesh(new THREE.BoxGeometry(W2 + 0.06, 0.12, 0.34), new THREE.MeshToonMaterial({ color: 0xEDE6D6 }));
+    st2.position.set(0, 0.16, face + 0.06); g.add(st2);
+    /* 문 위 등불 — 이름판 옆에 */
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xFFF2C0 }));
+    lamp.position.set(W2 / 2 - 0.30, 1.48, face + 0.09); g.add(lamp);
+    const lamp2 = lamp.clone(); lamp2.position.x = -(W2 / 2 - 0.30); g.add(lamp2);
+    return { face: face, signZ: face + 0.055, signY: 1.74, w: Math.min(1.62, W2 - 0.16) };
+  }
+  /* 기본(사각) 건물용 — 차양·문틀·디딤돌만 앞으로 내밀어 입구를 표시한다.
+     이름 간판은 기존 위치(문 위)를 그대로 쓰므로 간판과 겹치지 않게 얇게 만든다. */
+  function addDoorTrim(g, frontZ, b) {
+    const cream = new THREE.MeshToonMaterial({ color: 0xFBF3E2 });
+    const col = b.roof || '#C8603E';
+    [-1, 1].forEach(function (s) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.80, 0.12), cream);
+      p.position.set(s * 0.60, 0.92, frontZ + 0.04); g.add(p);
+    });
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.13, 0.52), new THREE.MeshToonMaterial({ color: new THREE.Color(col) }));
+    awn.position.set(0, 2.10, frontZ + 0.20); awn.rotation.x = -0.16; awn.castShadow = true; g.add(awn);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.05, 0.10), cream);
+    lip.position.set(0, 2.03, frontZ + 0.44); g.add(lip);
+    const st1 = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.10, 0.58), new THREE.MeshToonMaterial({ color: 0xE0D8C8 }));
+    st1.position.set(0, 0.05, frontZ + 0.27); st1.receiveShadow = true; g.add(st1);
+    const st2 = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 0.32), new THREE.MeshToonMaterial({ color: 0xEDE6D6 }));
+    st2.position.set(0, 0.15, frontZ + 0.12); g.add(st2);
+    /* 문 옆 등불 2개 */
+    [-1, 1].forEach(function (s) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), new THREE.MeshBasicMaterial({ color: 0xFFF2C0 }));
+      lamp.position.set(s * 1.05, 1.80, frontZ + 0.10); g.add(lamp);
+    });
+    return frontZ + 0.30;
+  }
+
+  /* ══════════ 29차 — 집 앞 집주인 포켓몬 푯말 ══════════
+     나무 기둥 + 팻말 판. 판에는 집주인 포켓몬의 얼굴(공식 2D 그림)과 이름이 들어가
+     멀리서도 누구의 집인지 한눈에 보인다. */
+  const MON_IMG = {};
+  function monImagePath(dex) {
+    if (!dex) return null;
+    let s = String(dex);
+    while (s.length < 4) s = '0' + s;
+    return 'assets/pokemon/' + s + '.webp';
+  }
+  function loadMonImage(dex, cb) {
+    if (!dex) return;
+    if (MON_IMG[dex] && MON_IMG[dex].loaded) { cb(MON_IMG[dex].img); return; }
+    if (MON_IMG[dex]) { MON_IMG[dex].cbs.push(cb); return; }
+    const rec = MON_IMG[dex] = { img: null, loaded: false, cbs: [cb] };
+    try {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { rec.img = im; rec.loaded = true; rec.cbs.splice(0).forEach(function (f) { try { f(im); } catch (e) { } }); };
+      im.onerror = function () { rec.loaded = false; rec.cbs.length = 0; };
+      im.src = monImagePath(dex);
+    } catch (e) { rec.cbs.length = 0; }
+  }
+  const TYPE_HEX = {
+    '노말': '#A8A878', '불꽃': '#F08030', '물': '#6890F0', '전기': '#F8D030', '풀': '#78C850',
+    '얼음': '#98D8D8', '격투': '#C03028', '독': '#A040A0', '땅': '#E0C068', '비행': '#A890F0',
+    '에스퍼': '#F85888', '벌레': '#A8B820', '바위': '#B8A038', '고스트': '#705898',
+    '드래곤': '#7038F8', '악': '#705848', '강철': '#B8B8D0', '페어리': '#EE99AC'
+  };
+  /* 팻말 판 그리기 — info {title, sub, dex, color, types, icon} */
+  function drawPostBoard(cv, tex, info) {
+    const g = cv.getContext('2d');
+    const W2 = cv.width, H2 = cv.height;
+    g.clearRect(0, 0, W2, H2);
+    /* 나무 판 + 크림 판때기 */
+    g.fillStyle = '#8A6A4A'; g.fillRect(0, 0, W2, H2);
+    g.fillStyle = '#FFF8E8'; g.fillRect(9, 9, W2 - 18, H2 - 18);
+    g.strokeStyle = 'rgba(120,90,55,.45)'; g.lineWidth = 5; g.strokeRect(9, 9, W2 - 18, H2 - 18);
+    const cy = H2 / 2, r = 62, cx = 24 + r;
+    /* 초상 원판 */
+    g.beginPath(); g.arc(cx, cy, r + 6, 0, Math.PI * 2); g.fillStyle = info.color || '#78C850'; g.fill();
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill();
+    const img = info.dex && MON_IMG[info.dex] && MON_IMG[info.dex].loaded ? MON_IMG[info.dex].img : null;
+    if (img) {
+      g.save(); g.beginPath(); g.arc(cx, cy, r - 3, 0, Math.PI * 2); g.clip();
+      const s = Math.min((r * 2 - 8) / img.width, (r * 2 - 8) / img.height);
+      g.drawImage(img, cx - img.width * s / 2, cy - img.height * s / 2, img.width * s, img.height * s);
+      g.restore();
+    } else if (info.icon) {
+      g.fillStyle = info.color || '#78C850'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold ' + Math.round(r * 0.95) + 'px system-ui, sans-serif';
+      g.fillText(String(info.icon).slice(0, 1), cx, cy + 2);
+    }
+    /* 이름 — 판 안쪽에 맞춰 글자를 줄인다 */
+    const tx = cx + r + 22;
+    const maxW = W2 - tx - 26;
+    let name = String(info.title || '');
+    let fs = 58;
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#4A3418';
+    do { g.font = 'bold ' + fs + 'px system-ui, sans-serif'; fs -= 2; }
+    while (fs > 24 && g.measureText(name).width > maxW);
+    g.fillText(name, tx, info.sub ? cy + 4 : cy + 14);
+    if (info.sub) {
+      g.fillStyle = 'rgba(74,52,24,.62)';
+      g.font = 'bold 30px system-ui, sans-serif';
+      g.fillText(info.sub, tx, cy + 44);
+    }
+    if (tex) tex.needsUpdate = true;
+  }
+  function addPostSign(g, b, frontZ, opts) {
+    opts = opts || {};
+    const halfW = Math.min(3.4, (b.w * 0.86) / 2);
+    const side = opts.side || 1;
+    const px = side * Math.min(halfW + 0.92, 2.9);
+    const pz = frontZ + 1.46;
+    const grp = new THREE.Group();
+    grp.position.set(px, 0, pz);
+    grp.rotation.y = -side * 0.12;         /* 살짝 집 쪽으로 돌려 길에서 잘 보이게 */
+    const wood = new THREE.MeshToonMaterial({ color: 0x8A6A4A });
+    const wood2 = new THREE.MeshToonMaterial({ color: 0x6E5232 });
+    /* 나무 기둥(2개) + 가로대 */
+    [-0.52, 0.52].forEach(function (ox) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 1.62, 8), wood);
+      post.position.set(ox, 0.81, 0); post.castShadow = true; grp.add(post);
+    });
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.09, 0.09), wood2);
+    bar.position.set(0, 1.10, 0); grp.add(bar);
+    const cap1 = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.16, 8), wood2);
+    cap1.position.set(-0.52, 1.70, 0); grp.add(cap1);
+    const cap2 = cap1.clone(); cap2.position.x = 0.52; grp.add(cap2);
+    /* 팻말 판 */
+    const BW = 2.00, BH = 0.78;
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 200;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(BW, BH, 0.08), wood2);
+    board.position.set(0, 1.44, -0.03); board.castShadow = true; grp.add(board);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(BW - 0.05, BH - 0.05),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    face.position.set(0, 1.44, 0.025); grp.add(face);
+    const backFace = new THREE.Mesh(new THREE.PlaneGeometry(BW - 0.05, BH - 0.05),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    backFace.position.set(0, 1.44, -0.075); backFace.rotation.y = Math.PI; grp.add(backFace);
+    g.add(grp);
+    const rec = { grp: grp, cv: cv, tex: tex, face: face, back: backFace, dex: opts.dex || 0 };
+    drawPostBoard(cv, tex, opts);
+    if (opts.dex) {
+      loadMonImage(opts.dex, function () {
+        try { drawPostBoard(cv, tex, opts); } catch (e) { }
+      });
+    }
+    return rec;
+  }
+  function typeColorOf(types) {
+    const t = (types && types[0]) || '노말';
+    return TYPE_HEX[t] || '#78C850';
+  }
+  function redrawPostSign(b) {
+    if (!b || !b.postSign) return;
+    try {
+      const info = postInfoFor(b);
+      drawPostBoard(b.postSign.cv, b.postSign.tex, info);
+      b.postSign.dex = info.dex || 0;
+      if (info.dex) loadMonImage(info.dex, function () { try { drawPostBoard(b.postSign.cv, b.postSign.tex, info); } catch (e) { } });
+    } catch (e) { }
+  }
+  /* 이웃 집·마을 건물의 푯말 내용 — 주민이 바뀌면 여기서 다시 만든다 */
+  function postInfoFor(b) {
+    if (b.kind === 'vhome') {
+      const vid = (PS.villagers || [])[b.slot];
+      const dex = window.CRY ? CRY.dexOf(vid) : 0;
+      const nm = (window.CRY && CRY.nameOf(vid, dex)) || villagerNameForSlot(b.slot);
+      const types = (window.CRY && CRY.typesOf(vid, dex)) || ['노말'];
+      const v = VILLAGER_POOL.find(function (x) { return x.id === vid; });
+      return { title: nm, sub: nm + '의 집', dex: dex, color: (v && v.color) || typeColorOf(types), types: types, icon: nm };
+    }
+    if (b.kind === 'custom') {
+      return { title: b.name || '내가 지은 집', sub: '내가 지은 집', dex: 0, color: '#C89A62', icon: '🏠' };
+    }
+    return { title: b.name || '건물', sub: '', dex: 0, color: typeColorOf(b.types || ['노말']), icon: b.name || '🏠' };
   }
   function col3(g, x, z, h, col) {
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, h, 10), new THREE.MeshToonMaterial({ color: new THREE.Color(col || '#F2EEE2') }));
@@ -27650,6 +28049,7 @@ window.GLBCHAR = (function () {
       const h0 = W.hAt(b.cx, b.cy);
       const g = new THREE.Group();
       g.position.set(b.cx, h0, b.cy);
+      b.postSign = null; b.entryZ = null;
       if (b.kind === 'plaza') {
         const floor = new THREE.Mesh(new THREE.CylinderGeometry(b.w * 0.6, b.w * 0.62, 0.14, 28), new THREE.MeshToonMaterial({ color: 0xe8dfcc }));
         floor.position.y = 0.07; floor.receiveShadow = true; g.add(floor);
@@ -27686,12 +28086,12 @@ window.GLBCHAR = (function () {
         const roofMat = new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol) });
         const creamMat = new THREE.MeshToonMaterial({ color: 0xFBF3E2 });
         const H = (b.kind === 'info' ? 2 : 1) * 2.2 * 1.5;
-        let doorD = d;
+        let frontZ = d / 2;                 /* 몸체 앞면(문이 붙는 면) — 모양마다 다르다 */
         /* 27차 — 기본 사각(박공) 모양도 실제로 세운다(예전에는 문만 떴다) */
         if (b.shape === 'box' || b.shape === 'gable') {
           const r = boxBuilding(g, b, b.shape === 'gable' ? 1 : 1, b.color, { band: '#FBF3E2' });
           gableRoof(g, b, 0.2 + r.hgt + (b.shape === 'gable' ? 1.35 : 0.95), roofCol);
-          doorD = r.d;
+          frontZ = r.d / 2;
         } else if (b.shape === 'dome') {
           const base = new THREE.Mesh(new THREE.BoxGeometry(w, H * 0.8, d), bodyMat);
           base.position.y = 0.2 + H * 0.4; base.castShadow = true; base.receiveShadow = true; g.add(base);
@@ -27710,7 +28110,7 @@ window.GLBCHAR = (function () {
           rim.position.y = 0.2 + H; g.add(rim);
           const cap = new THREE.Mesh(new THREE.ConeGeometry(rad * 1.16, 1.5, 24), new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol) }));
           cap.position.y = 0.2 + H + 0.85; cap.castShadow = true; g.add(cap);
-          doorD = rad * 2 * 0.86;
+          frontZ = rad * 1.03;               /* 원통 앞면(문 높이의 반지름) */
         } else if (b.shape === 'cyl') {
           const rad = Math.min(w, d) * 0.42;
           const body = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.06, H * 1.3, 18), bodyMat);
@@ -27721,7 +28121,7 @@ window.GLBCHAR = (function () {
           }
           const cap = new THREE.Mesh(new THREE.ConeGeometry(rad * 1.2, 1.4, 18), new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol) }));
           cap.position.y = 0.2 + H * 1.3 + 0.6; cap.castShadow = true; g.add(cap);
-          doorD = rad * 2 * 0.86;
+          frontZ = rad * 1.05;
         } else if (b.shape === 'heart') {
           /* 27차 — 하트 곡선을 그대로 뽑아 세운 하트집 */
           const s2 = Math.min(w, d) * 0.52;
@@ -27733,7 +28133,7 @@ window.GLBCHAR = (function () {
           geo.translate(0, 0, -d / 2);
           const body = new THREE.Mesh(geo, bodyMat);
           body.position.y = 0.2 + s2 * 1.15; body.castShadow = true; g.add(body);
-          doorD = d * 0.62;
+          frontZ = d / 2 + 0.05;             /* 하트는 앞뒤가 평면(깊이 d) */
         } else if (b.shape === 'star') {
           /* 27차 — 진짜 별 모양(5각 별)을 도형으로 뽑아 세운다 */
           const R1 = Math.min(w, d) * 0.55, R2 = R1 * 0.46;
@@ -27753,7 +28153,7 @@ window.GLBCHAR = (function () {
           g.remove(star2);
           const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xFFF2B0 }));
           orb.position.set(0, 0.2 + R1 * 1.95, 0); g.add(orb);
-          doorD = d * 0.62;
+          frontZ = d / 2 + 0.05;             /* 별도 앞뒤가 평면 */
         } else if (b.shape === 'moon') {
           /* 27차 — 초승달을 도형으로 뽑아 세운 달집 */
           const R = Math.min(w, d) * 0.55, r2 = R * 0.74, dx = R * 0.46;
@@ -27768,7 +28168,7 @@ window.GLBCHAR = (function () {
           body.position.y = 0.2 + R * 0.85; body.castShadow = true; g.add(body);
           const tw = new THREE.Mesh(new THREE.OctahedronGeometry(R * 0.16, 0), new THREE.MeshBasicMaterial({ color: 0xFFF2B0 }));
           tw.position.set(R * 0.70, 0.2 + R * 1.55, 0); g.add(tw);
-          doorD = d * 0.62;
+          frontZ = d / 2 + 0.05;             /* 달도 앞뒤가 평면 */
         } else if (b.shape === 'cone') {
           /* 27차 — 원뿔(텐트)집 */
           const rad = Math.min(w, d) * 0.62;
@@ -27778,7 +28178,7 @@ window.GLBCHAR = (function () {
           band.position.y = 0.2 + H * 0.42; g.add(band);
           const cap = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.16, 10, 8), new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol) }));
           cap.position.y = 0.2 + H * 1.56; g.add(cap);
-          doorD = rad * 0.95;
+          frontZ = rad * 0.62;               /* 원뿔은 아래로 갈수록 넓다 — 문 높이의 반지름 */
         } else if (b.shape === 'butterfly') {
           /* 27차 — 나비집: 가운데 몸통 + 좌우 날개 4장 */
           const rad = Math.min(w, d) * 0.30;
@@ -27793,7 +28193,7 @@ window.GLBCHAR = (function () {
           });
           const head = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.55, 12, 10), new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol) }));
           head.position.y = 0.2 + H * 1.24; g.add(head);
-          doorD = rad * 1.15;
+          frontZ = rad * 0.70;
         } else if (b.shape === 'petal') {
           /* 27차 — 꽃잎집: 바닥에 꽃잎 5장이 둘러싼 집 */
           const rad = Math.min(w, d) * 0.40;
@@ -27808,7 +28208,7 @@ window.GLBCHAR = (function () {
           }
           const dome2 = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.72, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol) }));
           dome2.position.y = 0.2 + H; g.add(dome2);
-          doorD = rad * 1.2;
+          frontZ = rad * 0.84;
         } else if (b.shape === 'cloud') {
           /* 27차 — 구름집 */
           const rad = Math.min(w, d) * 0.44;
@@ -27818,7 +28218,7 @@ window.GLBCHAR = (function () {
             const pf = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.62, 14, 10), roofMat);
             pf.position.set(o[0] * rad, 0.2 + H * 0.92, o[1] * rad); pf.castShadow = true; g.add(pf);
           });
-          doorD = rad * 1.5;
+          frontZ = rad * 1.02;               /* 구름 몸통(아래로 살짝 퍼진 원통) */
         } else if (b.shape === 'mushroom') {
           /* 27차 — 버섯집 */
           const rad = Math.min(w, d) * 0.50;
@@ -27830,14 +28230,15 @@ window.GLBCHAR = (function () {
             const dot = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.16, 8, 6), new THREE.MeshToonMaterial({ color: 0xFFFFFF }));
             dot.position.set(o[0] * rad, 0.2 + H * 0.98, o[1] * rad); g.add(dot);
           });
-          doorD = rad * 0.95;
+          frontZ = rad * 0.60;               /* 버섯 기둥(줄기) 앞면 */
         }
-        addDoorMesh(g, doorD);
-        /* 27차 — 모양 건물(돔·하트·별·원통·둥근·달·원뿔·나비·꽃잎·구름·버섯)인 이웃 집도 포켓몬 이름 간판 */
         if (b.kind === 'vhome') b.name = villagerNameForSlot(b.slot) + '의 집';
-        b.sign = addSign(g, b.name, b.shape === 'cyl' ? 2.4 : 1.9, doorD / 2 + 0.09, Math.min(2.4, b.w * 0.9), '#FFF8EC', '#5A3A1A');
-        b.obj = g; buildingRoot.add(g);
-        return;
+        /* 29차 — 몸체 앞면 밖으로 현관을 세우고 그 앞면에 문·이름판을 붙인다 */
+        const en = addEntry(g, frontZ, b);
+        b.sign = addSign(g, b.name, en.signY, en.signZ, en.w, '#FFF8EC', '#5A3A1A');
+        b.entryZ = en.face;
+        /* 29차 — 집 앞 집주인 포켓몬 푯말(주인공 집은 제외) */
+        b.postSign = addPostSign(g, b, en.face, postInfoFor(b));
         b.obj = g; buildingRoot.add(g);
         return;
       }
@@ -27846,9 +28247,11 @@ window.GLBCHAR = (function () {
         const floors = clamp(PS.houseFloors || 1, 1, 3);
         const r = boxBuilding(g, b, floors, b.color, { band: '#FBF3E2' });
         gableRoof(g, b, 0.2 + r.hgt + 0.95, roofCol);
-        addDoorMesh(g, r.d);
+        /* 29차 — 우리 집도 현관을 앞으로 내밀고 그 앞면에 이름판을 단다(차양에 가리지 않게) */
+        const en = addEntry(g, r.d / 2, b);
         b.name = homeName();
-        b.sign = addSign(g, b.name, 0.2 + r.fh * 0.62, r.d / 2 + 0.09, 2.5, '#FFF6E2', '#7A3A1A');
+        b.sign = addSign(g, b.name, en.signY, en.signZ, en.w, '#FFF6E2', '#7A3A1A');
+        b.entryZ = en.face;
         // 발코니(2층 이상)
         if (floors >= 2) {
           const bal = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.08, 0.55), new THREE.MeshToonMaterial({ color: 0xE8D8B8 }));
@@ -27862,9 +28265,9 @@ window.GLBCHAR = (function () {
         // 지하층 창(지하 증축 시)
         if (PS.houseBasement) {
           const bw = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.42), winMat(true));
-          bw.position.set(w * 0.22, 0.42, d / 2 + 0.10); g.add(bw);
+          bw.position.set(w * 0.42, 0.42, d / 2 + 0.10); g.add(bw);
           const lbl = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.30, 0.05), new THREE.MeshToonMaterial({ color: 0x6A5A4A }));
-          lbl.position.set(w * 0.22, 0.16, d / 2 + 0.10); g.add(lbl);
+          lbl.position.set(w * 0.42, 0.16, d / 2 + 0.10); g.add(lbl);
         }
       } else if (b.kind === 'info') {
         /* 안내소 — 3층 시계탑 */
@@ -27894,6 +28297,7 @@ window.GLBCHAR = (function () {
         }
         const disp = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.85, 0.08), new THREE.MeshBasicMaterial({ color: 0xFFF0C0 }));
         disp.position.set(0, 1.25, r.d / 2 + 0.05); g.add(disp);
+        b.postSign = addPostSign(g, b, r.d / 2, postInfoFor(b));
       } else if (b.kind === 'boutique') {
         /* 두님 의상실 — 2층, 둥근 배이 창 */
         const r = boxBuilding(g, b, 2, b.color, { band: '#F8E2F0' });
@@ -27904,6 +28308,7 @@ window.GLBCHAR = (function () {
         bay.rotation.y = Math.PI / 2; bay.position.set(w * 0.22, 1.35, r.d / 2 + 0.02); g.add(bay);
         const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.9), new THREE.MeshBasicMaterial({ color: 0xFFE6F6, transparent: true, opacity: 0.85 }));
         glass.position.set(w * 0.22, 1.45, r.d / 2 + 0.40); g.add(glass);
+        b.postSign = addPostSign(g, b, r.d / 2, postInfoFor(b));
       } else if (b.kind === 'museum') {
         /* 박물관 — 돔 + 바로크 기둥 */
         const r = boxBuilding(g, b, 2, b.color, { band: '#C8D8E8' });
@@ -27916,6 +28321,7 @@ window.GLBCHAR = (function () {
         const tip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.6, 8), new THREE.MeshToonMaterial({ color: 0xE8C860 }));
         tip.position.y = 0.2 + r.hgt + 2.6; g.add(tip);
         [-0.42, -0.14, 0.14, 0.42].forEach(function (k) { col3(g, w * k, r.d / 2 + 0.30, 2.2, '#F2F6FA'); });
+        b.postSign = addPostSign(g, b, r.d / 2, postInfoFor(b));
         const ped = new THREE.Mesh(new THREE.BoxGeometry(w * 0.98, 0.40, 0.5), new THREE.MeshToonMaterial({ color: 0xF2F6FA }));
         ped.position.set(0, 2.55, r.d / 2 + 0.28); g.add(ped);
         // 계단
@@ -27954,7 +28360,9 @@ window.GLBCHAR = (function () {
         const r = boxBuilding(g, b, 1, b.color, {});
         gableRoof(g, b, 0.2 + r.hgt + 0.9, roofCol);
         addDoorMesh(g, r.d);
+        addDoorTrim(g, r.d / 2, b);
         addSign(g, b.name, 0.2 + r.fh * 0.62, r.d / 2 + 0.09, 2.3, '#FFF8E8', '#4A3A22');
+        b.postSign = addPostSign(g, b, r.d / 2, postInfoFor(b));
       }
       b.obj = g; buildingRoot.add(g);
     });
@@ -28481,9 +28889,11 @@ window.GLBCHAR = (function () {
     const py = P.y;
     if (G && !G.fallback) {
       const D = LOOK.dist;
-      const cx = camTarget.x + Math.sin(LOOK.yaw) * Math.cos(LOOK.pitch) * D;
+      /* 90°(바로 위에서 내려다보기)에서도 화면이 뒤집히지 않게 아주 작은 수평 오프셋을 남긴다 */
+      const horiz = Math.max(Math.cos(LOOK.pitch), 0.035);
+      const cx = camTarget.x + Math.sin(LOOK.yaw) * horiz * D;
       const cy = py + Math.sin(LOOK.pitch) * D;
-      const cz = camTarget.z + Math.cos(LOOK.yaw) * Math.cos(LOOK.pitch) * D;
+      const cz = camTarget.z + Math.cos(LOOK.yaw) * horiz * D;
       G.camera.position.set(cx, cy, cz);
       if (INT.open) G.camera.lookAt(camTarget.x * 0.35, py + 0.95, camTarget.z - 2.2);
       else G.camera.lookAt(camTarget.x, py + CAM.look, camTarget.z);
@@ -32120,6 +32530,27 @@ window.GLBCHAR = (function () {
     beginBuild.tm = setTimeout(function () { try { applyBuildJob(); } catch (e) { } }, secs * 1000 + 80);
     toast('🏗️ ' + title + ' 시작! 약 ' + secs + '초 걸려요');
   }
+  /* 29차 — 건물을 새로 짓거나 늘리면 그 앞마당의 나무·바위·풀숲을 비운다
+     (세계를 만들 때는 W.inEntry 로 비우지만, 나중에 지은 집은 이미 서 있기 때문) */
+  function clearEntryProps(b) {
+    if (!b) return 0;
+    const fz = b.cy + (b.h * 0.86) / 2;
+    const hw = (b.w * 0.86) / 2 + 1.9;
+    const x0 = b.cx - hw, x1 = b.cx + hw, z0 = fz - 0.6, z1 = fz + 3.6;
+    let n = 0;
+    ['t', 'r', 'b'].forEach(function (kind) {
+      const arr = propList(kind) || [];
+      for (let i = 0; i < arr.length; i++) {
+        const p = arr[i];
+        if (!p || p.x < x0 || p.x > x1 || p.y < z0 || p.y > z1) continue;
+        try { propShow(kind, i, true); } catch (e) { }
+        const G2 = goneState();
+        if (G2 && G2[kind]) G2[kind][i] = Date.now() + 1000 * 60 * 60 * 24 * 365;
+        n++;
+      }
+    });
+    return n;
+  }
   function applyBuildJob() {
     const j = PS.buildJob; if (!j) return;
     clearTimeout(beginBuild.tm);
@@ -32142,6 +32573,7 @@ window.GLBCHAR = (function () {
           const i = W.at(bx + xx, by + yy); if (i >= 0) W.block[i] = 1;
         }
         flattenArea(bx - 1, by + bh, bw + 2, 2, 4.0);  /* 앞마당 */
+        clearEntryProps({ cx: bx + bw / 2, cy: by + bh / 2, w: bw, h: bh });
       } else if (j.kind === 'expand') {
         const b = findBuilding(j.data.id);
         if (b) {
@@ -32155,6 +32587,7 @@ window.GLBCHAR = (function () {
           for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
             const i = W.at(b.tx + xx, b.ty + yy); if (i >= 0) W.type[i] = T.PATH;
           }
+          clearEntryProps(b);
         }
       } else if (j.kind === 'style') {
         const b = findBuilding(j.data.id);
@@ -32164,6 +32597,7 @@ window.GLBCHAR = (function () {
           if (j.data.color) b.color = j.data.color;
           const e = PS.edits[b.id] || (PS.edits[b.id] = {});
           e.shape = b.shape; e.roof = b.roof; if (j.data.color) e.color = j.data.color;
+          clearEntryProps(b);
         }
       }
       rebuildBuildings();
@@ -38366,6 +38800,100 @@ window.GLBCHAR = (function () {
         return { root: buildingRoot ? buildingRoot.children.length : -1,
           list: W.buildings.map(function (b) { return { id: b.id, kind: b.kind, shape: b.shape, cx: +b.cx.toFixed(1), cy: +b.cy.toFixed(1), obj: !!b.obj }; }) };
       },
+      /* 29차 — 카메라 시야각(위아래) 검증용 */
+      camInfo: function () {
+        const c = (G && G.camera) ? G.camera.position : null;
+        return {
+          pitch: +LOOK.pitch.toFixed(4), minPitch: LOOK.minPitch, maxPitch: +LOOK.maxPitch.toFixed(4),
+          deg: +(LOOK.pitch * 180 / Math.PI).toFixed(1), dist: +LOOK.dist.toFixed(2),
+          camY: c ? +c.y.toFixed(2) : null, playerY: +P.y.toFixed(2),
+          camRelY: c ? +(c.y - P.y).toFixed(2) : null,
+          finite: c ? (isFinite(c.x) && isFinite(c.y) && isFinite(c.z)) : false
+        };
+      },
+      pitchTest: function (p) {
+        LOOK.pitch = clamp(p, LOOK.minPitch, LOOK.maxPitch);
+        updateCamera(0, true);
+        return this.camInfo();
+      },
+      /* 29차 — 집 앞 푯말(집주인 포켓몬) 상태 */
+      signposts: function () {
+        return (W.buildings || []).filter(function (b) { return !!b.postSign; }).map(function (b) {
+          const ps = b.postSign;
+          return {
+            id: b.id, kind: b.kind, name: b.name, slot: b.slot, dex: ps.dex,
+            x: +(b.cx + ps.grp.position.x).toFixed(2), z: +(b.cy + ps.grp.position.z).toFixed(2),
+            face: ps.face.visible, boardW: +ps.face.geometry.parameters.width.toFixed(2),
+            boardH: +ps.face.geometry.parameters.height.toFixed(2)
+          };
+        });
+      },
+      /* 29차 — 건물 정면에서 문·이름판이 가려지지 않는지 확인
+         · 문 앞에서 문 쪽으로 광선을 쏘아, 첫 충돌이 그 건물 자신인지 본다
+         · 나무·바위·풀숲(인스턴스)은 좌표로 직접 확인한다 */
+      entryCheck: function (id) {
+        const b = W.buildings.find(function (x) { return x.id === id; });
+        if (!b || !b.obj || !G || G.fallback) return null;
+        const front = b.cy + (b.entryZ || (b.h * 0.86) / 2);
+        const yBase = b.obj.position.y;
+        const rc = new THREE.Raycaster();
+        const meshTargets = [];
+        buildingRoot.traverse(function (o) { if (o.isMesh && !o.isInstancedMesh && o !== b.obj) meshTargets.push(o); });
+        const out = [];
+        [[0.9, 0], [1.55, 0], [1.86, 0]].forEach(function (pt) {
+          const from = new THREE.Vector3(b.cx, yBase + pt[0] + 1.2, front + 6.5);
+          const to = new THREE.Vector3(b.cx, yBase + pt[0], front + 0.12);
+          rc.set(from, to.clone().sub(from).normalize());
+          rc.far = from.distanceTo(to) + 0.3;
+          let first = null;
+          meshTargets.forEach(function (o) {
+            let h = null;
+            try { h = rc.intersectObject(o, false); } catch (e) { h = null; }
+            if (h && h.length && (!first || h[0].distance < first.distance)) first = h[0];
+          });
+          let selfHit = null;
+          try { const hs = rc.intersectObject(b.obj, true); if (hs.length) selfHit = hs[0]; } catch (e) { }
+          let binfo = null;
+          if (first) {
+            const wp = new THREE.Vector3(); first.object.getWorldPosition(wp);
+            let nm = '', p = first.object, chain = [];
+            while (p && chain.length < 4) { chain.push(p.name || p.type); p = p.parent; }
+            binfo = { dist: +first.distance.toFixed(2), type: first.object.geometry.type,
+              pos: [+wp.x.toFixed(1), +wp.y.toFixed(1), +wp.z.toFixed(1)], chain: chain.join('<') };
+          }
+          out.push({
+            y: pt[0],
+            blockedBy: binfo,
+            self: selfHit ? +selfHit.distance.toFixed(2) : null,
+            ok: !!selfHit && (!first || selfHit.distance <= first.distance + 0.05)
+          });
+        });
+        /* 앞마당에 나무·바위·풀숲이 서 있는지 */
+        function near(arr, r) {
+          if (!arr) return 0;
+          let n = 0;
+          for (let i = 0; i < arr.length; i++) {
+            const o = arr[i];
+            if (Math.abs(o.x - b.cx) < 1.6 && o.y > front - 0.6 && o.y < front + 3.2) n++;
+          }
+          return n;
+        }
+        return {
+          id: id, kind: b.kind, shape: b.shape || '', front: +front.toFixed(2), probes: out,
+          props: { trees: near(W.trees, 0), bushes: near(W.bushes, 0), rocks: near(W.rocks, 0) }
+        };
+      },
+      /* 29차 — 이웃 집 이름·간판·푯말 한번에 */
+      homesInfo: function () {
+        return (W.buildings || []).filter(function (b) { return b.kind === 'home' || b.kind === 'vhome'; }).map(function (b) {
+          return {
+            id: b.id, slot: b.slot, name: b.name, shape: b.shape || '',
+            signTex: !!(b.sign && b.sign.material && b.sign.material.map),
+            post: b.postSign ? { dex: b.postSign.dex, face: b.postSign.face.visible } : null,
+            owner: (b.kind === 'vhome') ? (CRY.nameOf((PS.villagers || [])[b.slot], CRY.dexOf((PS.villagers || [])[b.slot])) || '') : ''
+          };
+        });
+      },
       styles: function () { return BUILD_STYLES.map(function (s2) { return { id: s2.id, name: s2.name, shape: s2.shape, lv: s2.lv, mats: s2.mats, secs: s2.secs }; }); },
       cast: function (k) { castSkill(k); return { fires: FIRES.length }; },
       fires: function () {
@@ -38410,9 +38938,15 @@ window.GLBCHAR = (function () {
         const bx = Math.round(CX + x * SC), by = Math.round(CY + z * SC);
         const bw = 5, bh = 5;
         const id = 'demo_' + shape + '_' + Math.floor(Math.random() * 9999);
-        W.buildings.push({ id: id, name: '데모 ' + shape, kind: 'custom', x: x, y: z, w: bw, h: bh,
+        flattenArea(bx - 1, by - 1, bw + 2, bh + 2, 4.0);
+        for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+          const i = W.at(bx + xx, by + yy); if (i >= 0) { W.type[i] = T.PATH; W.block[i] = 1; }
+        }
+        const nb = { id: id, name: '데모 ' + shape, kind: 'custom', x: x, y: z, w: bw, h: bh,
           color: '#F8E0C0', roof: '#C8804A', icon: '🏠', shape: shape,
-          tx: bx, ty: by, cx: bx + bw / 2, cy: by + bh / 2 });
+          tx: bx, ty: by, cx: bx + bw / 2, cy: by + bh / 2 };
+        W.buildings.push(nb);
+        clearEntryProps(nb);
         rebuildBuildings(); buildSolids();
         return { id: id, x: x, z: z, wx: bx + bw / 2, wy: by + bh / 2 };
       },
