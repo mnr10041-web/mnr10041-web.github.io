@@ -27914,7 +27914,7 @@ window.GLBCHAR = (function () {
     const pz = frontZ + 1.46;
     const grp = new THREE.Group();
     grp.position.set(px, 0, pz);
-    grp.rotation.y = -side * 0.12;         /* 살짝 집 쪽으로 돌려 길에서 잘 보이게 */
+    grp.rotation.y = -side * 0.85;         /* 문 앞 길에서 판이 정면으로 보이게 돌린다 */
     const wood = new THREE.MeshToonMaterial({ color: 0x8A6A4A });
     const wood2 = new THREE.MeshToonMaterial({ color: 0x6E5232 });
     /* 나무 기둥(2개) + 가로대 */
@@ -28241,8 +28241,8 @@ window.GLBCHAR = (function () {
         const en = addEntry(g, frontZ, b);
         b.sign = addSign(g, b.name, en.signY, en.signZ, en.w, '#FFF8EC', '#5A3A1A');
         b.entryZ = en.face;
-        /* 29차 — 집 앞 집주인 포켓몬 푯말(주인공 집은 제외) */
-        b.postSign = addPostSign(g, b, en.face, postInfoFor(b));
+        /* 2026-12-08 추가 지시 — 집 앞 푯말은 없앤다("포코피아 집들의 푯말은 그냥 없애줘").
+           현관 위 이름판(b.sign)만 남긴다. */
         b.obj = g; buildingRoot.add(g);
         return;
       }
@@ -28301,7 +28301,6 @@ window.GLBCHAR = (function () {
         }
         const disp = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.85, 0.08), new THREE.MeshBasicMaterial({ color: 0xFFF0C0 }));
         disp.position.set(0, 1.25, r.d / 2 + 0.05); g.add(disp);
-        b.postSign = addPostSign(g, b, r.d / 2, postInfoFor(b));
       } else if (b.kind === 'boutique') {
         /* 두님 의상실 — 2층, 둥근 배이 창 */
         const r = boxBuilding(g, b, 2, b.color, { band: '#F8E2F0' });
@@ -28312,7 +28311,6 @@ window.GLBCHAR = (function () {
         bay.rotation.y = Math.PI / 2; bay.position.set(w * 0.22, 1.35, r.d / 2 + 0.02); g.add(bay);
         const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.9), new THREE.MeshBasicMaterial({ color: 0xFFE6F6, transparent: true, opacity: 0.85 }));
         glass.position.set(w * 0.22, 1.45, r.d / 2 + 0.40); g.add(glass);
-        b.postSign = addPostSign(g, b, r.d / 2, postInfoFor(b));
       } else if (b.kind === 'museum') {
         /* 박물관 — 돔 + 바로크 기둥 */
         const r = boxBuilding(g, b, 2, b.color, { band: '#C8D8E8' });
@@ -28325,7 +28323,6 @@ window.GLBCHAR = (function () {
         const tip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.6, 8), new THREE.MeshToonMaterial({ color: 0xE8C860 }));
         tip.position.y = 0.2 + r.hgt + 2.6; g.add(tip);
         [-0.42, -0.14, 0.14, 0.42].forEach(function (k) { col3(g, w * k, r.d / 2 + 0.30, 2.2, '#F2F6FA'); });
-        b.postSign = addPostSign(g, b, r.d / 2, postInfoFor(b));
         const ped = new THREE.Mesh(new THREE.BoxGeometry(w * 0.98, 0.40, 0.5), new THREE.MeshToonMaterial({ color: 0xF2F6FA }));
         ped.position.set(0, 2.55, r.d / 2 + 0.28); g.add(ped);
         // 계단
@@ -28366,7 +28363,6 @@ window.GLBCHAR = (function () {
         addDoorMesh(g, r.d);
         addDoorTrim(g, r.d / 2, b);
         addSign(g, b.name, 0.2 + r.fh * 0.62, r.d / 2 + 0.09, 2.3, '#FFF8E8', '#4A3A22');
-        b.postSign = addPostSign(g, b, r.d / 2, postInfoFor(b));
       }
       b.obj = g; buildingRoot.add(g);
     });
