@@ -5422,6 +5422,197 @@ function quizHistorySeedFromExams(){
     });
   }
 
+  /* ═══════════════ 28차 — 문제 품질 관문 ═══════════════
+     은행 60만 문항에는 숫자·단어만 바꿔 끼운 '문항 수 채우기' 문항이 많다.
+     게임과 학습앱이 함께 쓰는 이 자리에서 다음을 걸러 낸다.
+       ① 구조가 깨진 문항            보기 중복·정답 번호 오류·빈 발문·보기 부족
+       ② 같은 발문이 책 안에서 되풀이  첫 하나만 남긴다
+       ③ 과목 개념 없이 숫자만 다루는 과학·사회 문항
+          (길이 차이·무게 비교·측정값 평균·몇 년 차이·단위 환산 …)
+       ④ 분류 확인용('어느 갈래에 속하는가'), 상품/서비스 나열 같은 상식 문항
+       ⑤ 영어 뜻이 그 단어의 발음 표기 그대로인 문항, 한두 글자 약어
+       ⑥ 수학 '크기가 같은 분수'처럼 정답이 문제 속 분수와 똑같은 문항,
+          초3 이상에서 나오는 한 자리끼리 사칙연산
+     그리고 같은 틀의 문항은 한 책에서 60개까지만(과학·사회 계산형은 25개) 남긴다.
+     상한은 책에 실린 25개 청크 어디에서나 골고루 뽑히도록 무작위로 채운다. */
+  var QMEAS = /(측정값|관찰 ?(기간|기록|값)|다섯 ?번|값의 ?평균|값 ?중 ?가장|가장 ?(큰|작은) ?값|차이는\?|더 ?(긴|무거운|많은|더운|추운|빠른|느린) ?(것은|날은|쪽은)|가리키고 있습니다|모두 ?몇 ?cm|몇 ?년 ?차이|몇 ?년의 ?값|다섯 ?(해|항목)|의 ?합은\?|몇 ?(L|mL|kg|g|cm|m|km)입니까)/;
+  var QSOC_TRIV = /((물건|상품|서비스)에 해당하는|살아가는 데 꼭 필요한|없어도 살 수 있지만)/;
+  var QCALC = /(밀도|농도|속력|전력|전압|전류|저항|일률|열량|위치 ?에너지|압력|가속도|개체 수|먹이 사슬|이자|환율|달러|인구 ?밀도|할인|거스름돈|예산|축척|지도에서)/;
+
+  /* 한글 → 로마자(국어의 로마자 표기법 축약) — 영어 뜻이 발음 표기인지 볼 때만 쓴다 */
+  var QCHO = ['g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's', 'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h'];
+  var QJUNG = ['a', 'ae', 'ya', 'yae', 'eo', 'e', 'yeo', 'ye', 'o', 'wa', 'wae', 'oe', 'yo', 'u', 'wo', 'we', 'wi', 'yu', 'eu', 'ui', 'i'];
+  var QJONG = ['', 'g', 'kk', 'gs', 'n', 'nj', 'nh', 'd', 'l', 'lg', 'lm', 'lb', 'ls', 'lt', 'lp', 'lh', 'm', 'b', 'bs', 's', 'ss', 'ng', 'j', 'ch', 'k', 't', 'p', 'h'];
+  function qRom(s) {
+    var out = '', i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charCodeAt(i) - 0xAC00;
+      if (c >= 0 && c < 11172) out += QCHO[Math.floor(c / 588)] + QJUNG[Math.floor((c % 588) / 28)] + QJONG[c % 28];
+      else out += s.charAt(i);
+    }
+    return out;
+  }
+  function qLev(a, b) {
+    var n = b.length, i, j;
+    if (!a.length) return n;
+    if (!n) return a.length;
+    var prev = [], cur;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[n];
+  }
+  function qSim(a, b) {
+    var tot = a.length + b.length;
+    return tot ? 1 - qLev(a, b) / tot : 0;
+  }
+  function qTranslit(word, ans) {
+    if (!ans || ans.indexOf(' ') >= 0 || !/[가-힣]/.test(ans)) return false;
+    var a = qRom(ans).toLowerCase().replace(/[^a-z]/g, '');
+    var b = String(word).toLowerCase().replace(/[^a-z]/g, '');
+    if (!a || !b) return false;
+    return qSim(a, b) >= 0.72;
+  }
+
+  /* 같은 틀 문항 묶음의 이름 — 숫자·따옴표 속 단어만 지우고 나머지 문장 모양을 쓴다 */
+  function qSig(stem) {
+    return String(stem || '').replace(/\d+/g, 'N').replace(/‘[^’]*’/g, 'X').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '').slice(0, 60);
+  }
+
+  function qBadStruct(q) {
+    if (!q.s || String(q.s).replace(/\s/g, '').length < 4) return true;
+    if (q.t === 'sa') return !q.a;
+    var o = q.o;
+    if (!o || o.length < 2) return true;
+    if (q.a == null || q.a < 0 || q.a >= o.length) return true;
+    var seen = {};
+    for (var i = 0; i < o.length; i++) {
+      if (o[i] == null || String(o[i]).replace(/\s/g, '') === '') return true;
+      if (seen[String(o[i])]) return true;
+      seen[String(o[i])] = 1;
+    }
+    return false;
+  }
+
+  function qJunk(q, subj, grade) {
+    var s = String(q.s || '');
+    if (subj === 'sci' || subj === 'soc') {
+      if (QMEAS.test(s)) return 'measure';
+      if (s.indexOf('갈래') >= 0) return 'cat';
+      if (subj === 'soc' && QSOC_TRIV.test(s)) return 'triv';
+    }
+    if (subj === 'eng' && q.t === 'mc') {
+      var m = s.match(/‘([^’]*)’/);
+      if (m && /^[A-Za-z]{1,2}$/.test(m[1].replace(/\s/g, ''))) return 'abbr';
+      if (m && s.indexOf('뜻') >= 0 && qTranslit(m[1], String(q.o[q.a]))) return 'translit';
+    }
+    if (subj === 'math' && q.t === 'mc') {
+      /* 크기가 같은 분수 — 보기에 문제 속 분수와 똑같은 것이 정답이라 문제가 되지 않는다 */
+      var f = s.match(/^(\d+)\/(\d+)(?:와|과) 크기가 같은 분수는\?$/);
+      if (f) return 'frac';
+      /* 초3 이상에서 한 자리끼리 사칙연산만 물어보는 문항 */
+      var a = s.match(/^(\d+) ([+\-×÷]) (\d+) = \?$/);
+      if (a && grade && !/^e[12]$/.test(grade) && +a[1] <= 9 && +a[3] <= 9) return 'trivial';
+      if (!/[\d]/.test(s) && s.length < 15 && /\?$/.test(s) && !q.fig && !q.figTable) return 'nocontext';
+    }
+    /* 학습앱에는 서술형 문제 은행도 있어, '3 + 4 = ? (답만 쓰시오.)' 같은
+       한 자리끼리 사칙연산을 초3 이상에서 같은 규칙으로 뺀다(게임에는 없는 유형). */
+    if (subj === 'math' && q.t === 'sa') {
+      var ms = s.replace(/\s*\(답만 쓰시오\.\)\s*$/, '');
+      var sm = ms.match(/^(\d+) ([+\-×÷]) (\d+) = \?$/);
+      if (sm && grade && !/^e[12]$/.test(grade) && +sm[1] <= 9 && +sm[3] <= 9) return 'trivial';
+    }
+    return '';
+  }
+
+  /* 생성기가 남긴 조사 실수도 바로잡는다 — ‘피부으로’ → ‘피부로’, ‘수성와’ → ‘수성과’ */
+  function qPolish(s) {
+    s = qJosa(s);
+    /* 으로/로: 앞말에 받침이 없거나 ㄹ 받침이면 ‘로’ (따옴표 너머 앞말까지 본다) */
+    s = s.replace(/으로/g, function (m, off, str) {
+      var i = off - 1, c = 0;
+      while (i >= 0) {
+        c = str.charCodeAt(i);
+        if (c >= 0xAC00 && c <= 0xD7A3) break;
+        i--;
+      }
+      if (i < 0) return m;
+      var jong = (c - 0xAC00) % 28;
+      return (jong === 0 || jong === 8) ? '로' : '으로';
+    });
+    /* 행성 비교 문제의 ‘수성와’ 같은 받침 뒤 ‘와’ → ‘과’ (행성 이름만) */
+    s = s.replace(/(수성|금성|화성|목성|토성|천왕성|해왕성|지구|태양|달)와(?=\s)/g, function (m, w) {
+      var jong = (w.charCodeAt(w.length - 1) - 0xAC00) % 28;
+      return w + (jong !== 0 ? '과' : '와');
+    });
+    return s;
+  }
+
+  /* 한 책에서 같은 틀을 몇 개까지 남길지 */
+  function qCap(subj, stem) {
+    if ((subj === 'sci' || subj === 'soc') && QCALC.test(stem)) return 15;
+    return 60;
+  }
+
+  /* 생성기가 남긴 ‘는(는)’ ‘으로(로)’ 같은 조사 껍데기를 앞말 받침에 맞게 다듬는다 */
+  function qJosa(s) {
+    return String(s || '').replace(/(은|는|이|가|을|를|와|과|으로|로)\((은|는|이|가|을|를|와|과|으로|로)\)/g, function (m, p1, p2, off, str) {
+      var i = off - 1, c = 0;
+      while (i >= 0) {
+        c = str.charCodeAt(i);
+        if (c >= 0xAC00 && c <= 0xD7A3) break;
+        i--;
+      }
+      if (i < 0) return p2;
+      var jong = (c - 0xAC00) % 28, has = jong !== 0;
+      if (p1 === '으로' || p1 === '로' || p2 === '으로' || p2 === '로') return (has && jong !== 8) ? '으로' : '로';
+      if (p1 === '은' || p1 === '는' || p2 === '은' || p2 === '는') return has ? '은' : '는';
+      if (p1 === '이' || p1 === '가' || p2 === '이' || p2 === '가') return has ? '이' : '가';
+      if (p1 === '을' || p1 === '를' || p2 === '을' || p2 === '를') return has ? '을' : '를';
+      return has ? '과' : '와';
+    });
+  }
+
+  /* 품질 관문 — 통과하면 true. 같은 틀 상한을 넘기면 책 전체에 고르게 퍼지도록
+     이미 남긴 것 하나를 무작위로 바꿔치기한다(앞 청크만 남는 쏠림을 막는다). */
+  function qualityAccept(d, q) {
+    var s = String(q.s || '');
+    function by(reason) { d._why = d._why || {}; d._why[reason] = (d._why[reason] || 0) + 1; }
+    if (qBadStruct(q)) { by('bad'); return false; }
+    var fixed = qPolish(s);
+    if (fixed !== s) s = q.s = fixed;
+    var stems = d._stems || (d._stems = {});
+    if (stems[s]) { by('dup'); return false; }
+    var why = qJunk(q, d.subject, d.grade);
+    if (why) { by(why); return false; }
+    var k = qSig(s);
+    var fams = d._fam || (d._fam = {});
+    var e = fams[k];
+    if (!e) e = fams[k] = { n: 0, cap: qCap(d.subject, s), keep: [] };
+    e.n++;
+    if (e.keep.length < e.cap) {
+      e.keep.push(q);
+      stems[s] = 1;
+      return true;
+    }
+    var j = Math.floor(Math.random() * e.n);
+    if (j < e.cap) {
+      var old = e.keep[j];
+      old._drop = 1;
+      e.keep[j] = q;
+      stems[s] = 1;
+      by('capSwitch');
+      return true;
+    }
+    by('cap');
+    return false;
+  }
+
   function loadIndex(g, s) {
     var key = g + '_' + s;
     if (metas[key]) return Promise.resolve(metas[key]);
@@ -5445,8 +5636,19 @@ function quizHistorySeedFromExams(){
     if (d._got[c.f]) return Promise.resolve(0);
     d._got[c.f] = 1;
     return fetchJSON(BASE + key + '/' + c.f).then(function (part) {
-      if (part && part.q && part.q.length) d.q = d.q.concat(part.q);
-      return part && part.q ? part.q.length : 0;
+      if (part && part.q && part.q.length) {
+        var seenId = d._ids || (d._ids = {});
+        part.q.forEach(function (q) {
+          if (!q || !q.id) return;
+          if (seenId[q.id]) return;
+          seenId[q.id] = 1;
+          /* 28차 — 품질 관문: 걸러진 문항은 목록에 넣지 않는다(게임과 같은 관문) */
+          if (!qualityAccept(d, q)) return;
+          d.q.push(q);
+        });
+        return part.q.length;
+      }
+      return 0;
     }).catch(function (e) {
       delete d._got[c.f];
       try { console.warn('[QB] ' + key + '/' + c.f + ' 실패', e); } catch (x) { }
@@ -5466,27 +5668,37 @@ function quizHistorySeedFromExams(){
     if (!g || !s || !SUBJ[s]) return Promise.reject(new Error('bad grade/subject'));
     var key = g + '_' + s;
     if (cache[key] && cache[key]._all) return Promise.resolve(cache[key]);
-    if (loading[key]) return loading[key];
-    loading[key] = loadIndex(g, s).then(function (m) {
-      if (!m) return null;
-      var want = m.chunks || [];
-      if (units && units.length) {
-        var idx = {};
-        (m.units || []).forEach(function (u, i) {
-          if (unitHit(u.name || '', units)) idx[i] = 1;
+    /* 같은 학년·과목 요청은 앞의 요청이 끝난 뒤 이어서 처리한다.
+       단원 시험으로 일부 청크만 받은 뒤 학년 전체 시험을 만들어도 나머지 청크를 계속 받는다. */
+    var prev = loading[key] || Promise.resolve();
+    var p = prev.then(function () {
+      return loadIndex(g, s).then(function (m) {
+        if (!m) return null;
+        var d = cache[key];
+        if (!d) return null;
+        var want = m.chunks || [];
+        if (units && units.length) {
+          var idx = {};
+          (m.units || []).forEach(function (u, i) {
+            if (unitHit(u.name || '', units)) idx[i] = 1;
+          });
+          var sub = want.filter(function (c) { return (c.u || []).some(function (i) { return idx[i]; }); });
+          if (sub.length) want = sub;
+        }
+        var todo = want.filter(function (c) { return !d._got[c.f]; });
+        return Promise.all(todo.map(function (c) { return loadChunk(g, s, c); })).then(function () {
+          d._done = true;
+          d._all = (m.chunks || []).every(function (c) { return d._got[c.f]; });
+          return d;
         });
-        want = want.filter(function (c) { return (c.u || []).some(function (i) { return idx[i]; }); });
-      }
-      return Promise.all(want.map(function (c) { return loadChunk(g, s, c); })).then(function () {
-        cache[key]._done = true;
-        cache[key]._all = !(units && units.length);
-        return cache[key];
       });
     }).catch(function (e) {
       try { console.warn('[QB] ' + key + ' 불러오기 실패', e); } catch (x) { }
       return null;
     });
-    return loading[key];
+    loading[key] = p;
+    p.then(function () { if (loading[key] === p) delete loading[key]; });
+    return p;
   }
 
   function prime(grade, subjects) {
@@ -5499,7 +5711,7 @@ function quizHistorySeedFromExams(){
 
   function choose(d, type, n, opt) {
     opt = opt || {};
-    var pool = d.q.filter(function (q) { return type === 'sa' ? q.t === 'sa' : q.t === 'mc'; });
+    var pool = d.q.filter(function (q) { return !q._drop && (type === 'sa' ? q.t === 'sa' : q.t === 'mc'); });
     if (!pool.length) return [];
     var units = opt.units || [];
     var lv = opt.level || '';
@@ -5601,7 +5813,13 @@ function quizHistorySeedFromExams(){
     ensure: ensure, prime: prime, ready: function (g, s) { var d = cache[keyOf(g, s)]; return !!(d && d._done); },
     take: take, takeGame: takeGame, mark: mark, seen: seen,
     history: loadHist, stats: stats, KEY: KEY, DAYS: DAYS,
-    gradeKey: normGrade, subjectKey: normSubject, base: BASE, hash: hid
+    gradeKey: normGrade, subjectKey: normSubject, base: BASE, hash: hid,
+    /* 28차 — 품질 관문 확인용: 책별로 남긴 문항 수와 걸러 낸 이유별 개수 */
+    count: function (g, s) {
+      var d = cache[keyOf(g, s)];
+      return d ? d.q.filter(function (q) { return !q._drop; }).length : 0;
+    },
+    why: function (g, s) { var d = cache[keyOf(g, s)]; return d && d._why ? d._why : {}; }
   };
 })();
 
