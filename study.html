@@ -4712,6 +4712,54 @@ function matchCurriculumUnit(q, units){
   }
   return part.length===1?part[0]:null;
 }
+/* ═══════════════ 30차 — 역사 과목 전용 필터 ═══════════════
+   '역사'·'한국사'·'세계사' 과목은 사회 책의 '역사' 단원 문항만 쓴다(게임 27차와 같은
+   단원 고정). 다만 그 '역사' 단원에는 지도 좌표·인구 밀도·예금 이자·할인처럼 역사와
+   무관한 문항이 섞여 있고, 역사와 관계있는 문항은 연표 문항뿐이라 그것만으로는
+   30문항을 채울 수 없다. 그래서 ① 역사와 무관한 문항은 빼고 ② 연표 문항은 같은 틀이
+   시험을 다 덮지 않게 적게만 쓰며 ③ 모자란 자리는 앱에 들어 있는 교육과정 역사 단원의
+   내장 문제(용어·사건·인물)로 채운다. */
+var HIST_SUBJECT_RE = /(역사|한국사|세계사|동아시아사)/;
+function isHistSubject(subj) {
+  return !!subj && /^(hist|his)$/.test(String(subj.id || '')) && HIST_SUBJECT_RE.test(String(subj.name || ''));
+}
+/* 역사와 관계있는 내용을 가리키는 말 */
+var HIST_WORD_RE = /(연표|시대|세기|왕조|임금|건국|통일|전쟁|침입|침략|조약|개항|개혁|운동|혁명|반란|반포|유적|문화재|고조선|부여|고구려|백제|신라|가야|발해|고려|조선|대한제국|임시정부|광복|해방|정부 수립|민주화|산업화|문명|선사|구석기|신석기|청동기|철기|삼국|근대|현대|독립|일제|식민|유학|불교|실학|고인돌|고분|토기|도읍|성곽|역사)/;
+/* 사회(지리·정치·경제·생활) 쪽 내용 — 역사 과목에서는 뺀다 */
+var NONHIST_WORD_RE = /(이자|예금|적금|대출|할인|거스름돈|예산|지출|수입|인구|비율|퍼센트|%|지도|좌표|축척|방위|기후|강수|기온|헌법|법률|선거|국회|시장|수요|공급|무역|환율|달러|주식|물가|위도|경도|영해|산업|도시|교통|통신|민원|쓰레기|분리배출)/;
+function histRelevant(q) {
+  var stem = String((q && q.stem) || '');
+  if (!stem) return false;
+  if (NONHIST_WORD_RE.test(stem)) return false;
+  return HIST_WORD_RE.test(stem);
+}
+/* 문항에 나온 사건·인물 이름으로 교육과정 역사 단원을 고른다(못 고르면 고르게 흩뿌린다) */
+function histUnitFor(stem, units) {
+  var best = null, bestN = 0;
+  (units || []).forEach(function (u) {
+    var n = 0;
+    (u.kw || []).concat([u.t]).forEach(function (w) {
+      if (w && String(w).length > 1 && String(stem).indexOf(w) >= 0) n++;
+    });
+    if (n > bestN) { bestN = n; best = u; }
+  });
+  if (best) return best;
+  if (!units || !units.length) return null;
+  return units[hashStr(String(stem || '')) % units.length];
+}
+/* 은행 역사 문항은 같은 틀(연표)이 시험을 다 덮지 않게 적게만 쓴다 */
+function capHistBank(bankQs, maxAll, maxSame) {
+  var fam = {}, out = [];
+  (bankQs || []).forEach(function (q) {
+    if (out.length >= maxAll) return;
+    var k = normText(q.stem || '').replace(/[0-9,]+/g, 'N');
+    fam[k] = (fam[k] || 0) + 1;
+    if (fam[k] > maxSame) return;
+    out.push(q);
+  });
+  return out;
+}
+
 /* 은행 문항과 자동 생성 문항을 합쳐 객관식 20 + 주관식 10을 만든다(같은 문제 중복 금지) */
 function buildExamSet(bankQs, genQs, units){
   var pool=(bankQs||[]).concat(genQs||[]);
@@ -4740,7 +4788,7 @@ function buildExamSet(bankQs, genQs, units){
 }
 /* 학기·학년 범위 시험에서 문제가 하나도 안 들어간 단원을 채운다(같은 유형끼리 교체) */
 function fillUnitCoverage(qs, o){
-  if(o.scope==='unit' || !o.units || o.units.length<2 || o.units.length>8 || !window.QB) return qs;
+  if(o.hist || o.scope==='unit' || !o.units || o.units.length<2 || o.units.length>8 || !window.QB) return qs;
   var have={};
   qs.forEach(function(q){ have[q.unitId]=1; });
   var missing=o.units.filter(function(u){ return !have[u.id]; });
@@ -4775,30 +4823,46 @@ function createExam(cfg){
   var round=(S.progress.rounds[key]||0)+1;
   var diff=cfg.diff||'basic';
   var seed=hashStr([g.id,subj.id,round,cfg.publisher||'all',cfg.scope,cfg.unitId||'',cfg.sem||'',cfg.mode||'regular',diff].join('|'));
-  var qs=null, bankQs=[];
+  var qs=null, bankQs=[], histSubj=isHistSubject(subj);
   /* 공용 문제 은행(2,000제)이 준비돼 있으면 그것을 먼저 쓴다.
      단원을 하나 고른 시험은 그 단원 문항만 쓰고(unitStrict), 은행 단원 이름을
      교육과정 단원 ID로 바꿔 붙인다. 모자라면 같은 단원의 자동 생성 문항으로 채운다. */
   try{
     if(window.QB && QB.ready(g.id, subj.id)){
       var bank=QB.take(g.id, subj.id, {
-        mc:20, sa:10,
-        units:(cfg.scope==='all'?[]:units.map(function(u){ return u.t; })),
-        unitStrict: cfg.scope==='unit',
+        mc:(histSubj?14:20), sa:(histSubj?0:10),
+        /* 30차 — 역사 과목은 사회 책 '역사' 단원만 본다(게임 27차와 같은 단원 고정) */
+        units:(histSubj?['역사']:(cfg.scope==='all'?[]:units.map(function(u){ return u.t; }))),
+        unitStrict: (histSubj || cfg.scope==='unit'),
         level: diff==='adv'?'advanced':(diff==='basic'?'basic':'')
       });
       var poolUnits=(cfg.scope==='unit')?units:allUnits(subj);
-      bank.mc.concat(bank.sa).forEach(function(q){
-        var cu=matchCurriculumUnit(q, poolUnits);
-        if(!cu){
-          /* 앱 교육과정에 없는 이름의 단원 문항도 학년·학기 시험에서는 그대로 쓴다. */
-          if(cfg.scope!=='unit'){ q.unitTitle=q.unitTitle||subj.name; bankQs.push(q); }
-          return;
-        }
-        if(cfg.scope==='unit' && cu.id!==cfg.unitId) return;
-        q.unitId=cu.id; q.unitTitle=cu.t;
-        bankQs.push(q);
-      });
+      if(histSubj){
+        /* 30차 — 역사 과목: 은행 '역사' 단원 문항 중 역사와 관계있는 것만 쓰고,
+           지리·정치·경제·생활 계산 문항은 넣지 않는다. */
+        bank.mc.concat(bank.sa).forEach(function(q){
+          if(!histRelevant(q)) return;
+          var hu=histUnitFor(q.stem, units);
+          if(!hu) return;
+          if(cfg.scope==='unit' && hu.id!==cfg.unitId) return;
+          q.unitId=hu.id; q.unitTitle=hu.t;
+          bankQs.push(q);
+        });
+        /* 연표 문항이 시험을 다 덮지 않게 적게만 쓰고, 나머지는 내장 역사 문제로 채운다 */
+        bankQs=capHistBank(bankQs, 6, 2);
+      } else {
+        bank.mc.concat(bank.sa).forEach(function(q){
+          var cu=matchCurriculumUnit(q, poolUnits);
+          if(!cu){
+            /* 앱 교육과정에 없는 이름의 단원 문항도 학년·학기 시험에서는 그대로 쓴다. */
+            if(cfg.scope!=='unit'){ q.unitTitle=q.unitTitle||subj.name; bankQs.push(q); }
+            return;
+          }
+          if(cfg.scope==='unit' && cu.id!==cfg.unitId) return;
+          q.unitId=cu.id; q.unitTitle=cu.t;
+          bankQs.push(q);
+        });
+      }
     }
   }catch(eBank){ bankQs=[]; }
   var genQs=generateForDifficulty({subj:subj, units:units, publisher:cfg.publisher||'all', seed:seed, diff:diff});
@@ -4810,7 +4874,7 @@ function createExam(cfg){
     qs=genQs;
   }
   /* 학기·학년 범위에서 빠진 단원이 있으면 그 단원 문항으로 하나씩 바꿔 넣는다 */
-  qs=fillUnitCoverage(qs, {g:g, subj:subj, units:units, scope:cfg.scope});
+  qs=fillUnitCoverage(qs, {g:g, subj:subj, units:units, scope:cfg.scope, hist:histSubj});
   /* 모든 문항에 1~30 번호를 반드시 붙인다(라디오 이름·답안 키가 이 번호를 쓴다) */
   qs.forEach(function(q,i){ q.n=i+1; });
   if(!qs.length){ toast('문항을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); return null; }
