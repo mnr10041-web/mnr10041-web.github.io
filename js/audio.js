@@ -900,6 +900,8 @@
         const drop = function () { const i = keep.indexOf(u); if (i >= 0) keep.splice(i, 1); };
         u.onend = drop; u.onerror = drop;
         keep.push(u);
+        /* 37차 — 사람 NPC가 말을 시작하면 울고 있던 포켓몬 소리는 끊는다(겹침 0) */
+        try { if (window.CRY && CRY.stopAll) CRY.stopAll(); } catch (e) { }
         try { window.speechSynthesis.cancel(); } catch (e) { }
         window.speechSynthesis.speak(u);
         return true;

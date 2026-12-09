@@ -142,6 +142,23 @@ window.GLBCHAR = (function () {
       for (var c = 0; c < n.children.length; c++) nodeObj[i].add(nodeObj[n.children[c]]);
     }
 
+    /* 37차 — 각 노드의 '경로'(조상 이름 / … / 자기 이름).
+       스킨 메시는 glTF 규칙대로 루트에 붙기 때문에 three.js 부모 관계로는
+       어느 그룹(예: 'Male before surf') 소속인지 알 수 없다. 그래서 원본 glTF
+       노드 계층에서 경로를 미리 계산해 메시 userData.glbPath 에 남긴다. */
+    var parentOf = {};
+    for (i = 0; i < j.nodes.length; i++) {
+      (j.nodes[i].children || []).forEach(function (c) { parentOf[c] = i; });
+    }
+    function pathOf(idx) {
+      var names = [], k = idx, guard = 0;
+      while (k != null && guard++ < 40) {
+        names.unshift(j.nodes[k].name || ('#' + k));
+        k = parentOf[k];
+      }
+      return names.join(' / ');
+    }
+
     /* 재질 — glTF 기본 PBR 색만 쓴다(텍스처 없는 모델) */
     var mats = (j.materials || []).map(function (m) {
       var pbr = m.pbrMetallicRoughness || {};
@@ -263,6 +280,7 @@ window.GLBCHAR = (function () {
           var sm = new THREE.SkinnedMesh(geo, matAt(prim.material));
           sm.name = 'm' + i + '_' + q;
           sm.userData.glbMeshName = mesh.name || '';
+          sm.userData.glbPath = pathOf(i);
           sm.bind(skels[n.skin]);
           sm.frustumCulled = false;
           sm.castShadow = false;
@@ -271,6 +289,7 @@ window.GLBCHAR = (function () {
           var mm = new THREE.Mesh(geo, matAt(prim.material));
           mm.name = 'm' + i + '_' + q;
           mm.userData.glbMeshName = mesh.name || '';
+          mm.userData.glbPath = pathOf(i);
           mm.castShadow = false;
           parts.push({ mesh: mm, skin: false });
         }
@@ -656,10 +675,33 @@ window.GLBCHAR = (function () {
     g.updateMatrixWorld(true);
     var out = new THREE.Group();
     out.name = opt.name || 'staticrig';
-    var mats = [], nin = 0, nmesh = 0;
+    /* 37차 — 필요한 부분만 골라 굽는다.
+       · keepPath : 이 정규식에 맞는 glTF 노드 경로만 남긴다(수상이동형 = 'Transformed aquatic character')
+       · skipPath : 이 정규식에 맞는 경로는 뺀다(사람 몸·신발·물 변신 링)
+       · pivots   : [{name, re, anchor:{x:'max',y:'mid',z:'mid'}}] — 메시를 회전 피벗 Group 으로 분리
+       → 수상이동형에 얹혀 있던 사람 팔·다리·몸통·신발이 리그에 아예 들어오지 않고,
+         지느러미·꼬리만 각자의 축으로 흔들 수 있게 된다. */
+    var keepPath = opt.keepPath ? new RegExp(opt.keepPath, 'i') : null;
+    var skipPath = opt.skipPath ? new RegExp(opt.skipPath, 'i') : null;
+    var pivots = opt.pivots || [];
+    var nin = 0, nmesh = 0, skipped = 0;
+    var jobs = [], groups = {};
+    function ruleFor(path) {
+      for (var pi = 0; pi < pivots.length; pi++) {
+        var pr = pivots[pi];
+        var re = pr.re instanceof RegExp ? pr.re : new RegExp(String(pr.re || ''), 'i');
+        if (re.test(path)) return pr;
+      }
+      return null;
+    }
+    function groupKey(rule) { return rule.name || ('piv' + pivots.indexOf(rule)); }
+    /* 1단계 — 남길 메시를 굽고 피벗 규칙별로 모은다 */
     g.traverse(function (o) {
       if (!o.isMesh && !o.isSkinnedMesh) return;
       if (o.visible === false) return;
+      var pth = String((o.userData && o.userData.glbPath) || (o.userData && o.userData.glbMeshName) || o.name || '');
+      if (keepPath && !keepPath.test(pth)) { skipped++; return; }
+      if (skipPath && skipPath.test(pth)) { skipped++; return; }
       var geo = null, baked = false;
       if (o.isSkinnedMesh) { geo = bakeSkinned(o, THREE); baked = !!geo; }
       if (!geo && o.geometry) geo = o.geometry.clone();
@@ -669,18 +711,59 @@ window.GLBCHAR = (function () {
         o.updateMatrixWorld(true);
         geo.applyMatrix4(o.matrixWorld);
       }
-      var mesh = new THREE.Mesh(geo, o.material);
-      mesh.name = o.name || ('m' + (nmesh++));
-      mesh.userData.glbMeshName = (o.userData && o.userData.glbMeshName) || '';
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      var rule = ruleFor(pth);
+      var jb = { geo: geo, mat: o.material, name: o.name || ('m' + nmesh), path: pth, rule: rule, meshName: (o.userData && o.userData.glbMeshName) || '' };
+      jobs.push(jb);
+      if (rule && geo.boundingBox) {
+        var key = groupKey(rule), gb = groups[key] || (groups[key] = { rule: rule, bb: null });
+        var bx = geo.boundingBox;
+        if (!gb.bb) gb.bb = { min: bx.min.clone(), max: bx.max.clone() };
+        else { gb.bb.min.min(bx.min); gb.bb.max.max(bx.max); }
+      }
+    });
+    /* 2단계 — 피벗 위치(회전축)를 정하고 그 축 기준으로 메시를 다시 놓는다 */
+    function anchorVal(bb, spec, axis) {
+      if (spec === 'min') return bb.min[axis];
+      if (spec === 'max') return bb.max[axis];
+      return (bb.min[axis] + bb.max[axis]) / 2;
+    }
+    var pivotOf = {};
+    Object.keys(groups).forEach(function (k) {
+      var G2 = groups[k];
+      if (!G2.bb) return;
+      var a = G2.rule.anchor || {};
+      var p = new THREE.Vector3(anchorVal(G2.bb, a.x, 'x'), anchorVal(G2.bb, a.y, 'y'), anchorVal(G2.bb, a.z, 'z'));
+      if (G2.rule.pivot) p.fromArray(G2.rule.pivot);
+      var pg = new THREE.Group();
+      pg.name = k;
+      pg.position.copy(p);
+      out.add(pg);
+      pivotOf[k] = pg;
+      out.userData.parts = out.userData.parts || {};
+      out.userData.parts[k] = pg;
+    });
+    jobs.forEach(function (j) {
+      var geo = j.geo, target = out;
+      if (j.rule) {
+        var pg = pivotOf[groupKey(j.rule)];
+        if (pg) { geo.translate(-pg.position.x, -pg.position.y, -pg.position.z); target = pg; }
+      }
+      var mesh = new THREE.Mesh(geo, j.mat);
+      mesh.name = j.name;
+      mesh.userData.glbMeshName = j.meshName || '';
+      mesh.userData.glbPath = j.path;
       mesh.castShadow = true; mesh.receiveShadow = false;
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
-      out.add(mesh);
+      target.add(mesh);
       nmesh++;
-      if (o.geometry && o.geometry.attributes && o.geometry.attributes.position) nin += o.geometry.attributes.position.count;
+      if (geo.attributes && geo.attributes.position) nin += geo.attributes.position.count;
     });
     out.userData.static = true;
     out.userData.verts = nin;
+    out.userData.meshes = nmesh;
+    out.userData.skipped = skipped;
     out.userData.bakeMs = t0 ? Math.round(((performance.now() - t0)) * 10) / 10 : 0;
     try { inst.dispose(); } catch (e) { }
     return out;

@@ -247,9 +247,12 @@
        큰 포켓몬은 낮춘다. 기분(mood)에 따라 속도·음량만 살짝 바꾼다. */
   const CRYDIR = 'assets/cries/';
   const AU = {
-    ready: false, failed: false, req: null, dex: {}, types: {},
+    ready: false, failed: false, req: null, dex: {}, types: {}, moods: {},
     pool: [], cur: null, queue: [], unlocked: false, lastEl: null,
-    played: 0, fail: 0, blocked: 0, lastUrl: '', lastErr: '', waitT: 0, starts: 0
+    played: 0, fail: 0, blocked: 0, lastUrl: '', lastErr: '', waitT: 0, starts: 0,
+    /* 37차 — 소리 겹침 방지: 지금 울리고 있는 엘리먼트를 전부 기억하고,
+       새 소리가 시작될 때 즉시 멈춘다(한 번에 하나의 포켓몬 소리만). */
+    all: [], lastAt: 0, stopped: 0, skipped: 0, moodHits: 0
   };
   const TYPE_SLUG = {
     '노말': 'normal', '불꽃': 'fire', '물': 'water', '전기': 'electric', '풀': 'grass',
@@ -265,6 +268,12 @@
     }).then(function (j) {
       (j && j.dex ? j.dex : []).forEach(function (n) { AU.dex[n] = 1; });
       (j && j.types ? j.types : []).forEach(function (k) { AU.types[k] = 1; });
+      /* 37차 — 기분별로 미리 만든 파일 목록 { "25": ["happy","battle",...] } */
+      var mm = (j && j.moods) || {};
+      Object.keys(mm).forEach(function (k) {
+        AU.moods[k] = {};
+        (mm[k] || []).forEach(function (m) { AU.moods[k][m] = 1; });
+      });
       AU.ready = true;
       flushQueue();
       return AU;
@@ -277,6 +286,12 @@
   }
   function audioUrl(s) {
     if (!AU.ready) return null;
+    /* 37차 — 그 포켓몬의 기분별 파일(예: 25_battle.mp3)이 있으면 그것을 먼저 쓴다 */
+    if (s.dex && s.mood && AU.moods[s.dex] && AU.moods[s.dex][s.mood] &&
+      ['happy', 'battle', 'hurt', 'sleepy'].indexOf(s.mood) >= 0) {
+      AU.moodHits++;
+      return CRYDIR + s.dex + '_' + s.mood + '.mp3';
+    }
     if (s.dex && AU.dex[s.dex]) return CRYDIR + s.dex + '.mp3';
     const t = (s.types && s.types[0]) || '노말';
     const slug = TYPE_SLUG[t] || 'normal';
@@ -288,7 +303,7 @@
     return null;
   }
   function audioEl() {
-    /* 같은 소리를 겹쳐 틀지 않도록 3개만 돌려 쓴다 */
+    /* 한 번에 하나만 — 새 소리가 시작될 때 기존 소리는 stopAll() 이 즉시 멈춘다 */
     for (let i = 0; i < AU.pool.length; i++) {
       const a = AU.pool[i];
       if (a.paused || a.ended) return a;
@@ -303,6 +318,30 @@
       } catch (e) { return null; }
     }
     return AU.pool[0];
+  }
+  /* 37차 — 지금 울리는 소리를 전부 즉시 멈춘다(pause + currentTime=0).
+     주민들이 동시에 울거나 연속으로 탭해도 소리가 겹치지 않게 하는 핵심. */
+  function stopAudio(keep) {
+    let n = 0;
+    for (let i = 0; i < AU.all.length; i++) {
+      const a = AU.all[i];
+      if (!a || a === keep) continue;
+      try {
+        if (!a.paused) { a.pause(); n++; }
+        a.currentTime = 0;
+      } catch (e) { }
+    }
+    AU.all = AU.all.filter(function (a) { return a && a !== keep && !a.paused; });
+    if (keep && AU.all.indexOf(keep) < 0) AU.all.push(keep);
+    AU.stopped += n;
+    return n;
+  }
+  /* 사람 목소리(TTS)도 새 소리 앞에서는 끊는다 — 두 소리가 겹치지 않게 */
+  function stopTts() {
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch (e) { }
+    try { TTS.q.length = 0; TTS.active.length = 0; TTS.dummy = null; TTS.dummySpeaking = false; } catch (e) { }
   }
   function unlockAudio() {
     if (AU.unlocked) return;
@@ -340,7 +379,11 @@
       if (done) { try { done(); } catch (e) { } }
     };
     try { a.pause(); } catch (e) { }
-    AU.lastEl = a;
+    /* 37차 — 새 울음이 시작되면 이전 울음·TTS 를 즉시 끊는다(겹침 0) */
+    stopAudio(a);
+    stopTts();
+    AU.lastEl = a; AU.lastAt = Date.now();
+    if (AU.all.indexOf(a) < 0) AU.all.push(a);
     a.onended = function () { finish(true); };
     a.onerror = function () {
       AU.lastErr = 'audio error';
@@ -353,7 +396,9 @@
       const bc = bodyClass(s.name, s.dex);
       const m = MOODS[s.mood] || { rate: 0, vol: 1 };
       let rate = 1 + (bc === 'small' ? 0.07 : bc === 'large' ? -0.06 : 0) + (m.rate || 0) * 0.4;
-      rate = Math.max(0.82, Math.min(1.18, rate));
+      /* 37차 — 같은 종·같은 기분이라도 부를 때마다 억양이 조금씩 달라지게(±0.07) */
+      rate += (Math.random() - 0.5) * 0.14;
+      rate = Math.max(0.80, Math.min(1.20, rate));
       try {
         a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false;
       } catch (e) { }
@@ -736,6 +781,13 @@
   function play(id, opts) {
     opts = opts || {};
     stats.calls++;
+    /* 37차 — 주변·자동 울음(ambient): 이미 소리가 나고 있거나 직전 울음에서 0.9초가 안 지났으면
+       조용히 건너뛴다(주민들이 동시에 울어 겹치는 일이 없다). 직접 탭·대화는 이 옵션을 쓰지 않는다. */
+    if (opts.ambient) {
+      let busy = false;
+      for (let ai = 0; ai < AU.all.length; ai++) { const a = AU.all[ai]; if (a && !a.paused) { busy = true; break; } }
+      if (busy || Date.now() - AU.lastAt < 900) { AU.skipped++; return 'skip'; }
+    }
     const s = buildCry(id, opts);
     last = {
       id: id, dex: s.dex, types: s.types, name: s.name, via: null, requested: null, word: s.text, mood: s.mood,
@@ -755,6 +807,7 @@
       if (spoke || startedFile) return;
       spoke = true;
       last.requested = 'tts';
+      try { stopAudio(null); } catch (e) { }
       if (speakCry(s, done)) { logRoute('tts'); return; }
       last.via = 'none';
       if (done) setTimeout(done, 200);
@@ -803,6 +856,7 @@
     try { TTS.q.length = 0; } catch (e) { }
     talk.id = null; talk.n = 0;
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
+    try { stopAudio(null); } catch (e) { }
   }
   function talkStart(id, maxN, opts) {
     opts = opts || {};
@@ -846,6 +900,12 @@
     },
     talk: talkStart,
     talkStop: talkStop,
+    /* 37차 — 지금 울리는 소리를 즉시 멈춘다(화면 전환·대화 닫기·사람 목소리 시작 때) */
+    stopAll: function () { const n = stopAudio(null); try { stopTts(); } catch (e) { } return n; },
+    playing: function () {
+      let n = 0; for (let i = 0; i < AU.all.length; i++) { const a = AU.all[i]; if (a && !a.paused) n++; }
+      return n;
+    },
     isTalking: function () { return !!talk.on; },
     preload: preload,
     /* 36차 — 울음 파일 목록·재생 상태(검증·진단용) */
@@ -858,7 +918,12 @@
         src: a ? String(a.currentSrc || a.src || '') : '',
         curTime: a ? +(+a.currentTime || 0).toFixed(2) : 0,
         dur: a && isFinite(a.duration) ? +a.duration.toFixed(2) : 0,
-        paused: a ? !!a.paused : null, rate: a ? a.playbackRate : 0, vol: a ? a.volume : 0
+        paused: a ? !!a.paused : null, rate: a ? a.playbackRate : 0, vol: a ? a.volume : 0,
+        moods: Object.keys(AU.moods).length, moodHits: AU.moodHits,
+        stopped: AU.stopped, skipped: AU.skipped, playing: (function () {
+          let n = 0; for (let i = 0; i < AU.all.length; i++) { const x = AU.all[i]; if (x && !x.paused) n++; }
+          return n;
+        })()
       };
     },
     /* 검증용 — 이 포켓몬이 어떤 파일로 울릴지 */

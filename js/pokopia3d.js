@@ -832,6 +832,39 @@
     { id: 'greedent', name: '요씽셰프', mon: 'greedent', role: '요리 안내', near: 'shop', color: '#C89A6A' }
   ];
   const FIXED_SPECIES = {};
+  /* 37차 — 포코피아 NPC의 소리. 게임 내부 id·별명을 도감번호로 이어 준다.
+     (예전에는 'professor-tangrowth'·'mosslax' 같은 내부 id 가 도감번호를 못 찾아
+      일부 NPC만 엉뚱한 타입 폴백 소리가 나거나 아예 소리가 없었다) */
+  const NPC_CRY = {
+    'professor-tangrowth': 465, smeargle: 235, mosslax: 143, peakychu: 25, greedent: 820,
+    meowth: 52, gimmighoul: 999, sylveon: 700, sewaddle: 540, eevee: 133, lapras: 131,
+    'yabuyeong': 164, pikachu: 25, bulbasaur: 1, charmander: 4, squirtle: 7, jigglypuff: 39,
+    leafeon: 470, vaporeon: 134, flareon: 136
+  };
+  const NPC_CRY_NAME = {
+    '덩쿠림보': 465, '루브도': 235, '이끼만보': 143, '창백카츄': 25, '요씽셰프': 820,
+    '나옹': 52, '모으령': 999, '님피아': 700, '두르보': 540, '라프라스': 131, '야부엉': 164,
+    '요리 연구가': 820, '이브이': 133
+  };
+  function npcCryId(n) {
+    if (!n) return 0;
+    const id = String(n.mon || n.id || '');
+    if (NPC_CRY[id]) return NPC_CRY[id];
+    const nm = String(n.name || '');
+    for (const k in NPC_CRY_NAME) if (nm.indexOf(k) >= 0) return NPC_CRY_NAME[k];
+    return 0;
+  }
+  /* 37차 — NPC 울음 하나를 확실히 들려준다(사람 NPC는 목소리 인사) */
+  function npcCry(n, mood) {
+    try {
+      const cid = npcCryId(n);
+      if (cid && window.CRY) { CRY.play(cid, { mood: mood || 'happy' }); return; }
+      const nm = String((n && n.name) || '');
+      if (window.SND && SND.voiceOn && /로이|로사|직원|감독|장인/.test(nm + String((n && n.kind) || ''))) {
+        SND.speak(nm.replace(/\s.*$/, ''), '어서 오세요!');
+      }
+    } catch (e) { }
+  }
   (function () {
     ['meowth', 'sylveon', 'gimmighoul', 'lapras'].forEach(function (id) { FIXED_SPECIES[id] = 1; });
     NAMED_NPC.forEach(function (n) { FIXED_SPECIES[n.mon] = 1; });
@@ -3428,7 +3461,10 @@
          물에 들어온 뒤에는 물가(SHORE)·모래(SAND) **어디에 있든 거리 제한 없이** 유지한다.
          (사용자: "이미 바다에 들어온 상태에서는 ... 땅색의 육지로 올라오기 전에는 수상이동형만 유지")
          확실한 땅으로 완전히 올라와 0.25초가 지나야 기본형으로 돌아간다. */
-      const shoreLinger = wasInWater && (tw === T.SHORE || tw === T.SAND);
+      const shoreLinger = wasInWater && (tw === T.SHORE ||
+        (tw === T.SAND && waterNear(4, P.pos.x, P.pos.z) <= 2));
+      /* 37차 — 모래라도 물에서 3칸 넘게 떨어진 '넓은 모래밭 안쪽'은 육지로 본다.
+         (해변 모래를 계속 수상이동형으로 걸어다니던 문제 → 물가 근처 모래에서만 유지) */
       P.swimming = wetTile;
       if (!wetTile) P.diving = false;
       P.wetFoot = wetTile;
@@ -3454,8 +3490,15 @@
       P.y += (py - P.y) * Math.min(1, dt * (P.diving ? 7 : 10));
       /* 24차 — 수상이동·잠수로 물에 있다가 육지로 올라오면 성별 기본형으로 돌아온다.
          35차 — 확실한 육지면 0.26초, 물에서 한두 칸 떨어진 땅이면 0.9초 뒤 돌아온다.
-         (물가·모래톱에서 스치는 동안은 위의 shoreLinger 로 여기까지 오지 않는다) */
-      if (!P.swimming && !shoreLinger && WATER_LATCH.on) {
+         (물가·모래톱에서 스치는 동안은 위의 shoreLinger 로 여기까지 오지 않는다)
+         37차 — 물에 들어가지 않고 기술창에서 수상이동/잠수를 골라 땅에서 변신한 경우에도
+         육지에 서 있으면 WATER_MODE 가 꺼져 있어 영영 안 풀리던 문제 → 기술 변신까지 함께 본다. */
+      var waterKind = false;
+      try {
+        var sk0 = dittoState().skill;
+        waterKind = (sk0 === 'surf' || sk0 === 'dive' || TFX.kind === 'surf' || TFX.kind === 'dive');
+      } catch (e0) { }
+      if (!P.swimming && !shoreLinger && (WATER_LATCH.on || waterKind)) {
         if (!P.drySince) P.drySince = performance.now();
         const sure = isSureLand(P.pos.x, P.pos.z);
         /* 36차 — 확실한 땅(모래·물가가 아닌 땅)에 완전히 올라오면 0.25초 뒤 기본형.
@@ -3463,6 +3506,10 @@
         const need = sure ? 250 : 1200;
         if (performance.now() - P.drySince > need) {
           try { backToLandForm(); } catch (e) { }
+          /* 37차 — 기술 선택까지 반드시 함께 해제(어떤 경로로 변신했든 육지에서는 기본형) */
+          try { var dk0 = dittoState(); if (dk0.skill === 'surf' || dk0.skill === 'dive') { dk0.skill = null; SKILL_APPLIED = null; saveState(); } } catch (e1) { }
+          try { if (TFX.kind === 'surf' || TFX.kind === 'dive') { TFX.persist = false; hideTransform(true); } } catch (e2) { }
+          try { syncGlbHero(); } catch (e3) { }
           P.drySince = 0; P.waterT = 0; P.wasWet = false; setWaterMode(false);
         }
       }
@@ -3627,8 +3674,25 @@
   }
 
   /* NPC 배회 */
+  var NPC_AMBIENT = { t: 7 };
   function updateNPCs(dt) {
     const now = performance.now();
+    /* 37차 — 가까운 주민이 가끔 한 마리만 운다(ambient).
+       CRY 의 ambient 가드가 '이미 울리는 소리·직전 울음 0.9초'를 건너뛰므로 절대 겹치지 않는다. */
+    NPC_AMBIENT.t -= (dt || 0);
+    if (NPC_AMBIENT.t <= 0) {
+      NPC_AMBIENT.t = 9 + Math.random() * 8;
+      try {
+        const near = npcObjs.filter(function (n) {
+          return n.obj && n.kind !== 'human' && Math.hypot(n.obj.position.x - P.pos.x, n.obj.position.z - P.pos.z) < 16;
+        });
+        if (near.length && window.CRY) {
+          const n = near[Math.floor(Math.random() * near.length)];
+          const cid = npcCryId(n);
+          if (cid) CRY.play(cid, { mood: 'happy', ambient: true });
+        }
+      } catch (e) { }
+    }
     npcObjs.forEach(function (n) {
       if (!n.obj) return;
       const isFixed = n.kind === 'fixed' || n.kind === 'lapras';
@@ -4213,6 +4277,7 @@
 
   /* ── 26차 · 안내소 로이(임무 안내) ─────────────────────────── */
   function talkRoy() {
+    try { if (window.SND && SND.speak) SND.speak('로이', '어서 오세요! 접수 담당 로이입니다.'); } catch (e) { }
     const m = PS.missions || {};
     const done = (m.house >= 2 ? 1 : 0) + (m.bridge >= 1 ? 1 : 0) + (PS.facilities.length >= 1 ? 1 : 0);
     showDialog('🏛️ 로이 — 안내소 접수', 
@@ -4250,6 +4315,7 @@
     ];
   }
   function talkRosa() {
+    try { if (window.SND && SND.speak) SND.speak('로사', '안녕하세요! 기술과 공략을 알려 드릴게요.'); } catch (e) { }
     const lines = rosaPages();
     let i = 0;
     const draw = function () {
@@ -4275,7 +4341,7 @@
     if (!n) { toast('💬 가까이에 대화할 상대가 없어요'); return null; }
     const d = n.def || {};
     const nm = String(n.name || d.name || '포켓몬');
-    try { if (window.CRY && n.mon) CRY.play(n.mon, { mood: 'happy' }); } catch (e) { }
+    try { npcCry(n, 'happy'); } catch (e) { }
     if (n.kind === 'villager' || n.kind === 'camp') { villagerMenu(n); return nm; }
     if (n.kind === 'named') { talkNamed(n); return nm; }
     if (n.kind === 'hidden') { openHiddenNPC(n); return nm; }
@@ -4287,6 +4353,7 @@
     return nm;
   }
   function talkLapras(n) {
+    try { npcCry({ name: '라프라스', id: 'lapras' }, 'calm'); } catch (e) { }
     const left = laprasLeftToday();
     const body = PS.currentIsland
       ? '돌아가는 길은 저에게 맡기세요! 뱃노래와 함께 20초면 포코피아 섬이에요~♪'
@@ -4308,6 +4375,11 @@
     ];
     /* 집이 있는 주민만 '집 구경' (캠핑장 방문객은 집이 없다) */
     if (typeof n.slot === 'number') acts.push({ label: '🏡 집 구경', run: function () { visitHome(n); } });
+    /* 37차 — 어지르기·분류하기 특기 주민과 그 일을 같이 한다 */
+    if (n.mon) {
+      if (canDoJob(n.mon, 'scatter')) acts.push({ label: '🗑️ 같이 어지르기', run: function () { helpWithJob(n.name, n.mon); } });
+      if (canDoJob(n.mon, 'sort')) acts.push({ label: '🧺 같이 분류하기', run: function () { helpWithJob(n.name, n.mon); } });
+    }
     acts.push({ label: '닫기', run: closeDialog });
     showDialog('💬 ' + esc(n.name), esc(line) + '<br><small>무엇을 할까요?</small>', acts);
   }
@@ -4436,6 +4508,7 @@
   /* 네임드 NPC — 스토리·기술·염색·요리 안내 (고정 출연, 주민과 겹치지 않음) */
   function talkNamed(n) {
     const d = n.def || {};
+    try { npcCry(n, 'happy'); } catch (e) { }
     if (d.id === 'professor') {
       const sk = Object.keys(learned()).length;
       showDialog('🧪 덩쿠림보 박사',
@@ -4448,8 +4521,10 @@
       return;
     }
     if (d.id === 'smeargle') {
-      showDialog('🎨 루브도 선생', '가구에 색을 입혀 볼래? 꾸미기에서 색을 고르면 내가 칠해 줄게.', [
-        { label: '🎨 꾸미기 열기', run: function () { closeDialog(); openPanel('custom'); } },
+      /* 37차 — 꾸미기(의상·외모) 창이 아니라 '가구·물품 색 바꾸기' 창을 연다 */
+      const nFurn = (PS.placed || []).length;
+      showDialog('🎨 루브도 선생', '가구에 색을 입혀 볼래? 꾸미기가 아니라 <b>섬에 놓은 가구·물품의 색</b>을 내가 칠해 줄게.<br><small>지금 설치된 물품 ' + nFurn + '개</small>', [
+        { label: '🎨 가구·물품 색 바꾸기', run: function () { closeDialog(); openPanel('dye'); } },
         { label: '닫기', run: closeDialog }]);
       return;
     }
@@ -6298,7 +6373,7 @@
       facility: panelInfo, decor: panelDecor, roomdecor: panelRoomDecor, mail: panelMail,
       skill: panelSkill, mission: panelMission, profile: panelProfile, status: panelStatus, album: panelAlbum,
       emote: panelEmote,
-      process: panelProcess, friend: panelFriend, build: panelBuild
+      process: panelProcess, friend: panelFriend, build: panelBuild, dye: panelDye
     }[curPanel];
     p.innerHTML = '<div class="p3p-head"><b>' + panelTitle(curPanel) + '</b><button class="p3p-x" id="p3p-x" aria-label="닫기">✕</button></div><div class="p3p-body" id="p3p-body"></div>';
     p.querySelector('#p3p-x').addEventListener('click', function () { closePanel(); });
@@ -6944,14 +7019,38 @@
   function monSpecs(mon) {
     try { var p = (window.POKOPIA_BY_ID || {})[mon]; return (p && p.s) || []; } catch (e) { return []; }
   }
+  /* 37차 — 맡길 일은 '원래 그 일을 하는 특기'를 가진 포켓몬만 할 수 있다.
+     · 어지르기 = 특기 '어지르기' (나옹·치라미·질퍼이·모다피·덩쿠림보 …)
+     · 분류하기 = 특기 '분류' (치라미·치라치노·야부엉·다부니·팬텀·알통몬 …)
+     예전에는 분류하기를 '수납·어지르기' 특기로 판정해서 어지르기 친구와 분류 친구가
+     뒤섞여 누가 무슨 일을 하는지 알 수 없었다. */
   function canDoJob(mon, job) {
     const sp = monSpecs(mon);
-    if (job === 'scatter') return sp.indexOf('어지르기') >= 0 || sp.indexOf('변신') >= 0;
-    if (job === 'sort') return sp.indexOf('수납') >= 0 || sp.indexOf('어지르기') >= 0;
+    if (job === 'scatter') return sp.indexOf('어지르기') >= 0;
+    if (job === 'sort') return sp.indexOf('분류') >= 0 || sp.indexOf('수납') >= 0;
     /* 채집은 어떤 친구든 도울 수 있다(특기가 있으면 더 잘한다) */
     if (job === 'gather') return true;
     if (job === 'process') return sp.indexOf('점화') >= 0 || sp.indexOf('분쇄') >= 0 || sp.indexOf('절삭') >= 0 || sp.indexOf('급수') >= 0;
     return false;
+  }
+  /* 37차 — 그 일을 할 수 있는 포켓몬을 도감 데이터에서 이름으로 모아 준다 */
+  function jobSpecies(job, limit) {
+    var out = [];
+    if (job !== 'scatter' && job !== 'sort') return out;
+    var want = job === 'scatter' ? '어지르기' : '분류';
+    (window.POKOPIA || []).forEach(function (p) {
+      if (out.length >= (limit || 8)) return;
+      if ((p.s || []).indexOf(want) < 0) return;
+      if (out.some(function (x) { return x.k === p.k; })) return;
+      out.push({ k: p.k, i: p.i });
+    });
+    return out;
+  }
+  function jobBadges(mon) {
+    var sp = monSpecs(mon), b = [];
+    if (sp.indexOf('어지르기') >= 0) b.push('🗑️ 어지르기');
+    if (sp.indexOf('분류') >= 0 || sp.indexOf('수납') >= 0) b.push('🧺 분류하기');
+    return b;
   }
   function panelFriend(body) {
     body.innerHTML = '';
@@ -6967,7 +7066,8 @@
       const hired = list.some(function (f) { return f.mon === p.i; });
       const bond = (PS.bond && PS.bond[p.i]) || 0;
       const row = el('div', 'p3p-row');
-      row.innerHTML = '<span class="ic">' + pokIcon(p.k, '🐾') + '</span><div class="tx"><b>' + esc(p.k) + '</b><small>특기 ' + ((p.s || []).join('·') || '-') + ' · 친밀도 ' + bond + '</small></div>' +
+      row.innerHTML = '<span class="ic">' + pokIcon(p.k, '🐾') + '</span><div class="tx"><b>' + esc(p.k) + '</b><small>특기 ' + ((p.s || []).join('·') || '-') +
+        (jobBadges(p.i).length ? ' · <b style="color:#7C5CBF">' + jobBadges(p.i).join(' / ') + '</b>' : '') + ' · 친밀도 ' + bond + '</small></div>' +
         '<button class="p3p-buy"' + (hired || list.length >= hireCap() || bond < 2 ? ' disabled' : '') + '>' + (hired ? '친구' : '채용') + '</button>';
       if (!hired && list.length < hireCap() && bond >= 2) row.querySelector('button').addEventListener('click', function () {
         list.push({ mon: p.i, name: p.k, job: 'rest', since: dateKey() });
@@ -6978,8 +7078,19 @@
       g0.appendChild(row);
     });
     body.appendChild(g0);
-    if (list.length && list.length < hireCap()) body.appendChild(el('div', 'p3p-note', '친밀도 2 이상인 포켓몬을 쓰다듬거나 열매를 주면 친구로 채용할 수 있어요.'));
+    if (list.length && list.length < hireCap()) body.appendChild(el('div', 'p3p-note', '친밀도 2 이상인 포켓몬을 쓰다듬거나 열매를 주면 친구로 채용할 수 있어요. <b>🗑️ 어지르기·🧺 분류하기</b> 표시가 있는 친구만 그 일을 맡을 수 있어요.'));
     else if (list.length >= hireCap()) body.appendChild(el('div', 'p3p-note', '지금 레벨의 채용 상한(' + hireCap() + '명)이에요. 레벨이 오르면 1명씩 늘어나요.'));
+    /* 37차 — 누가 어지르기·분류하기를 하는지 한눈에 */
+    body.appendChild(el('div', 'p3p-sec', '🔎 특기 안내 — 어지르기 / 분류하기'));
+    const jb = el('div', 'p3p-list');
+    [['scatter', '🗑️ 어지르기', '섬에 쓰레기를 뿌리는 일'], ['sort', '🧺 분류하기', '떨어진 물건을 종류별로 주워 정리하는 일']].forEach(function (jr) {
+      const sp = jobSpecies(jr[0], 10);
+      const row = el('div', 'p3p-row');
+      row.innerHTML = '<span class="ic">' + jr[1].split(' ')[0] + '</span><div class="tx"><b>' + jr[1].replace(/^\S+\s/, '') + '</b><small>' + jr[2] + ' — ' +
+        (sp.length ? sp.map(function (x) { return x.k; }).join(' · ') + ' 등' : '해당 포켓몬 없음') + '</small></div>';
+      jb.appendChild(row);
+    });
+    body.appendChild(jb);
     /* 맡긴 친구 */
     body.appendChild(el('div', 'p3p-sec', '🛠️ 맡긴 일'));
     const g = el('div', 'p3p-list');
@@ -6988,7 +7099,8 @@
     list.forEach(function (f, i) {
       const row = el('div', 'p3p-row');
       row.innerHTML = '<span class="ic">' + pokIcon(f.name, '🐾') + '</span><div class="tx"><b>' + esc(f.name) + '</b><small>맡긴 일: ' +
-        ((JOBS.find(function (j) { return j[0] === f.job; }) || ['rest', '쉬기'])[1]) + '</small></div><button class="p3p-buy">바꾸기</button>';
+        ((JOBS.find(function (j) { return j[0] === f.job; }) || ['rest', '쉬기'])[1]) +
+        (jobBadges(f.mon).length ? ' · ' + jobBadges(f.mon).join(' / ') : '') + '</small></div><button class="p3p-buy">바꾸기</button>';
       row.querySelector('button').addEventListener('click', function () {
         showDialog('🛠️ ' + f.name + '에게 맡길 일', '할 수 있는 일만 고를 수 있어요.<br><small>특기: ' + (monSpecs(f.mon).join('·') || '-') + '</small>',
           JOBS.map(function (j) {
@@ -7094,7 +7206,7 @@
       row.dataset.skill = k;
       const lvTxt = has ? ('<b style="color:#7C5CBF">' + skillStars(k) + ' ★' + skillLv(k) + '</b> · 사용 ' + skillUses(k) + '회') : '';
       row.innerHTML = '<span class="ic">' + d.icon + '</span><div class="tx"><b>' + d.name + '</b><small>' +
-        (has ? lvTxt + '<br>' + skillUpText(k) + ' · ' + skillEffectText(k) : d.use + ' · ' + d.spec + ' 특기 포켓몬에게 배워요') + '</small></div>' +
+        (has ? lvTxt + '<br>' + skillUpText(k) + ' · ' + skillEffectText(k) : d.use + ' · ' + d.spec + ' 특기 · <b>' + skillTypeHint(k) + '</b> 포켓몬에게 배워요') + '</small></div>' +
         (has ? '<button class="p3p-buy">사용</button>' : '<span class="p3p-note">미습득</span>');
       if (has) {
         const btn = row.querySelector('button');
@@ -7110,7 +7222,7 @@
           lk.textContent = '🔒 미습득';
           lk.style.cursor = 'pointer';
           lk.onclick = function () {
-            toast('🔒 ' + d.name + ' — ' + d.spec + ' 특기가 있는 포켓몬과 대화해 친해지면 배울 수 있어요 (배운 뒤에만 변신돼요)');
+            toast('🔒 ' + d.name + ' — ' + skillTypeHint(k) + ' 중 ' + d.spec + ' 특기 포켓몬과 대화해 친해지면 배울 수 있어요');
           };
         }
       }
@@ -7140,7 +7252,7 @@
       roomdecor: '🎨 방 꾸미기', mail: '📬 우편함', skill: '✨ 메타몽 기술', mission: '📋 오늘의 미션',
       emote: '😊 제스쳐',
       status: '📊 상태창', album: '🖼️ 사진 앨범', process: '🛠️ 재료 가공', friend: '👥 포켓몬 친구',
-      build: '🏗️ 토목·건축' }[n] || n;
+      build: '🏗️ 토목·건축', dye: '🎨 루브도의 가구·물품 색 바꾸기' }[n] || n;
   }
 
   function listToolbar(box, opts) {
@@ -7412,6 +7524,7 @@
   }
   function restorePlaced() {
     FIRES.length = 0;
+    try { Object.keys(PLACE_GROUPS).forEach(function (k) { delete PLACE_GROUPS[k]; }); } catch (e) { }
     (PS.placed || []).forEach(function (p) {
       if (!p) return;
       if (/모닥불|캠프파이어|화톳불/.test(String(p.name || ''))) { makeCampfire(p.x + 0.5, p.y + 0.5); return; }
@@ -7419,6 +7532,8 @@
       try {
         const gh = W.hAt(p.x, p.y);
         addPlaceMesh({ name: p.name, icon: p.icon, cat: p.onTop ? '일반' : (/가구/.test(p.name) || p.big ? '가구' : '일반') }, p.x + 0.5, p.onTop ? gh + 0.95 : gh, p.y + 0.5, !!p.big);
+        /* 37차 — 루브도에게 칠한 색을 다시 입힌다 */
+        if (p.dye) { try { dyeApplyRec(p); } catch (e) { } }
       } catch (e) { }
     });
   }
@@ -7430,8 +7545,117 @@
     if (big) g.scale.setScalar(1.22);
     g.userData.placedName = s.name;
     propRoot.add(g);
+    /* 37차 — 루브도의 색 바꾸기: 설치물을 좌표로 찾을 수 있게 등록하고,
+       각 조각의 원래 색을 기억해 둔다(색을 바꿔도 밝기 차이로 입체감 유지). */
+    try {
+      PLACE_GROUPS[placeKey(x, z)] = g;
+      g.traverse(function (o) {
+        if (!o.isMesh || !o.material || !o.material.color) return;
+        o.userData.baseCol = o.material.color.getHex();
+        o.userData.baseLum = 0.299 * o.material.color.r + 0.587 * o.material.color.g + 0.114 * o.material.color.b;
+      });
+    } catch (e) { }
     return g;
   }
+  /* ══════════ 37차 — 루브도 선생: 설치한 가구·물품 색 바꾸기 ══════════
+     · PS.placed 에 남은 설치물 목록을 보여 주고, 색을 고르면 월드의 3D 모델 색이 즉시 바뀐 뒤 저장된다.
+     · 기본색(원래 색)으로 되돌리기도 있다. */
+  const PLACE_GROUPS = {};
+  function placeKey(x, z) { return (Math.round(x * 10) / 10) + ',' + (Math.round(z * 10) / 10); }
+  const DYE_COLORS = [
+    ['#F2D9B0', '크림'], ['#E8C070', '노랑'], ['#F0A050', '주황'], ['#E06A5A', '빨강'],
+    ['#D86AA8', '분홍'], ['#A87AD8', '보라'], ['#7A8AD8', '남색'], ['#6AB8E8', '하늘'],
+    ['#4A9AD8', '파랑'], ['#5AB8A8', '청록'], ['#7AC06A', '초록'], ['#C8C070', '올리브'],
+    ['#A87A4A', '나무'], ['#8A6A5A', '밤색'], ['#B8B8C0', '은색'], ['#3A3A44', '먹색'], ['#FFFFFF', '흰색']
+  ];
+  function dyeGroup(g, hex) {
+    if (!g) return 0;
+    let n = 0;
+    try {
+      const col = new THREE.Color(hex);
+      g.traverse(function (o) {
+        if (!o.isMesh || !o.material || !o.material.color) return;
+        const base = o.userData.baseCol;
+        if (base == null) return;
+        if (!o.material.userData) o.material.userData = {};
+        if (!o.material.userData.dyeClone) { o.material = o.material.clone(); o.material.userData.dyeClone = 1; }
+        const lum = o.userData.baseLum == null ? 0.5 : o.userData.baseLum;
+        const k = Math.min(1.55, Math.max(0.42, lum / 0.5));
+        o.material.color.setRGB(Math.min(1, col.r * k), Math.min(1, col.g * k), Math.min(1, col.b * k));
+        o.material.needsUpdate = true;
+        n++;
+      });
+    } catch (e) { }
+    return n;
+  }
+  function dyeApplyRec(rec) {
+    const g = PLACE_GROUPS[placeKey(rec.x + 0.5, rec.y + 0.5)];
+    if (!g) return 0;
+    if (!rec.dye) {
+      /* 기본색 복원 */
+      let n = 0;
+      g.traverse(function (o) {
+        if (!o.isMesh || !o.material || !o.material.color || o.userData.baseCol == null) return;
+        o.material.color.setHex(o.userData.baseCol); o.material.needsUpdate = true; n++;
+      });
+      return n;
+    }
+    return dyeGroup(g, rec.dye);
+  }
+  function panelDye(body) {
+    body.innerHTML = '';
+    const sec = function (t) { body.appendChild(el('div', 'p3p-sec', t)); };
+    const note = function (t) { body.appendChild(el('div', 'p3p-note', t)); };
+    body.appendChild(el('div', 'p3p-info', '🎨 루브도 선생 — <b>섬에 놓은 가구·물품의 색</b>을 바꿔 드려요. 고른 색은 바로 3D 월드에 칠해지고 저장돼요.'));
+    const list = (PS.placed || []).filter(function (p) { return p && !/모닥불|캠프파이어|화톳불/.test(String(p.name || '')); });
+    if (!list.length) {
+      body.appendChild(el('div', 'p3p-empty', '🎨 아직 섬에 놓은 가구가 없어요.<br>가방에서 가구를 꺼내 땅에 놓은 뒤 다시 와 주세요.'));
+      return;
+    }
+    if (DYE_SEL.idx >= list.length) DYE_SEL.idx = 0;
+    if (DYE_SEL.idx < 0) DYE_SEL.idx = 0;
+    sec('🪑 설치한 가구·물품 (' + list.length + '개)');
+    const g = el('div', 'p3p-list');
+    list.forEach(function (p, i) {
+      const row = el('div', 'p3p-row');
+      if (i === DYE_SEL.idx) row.style.background = '#F3ECFF';
+      const sw = p.dye ? '<i style="display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #0002;background:' + p.dye + '"></i> ' : '';
+      row.innerHTML = '<span class="ic">' + (p.icon || '🪑') + '</span><div class="tx"><b>' + esc(p.name) + '</b><small>' +
+        sw + (p.dye ? '칠한 색' : '기본색') + ' · (' + p.x + ', ' + p.y + ')</small></div>' +
+        (i === DYE_SEL.idx ? '<span class="p3p-note">선택됨</span>' : '<button class="p3p-buy">고르기</button>');
+      const b = row.querySelector('button');
+      if (b) b.addEventListener('click', function () { DYE_SEL.idx = i; renderPanel(); });
+      g.appendChild(row);
+    });
+    body.appendChild(g);
+    const cur = list[DYE_SEL.idx];
+    sec('🎨 ' + (cur.name || '가구') + ' — 색 고르기');
+    const pal = el('div', 'p3p-fxchips');
+    DYE_COLORS.forEach(function (c) {
+      const b = el('button', 'p3p-tab');
+      b.style.background = c[0]; b.style.color = (c[0] === '#3A3A44' || c[0] === '#4A9AD8' || c[0] === '#A87AD8' || c[0] === '#8A6A5A' || c[0] === '#7A8AD8') ? '#fff' : '#4A3A2A';
+      b.style.border = '2px solid ' + (cur.dye === c[0] ? '#7C5CBF' : '#0001');
+      b.textContent = c[1];
+      b.addEventListener('click', function () {
+        cur.dye = c[0];
+        const n = dyeApplyRec(cur);
+        saveState(); renderPanel();
+        toast('🎨 ' + cur.name + '을(를) ' + c[1] + '색으로 칠했어요' + (n ? '' : ' (모델을 다시 그리는 중이에요)'));
+      });
+      pal.appendChild(b);
+    });
+    body.appendChild(pal);
+    const row2 = el('div', 'p3p-tools');
+    const reset = el('button', 'btn wide', '↩️ 기본색으로 되돌리기');
+    reset.addEventListener('click', function () {
+      cur.dye = null; dyeApplyRec(cur); saveState(); renderPanel();
+      toast('↩️ ' + cur.name + '을(를) 원래 색으로 돌렸어요');
+    });
+    row2.appendChild(reset);
+    body.appendChild(row2);
+    note('칸마다 색이 저장돼 섬을 나갔다 와도 그대로예요. 기본색은 원래 가구 색이에요 — 고른 색은 밝고 어두운 결을 살려 칠해요.');
+  }
+  const DYE_SEL = { idx: 0 };
   /* ── 동작 연출: 완성되면 자랑 포즈 후 평소 자세로 ── */
   function playPose(pose, sec) {
     P.pose = pose; P.poseT = sec;
@@ -7644,9 +7868,21 @@
           envSel.appendChild(b);
         });
         body.appendChild(envSel);
+        /* 37차 — 특기로 찾기: 어지르기 / 분류하기 포켓몬만 보기 */
+        const jobSel = el('div', 'p3p-row');
+        jobSel.style.cssText = 'gap:6px;flex-wrap:wrap;background:#F3ECFF;align-items:center';
+        jobSel.innerHTML = '<span class="tx" style="flex:0 0 auto;white-space:nowrap"><b>맡길 일</b></span>';
+        [['', '전체'], ['어지르기', '🗑️ 어지르기'], ['분류', '🧺 분류하기']].forEach(function (jr) {
+          const b = el('button', 'p3p-tab' + ((PS.dexJobFilter || '') === jr[0] ? ' on' : ''), jr[1]);
+          b.onclick = function () { PS.dexJobFilter = jr[0]; page = 0; draw(); };
+          jobSel.appendChild(b);
+        });
+        body.appendChild(jobSel);
+        const jf = PS.dexJobFilter || '';
         const ef = PS.dexEnvFilter || '전체';
         const list0 = PK.filter(function (p) {
           if (ef !== '전체' && p.e !== ef) return false;
+          if (jf && (p.s || []).indexOf(jf) < 0) return false;
           return !filter || p.k.indexOf(filter) >= 0 || (p.t || []).join('').indexOf(filter) >= 0;
         });
         const per0 = 48;
@@ -7656,13 +7892,15 @@
           const seen = PS.bond && PS.bond[p.i];
           const c = el('button', 'p3p-item' + (seen ? '' : '') + (envTags()[p.e] ? ' active' : ''));
           c.innerHTML = '<span class="ic"><img src="' + (window.ARTLOAD ? ARTLOAD.url(p.i) : '') + '" alt="" style="width:34px;height:34px;object-fit:contain"></span>' +
-            '<span class="nm">#' + ('00' + p.n).slice(-3) + ' ' + esc(p.k) + '</span><span class="nn">' + esc(p.e) + '</span>';
+            '<span class="nm">#' + ('00' + p.n).slice(-3) + ' ' + esc(p.k) + '</span><span class="nn">' + esc(p.e) + '</span>' +
+            ((p.s || []).indexOf('어지르기') >= 0 ? '<span class="rr">🗑️</span>' : '') + ((p.s || []).indexOf('분류') >= 0 ? '<span class="rr">🧺</span>' : '');
           c.onclick = function () {
             showDialog('#' + ('00' + p.n).slice(-3) + ' ' + p.k,
               '<img src="' + (window.ARTLOAD ? ARTLOAD.url(p.i) : '') + '" style="width:96px;height:96px;object-fit:contain" alt=""><br>' +
               '타입 <b>' + ((p.t || []).join(' · ') || '-') + '</b><br>' +
               '최적 환경 <b>' + p.e + '</b><br>' +
               '특기 <b>' + ((p.s || []).join(' · ') || '-') + '</b><br>' +
+              (jobBadges(p.i).length ? '맡길 수 있는 일 <b style="color:#7C5CBF">' + jobBadges(p.i).join(' / ') + '</b><br>' : '') +
               '서식지 <b>' + ((p.h || []).join(', ') || '-') + '</b>' +
               (p.b ? '<br>주요 서식지 ' + esc(p.b) : '') +
               '<br>친밀도 <b>' + ((PS.bond && PS.bond[p.i]) || 0) + '</b>',
@@ -7672,7 +7910,7 @@
         });
         body.appendChild(g0);
         pager(body, list0.length, per0, draw);
-        body.appendChild(el('div', 'p3p-note', '포코피아 도감 ' + PK.length + '종 · 지금 환경(' + Object.keys(envTags()).join('·') + ')과 맞는 종은 초록 테두리'));
+        body.appendChild(el('div', 'p3p-note', '포코피아 도감 ' + PK.length + '종 · 지금 환경(' + Object.keys(envTags()).join('·') + ')과 맞는 종은 초록 테두리 · 🗑️=어지르기 · 🧺=분류하기 특기'));
         return;
       }
       const cnt = { insects: CAT.insects.length, plants: CAT.plants.length, sea: CAT.sea.length, trees: CAT.trees.length };
@@ -11167,6 +11405,7 @@
   }
   /* 직원과 대화 — 가게·의상실은 대화 속에서 바로 그 기능(구매·판매·맞춤 제작)이 열린다 */
   function talkInteriorNPC(id, n) {
+    try { npcCry(n, 'happy'); } catch (e) { }
     const lines = (n.lines || []).join('<br>') || '반가워요!';
     const acts = [];
     /* 31차 — 포켓몬의 집 안에서도 대화 10가지·부탁·선물을 할 수 있다 */
@@ -11839,8 +12078,9 @@
     if (P.diving) return diveSkillOn() ? '14_dive' : baseHeroId();
     if (P.swimming || waterFormOn()) return waterSkillOn() ? '10_surf' : baseHeroId();
     if (TFX.kind && TFX.target > 0) {
-      if (TFX.kind === 'surf') return waterSkillOn() ? '10_surf' : baseHeroId();
-      if (TFX.kind === 'dive') return diveSkillOn() ? '14_dive' : baseHeroId();
+      /* 37차 — 수상이동·잠수 모습은 '물 위/물가'에서만. 육지에서 기술창으로 수상이동을 골라도
+         땅 위를 라프라스 탄 모습으로 걸어다니지 않는다(기본형 유지). */
+      if (TFX.kind === 'surf' || TFX.kind === 'dive') return baseHeroId();
       var base = GLB_SKILL[TFX.kind];
       if (base) return base + ((!GLB_NOSEX[base] && glbGenderGirl()) ? '_girl' : '');
     }
@@ -11979,13 +12219,29 @@
   var SURF = {
     rig: null, list: [], req: 0, ready: false, failed: false, t: 0,
     frames: 0, wanted: 0, missing: 0, hidden: 0, repaired: 0, flips: 0, bakeMs: 0, verts: 0,
-    log: []
+    parts: null, lastFin: null, log: []
   };
+  /* 37차 — 수상이동형에서 살릴 부분과 지느러미 회전축.
+     모델(10_surf)에는 'Transformed aquatic character'(물 포켓몬 본체)와
+     'Character before aquatic transformation'·'Male/Female before surf'(사람 몸·팔·다리·신발),
+     'Water transformation ring'(변신 링)이 같이 들어 있다.
+     → 본체만 남기고 사람 몸은 굽지 않으며, 앞지느러미·꼬리·머리지느러미는
+       각자의 뿌리를 회전축으로 분리해 물결에 맞춰 흔든다. */
+  var SURF_KEEP = /Transformed aquatic character/i;
+  var SURF_SKIP = /Water transformation ring|before (aquatic transformation|surf)/i;
+  var SURF_PIVOTS = [
+    { name: 'finL', re: /Left paddle fin/i, anchor: { x: 'max', y: 'mid', z: 'mid' } },
+    { name: 'finR', re: /Right paddle fin/i, anchor: { x: 'min', y: 'mid', z: 'mid' } },
+    { name: 'tail', re: /Water mount tail/i, anchor: { x: 'mid', y: 'mid', z: 'max' } },
+    { name: 'headL', re: /Left rounded head fin/i, anchor: { x: 'max', y: 'min', z: 'mid' } },
+    { name: 'headR', re: /Right rounded head fin/i, anchor: { x: 'min', y: 'min', z: 'mid' } }
+  ];
   function surfWant() { return glbTargetId() === '10_surf'; }
   /* 세계를 나갔다 들어오면 playerObj 가 새로 만들어지므로, 고정 리그도 새로 붙인다 */
   function surfReset() {
     try { if (SURF.rig && SURF.rig.parent) SURF.rig.parent.remove(SURF.rig); } catch (e) { }
     SURF.rig = null; SURF.list = []; SURF.ready = false; SURF.req = 0; SURF.failed = false;
+    SURF.parts = null; SURF.lastFin = null;
     SURF.frames = SURF.wanted = SURF.missing = SURF.hidden = SURF.repaired = SURF.flips = 0;
     SURF.log = [];
   }
@@ -12002,7 +12258,10 @@
     GLBCHAR.load(glbUrl('10_surf'), THREE, { fit: true, height: GLBH.height, toon: E3D.toon, pin: true, keep: 40 })
       .then(function (src) {
         if (token !== SURF.req || !playerObj) return;
-        var rig = GLBCHAR.staticRig(src, THREE, { clip: 'SurfInPlaceLoop', time: 0.35, name: 'SURF_RIG' });
+        var rig = GLBCHAR.staticRig(src, THREE, {
+          clip: 'SurfInPlaceLoop', time: 0.35, name: 'SURF_RIG',
+          keepPath: SURF_KEEP, skipPath: SURF_SKIP, pivots: SURF_PIVOTS
+        });
         var list = [];
         rig.traverse(function (o) {
           if (!(o.isMesh || o.isSkinnedMesh)) return;
@@ -12014,6 +12273,7 @@
         var verts = 0;
         list.forEach(function (m) { verts += (m.geometry && m.geometry.attributes.position ? m.geometry.attributes.position.count : 0); });
         SURF.list = list; SURF.verts = verts; SURF.bakeMs = rig.userData.bakeMs || 0;
+        SURF.parts = rig.userData.parts || null;
         try { surfTint(rig); } catch (e) { }
         rig.userData.keep = true;
         rig.visible = false;
@@ -12090,6 +12350,31 @@
     rig.position.y = Math.sin(SURF.t * 2.1) * 0.05;
     rig.rotation.z = Math.sin(SURF.t * 1.3) * 0.045;
     rig.rotation.x = Math.sin(SURF.t * 1.7) * 0.025;
+    /* 37차 — 지느러미·꼬리 유영 애니메이션 (정적 메시 + 피벗 회전 → 깜박임 0%).
+       앞지느러미는 노 젓듯 상하+앞뒤로, 꼬리지느러미는 좌우로 크게 흔든다.
+       가만히 있을 때는 느리고 작게, 움직일 때는 빠르고 크게. */
+    var pt = SURF.parts;
+    if (pt) {
+      var moving = !!(P.swimming || P.target || Math.abs(P.vx || 0) + Math.abs(P.vz || 0) > 0.15);
+      var amp = moving ? 1 : 0.45;
+      var sp = moving ? 1.25 : 0.82;
+      var t2 = SURF.t * 3.2 * sp;
+      if (pt.finL) {
+        pt.finL.rotation.z = Math.sin(t2) * 0.30 * amp;
+        pt.finL.rotation.y = Math.sin(t2 + 0.55) * 0.20 * amp;
+      }
+      if (pt.finR) {
+        pt.finR.rotation.z = -Math.sin(t2) * 0.30 * amp;
+        pt.finR.rotation.y = -Math.sin(t2 + 0.55) * 0.20 * amp;
+      }
+      if (pt.tail) {
+        pt.tail.rotation.y = Math.sin(SURF.t * 2.3 * sp) * 0.36 * amp;
+        pt.tail.rotation.x = Math.sin(SURF.t * 1.7 * sp + 1.1) * 0.14 * amp;
+      }
+      if (pt.headL) pt.headL.rotation.z = Math.sin(t2 + 1.2) * 0.10 * amp;
+      if (pt.headR) pt.headR.rotation.z = -Math.sin(t2 + 1.2) * 0.10 * amp;
+      SURF.lastFin = { finLZ: pt.finL ? pt.finL.rotation.z : 0, tailY: pt.tail ? pt.tail.rotation.y : 0 };
+    }
   }
 
   /* ── 24차 · 변신 GLB 미리 준비(prewarm) ─────────────────────────────
@@ -12536,6 +12821,52 @@
     }
     return first;
   }
+  /* ══════════ 37차 — 기술은 '원래 그 기술을 쓸 수 있는 타입'에게만 배운다 ══════════
+     사용자: "기술도 원래 오리지널 포켓몬 특성에 맞게 배울 수 있게 해줘 아무한테나 아무거나 배우게 하지 말고"
+     · 특기(spec)만 보면 '급수'를 가진 아무 포켓몬에게서 물 기술을, '절삭'을 가진 아무에게서 풀베기를
+       배울 수 있었다. 이제는 그 포켓몬의 **타입**까지 맞아야 가르쳐 준다.
+     · 예: 물=물대포/수상이동/잠수/폭포오르기, 풀=덩굴팔/풀베기, 불꽃=점화,
+       전기=발전/자석, 비행=활공/도약, 바위·땅·격투·강철=바위깨기/땅고르기/괴력,
+       에스퍼·고스트=순간이동, 노말=구르기/상자변신 등. */
+  var SKILL_TYPES = {
+    water: ['물'], surf: ['물', '얼음'], dive: ['물'], waterfall: ['물', '드래곤'],
+    leaf: ['풀', '벌레'], fire: ['불꽃', '고스트', '바위'], till: ['땅', '바위', '격투', '노말'],
+    cut: ['풀', '벌레', '비행', '악', '드래곤', '강철'], crush: ['바위', '땅', '격투', '강철'],
+    build: ['격투', '바위', '강철', '노말'], power: ['전기', '강철'],
+    teleport: ['에스퍼', '고스트', '페어리'], strength: ['격투', '노말', '바위', '강철'],
+    roll: ['노말', '바위', '땅', '벌레'], magnet: ['전기', '강철', '바위'],
+    glide: ['비행', '드래곤', '벌레'], jump: ['격투', '노말', '벌레', '물'],
+    crate: ['노말', '고스트', '악'], absorb: ['독', '물', '풀', '노말']
+  };
+  function monTypes(p) {
+    if (!p) return [];
+    var t = p.t || p.type || [];
+    return Array.isArray(t) ? t : [t];
+  }
+  function skillTypeOk(k, types) {
+    var allow = SKILL_TYPES[k];
+    if (!allow) return true;
+    for (var i = 0; i < types.length; i++) if (allow.indexOf(types[i]) >= 0) return true;
+    return false;
+  }
+  /* 그 포켓몬이 가르쳐 줄 수 있는 기술(특기 + 타입 둘 다 맞는 것, 아직 안 배운 것) */
+  function skillsForMon(mon) {
+    var p = (window.POKOPIA_BY_ID || {})[mon] || null;
+    if (!p) return [];
+    var types = monTypes(p), out = [];
+    for (var k in SKILL_DEF) {
+      if (learned()[k]) continue;
+      if ((p.s || []).indexOf(SKILL_DEF[k].spec) < 0) continue;
+      if (!skillTypeOk(k, types)) continue;
+      out.push(k);
+    }
+    return out;
+  }
+  /* 이 기술을 어떤 타입 포켓몬에게 배울 수 있는지 (안내 문구) */
+  function skillTypeHint(k) {
+    var a = SKILL_TYPES[k];
+    return a ? (a.join('·') + ' 타입') : '여러 타입';
+  }
   function learned() {
     if (!PS.skills) PS.skills = {};
     return PS.skills;
@@ -12682,16 +13013,12 @@
     }
     return true;
   }
-  /* 대화로 기술을 배운다: 그 포켓몬의 특기 → 기술, 친밀도 2 이상 */
+  /* 대화로 기술을 배운다: 그 포켓몬의 특기와 타입에 맞는 기술, 친밀도 2 이상 */
   function tryLearnFrom(mon) {
-    /* 26차 28번 — 습득 제한 없음(하루·레벨·개수 제한을 모두 없앴다) */
-    var p = (window.POKOPIA_BY_ID || {})[mon] || null;
-    if (!p) return null;
-    for (var i = 0; i < (p.s || []).length; i++) {
-      var k = skillOfSpec(p.s[i]);
-      if (k && !learned()[k]) { P.pendingLearn = { k: k, mon: mon }; return k; }
-    }
-    return null;
+    var list = skillsForMon(mon);
+    if (!list.length) return null;
+    P.pendingLearn = { k: list[0], mon: mon, list: list };
+    return list[0];
   }
   /* 26차 — 기술 습득도 학습문제를 통과해야 한다 */
   function learnWithQuiz(k) {
@@ -13019,6 +13346,18 @@
       if (typed.length >= 5) pool = typed;
     }
     if (!pool.length) return;
+    /* 37차 — 섬에 이미 나와 있는 포켓몬의 타입을 세어, 적게 나온 타입을 먼저 뽑는다.
+       (종류는 랜덤이되 불·물·풀·전기·바위·땅·비행·에스퍼… 가 고르게 섞이게) */
+    var tc = {};
+    wilds.forEach(function (w) { ((w.p && w.p.t) || []).forEach(function (t) { tc[t] = (tc[t] || 0) + 1; }); });
+    var score = function (p2) {
+      var ts = p2.t || [], s = 0;
+      ts.forEach(function (t) { s += 1 / (1 + (tc[t] || 0)); });
+      return ts.length ? s : 0.4;
+    };
+    pool.forEach(function (p2) { p2.__cw = score(p2) + Math.random() * 0.3; });
+    pool.sort(function (a, b) { return b.__cw - a.__cw; });
+    pool = pool.slice(0, Math.min(6, pool.length));
     /* 최적 환경이 지금과 맞는 종을 우선 */
     var good = pool.filter(function (p) { return (envs[p.e] || 0) > 0; });
     var cand = (good.length && Math.random() < 0.72) ? good : pool;
@@ -13109,7 +13448,7 @@
     /* 22차 — 야생 포켓몬 고유 울음소리(개체마다 조금씩 다르게) */
     try { if (window.CRY && p.i) CRY.play(p.i, { variant: hashStr(String(w.id || p.i)) % 9, mood: 'happy' }); } catch (e) { }
     var bond = (PS.bond && PS.bond[p.i]) || 0;
-    var learned = tryLearnFrom(p.i);
+    var teachList = skillsForMon(p.i);
     var acts = [];
     acts.push({ label: '💬 대화하기', run: function () { startConv(null, w); } });
     acts.push({ label: '🤍 쓰다듬기', run: function () {
@@ -13120,10 +13459,32 @@
       toast(p.k + '이(가) 기뻐해요! 친밀도 ' + (bond + 1));
     } });
     acts.push({ label: '🍓 열매 주기', run: function () { giveBerry(w); } });
-    if (learned) acts.push({ label: '✨ 기술 배우기 (문제 풀기)', run: function () { closeDialog(); learnWithQuiz(learned); } });
+    /* 37차 — 이 포켓몬의 타입·특기에 맞는 기술만 가르쳐 준다 */
+    teachList.slice(0, 3).forEach(function (k) {
+      var d = SKILL_DEF[k];
+      acts.push({ label: '✨ ' + d.icon + ' ' + d.name + ' 배우기 (문제 풀기)', run: function () { closeDialog(); learnWithQuiz(k); } });
+    });
+    /* 37차 — 어지르기·분류하기 특기가 있으면 그 일을 같이 한다 */
+    if (canDoJob(p.i, 'scatter')) acts.push({ label: '🗑️ 같이 어지르기', run: function () { helpWithJob(p.k, p.i); } });
+    if (canDoJob(p.i, 'sort')) acts.push({ label: '🧺 같이 분류하기', run: function () { helpWithJob(p.k, p.i); } });
     acts.push({ label: '닫기', run: closeDialog });
+    var teachTxt = teachList.length
+      ? '<br><small>가르쳐 줄 수 있는 기술: <b>' + teachList.slice(0, 4).map(function (k) { return SKILL_DEF[k].name; }).join(' · ') + '</b></small>'
+      : '<br><small>지금은 새로 가르쳐 줄 기술이 없어요 — 기술은 그 기술을 쓸 수 있는 타입의 포켓몬에게 배워요</small>';
     showDialog('🟣 ' + p.k + ' (최적 환경 ' + p.e + ')', esc(monLine(p, w)) +
-      '<br><small>특기: ' + (p.s.join(' · ') || '-') + ' · 서식지: ' + ((p.h || []).slice(0, 2).join(', ') || '-') + '</small>', acts);
+      '<br><small>특기: ' + (p.s.join(' · ') || '-') + ' · 서식지: ' + ((p.h || []).slice(0, 2).join(', ') || '-') + '</small>' + teachTxt, acts);
+  }
+  /* 37차 — 어지르기·분류하기 친구와 그 일을 같이 한다(부탁·친밀도와 자연스럽게 연결) */
+  function helpWithJob(name, mon) {
+    const scatter = canDoJob(mon, 'scatter');
+    PS.bond = PS.bond || {};
+    PS.bond[mon] = (PS.bond[mon] || 0) + 1;
+    PS.coins = (PS.coins || 0) + 60;
+    addExp(6); bumpStat(scatter ? 'scatterHelp' : 'sortHelp');
+    saveState(); closeDialog(); updateHUD();
+    toast(scatter
+      ? '🗑️ ' + name + '와(과) 같이 섬을 어질렀어요! (+60 코인 · 친밀도 +1)'
+      : '🧺 ' + name + '와(과) 같이 물건을 종류별로 분류했어요! (+60 코인 · 친밀도 +1)');
   }
   function giveBerry(w) {
     var berry = PS.bag.find(function (x) { return /열매|과일|베리|사과|토마토|당근/.test(x.name); });
@@ -14618,6 +14979,65 @@
           return old;
         }
       },
+      /* ══════════ 37차 검증용 ══════════ */
+      d37: {
+        skills: function (mon) {
+          var p = (window.POKOPIA_BY_ID || {})[mon] || null;
+          return { mon: mon, name: p ? p.k : '', types: p ? p.t : [], specs: p ? p.s : [], learn: skillsForMon(mon) };
+        },
+        skillTypes: function (k) { return SKILL_TYPES[k] || null; },
+        canJob: function (mon, job) { return { mon: mon, job: job, ok: canDoJob(mon, job), specs: monSpecs(mon), badges: jobBadges(mon) }; },
+        jobSpecies: function (job, n) { return jobSpecies(job, n || 10); },
+        wildTypes: function () {
+          var c = {};
+          wilds.forEach(function (w) { ((w.p && w.p.t) || []).forEach(function (t) { c[t] = (c[t] || 0) + 1; }); });
+          return { n: wilds.length, counts: c, list: wilds.map(function (w) { return { id: w.id, t: (w.p && w.p.t) || [] }; }) };
+        },
+        respawn: function (k) {
+          for (var i = 0; i < (k || 10); i++) { try { spawnWild(); } catch (e) { } }
+          return this.wildTypes();
+        },
+        placeFurn: function (name) {
+          var spot = nearestFreeGround(P.pos.x + 1, P.pos.z);
+          if (!spot) return null;
+          var rec = { name: name || '의자', icon: '🪑', x: spot.x, y: spot.y, big: true };
+          PS.placed.push(rec);
+          addPlaceMesh({ name: rec.name, icon: rec.icon, cat: '가구' }, spot.x + 0.5, W.hAt(spot.x, spot.y), spot.y + 0.5, true);
+          saveState();
+          return rec;
+        },
+        placed: function () { return (PS.placed || []).map(function (p) { return { name: p.name, x: p.x, y: p.y, dye: p.dye || null }; }); },
+        modelColors: function (x, y) {
+          var g = PLACE_GROUPS[placeKey(x, y)];
+          if (!g) return null;
+          var out = [];
+          g.traverse(function (o) { if (o.isMesh && o.material && o.material.color) out.push('#' + o.material.color.getHexString()); });
+          return out;
+        },
+        openDye: function () { closePanel(true); openPanel('dye'); return true; },
+        dyeRows: function () {
+          var p = $('#p3-panel');
+          if (!p) return null;
+          var rows = Array.prototype.map.call(p.querySelectorAll('.p3p-row'), function (r) { return ((r.querySelector('b') || {}).textContent || '').trim(); });
+          var sw = Array.prototype.map.call(p.querySelectorAll('.p3p-tab'), function (b) { return b.textContent; });
+          return { title: ((p.querySelector('.p3p-head b') || {}).textContent || ''), rows: rows, swatches: sw };
+        },
+        clickSwatch: function (label) {
+          var p = $('#p3-panel');
+          if (!p) return false;
+          var b = Array.prototype.find.call(p.querySelectorAll('.p3p-tab'), function (x) { return x.textContent === label; });
+          if (!b) return false;
+          b.click(); return true;
+        },
+        selectFurn: function (i) {
+          var p = $('#p3-panel');
+          if (!p) return false;
+          var rows = p.querySelectorAll('.p3p-row');
+          var b = rows[i] && rows[i].querySelector('button');
+          if (!b) return false;
+          b.click(); return true;
+        }
+      },
       /* ══════════ 36차 검증용 ══════════
          · 수상이동형 전용 고정 리그(SURF_RIG)가 물·물가·모래에서 '단 한 프레임도' 꺼지지 않는지
            프레임 단위로 세는 카운터를 그대로 보여 준다.
@@ -14646,7 +15066,20 @@
             dryFor: P.drySince ? Math.round(performance.now() - P.drySince) : null,
             dittoVisible: !!(el && cs && cs.display !== 'none' && cs.visibility !== 'hidden'),
             dittoDisplay: el ? (el.style.display || (cs ? cs.display : '')) : 'no-el',
-            verts: SURF.verts, bakeMs: SURF.bakeMs, log: SURF.log.slice(-8)
+            verts: SURF.verts, bakeMs: SURF.bakeMs, log: SURF.log.slice(-8),
+            /* 37차 — 사람 팔·다리·몸통 메시가 리그에 하나도 없는지, 지느러미 피벗이 있는지 */
+            parts: Object.keys(SURF.parts || {}),
+            humanMeshes: (function () {
+              let n = 0;
+              (SURF.list || []).forEach(function (o) {
+                const pth = String((o.userData && o.userData.glbPath) || '');
+                if (/before surf|before aquatic|transformation ring|sneaker|jersey|sleeve|leg-1_|leg1_|arm-1_|arm1_/i.test(pth)) n++;
+              });
+              return n;
+            })(),
+            meshPaths: (SURF.list || []).map(function (o) { return String((o.userData && o.userData.glbPath) || '').split(' / ').slice(-1)[0]; }),
+            rigMeshes: rig ? rig.userData.meshes : 0, ski: rig ? rig.userData.skipped : 0,
+            fin: SURF.lastFin
           };
         },
         /* 리그가 실제로 화면에 그려졌는지 — renderer.info 로 한 프레임 그린 메시 수까지 본다 */

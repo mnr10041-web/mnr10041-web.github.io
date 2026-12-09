@@ -1867,10 +1867,43 @@
     if (t === T.LAKE || t === T.WATER) return 'lake';
     return 'meadow';
   }
+  /* 37차 — 필드에 이미 나와 있는 포켓몬의 타입을 세어, 적은 타입이 먼저 뽑히게 한다.
+     (모든 종류는 그대로 랜덤이되, 불·물·풀·전기·바위·땅·비행·에스퍼… 가 고르게) */
+  function fieldTypeCounts(R) {
+    const c = {};
+    monObjs.forEach(function (m) {
+      if (!m || !m.obj || !m.obj.parent) return;
+      if (R && Math.hypot(m.obj.position.x - P.pos.x, m.obj.position.z - P.pos.z) > R) return;
+      (m.types || []).forEach(function (t) { c[t] = (c[t] || 0) + 1; });
+    });
+    return c;
+  }
+  function pickBalanced(pool) {
+    if (!pool || !pool.length) return null;
+    const c = fieldTypeCounts(90);
+    let best = [], bestScore = -1;
+    for (let i = 0; i < pool.length; i++) {
+      const ts = pool[i].t || [];
+      let sc = 0;
+      ts.forEach(function (t) { sc += 1 / (1 + (c[t] || 0)); });
+      if (!ts.length) sc = 0.5;
+      sc += Math.random() * 0.35;              /* 같은 점수끼리는 무작위 */
+      if (sc > bestScore + 1e-6) { bestScore = sc; best = [pool[i]]; }
+      else if (Math.abs(sc - bestScore) <= 1e-6) best.push(pool[i]);
+    }
+    /* 상위 점수 후보 몇 마리 중 무작위 — 매번 같은 종만 나오지 않게 */
+    const sorted = pool.slice().sort(function (a, b) {
+      const sa = (a.t || []).reduce(function (s, t) { return s + 1 / (1 + (c[t] || 0)); }, 0);
+      const sb = (b.t || []).reduce(function (s, t) { return s + 1 / (1 + (c[t] || 0)); }, 0);
+      return sb - sa;
+    });
+    const top = sorted.slice(0, Math.min(6, sorted.length));
+    return top[Math.floor(Math.random() * top.length)] || best[0];
+  }
   function rollMon(x, z) {
     const key = zoneKeyAt(x, z);
     const pool = regionPool(key).filter(function (s2) { return !s2.lg || Math.random() < 0.06; });
-    const p = pool.length ? pool[Math.floor(Math.random() * pool.length)] : (window.SPECIES_FULL || [{ i: 25, k: '피카츄', t: ['전기'], lo: 3, hi: 7 }])[0];
+    const p = pool.length ? pickBalanced(pool) : (window.SPECIES_FULL || [{ i: 25, k: '피카츄', t: ['전기'], lo: 3, hi: 7 }])[0];
     const lv = p.lo + Math.floor(Math.random() * Math.max(1, p.hi - p.lo + 1));
     return { no: p.i, name: p.k, types: p.t, lv: lv, zone: key };
   }
@@ -1919,6 +1952,8 @@
       worldRoot.add(obj);
       monObjs.push({ id: 's' + mo.no, no: mo.no, name: mo.name, types: mo.types, lv: mo.lv, zone: mo.zone,
         obj: obj, home: { x: x, z: z }, target: null, t: Math.random() * 4, water: wet, form: null });
+      /* 37차 — 가끔 가까운 야생이 한 마리만 운다(겹침 방지 ambient) */
+      if (Math.random() < 0.35) { try { if (window.CRY) CRY.play('s' + mo.no, { mood: 'happy', ambient: true }); } catch (e) { } }
       return obj;
     }
     return null;
@@ -3980,6 +4015,8 @@
   const battle = { active: false, enemy: null, scene: null, pSprite: null, eSprite: null, turn: 0, busy: false, shake: 0, fxList: [], st: { mine: null, enemy: null }, tera: { used: false, mine: false, type: null, look: null, crown: null, sheen: null, orbit: null, aura: null, t: 0 } };
   function startWild(m) {
     if (!PS.mon) return;
+    /* 37차 — 야생과 마주치면 그 포켓몬이 놀란 목소리로 운다(포코피아와 같은 울음 모듈) */
+    try { if (window.CRY) CRY.play(m.id, { mood: 'warn', variant: (m.lv || 0) % 7 }); } catch (e) { }
     const sp = spOf(m.id) || spOf(m.no) || {};
     const f = m.form || (m.obj ? regionAt(m.obj.position.x, m.obj.position.z) : null);
     /* 머리 위 이름표에 보이는 레벨과 배틀 레벨을 똑같이 — 스폰 때 정한 m.lv 를 그대로 쓴다.
@@ -6095,6 +6132,8 @@
           const caught = Math.random() < chance;
           if (caught) {
             const mon = addCaught(battle.enemy);
+            /* 37차 — 잡힌 포켓몬이 기뻐하는 소리 */
+            try { if (window.CRY) CRY.play(battle.enemy.id, { mood: 'happy' }); } catch (e) { }
             BMSG().textContent = (mon ? '신난다! ' + battle.enemy.name + '을(를) 잡았다! 파티에 들어왔어요' : '신난다! ' + battle.enemy.name + '을(를) 잡았다!');
             toast('🎉 ' + battle.enemy.name + ' 포획!');
             save();
