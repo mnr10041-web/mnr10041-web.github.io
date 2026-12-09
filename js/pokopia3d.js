@@ -53,6 +53,8 @@
       interiors: {}, wallpaper: '', flooring: '',
       /* 26차 — 포켓몬 친구(채용)·맡긴 일, 사진 앨범, 내가 지은 건물·건축 편집·토목공사 기록, 진행 중인 공사 */
       friends: [], sortKind: '쓰레기', album: [], town: [], edits: {}, terra: [], buildJob: null,
+      /* 38차 — 어지르기/분류하기 실제 동작 상태(분류 작업·모인 더미·자동 어지르기) */
+      sortJob: null, sortPiles: [], scatterAuto: false, litterKind: '깡통', litterDest: 'home', litterMon: null,
       /* 26차 28번 — 기술별 숙련도(사용 횟수)와 진화 단계(★1~★5) */
       skillBook: {}
     };
@@ -932,6 +934,8 @@
       buildPlayer();
       buildNPCs();
       G.scene.add(groundObj);
+      /* 38차 — 저장해 둔 분류 작업·모인 더미·자동 어지르기 복원 */
+      try { if (PS) { refreshSortPiles(); if (PS.scatterAuto) { SCAT.on = true; scatterSpawn(); } restoreSortJob(); } } catch (e) { }
       // 카메라 초기
       camPos.x = P.pos.x; camPos.z = P.pos.z;
       updateCamera(0, true);
@@ -2666,14 +2670,17 @@
   /* ══════════ 카메라 · 루프 ══════════ */
   /* 검증용 카메라 고정(24차) — fitView가 3초마다 거리를 되돌리는 것을 막는다 */
   var CAMLOCK = { on: false, d: 16, p: 0.9, yaw: null };
+  /* 38차 — 플레이어가 아니라 지정한 지점을 비추는 고정 시점(촬영·검증용) */
+  var CAMLOOK = { on: false, x: 0, y: 0, z: 0, d: 12, p: 0.9, yaw: 0 };
   function updateCamera(dt, snap) {
     /* 검증용 카메라 고정(24차) — fitView가 3초마다 거리를 되돌리는 것을 막는다 */
     if (CAMLOCK.on) { LOOK.dist = CAMLOCK.d; LOOK.pitch = CAMLOCK.p; if (CAMLOCK.yaw != null) LOOK.yaw = CAMLOCK.yaw; }
-    const tx = P.pos.x, tz = P.pos.z;
+    if (CAMLOOK.on) { LOOK.dist = CAMLOOK.d; LOOK.pitch = CAMLOOK.p; LOOK.yaw = CAMLOOK.yaw; }
+    const tx = CAMLOOK.on ? CAMLOOK.x : P.pos.x, tz = CAMLOOK.on ? CAMLOOK.z : P.pos.z;
     const k = snap ? 1 : Math.min(1, dt * 6);
     camTarget.x += (tx - camTarget.x) * k;
     camTarget.z += (tz - camTarget.z) * k;
-    const py = P.y;
+    const py = CAMLOOK.on ? CAMLOOK.y : P.y;
     if (G && !G.fallback) {
       const D = LOOK.dist;
       /* 90°(바로 위에서 내려다보기)에서도 화면이 뒤집히지 않게 아주 작은 수평 오프셋을 남긴다 */
@@ -2845,6 +2852,7 @@
     updatePlayer(dt);
     if (!INT.open) updateNPCs(dt);
     if (!INT.open && !G.fallback) updateWilds(dt);
+    if (!INT.open && !G.fallback) updateLitterJobs(dt);   /* 38차 — 어지르기·분류하기 실동작 */
     /* 500×500 — 가까운 지형/자연물만 만들고 먼 것은 버린다 */
     if (!INT.open) {
       if ((tick.chT = (tick.chT || 0) + dt) > 0.2) { tick.chT = 0; updateTerrain(P.pos.x, P.pos.z); updateProps(P.pos.x, P.pos.z); }
@@ -4265,6 +4273,20 @@
   }
 
   function pickupGround(g) {
+    /* 38차 — 어질러진 쓰레기는 '치우기'로 처리한다(가방을 채우지 않고 코인·청소 기록).
+       과일·제작 재료는 그대로 가방에 들어온다. */
+    const lk = litterGroup(g.name);
+    if (lk && (g.cat === '쓰레기' || SCATTER_POOL.indexOf(lk) >= 0)) {
+      const i0 = PS.ground.indexOf(g);
+      if (i0 >= 0) PS.ground.splice(i0, 1);
+      PS.stats.cleaned = (PS.stats.cleaned || 0) + 1;
+      PS.stats.sorted = (PS.stats.sorted || 0) + 1;
+      PS.coins = (PS.coins || 0) + 4;
+      refreshGroundMeshes(); saveState(); updateHUD();
+      toast('🧹 ' + g.icon + ' ' + g.name + '을(를) 치웠어요 (+4 코인)');
+      SND.coin && SND.coin();
+      return;
+    }
     const res = addItem(g.name, g.icon, 1, { cat: g.cat, stack1: g.cat === '음식' });
     if (!res.ok) { toast('가방이 가득 찼어요! 먼저 하나를 비워 주세요.'); return; }
     const i = PS.ground.indexOf(g);
@@ -5929,6 +5951,9 @@
   function itemShape(name, cat) {
     const g = new THREE.Group();
     const n = String(name || '');
+    /* 38차 — 어지르기로 뿌려지는 쓰레기·과일·재료는 실제로 구분되는 3D 모델을 쓴다.
+       (깡통·빈병·해진 신발·타이어·쓰레기봉투 / 사과·나무열매 / 나뭇가지·돌·풀·점토) */
+    if (litterModel(g, n)) return g;
     const wood = /나무|장작|목재|막대/.test(n);
     const stone = /돌|광석|철|금|바위/.test(n);
     const fruit = /과일|열매|사과|배|딸기|복숭아|체리|포도/.test(n);
@@ -6004,6 +6029,110 @@
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.38, 18), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
     return g;
+  }
+
+  /* ══════════ 38차 · 쓰레기·과일·재료 3D 모델 ══════════
+     어지르기 포켓몬이 뿌리는 물건을 바닥에서 바로 알아볼 수 있게 종류별 메시를 만든다. */
+  function litterModel(g, n) {
+    const toon = function (c) { return new THREE.MeshToonMaterial({ color: c }); };
+    const mesh = function (geo, mat, x, y, z, rx, ry, rz) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x || 0, y || 0, z || 0);
+      m.rotation.set(rx || 0, ry || 0, rz || 0);
+      g.add(m); return m;
+    };
+    if (/깡통/.test(n)) {
+      /* 깡통 — 은색 원통에 윗면 테두리, 한쪽이 찌그러진 모양 */
+      const body = mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.26, 12), toon(0xBFC6CE), 0, 0.13, 0);
+      body.scale.set(1, 1, 0.86); body.rotation.z = 0.28;
+      mesh(new THREE.CylinderGeometry(0.104, 0.104, 0.02, 12), toon(0xE4E9EE), 0.035, 0.255, 0, 0.28, 0, 0.1);
+      mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.01, 10), toon(0x8A929A), 0.045, 0.262, 0, 0.28, 0, 0.1);
+      const label = mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.10, 12), toon(0xE4573D), 0, 0.13, 0, 0, 0, 0.28);
+      label.scale.set(1, 1, 0.88);
+      return true;
+    }
+    if (/빈병|유리병/.test(n)) {
+      /* 빈병 — 초록 유리 몸통 + 가는 목 + 뚜껑, 눕혀서 굴러다니는 모양 */
+      const mat = new THREE.MeshToonMaterial({ color: 0x4F9A58, transparent: true, opacity: 0.9 });
+      const b = mesh(new THREE.CylinderGeometry(0.085, 0.10, 0.30, 12), mat, 0, 0.11, 0, 0, 0, Math.PI / 2);
+      b.position.set(-0.06, 0.11, 0.02);
+      mesh(new THREE.CylinderGeometry(0.088, 0.10, 0.09, 12), toon(0xF2F0E4), -0.06, 0.11, 0.02, 0, 0, Math.PI / 2);
+      mesh(new THREE.CylinderGeometry(0.038, 0.062, 0.13, 10), new THREE.MeshToonMaterial({ color: 0x2E6E3A, transparent: true, opacity: 0.95 }), 0.13, 0.11, 0.02, 0, 0, Math.PI / 2);
+      mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), toon(0xD8C070), 0.20, 0.11, 0.02, 0, 0, Math.PI / 2);
+      return true;
+    }
+    if (/해진 신발|낡은 신발|신발/.test(n)) {
+      /* 해진 신발 — 밑창 + 찢어진 앞코(구멍) */
+      mesh(new THREE.BoxGeometry(0.44, 0.03, 0.21), toon(0xEDE8DC), 0, 0.02, 0);
+      mesh(new THREE.BoxGeometry(0.42, 0.05, 0.20), toon(0x6B4A34), 0, 0.055, 0);
+      mesh(new THREE.BoxGeometry(0.24, 0.15, 0.19), toon(0x8A6446), -0.07, 0.14, 0);
+      mesh(new THREE.BoxGeometry(0.10, 0.13, 0.175), toon(0x5C402E), 0.14, 0.13, 0, 0, 0, -0.18);
+      /* 찢어진 구멍 — 어두운 판 */
+      mesh(new THREE.BoxGeometry(0.07, 0.07, 0.10), toon(0x2A211B), -0.03, 0.19, 0.0, 0, 0, 0.3);
+      mesh(new THREE.BoxGeometry(0.40, 0.02, 0.21), toon(0x3E2C20), 0, 0.02, 0);
+      return true;
+    }
+    if (/타이어/.test(n)) {
+      /* 타이어 — 검은 토러스 + 트레드 + 휠 */
+      mesh(new THREE.TorusGeometry(0.20, 0.085, 8, 18), toon(0x2B2F33), 0, 0.10, 0, -Math.PI / 2, 0, 0);
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        mesh(new THREE.BoxGeometry(0.05, 0.03, 0.10), toon(0x3A4046), Math.cos(a) * 0.255, 0.115, Math.sin(a) * 0.255, 0, -a, 0);
+      }
+      mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.05, 12), toon(0x9AA0A6), 0, 0.105, 0);
+      return true;
+    }
+    if (/쓰레기봉투|봉투|쓰레기/.test(n)) {
+      /* 쓰레기봉투 — 부풀은 검은 봉지 + 묶은 목 + 삐져나온 것 */
+      const bag = mesh(new THREE.SphereGeometry(0.20, 10, 8), toon(0x3A4740), 0, 0.17, 0);
+      bag.scale.set(1, 1.15, 0.95);
+      mesh(new THREE.SphereGeometry(0.11, 8, 6), toon(0x5A6A60), -0.06, 0.22, 0.10);
+      mesh(new THREE.TorusGeometry(0.055, 0.016, 5, 10), toon(0xEDE6C8), 0, 0.345, 0, Math.PI / 2, 0, 0);
+      mesh(new THREE.ConeGeometry(0.075, 0.11, 8), toon(0x2A352E), 0, 0.40, 0);
+      mesh(new THREE.BoxGeometry(0.05, 0.10, 0.05), toon(0x7A5A3A), 0.05, 0.40, 0.0, 0.3, 0.4, 0.2);
+      mesh(new THREE.BoxGeometry(0.04, 0.08, 0.04), toon(0xC0392B), -0.06, 0.39, 0.03, -0.2, 0.5, 0.3);
+      return true;
+    }
+    if (/사과/.test(n)) {
+      mesh(new THREE.SphereGeometry(0.17, 12, 10), toon(0xD8402E), 0, 0.17, 0);
+      mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 5), toon(0x6B4A2A), 0, 0.35, 0);
+      mesh(new THREE.SphereGeometry(0.06, 6, 5), toon(0x4F9A48), 0.05, 0.32, 0.02);
+      return true;
+    }
+    if (/나무열매|열매|과일|베리/.test(n)) {
+      mesh(new THREE.SphereGeometry(0.15, 10, 8), toon(0xE86A9A), 0, 0.15, 0);
+      mesh(new THREE.SphereGeometry(0.13, 10, 8), toon(0xF2A03C), 0.11, 0.13, 0.06);
+      mesh(new THREE.ConeGeometry(0.05, 0.12, 5), toon(0x4F9A48), 0, 0.32, 0, 0.2, 0, 0.3);
+      return true;
+    }
+    if (/^풀$|풀잎|풀뿌리/.test(n)) {
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * Math.PI * 2;
+        mesh(new THREE.ConeGeometry(0.035, 0.26, 4), toon(i % 2 ? 0x4F9A48 : 0x6BB85A),
+          Math.cos(a) * 0.05, 0.13, Math.sin(a) * 0.05, Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25);
+      }
+      return true;
+    }
+    if (/점토|진흙/.test(n)) {
+      const c = mesh(new THREE.SphereGeometry(0.16, 9, 7), toon(0x9A6A4A), 0, 0.10, 0);
+      c.scale.set(1.2, 0.65, 1.0);
+      return true;
+    }
+    if (/나뭇가지/.test(n)) {
+      mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.44, 6), toon(0x8A5E3A), 0, 0.10, 0, 0, 0, Math.PI / 2.2);
+      mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.18, 5), toon(0x9A6A44), 0.10, 0.18, 0.03, 0, 0, 0.6);
+      return true;
+    }
+    if (/^돌$|자갈/.test(n)) {
+      mesh(new THREE.DodecahedronGeometry(0.16, 0), toon(0x9A9488), 0, 0.13, 0, 0.4, 0.7, 0.2);
+      return true;
+    }
+    if (/모래/.test(n)) {
+      const m = mesh(new THREE.SphereGeometry(0.18, 9, 6, 0, Math.PI * 2, 0, Math.PI / 2), toon(0xE2CE9A), 0, 0.02, 0);
+      m.scale.set(1, 0.7, 1);
+      return true;
+    }
+    return false;
   }
 
   /* ══════════ HUD ══════════ */
@@ -6373,7 +6502,7 @@
       facility: panelInfo, decor: panelDecor, roomdecor: panelRoomDecor, mail: panelMail,
       skill: panelSkill, mission: panelMission, profile: panelProfile, status: panelStatus, album: panelAlbum,
       emote: panelEmote,
-      process: panelProcess, friend: panelFriend, build: panelBuild, dye: panelDye
+      process: panelProcess, friend: panelFriend, build: panelBuild, dye: panelDye, litter: panelLitter
     }[curPanel];
     p.innerHTML = '<div class="p3p-head"><b>' + panelTitle(curPanel) + '</b><button class="p3p-x" id="p3p-x" aria-label="닫기">✕</button></div><div class="p3p-body" id="p3p-body"></div>';
     p.querySelector('#p3p-x').addEventListener('click', function () { closePanel(); });
@@ -7056,6 +7185,10 @@
     body.innerHTML = '';
     const list = hiredList();
     body.appendChild(el('div', 'p3p-info', '👥 친구 <b>' + list.length + ' / ' + hireCap() + '</b> (Lv.' + (PS.level || 1) + ' 기준) · 맡긴 일 <b>' + jobList().length + '</b>건'));
+    /* 38차 — 어지르기·분류하기는 실제 월드에서 일한다(전용 판) */
+    const bL = el('button', 'btn wide', '🗑️ 어지르기 · 🧺 분류하기 판 열기');
+    bL.addEventListener('click', function () { closePanel(true); openPanel('litter'); });
+    body.appendChild(bL);
     /* 채용 — 지금 섬에 있는 야생 포켓몬 중 친해진 친구 */
     const near = (typeof wilds !== 'undefined') ? wilds.slice(0, 8) : [];
     body.appendChild(el('div', 'p3p-sec', '🤝 지금 섬에 있는 포켓몬'));
@@ -7127,7 +7260,7 @@
         kd.appendChild(b);
       });
       body.appendChild(kd);
-      body.appendChild(el('div', 'p3p-note', '분류 친구는 바닥에 떨어진 ' + (PS.sortKind || '쓰레기') + ' 를 주워 가방에 넣어요.'));
+      body.appendChild(el('div', 'p3p-note', '38차부터는 「🗑️ 어지르기 · 🧺 분류하기」 판에서 <b>모을 물건 1가지</b>와 <b>모을 장소</b>를 정하면, 분류 친구가 실제로 걸어다니며 그 물건만 주워 지정한 곳에 모아요.'));
     }
     body.appendChild(el('div', 'p3p-note', '어지르기 친구는 섬에 쓰레기를 뿌리고, 분류 친구는 그 쓰레기를 종류별로 주워요. 채집·가공 친구는 재료를 모아 와요.'));
   }
@@ -7185,6 +7318,533 @@
         }
       }
     });
+  }
+
+  /* ══════════ 38차 · 어지르기 / 분류하기 실제 월드 동작 ══════════
+     요구: 어지르기 포켓몬이 실제 쓰레기(깡통·빈병·해진 신발·타이어·쓰레기봉투)와
+     과일·제작 재료를 섬 여기저기 뿌리고 다니고, 분류하기 포켓몬은 사용자가 지정한
+     '한 가지 종류'만 주워 사용자가 지정한 '한 장소'에 차곡차곡 모은다.
+     — 포켓몬은 실제로 3D 월드를 걸어 다니고, 물건은 머리 위에 들어 옮긴다.
+     — 모인 물건은 그 자리에 쌓여 보이고(더미), 진행/완료를 알려 준다. */
+  const LITTER_KINDS = [
+    { k: '깡통', icon: '🥫', cat: '쓰레기' },
+    { k: '빈병', icon: '🍾', cat: '쓰레기' },
+    { k: '해진 신발', icon: '👟', cat: '쓰레기' },
+    { k: '타이어', icon: '🛞', cat: '쓰레기' },
+    { k: '쓰레기봉투', icon: '🗑️', cat: '쓰레기' },
+    { k: '과일', icon: '🍎', cat: '음식' },
+    { k: '제작 재료', icon: '🌿', cat: '재료' }
+  ];
+  const SCATTER_POOL = ['깡통', '빈병', '해진 신발', '타이어', '쓰레기봉투'];
+  const FRUIT_POOL = ['사과', '나무열매'];
+  const MAT_POOL = ['나뭇가지', '돌', '풀', '점토'];
+  const LITTER_CAP = 100;   /* 바닥에 쌓이는 최대 개수(성능·가독성) */
+
+  function litterGroup(name) {
+    const n = String(name || '');
+    if (/깡통/.test(n)) return '깡통';
+    if (/빈병|유리병/.test(n)) return '빈병';
+    if (/해진 신발|낡은 신발|신발|장화/.test(n)) return '해진 신발';
+    if (/타이어/.test(n)) return '타이어';
+    if (/쓰레기봉투|봉투|쓰레기/.test(n)) return '쓰레기봉투';
+    if (/사과|나무열매|열매|과일|베리/.test(n)) return '과일';
+    if (/나뭇가지|^돌$|^풀$|점토|진흙|모래/.test(n) || isMat(n)) return '제작 재료';
+    return null;
+  }
+  function litterLabel(kind) {
+    const d = LITTER_KINDS.find(function (x) { return x.k === kind; });
+    return d ? d.icon + ' ' + d.k : kind;
+  }
+  function litterOnGround() { return PS.ground.filter(function (g) { return !!litterGroup(g.name); }); }
+  function litterCounts() {
+    const out = {};
+    LITTER_KINDS.forEach(function (d) { out[d.k] = 0; });
+    PS.ground.forEach(function (g) { const k = litterGroup(g.name); if (k) out[k] = (out[k] || 0) + 1; });
+    return out;
+  }
+  /* 이름 → 그 종류의 대표 물건(뿌릴 때) */
+  function litterItemFor(kind) {
+    if (kind === '깡통') return { name: '깡통', icon: '🥫', cat: '쓰레기' };
+    if (kind === '빈병') return { name: '빈병', icon: '🍾', cat: '쓰레기' };
+    if (kind === '해진 신발') return { name: '해진 신발', icon: '👟', cat: '쓰레기' };
+    if (kind === '타이어') return { name: '타이어', icon: '🛞', cat: '쓰레기' };
+    if (kind === '쓰레기봉투') return { name: '쓰레기봉투', icon: '🗑️', cat: '쓰레기' };
+    if (kind === '과일') { const f = pick(FRUIT_POOL); return { name: f, icon: f === '사과' ? '🍎' : '🍓', cat: '음식' }; }
+    const m = pick(MAT_POOL);
+    return { name: m, icon: m === '돌' ? '🪨' : m === '점토' ? '🧱' : m === '풀' ? '🌿' : '🪵', cat: '재료' };
+  }
+  function litterPlaceNear(cx, cz, radius) {
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, r = 1.2 + Math.random() * (radius || 5);
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      if (x < 2 || z < 2 || x > SIZE - 3 || z > SIZE - 3) continue;
+      if (W.isWater(x, z) || W.hAt(x, z) < SEA + 0.25) continue;
+      if (blockedStep(x, z)) continue;
+      const tx = Math.round(x), ty = Math.round(z);
+      if (PS.ground.some(function (g) { return g.x === tx && g.y === ty; })) continue;
+      return { x: tx, y: ty };
+    }
+    return null;
+  }
+
+  /* ── 포켓몬이 실제로 걷는다 ── */
+  function makeJobWorker(monId, name, h) {
+    if (!G || G.fallback || !worldRoot) return null;
+    const obj = E3D.monSprite(monId, h || 1.35);
+    if (E3D.monAnim) E3D.monAnim(obj, 'walk');
+    const tag = E3D.nameTag(name || '', { scale: 0.0046 });
+    tag.position.set(0, (h || 1.35) + 0.62, 0);
+    obj.add(tag);
+    worldRoot.add(obj);
+    return obj;
+  }
+  function workerStep(w, dt, tx, tz, speed) {
+    const dx = tx - w.pos.x, dz = tz - w.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.0001) return 0;
+    const sp = Math.min(d, (speed || 3.2) * dt);
+    let nx = w.pos.x + dx / d * sp, nz = w.pos.z + dz / d * sp;
+    /* 물로 들어가려 하면 비켜서 걷는다 */
+    if (W.isWater(nx, nz) && W.hAt(nx, nz) < SEA + 0.05) {
+      w.side = w.side || (Math.random() < 0.5 ? 1 : -1);
+      const ang = Math.atan2(dz, dx) + w.side * Math.PI / 2;
+      nx = w.pos.x + Math.cos(ang) * sp; nz = w.pos.z + Math.sin(ang) * sp;
+      if (W.isWater(nx, nz)) { nx = w.pos.x; nz = w.pos.z; }
+    }
+    w.pos.x = nx; w.pos.z = nz;
+    const gy = Math.max(W.hAt(nx, nz), SEA);
+    w.y = gy;
+    if (w.obj) {
+      w.obj.position.set(nx, gy, nz);
+      w.obj.rotation.y = Math.atan2(dx, dz);
+    }
+    return d;
+  }
+  function workerHold(w, item) {
+    if (!w.obj) return;
+    if (w.hold && w.hold.parent) w.obj.remove(w.hold);
+    w.hold = null;
+    if (!item) return;
+    const g = itemShape(item.name, item.cat);
+    g.scale.setScalar(1.05);
+    g.position.set(0, 1.35, 0);
+    g.traverse(function (o) { if (o.isMesh) o.userData.noHalo = 1; });
+    w.obj.add(g);
+    w.hold = g;
+  }
+
+  /* ── 🗑️ 어지르기 — 포켓몬이 돌아다니며 실제로 뿌린다 ── */
+  const SCAT = { list: [], on: false, t: 0 };
+  function scatterSpecies() {
+    const out = [];
+    hiredList().forEach(function (f) { if (canDoJob(f.mon, 'scatter')) out.push({ mon: f.mon, name: f.name }); });
+    if (!out.length) jobSpecies('scatter', 2).forEach(function (p) { out.push({ mon: p.i, name: p.k }); });
+    return out.slice(0, 2);
+  }
+  function scatterSpawn() {
+    scatterClear();
+    const specs = scatterSpecies();
+    const home = homeDoorPos();
+    specs.forEach(function (sp, i) {
+      const a = Math.random() * Math.PI * 2;
+      const x = home.x + Math.cos(a) * (4 + i * 2), z = home.z + Math.sin(a) * (4 + i * 2);
+      const obj = makeJobWorker(sp.mon, '🗑️ ' + sp.name, 1.3);
+      if (!obj) return;
+      obj.position.set(x, Math.max(W.hAt(x, z), SEA), z);
+      SCAT.list.push({ mon: sp.mon, name: sp.name, obj: obj, pos: { x: x, z: z }, y: 0, home: { x: x, z: z }, tx: x, tz: z, t: 1.5 + Math.random() * 2, tt: 0, side: 1 });
+    });
+  }
+  function scatterClear() {
+    SCAT.list.forEach(function (w) { if (w.obj && w.obj.parent) w.obj.parent.remove(w.obj); });
+    SCAT.list.length = 0;
+    TOSS.length = 0;
+  }
+  /* 뿌리는 순간 — 물건이 포켓몬 손에서 바닥으로 포물선을 그리며 날아간다 */
+  const TOSS = [];
+  function tossTo(w, item, spot) {
+    if (!G || G.fallback || !worldRoot) return;
+    const g = itemShape(item.name, item.cat);
+    g.scale.setScalar(0.9);
+    const from = { x: w.pos.x, y: (w.y || 0) + 1.2, z: w.pos.z };
+    const to = { x: spot.x + 0.5, y: Math.max(W.hAt(spot.x, spot.y), SEA), z: spot.y + 0.5 };
+    g.position.set(from.x, from.y, from.z);
+    worldRoot.add(g);
+    TOSS.push({ obj: g, from: from, to: to, t: 0, dur: 0.45 });
+  }
+  function tossTick(dt) {
+    for (let i = TOSS.length - 1; i >= 0; i--) {
+      const s = TOSS[i];
+      s.t += dt;
+      const k = Math.min(1, s.t / s.dur);
+      s.obj.position.x = s.from.x + (s.to.x - s.from.x) * k;
+      s.obj.position.z = s.from.z + (s.to.z - s.from.z) * k;
+      s.obj.position.y = s.from.y + (s.to.y - s.from.y) * k + Math.sin(k * Math.PI) * 1.1;
+      s.obj.rotation.x += dt * 6; s.obj.rotation.z += dt * 4;
+      if (k >= 1) { if (s.obj.parent) s.obj.parent.remove(s.obj); TOSS.splice(i, 1); }
+    }
+  }
+  function scatterOne(w, n) {
+    let made = 0;
+    for (let i = 0; i < (n || 1); i++) {
+      if (PS.ground.length >= LITTER_CAP + 20) break;
+      const spot = litterPlaceNear(w.pos.x, w.pos.z, 5.5);
+      if (!spot) continue;
+      const kind = pick(SCATTER_POOL.concat(Math.random() < 0.28 ? ['과일'] : [], Math.random() < 0.28 ? ['제작 재료'] : []));
+      const it = litterItemFor(kind);
+      PS.ground.push({ name: it.name, icon: it.icon, cat: it.cat, x: spot.x, y: spot.y, n: 1 });
+      tossTo(w, it, spot);
+      PS.stats.scattered = (PS.stats.scattered || 0) + 1;
+      made++;
+    }
+    if (made) { refreshGroundMeshes(); saveState(); }
+    return made;
+  }
+  /* 어지르기 버튼 — 플레이어 주변에 바로 뿌린다 */
+  function scatterBurst(n) {
+    if (!G || G.fallback) return 0;
+    const fake = { pos: { x: P.pos.x, z: P.pos.z }, y: P.y };
+    let made = 0;
+    for (let i = 0; i < (n || 5); i++) {
+      if (PS.ground.length >= LITTER_CAP + 20) break;
+      const spot = litterPlaceNear(P.pos.x, P.pos.z, 7);
+      if (!spot) continue;
+      const kind = pick(SCATTER_POOL);
+      const it = litterItemFor(kind);
+      PS.ground.push({ name: it.name, icon: it.icon, cat: it.cat, x: spot.x, y: spot.y, n: 1 });
+      tossTo(fake, it, spot);
+      PS.stats.scattered = (PS.stats.scattered || 0) + 1;
+      made++;
+    }
+    if (made) { refreshGroundMeshes(); saveState(); toast('🗑️ 어질러 놓았어요 — ' + made + '개를 뿌렸어요'); }
+    return made;
+  }
+  function scatterTick(dt) {
+    const w = SCAT.list;
+    if (!w.length) return;
+    if (!SCAT.on) { scatterClear(); return; }
+    w.forEach(function (m) {
+      /* 배회 — 집 근처를 자유롭게 돌아다니며 */
+      if (dist(m.pos.x, m.pos.z, m.tx, m.tz) < 1.2) {
+        m.t -= dt;
+        if (m.t <= 0) {
+          const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 9;
+          let nx = m.home.x + Math.cos(a) * r, nz = m.home.z + Math.sin(a) * r;
+          if (W.isWater(nx, nz) || W.hAt(nx, nz) < SEA + 0.2) { nx = m.home.x; nz = m.home.z; }
+          m.tx = nx; m.tz = nz; m.t = 2 + Math.random() * 2.5;
+        }
+      } else workerStep(m, dt, m.tx, m.tz, 2.4);
+      /* 2.4~4초마다 1~2개 뿌리기 */
+      m.tt += dt;
+      if (m.tt > 2.4 + Math.random() * 1.6) {
+        m.tt = 0;
+        scatterOne(m, 1 + (Math.random() < 0.45 ? 1 : 0));
+      }
+    });
+  }
+
+  /* ── 🧺 분류하기 — 지정한 종류를 지정한 장소로 모은다 ── */
+  let SORT_WORK = null;
+  const PILE_OBJ = { group: null };
+  function sortDestList() {
+    const out = [];
+    const hp = homeDoorPos();
+    out.push({ id: 'home', label: '집 앞', x: hp.x, z: hp.z + 1.2 });
+    const shop = W.buildings.find(function (b) { return b.kind === 'shop'; });
+    if (shop) out.push({ id: 'shop', label: '나모상점 앞', x: shop.cx, z: shop.cy + shop.h / 2 + 1.6 });
+    const plaza = W.buildings.find(function (b) { return b.kind === 'plaza'; });
+    if (plaza) out.push({ id: 'plaza', label: '광장', x: plaza.cx, z: plaza.cy + 1.2 });
+    const mu = W.buildings.find(function (b) { return b.kind === 'museum'; });
+    if (mu) out.push({ id: 'museum', label: '박물관 앞', x: mu.cx, z: mu.cy + mu.h / 2 + 1.6 });
+    out.push({ id: 'here', label: '지금 내 위치', x: P.pos.x, z: P.pos.z });
+    return out;
+  }
+  function sortDest(id) {
+    const list = sortDestList();
+    const d = list.find(function (x) { return x.id === id; }) || list[0];
+    return { id: d.id, label: d.label, x: Math.round(d.x), z: Math.round(d.z) };
+  }
+  function sortHelpers() {
+    const out = [];
+    hiredList().forEach(function (f) { if (canDoJob(f.mon, 'sort')) out.push({ mon: f.mon, name: f.name }); });
+    return out;
+  }
+  function sortStart(kind, destId, monId) {
+    if (!G || G.fallback) return { ok: false, why: 'no-world' };
+    kind = kind || '깡통';
+    const dest = sortDest(destId || 'home');
+    let mon = monId, name = '';
+    if (mon) {
+      const f = hiredList().find(function (x) { return x.mon === mon; });
+      name = f ? f.name : ((window.POKOPIA_BY_ID || {})[mon] || {}).k || '분류 친구';
+    } else {
+      const h = sortHelpers();
+      if (h.length) { mon = h[0].mon; name = h[0].name; }
+      else { const sp = jobSpecies('sort', 1)[0]; if (!sp) return { ok: false, why: 'no-sort-mon' }; mon = sp.i; name = sp.k; }
+    }
+    sortStop(true);
+    const start = { x: dest.x + 2.2, z: dest.z + 2.2 };
+    const obj = makeJobWorker(mon, '🧺 ' + name, 1.3);
+    if (obj) obj.position.set(start.x, Math.max(W.hAt(start.x, start.z), SEA), start.z);
+    SORT_WORK = {
+      mon: mon, name: name, kind: kind, dest: dest, obj: obj,
+      pos: { x: start.x, z: start.z }, y: 0, state: 'idle', target: null, scanT: 0,
+      carried: 0, delivered: 0, total: litterOnGround().filter(function (g) { return litterGroup(g.name) === kind; }).length,
+      t: 0, done: false, side: 1
+    };
+    PS.sortJob = { mon: mon, name: name, kind: kind, destId: dest.id, dest: dest, delivered: 0, active: true };
+    saveState();
+    toast('🧺 ' + name + '에게 분류를 맡겼어요 — ' + litterLabel(kind) + ' → ' + dest.label);
+    return { ok: true, mon: mon, name: name, kind: kind, dest: dest, total: SORT_WORK.total };
+  }
+  function sortStop(silent) {
+    if (SORT_WORK) {
+      if (SORT_WORK.obj && SORT_WORK.obj.parent) SORT_WORK.obj.parent.remove(SORT_WORK.obj);
+      SORT_WORK = null;
+    }
+    if (PS && PS.sortJob) { PS.sortJob = null; if (!silent) saveState(); }
+  }
+  function sortPickTarget(w) {
+    let best = null, bd = 1e9;
+    PS.ground.forEach(function (g) {
+      if (litterGroup(g.name) !== w.kind) return;
+      const d = dist(w.pos.x, w.pos.z, g.x + 0.5, g.y + 0.5);
+      if (d < bd && d < 90) { bd = d; best = g; }
+    });
+    return best;
+  }
+  function sortTick(dt) {
+    const w = SORT_WORK;
+    if (!w) return;
+    w.t += dt;
+    if (w.state === 'idle' || w.state === 'wait') {
+      w.scanT += dt;
+      if (w.scanT < 0.5) return;
+      w.scanT = 0;
+      const tg = sortPickTarget(w);
+      if (!tg) {
+        if (!w.done) {
+          w.done = true;
+          if (w.delivered > 0) {
+            toast('🧺 분류 완료! ' + litterLabel(w.kind) + ' ' + w.delivered + '개를 ' + w.dest.label + '에 모았어요 (+30 코인)');
+            PS.coins = (PS.coins || 0) + 30;
+            addExp(8); updateHUD(); saveState();
+            if (window.SND && SND.ok) SND.ok();
+          } else {
+            toast('🧺 지금은 바닥에 ' + litterLabel(w.kind) + '이(가) 없어요 — 어지르기로 먼저 뿌려 보세요');
+          }
+        }
+        return;
+      }
+      w.done = false;
+      w.target = tg; w.state = 'toItem';
+      return;
+    }
+    if (w.state === 'toItem') {
+      const tg = w.target;
+      if (!tg || PS.ground.indexOf(tg) < 0) { w.target = null; w.state = 'idle'; return; }
+      const d = workerStep(w, dt, tg.x + 0.5, tg.y + 0.5, 3.6);
+      if (d < 0.75) {
+        /* 줍기 — 바닥에서 사라지고 머리 위로 올라간다 */
+        const i = PS.ground.indexOf(tg);
+        if (i >= 0) PS.ground.splice(i, 1);
+        refreshGroundMeshes();
+        w.carried = 1; w.carryItem = { name: tg.name, cat: tg.cat };
+        workerHold(w, w.carryItem);
+        w.state = 'toDest';
+        PS.stats.sorted = (PS.stats.sorted || 0) + 1;
+        bumpStat('sortHelp');
+        toast('🧺 ' + w.name + '이(가) ' + tg.name + '을(를) 주웠어요 (' + (w.delivered + 1) + '/' + Math.max(w.total, w.delivered + 1) + ')');
+        saveState();
+      }
+      return;
+    }
+    if (w.state === 'toDest') {
+      const d = workerStep(w, dt, w.dest.x + 0.5, w.dest.z + 0.5, 3.4);
+      if (d < 1.1) {
+        workerHold(w, null);
+        w.carried = 0;
+        w.delivered++;
+        addToPile(w.dest, w.kind, w.carryItem ? w.carryItem.name : w.kind);
+        if (PS.sortJob) { PS.sortJob.delivered = w.delivered; }
+        w.state = 'idle';
+        const left = litterOnGround().filter(function (g) { return litterGroup(g.name) === w.kind; }).length;
+        toast('🧺 ' + w.dest.label + '에 ' + (w.carryItem ? w.carryItem.name : w.kind) + '을(를) 모았어요 — ' + w.delivered + '개 (남은 ' + left + '개)');
+        saveState();
+      }
+      return;
+    }
+  }
+
+  /* ── 모인 더미 — 지정한 장소에 차곡차곡 쌓여 보인다 ── */
+  function ensurePileGroup() {
+    if (!G || G.fallback || !worldRoot) return null;
+    if (!PILE_OBJ.group || !PILE_OBJ.group.parent) {
+      PILE_OBJ.group = new THREE.Group();
+      worldRoot.add(PILE_OBJ.group);
+    }
+    return PILE_OBJ.group;
+  }
+  function addToPile(dest, kind, itemName) {
+    if (!Array.isArray(PS.sortPiles)) PS.sortPiles = [];
+    let p = PS.sortPiles.find(function (x) { return x.kind === kind && Math.hypot(x.x - dest.x, x.z - dest.z) < 4; });
+    if (!p) { p = { x: dest.x, z: dest.z, label: dest.label, kind: kind, count: 0 }; PS.sortPiles.push(p); }
+    p.count++;
+    p.last = itemName;
+    refreshSortPiles();
+  }
+  function refreshSortPiles() {
+    const grp = ensurePileGroup();
+    if (!grp) return;
+    while (grp.children.length) { const c = grp.children.pop(); grp.remove(c); }
+    (PS.sortPiles || []).forEach(function (p) {
+      const g = new THREE.Group();
+      const it = litterItemFor(p.kind);
+      const n = Math.min(16, p.count);
+      for (let i = 0; i < n; i++) {
+        const m = itemShape(it.name, it.cat);
+        m.scale.setScalar(1.0);
+        const row = Math.floor(i / 8), idx = i % 8;
+        const a = idx / 8 * Math.PI * 2 + row * 0.35;
+        m.position.set(Math.cos(a) * 0.42, row * 0.24, Math.sin(a) * 0.42);
+        m.rotation.y = a;
+        g.add(m);
+      }
+      g.position.set(p.x + 0.5, Math.max(W.hAt(p.x, p.z), SEA), p.z + 0.5);
+      const tag = E3D.nameTag(litterLabel(p.kind) + ' ' + p.count + '개', { scale: 0.0042 });
+      tag.position.set(0, 0.85 + Math.min(2.0, p.count * 0.06), 0);
+      g.add(tag);
+      grp.add(g);
+    });
+  }
+
+  /* ── 매 프레임 ── */
+  let LITTER_FROZEN = false;
+  function updateLitterJobs(dt) {
+    if (LITTER_FROZEN) return;
+    try { tossTick(dt); } catch (e) { }
+    try { scatterTick(dt); } catch (e) { }
+    try { sortTick(dt); } catch (e) { }
+  }
+  /* 저장에서 돌아온 분류 작업 복원 */
+  function restoreSortJob() {
+    if (!PS || !PS.sortJob || !PS.sortJob.active) return;
+    try {
+      const j = PS.sortJob;
+      const dest = j.dest && j.dest.x != null ? j.dest : sortDest(j.destId || 'home');
+      const start = { x: dest.x + 2.2, z: dest.z + 2.2 };
+      const obj = makeJobWorker(j.mon, '🧺 ' + j.name, 1.3);
+      if (obj) obj.position.set(start.x, Math.max(W.hAt(start.x, start.z), SEA), start.z);
+      SORT_WORK = { mon: j.mon, name: j.name, kind: j.kind, dest: dest, obj: obj, pos: start, y: 0,
+        state: 'idle', target: null, scanT: 0, carried: 0, delivered: j.delivered || 0,
+        total: 0, t: 0, done: false, side: 1 };
+    } catch (e) { }
+  }
+
+  /* ── 패널: 🗑️ 어지르기 · 🧺 분류하기 ── */
+  function panelLitter(body) {
+    body.innerHTML = '';
+    const cnt = litterCounts();
+    const total = Object.keys(cnt).reduce(function (a, k) { return a + cnt[k]; }, 0);
+    body.appendChild(el('div', 'p3p-info', '🧹 바닥에 어질러진 물건 <b>' + total + '</b>개 · ' +
+      LITTER_KINDS.map(function (d) { return d.icon + ' ' + cnt[d.k]; }).join(' · ')));
+    /* 어지르기 */
+    body.appendChild(el('div', 'p3p-sec', '🗑️ 어지르기'));
+    const g1 = el('div', 'p3p-tools');
+    const bAuto = el('button', 'p3p-tab' + (SCAT.on ? ' on' : ''), SCAT.on ? '⏹️ 자동 어지르기 멈추기' : '▶️ 자동 어지르기 시작');
+    bAuto.onclick = function () {
+      SCAT.on = !SCAT.on; PS.scatterAuto = SCAT.on;
+      if (SCAT.on) { scatterSpawn(); toast('🗑️ 어지르기 포켓몬이 섬을 어지르기 시작했어요'); }
+      else { scatterClear(); toast('🗑️ 어지르기를 멈췄어요'); }
+      saveState(); renderPanel();
+    };
+    g1.appendChild(bAuto);
+    const bNow = el('button', 'p3p-tab', '💥 지금 6개 어지르기');
+    bNow.onclick = function () { const n = scatterBurst(6); renderPanel(); return n; };
+    g1.appendChild(bNow);
+    body.appendChild(g1);
+    const helpers = scatterSpecies();
+    body.appendChild(el('div', 'p3p-note', '어지르기 포켓몬: <b>' + (helpers.map(function (h) { return h.name; }).join(' · ') || '없음') +
+      '</b> — 자동으로 켜면 이 포켓몬들이 집 근처를 돌아다니며 2~4초마다 깡통·빈병·해진 신발·타이어·쓰레기봉투와 가끔 과일·재료를 뿌려요. 바닥의 물건은 걸어가서 주울 수 있어요.'));
+    /* 분류하기 */
+    body.appendChild(el('div', 'p3p-sec', '🧺 분류하기 — ① 모을 물건'));
+    if (!PS.litterKind) PS.litterKind = '깡통';
+    const kd = el('div', 'p3p-tools');
+    LITTER_KINDS.forEach(function (d) {
+      const b = el('button', 'p3p-tab' + (PS.litterKind === d.k ? ' on' : ''), d.icon + ' ' + d.k + ' ' + cnt[d.k]);
+      b.onclick = function () { PS.litterKind = d.k; saveState(); renderPanel(); };
+      kd.appendChild(b);
+    });
+    body.appendChild(kd);
+    body.appendChild(el('div', 'p3p-sec', '🧺 ② 모을 장소'));
+    if (!PS.litterDest) PS.litterDest = 'home';
+    const dd = el('div', 'p3p-tools');
+    sortDestList().forEach(function (d) {
+      const b = el('button', 'p3p-tab' + (PS.litterDest === d.id ? ' on' : ''), '📍 ' + d.label);
+      b.onclick = function () { PS.litterDest = d.id; saveState(); renderPanel(); };
+      dd.appendChild(b);
+    });
+    body.appendChild(dd);
+    /* 담당 */
+    const sh = sortHelpers();
+    if (!PS.litterMon || (sh.length && !sh.some(function (x) { return x.mon === PS.litterMon; }))) PS.litterMon = sh.length ? sh[0].mon : null;
+    body.appendChild(el('div', 'p3p-sec', '🧺 ③ 맡길 친구'));
+    const md = el('div', 'p3p-tools');
+    if (sh.length) {
+      sh.forEach(function (h) {
+        const b = el('button', 'p3p-tab' + (PS.litterMon === h.mon ? ' on' : ''), pokIcon(h.name, '🐾') + ' ' + h.name);
+        b.onclick = function () { PS.litterMon = h.mon; saveState(); renderPanel(); };
+        md.appendChild(b);
+      });
+    } else {
+      const sp = jobSpecies('sort', 3);
+      md.appendChild(el('span', 'p3p-note', '분류 특기 친구가 아직 없어요 — 이웃 ' + (sp[0] ? sp[0].k : '분류 포켓몬') + '이(가) 도와주러 와요'));
+    }
+    body.appendChild(md);
+    /* 시작 / 그만두기 */
+    const run = el('div', 'p3p-tools');
+    const bs = el('button', 'btn primary wide', '🧺 분류 시작 — ' + litterLabel(PS.litterKind) + ' → ' + sortDest(PS.litterDest).label);
+    bs.onclick = function () {
+      const r = sortStart(PS.litterKind, PS.litterDest, PS.litterMon);
+      if (!r.ok) { toast('분류를 시작할 수 없어요 (' + r.why + ')'); return; }
+      renderPanel();
+    };
+    run.appendChild(bs);
+    if (SORT_WORK) {
+      const bq = el('button', 'p3p-tab', '⏹️ 분류 그만두기');
+      bq.onclick = function () { sortStop(); toast('분류를 그만두었어요'); renderPanel(); };
+      run.appendChild(bq);
+    }
+    body.appendChild(run);
+    /* 진행 상태 */
+    if (SORT_WORK) {
+      const w = SORT_WORK;
+      const left = litterOnGround().filter(function (g) { return litterGroup(g.name) === w.kind; }).length;
+      const stateTxt = { idle: '물건 찾는 중', wait: '기다리는 중', toItem: '주우러 가는 중', toDest: '옮기는 중' }[w.state] || w.state;
+      body.appendChild(el('div', 'p3p-info', '🧺 <b>' + esc(w.name) + '</b> · ' + litterLabel(w.kind) + ' → <b>' + esc(w.dest.label) + '</b><br>' +
+        '모은 <b>' + w.delivered + '</b>개 · 바닥에 남은 ' + left + '개 · 지금 ' + stateTxt +
+        (w.done && w.delivered > 0 ? ' · ✅ 완료' : '')));
+    } else if (PS.sortPiles && PS.sortPiles.length) {
+      body.appendChild(el('div', 'p3p-info', '✅ 지금까지 모인 더미: ' + PS.sortPiles.map(function (p) { return litterLabel(p.kind) + ' ' + p.count + '개(' + p.label + ')'; }).join(' · ')));
+    }
+    /* 청소 */
+    body.appendChild(el('div', 'p3p-sec', '🧹 직접 치우기'));
+    const bClean = el('button', 'btn wide', '🧹 발밑의 쓰레기 줍기');
+    bClean.onclick = function () {
+      const g = nearestLitter(6);
+      if (!g) { toast('가까이에 쓰레기가 없어요'); return; }
+      pickupGround(g); renderPanel();
+    };
+    body.appendChild(bClean);
+    body.appendChild(el('div', 'p3p-note', '쓰레기는 주우면 치운 것으로 쳐서 코인을 주고, 과일·제작 재료는 가방에 들어와요. 모인 더미는 지정한 장소에 그대로 쌓여 보여요.'));
+  }
+  function nearestLitter(maxd) {
+    let best = null, bd = maxd || 2;
+    PS.ground.forEach(function (g) {
+      if (!litterGroup(g.name)) return;
+      const d = dist(P.pos.x, P.pos.z, g.x + 0.5, g.y + 0.5);
+      if (d < bd) { bd = d; best = g; }
+    });
+    return best;
   }
 
   function panelSkill(body) {
@@ -7252,7 +7912,8 @@
       roomdecor: '🎨 방 꾸미기', mail: '📬 우편함', skill: '✨ 메타몽 기술', mission: '📋 오늘의 미션',
       emote: '😊 제스쳐',
       status: '📊 상태창', album: '🖼️ 사진 앨범', process: '🛠️ 재료 가공', friend: '👥 포켓몬 친구',
-      build: '🏗️ 토목·건축', dye: '🎨 루브도의 가구·물품 색 바꾸기' }[n] || n;
+      build: '🏗️ 토목·건축', dye: '🎨 루브도의 가구·물품 색 바꾸기',
+      litter: '🗑️ 어지르기 · 🧺 분류하기' }[n] || n;
   }
 
   function listToolbar(box, opts) {
@@ -13482,9 +14143,14 @@
     PS.coins = (PS.coins || 0) + 60;
     addExp(6); bumpStat(scatter ? 'scatterHelp' : 'sortHelp');
     saveState(); closeDialog(); updateHUD();
-    toast(scatter
-      ? '🗑️ ' + name + '와(과) 같이 섬을 어질렀어요! (+60 코인 · 친밀도 +1)'
-      : '🧺 ' + name + '와(과) 같이 물건을 종류별로 분류했어요! (+60 코인 · 친밀도 +1)');
+    if (!scatter) {
+      /* 38차 — 분류는 실제로 종류·장소를 정해 맡긴다 */
+      PS.litterMon = mon;
+      toast('🧺 ' + name + '에게 분류를 맡길 수 있어요 — 모을 물건과 장소를 정해 주세요');
+      openPanel('litter');
+      return;
+    }
+    toast('🗑️ ' + name + '와(과) 같이 섬을 어질렀어요! (+60 코인 · 친밀도 +1)');
   }
   function giveBerry(w) {
     var berry = PS.bag.find(function (x) { return /열매|과일|베리|사과|토마토|당근/.test(x.name); });
@@ -14425,7 +15091,19 @@
         return { dist: LOOK.dist, pitch: LOOK.pitch, yaw: LOOK.yaw };
       },
       /* 검증용 — 카메라 거리·각도를 매 프레임 고정(3초마다 fitView에 풀리지 않게) */
+      /* 38차 — 지점 지정 시점: 플레이어 대신 그 좌표를 비춘다 */
+      frameAt: function (x, y, z, d, p, yaw) {
+        CAMLOOK.on = x != null;
+        if (CAMLOOK.on) {
+          CAMLOOK.x = x; CAMLOOK.y = y || Math.max(W.hAt(x, z), SEA); CAMLOOK.z = z;
+          CAMLOOK.d = d || 12; CAMLOOK.p = (p == null ? 0.9 : p); CAMLOOK.yaw = (yaw == null ? 0 : yaw);
+          CAMLOCK.on = false;
+          updateCamera(0, true);
+        }
+        return { on: CAMLOOK.on, x: CAMLOOK.x, y: CAMLOOK.y, z: CAMLOOK.z, d: CAMLOOK.d, p: CAMLOOK.p, yaw: CAMLOOK.yaw };
+      },
       camLock: function (d, p, yaw) {
+        CAMLOOK.on = false;
         CAMLOCK.on = d != null; CAMLOCK.d = d || 0; CAMLOCK.p = p || 0; CAMLOCK.yaw = (yaw == null ? null : yaw);
         if (CAMLOCK.on) { LOOK.dist = CAMLOCK.d; LOOK.pitch = CAMLOCK.p; if (CAMLOCK.yaw != null) LOOK.yaw = CAMLOCK.yaw; updateCamera(0, true); }
         return { on: CAMLOCK.on, d: CAMLOCK.d, p: CAMLOCK.p, yaw: CAMLOCK.yaw };
@@ -15036,6 +15714,125 @@
           var b = rows[i] && rows[i].querySelector('button');
           if (!b) return false;
           b.click(); return true;
+        }
+      },
+      /* ══════════ 38차 검증용 — 어지르기/분류하기 실동작 ══════════ */
+      d38: {
+        kinds: function () { return LITTER_KINDS.slice(); },
+        ground: function () { return litterCounts(); },
+        litterList: function () { return litterOnGround().map(function (g) { return { name: g.name, kind: litterGroup(g.name), x: g.x, z: g.y, icon: g.icon }; }); },
+        burst: function (n) { return scatterBurst(n || 6); },
+        auto: function (on) {
+          SCAT.on = !!on; PS.scatterAuto = SCAT.on;
+          if (SCAT.on) scatterSpawn(); else scatterClear();
+          saveState(); return { on: SCAT.on, workers: SCAT.list.length };
+        },
+        workers: function () {
+          return SCAT.list.map(function (w) { return { name: w.name, mon: w.mon, x: +w.pos.x.toFixed(1), z: +w.pos.z.toFixed(1), tx: +w.tx.toFixed(1), tz: +w.tz.toFixed(1) }; });
+        },
+        dests: function () { return sortDestList().map(function (d) { return { id: d.id, label: d.label, x: Math.round(d.x), z: Math.round(d.z) }; }); },
+        start: function (kind, destId, mon) { return sortStart(kind, destId, mon); },
+        stop: function () { sortStop(); return true; },
+        state: function () {
+          var w = SORT_WORK;
+          if (!w) return { active: false, piles: (PS.sortPiles || []).map(function (p) { return { kind: p.kind, count: p.count, label: p.label, x: p.x, z: p.z }; }) };
+          return {
+            active: true, name: w.name, mon: w.mon, kind: w.kind, dest: w.dest, state: w.state,
+            x: +w.pos.x.toFixed(2), z: +w.pos.z.toFixed(2), carried: w.carried, delivered: w.delivered,
+            total: w.total, done: w.done, objKids: w.obj ? w.obj.children.length : 0,
+            hold: w.hold ? (w.hold.children.length) : 0,
+            piles: (PS.sortPiles || []).map(function (p) { return { kind: p.kind, count: p.count, label: p.label, x: p.x, z: p.z }; })
+          };
+        },
+        setKind: function (k) { PS.litterKind = k; saveState(); return PS.litterKind; },
+        setDest: function (d) { PS.litterDest = d; saveState(); return PS.litterDest; },
+        setMon: function (m) { PS.litterMon = m; saveState(); return PS.litterMon; },
+        open: function () { closePanel(true); openPanel('litter'); return true; },
+        piles: function () { return (PS.sortPiles || []).map(function (p) { return { kind: p.kind, count: p.count, label: p.label, x: p.x, z: p.z }; }); },
+        pileMeshes: function () { return PILE_OBJ.group ? PILE_OBJ.group.children.length : 0; },
+        workerNearPile: function () {
+          var w = SORT_WORK; if (!w || !PS.sortPiles || !PS.sortPiles.length) return null;
+          var p = PS.sortPiles[0];
+          return +Math.hypot(w.pos.x - p.x, w.pos.z - p.z).toFixed(2);
+        },
+        pickNearest: function (d) {
+          var g = nearestLitter(d || 8);
+          if (!g) return null;
+          pickupGround(g); return { name: g.name, coins: PS.coins, cleaned: PS.stats.cleaned || 0 };
+        },
+        /* 촬영용 — 건물이 없는 넓은 풀밭으로 플레이어를 옮긴다 */
+        clearing: function () {
+          for (var r = 10; r < 80; r += 3) {
+            for (var a = 0; a < 16; a++) {
+              var x = P.pos.x + Math.cos(a / 16 * Math.PI * 2) * r;
+              var z = P.pos.z + Math.sin(a / 16 * Math.PI * 2) * r;
+              if (x < 6 || z < 6 || x > SIZE - 7 || z > SIZE - 7) continue;
+              if (W.isWater(x, z) || W.hAt(x, z) < SEA + 0.5) continue;
+              if (blockedStep(x, z)) continue;
+              var near = false;
+              for (var i = 0; i < W.buildings.length; i++) {
+                var b = W.buildings[i];
+                if (x > b.tx - 12 && x < b.tx + b.w + 12 && z > b.ty - 12 && z < b.ty + b.h + 12) { near = true; break; }
+              }
+              if (near) continue;
+              try { POKO.debug.d34.place(x, z); } catch (e) { }
+              return { x: x, z: z };
+            }
+          }
+          return null;
+        },
+        /* 촬영용 — 일곱 종류를 플레이어 둘레에 늘어놓는다 */
+        row: function () {
+          var kinds = ['깡통', '빈병', '해진 신발', '타이어', '쓰레기봉투', '과일', '제작 재료'];
+          kinds.forEach(function (k, i) {
+            var it = litterItemFor(k);
+            var x = Math.round(P.pos.x) - 3 + (i % 4) * 2;
+            var z = Math.round(P.pos.z) - 1 + Math.floor(i / 4) * 2;
+            PS.ground.push({ name: it.name, icon: it.icon, cat: it.cat, x: x, y: z, n: 1 });
+          });
+          refreshGroundMeshes(); saveState();
+          return kinds;
+        },
+        /* 종류별 바닥 물건의 무게중심(촬영·검증용) */
+        centerOf: function (kind) {
+          var list = litterOnGround().filter(function (g) { return kind ? litterGroup(g.name) === kind : true; });
+          if (!list.length) return null;
+          var sx = 0, sz = 0;
+          list.forEach(function (g) { sx += g.x + 0.5; sz += g.y + 0.5; });
+          return { x: sx / list.length, z: sz / list.length, n: list.length };
+        },
+        frameGround: function (kind, d, p, yaw) {
+          var c = this.centerOf(kind);
+          if (!c) return null;
+          return POKO.debug.frameAt(c.x, Math.max(W.hAt(c.x, c.z), SEA), c.z, d || 12, p == null ? 0.9 : p, yaw || 0);
+        },
+        freeze: function (on) { LITTER_FROZEN = !!on; return LITTER_FROZEN; },
+        frameWorker: function (d, p, yaw) {
+          var w = SORT_WORK;
+          if (!w) return null;
+          return POKO.debug.frameAt(w.pos.x, w.y || Math.max(W.hAt(w.pos.x, w.pos.z), SEA), w.pos.z, d || 8, p == null ? 0.9 : p, yaw || 0);
+        },
+        framePile: function (d, p, yaw) {
+          var pl = (PS.sortPiles || [])[0];
+          if (!pl) return null;
+          return POKO.debug.frameAt(pl.x + 0.5, Math.max(W.hAt(pl.x, pl.z), SEA), pl.z + 0.5, d || 7, p == null ? 0.85 : p, yaw || 0);
+        },
+        dropKind: function (kind, n) {
+          var made = 0;
+          for (var i = 0; i < (n || 3); i++) {
+            var spot = litterPlaceNear(P.pos.x, P.pos.z, 8);
+            if (!spot) continue;
+            var it = litterItemFor(kind || '깡통');
+            PS.ground.push({ name: it.name, icon: it.icon, cat: it.cat, x: spot.x, y: spot.y, n: 1 });
+            made++;
+          }
+          refreshGroundMeshes(); saveState(); return made;
+        },
+        shape: function (name) {
+          var g = itemShape(name, litterGroup(name) === '과일' ? '음식' : litterGroup(name) === '제작 재료' ? '재료' : '쓰레기');
+          var names = [];
+          g.traverse(function (o) { if (o.isMesh) names.push(o.geometry.type); });
+          return { name: name, meshes: names.length, types: names.slice(0, 6), kids: g.children.length };
         }
       },
       /* ══════════ 36차 검증용 ══════════
