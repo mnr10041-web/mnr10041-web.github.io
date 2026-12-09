@@ -1,22 +1,17 @@
-/* 포켓몬 고유 울음소리 — 22차 · 26차 · 29차 · 34차 개편
+/* 포켓몬 고유 울음소리 — 22차 · 26차 · 29차 · 34차 · 35차 · 36차 개편
    ─────────────────────────────────────────────────────────────
-   34차: "포켓몬 소리가 기계음으로 나는건 계속 개선이 안되자나 아직도 그대로야"
-   · 원인 셋을 코드에서 없앴다.
-     ① 안드로이드 크롬은 첫 로딩에서 getVoices() 가 빈 배열을 준다 → 예전에는 그 순간
-        기계음(softVoice)으로 떨어질 수 있었다. 이제는 voiceschanged 를 기다렸다가
-        한국어 음성을 고르고, 목록이 비어 있어도 u.lang='ko-KR' 로 그대로 말한다.
-     ② Chrome/Android 는 SpeechSynthesisUtterance 를 지역변수로만 두면 발화 중에
-        GC 되어 소리가 끊기거나 onend 가 오지 않는다 → 발화 중인 utterance 를
-        TTS.active 배열에 붙잡아 둔다.
-     ③ pitch 가 1.2~1.5까지 올라가 로봇처럼 깨졌다 → pitch 0.86~1.16, rate 0.90~1.08
-        의 사람 목소리 억양으로 조인다.
-   · 1순위: 한국어 음성 합성(speechSynthesis)으로 그 포켓몬의 울음말을 또렷하게 말한다.
-     예) 피카츄 → "피카 피카! 피카츄!", 꼬부기 → "꼬북! 꼬부기!"
-   · 2순위: speechSynthesis 자체가 없는 환경에서만 부드러운 울음 톤(softVoice).
-     speechSynthesis 가 있는데 잠깐 실패하는 경우에는 기계음으로 떨어지지 않고
-     조용히 넘긴다(다음 울음에서 다시 시도).
+   36차: "포켓몬 소리가 여전히 기계음이다 — 오리지널에 맞춰 하나씩 새로 만들어내는 한이 있더라도"
+   · 근본 원인은 안드로이드의 speechSynthesis(TTS) 엔진 자체가 로봇처럼 들리는 것이었다.
+     아무리 pitch·rate 를 다듬어도 기계음이라는 평가는 바뀌지 않았다.
+   · 그래서 TTS 를 1순위에서 내리고, 자연스러운 신경망 한국어 음성(edge-tts
+     ko-KR-SunHiNeural · InJoonNeural)으로 미리 만들어 둔 **실제 오디오 파일(.mp3)** 을
+     <audio> 로 재생한다. 전국도감 1~1025 전부 + 타입·체급 폴백 54종.
+       assets/cries/{도감번호}.mp3 · assets/cries/type_{타입}_{체급}.mp3
+   · 2순위: 위 파일이 없는 포켓몬(도감번호 없음 등)만 한국어 TTS 로 말한다.
+   · WebAudio 합성음(사각파·삼각파)으로 떨어지는 경로는 완전히 없앴다.
+   · 사람 캐릭터 대사(SND.speak)는 그대로 TTS 를 쓴다.
    · 호출: CRY.play('lapras') / CRY.play(131) / CRY.play('pikachu', {variant:7, mood:'battle'})
-     반환: 'tts' | 'synth' | 'none' | 'muted'                                     */
+     반환: 'mp3' | 'tts' | 'none' | 'muted'                                     */
 (function () {
   'use strict';
 
@@ -24,7 +19,7 @@
   const cache = {};                     /* dexNo -> { st, el, t } (공식 음원 캐시 — 29차부터 기본 경로 아님) */
   const dexMemo = {}, typeMemo = {};
   let last = { id: null, dex: 0, via: null, types: null, name: null, word: '', mood: null, text: '', pitch: 0, rate: 0 };
-  const stats = { calls: 0, sample: 0, synth: 0, tts: 0, blocked: 0, fail: 0, pending: 0 };
+  const stats = { calls: 0, sample: 0, synth: 0, tts: 0, blocked: 0, fail: 0, pending: 0, mp3: 0, mp3start: 0, mp3fail: 0 };
 
   function hashStr(s) {
     let h = 2166136261;
@@ -244,6 +239,156 @@
     '드래곤': { pitch: 0.96, rate: 0.99 }, '악': { pitch: 0.97, rate: 1.00 },
     '강철': { pitch: 1.00, rate: 1.02 }, '페어리': { pitch: 1.06, rate: 1.02 }
   };
+
+  /* ══════════ 36차 — 미리 만든 울음 오디오 파일(.mp3) ══════════
+     · assets/cries/index.json 에 어떤 파일이 있는지 적혀 있다(도감번호·타입 폴백).
+     · 파일이 있으면 <audio> 로 재생하고, 없을 때만 TTS 로 간다.
+     · 작은 포켓몬은 재생 속도를 올려 목소리를 높이고(피치 보존 끔 → 다람쥐 같은 높은 소리),
+       큰 포켓몬은 낮춘다. 기분(mood)에 따라 속도·음량만 살짝 바꾼다. */
+  const CRYDIR = 'assets/cries/';
+  const AU = {
+    ready: false, failed: false, req: null, dex: {}, types: {},
+    pool: [], cur: null, queue: [], unlocked: false, lastEl: null,
+    played: 0, fail: 0, blocked: 0, lastUrl: '', lastErr: '', waitT: 0, starts: 0
+  };
+  const TYPE_SLUG = {
+    '노말': 'normal', '불꽃': 'fire', '물': 'water', '전기': 'electric', '풀': 'grass',
+    '얼음': 'ice', '격투': 'fighting', '독': 'poison', '땅': 'ground', '비행': 'flying',
+    '에스퍼': 'psychic', '벌레': 'bug', '바위': 'rock', '고스트': 'ghost', '드래곤': 'dragon',
+    '악': 'dark', '강철': 'steel', '페어리': 'fairy'
+  };
+  function loadCryIndex() {
+    if (AU.req) return AU.req;
+    AU.req = fetch(CRYDIR + 'index.json', { cache: 'force-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      (j && j.dex ? j.dex : []).forEach(function (n) { AU.dex[n] = 1; });
+      (j && j.types ? j.types : []).forEach(function (k) { AU.types[k] = 1; });
+      AU.ready = true;
+      flushQueue();
+      return AU;
+    }).catch(function (e) {
+      AU.failed = true; AU.lastErr = String(e && e.message || e);
+      flushQueue();
+      return AU;
+    });
+    return AU.req;
+  }
+  function audioUrl(s) {
+    if (!AU.ready) return null;
+    if (s.dex && AU.dex[s.dex]) return CRYDIR + s.dex + '.mp3';
+    const t = (s.types && s.types[0]) || '노말';
+    const slug = TYPE_SLUG[t] || 'normal';
+    const size = bodyClass(s.name, s.dex);
+    const key = 'type_' + slug + '_' + size;
+    if (AU.types[key]) return CRYDIR + key + '.mp3';
+    const kn = 'type_' + slug + '_normal';
+    if (AU.types[kn]) return CRYDIR + kn + '.mp3';
+    return null;
+  }
+  function audioEl() {
+    /* 같은 소리를 겹쳐 틀지 않도록 3개만 돌려 쓴다 */
+    for (let i = 0; i < AU.pool.length; i++) {
+      const a = AU.pool[i];
+      if (a.paused || a.ended) return a;
+    }
+    if (AU.pool.length < 3) {
+      try {
+        const a = new Audio();
+        a.preload = 'auto';
+        a.setAttribute('playsinline', '');
+        AU.pool.push(a);
+        return a;
+      } catch (e) { return null; }
+    }
+    return AU.pool[0];
+  }
+  function unlockAudio() {
+    if (AU.unlocked) return;
+    AU.unlocked = true;
+    try {
+      /* 재생 풀과 분리된 전용 엘리먼트로 잠금만 푼다 — 풀의 엘리먼트를 건드리면
+         방금 시작한 울음이 끊긴다. */
+      const a = new Audio();
+      AU.unlockEl = a;
+      a.muted = true;
+      a.src = 'data:audio/mpeg;base64,/+MYxAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
+      const p = a.play();
+      if (p && p.catch) p.catch(function () { });
+      setTimeout(function () { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { } }, 80);
+    } catch (e) { }
+  }
+  try {
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function (ev) {
+      window.addEventListener(ev, function () { unlockAudio(); }, { passive: true });
+    });
+  } catch (e) { }
+  /* 파일을 실제로 튼다 — 성공하면 true, 실패(없음·차단)하면 false 로 알려 TTS 로 넘긴다 */
+  function playFile(s, done, onFail) {
+    const url = audioUrl(s);
+    if (!url) { if (onFail) onFail(); return false; }
+    const a = audioEl();
+    if (!a) { if (onFail) onFail(); return false; }
+    let finished = false;
+    const finish = function (ok) {
+      if (finished) return;
+      finished = true;
+      a.onended = null; a.onerror = null;
+      if (ok) { stats.mp3++; AU.played++; last.via = 'mp3'; }
+      else { stats.mp3fail++; AU.fail++; }
+      if (done) { try { done(); } catch (e) { } }
+    };
+    try { a.pause(); } catch (e) { }
+    AU.lastEl = a;
+    a.onended = function () { finish(true); };
+    a.onerror = function () {
+      AU.lastErr = 'audio error';
+      if (!finished) { finished = true; a.onended = null; a.onerror = null; if (onFail) onFail(); }
+    };
+    try {
+      a.src = url;
+      AU.lastUrl = url;
+      /* 작은 포켓몬은 높은 목소리, 큰 포켓몬은 낮은 목소리 — 파일은 그대로 두고 재생 속도만 바꾼다 */
+      const bc = bodyClass(s.name, s.dex);
+      const m = MOODS[s.mood] || { rate: 0, vol: 1 };
+      let rate = 1 + (bc === 'small' ? 0.07 : bc === 'large' ? -0.06 : 0) + (m.rate || 0) * 0.4;
+      rate = Math.max(0.82, Math.min(1.18, rate));
+      try {
+        a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false;
+      } catch (e) { }
+      a.playbackRate = rate;
+      a.volume = Math.max(0.25, Math.min(1, (s.vol || 1) * (m.vol || 1)));
+      try { a.currentTime = 0; } catch (e0) { }
+      const pr = a.play();
+      stats.mp3start++;          /* 파일 재생을 시작했다(끝까지 간 것은 mp3 로 센다) */
+      if (pr && pr.catch) {
+        pr.catch(function (err) {
+          AU.blocked++; AU.lastErr = String(err && err.name || err);
+          if (!finished) { finished = true; a.onended = null; a.onerror = null; if (onFail) onFail(); }
+        });
+      }
+    } catch (e) {
+      AU.lastErr = String(e && e.message || e);
+      if (onFail) onFail();
+      return false;
+    }
+    return true;
+  }
+  /* 파일 목록을 아직 못 읽었으면 잠깐 기다렸다가 튼다(첫 울음이 TTS 로 새지 않게) */
+  function flushQueue() {
+    const q = AU.queue.splice(0, AU.queue.length);
+    q.forEach(function (job) { job(); });
+  }
+  function withIndex(cb) {
+    if (AU.ready || AU.failed) { cb(); return; }
+    loadCryIndex();
+    let ran = false;
+    const run = function () { if (!ran) { ran = true; cb(); } };
+    AU.queue.push(run);
+    if (!AU.waitT) AU.waitT = setTimeout(run, 700);   /* 목록이 안 와도 0.7초 뒤엔 TTS 로라도 */
+  }
+  loadCryIndex();
 
   /* ══════════ 한국어 음성 합성(TTS) ══════════
      30차 — "아직도 기계음"의 원인을 없앴다.
@@ -524,50 +669,8 @@
     return true;
   }
 
-  /* ── 부드러운 포켓몬 말소리(폴백) — 8비트 비프음 대신 사인·삼각 멜로디 ──
-     울음말의 마디 수만큼 음을 이어 붙이고, 끝을 살짝 올리거나 내려 성우 억양처럼 만든다. */
-  const SOFT = {
-    '노말': { base: 520, wave: 'triangle' }, '불꽃': { base: 470, wave: 'triangle' },
-    '물': { base: 560, wave: 'sine' }, '전기': { base: 700, wave: 'triangle' },
-    '풀': { base: 600, wave: 'triangle' }, '얼음': { base: 760, wave: 'sine' },
-    '격투': { base: 300, wave: 'triangle' }, '독': { base: 360, wave: 'triangle' },
-    '땅': { base: 270, wave: 'triangle' }, '비행': { base: 720, wave: 'sine' },
-    '에스퍼': { base: 640, wave: 'sine' }, '벌레': { base: 660, wave: 'triangle' },
-    '바위': { base: 250, wave: 'triangle' }, '고스트': { base: 380, wave: 'sine' },
-    '드래곤': { base: 340, wave: 'triangle' }, '악': { base: 330, wave: 'triangle' },
-    '강철': { base: 620, wave: 'sine' }, '페어리': { base: 800, wave: 'sine' }
-  };
-  function softVoice(s, done) {
-    const A = window.SND;
-    stats.synth++;
-    last.via = 'synth';
-    if (!A || !A.ctx) { if (done) setTimeout(done, 260); return false; }
-    try { A.resume && A.resume(); } catch (e) { }
-    if (!A.ctx) { if (done) setTimeout(done, 260); return false; }
-    const tm = SOFT[(s.types && s.types[0]) || '노말'] || SOFT['노말'];
-    const rnd = mulberry32(hashStr(String(s.dex || 0) + '|' + String(s.id) + '|' + (s.mood || '')));
-    const n = s.parts || 3;
-    const scale = [0, 2, 4, 5, 7, 9, 12];
-    const up = s.mood === 'happy' || s.mood === 'battle' || s.mood === 'warn';
-    let t = A.now() + 0.02;
-    const base = tm.base * (0.92 + rnd() * 0.16) * s.pitch;
-    for (let i = 0; i < n; i++) {
-      const step = scale[Math.floor(rnd() * scale.length)] * (up ? 1 : -0.5);
-      const f = Math.max(90, base * Math.pow(2, (step + (i === n - 1 ? 2 : 0)) / 12));
-      const dur = 0.105 + rnd() * 0.045;
-      A.voice({
-        freq: f, dur: dur, type: tm.wave, vol: 0.075, t: t,
-        attack: 0.022, slideTo: f * (i % 2 ? 0.94 : 1.07),
-        filter: 'lowpass', cut: 1700, q: 0.7,
-        vibrato: 5.5, vibDepth: 2.2
-      });
-      /* 한 옥타브 위 약한 배음 — 목소리처럼 들리게 */
-      A.voice({ freq: f * 2, dur: dur * 0.85, type: 'sine', vol: 0.018, t: t, attack: 0.02 });
-      t += dur * 0.92 + 0.035;
-    }
-    if (done) setTimeout(done, Math.max(160, (t - A.now()) * 1000 + 40));
-    return true;
-  }
+  /* 36차 — WebAudio 합성음(softVoice·8비트 비프) 폴백은 완전히 삭제했다.
+     울음은 ①미리 만든 mp3 ②한국어 TTS 둘로만 난다(사각파·삼각파 기계음 0). */
 
   /* ── 공식 음원(Audio) 캐시 — 29차부터 기본 경로가 아니다(opts.sample 일 때만) ── */
   function online() {
@@ -642,29 +745,43 @@
     /* 34차 — 경로·문구·억양을 콘솔에 남긴다(기계음 문의 때 원인을 바로 보기 위해) */
     const logRoute = function (via) {
       try {
-        console.debug('[CRY] ' + (s.name || s.id) + ' via=' + via + ' word="' + s.text + '" pitch=' + s.pitch + ' rate=' + s.rate +
-          ' koVoice=' + (pickVoice() ? pickVoice().lang : 'none') + ' voices=' + voices().length + (TTS.lastErr ? (' err=' + TTS.lastErr) : ''));
+        console.debug('[CRY] ' + (s.name || s.id) + ' via=' + via + ' word="' + s.text + '" file=' + (AU.lastUrl || '-') +
+          ' dex=' + s.dex + ' koVoice=' + (pickVoice() ? pickVoice().lang : 'none'));
       } catch (e) { }
     };
-    /* 1순위 — 한국어 음성. speechSynthesis 가 있는 브라우저에서는 언제나 이 길로 간다.
-       (효과음 설정이 꺼져 있으면 CRY.play 가 먼저 'muted' 로 돌려보낸다) */
-    if (!opts.noTts) {
+    let spoke = false, startedFile = false;
+    /* 2순위 — 한국어 TTS. 파일이 없거나 재생이 막혔을 때만. */
+    const speakTts = function () {
+      if (spoke || startedFile) return;
+      spoke = true;
       last.requested = 'tts';
-      if (speakCry(s, done)) { logRoute('tts'); return 'tts'; }
-    }
-    /* 2순위 — speechSynthesis API 자체가 없는 구형 환경에서만 최소 폴백 */
-    if (opts.sample) {
-      const ready = s.dex ? stOf(s.dex) : 'none';
-      if (ready === 'ready' && playSample(s.dex)) {
-        stats.sample++; last.via = 'sample'; last.requested = 'sample';
-        logRoute('sample');
-        if (done) setTimeout(done, 400);
-        return 'sample';
+      if (speakCry(s, done)) { logRoute('tts'); return; }
+      last.via = 'none';
+      if (done) setTimeout(done, 200);
+    };
+    /* 1순위(36차) — 미리 만든 울음 파일(.mp3). 사람 성우 목소리 그대로 난다. */
+    const tryFile = function () {
+      if (spoke || startedFile) return;
+      if (!audioUrl(s)) { if (!opts.noTts) speakTts(); else if (done) setTimeout(done, 200); return; }
+      startedFile = true;
+      last.via = 'mp3';
+      const ok = playFile(s, done, function () {
+        startedFile = false; last.via = null;
+        if (!opts.noTts) speakTts(); else if (done) setTimeout(done, 200);
+      });
+      if (ok) logRoute('mp3');
+      else {
+        startedFile = false; last.via = null;
+        if (!opts.noTts) speakTts(); else if (done) setTimeout(done, 200);
       }
+    };
+    if (!opts.noFile) {
+      last.requested = 'mp3';
+      if (AU.ready || AU.failed) tryFile();
+      else { withIndex(tryFile); return 'mp3'; }   /* 목록 오는 대로 파일로 튼다 */
+      return last.via === 'mp3' ? 'mp3' : (spoke ? 'tts' : 'none');
     }
-    last.requested = 'synth';
-    logRoute('synth');
-    if (softVoice(s, done)) return 'synth';
+    if (!opts.noTts) { speakTts(); return last.via === 'tts' ? 'tts' : 'none'; }
     last.via = 'none';
     if (done) setTimeout(done, 200);
     return 'none';
@@ -731,6 +848,21 @@
     talkStop: talkStop,
     isTalking: function () { return !!talk.on; },
     preload: preload,
+    /* 36차 — 울음 파일 목록·재생 상태(검증·진단용) */
+    audio: function () {
+      const a = AU.lastEl;
+      return {
+        ready: AU.ready, failed: AU.failed, dexFiles: Object.keys(AU.dex).length,
+        typeFiles: Object.keys(AU.types).length, played: AU.played, fail: AU.fail, blocked: AU.blocked,
+        lastUrl: AU.lastUrl, lastErr: AU.lastErr,
+        src: a ? String(a.currentSrc || a.src || '') : '',
+        curTime: a ? +(+a.currentTime || 0).toFixed(2) : 0,
+        dur: a && isFinite(a.duration) ? +a.duration.toFixed(2) : 0,
+        paused: a ? !!a.paused : null, rate: a ? a.playbackRate : 0, vol: a ? a.volume : 0
+      };
+    },
+    /* 검증용 — 이 포켓몬이 어떤 파일로 울릴지 */
+    file: function (id) { try { return audioUrl(buildCry(id, {})); } catch (e) { return null; } },
     dexOf: dexOf,
     typesOf: typesOf,
     nameOf: nameOf,
@@ -788,14 +920,16 @@
       stats.pending = Object.keys(cache).filter(function (k) { return cache[k].st === 'load'; }).length;
       return {
         calls: stats.calls, sample: stats.sample, synth: stats.synth, tts: stats.tts,
+        mp3: stats.mp3, mp3start: stats.mp3start, mp3fail: stats.mp3fail,
         blocked: stats.blocked, fail: stats.fail,
         pending: stats.pending, cached: Object.keys(cache).length,
         ready: Object.keys(cache).filter(function (k) { return cache[k].st === 'ready'; }).length,
         ttsSupported: ttsSupported(), ttsSpoken: TTS.spoken, ttsErr: TTS.lastErr,
+        mp3Ready: AU.ready, mp3Files: Object.keys(AU.dex).length,
         voice: (pickVoice() || {}).name || '',
         last: last ? { id: last.id, dex: last.dex, via: last.via, types: last.types, name: last.name, word: last.word } : null
       };
     },
-    reset: function () { stats.calls = stats.sample = stats.synth = stats.tts = stats.blocked = stats.fail = 0; }
+    reset: function () { stats.calls = stats.sample = stats.synth = stats.tts = stats.blocked = stats.fail = stats.mp3 = stats.mp3start = stats.mp3fail = 0; }
   };
 })();

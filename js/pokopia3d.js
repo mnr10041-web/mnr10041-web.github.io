@@ -2856,7 +2856,6 @@
     if (playerChar) playerChar.update(dt);
     if (GLBH.inst) { try { GLBH.inst.update(dt); } catch (e) { } }
     try { glbWaterPose(dt); } catch (e) { }
-    try { tickEmoteHold(); } catch (e) { }
     try { updateWaterFx(dt); } catch (e) { }
     try { updateFires(dt); } catch (e) { }
     updateTfRings(dt);
@@ -2864,6 +2863,9 @@
     updateTransformFx(dt);
     /* 상태가 바뀌면(걷기·달리기·수영·잠수) 모델도 바꿔 입힌다 — 같은 모델이면 즉시 반환 */
     if (playerObj) syncGlbHero();
+    /* 36차 — 수상이동형 고정 리그의 표시 상태를 매 프레임 확정한다(깜박임 0). */
+    try { surfTick(dt); } catch (e) { }
+    try { tickEmoteHold(); } catch (e) { }
     /* 27차 — 물에 들어갔다고 자동으로 '기술 변신'하지 않는다. 직접 고른 기술 변신만 유지·복원한다.
        30차 — 같은 기술을 매 프레임 다시 걸면 링·소리가 계속 울려 ‘계속 변신하는' 것처럼 보였다.
        고른 기술이 바뀔 때만 새로 걸고(syncSkillMode), 그 전에는 형태만 유지한다. */
@@ -3280,10 +3282,9 @@
     const t = W.typeAt(x, z);
     if (t === T.SEA || t === T.DEEP || t === T.SHORE || t === T.RIVER || t === T.LAKE) return false;
     if (t === T.SAND) return false;          /* 모래 물가도 '스치는' 자리로 본다 */
-    /* 풀·숲·길 같은 확실한 땅이고, 물·물가가 2칸 이상 떨어져 있을 때만 확실한 육지 */
-    const good = (t === T.GRASS || t === T.MEADOW || t === T.FLOWER || t === T.FOREST || t === T.PATH || t === T.PLAZA || t === T.FARM);
-    if (!good) return false;
-    return waterNear(2, x, z) >= 2;
+    /* 36차 — 모래·물가가 아닌 땅이면 거리와 상관없이 '확실한 육지'로 본다.
+       (예전에는 물에서 2칸 이상 떨어져야 해서, 바닷가 풀밭·길에서 수상이동형이 영영 안 풀렸다) */
+    return true;
   }
 
   function updatePlayer(dt) {
@@ -3423,12 +3424,11 @@
              모래를 스치는 동안에는 WATER_MODE 를 끄지 않아 한 프레임도 기본형으로 튀지 않는다.
            · 확실한 육지(isSureLand)로 올라오면 0.35초 안에 성별 기본형으로 돌아온다. */
       const wasInWater = !!(P.swimming || P.diving || P.wasWet || P.waterT || WATER_LATCH.on);
-      /* 물가·모래톱을 '스치는' 중인가 — 외형만 유지하고 물리 상태는 땅으로 본다.
-         모래(SAND)는 물에서 두 칸 안쪽까지 물가로 친다(넓은 모래사장을 걸어도 수상이동형 유지,
-         그보다 안쪽 모래밭·풀은 육지로 보고 기본형으로 돌아간다). */
-      const shoreLinger = (tw === T.SHORE)
-        ? wasInWater
-        : (tw === T.SAND ? (wasInWater && waterNear(2, P.pos.x, P.pos.z) <= 2) : false);
+      /* 36차 — 물가·모래톱을 '스치는' 중인가 — 외형만 유지하고 물리 상태는 땅으로 본다.
+         물에 들어온 뒤에는 물가(SHORE)·모래(SAND) **어디에 있든 거리 제한 없이** 유지한다.
+         (사용자: "이미 바다에 들어온 상태에서는 ... 땅색의 육지로 올라오기 전에는 수상이동형만 유지")
+         확실한 땅으로 완전히 올라와 0.25초가 지나야 기본형으로 돌아간다. */
+      const shoreLinger = wasInWater && (tw === T.SHORE || tw === T.SAND);
       P.swimming = wetTile;
       if (!wetTile) P.diving = false;
       P.wetFoot = wetTile;
@@ -3458,7 +3458,9 @@
       if (!P.swimming && !shoreLinger && WATER_LATCH.on) {
         if (!P.drySince) P.drySince = performance.now();
         const sure = isSureLand(P.pos.x, P.pos.z);
-        const need = sure ? 260 : 900;
+        /* 36차 — 확실한 땅(모래·물가가 아닌 땅)에 완전히 올라오면 0.25초 뒤 기본형.
+           바위·눈처럼 애매한 땅은 조금 더 기다린다(경계를 한 칸씩 오갈 때의 깜박임 방지). */
+        const need = sure ? 250 : 1200;
         if (performance.now() - P.drySince > need) {
           try { backToLandForm(); } catch (e) { }
           P.drySince = 0; P.waterT = 0; P.wasWet = false; setWaterMode(false);
@@ -9327,6 +9329,7 @@
     decoratePokopiaHero(playerChar);
     ensureTransformRig(playerChar);
     GLBH.wrap = null; GLBH.inst = null; GLBH.id = '';
+    surfReset();
     if (PS.mouthShape) playerChar.setFace(PS.mouthShape);
     if (P.holding) playerChar.hold('item', P.holding.color || null);
     if (PS.status && playerChar.status) playerChar.status(PS.status.icon);
@@ -11532,6 +11535,7 @@
     /* 23차 — GLB 주인공도 함께 정리(다음에 들어올 때 새 playerObj 에 다시 붙인다) */
     try { if (GLBH.inst) GLBH.inst.dispose(); } catch (e) { }
     try { GLBH.wrap = null; GLBH.inst = null; GLBH.id = ''; TF_RINGS.length = 0; } catch (e) { }
+    try { surfReset(); } catch (e) { }
   }
 
   /* 22차 — 세계(지형·건물·자연물)에 영향을 주는 상태 서명 — 저장본과 다를 때만 세계를 다시 만든다 */
@@ -11903,6 +11907,17 @@
     var id = glbTargetId();
     var wrap = glbWrap();
     if (!wrap) return;
+    /* 36차 — 수상이동형(10_surf)은 GLB 인스턴스(관절·클립·재질 장식)로 만들지 않는다.
+       전용 고정 리그(SURF_RIG)만 보여 주고, 기본형 랩은 숨긴다(한 프레임도 섞이지 않게). */
+    if (id === '10_surf') {
+      ensureSurfRig();
+      if (!SURF.failed) {
+        if (wrap.visible) wrap.visible = false;
+        procHide(true);
+        return;
+      }
+      id = baseHeroId();          /* 굽기·로드 실패 → 평소 GLB 기본형으로(캐릭터가 사라지지 않게) */
+    }
     if (GLBH.inst && GLBH.id === id) {
       wrap.visible = true;
       procHide(true);
@@ -11944,7 +11959,134 @@
     ['01_boy', '02_girl', '03_blob'].forEach(function (id) {
       GLBCHAR.load(glbUrl(id), THREE, { fit: true, height: GLBH.height, toon: E3D.toon, pin: true }).catch(function () { });
     });
+    /* 36차 — 수상이동형 고정 리그는 미리 한 번 구워 둔다(바다에 처음 들어갈 때 끊김이 없게) */
+    var warmSurf = function () { try { ensureSurfRig(); } catch (e) { } };
+    if (window.requestIdleCallback) { try { requestIdleCallback(warmSurf, { timeout: 6000 }); } catch (e) { setTimeout(warmSurf, 3500); } }
+    else setTimeout(warmSurf, 3500);
     prewarmGlbAll();
+  }
+
+  /* ══════════ 36차 — 수상이동형(10_surf) 전용 '고정 리그(SURF_RIG)' ══════════
+     사용자: "수상이동형은 3d모델의 모양만 가져다 쓰고 니가 전부 다 다시 만들어서라도 깜박임 좀 없애"
+     · 10_surf 는 108메시·48재질·관절 245개의 SkinnedMesh 다. GLBH(공용 GLB 주인공) 경로에서
+       클립 재생·머리색/옷 재질 장식·모델 교체가 한 프레임이라도 엇갈리면 몸의 일부가 사라지거나
+       기본형이 스치며 깜박였다.
+     · 그래서 10_surf 는 GLBH 경로에서 완전히 빼고, 딱 한 번 구운(bake) 정적 리그 하나만 쓴다.
+       - syncGlbHero: id==='10_surf' 면 GLB 를 만들지 않고 이 리그만 보여 준다
+       - glbPlayMode/inst.play/applyHeroHair/applyGlbEquips 는 이 리그를 건드리지 않는다
+       - 모든 하위 메시 frustumCulled=false · visible=true 고정, 매 프레임 재확인
+       - 물 위에서는 리그 전체만 상하 부양·기울임(bobbing) */
+  var SURF = {
+    rig: null, list: [], req: 0, ready: false, failed: false, t: 0,
+    frames: 0, wanted: 0, missing: 0, hidden: 0, repaired: 0, flips: 0, bakeMs: 0, verts: 0,
+    log: []
+  };
+  function surfWant() { return glbTargetId() === '10_surf'; }
+  /* 세계를 나갔다 들어오면 playerObj 가 새로 만들어지므로, 고정 리그도 새로 붙인다 */
+  function surfReset() {
+    try { if (SURF.rig && SURF.rig.parent) SURF.rig.parent.remove(SURF.rig); } catch (e) { }
+    SURF.rig = null; SURF.list = []; SURF.ready = false; SURF.req = 0; SURF.failed = false;
+    SURF.frames = SURF.wanted = SURF.missing = SURF.hidden = SURF.repaired = SURF.flips = 0;
+    SURF.log = [];
+  }
+  function surfMark(tag) {
+    try {
+      SURF.log.push(tag + '@' + Math.round(performance.now()));
+      if (SURF.log.length > 60) SURF.log.shift();
+    } catch (e) { }
+  }
+  function ensureSurfRig() {
+    if (SURF.rig || SURF.req || SURF.failed || !window.GLBCHAR || !playerObj) return;
+    var token = ++SURF.req;
+    surfMark('load');
+    GLBCHAR.load(glbUrl('10_surf'), THREE, { fit: true, height: GLBH.height, toon: E3D.toon, pin: true, keep: 40 })
+      .then(function (src) {
+        if (token !== SURF.req || !playerObj) return;
+        var rig = GLBCHAR.staticRig(src, THREE, { clip: 'SurfInPlaceLoop', time: 0.35, name: 'SURF_RIG' });
+        var list = [];
+        rig.traverse(function (o) {
+          if (!(o.isMesh || o.isSkinnedMesh)) return;
+          o.frustumCulled = false; o.visible = true;
+          o.castShadow = true; o.receiveShadow = false;
+          list.push(o);
+        });
+        if (!list.length) throw new Error('no mesh');
+        var verts = 0;
+        list.forEach(function (m) { verts += (m.geometry && m.geometry.attributes.position ? m.geometry.attributes.position.count : 0); });
+        SURF.list = list; SURF.verts = verts; SURF.bakeMs = rig.userData.bakeMs || 0;
+        try { surfTint(rig); } catch (e) { }
+        rig.userData.keep = true;
+        rig.visible = false;
+        playerObj.add(rig);
+        SURF.rig = rig; SURF.ready = true;
+        surfMark('ready:' + list.length + 'm/' + verts + 'v/' + SURF.bakeMs + 'ms');
+        surfTick(0);
+      }).catch(function (e) {
+        SURF.failed = true;
+        surfMark('fail');
+        try { console.warn('poko surf rig', e && e.message); } catch (x) { }
+      });
+  }
+  /* 머리색·옷 색은 리그를 만들 때 딱 한 번만 입힌다 — 그 뒤로 재질을 다시 만지지 않는다 */
+  function surfTint(rig) {
+    var eq = PS.equipped || {};
+    var topHex = (eq.set && eq.set.color) || (eq.top && eq.top.color) || null;
+    var botHex = (eq.set && eq.set.color) || (eq.bottom && eq.bottom.color) || null;
+    function apply(m, hex) {
+      if (!m || !m.color || !hex) return;
+      try {
+        var col = new THREE.Color(hex);
+        var base = new THREE.Color(m.color.getHex());
+        var lum = 0.299 * base.r + 0.587 * base.g + 0.114 * base.b;
+        var k = Math.min(1.3, Math.max(0.7, lum / 0.42));
+        m.color.setRGB(col.r * k, col.g * k, col.b * k);
+        m.needsUpdate = true;
+      } catch (e) { }
+    }
+    rig.traverse(function (o) {
+      if (!(o.isMesh || o.isSkinnedMesh)) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(function (m) {
+        var u = m && m.userData;
+        if (!u) return;
+        if (u.hair) apply(m, PS.hairColor);
+        else if (u.part === 'top') apply(m, topHex);
+        else if (u.part === 'bottom') apply(m, botHex);
+        else if (u.part === 'shoe') apply(m, eq.shoes && eq.shoes.color);
+      });
+    });
+  }
+  /* 매 프레임 — 보여야 할 때는 '보이는 상태'를 강제로 유지하고, 부양·기울임만 준다 */
+  function surfTick(dt) {
+    if (!playerObj) return;
+    SURF.frames++;
+    var want = surfWant();
+    if (want) {
+      SURF.wanted++;
+      if (!SURF.ready && !SURF.failed) ensureSurfRig();
+    }
+    var rig = SURF.rig;
+    if (!rig) return;
+    var vis = !!(want && SURF.ready && !SURF.failed);
+    if (want && !vis) SURF.missing++;
+    if (rig.visible !== vis) {
+      rig.visible = vis;
+      if (vis) SURF.flips++;
+      surfMark(vis ? 'show' : 'hide');
+    }
+    if (!vis) return;
+    /* GLB 주인공 랩(기본형·기술형)은 이때 절대 보이면 안 된다 */
+    if (GLBH.wrap && GLBH.wrap.visible) { GLBH.wrap.visible = false; SURF.repaired++; }
+    var list = SURF.list;
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (m.frustumCulled) { m.frustumCulled = false; SURF.repaired++; }
+      if (!m.visible) { m.visible = true; SURF.hidden++; }
+    }
+    SURF.t += (dt || 0);
+    rig.position.y = Math.sin(SURF.t * 2.1) * 0.05;
+    rig.rotation.z = Math.sin(SURF.t * 1.3) * 0.045;
+    rig.rotation.x = Math.sin(SURF.t * 1.7) * 0.025;
   }
 
   /* ── 24차 · 변신 GLB 미리 준비(prewarm) ─────────────────────────────
@@ -11954,8 +12096,9 @@
   var GLB_WARM = { on: false, done: 0 };
   function glbWarmList() {
     var g = glbGenderGirl() ? '_girl' : '';
-    /* 물놀이 3종 + 가장 많이 쓰는 기술 변신 4종(현재 성별) — 메모리를 아끼려고 전부는 미리 만들지 않는다 */
-    var list = ['10_surf', '11_glide', '14_dive'];
+    /* 물놀이 3종 중 수상이동형(10_surf)은 36차부터 전용 고정 리그로 따로 만들고,
+       나머지 둘 + 가장 많이 쓰는 기술 변신 4종(현재 성별)만 미리 만든다 */
+    var list = ['11_glide', '14_dive'];
     ['04_water', '05_vine', '06_cut', '07_punch'].forEach(function (b) { list.push(b + g); });
     return list;
   }
@@ -13207,6 +13350,7 @@
       if (G && G.renderer && G.renderer.dispose) { try { G.renderer.dispose(); } catch (e) { } }
       G = null; stage = null; worldRoot = null; terrainGroup = null; terrainMesh = null; waterMesh = null;
       playerObj = null; playerChar = null; propRoot = null; buildingRoot = null; groundObj = null;
+      try { surfReset(); } catch (e) { }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
       return true;
     },
@@ -14469,6 +14613,100 @@
           W.type[i] = t;
           try { updateTerrain(P.pos.x, P.pos.z, true); } catch (e) { }
           return old;
+        }
+      },
+      /* ══════════ 36차 검증용 ══════════
+         · 수상이동형 전용 고정 리그(SURF_RIG)가 물·물가·모래에서 '단 한 프레임도' 꺼지지 않는지
+           프레임 단위로 세는 카운터를 그대로 보여 준다.
+         · 리그의 메시가 전부 visible=true · frustumCulled=false 인지도 함께 본다. */
+      d36: {
+        state: function () {
+          const el = document.querySelector('#p3-ditto');
+          const cs = el && window.getComputedStyle ? window.getComputedStyle(el) : null;
+          const rig = SURF.rig, list = SURF.list || [];
+          let vis = 0, culled = 0, hiddenMesh = 0;
+          for (let i = 0; i < list.length; i++) {
+            if (list[i].visible) vis++;
+            if (list[i].frustumCulled) culled++;
+            if (!list[i].visible) hiddenMesh++;
+          }
+          return {
+            formId: glbTargetId(), swimming: !!P.swimming, diving: !!P.diving, waterMode: !!WATER_LATCH.on,
+            tile: W.typeAt(P.pos.x, P.pos.z), x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1),
+            surfReady: !!SURF.ready, surfFailed: !!SURF.failed,
+            surfVisible: !!(rig && rig.visible), surfMeshes: list.length, meshVisible: vis,
+            meshCulled: culled, meshHidden: hiddenMesh,
+            glbId: GLBH.id, glbWrapVisible: !!(GLBH.wrap && GLBH.wrap.visible),
+            baseShown: !!(GLBH.wrap && GLBH.wrap.visible),
+            frames: SURF.frames, wanted: SURF.wanted, missing: SURF.missing,
+            fixedHidden: SURF.hidden, repaired: SURF.repaired, flips: SURF.flips,
+            dryFor: P.drySince ? Math.round(performance.now() - P.drySince) : null,
+            dittoVisible: !!(el && cs && cs.display !== 'none' && cs.visibility !== 'hidden'),
+            dittoDisplay: el ? (el.style.display || (cs ? cs.display : '')) : 'no-el',
+            verts: SURF.verts, bakeMs: SURF.bakeMs, log: SURF.log.slice(-8)
+          };
+        },
+        /* 리그가 실제로 화면에 그려졌는지 — renderer.info 로 한 프레임 그린 메시 수까지 본다 */
+        render: function () {
+          if (!G || !G.renderer) return null;
+          const i = G.renderer.info;
+          return { calls: i.render.calls, tris: i.render.triangles, meshes: i.memory ? i.memory.geometries : null };
+        },
+        reset: function () {
+          SURF.frames = SURF.wanted = SURF.missing = SURF.hidden = SURF.repaired = SURF.flips = 0;
+          SURF.log = [];
+          return this.state();
+        },
+        probe: function () {
+          const rig = SURF.rig;
+          if (!rig) return { err: 'no rig' };
+          rig.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(rig);
+          return {
+            min: box.min.toArray().map(function (v) { return +v.toFixed(2); }),
+            max: box.max.toArray().map(function (v) { return +v.toFixed(2); }),
+            height: +(box.max.y - box.min.y).toFixed(2),
+            pos: rig.position.toArray().map(function (v) { return +v.toFixed(3); }),
+            playerY: +P.y.toFixed(2), visible: rig.visible
+          };
+        },
+        /* 고정 리그의 신발 메시 상태(진단) */
+        shoe: function () {
+          const out = [];
+          (SURF.list || []).forEach(function (o) {
+            const nm = String((o.userData && o.userData.glbMeshName) || '');
+            if (!/sneaker|shoe/i.test(nm)) return;
+            const p = o.geometry.attributes.position;
+            let mn = 1e9, mx = -1e9; const ys = [];
+            for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < mn) mn = y; if (y > mx) mx = y; if (i < 3) ys.push(+y.toFixed(3)); }
+            out.push({ n: p.count, h: +(mx - mn).toFixed(3), mn: +mn.toFixed(2), mx: +mx.toFixed(2), ys: ys });
+          });
+          return out;
+        },
+        /* 지정한 ms 동안 rAF 마다 상태를 모아 프레임 단위 위반을 센다 */
+        watch: function (ms) {
+          return new Promise(function (resolve) {
+            const out = { frames: 0, wantButHidden: 0, baseShown: 0, meshHidden: 0, meshCulled: 0, forms: {}, rigVisible: 0, want: 0 };
+            const t0 = performance.now();
+            const step = function () {
+              const want = surfWant();
+              out.frames++;
+              if (want) {
+                out.want++;
+                if (!SURF.rig || !SURF.rig.visible) out.wantButHidden++;
+                if (SURF.rig && SURF.rig.visible) out.rigVisible++;
+                if (GLBH.wrap && GLBH.wrap.visible) out.baseShown++;
+                for (let i = 0; i < SURF.list.length; i++) {
+                  if (!SURF.list[i].visible) out.meshHidden++;
+                  if (SURF.list[i].frustumCulled) out.meshCulled++;
+                }
+              }
+              const f = glbTargetId();
+              out.forms[f] = (out.forms[f] || 0) + 1;
+              if (performance.now() - t0 < ms) requestAnimationFrame(step); else resolve(out);
+            };
+            requestAnimationFrame(step);
+          });
         }
       }
     }
