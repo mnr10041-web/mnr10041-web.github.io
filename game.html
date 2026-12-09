@@ -30713,8 +30713,8 @@ window.GLBCHAR = (function () {
       '<b>③ 기술 배우기</b><br>포켓몬마다 <b>특기</b>가 있어요 — 그 특기를 가진 포켓몬과 대화하고 쓰다듬기·열매 주기로 친해지면 기술을 가르쳐 줘요.<br>' +
         Object.keys(specs).map(function (sp) { return '· <b>' + sp + '</b> → ' + specs[sp].join(' '); }).join('<br>') + '<br><small>4 / 12</small>',
       '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 물가에서 「바다에 들어가기」로 물 위를 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 먼 곳은 <b>활공</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
-      '<b>⑤ 기술 진화(★)</b><br>기술을 쓸수록 사용 횟수가 쌓이고, 주인공 레벨이 오르면 <b>★2~★5</b>로 진화해요(★2=사용 5회·Lv.3, ★3=15회·Lv.6, ★4=30회·Lv.12, ★5=50회·Lv.20). 조건을 채우면 그 자리에서 바로 진화하고, 단계가 높을수록 효과가 커지는 대신 <b>쿨타임이 한 단계씩 늘어나요</b>(★1은 쿨타임 0초).<br><small>6 / 12</small>',
-      '<b>⑥ 재료 가공</b><br>가공은 <b>포켓몬의 집 안</b>에서만 해요 — 그 집 주인이 <b>점화·풀베기·바위깨기</b> 같은 가공 기술을 가진 포켓몬일 때만 그 가공을 할 수 있어요.<br>· 점화 → 점토=벽돌, 모래=유리, 나뭇가지=숯<br>· 풀베기 → 나무=목재, 나뭇가지=톱밥<br>· 바위깨기 → 돌=석재, 깡통=철광석, 철광석=철사<br><small>7 / 12</small>',
+      '<b>⑤ 기술 진화(★)</b><br>기술을 쓸수록 사용 횟수가 쌓이고, 주인공 레벨이 오르면 <b>★2~★5</b>로 진화해요(★2=사용 5회·Lv.3, ★3=15회·Lv.6, ★4=30회·Lv.12, ★5=50회·Lv.20). 조건을 채우면 그 자리에서 바로 진화하고, 단계가 높을수록 효과가 커지는 대신 <b>쿨타임이 한 단계씩 늘어나요</b>(★1은 쿨타임 0초). 단, <b>이동 기술</b>(수상이동·잠수·활공·구르기·도약·폭포오르기·순간이동)은 ★와 상관없이 <b>쿨타임이 없어요</b>.<br><small>6 / 12</small>',
+      '<b>⑥ 재료 가공</b><br>가공은 <b>포켓몬의 집 안</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석, 철광석=철사)<br>· 물·얼음·독·에스퍼·고스트·페어리 타입은 세 가공과 맞지 않아 가공을 하지 않아요(꾸왁스는 물 타입이라 바위깨기가 아니에요).<br><small>7 / 12</small>',
       '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 <b>확장</b>해서 계단으로 2·3층과 지하 창고까지 쓸 수 있어요.<br><small>8 / 12</small>',
       '<b>⑧ 박물관·도감</b><br>잡은 곤충·물고기·화석·아이템을 박물관에 <b>기증</b>하면 전시관이 채워지고 해설을 읽을 수 있어요. 도감(📖)은 곤충 200·식물 200·해양 200·나무 50종이에요.<br><small>9 / 12</small>',
       '<b>⑨ 생활</b><br>밭을 고르고 씨앗을 심어 물을 주면 시간이 지나 수확해요. 요리는 Lv.10부터, 재료로 만든 음식은 체력·기력 회복과 버프를 줘요. 상점은 매주 5종씩 새로 들어와요.<br><small>10 / 12</small>',
@@ -33261,20 +33261,28 @@ window.GLBCHAR = (function () {
           };
           body.appendChild(ib);
         }
-        body.appendChild(el('div', 'p3p-note', '재료는 기술 가공(점화·풀베기·바위깨기)으로 만든 벽돌·목재·석재·유리가 쓰여요.'));
+        body.appendChild(el('div', 'p3p-note', '재료는 기술 가공(점화·풀베기·바위깨기 — 포켓몬 타입별)으로 만든 벽돌·목재·석재·유리가 쓰여요.'));
       }
     };
     draw();
   }
 
   /* 31차 — 가공은 포켓몬의 집 안에서, 그 집 주인이 가진 가공 기술로만.
-     포켓몬 타입 → 할 수 있는 가공 기술(점화·풀베기·바위깨기) */
+     32차 — 가공 기술은 '타입'으로 정한다(가공은 포켓몬 타입별로 하는 게 맞다).
+       · 열을 내는 타입 — 불꽃·전기·드래곤 → 점화
+       · 자르고 다듬는 타입 — 풀·벌레·노말·악·비행 → 풀베기
+       · 부수고 캐는 타입 — 바위·땅·강철·격투 → 바위깨기
+       · 물·얼음·독·에스퍼·고스트·페어리 → 세 가공과 맞지 않아 집에서 가공 없음
+         (예: 꾸왁스는 물 타입이라 바위깨기가 아니다) */
   var TYPE_PROCESS = {
     '불꽃': 'fire', '전기': 'fire', '드래곤': 'fire',
-    '풀': 'cut', '벌레': 'cut', '요정': 'cut', '노말': 'cut',
-    '바위': 'crush', '땅': 'crush', '강철': 'crush', '격투': 'crush', '악': 'crush',
-    '물': 'crush', '얼음': 'crush', '독': 'crush', '에스퍼': 'crush', '고스트': 'crush', '비행': 'crush'
+    '풀': 'cut', '벌레': 'cut', '노말': 'cut', '악': 'cut', '비행': 'cut',
+    '바위': 'crush', '땅': 'crush', '강철': 'crush', '격투': 'crush'
   };
+  /* 도감마다 타입 이름이 다르다(포코피아 '페어리' · 바이올렛 '요정') — 하나로 맞춘다 */
+  var TYPE_ALIAS = { '요정': '페어리', '페어리': '페어리' };
+  var TYPE_NO_PROCESS = '물·얼음·독·에스퍼·고스트·페어리';
+  function typeCanon(t) { return TYPE_ALIAS[t] || t; }
   var MON_TYPE_FALLBACK = {
     naoha: ['풀'], narote: ['풀'], mascana: ['풀'],
     twater: ['불꽃'], aktwer: ['불꽃'], raudborn: ['불꽃'],
@@ -33294,7 +33302,7 @@ window.GLBCHAR = (function () {
   function monProcessSkills(id) {
     var out = [];
     monTypeOf(id).forEach(function (tp) {
-      var sk = TYPE_PROCESS[tp];
+      var sk = TYPE_PROCESS[typeCanon(tp)];
       if (sk && out.indexOf(sk) < 0) out.push(sk);
     });
     return out;
@@ -33311,13 +33319,18 @@ window.GLBCHAR = (function () {
   function panelProcess(body) {
     body.innerHTML = '';
     const home = processHomeNow();
-    const mine = monProcessSkills(window.__lastProcessMon || '');
-    body.appendChild(el('div', 'p3p-info', '🛠️ 가공은 <b>포켓몬의 집 안</b>에서만 — 그 집 주인이 가진 가공 기술로 해요.'));
+    body.appendChild(el('div', 'p3p-info', '🛠️ 가공은 <b>포켓몬의 집 안</b>에서만 — 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.'));
+    let tpTxt = '';
     if (!home) {
-      body.appendChild(el('div', 'p3p-note', '⚠️ 지금은 집 밖이에요. <b>뜨아거·나오하·꾸왁스</b> 같은 포켓몬의 집에 들어가면 그 포켓몬이 가진 기술로 가공할 수 있어요.'));
+      body.appendChild(el('div', 'p3p-note', '⚠️ 지금은 집 밖이에요. <b>뜨아거(불꽃)·나오하(풀)</b> 같은 포켓몬의 집에 들어가면 그 포켓몬 타입에 맞는 가공을 할 수 있어요.<br><small>' + TYPE_NO_PROCESS + ' 타입은 세 가공과 맞지 않아 가공이 없어요.</small>'));
     } else {
+      tpTxt = (monTypeOf(home.id) || []).join('·');
       const names = home.skills.map(function (k) { return (SKILL_DEF[k] ? SKILL_DEF[k].icon + SKILL_DEF[k].name : k); });
-      body.appendChild(el('div', 'p3p-note', '🏠 <b>' + esc(home.name) + '의 집</b> — 이 포켓몬이 할 수 있는 가공: <b>' + (names.join(' · ') || '없음') + '</b>'));
+      body.appendChild(el('div', 'p3p-note', '🏠 <b>' + esc(home.name) + '의 집</b>' + (tpTxt ? ' (' + esc(tpTxt) + ' 타입)' : '') +
+        ' — 이 포켓몬이 할 수 있는 가공: <b>' + (names.join(' · ') || '없음') + '</b>'));
+      /* 32차 — 타입이 세 가공과 맞지 않는 집은 왜 안 되는지 분명히 알려 준다 */
+      if (!home.skills.length) body.appendChild(el('div', 'p3p-note', '🔒 <b>' + esc(home.name) + '</b>' + (tpTxt ? '(' + esc(tpTxt) + ')' : '') +
+        ' 타입은 점화·풀베기·바위깨기 가공을 하지 않아요 — 불꽃·풀·바위 계열 포켓몬의 집에서 가공해요.'));
     }
     const g = el('div', 'p3p-list');
     PROCESS.forEach(function (pr) {
@@ -33328,7 +33341,7 @@ window.GLBCHAR = (function () {
       const row = el('div', 'p3p-row');
       row.dataset.process = pr.id;
       row.innerHTML = '<span class="ic">' + pr.icon + '</span><div class="tx"><b>' + esc(pr.out) + '</b><small>' + esc(pr.desc) + ' · ' +
-        (homeOK ? '✅ ' + esc(home.name) + '의 집' : (home ? '🔒 이 집 주인은 ' + needName + ' 불가' : '🔒 ' + needName + ' 기술 포켓몬의 집에서')) +
+        (homeOK ? '✅ ' + esc(home.name) + '의 집' : (home ? (home.skills.length ? '🔒 이 집 주인은 ' + needName + ' 불가' : '🔒 ' + esc(tpTxt || '이 타입') + ' 타입은 ' + needName + ' 불가') : '🔒 ' + needName + ' 기술 포켓몬의 집에서')) +
         '</small></div><button class="p3p-buy"' + (can ? '' : ' disabled') + '>가공</button>';
       if (can) row.querySelector('button').addEventListener('click', function () {
         Object.keys(pr.need).forEach(function (k) { removeItem(k, pr.need[k]); });
@@ -33344,7 +33357,7 @@ window.GLBCHAR = (function () {
       g.appendChild(row);
     });
     body.appendChild(g);
-    body.appendChild(el('div', 'p3p-note', '가공한 재료(벽돌·목재·석재·유리)는 건축과 제작에 그대로 쓰여요.'));
+    body.appendChild(el('div', 'p3p-note', '가공한 재료(벽돌·목재·석재·유리)는 건축과 제작에 그대로 쓰여요. 가공 기술은 집 주인 포켓몬의 타입으로 정해져요(점화·풀베기·바위깨기).'));
   }
 
   /* ══════════ 26차 · 포켓몬 친구(채용)와 맡길 일 ══════════
@@ -38797,9 +38810,18 @@ window.GLBCHAR = (function () {
   /* ══════════ 31차 · 쿨타임 규칙 ══════════
      쿨타임이 있는 기술은 ★1에서 0초로 시작하고, 진화(★)할 때마다 '한 단계(6초)'씩 늘어난다.
      표시(기술창)와 실제 적용(행동하기)이 같은 함수 skillCd() 를 쓰게 해 헷갈리지 않는다. */
+  /* ══════════ 32차 · 이동 기술은 쿨타임 없음 ══════════
+     수상이동·잠수·활공·구르기·도약·폭포오르기·순간이동처럼 '이동'이 목적인 기술은
+     진화 단계(★1~★5)와 상관없이 쿨타임 0초로 고정한다 — 막힘없이 계속 쓸 수 있다.
+     공격·가공·채집·특수 기술만 ★1=0초부터 ★마다 +6초 규칙을 그대로 따른다. */
+  const SKILL_MOVE = { surf: 1, dive: 1, glide: 1, roll: 1, jump: 1, waterfall: 1, teleport: 1 };
+  function isMoveSkill(k) { return !!SKILL_MOVE[k]; }
   const SKILL_CD_STEP = 6;
   const SKILL_CD = {};
-  function skillCd(k) { return Math.max(0, (skillLv(k) - 1) * SKILL_CD_STEP); }
+  function skillCd(k) {
+    if (isMoveSkill(k)) return 0;   /* 32차 — 이동 기술은 언제나 0초 */
+    return Math.max(0, (skillLv(k) - 1) * SKILL_CD_STEP);
+  }
   function skillCdLeft(k) { return Math.max(0, Math.ceil(((SKILL_CD[k] || 0) - Date.now()) / 1000)); }
   function skillCdStart(k) { const t = skillCd(k); if (t > 0) SKILL_CD[k] = Date.now() + t * 1000; return t; }
   /* 진화 조건(사용 횟수·레벨)을 채운 기술이 남아 있으면 즉시 진화시킨다.
@@ -38835,7 +38857,8 @@ window.GLBCHAR = (function () {
     if (k === 'build') parts.push('건축 시간 −' + (lv - 1) * 8 + '%');
     if (k === 'strength' || k === 'rock') parts.push('기술 위력 ' + m + '%');
     if (!parts.length) parts.push('기술 효율 ' + m + '%');
-    parts.push('쿨타임 ' + skillCd(k) + '초(★' + lv + ')');
+    if (isMoveSkill(k)) parts.push('이동 기술 · 쿨타임 없음');
+    else parts.push('쿨타임 ' + skillCd(k) + '초(★' + lv + ')');
     return parts.join(' · ');
   }
   function skillUpText(k) {
@@ -40504,6 +40527,73 @@ window.GLBCHAR = (function () {
         setDry: function (ms) { P.drySince = performance.now() - (ms || 0); return this.dryFor(); },
         timeTick: function (ms) { const before = STORE.state.time.playedMs; TK.tick(true); return { before: before, after: STORE.state.time.playedMs }; },
         mastery: function () { return { master: !!(window.__MASTER_SESSION || STORE.isMaster()) }; }
+      },
+      /* ══════════ 32차 검증용 ══════════ */
+      d32: {
+        moveSkills: function () { return Object.keys(SKILL_MOVE); },
+        isMove: function (k) { return isMoveSkill(k); },
+        cd: function (k) { return { cd: skillCd(k), left: skillCdLeft(k), move: isMoveSkill(k), lv: skillLv(k), text: skillEffectText(k) }; },
+        cdTable: function () {
+          var out = {};
+          Object.keys(SKILL_DEF).forEach(function (k) { out[k] = { move: isMoveSkill(k), cd: skillCd(k), text: skillEffectText(k) }; });
+          return out;
+        },
+        setSkill: function (k, uses, lv) { learned()[k] = Date.now(); const r = skillRec(k); r.uses = uses || 0; r.lv = lv || 1; saveState(); return { k: k, lv: skillLv(k), uses: skillUses(k) }; },
+        /* 행동하기 버튼 경로 그대로 — 고른 기술로 doAction() 을 두 번 부르고 결과를 본다 */
+        act: function (k, learn) {
+          if (learn !== false) { learned()[k] = Date.now(); skillRec(k); }
+          const dk = dittoState(); dk.skill = k;
+          P.actionCd = 0; SKILL_CD[k] = 0;
+          const T = function () { const e = document.getElementById('p3-toast') || document.getElementById('v3-toast'); return e ? e.textContent : ''; };
+          const t0 = T();
+          let err = null;
+          try { doAction(); } catch (e) { err = String(e); }
+          const after1 = skillCdLeft(k);
+          const toast1 = T();
+          P.actionCd = 0;
+          let err2 = null;
+          try { doAction(); } catch (e) { err2 = String(e); }
+          const toast2 = T();
+          return {
+            k: k, cd: skillCd(k), after1: after1, after2: skillCdLeft(k),
+            toast1: toast1, toast2: toast2, blocked: /쿨타임 .*남았어요/.test(toast2), err: err || err2, before: t0
+          };
+        },
+        typesOf: function (id) { return monTypeOf(id); },
+        item: function (name) { return countItem(name); },
+        craft: function (id) { return monProcessSkills(id); },
+        typeMap: function () { return TYPE_PROCESS; },
+        alias: function (t) { return typeCanon(t); },
+        villagers: function () {
+          return (PS.villagers || []).map(function (id, i) {
+            const v = VILLAGER_POOL.find(function (x) { return x.id === id; }) || {};
+            return { slot: i, id: id, name: v.name || '', types: monTypeOf(id), skills: monProcessSkills(id) };
+          });
+        },
+        setVillagers: function (ids) { PS.villagers = ids.slice(); saveState(); return this.villagers(); },
+        enterHome: function (slot) { INT.wantFloor = null; enterInterior('vhome:' + slot); return { id: INT.id, home: processHomeNow() }; },
+        leaveHome: function () { leaveInterior(true); return { open: INT.open, id: INT.id }; },
+        processRows: function () {
+          openPanel('process');
+          const body = document.getElementById('p3p-body');
+          const rows = document.querySelectorAll('#p3p-body .p3p-row[data-process]');
+          return {
+            notes: Array.prototype.map.call(body ? body.querySelectorAll('.p3p-info, .p3p-note') : [], function (x) { return x.textContent.replace(/\s+/g, ' ').trim(); }),
+            rows: Array.prototype.map.call(rows, function (r) {
+              const btn = r.querySelector('button');
+              const sm = (r.querySelector('small') || {}).textContent || '';
+              return { id: r.dataset.process, disabled: !!(btn && btn.disabled), homeOk: sm.indexOf('✅') >= 0, small: sm };
+            })
+          };
+        },
+        clickProcess: function (id) {
+          const r = document.querySelector('#p3p-body .p3p-row[data-process="' + id + '"]');
+          if (!r) return null;
+          const b = r.querySelector('button');
+          if (!b || b.disabled) return { clicked: false };
+          b.click();
+          return { clicked: true };
+        }
       }
     }
   };
