@@ -12066,6 +12066,9 @@
       if (!SURF.ready && !SURF.failed) ensureSurfRig();
     }
     var rig = SURF.rig;
+    /* 36차 — 세계를 다시 만들면 리그의 부모(playerObj)가 사라진다. 그대로 두면
+       '보이지 않는 곳에 붙은 리그'를 켜기만 해서 수상이동형이 안 보인다 → 스스로 복구한다. */
+    if (rig && rig.parent !== playerObj) { surfReset(); rig = SURF.rig; }
     if (!rig) return;
     var vis = !!(want && SURF.ready && !SURF.failed);
     if (want && !vis) SURF.missing++;
