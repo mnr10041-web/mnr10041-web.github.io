@@ -258,7 +258,11 @@
     spoken: 0, fails: 0, silent: 0, lastErr: '', lastStartAt: 0, tmr: 0, warm: 0,
     q: [], busy: false,
     /* 34차 — 발화 중인 utterance 를 붙잡아 둔다(크롬 안드로이드 GC 로 소리가 끊기는 문제) */
-    active: [], primed: false, started: 0, ended: 0, lastWord: ''
+    active: [], primed: false, started: 0, ended: 0, lastWord: '',
+    /* 35차 — unlockTTS 의 무음 워밍업 발화를 추적한다.
+       실제 울음이 들어올 때 이 더미가 아직 말하고 있으면 지우고 말한다
+       (더미가 큐에 남아 첫 울음을 지연·차단하던 문제). */
+    dummy: null, dummySpeaking: false
   };
   function ttsSupported() {
     if (TTS.supported != null) return TTS.supported;
@@ -282,11 +286,15 @@
     vs.forEach(function (v) {
       if (!isKo(v)) return;
       let sc = 20;
+      const nm = String(v.name || '');
       if (/ko-kr/i.test(String(v.lang || '').replace('_', '-'))) sc += 6;
-      if (v.localService) sc += 1;
-      /* 34차 — 자연스러운 음성(구글·삼성·neural)을 먼저, 기계적인 espeak 계열은 뒤로 */
-      if (/google|samsung|yuna|sora|siri|natural|neural|enhanced/i.test(v.name || '')) sc += 3;
-      if (/espeak|compact|pico/i.test(v.name || '')) sc -= 4;
+      if (v.default) sc += 1;
+      /* 35차 — 가장 자연스러운 한국어 음성을 먼저 고른다.
+         구글(Google 한국의)·삼성(Samsung)·Yuna·Sora·Natural·Neural 계열을 크게 앞세우고,
+         espeak·compact·pico 같은 기계적 음성은 확실히 뒤로 밀어 낸다(기계음의 실질 원인). */
+      if (/google|samsung|yuna|sora|siri|natural|neural|enhanced|premium/i.test(nm)) sc += 8;
+      if (/\bko\)/i.test(nm) || /한국의|한국어/i.test(nm)) sc += 2;
+      if (/espeak|compact|pico|robot|novelty|whisper/i.test(nm)) sc -= 12;
       if (sc > bestScore) { bestScore = sc; best = v; }
     });
     TTS.voice = best;
@@ -327,7 +335,17 @@
         u.lang = (v && v.lang) || 'ko-KR';
         if (v) { try { u.voice = v; } catch (e) { } }
         u.volume = 0.01; u.rate = 1.5; u.pitch = 1;
-        try { TTS.active.push(u); u.onend = function () { const wi = TTS.active.indexOf(u); if (wi >= 0) TTS.active.splice(wi, 1); }; } catch (e2) { }
+        /* 35차 — 더미 발화는 TTS.dummy 로 추적해 두고, 실제 울음이 들어오면 걷어 낸다 */
+        TTS.dummy = u; TTS.dummySpeaking = false;
+        const drop = function () {
+          const wi = TTS.active.indexOf(u); if (wi >= 0) TTS.active.splice(wi, 1);
+          if (TTS.dummy === u) { TTS.dummy = null; TTS.dummySpeaking = false; }
+        };
+        try {
+          u.onstart = function () { if (TTS.dummy === u) TTS.dummySpeaking = true; };
+          u.onend = drop; u.onerror = drop;
+          TTS.active.push(u);
+        } catch (e2) { }
         sy.speak(u);
         TTS.warm++;
       } catch (e) { }
@@ -430,6 +448,17 @@
       };
       try {
         const sy = window.speechSynthesis;
+        /* 35차 — unlockTTS 의 무음 더미(' ')가 아직 말하고 있거나 큐에 남아 있으면 걷어 낸다.
+           더미는 volume 0.01 이지만 onend 가 늦게 오는 기기에서는 실제 울음이 그 뒤로 밀려
+           '울음이 안 들린다'로 보였다. (지금 이 시점에 말할 것은 이 울음 하나뿐이다) */
+        try {
+          if (TTS.dummy && (TTS.dummySpeaking || sy.speaking || sy.pending)) {
+            TTS.dummySpeaking = false;
+            const dm = TTS.dummy; TTS.dummy = null;
+            const di = TTS.active.indexOf(dm); if (di >= 0) TTS.active.splice(di, 1);
+            sy.cancel();
+          }
+        } catch (e3) { TTS.dummy = null; TTS.dummySpeaking = false; }
         try { sy.resume && sy.resume(); } catch (e) { }
         /* 안드로이드 크롬은 cancel() 직후 바로 speak() 하면 무음이 되는 경우가 있어
            한 박자 뒤에 말한다 */

@@ -3220,7 +3220,9 @@
         warnOnce('💧 강·호수·웅덩이에는 들어갈 수 없어요 — 바다에서만 헤엄칠 수 있어요 (다리를 놓아 보세요)');
         P.target = null; return false;
       }
-      if (!P.swimming && !P.diving) {
+      /* 35차 — 물가·모래톱을 스치는 동안(P.swimming=false, WATER_MODE만 켜짐)에도
+         다시 바다로 걸어 들어갈 수 있어야 한다(예전에는 여기서 막혀 모래로 나오면 못 들어갔다) */
+      if (!P.swimming && !P.diving && !WATER_LATCH.on) {
         warnOnce('🌊 바다에 들어가려면 물가에서 행동 버튼의 「바다에 들어가기」를 눌러요');
         P.target = null; return false;
       }
@@ -3261,7 +3263,10 @@
 
   /* 31차 — '확실한 육지' 판정: 내 타일이 물·물가가 아니고, 주변 2칸 안에 물·물가가 없다 */
   function waterNear(r, x, z) {
-    const x0 = Math.round(x), z0 = Math.round(z);
+    /* 35차 — 타일 조회는 W.typeAt(내림)과 같은 기준을 쓴다.
+       Math.round 를 쓰면 타일 경계(x.5)에 선 순간 옆 타일을 보게 되어
+       '물에서 한 칸' 판정이 어긋났다(모래 물가에서 수상이동이 풀리던 원인). */
+    const x0 = Math.floor(x), z0 = Math.floor(z);
     for (let rad = 1; rad <= r; rad++) {
       for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== rad) continue;
@@ -3387,6 +3392,7 @@
     } else {
       const tw = W.typeAt(P.pos.x, P.pos.z);
       const wetTile = (tw === T.DEEP || tw === T.SEA || tw === T.RIVER || tw === T.LAKE);
+      const swimWas = !!P.swimming;
       /* 34차 — 공중 이동 변신(활공·자석)은 물 위를 날아 건넌다.
          물 타일을 밟아도 수영·수상이동 판정을 켜지 않고, 수면 위 AIR_ALT 높이로 뜬다.
          (수상이동형으로 강제 전환되거나 물에 빠지지 않는다) */
@@ -3405,26 +3411,34 @@
         P.airOverWater = !!wetTile;
       } else {
       P.airLift = 0; P.airOverWater = false;
-      /* 30차 — 깜박임의 진짜 원인:
-         해안선의 얕은 물가(SHORE, 수면 높이의 물口·젖은 모래)는 isWater 가 아니라 '땅'으로 취급됐다.
-         수상이동형(10_surf)으로 바다를 돌다가 섬 언저리의 이 물가 타일을 밟으면
-         P.swimming 이 false 가 되고 → 0.55초 뒤 backToLandForm() 이 변신을 풀어
-         기본형(01_boy/02_girl)으로 바꿨다가, 다시 바다로 나가면 수상이동형으로 돌아오는
-         반복 전환이 일어났다.
-         이제는 '이미 물에 들어와 있으면(수영·수상이동·잠수)' 얕은 물가도 물로 본다.
-         걸어 다니는 사람은 예전처럼 물가를 그대로 걸을 수 있다. */
-      const wasWetNow = !!(P.swimming || P.diving || P.wasWet || P.waterT || WATER_LATCH.on);
-      const onWater = wetTile || ((tw === T.SHORE || tw === T.SAND) && wasWetNow);
-      /* 물에서 해변·육지에 닿으면 자동으로 걸어서 올라온다 */
-      if (!onWater && (P.swimming || P.diving)) {
-        P.swimming = false; P.diving = false;
-        if (P.poseT <= 0) toast('🏝️ 육지로 올라왔어요');
-      }
-      const wetBefore = !!P.wasWet;
-      P.swimming = onWater;
-      if (!onWater) P.diving = false;
-      if (onWater) { P.waterT = performance.now(); P.drySince = 0; setWaterMode(true); }
+      /* 35차 — 물리 상태(P.swimming)와 외형 유지(WATER_MODE)를 완전히 분리했다.
+         34차까지는 `onWater = wetTile || ((SHORE||SAND) && 이미 물이었음)` 하나로 둘을 같이 썼고,
+         그 때문에 해변 모래사장을 걷는 동안에도 P.swimming 이 true 로 남아
+           · 걸어서 나와도 육지 복귀(backToLandForm)가 영원히 실행되지 않고,
+           · 🟣 메타몽 변신 버튼이 계속 숨겨져 있었다.
+         이제
+           · P.swimming = '진짜 물 타일(바다·깊은바다·강·호수)' 위에서만 true.
+             물가(SHORE)·모래(SAND)로 발을 딛는 순간 false → 🟣 버튼이 바로 다시 보인다.
+           · 외형(10_surf)은 WATER_MODE 하나로만 유지한다. 바다에서 나와 해변 물가·물에 닿은
+             모래를 스치는 동안에는 WATER_MODE 를 끄지 않아 한 프레임도 기본형으로 튀지 않는다.
+           · 확실한 육지(isSureLand)로 올라오면 0.35초 안에 성별 기본형으로 돌아온다. */
+      const wasInWater = !!(P.swimming || P.diving || P.wasWet || P.waterT || WATER_LATCH.on);
+      /* 물가·모래톱을 '스치는' 중인가 — 외형만 유지하고 물리 상태는 땅으로 본다.
+         모래(SAND)는 물에서 두 칸 안쪽까지 물가로 친다(넓은 모래사장을 걸어도 수상이동형 유지,
+         그보다 안쪽 모래밭·풀은 육지로 보고 기본형으로 돌아간다). */
+      const shoreLinger = (tw === T.SHORE)
+        ? wasInWater
+        : (tw === T.SAND ? (wasInWater && waterNear(2, P.pos.x, P.pos.z) <= 2) : false);
+      P.swimming = wetTile;
+      if (!wetTile) P.diving = false;
       P.wetFoot = wetTile;
+      if (wetTile) {
+        P.waterT = performance.now(); P.drySince = 0;
+        setWaterMode(true);
+      } else if (shoreLinger) {
+        /* 물가·모래톱 — 외형(WATER_MODE)은 그대로 두고, 육지 복귀 유예 타이머만 비운다 */
+        P.drySince = 0;
+      }
       const ground = Math.max(W.hAt(P.pos.x, P.pos.z), SEA - 0.35);
       let py = (P.sitOn ? P.sitOn.y : ground);
       if (P.swimming) {
@@ -3433,32 +3447,27 @@
              바닥이 더 얕으면 바닥 위에서 멈춘다(모래·바위를 뚫지 않게). */
           const bed = Math.min(W.hAt(P.pos.x, P.pos.z), SEA - 0.6);
           py = Math.max(bed + 0.35, SEA - DIVE_DEPTH);
-        } else if (wetTile) {
-          py = SEA - (W.isDeep(P.pos.x, P.pos.z) ? 0.5 : 0.26);
         } else {
-          /* 34차 — 물가·모래톱은 물이 아니므로 발높이를 땅에 맞춘다(모래에 파묻히지 않게) */
-          py = ground + 0.02;
+          py = SEA - (W.isDeep(P.pos.x, P.pos.z) ? 0.5 : 0.26);
         }
       }
       P.y += (py - P.y) * Math.min(1, dt * (P.diving ? 7 : 10));
       /* 24차 — 수상이동·잠수로 물에 있다가 육지로 올라오면 성별 기본형으로 돌아온다.
-         26차 — 물가에서 한 프레임씩 오가는 깜빡임을 막으려고 0.55초 완전히 육지에
-         서 있을 때만 기본형으로 돌아온다(그 전에는 수상형 유지). */
-      const wetNow = !!(P.swimming || P.diving);
-      if (wetNow) setWaterMode(true);
-      if (!wetNow && (wetBefore || P.waterT || WATER_LATCH.on)) {
+         35차 — 확실한 육지면 0.26초, 물에서 한두 칸 떨어진 땅이면 0.9초 뒤 돌아온다.
+         (물가·모래톱에서 스치는 동안은 위의 shoreLinger 로 여기까지 오지 않는다) */
+      if (!P.swimming && !shoreLinger && WATER_LATCH.on) {
         if (!P.drySince) P.drySince = performance.now();
-        /* 34차 — 물가·모래톱은 위에서 이미 '물'로 묶었으므로 여기까지 온 것은
-           물·물가가 아닌 진짜 땅이다. 확실한 육지면 1.2초, 물에서 한 칸 떨어진
-           땅이면 3초 뒤 기본형으로 돌아온다(50초 대기는 없앴다 — 깜빡임의 원인이었다). */
         const sure = isSureLand(P.pos.x, P.pos.z);
-        const need = sure ? 1200 : 3000;
+        const need = sure ? 260 : 900;
         if (performance.now() - P.drySince > need) {
           try { backToLandForm(); } catch (e) { }
           P.drySince = 0; P.waterT = 0; P.wasWet = false; setWaterMode(false);
         }
       }
-      P.wasWet = wetNow;
+      P.wasWet = !!P.swimming;
+      /* 물에서 나오거나 들어가는 순간 HUD 를 바로 갱신 — 🟣 메타몽 버튼이
+         0.5초 주기 갱신을 기다리지 않고 즉시 나타나고/사라진다. */
+      if (!!P.swimming !== swimWas) { try { updateHUD(); } catch (e) { } }
       }
     }
     playerObj.position.set(P.pos.x, P.y, P.pos.z);
@@ -4145,6 +4154,7 @@
         var surfOK = waterSkillOn();
         if (surfOK) { try { spawnTfRings(); } catch (e) { } }
         try { syncGlbHero(); } catch (e) { }
+        try { setWaterMode(true); P.waterT = performance.now(); P.drySince = 0; updateHUD(); } catch (e) { }
         toast(surfOK ? '🌊 수상이동형으로 변신해 물 위를 이동해요 — 🫧 버튼을 누르면 잠수형이 돼요'
                      : '🏊 바다에 들어왔어요 — 🫧 버튼으로 잠수할 수 있어요');
       } };
@@ -12086,11 +12096,14 @@
      · 그 밖에는 사람 ↔ 메타몽 본모습을 오간다. */
   function toggleDitto() {
     var d = dittoState();
-    if (d.skill || TFX.kind) {
+    if (d.skill || TFX.kind || (!P.swimming && !P.diving && WATER_LATCH.on)) {
       var was = d.skill;
       d.skill = null;
       TFX.persist = false;
       hideTransform(true);
+      /* 35차 — 물가·모래톱에서 🟣 를 누르면 수상이동 외형도 함께 풀어 기본형으로 돌아온다
+         (물속에서는 이 버튼이 숨겨져 있다) */
+      if (!P.swimming && !P.diving) { setWaterMode(false); P.waterT = 0; P.drySince = 0; P.wasWet = false; }
       d.form = 'human';
       applyDittoForm(); saveState();
       spawnTfRings();
@@ -12588,6 +12601,10 @@
     var sk = activeSkill();
     /* 물속·메타몽 본모습에서는 기술 변신 모드를 걸지 않는다(물 모습이 우선) */
     if (!sk || P.swimming || P.diving || dittoFormOn()) { SKILL_APPLIED = null; return; }
+    /* 35차 — 물가·모래톱을 스치는 동안(P.swimming=false, WATER_MODE만 켜짐)에는
+       수상이동 외형(WATER_MODE)이 우선한다. 여기서 기술 변신을 다시 걸면
+       링·연출이 한 번 더 터지며 모습이 튈 수 있다. */
+    if (waterFormOn()) return;
     var fx = SKILL_FX[sk];
     if (!fx) return;
     if (TFX.kind === fx && TFX.target) {
@@ -14405,6 +14422,53 @@
           try { talkTo(n); } catch (e) { err = String(e); }
           const d = dlgEl;
           return { name: n.name, kind: n.kind, err: err, title: d ? (d.querySelector('h3') || {}).textContent : null, buttons: d ? Array.prototype.map.call(d.querySelectorAll('button'), function (b) { return b.textContent; }) : [] };
+        }
+      },
+      /* ══════════ 35차 검증용 ══════════
+         · P.swimming(물리) 과 WATER_MODE(외형) 를 따로 읽는다.
+         · 🟣 메타몽 버튼이 화면에 보이는지(display)까지 함께 본다. */
+      d35: {
+        state: function () {
+          const el = document.querySelector('#p3-ditto');
+          const dv = document.querySelector('#p3-dive');
+          const cs = el && window.getComputedStyle ? window.getComputedStyle(el) : null;
+          return {
+            swimming: !!P.swimming, diving: !!P.diving, waterMode: !!WATER_LATCH.on,
+            formId: glbTargetId(), tile: W.typeAt(P.pos.x, P.pos.z),
+            x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), y: +P.y.toFixed(2),
+            dryFor: P.drySince ? Math.round(performance.now() - P.drySince) : null,
+            dittoDisplay: el ? (el.style.display || (cs ? cs.display : '')) : 'no-el',
+            dittoVisible: !!(el && cs && cs.display !== 'none' && cs.visibility !== 'hidden'),
+            diveShown: dv ? (dv.style.display !== 'none') : null,
+            sureLand: isSureLand(P.pos.x, P.pos.z), waterDist: waterNear(10, P.pos.x, P.pos.z)
+          };
+        },
+        sureAt: function (x, z) { return { sure: isSureLand(x, z), waterDist: waterNear(10, x, z), tile: W.typeAt(x, z) }; },
+        /* 바다 → 물가(SHORE) → 모래 → 육지 한 줄 — 물가가 낀 해안선 */
+        shoreCoast: function () {
+          const LAND = { 4: 1, 5: 1, 6: 1, 7: 1, 9: 1, 10: 1, 11: 1, 12: 1, 15: 1 };
+          for (let z = 10; z < SIZE - 10; z++) {
+            for (let x = 8; x < SIZE - 24; x++) {
+              if (W.typeAt(x, z) !== T.SEA) continue;
+              if (Math.hypot(x + 4 - CX, z - CY) > 165) continue;
+              const line = []; for (let k = 0; k < 10; k++) line.push(W.typeAt(x + k, z));
+              const iShore = line.indexOf(T.SHORE);
+              if (iShore < 1) continue;
+              if (!line.slice(iShore).some(function (t) { return LAND[t]; })) continue;
+              return line.map(function (t, k) { return { x: x + k, z: z, t: t }; });
+            }
+          }
+          return null;
+        },
+        press: function (id) { const b = document.querySelector('#' + id); if (!b) return { err: 'no #' + id }; b.click(); return { click: true }; },
+        /* 검증용 — 타일 종류를 잠깐 바꾼다(이 맵에는 SHORE 타일이 생성되지 않아 물가 경로를 직접 만든다) */
+        setTile: function (x, z, t) {
+          const i = W.at(Math.round(x), Math.round(z));
+          if (i < 0) return null;
+          const old = W.type[i];
+          W.type[i] = t;
+          try { updateTerrain(P.pos.x, P.pos.z, true); } catch (e) { }
+          return old;
         }
       }
     }

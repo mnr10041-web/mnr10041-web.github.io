@@ -1,0 +1,246 @@
+/* ── 주인공 선택 화면 (바이올렛 · 포코피아 공용) ──────────────── */
+.pk {
+  position: absolute; inset: 0; z-index: 46; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #2A1F52 0%, #4A3585 26%, #FBF8FF 26.2%, #FFFDF7 100%);
+  color: #fff; overflow: hidden; font-size: 13px; touch-action: manipulation;
+  animation: pkIn .18s ease-out;
+}
+@keyframes pkIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.pk-head { padding: 11px 15px 6px; display: flex; flex-direction: column; gap: 3px; flex: 0 0 auto; }
+.pk-head b { font-size: 16.5px; font-weight: 900; letter-spacing: -.35px; color: #fff; }
+.pk-head span { font-size: 11.5px; opacity: .92; line-height: 1.4; color: #EDE7FF; }
+
+.pk-stage {
+  position: relative; flex: 0 0 auto; height: 33vh; min-height: 176px; max-height: 300px;
+  margin: 4px 12px 8px; border-radius: 20px; overflow: hidden;
+  background: radial-gradient(circle at 32% 38%, #FFF6E4, #DDEAFF 62%, #CFE0FF 100%);
+  border: 2px solid rgba(255,255,255,.9); box-shadow: 0 8px 22px rgba(20,10,50,.30);
+  display: flex; align-items: stretch;
+}
+.pk-art { flex: 0 0 44%; position: relative; overflow: hidden; display: grid; place-items: end center; }
+.pk-art::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 20%;
+  background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.55) 90%);
+  pointer-events: none;
+}
+.pk-art img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; pointer-events: none; }
+.pk-view { flex: 1 1 auto; position: relative; min-width: 0; }
+.pk-view canvas { pointer-events: none; }
+.pk.no3d .pk-art { flex: 1 1 auto; }
+.pk.no3d .pk-view { display: none; }
+.pk-tag {
+  position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; gap: 1px;
+  background: rgba(34,26,64,.62); backdrop-filter: blur(3px); color: #fff;
+  padding: 4px 10px; border-radius: 12px; max-width: 52%; pointer-events: none;
+}
+.pk-tag b { font-size: 14px; font-weight: 900; letter-spacing: -.3px; }
+.pk-tag span { font-size: 10.5px; opacity: .95; }
+
+.pk-desc { flex: 0 1 auto; margin: 0 14px 6px; font-size: 11.5px; line-height: 1.5; color: #4A4258; min-height: 30px; overflow-y: auto; }
+.pk-desc b { color: #2B2440; font-weight: 900; }
+.pk-desc span { color: #7A6F8C; }
+
+.pk-cards { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 0 12px 8px; }
+.pk-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: #fff; color: #2B2B33; border: 2px solid #E7E1F3; border-radius: 15px;
+  padding: 6px 4px 7px; cursor: pointer; font: inherit; text-align: center;
+  box-shadow: 0 3px 10px rgba(40,30,80,.12); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .08s, border-color .12s;
+}
+.pk-card:active { transform: scale(.96); }
+.pk-card.on { border-color: #7C5CBF; box-shadow: 0 0 0 3px rgba(124,92,191,.22), 0 4px 14px rgba(40,30,80,.16); }
+.pk-face { width: 54px; height: 54px; border-radius: 13px; background: #EEF5FF; overflow: hidden; display: grid; place-items: center; font-size: 26px; }
+.pk-face img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+.pk-ctx b { display: block; font-size: 12px; font-weight: 900; }
+.pk-ctx small { display: block; font-size: 9.5px; color: #7A7080; }
+.pk-check { position: absolute; right: 5px; top: 4px; font-size: 11px; color: #7C5CBF; opacity: 0; font-weight: 900; }
+.pk-card.on .pk-check { opacity: 1; }
+
+.pk-extra { flex: 1 1 auto; overflow-y: auto; padding: 0 14px; -webkit-overflow-scrolling: touch; }
+.pk-extra:empty { display: none; }
+.pk-field { display: flex; align-items: center; gap: 8px; margin: 0 0 7px; }
+.pk-field > label { flex: 0 0 62px; font-size: 11.5px; font-weight: 800; color: #5A5270; }
+.pk-field input[type="text"] {
+  flex: 1; min-width: 0; border: 1.5px solid #DCD3EC; border-radius: 10px; padding: 7px 10px;
+  font: inherit; font-size: 13px; background: #fff; color: #2B2B33;
+}
+.pk-chips { display: flex; gap: 5px; flex-wrap: wrap; flex: 1; }
+.pk-chip {
+  border: 1.5px solid #DCD3EC; background: #fff; border-radius: 999px; padding: 5px 10px;
+  font: inherit; font-size: 11px; font-weight: 700; color: #6B6180; cursor: pointer; touch-action: manipulation;
+}
+.pk-chip.on { background: #7C5CBF; border-color: #5A3F9A; color: #fff; }
+.pk-sw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #D8CFE8; cursor: pointer; }
+.pk-sw.on { box-shadow: 0 0 0 2.5px #7C5CBF; }
+.pk-note { font-size: 10.5px; color: #8A8098; line-height: 1.5; margin: 2px 0 8px; }
+
+.pk-foot { flex: 0 0 auto; margin-top: auto; padding: 8px 13px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 14px rgba(40,30,80,.08); }
+.pk-go {
+  width: 100%; border: 0; border-radius: 15px; padding: 13px; font: inherit; font-size: 16px; font-weight: 900;
+  color: #fff; background: linear-gradient(160deg, #9B7BE0, #6B4FB0);
+  box-shadow: 0 4px 0 #4b3380, 0 8px 18px rgba(90,60,160,.3); cursor: pointer; touch-action: manipulation;
+}
+.pk-go:active { transform: translateY(2px); box-shadow: 0 2px 0 #4b3380; }
+
+@media (min-width: 620px) {
+  .pk-stage { height: 36vh; }
+  .pk-cards { grid-template-columns: repeat(3, 1fr); }
+  .pk-card { flex-direction: row; text-align: left; padding: 8px 10px; }
+  .pk-ctx { flex: 1; }
+}
+@media (max-height: 620px) {
+  .pk-stage { height: 30vh; min-height: 140px; }
+  .pk-desc { display: none; }
+}
+
+/* ── 대화 초상 ─────────────────────────────── */
+.p3-dialog .dlg-card.has-face { display: flex; gap: 10px; align-items: flex-start; }
+.p3-dialog .dlg-face {
+  flex: 0 0 78px; width: 78px; height: 78px; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, #FFF6E4, #DDEAFF); border: 2px solid #fff;
+  box-shadow: 0 3px 10px rgba(0,0,0,.16);
+}
+.p3-dialog .dlg-face img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.p3-dialog .dlg-main { flex: 1 1 auto; min-width: 0; }
+
+/* ── 문제 모달 (배틀·맞춤 주문) ─────────────────
+   35차 — 선지가 1~3개만 보이던 문제:
+   · 카드가 화면보다 커지면(긴 [자료]·도표) 420px 초과 화면(태블릿·가로모드)에서는
+     max-height 가 없어 카드 위아래가 화면 밖으로 잘렸다(가로모드에서는 선지가 0개).
+   · 420px 이하에서도 카드 전체가 스크롤돼 '아래 선지'가 화면 밖에 있었다.
+   이제 카드는 화면 안에 고정하고, 문제·자료 영역만 스크롤한다.
+   선지(.qz-opts)는 항상 카드 아래에 붙어 4개가 한눈에 보인다. */
+.qz-wrap {
+  position: fixed; inset: 0; z-index: 9600; display: flex;
+  align-items: center; justify-content: center;
+  background: rgba(20,16,40,.55); backdrop-filter: blur(2px); padding: 10px;
+  overflow: hidden;
+}
+.qz-card {
+  width: 100%; max-width: 400px; background: #FFFDF7; border-radius: 20px; padding: 12px 13px 11px;
+  box-shadow: 0 16px 40px rgba(20,10,50,.35); border: 2px solid #fff;
+  display: flex; flex-direction: column; min-height: 0;
+  max-height: calc(100vh - 20px);
+  max-height: calc(100dvh - 20px);
+  overflow: hidden;
+}
+.qz-top { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; margin-bottom: 7px; }
+.qz-top b { font-size: 13px; color: #6B4FB0; font-weight: 900; }
+.qz-top span { font-size: 10.5px; color: #8A8098; }
+/* 문제·[자료]·도표만 스크롤 — 선지는 아래에 고정 */
+.qz-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; padding-right: 2px;
+}
+.qz-q {
+  background: #F6F1FF; border: 1.5px solid #E2D8F6; border-radius: 12px; padding: 10px;
+  font-size: 14px; font-weight: 800; color: #2B2440; line-height: 1.45; margin-bottom: 9px;
+  word-break: keep-all;
+}
+.qz-opts { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 2px; }
+.qz-opt {
+  border: 1.5px solid #DCD3EC; background: #fff; border-radius: 12px; padding: 11px 8px;
+  font: inherit; font-size: 14px; font-weight: 800; color: #2B2B33; cursor: pointer;
+  touch-action: manipulation; min-height: 44px; line-height: 1.32; word-break: keep-all;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+}
+.qz-opt:active { transform: scale(.97); }
+.qz-opt.right { background: #E4F7E4; border-color: #5ABE6A; color: #1E6A2E; }
+.qz-opt.wrong { background: #FFE9E6; border-color: #E46A5A; color: #8E2E22; }
+.qz-fb { flex: 0 0 auto; margin-top: 7px; font-size: 12px; font-weight: 800; color: #2B6A3A; opacity: 0; max-height: 22vh; overflow-y: auto; }
+.qz-fb.on { opacity: 1; }
+.qz-fb small { display: block; font-weight: 600; color: #6B6180; margin-top: 3px; }
+/* 화면이 낮은 가로모드 — 카드를 넓게, 글자를 조금 줄여 4개 선지가 한눈에 */
+@media (max-height: 500px) {
+  .qz-card { max-width: min(560px, 94vw); padding: 9px 11px 9px; }
+  .qz-top { margin-bottom: 5px; }
+  .qz-top span { display: none; }
+  .qz-q { font-size: 13px; padding: 8px; margin-bottom: 7px; line-height: 1.38; }
+  .qz-opts { gap: 6px; }
+  .qz-opt { min-height: 40px; padding: 8px 7px; font-size: 13px; }
+  .qz-fb { margin-top: 5px; font-size: 11.5px; }
+}
+@media (min-width: 620px) {
+  .qz-card { max-width: 440px; }
+}
+
+/* 홈으로 버튼과 겹치지 않게 패널 머리 여백 */
+.p3-panel .p3p-head { padding-right: 12px; }
+
+/* 추가 설정이 없는 화면(바이올렛)은 미리보기를 크게 */
+.pk.simple .pk-stage { flex: 1 1 auto; height: auto; min-height: 220px; max-height: none; }
+.pk.simple .pk-cards { margin-top: 2px; }
+
+/* 포코피아 남녀 주인공 2장 카드 */
+.pk-cards.two { grid-template-columns: repeat(2, 1fr); }
+.pk-cards.two .pk-card { flex-direction: column; text-align: center; padding: 8px 8px 9px; }
+.pk-cards.two .pk-face { width: 100%; height: 104px; }
+.pk-cards.two .pk-face img { max-height: 104px; object-fit: contain; }
+.pk-cards.two .pk-ctx { align-items: center; }
+
+/* ── 문제 속 도표·SVG 그림 ───────────────── */
+.qz-fig {
+  margin: 6px 0 9px; border: 1px solid #E2D8F6; background: #FBFAFF;
+  border-radius: 12px; padding: 7px 8px 5px; max-height: 34vh; overflow: auto;
+}
+.qz-fig-label { font-size: 10px; font-weight: 900; color: #5C7CFA; margin-bottom: 3px; }
+.qz-fig svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.qz-fig-cap { font-size: 10px; color: #6B7A8D; text-align: center; margin-top: 2px; }
+.qz-fig-table table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+.qz-fig-table caption { caption-side: top; text-align: left; font-size: 9.5px; color: #6B7A8D; padding-bottom: 2px; }
+.qz-fig-table th, .qz-fig-table td { border: 1px solid #DCD3EC; padding: 3px 5px; vertical-align: top; }
+.qz-fig-table th { background: #F2EDFF; width: 32%; font-size: 10px; }
+/* 35차 — 카드 전체가 아니라 문제·자료 영역만 스크롤한다(위 .qz-scroll). */
+@media (max-width: 420px) {
+  .qz-fig { max-height: 28vh; }
+}
+
+/* 24차 — 포코피아 성별 선택: 새 r163 이미지가 무대 안에 꽉 차게(넘침 방지) */
+.pk.no3d .pk-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.pk.no3d .pk-art { overflow: hidden; }
+
+/* 25차 — 첫 성별 선택: 변경 전(옛 3D) 옆에 변경 후(r163) 나란히 */
+.pk .pk-art .pk-pair {
+  position: relative; z-index: 1; display: flex; gap: 6px; width: 100%; height: 100%;
+  padding: 6px 7px 0; box-sizing: border-box;
+}
+.pk .pk-art .pk-pair[hidden] { display: none; }
+.pk .pk-art .pk-pane {
+  flex: 1 1 0; min-width: 0; margin: 0; display: flex; flex-direction: column; align-items: stretch;
+  background: rgba(255,255,255,.55); border: 1.5px solid rgba(255,255,255,.95); border-radius: 13px;
+  box-shadow: 0 2px 9px rgba(40,30,80,.13); overflow: hidden;
+}
+.pk .pk-art .pk-pane .im { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+/* 그림은 칸 높이에 맞춰 줄어든다(원래 크기로 칸을 밀어내지 않게 절대 배치) */
+.pk .pk-art .pk-pair .pk-pane img {
+  position: absolute; inset: 3px 3px 0; width: calc(100% - 6px); height: calc(100% - 3px);
+  object-fit: contain; object-position: center bottom;
+}
+.pk .pk-art .pk-pane figcaption {
+  flex: 0 0 auto; font-size: 10px; font-weight: 900; letter-spacing: -.2px; color: #4C3F72;
+  background: rgba(255,255,255,.9); text-align: center; padding: 2px 0 3px;
+}
+/* 카드 — 왼쪽 기존 · 오른쪽 새 그림 */
+.pk-cards.two .pk-face.pk-face-duo { display: flex; gap: 4px; background: transparent; height: 118px; width: 100%; }
+.pk-face-duo .pk-mini {
+  position: relative; flex: 1 1 0; min-width: 0; border-radius: 10px; overflow: hidden;
+  background: #EEF5FF; display: grid; place-items: center;
+}
+.pk-face-duo .pk-mini img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.pk-face-duo .pk-mini i {
+  position: absolute; left: 0; right: 0; bottom: 0; font-style: normal; font-size: 8.5px;
+  font-weight: 900; color: #4C3F72; background: rgba(255,255,255,.88); text-align: center; padding: 1px 0;
+}
+/* 두 칸일 때는 이름표가 그림을 가리지 않게 감춘다(이름은 아래 설명 줄·카드에 있음) */
+.pk.pairing .pk-tag { display: none; }
+@media (min-width: 620px) {
+  /* 넓은 화면에서는 두 칸을 그림 비율에 맞춰 가운데로 모으고 무대를 조금 더 쓴다 */
+  .pk.pairing .pk-stage { height: 42vh; max-height: 440px; }
+  .pk .pk-art .pk-pair { justify-content: center; gap: 10px; padding: 8px 10px 0; }
+  .pk .pk-art .pk-pane { flex: 0 1 340px; }
+}
+@media (max-width: 380px) {
+  .pk .pk-art .pk-pane figcaption { font-size: 9px; }
+  .pk-cards.two .pk-face.pk-face-duo { height: 104px; }
+}
