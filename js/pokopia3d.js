@@ -4067,6 +4067,12 @@
       const x = fireSel.x + 0.5, z = fireSel.y + 0.5, y = W.hAt(fireSel.x, fireSel.y);
       if (removeFire(fireSel)) { try { fxBurst(x, y + 0.4, z, '#DDEFF6', 10, 'water'); } catch (e) { } toast('🔥 모닥불을 껐어요 — 깔끔하게 치웠어요'); }
     } };
+    /* 34차 — 가까운 주민·방문·숨은 NPC와의 대화는 다른 잡일(줍기·채집)은 물론
+       '기술 쓰기'보다도 먼저. 예전에는 대화 버튼이 목록 맨 뒤에 있고, 기술을 고른
+       상태에서는 '기술 쓰기'가 먼저 나와 주민에게 말을 걸 수 없었다.
+       (기술을 쓰려면 NPC에서 한 걸음 떨어지면 된다) */
+    const nNear = nearNPC();
+    if (nNear) return { label: '💬 ' + nNear.name + '와 대화', icon: '💬', run: function () { talkTo(nNear); } };
     const skNow = (P.swimming || P.diving) ? null : activeSkill();
     if (skNow) {
       const sd = SKILL_DEF[skNow];
@@ -4076,11 +4082,6 @@
     if (mb && dist(P.pos.x, P.pos.z, mb.x, mb.z) < 2.2) return { label: '우편함 열기', icon: '📬', run: function () { openPanel('mail'); } };
     const wl = nearestWild(2.8);
     if (wl) return { label: wl.p.k + '와 대화', icon: '💬', run: function () { talkWild(wl); } };
-    /* 34차 — 가까운 주민·방문·숨은 NPC와의 대화는 다른 잡일(줍기·채집·기술)보다 먼저.
-       예전에는 대화 버튼이 목록 맨 뒤에 있고, 기술을 고른 상태에서는 '기술 쓰기'가
-       먼저 나와 주민에게 말을 걸 수 없었다. */
-    const nNear = nearNPC();
-    if (nNear) return { label: '💬 ' + nNear.name + '와 대화', icon: '💬', run: function () { talkTo(nNear); } };
     const g = nearGroundItem();
     if (g) return { label: '줍기', icon: '🖐️', run: function () { pickupGround(g); } };
     /* 22차 — 새총을 들고 풍선 가까이 왔으면 '풍선 터트리기' (단, 코앞의 포켓몬과 대화가 먼저) */
