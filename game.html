@@ -7737,21 +7737,23 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   window.SND = A;
 })();
 
-/* 포켓몬 고유 울음소리 — 22차 · 26차 · 29차 개편
+/* 포켓몬 고유 울음소리 — 22차 · 26차 · 29차 · 34차 개편
    ─────────────────────────────────────────────────────────────
-   29차: "포켓몬들 소리가 이상해 — 피카피카 이런 식으로 상황에 맞게" 를 고친 판.
+   34차: "포켓몬 소리가 기계음으로 나는건 계속 개선이 안되자나 아직도 그대로야"
+   · 원인 셋을 코드에서 없앴다.
+     ① 안드로이드 크롬은 첫 로딩에서 getVoices() 가 빈 배열을 준다 → 예전에는 그 순간
+        기계음(softVoice)으로 떨어질 수 있었다. 이제는 voiceschanged 를 기다렸다가
+        한국어 음성을 고르고, 목록이 비어 있어도 u.lang='ko-KR' 로 그대로 말한다.
+     ② Chrome/Android 는 SpeechSynthesisUtterance 를 지역변수로만 두면 발화 중에
+        GC 되어 소리가 끊기거나 onend 가 오지 않는다 → 발화 중인 utterance 를
+        TTS.active 배열에 붙잡아 둔다.
+     ③ pitch 가 1.2~1.5까지 올라가 로봇처럼 깨졌다 → pitch 0.86~1.16, rate 0.90~1.08
+        의 사람 목소리 억양으로 조인다.
    · 1순위: 한국어 음성 합성(speechSynthesis)으로 그 포켓몬의 울음말을 또렷하게 말한다.
      예) 피카츄 → "피카 피카! 피카츄!", 꼬부기 → "꼬북! 꼬부기!"
-     → 26차의 문제 셋을 고쳤다.
-        ① 음높이(pitch)가 2.0까지 치솟아 괴성처럼 깨지던 것 → 0.55~1.55 범위로 조인다
-        ② 한국어 음성이 없는데 영어 음성으로 한글을 읽어 이상하게 들리던 것
-           → 한국어 음성이 확인될 때만 TTS를 쓴다(없으면 부드러운 울음 톤)
-        ③ 대사가 넘어갈 때마다 cancel()로 끊어 "뚝뚝" 끊기던 것
-           → 앞 울음이 끝난 뒤(onend) 다음 울음을 잇는다
-   · 2순위: TTS가 없는 기기(또는 무음)에서는 8비트 비프음 대신
-     부드러운 사인·삼각파 멜로디(포켓몬 말소리 톤)로 울린다.
-   · 대화 중에는 CRY.talk() 로 대사창을 넘길 때마다 계속 울린다.
-   · 효과음(SFX) 설정이 꺼져 있으면 울음소리도 나지 않는다.
+   · 2순위: speechSynthesis 자체가 없는 환경에서만 부드러운 울음 톤(softVoice).
+     speechSynthesis 가 있는데 잠깐 실패하는 경우에는 기계음으로 떨어지지 않고
+     조용히 넘긴다(다음 울음에서 다시 시도).
    · 호출: CRY.play('lapras') / CRY.play(131) / CRY.play('pikachu', {variant:7, mood:'battle'})
      반환: 'tts' | 'synth' | 'none' | 'muted'                                     */
 (function () {
@@ -7941,12 +7943,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   /* ══════════ 상황별 억양 ══════════
      같은 울음말이라도 반가움·부탁·주의·전투에서 말투가 달라진다. */
   const MOODS = {
-    happy: { pitch: 0.05, rate: 0.03, vol: 1.0 },     /* 반가움·기쁨 */
-    ask: { pitch: 0.02, rate: -0.04, vol: 0.96 },     /* 궁금함·부탁 */
-    warn: { pitch: 0.06, rate: 0.06, vol: 1.05 },     /* 주의·놀람 */
-    battle: { pitch: 0.07, rate: 0.09, vol: 1.1 },    /* 기합·공격 */
-    calm: { pitch: -0.04, rate: -0.06, vol: 0.93 },   /* 차분함 */
-    sad: { pitch: -0.03, rate: -0.09, vol: 0.9 }      /* 시무룩 */
+    happy: { pitch: 0.03, rate: 0.03, vol: 1.0 },     /* 반가움·기쁨 */
+    ask: { pitch: 0.01, rate: -0.04, vol: 0.96 },     /* 궁금함·부탁 */
+    warn: { pitch: 0.04, rate: 0.05, vol: 1.05 },     /* 주의·놀람 */
+    battle: { pitch: 0.05, rate: 0.07, vol: 1.1 },    /* 기합·공격 */
+    calm: { pitch: -0.03, rate: -0.05, vol: 0.93 },   /* 차분함 */
+    sad: { pitch: -0.02, rate: -0.07, vol: 0.9 }      /* 시무룩 */
   };
   function stripWord(w) { return String(w || '').replace(/[!~?…,.]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   function moodWord(word, mood, name) {
@@ -7966,19 +7968,20 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     }
   }
 
-  /* ── 타입별 목소리 높낮이·속도 ───────────────────────────────
+  /* ══════════ 타입별 목소리 높낮이·속도 ───────────────────────────────
      26차 값은 전기 1.78·페어리 1.86까지 올라가 pitch 한계(2.0)에 붙어
-     기계음처럼 깨졌다. 29차는 0.82~1.18 안에서만 움직인다. */
+     기계음처럼 깨졌고, 29차의 0.82~1.18 도 여전히 로봇처럼 들렸다.
+     34차는 사람 목소리 억양 범위(0.94~1.08) 안에서만 움직인다. */
   const TYPE_VOICE = {
-    '노말': { pitch: 1.00, rate: 1.00 }, '불꽃': { pitch: 0.98, rate: 1.02 },
-    '물': { pitch: 1.04, rate: 0.98 }, '전기': { pitch: 1.16, rate: 1.05 },
-    '풀': { pitch: 1.06, rate: 0.98 }, '얼음': { pitch: 1.12, rate: 1.00 },
-    '격투': { pitch: 0.86, rate: 1.00 }, '독': { pitch: 0.92, rate: 0.96 },
-    '땅': { pitch: 0.84, rate: 0.94 }, '비행': { pitch: 1.10, rate: 1.04 },
-    '에스퍼': { pitch: 1.08, rate: 0.94 }, '벌레': { pitch: 1.12, rate: 1.04 },
-    '바위': { pitch: 0.82, rate: 0.94 }, '고스트': { pitch: 0.90, rate: 0.92 },
-    '드래곤': { pitch: 0.88, rate: 0.98 }, '악': { pitch: 0.88, rate: 1.00 },
-    '강철': { pitch: 1.00, rate: 1.02 }, '페어리': { pitch: 1.18, rate: 1.02 }
+    '노말': { pitch: 1.00, rate: 1.00 }, '불꽃': { pitch: 0.97, rate: 1.02 },
+    '물': { pitch: 1.03, rate: 0.98 }, '전기': { pitch: 1.06, rate: 1.03 },
+    '풀': { pitch: 1.04, rate: 0.98 }, '얼음': { pitch: 1.05, rate: 1.00 },
+    '격투': { pitch: 0.94, rate: 1.00 }, '독': { pitch: 0.96, rate: 0.97 },
+    '땅': { pitch: 0.94, rate: 0.96 }, '비행': { pitch: 1.05, rate: 1.03 },
+    '에스퍼': { pitch: 1.04, rate: 0.96 }, '벌레': { pitch: 1.05, rate: 1.03 },
+    '바위': { pitch: 0.94, rate: 0.96 }, '고스트': { pitch: 0.97, rate: 0.95 },
+    '드래곤': { pitch: 0.96, rate: 0.99 }, '악': { pitch: 0.97, rate: 1.00 },
+    '강철': { pitch: 1.00, rate: 1.02 }, '페어리': { pitch: 1.06, rate: 1.02 }
   };
 
   /* ══════════ 한국어 음성 합성(TTS) ══════════
@@ -7992,7 +7995,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   const TTS = {
     supported: null, voice: null, voicePicked: false, unlocked: false,
     spoken: 0, fails: 0, silent: 0, lastErr: '', lastStartAt: 0, tmr: 0, warm: 0,
-    q: [], busy: false
+    q: [], busy: false,
+    /* 34차 — 발화 중인 utterance 를 붙잡아 둔다(크롬 안드로이드 GC 로 소리가 끊기는 문제) */
+    active: [], primed: false, started: 0, ended: 0, lastWord: ''
   };
   function ttsSupported() {
     if (TTS.supported != null) return TTS.supported;
@@ -8017,8 +8022,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (!isKo(v)) return;
       let sc = 20;
       if (/ko-kr/i.test(String(v.lang || '').replace('_', '-'))) sc += 6;
-      if (v.localService) sc += 2;
-      if (/google|samsung|yuna|sora|siri/i.test(v.name || '')) sc += 1;
+      if (v.localService) sc += 1;
+      /* 34차 — 자연스러운 음성(구글·삼성·neural)을 먼저, 기계적인 espeak 계열은 뒤로 */
+      if (/google|samsung|yuna|sora|siri|natural|neural|enhanced/i.test(v.name || '')) sc += 3;
+      if (/espeak|compact|pico/i.test(v.name || '')) sc -= 4;
       if (sc > bestScore) { bestScore = sc; best = v; }
     });
     TTS.voice = best;
@@ -8059,6 +8066,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         u.lang = (v && v.lang) || 'ko-KR';
         if (v) { try { u.voice = v; } catch (e) { } }
         u.volume = 0.01; u.rate = 1.5; u.pitch = 1;
+        try { TTS.active.push(u); u.onend = function () { const wi = TTS.active.indexOf(u); if (wi >= 0) TTS.active.splice(wi, 1); }; } catch (e2) { }
         sy.speak(u);
         TTS.warm++;
       } catch (e) { }
@@ -8069,6 +8077,32 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       window.addEventListener(ev, function () { unlockTTS(); }, { passive: true });
     });
   } catch (e) { }
+
+  /* ── 음성 목록이 늦게 오는 기기 대응(34차) ──
+     안드로이드 크롬·삼성 인터넷은 첫 로딩에서 getVoices() 가 [] 이고,
+     voiceschanged 가 0.1~0.5초 뒤에 온다. 그전에 말하면 한국어 음성 없이
+     기본(영어) 음성으로 읽혀 기계음처럼 들린다.
+     → 첫 발화 전에 voiceschanged 를 최대 400ms 기다렸다가 음성을 고른다.
+     목록이 끝내 비어 있어도 u.lang='ko-KR' 로 그대로 말한다(포기하지 않음). */
+  function primeVoices(cb) {
+    if (!ttsSupported()) return cb(false);
+    if (voices().length) { pickVoice(); return cb(true); }
+    if (TTS.primed) return cb(voices().length > 0);
+    TTS.primed = true;
+    let done = false;
+    const fin = function (ok) {
+      if (done) return;
+      done = true;
+      try { window.speechSynthesis.removeEventListener('voiceschanged', onch); } catch (e) { }
+      cb(ok);
+    };
+    const onch = function () {
+      TTS.voicePicked = false; TTS.voice = null; pickVoice();
+      fin(voices().length > 0);
+    };
+    try { window.speechSynthesis.addEventListener('voiceschanged', onch); } catch (e) { }
+    setTimeout(function () { fin(voices().length > 0); }, 400);
+  }
 
   /* 한 번에 하나만 — 앞 울음이 끝난 뒤 다음 울음을 잇는다(끊김 방지) */
   function makeUtter(s) {
@@ -8088,30 +8122,42 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
      · 응답이 늦으면(모바일 엔진 초기화) 한 번 더 말해 보고,
        그래도 안 되면 이번 울음만 조용히 넘긴다(기계음으로 떨어지지 않게). */
   function attemptSpeak(s, onDone) {
-    let started = 0, finished = false, watchdog = 0, attempt = 0;
+    let started = 0, finished = false, watchdog = 0, attempt = 0, utt = null;
+    function release() {
+      try {
+        if (utt) { const i = TTS.active.indexOf(utt); if (i >= 0) TTS.active.splice(i, 1); }
+      } catch (e) { }
+    }
     function finish() {
       if (finished) return;
       finished = true;
       if (watchdog) { clearTimeout(watchdog); watchdog = 0; }
       if (!started) last.via = 'silent';
+      release();
       if (onDone) onDone();
     }
     function scheduleRetry() {
       attempt++;
       if (watchdog) { clearTimeout(watchdog); watchdog = 0; }
+      release();
       try { window.speechSynthesis.cancel(); } catch (e) { }
       try { window.speechSynthesis.resume && window.speechSynthesis.resume(); } catch (e) { }
       setTimeout(function () { if (!started && !finished) go(); }, 150);
     }
-    function go() {
+    function speakNow() {
       if (finished) return;
       const u = makeUtter(s);
       if (!u) { TTS.fails++; finish(); return; }
+      utt = u;
+      /* 34차 — 발화가 끝날 때까지 모듈 배열에 붙잡아 둔다(GC 방지).
+         크롬 안드로이드에서는 지역변수만 두면 발화 중에 수거되어
+         소리가 끊기거나 onend 가 오지 않는다. */
+      try { TTS.active.push(u); } catch (e) { }
       u.onstart = function () {
-        started = Date.now(); TTS.lastStartAt = started; TTS.spoken++; TTS.silent = 0;
+        started = Date.now(); TTS.lastStartAt = started; TTS.spoken++; TTS.silent = 0; TTS.started++;
         stats.tts++; last.via = 'tts';
       };
-      u.onend = function () { finish(); };
+      u.onend = function () { TTS.ended++; finish(); };
       u.onerror = function (ev) {
         const err = String((ev && ev.error) || '');
         TTS.lastErr = err; TTS.fails++;
@@ -8145,6 +8191,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         try { window.speechSynthesis.cancel(); } catch (e) { }
         finish();
       }, 2200);
+    }
+    function go() {
+      if (finished) return;
+      TTS.lastWord = String(s.text || '');
+      /* 첫 발화 전에 음성 목록을 잠깐 기다렸다가 고른다 */
+      if (ttsSupported() && !voices().length && !TTS.primed) {
+        let waited = false;
+        const startOnce = function () { if (!waited) { waited = true; if (!finished) speakNow(); } };
+        primeVoices(startOnce);
+        return;
+      }
+      speakNow();
     }
     go();
   }
@@ -8268,7 +8326,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const word = mood ? moodWord(baseWord, mood, nm) : baseWord;
     const tv = TYPE_VOICE[(types[0])] || TYPE_VOICE['노말'];
     const bc = bodyClass(nm, dex);
-    const bPitch = bc === 'small' ? 0.10 : bc === 'large' ? -0.10 : 0;
+    const bPitch = bc === 'small' ? 0.04 : bc === 'large' ? -0.04 : 0;
     const m = MOODS[mood] || { pitch: 0, rate: 0, vol: 1 };
     const rnd = mulberry32(hashStr(String(dex || 0) + '|' + String(id) + '|' + word + '|' + (mood || '')));
     const vv = ((variant % 9) + 9) % 9;
@@ -8276,8 +8334,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     const parts = Math.max(2, Math.min(4, text.split(' ').length));
     return {
       id: id, dex: dex, types: types, name: nm, mood: mood, text: text, parts: parts,
-      pitch: r2(clamp(tv.pitch * (0.97 + rnd() * 0.06) + (vv - 4) * 0.006 + bPitch + m.pitch, 0.55, 1.55)),
-      rate: r2(clamp(tv.rate * (0.98 + rnd() * 0.05) + (vv - 4) * 0.004 + m.rate, 0.78, 1.18)),
+      pitch: r2(clamp(tv.pitch * (0.98 + rnd() * 0.04) + (vv - 4) * 0.005 + bPitch + m.pitch, 0.88, 1.10)),
+      rate: r2(clamp(tv.rate * (0.98 + rnd() * 0.04) + (vv - 4) * 0.003 + m.rate, 0.90, 1.08)),
       vol: r2(clamp(0.95 * (m.vol || 1), 0.5, 1))
     };
   }
@@ -8291,22 +8349,31 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       text: s.text, pitch: s.pitch, rate: s.rate
     };
     const done = typeof opts.done === 'function' ? opts.done : null;
+    /* 34차 — 경로·문구·억양을 콘솔에 남긴다(기계음 문의 때 원인을 바로 보기 위해) */
+    const logRoute = function (via) {
+      try {
+        console.debug('[CRY] ' + (s.name || s.id) + ' via=' + via + ' word="' + s.text + '" pitch=' + s.pitch + ' rate=' + s.rate +
+          ' koVoice=' + (pickVoice() ? pickVoice().lang : 'none') + ' voices=' + voices().length + (TTS.lastErr ? (' err=' + TTS.lastErr) : ''));
+      } catch (e) { }
+    };
     /* 1순위 — 한국어 음성. speechSynthesis 가 있는 브라우저에서는 언제나 이 길로 간다.
        (효과음 설정이 꺼져 있으면 CRY.play 가 먼저 'muted' 로 돌려보낸다) */
     if (!opts.noTts) {
       last.requested = 'tts';
-      if (speakCry(s, done)) return 'tts';
+      if (speakCry(s, done)) { logRoute('tts'); return 'tts'; }
     }
     /* 2순위 — speechSynthesis API 자체가 없는 구형 환경에서만 최소 폴백 */
     if (opts.sample) {
       const ready = s.dex ? stOf(s.dex) : 'none';
       if (ready === 'ready' && playSample(s.dex)) {
         stats.sample++; last.via = 'sample'; last.requested = 'sample';
+        logRoute('sample');
         if (done) setTimeout(done, 400);
         return 'sample';
       }
     }
     last.requested = 'synth';
+    logRoute('synth');
     if (softVoice(s, done)) return 'synth';
     last.via = 'none';
     if (done) setTimeout(done, 200);
@@ -8405,6 +8472,19 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         voices: vs.length, ko: vs.filter(isKo).length,
         chosen: pickVoice() ? (pickVoice().name + '(' + pickVoice().lang + ')') : '',
         spoken: TTS.spoken, fails: TTS.fails, err: TTS.lastErr
+      };
+    },
+    /* 34차 검증용 — 실제로 어떤 경로로 발화됐는지(콘솔 진단과 같은 값) */
+    diag: function () {
+      const vs = voices();
+      const v = pickVoice();
+      return {
+        supported: ttsSupported(), voices: vs.length, ko: vs.filter(isKo).length,
+        chosen: v ? (v.name + '(' + v.lang + ')') : '', lang: 'ko-KR',
+        active: TTS.active.length, started: TTS.started, ended: TTS.ended,
+        spoken: TTS.spoken, fails: TTS.fails, silent: TTS.silent, err: TTS.lastErr,
+        lastWord: TTS.lastWord, via: last.via, requested: last.requested, pitch: last.pitch, rate: last.rate,
+        voicesList: vs.map(function (x) { return x.name + '(' + x.lang + ')'; })
       };
     },
     /* 30차 검증용 — 음성 잠금 풀기·현재 경로 */
@@ -18712,8 +18792,11 @@ window.HERO3D = (function () {
   function startBattle(cfg) {
     if (battle.active) return;
     ensureMon();
-    /* 덱 순서대로 — 지금 나와 있는 포켓몬이 쓰러져 있으면 1번부터 살아 있는 포켓몬 */
-    if (!PS.mon || PS.mon.hp <= 0) PS.mon = firstAliveMon();
+    /* 34차 — 배틀은 언제나 덱 1번(살아 있는 첫 번째)부터 출전한다.
+       덱 화면에서 순서를 바꾸면 그 1번이 바뀌므로, 바꾼 순서대로 출전한다. */
+    const lead0 = firstAliveMon();
+    if (lead0) { PS.mon = lead0; save(); }
+    else if (!PS.mon || PS.mon.hp <= 0) PS.mon = firstAliveMon();
     const sp0 = spOf(cfg.id) || {};
     battle.active = true;
     battle.st = { mine: null, enemy: null };
@@ -20922,12 +21005,26 @@ window.HERO3D = (function () {
     return u ? '<img src="' + u + '" alt="" style="width:' + (px || 44) + 'px;height:' + (px || 44) + 'px;object-fit:contain">' : '<span style="font-size:' + ((px || 44) * 0.7) + 'px">❓</span>';
   }
   function hpPct(m) { return Math.round(clamp(m.hp / m.maxHp, 0, 1) * 100); }
+  /* 34차 — 덱 순서 바꾸기. 덱 화면에서 칸을 고른 뒤 ⏮ 1번 선두 / ◀ 앞으로 / 뒤로 ▶ 로
+     순서를 바꾸면 PS.deck 배열 순서가 그대로 저장되고, 배틀은 1번부터 출전한다. */
+  function moveDeckSlot(from, to) {
+    const d = (PS.deck || []).slice();
+    if (from < 0 || from >= d.length) return -1;
+    to = Math.max(0, Math.min(d.length - 1, to));
+    if (to === from) return from;
+    const u = d.splice(from, 1)[0];
+    d.splice(to, 0, u);
+    PS.deck = d.slice(0, 5);
+    save();
+    return to;
+  }
   function renderDeckBody(body) {
     body.innerHTML = '';
     const deck = deckMons();
     const md = miraidonMon();
     body.appendChild(el('div', 'p3p-info',
-      '🧬 덱 <b>' + deck.length + '/5</b> · 배틀에서는 따로 교체하지 않으면 <b>1번 → 5번</b> 순서로 자동 출전해요.' +
+      '🧬 덱 <b>' + deck.length + '/5</b> · 배틀에서는 따로 교체하지 않으면 <b>1번 → 5번</b> 순서로 자동 출전해요.<br>' +
+      '<span style="font-size:12px;color:#6B6B78">순서 바꾸기 — 칸을 누른 뒤 <b>⏮ 1번 선두</b> · <b>◀ 앞으로</b> · <b>뒤로 ▶</b></span>' +
       (md ? '<br>🟣 <b>미라이돈 Lv.' + md.lv + '</b>도 함께 싸워요(60레벨 돌파)!'
           : '<br>🟣 주인공이 <b>Lv.60</b>을 넘으면 미라이돈도 덱 뒤에서 함께 싸워요.')));
 
@@ -20948,10 +21045,32 @@ window.HERO3D = (function () {
     row.appendChild(mb);
     body.appendChild(row);
 
-    /* 덱 칸 고르는 중 — 보유 포켓몬에서 고른다 */
+    /* 덱 칸 고르는 중 — 순서 바꾸기 + 보유 포켓몬에서 고른다 */
     if (deckSlotPick >= 0) {
       const i = deckSlotPick;
-      body.appendChild(el('div', 'p3p-sec', i + '번 칸에 넣을 포켓몬'));
+      if (deck[i]) {
+        body.appendChild(el('div', 'p3p-sec', i + 1 + '번 ' + deck[i].name + ' — 순서 바꾸기'));
+        const bar = el('div', 'p3p-tools');
+        const lastIdx = Math.max(0, Math.min(4, (PS.deck || []).length - 1));
+        const mkBtn = function (label, to) {
+          const b = el('button', 'p3p-tab', label);
+          b.disabled = !(to >= 0 && to <= lastIdx && to !== i);
+          b.addEventListener('click', function () {
+            SND.tap();
+            const nm = deck[i] ? deck[i].name : '포켓몬';
+            const ni = moveDeckSlot(i, to);
+            deckSlotPick = ni; deckMoveSlot = -1;
+            renderDeckBody(body);
+            toast(nm + '을(를) ' + (ni + 1) + '번으로 옮겼어요 — 배틀은 1번부터 출전해요');
+          });
+          return b;
+        };
+        bar.appendChild(mkBtn('⏮ 1번 선두', 0));
+        bar.appendChild(mkBtn('◀ 앞으로', i - 1));
+        bar.appendChild(mkBtn('뒤로 ▶', i + 1));
+        body.appendChild(bar);
+      }
+      body.appendChild(el('div', 'p3p-sec', (i + 1) + '번 칸에 넣을 포켓몬'));
       const list = el('div', 'p3p-list');
       (PS.party || []).forEach(function (m) {
         const inDeck = (PS.deck || []).indexOf(m.uid) >= 0;
@@ -29551,8 +29670,41 @@ window.GLBCHAR = (function () {
   function boxFocus() { }
 
   const raycaster = new THREE.Raycaster ? new THREE.Raycaster() : null;
+  /* 34차 — 화면에서 NPC를 콕 집으면 그 NPC에게 걸어가서 대화를 연다.
+     (예전에는 땅만 골라 걸어가서, 주민이 서 있는 곳을 눌러도 대화가 걸리지 않았다) */
+  function npcAtScreen(clientX, clientY) {
+    if (!G || G.fallback) return null;
+    const rect = G.renderer.domElement.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera({ x: nx, y: ny }, G.camera);
+    const objs = [];
+    npcObjs.forEach(function (n) { if (n.obj) objs.push(n.obj); });
+    if (!objs.length) return null;
+    const hits = raycaster.intersectObjects(objs, true);
+    if (!hits.length) return null;
+    let o = hits[0].object;
+    while (o && objs.indexOf(o) < 0) o = o.parent;
+    return npcObjs.find(function (n) { return n.obj === o; }) || null;
+  }
   function tapToMove(clientX, clientY) {
     if (!G || G.fallback || !terrainMesh) return;
+    /* NPC를 직접 너르면 걸어가서 대화 */
+    const npcHit = npcAtScreen(clientX, clientY);
+    if (npcHit) {
+      const npos = npcHit.obj.position;
+      if (Math.hypot(P.pos.x - npos.x, P.pos.z - npos.z) <= 3.0) {
+        P.talkPending = null; P.target = null;
+        try { talkTo(npcHit); } catch (e) { console.warn('talkTo', e); }
+        return;
+      }
+      const dx = P.pos.x - npos.x, dz = P.pos.z - npos.z;
+      const len = Math.hypot(dx, dz) || 1;
+      P.target = { x: npos.x + dx / len * 1.7, z: npos.z + dz / len * 1.7 };
+      P.talkPending = npcHit;
+      P.dir.x = 0; P.dir.z = 0;
+      return;
+    }
     const rect = G.renderer.domElement.getBoundingClientRect();
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -29562,6 +29714,7 @@ window.GLBCHAR = (function () {
     const p = hits[0].point;
     const tx = clamp(p.x, 1, SIZE - 2), tz = clamp(p.z, 1, SIZE - 2);
     P.target = { x: tx, z: tz };
+    P.talkPending = null;
     P.dir.x = 0; P.dir.z = 0;
     /* 30차 — 여기서 P.swimming 을 직접 바꾸면 탭한 지점의 타일(물가·모래)에 따라
        수영/변신 상태가 한 프레임 튀었다. 물 판정은 이동 갱신 한 곳에서만 한다. */
@@ -29740,7 +29893,9 @@ window.GLBCHAR = (function () {
       }
     }
     const wtTo = wetType(nx, nz), wtFrom = wetType(fx, fz);
-    if (wtTo && !wtFrom) {
+    /* 34차 — 활공·자석 변신 중에는 바다·강·호수·웅덩이 위를 그대로 날아 건넌다 */
+    const airMove = airFormOn();
+    if (!airMove && wtTo && !wtFrom) {
       if (wtTo !== T.SEA && wtTo !== T.DEEP) {
         warnOnce('💧 강·호수·웅덩이에는 들어갈 수 없어요 — 바다에서만 헤엄칠 수 있어요 (다리를 놓아 보세요)');
         P.target = null; return false;
@@ -29750,10 +29905,10 @@ window.GLBCHAR = (function () {
         P.target = null; return false;
       }
     }
-    if (wtTo && wtFrom && wtTo !== T.SEA && wtTo !== T.DEEP) return false;
-    if ((P.swimming || P.diving) && wtTo && wtTo !== T.SEA && wtTo !== T.DEEP) return false;
+    if (!airMove && wtTo && wtFrom && wtTo !== T.SEA && wtTo !== T.DEEP) return false;
+    if (!airMove && (P.swimming || P.diving) && wtTo && wtTo !== T.SEA && wtTo !== T.DEEP) return false;
     /* 손에 물건(도구·아이템·음식)을 들고 있으면 물에 들어갈 수 없다 */
-    if (P.holding && !P.swimming && !P.diving && !W.isWater(fx, fz) && W.isWater(nx, nz)) {
+    if (!airMove && P.holding && !P.swimming && !P.diving && !W.isWater(fx, fz) && W.isWater(nx, nz)) {
       if (!canWalk.holdWarn || Date.now() - canWalk.holdWarn > 2600) {
         canWalk.holdWarn = Date.now();
         toast('🎒 ' + P.holding.name + '을(를) 들고 있어서 물에 들어갈 수 없어요 — ✋로 내려놓고 다시 가 보세요');
@@ -29775,7 +29930,8 @@ window.GLBCHAR = (function () {
     if (waterSel) { d.skill = null; SKILL_APPLIED = null; saveState(); }
     TFX.persist = false;
     hideTransform(true);
-    WATER_LATCH.t = 0;
+    setWaterMode(false);
+    P.waterT = 0; P.drySince = 0; P.wasWet = false;
     syncGlbHero();
     if (!d.skill) spawnTfRings();
     updateHUD();
@@ -29870,7 +30026,7 @@ window.GLBCHAR = (function () {
       if (P.pose && P.poseT > 0) mode = P.pose;
       else if (P.biking) mode = 'bike';
       else if (P.diving) mode = 'dive';
-      else if (P.swimming) mode = 'swim';
+      else if (P.swimming && P.wetFoot) mode = 'swim';
       else if (spd < 0.2) mode = 'idle';
       else if (spd > 5.0) mode = 'run';
       else if (P.holding) mode = 'carry';
@@ -29885,6 +30041,15 @@ window.GLBCHAR = (function () {
       }
     }
     // 물 상태 판정
+    /* 34차 — 화면에서 콕 집은 NPC에게 다가가면 대화가 열린다 */
+    if (P.talkPending && !INT.open && !VOYAGING.on) {
+      const tn = P.talkPending.obj;
+      if (!tn || !tn.position) P.talkPending = null;
+      else if (Math.hypot(P.pos.x - tn.position.x, P.pos.z - tn.position.z) <= 2.8 && Math.hypot(P.vx, P.vz) < 2.5) {
+        const tgt = P.talkPending; P.talkPending = null; P.target = null;
+        try { talkTo(tgt); } catch (e) { console.warn('talkTo', e); }
+      }
+    }
     if (INT.open) {
       P.swimming = false; P.diving = false;
       /* 31차 — 계단 위에서는 발높이가 계단을 따라 오르내리고, 꼭대기에서 다음 층으로 넘어간다 */
@@ -29902,6 +30067,24 @@ window.GLBCHAR = (function () {
     } else {
       const tw = W.typeAt(P.pos.x, P.pos.z);
       const wetTile = (tw === T.DEEP || tw === T.SEA || tw === T.RIVER || tw === T.LAKE);
+      /* 34차 — 공중 이동 변신(활공·자석)은 물 위를 날아 건넌다.
+         물 타일을 밟아도 수영·수상이동 판정을 켜지 않고, 수면 위 AIR_ALT 높이로 뜬다.
+         (수상이동형으로 강제 전환되거나 물에 빠지지 않는다) */
+      const air = airFormKind();
+      if (air) {
+        P.swimming = false; P.diving = false;
+        P.wasWet = false; P.waterT = 0; P.drySince = 0; P.wetFoot = false;
+        setWaterMode(false);
+        P.airT = (P.airT || 0) + dt;
+        const groundA = Math.max(W.hAt(P.pos.x, P.pos.z), SEA);
+        const liftWant = wetTile ? AIR_ALT : 0;
+        P.airLift = (P.airLift || 0) + (liftWant - (P.airLift || 0)) * Math.min(1, dt * 3.6);
+        if (P.airLift < 0.02) P.airLift = 0;
+        const pyA = groundA + P.airLift + (wetTile ? Math.sin(P.airT * 2.6) * 0.09 : 0);
+        P.y += (pyA - P.y) * Math.min(1, dt * 7);
+        P.airOverWater = !!wetTile;
+      } else {
+      P.airLift = 0; P.airOverWater = false;
       /* 30차 — 깜박임의 진짜 원인:
          해안선의 얕은 물가(SHORE, 수면 높이의 물口·젖은 모래)는 isWater 가 아니라 '땅'으로 취급됐다.
          수상이동형(10_surf)으로 바다를 돌다가 섬 언저리의 이 물가 타일을 밟으면
@@ -29910,8 +30093,8 @@ window.GLBCHAR = (function () {
          반복 전환이 일어났다.
          이제는 '이미 물에 들어와 있으면(수영·수상이동·잠수)' 얕은 물가도 물로 본다.
          걸어 다니는 사람은 예전처럼 물가를 그대로 걸을 수 있다. */
-      const wasWetNow = !!(P.swimming || P.diving || P.wasWet || P.waterT);
-      const onWater = wetTile || (tw === T.SHORE && wasWetNow);
+      const wasWetNow = !!(P.swimming || P.diving || P.wasWet || P.waterT || WATER_LATCH.on);
+      const onWater = wetTile || ((tw === T.SHORE || tw === T.SAND) && wasWetNow);
       /* 물에서 해변·육지에 닿으면 자동으로 걸어서 올라온다 */
       if (!onWater && (P.swimming || P.diving)) {
         P.swimming = false; P.diving = false;
@@ -29920,7 +30103,8 @@ window.GLBCHAR = (function () {
       const wetBefore = !!P.wasWet;
       P.swimming = onWater;
       if (!onWater) P.diving = false;
-      if (onWater) { P.waterT = performance.now(); P.drySince = 0; }
+      if (onWater) { P.waterT = performance.now(); P.drySince = 0; setWaterMode(true); }
+      P.wetFoot = wetTile;
       const ground = Math.max(W.hAt(P.pos.x, P.pos.z), SEA - 0.35);
       let py = (P.sitOn ? P.sitOn.y : ground);
       if (P.swimming) {
@@ -29929,8 +30113,11 @@ window.GLBCHAR = (function () {
              바닥이 더 얕으면 바닥 위에서 멈춘다(모래·바위를 뚫지 않게). */
           const bed = Math.min(W.hAt(P.pos.x, P.pos.z), SEA - 0.6);
           py = Math.max(bed + 0.35, SEA - DIVE_DEPTH);
-        } else {
+        } else if (wetTile) {
           py = SEA - (W.isDeep(P.pos.x, P.pos.z) ? 0.5 : 0.26);
+        } else {
+          /* 34차 — 물가·모래톱은 물이 아니므로 발높이를 땅에 맞춘다(모래에 파묻히지 않게) */
+          py = ground + 0.02;
         }
       }
       P.y += (py - P.y) * Math.min(1, dt * (P.diving ? 7 : 10));
@@ -29938,21 +30125,21 @@ window.GLBCHAR = (function () {
          26차 — 물가에서 한 프레임씩 오가는 깜빡임을 막으려고 0.55초 완전히 육지에
          서 있을 때만 기본형으로 돌아온다(그 전에는 수상형 유지). */
       const wetNow = !!(P.swimming || P.diving);
-      if (wetNow) { WATER_LATCH.t = performance.now(); }
-      if (!wetNow && (wetBefore || P.waterT)) {
+      if (wetNow) setWaterMode(true);
+      if (!wetNow && (wetBefore || P.waterT || WATER_LATCH.on)) {
         if (!P.drySince) P.drySince = performance.now();
-        /* 31차 — 유예를 50초로 크게 늘렸다.
-           · 물가·모래톱을 스치는 정도(모래·물가 판정)는 50초 동안 수상이동형을 유지.
-           · 다만 '확실한 육지'(물·물가가 2칸 이상 떨어진 땅)로 완전히 올라오면
-             기존 규칙대로 1.2초 뒤 기본형으로 돌아온다(섬 안쪽으로 들어가면 바로 풀림). */
+        /* 34차 — 물가·모래톱은 위에서 이미 '물'로 묶었으므로 여기까지 온 것은
+           물·물가가 아닌 진짜 땅이다. 확실한 육지면 1.2초, 물에서 한 칸 떨어진
+           땅이면 3초 뒤 기본형으로 돌아온다(50초 대기는 없앴다 — 깜빡임의 원인이었다). */
         const sure = isSureLand(P.pos.x, P.pos.z);
-        const need = sure ? 1200 : 50000;
+        const need = sure ? 1200 : 3000;
         if (performance.now() - P.drySince > need) {
           try { backToLandForm(); } catch (e) { }
-          P.drySince = 0; P.waterT = 0; WATER_LATCH.t = 0;
+          P.drySince = 0; P.waterT = 0; P.wasWet = false; setWaterMode(false);
         }
       }
       P.wasWet = wetNow;
+      }
     }
     playerObj.position.set(P.pos.x, P.y, P.pos.z);
     // 방향 회전(부드럽게)
@@ -30008,7 +30195,7 @@ window.GLBCHAR = (function () {
     const wrap = GLBH.wrap, inst = GLBH.inst;
     if (!wrap) return;
     const human = /^0[12]_/.test(String(GLBH.id || ''));
-    const inWater = !!(P.swimming || P.diving);
+    const inWater = !!(P.diving || (P.swimming && P.wetFoot));
     if (!inWater || !human) {
       if (WPOSE.on) { wrap.rotation.x = 0; wrap.rotation.z = 0; wrap.position.set(0, 0, 0); WPOSE.on = false; }
       return;
@@ -30162,8 +30349,8 @@ window.GLBCHAR = (function () {
     let best = null, bd = 1e9;
     npcObjs.forEach(function (n) {
       if (!n.obj) return;
-      /* 라프라스 선장은 데크가 넓어 조금 더 멀리서도 말을 걸 수 있게 */
-      const lim = n.kind === 'lapras' ? 3.2 : 2.4;
+      /* 라프라스 선장은 데크가 넓어 조금 더 멀리서도, 주민·방문객은 3칸 안에서 말을 걸 수 있게 */
+      const lim = n.kind === 'lapras' ? 3.4 : 3.0;
       const d = dist(P.pos.x, P.pos.z, n.obj.position.x, n.obj.position.z);
       if (d < lim && d < bd) { bd = d; best = n; }
     });
@@ -30569,6 +30756,11 @@ window.GLBCHAR = (function () {
     if (mb && dist(P.pos.x, P.pos.z, mb.x, mb.z) < 2.2) return { label: '우편함 열기', icon: '📬', run: function () { openPanel('mail'); } };
     const wl = nearestWild(2.8);
     if (wl) return { label: wl.p.k + '와 대화', icon: '💬', run: function () { talkWild(wl); } };
+    /* 34차 — 가까운 주민·방문·숨은 NPC와의 대화는 다른 잡일(줍기·채집·기술)보다 먼저.
+       예전에는 대화 버튼이 목록 맨 뒤에 있고, 기술을 고른 상태에서는 '기술 쓰기'가
+       먼저 나와 주민에게 말을 걸 수 없었다. */
+    const nNear = nearNPC();
+    if (nNear) return { label: '💬 ' + nNear.name + '와 대화', icon: '💬', run: function () { talkTo(nNear); } };
     const g = nearGroundItem();
     if (g) return { label: '줍기', icon: '🖐️', run: function () { pickupGround(g); } };
     /* 22차 — 새총을 들고 풍선 가까이 왔으면 '풍선 터트리기' (단, 코앞의 포켓몬과 대화가 먼저) */
@@ -30594,8 +30786,6 @@ window.GLBCHAR = (function () {
     }
     const bug = nearestBug(2.6);
     if (bug) return { label: bug.sp.name + ' 잡기', icon: '🐛', run: function () { catchBug(); } };
-    const n = nearNPC();
-    if (n) return { label: n.name + '와 대화', icon: '💬', run: function () { talkTo(n); } };
     const b = nearBuilding();
     if (b) {
       const front = P.pos.z > b.ty + b.h - 1.0;
@@ -30613,8 +30803,8 @@ window.GLBCHAR = (function () {
     /* 22차 — 새총이 없을 때: 가까이에 풍선이 있으면 새총을 들라고 알려 준다 */
     const bal = (P.swimming || P.diving) ? null : nearestBalloon(8);
     if (bal) return { label: '🎈 선물풍선', icon: '🎈', run: function () { toast('🎯 새총을 손에 들고 풍선 근처에서 터트려 보세요 — 가방에서 새총을 들어요'); } };
-    /* 20차 22번 — 물가에서만 '바다에 들어가기' */
-    if (!P.swimming && !P.diving && !P.holding) {
+    /* 20차 22번 — 물가에서만 '바다에 들어가기' (34차: 활공·자석으로 나는 중에는 뜨지 않음) */
+    if (!P.swimming && !P.diving && !P.holding && !airFormOn()) {
       let seaSpot = null;
       for (let r = 0.8; r <= 2.6 && !seaSpot; r += 0.6) {
         for (let a = 0; a < 8; a++) {
@@ -30716,7 +30906,7 @@ window.GLBCHAR = (function () {
       '<b>② 섬 둘러보기</b><br>지도(🗺️)로 섬 전체를 보고, 지도를 <b>두 번 누르면</b> 그 자리로 갈 수 있어요. 실제 달(계절)에 따라 곤충·꽃·물고기가 달라지고, 밤에는 별과 반딧불이가 나와요.<br><small>3 / 12</small>',
       '<b>③ 기술 배우기</b><br>포켓몬마다 <b>특기</b>가 있어요 — 그 특기를 가진 포켓몬과 대화하고 쓰다듬기·열매 주기로 친해지면 기술을 가르쳐 줘요.<br>' +
         Object.keys(specs).map(function (sp) { return '· <b>' + sp + '</b> → ' + specs[sp].join(' '); }).join('<br>') + '<br><small>4 / 12</small>',
-      '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 물가에서 「바다에 들어가기」로 물 위를 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 먼 곳은 <b>활공</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
+      '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 물가에서 「바다에 들어가기」로 물 위를 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. <b>활공</b>·<b>자석</b> 변신 중에는 바다·강·호수 위를 <b>그대로 날아서</b> 건널 수 있어요(물에 빠지지 않아요). 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
       '<b>⑤ 기술 진화(★)</b><br>기술을 쓸수록 사용 횟수가 쌓이고, 주인공 레벨이 오르면 <b>★2~★5</b>로 진화해요(★2=사용 5회·Lv.3, ★3=15회·Lv.6, ★4=30회·Lv.12, ★5=50회·Lv.20). 조건을 채우면 그 자리에서 바로 진화하고, 단계가 높을수록 효과가 커지는 대신 <b>쿨타임이 한 단계씩 늘어나요</b>(★1은 쿨타임 0초). 단, <b>이동 기술</b>(수상이동·잠수·활공·구르기·도약·폭포오르기·순간이동)은 ★와 상관없이 <b>쿨타임이 없어요</b>.<br><small>6 / 12</small>',
       '<b>⑥ 재료 가공</b><br>가공은 <b>포켓몬의 집 안</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석, 철광석=철사)<br>· <b>물</b> → <b>물대포</b> (점토+모래=진흙, 점토=젖은 점토, 모래=소금, 돌+풀=이끼 낀 돌 — 꾸왁스·꼬부기·라프라스 같은 물 타입의 집)<br>· 얼음·독·에스퍼·고스트·페어리 타입은 네 가공과 맞지 않아 집에서 가공을 하지 않아요.<br><small>7 / 12</small>',
       '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 <b>확장</b>해서 계단으로 2·3층과 지하 창고까지 쓸 수 있어요.<br><small>8 / 12</small>',
@@ -30743,16 +30933,50 @@ window.GLBCHAR = (function () {
     draw();
   }
 
+  /* ══════════ 34차 — NPC 대화 진입점 talkTo() ══════════
+     예전에는 행동 버튼과 POKO.talkTest 가 talkTo() 를 부르는데 이 함수가 아예 없어서
+     ReferenceError 가 나고, 야외 주민(뜨아거 등)·캠핑장 방문객·숨은 NPC 와 대화가
+     열리지 않았다(집 안 NPC 만 다른 함수로 열려서 정상으로 보였다).
+     이제 종류(kind)에 맞는 대화 창으로 이어 준다. */
+  function talkTo(n) {
+    if (!n) { toast('💬 가까이에 대화할 상대가 없어요'); return null; }
+    const d = n.def || {};
+    const nm = String(n.name || d.name || '포켓몬');
+    try { if (window.CRY && n.mon) CRY.play(n.mon, { mood: 'happy' }); } catch (e) { }
+    if (n.kind === 'villager' || n.kind === 'camp') { villagerMenu(n); return nm; }
+    if (n.kind === 'named') { talkNamed(n); return nm; }
+    if (n.kind === 'hidden') { openHiddenNPC(n); return nm; }
+    if (n.kind === 'lapras' || d.id === 'lapras_dock' || /라프라스/.test(nm)) { talkLapras(n); return nm; }
+    showDialog('💬 ' + esc(nm), esc(String(d.lines || d.desc || '반가워요!')), [
+      { label: '💬 대화하기', run: function () { closeDialog(); startConv(n, null); } },
+      { label: '닫기', run: closeDialog }
+    ]);
+    return nm;
+  }
+  function talkLapras(n) {
+    const left = laprasLeftToday();
+    const body = PS.currentIsland
+      ? '돌아가는 길은 저에게 맡기세요! 뱃노래와 함께 20초면 포코피아 섬이에요~♪'
+      : '어서 오세요! 오늘 남은 출항은 <b>' + left + ' / ' + LAPRAS_DAILY + '회</b>예요. 어느 섬으로 모실까요?';
+    showDialog('⛵ 라프라스 선장', body, [
+      { label: PS.currentIsland ? '🏝️ 포코피아 섬으로 돌아가기' : '⛵ 배 부르기', run: function () { closeDialog(); openPanel('dock'); } },
+      { label: '🎵 뱃노래 듣기', run: function () { try { if (window.SND && SND.startVoyageSong) SND.startVoyageSong(6, null, null); } catch (e) { } toast('🎵 라프라스 선장이 뱃노래를 불러요~ ♪'); } },
+      { label: '닫기', run: closeDialog }
+    ]);
+  }
+
   /* ── 주민 대화 메뉴 · 3~4번 오가는 대화 (20차 12·13번) ─────────── */
   function villagerMenu(n) {
     const line = villagerLine(n);
-    showDialog('💬 ' + esc(n.name), esc(line) + '<br><small>무엇을 할까요?</small>', [
+    const acts = [
       { label: '💬 대화하기', run: function () { startConv(n, null); } },
       { label: '📋 부탁 들어주기', run: function () { villagerFavor(n); } },
-      { label: '🎁 선물하기', run: function () { giftNPC(n); } },
-      { label: '🏡 집 구경', run: function () { visitHome(n); } },
-      { label: '닫기', run: closeDialog }
-    ]);
+      { label: '🎁 선물하기', run: function () { giftNPC(n); } }
+    ];
+    /* 집이 있는 주민만 '집 구경' (캠핑장 방문객은 집이 없다) */
+    if (typeof n.slot === 'number') acts.push({ label: '🏡 집 구경', run: function () { visitHome(n); } });
+    acts.push({ label: '닫기', run: closeDialog });
+    showDialog('💬 ' + esc(n.name), esc(line) + '<br><small>무엇을 할까요?</small>', acts);
   }
   /* ══════════ 31차 · 포켓몬마다 다른 10가지 대사 ══════════
      집 안이든 밖이든 같은 말만 반복하지 않도록, 종류(타입)·날씨·시간·친밀도에 맞춘
@@ -38232,17 +38456,36 @@ window.GLBCHAR = (function () {
     carry: 'Walk', jump: 'Jump', craft: 'Skill', water: 'Skill', sit: 'Idle'
   };
   function glbGenderGirl() { return PS.gender !== '남'; }
-  /* 26차 — 물 위 이동형은 한 번 물에 닿으면 잠깐(0.6초) 유지한다.
+  /* 26차 — 물 위 이동형은 한 번 물에 닿으면 잠깐 유지한다.
      물가·얕은 여울을 지날 때 물 타일과 땅 타일이 한 프레임씩 오가며
      수상형과 기본형이 깜빡이던 문제를 막는다. */
-  /* 30차 — 수상이동형 유지 기억(latch)
-     물에서 나온 뒤에도 1.5초는 '물 모습'을 유지해, 물가·타일 경계에서 한 프레임이라도
-     판정이 흔들리면 바로 기본형으로 튀었다가 돌아오는 깜빡임을 막는다. */
-  const WATER_LATCH = { t: 0 };
+  /* 34차 — 수상이동형 유지 상태를 '단일 상태(WATER_MODE)'로 바꿨다.
+     30·31차의 깜빡임은 두 가지가 서로 다른 시간을 쓰고 있어서 생겼다.
+       · updatePlayer: 확실한 육지가 아니면 drySince 유예를 50초로 잡아 둠
+       · heroFormId(waterFormOn): 물에서 나온 뒤 1.5초만 지나면 false → 기본형
+     그래서 모래 물가(SAND)·물가(SHORE)를 스치기만 해도 1.5초 뒤 모델이 기본형으로
+     튀었다가, 다시 물로 들어가면 수상이동형으로 돌아오는 깜빡임이 계속 났다.
+     이제는 '물에 들어간 순간 켜지고, 확실한 육지로 올라와 backToLandForm()이 실행될
+     때만 꺼지는' 한 가지 상태만 본다. 물가·모래톱·얕은 물은 이 상태를 끊지 않는다. */
+  const WATER_LATCH = { t: 0, on: false };
   function waterFormOn() {
-    if (P.swimming || P.diving) { WATER_LATCH.t = performance.now(); return true; }
-    return !!WATER_LATCH.t && performance.now() - WATER_LATCH.t < 1500;
+    if (P.swimming || P.diving) return true;
+    return !!WATER_LATCH.on;
   }
+  function setWaterMode(on) {
+    WATER_LATCH.on = !!on;
+    WATER_LATCH.t = on ? performance.now() : 0;
+    return WATER_LATCH.on;
+  }
+  /* 34차 — 공중 이동 변신형(활공 11_glide · 자석 13_magnet).
+     이 두 변신 중에는 물 타일로 들어가도 수영·수상이동으로 바뀌지 않고
+     수면 위 공중 높이로 떠서 바다·강·호수를 건넌다. */
+  var AIR_FORMS = { glide: 1, magnet: 1 };
+  var AIR_ALT = 1.45;                       /* 수면 위로 떠 있는 높이 */
+  function airFormKind() {
+    try { return (TFX.kind && AIR_FORMS[TFX.kind] && TFX.target > 0) ? TFX.kind : null; } catch (e) { return null; }
+  }
+  function airFormOn() { return !!airFormKind(); }
   /* 수상이동·잠수 스킬을 배우기 전에는 사람 모습으로 헤엄치고 잠수한다 */
   function waterSkillOn() { try { return !!learned().surf; } catch (e) { return false; } }
   function diveSkillOn() { try { return !!learned().dive; } catch (e) { return false; } }
@@ -38255,6 +38498,9 @@ window.GLBCHAR = (function () {
        · 못 배웠으면 사람(01_boy/02_girl)이 눕혀 헤엄치고 잠수하는 자세(glbWaterPose)
        · 육지로 올라오면 24차 규칙대로 성별 기본형
        기술 변신은 '기술창에서 직접 고른 기술'일 때만 건다(27차 규칙 유지). */
+    /* 34차 — 활공·자석 변신 중에는 물 위에서도 그 변신 모습 그대로 난다 */
+    var air0 = airFormKind();
+    if (air0) return GLB_SKILL[air0];
     if (P.diving) return diveSkillOn() ? '14_dive' : baseHeroId();
     if (P.swimming || waterFormOn()) return waterSkillOn() ? '10_surf' : baseHeroId();
     if (TFX.kind && TFX.target > 0) {
@@ -40718,6 +40964,127 @@ window.GLBCHAR = (function () {
           return (W.buildings || []).filter(function (b) { return b.kind === 'custom'; }).map(function (b) { return { name: b.name, shape: b.shape, cx: b.cx, cy: b.cy }; });
         },
         buildJob: function () { const j = PS.buildJob; return j ? { kind: j.kind, title: j.title, mat: null } : null; }
+      },
+      /* ══════════ 34차 검증용 ══════════ */
+      d34: {
+        waterForm: function () {
+          return {
+            swimming: !!P.swimming, diving: !!P.diving, waterMode: !!WATER_LATCH.on,
+            formId: glbTargetId(), glbId: GLBH.id, wetFoot: !!P.wetFoot, y: +P.y.toFixed(2),
+            waterT: !!P.waterT, air: airFormKind(), airLift: +(P.airLift || 0).toFixed(2),
+            dryFor: P.drySince ? Math.round(performance.now() - P.drySince) : null,
+            tile: W.typeAt(P.pos.x, P.pos.z), x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1)
+          };
+        },
+        tileAt: function (x, z) { return W.typeAt(x, z); },
+        heightAt: function (x, z) { return +W.hAt(x, z).toFixed(2); },
+        sea: SEA, types: { DEEP: T.DEEP, SEA: T.SEA, SHORE: T.SHORE, SAND: T.SAND, GRASS: T.GRASS, RIVER: T.RIVER, LAKE: T.LAKE },
+        /* 바다→(물가)→모래→육지 한 줄을 찾아 준다 — 왕복 검증용.
+           포코피아 본섬 해안선은 대부분 물가(SHORE) 없이 바다→모래(SAND)→풀 로 이어진다. */
+        coast: function () {
+          const LAND = { 4: 1, 5: 1, 6: 1, 7: 1, 9: 1, 10: 1, 11: 1, 12: 1, 15: 1 };
+          for (let z = 10; z < SIZE - 10; z++) {
+            for (let x = 11; x < SIZE - 30; x++) {
+              if (W.typeAt(x, z) !== T.SEA) continue;
+              /* 섬 중심에서 너무 먼 모서리(바깥 바다)는 피한다 — 걸어갈 수 있는 범위 */
+              if (Math.hypot(x + 4 - CX, z - CY) > 165) continue;
+              const ts = [];
+              for (let k = 0; k < 10; k++) ts.push(W.typeAt(x + k, z));
+              if (ts.some(function (t) { return t === T.RIVER || t === T.LAKE; })) continue;
+              let sand = -1;
+              for (let k = 1; k < ts.length; k++) if (ts[k] === T.SAND) { sand = k; break; }
+              if (sand < 0) continue;
+              let land = -1;
+              for (let k = sand + 1; k < ts.length; k++) if (LAND[ts[k]]) { land = k; break; }
+              if (land < 0) continue;
+              /* 바다 쪽에 물이 2칸 이상 있어야 수영 상태로 시작할 수 있다 */
+              if (!(ts[1] === T.SEA || W.typeAt(x - 1, z) === T.SEA)) continue;
+              return ts.map(function (t, k) { return { x: x + k, z: z, t: t }; });
+            }
+          }
+          return null;
+        },
+        place: function (x, z) {
+          /* 검증용 — freeSpot 으로 밀려나지 않게 그 자리에 그대로 둔다 */
+          P.pos.x = x; P.pos.z = z;
+          P.y = Math.max(W.hAt(x, z), SEA - 0.35);
+          if (playerObj) playerObj.position.set(x, P.y, z);
+          try { camPos.x = x; camPos.z = z; } catch (e) { }
+          P.target = null; P.vx = 0; P.vz = 0;
+          return this.waterForm();
+        },
+        enterWater: function () { const s = this.goWaterNow(false); return { spot: s, form: this.waterForm() }; },
+        goWaterNow: function (deep) {
+          for (let k = 0; k < 800; k++) {
+            const x = 20 + Math.random() * 460, z = 20 + Math.random() * 460;
+            if (W.isWater(x, z) && (!deep || W.isDeep(x, z))) {
+              this.place(x, z);
+              P.swimming = true; P.diving = false; P.waterT = performance.now(); setWaterMode(true);
+              return { x: +x.toFixed(1), z: +z.toFixed(1) };
+            }
+          }
+          return null;
+        },
+        target: function (x, z) { P.target = { x: x, z: z }; P.vx = 0; P.vz = 0; return { target: P.target }; },
+        stop: function () { P.target = null; P.vx = 0; P.vz = 0; return this.waterForm(); },
+        swimAt: function (x, z) {
+          this.place(x, z);
+          P.swimming = true; P.diving = false; P.waterT = performance.now(); P.wasWet = true; setWaterMode(true);
+          return this.waterForm();
+        },
+        /* 검증용 — 육지에 내려놓기(물 상태를 모두 끈다) */
+        placeDry: function (x, z) {
+          this.place(x, z);
+          P.swimming = false; P.diving = false; P.wasWet = false; P.waterT = 0; P.drySince = 0;
+          setWaterMode(false);
+          return this.waterForm();
+        },
+        campVisit: function (id) {
+          PS.campsite = PS.campsite || {};
+          PS.campsite.visitor = id || (VILLAGER_POOL[0] && VILLAGER_POOL[0].id) || 'eevee';
+          saveState(); buildNPCs();
+          return this.npcList().filter(function (n) { return n.kind === 'camp'; });
+        },
+        npcScreen: function (name) {
+          const n = npcObjs.find(function (x) { return x.name === name; }) || npcObjs[0];
+          if (!n || !G || G.fallback) return null;
+          try { G.camera.updateMatrixWorld(true); } catch (e) { }
+          const v = new THREE.Vector3(); n.obj.getWorldPosition(v); v.y += 0.9;
+          v.project(G.camera);
+          const rect = G.renderer.domElement.getBoundingClientRect();
+          return { x: rect.left + (v.x * 0.5 + 0.5) * rect.width, y: rect.top + (-v.y * 0.5 + 0.5) * rect.height, ndc: [+v.x.toFixed(2), +v.y.toFixed(2)], name: n.name };
+        },
+        faceNpc: function (name) {
+          const n = npcObjs.find(function (x) { return x.name === name; }) || npcObjs[0];
+          if (!n) return null;
+          const dx = n.obj.position.x - P.pos.x, dz = n.obj.position.z - P.pos.z;
+          LOOK.yaw = Math.atan2(-dx, -dz);
+          camTarget.x = P.pos.x; camTarget.z = P.pos.z;
+          updateCamera(0, true);
+          return this.npcScreen(name);
+        },
+        actionLabel: function () { const a = contextAction(); return { label: a.label, icon: a.icon }; },
+        runAction: function () { const a = contextAction(); a.run(); return true; },
+        learn: function (k, lv) { learned()[k] = Date.now(); const r2 = skillRec(k); r2.uses = 12; r2.lv = lv || 2; saveState(); return skillLv(k); },
+        select: function (k) { selectSkill(k); return { skill: activeSkill(), kind: TFX.kind, target: TFX.target, form: glbTargetId() }; },
+        clearSkill: function () { clearSkillMode(); return { skill: activeSkill(), kind: TFX.kind, form: glbTargetId() }; },
+        npcList: function () { return npcObjs.map(function (n) { return { kind: n.kind, name: n.name, mon: n.mon, x: +n.obj.position.x.toFixed(1), z: +n.obj.position.z.toFixed(1) }; }); },
+        /* NPC 이름(또는 종류)으로 그 앞에 서서 행동 버튼이 무엇인지 본다 */
+        gotoNpc: function (name) {
+          const n = npcObjs.find(function (x) { return x.name === name; }) || npcObjs.find(function (x) { return x.kind === (name || 'villager'); }) || npcObjs[0];
+          if (!n) return null;
+          placePlayerAt(n.obj.position.x + 1.2, n.obj.position.z + 0.8);
+          P.target = null; P.vx = 0; P.vz = 0;
+          return { name: n.name, kind: n.kind, mon: n.mon, dist: +Math.hypot(P.pos.x - n.obj.position.x, P.pos.z - n.obj.position.z).toFixed(2), action: this.actionLabel() };
+        },
+        talkNpc: function (name) {
+          const n = npcObjs.find(function (x) { return x.name === name; }) || npcObjs.find(function (x) { return x.kind === 'villager'; });
+          if (!n) return { err: 'no npc' };
+          let err = null;
+          try { talkTo(n); } catch (e) { err = String(e); }
+          const d = dlgEl;
+          return { name: n.name, kind: n.kind, err: err, title: d ? (d.querySelector('h3') || {}).textContent : null, buttons: d ? Array.prototype.map.call(d.querySelectorAll('button'), function (b) { return b.textContent; }) : [] };
+        }
       }
     }
   };

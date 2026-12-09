@@ -1,0 +1,772 @@
+/* 포켓몬 고유 울음소리 — 22차 · 26차 · 29차 · 34차 개편
+   ─────────────────────────────────────────────────────────────
+   34차: "포켓몬 소리가 기계음으로 나는건 계속 개선이 안되자나 아직도 그대로야"
+   · 원인 셋을 코드에서 없앴다.
+     ① 안드로이드 크롬은 첫 로딩에서 getVoices() 가 빈 배열을 준다 → 예전에는 그 순간
+        기계음(softVoice)으로 떨어질 수 있었다. 이제는 voiceschanged 를 기다렸다가
+        한국어 음성을 고르고, 목록이 비어 있어도 u.lang='ko-KR' 로 그대로 말한다.
+     ② Chrome/Android 는 SpeechSynthesisUtterance 를 지역변수로만 두면 발화 중에
+        GC 되어 소리가 끊기거나 onend 가 오지 않는다 → 발화 중인 utterance 를
+        TTS.active 배열에 붙잡아 둔다.
+     ③ pitch 가 1.2~1.5까지 올라가 로봇처럼 깨졌다 → pitch 0.86~1.16, rate 0.90~1.08
+        의 사람 목소리 억양으로 조인다.
+   · 1순위: 한국어 음성 합성(speechSynthesis)으로 그 포켓몬의 울음말을 또렷하게 말한다.
+     예) 피카츄 → "피카 피카! 피카츄!", 꼬부기 → "꼬북! 꼬부기!"
+   · 2순위: speechSynthesis 자체가 없는 환경에서만 부드러운 울음 톤(softVoice).
+     speechSynthesis 가 있는데 잠깐 실패하는 경우에는 기계음으로 떨어지지 않고
+     조용히 넘긴다(다음 울음에서 다시 시도).
+   · 호출: CRY.play('lapras') / CRY.play(131) / CRY.play('pikachu', {variant:7, mood:'battle'})
+     반환: 'tts' | 'synth' | 'none' | 'muted'                                     */
+(function () {
+  'use strict';
+
+  const RETRY_MS = 10 * 60 * 1000;
+  const cache = {};                     /* dexNo -> { st, el, t } (공식 음원 캐시 — 29차부터 기본 경로 아님) */
+  const dexMemo = {}, typeMemo = {};
+  let last = { id: null, dex: 0, via: null, types: null, name: null, word: '', mood: null, text: '', pitch: 0, rate: 0 };
+  const stats = { calls: 0, sample: 0, synth: 0, tts: 0, blocked: 0, fail: 0, pending: 0 };
+
+  function hashStr(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function r2(v) { return Math.round(v * 100) / 100; }
+
+  /* ── 도감 번호 찾기 ───────────────────────────────────────── */
+  function dexOf(id) {
+    if (id == null) return 0;
+    if (typeof id === 'number') return id > 0 && id < 100000 ? id : 0;
+    const k = String(id).trim();
+    if (!k) return 0;
+    if (dexMemo[k] != null) return dexMemo[k];
+    let no = 0;
+    if (/^\d+$/.test(k)) no = parseInt(k, 10);
+    else if (/^s\d+$/.test(k)) no = parseInt(k.slice(1), 10);
+    if (!no) {
+      try {
+        const by = window.POKE && window.POKE.byId;
+        if (by && by[k] && by[k].no) no = by[k].no;
+      } catch (e) { }
+    }
+    if (!no) {
+      try {
+        const kp = window.POKOPIA_BY_ID && window.POKOPIA_BY_ID[k];
+        if (kp && kp.d) no = kp.d;
+      } catch (e) { }
+    }
+    if (!no) {
+      try { if (window.ART_NO && window.ART_NO[k]) no = window.ART_NO[k]; } catch (e) { }
+    }
+    if (!no) {
+      try {
+        const sf = window.SPECIES_FULL;
+        if (sf) for (let i = 0; i < sf.length; i++) if (sf[i].k === k) { no = sf[i].i; break; }
+      } catch (e) { }
+    }
+    if (!no) {
+      try {
+        const sp = window.POKE_SPECIES;
+        if (sp) for (let i = 0; i < sp.length; i++) if (sp[i].id === k || sp[i].name === k) { no = sp[i].no; break; }
+      } catch (e) { }
+    }
+    dexMemo[k] = no;
+    return no;
+  }
+  function nameOf(id, dex) {
+    try {
+      const k = String(id);
+      const kp = window.POKOPIA_BY_ID && window.POKOPIA_BY_ID[k];
+      if (kp && kp.k) return kp.k;
+      const by = window.POKE && window.POKE.byId;
+      if (by && by[k] && by[k].name) return by[k].name;
+      const f = window.SPECIES_FULL && window.SPECIES_FULL[dex - 1];
+      if (f && f.k) return f.k;
+    } catch (e) { }
+    return null;
+  }
+  function typesOf(id, dex) {
+    const k = String(id);
+    if (typeMemo[k]) return typeMemo[k];
+    let t = null;
+    try {
+      const by = window.POKE && window.POKE.byId;
+      if (by && by[k] && by[k].type) t = by[k].type;
+    } catch (e) { }
+    if (!t) {
+      try {
+        const kp = window.POKOPIA_BY_ID && window.POKOPIA_BY_ID[k];
+        if (kp && kp.t) t = kp.t;
+      } catch (e) { }
+    }
+    if (!t) {
+      try {
+        const f = window.SPECIES_FULL && window.SPECIES_FULL[dex - 1];
+        if (f && f.t) t = f.t;
+      } catch (e) { }
+    }
+    t = Array.isArray(t) && t.length ? t : ['노말'];
+    typeMemo[k] = t;
+    return t;
+  }
+
+  /* ══════════ 29차 — 포켓몬별 고유 울음말 ══════════
+     실제 애니 성우 음원은 저작권·용량 때문에 넣을 수 없으므로,
+     한국어 음성 합성으로 그 울음말을 말하게 한다.
+     · 사람이 정한 대표종은 "피카 피카! 피카츄!"처럼 자연스러운 두 마디로 적는다
+     · 나머지 1,025종은 이름에서 어색하게 자르지 않고 만든다(genWord) */
+  const CRY_WORD = {
+    /* 1세대 인기종 */
+    '이상해씨': '이상해~ 씨!', '이상해풀': '이상해~ 풀!', '이상해꽃': '이상해~ 꽃!',
+    '파이리': '파이! 파이리!', '리자드': '리자! 리자드!', '리자몽': '리자몽! 그아아!',
+    '꼬부기': '꼬북! 꼬부기!', '어니부기': '어니! 어니부기!', '거북왕': '거북! 거북왕!',
+    '캐터피': '캐터! 캐터피!', '버터플': '버터! 버터플!', '꼬렛': '꼬렛! 꼬꼬!',
+    '피카츄': '피카 피카! 피카츄!', '라이츄': '라이! 라이츄!', '피츄': '피츄! 피츄!',
+    '식스테일': '식스! 식스테일!', '나인테일': '나인! 나인테일!', '푸린': '푸린~ 푸린!',
+    '푸크린': '푸크린~ 크린!', '주뱃': '주뱃! 뱃뱃!', '모래두지': '모래! 모래두지!',
+    '디그다': '디그! 디그다!', '고라파덕': '파덕~ 파덕! 파덕!', '마임맨': '마임! 마임맨!',
+    '가디': '가디! 가디!', '윈디': '윈디! 디디!', '야돈': '야돈~ 야돈~', '야도란': '야도~ 야도란!',
+    '구구': '구구! 구구!', '피죤': '피죤! 피죤!', '피죤투': '피죤! 피죤투!',
+    '삐삐': '삐삐! 삐삐!', '픽시': '픽시! 픽시!', '롱스톤': '롱! 롱스톤!',
+    '메타몽': '메타몽! 메타!', '이브이': '이브이~! 브이!',
+    '부스터': '부스! 부스터!', '샤미드': '샤미! 샤미드!', '쥬피썬더': '쥬피! 쥬피!',
+    '에브이': '에브이! 브이!', '블래키': '블래! 블래키!', '리피아': '리피! 리피아!',
+    '프리져': '프리져! 져져!', '썬더': '썬더! 썬썬!', '파이어': '파이어! 어어!',
+    '미뇽': '미뇽! 미뇽!', '망나뇽': '망나! 망나뇽!', '잠만보': '잠만~ 잠만보~',
+    '갸라도스': '갸라! 갸라도스!', '라프라스': '라프~ 라프라스!',
+    '뮤츠': '뮤츠! 츠!', '뮤': '뮤~ 뮤!', '팬텀': '팬텀! 텀텀!', '잉어킹': '잉어! 잉어!',
+    '야부엉': '부엉! 야부엉!', '코뿌리': '코뿌! 코뿌리!', '갱도라': '갱도! 갱도라!',
+    /* 2~5세대 */
+    '치코리타': '치코! 치코리타!', '베이리프': '베이! 베이리프!', '메가니움': '메가! 메가니움!',
+    '브케인': '브케! 브케인!', '리아코': '리아! 리아코!', '토게피': '토게! 토게피!',
+    '랄토스': '랄토! 랄토스!', '킬리아': '킬리! 킬리아!', '가디안': '가디! 가디안!',
+    '꼬마돌': '꼬마! 꼬마돌!', '데구리': '데구! 데구리!', '딱구리': '딱구! 딱구리!',
+    '삼삼드래': '삼삼! 드래!', '한카리아스': '한카! 리아스!', '보만다': '보만! 보만다!',
+    '마기라스': '마기! 마기라스!', '앱솔': '앱솔! 솔솔!', '강철톤': '강철! 톤톤!',
+    '무장조': '무장! 무장조!', '보스로라': '보스! 보스로라!', '핫삼': '핫삼! 핫!',
+    '메탕': '메탕! 탕탕!', '메타그로스': '메타! 그로스!', '그란돈': '그란~ 돈!',
+    '가시오가': '가이! 오가!', '가이오가': '가이! 오가!', '레쿠쟈': '레쿠! 쟈아!',
+    '디아루가': '디아! 루가!', '펄기아': '펄! 기아!', '기라티나': '기라! 티나!',
+    '칠색조': '칠색! 조아!', '루기아': '루기! 아아!', '카이리어스': '카이! 리어스!',
+    /* 6~9세대 스타터·인기종 */
+    '개굴닌자': '개굴! 닌자!', '님피아': '님프! 님피아!', '니프티아': '니프! 니프티아!',
+    '글레이시아': '글레이! 시아!', '에이스번': '에이스! 번!', '고릴타': '고릴! 고릴타!',
+    '우라오스': '우라! 우라오스!', '마호이': '마호! 마호이!', '사마요': '사마! 사마요!',
+    '나오하': '나오~ 하!', '나로테': '나로! 나로테!', '마스카나': '마스카나! 나나!',
+    '뜨아거': '뜨아~ 거!', '악뜨거': '악뜨! 악뜨거!', '라우드본': '라우드! 본!',
+    '꾸왁스': '꾸왁! 꾸왁스!', '아꾸왁': '아꾸왁! 꾸왁!', '웨이니발': '웨이! 니발!',
+    '빠르모트': '빠르! 모트!'
+  };
+  /* 이름에서 울음말 만들기 — 첫 두 음절을 살짝 되풀이하고 마지막에 이름을 온전히 부른다.
+     모음으로 끝나는 이름은 늘임(~), 받침으로 끝나면 짧게 끊는다. */
+  function genWord(name) {
+    const s = String(name || '').replace(/[^가-힣]/g, '');
+    if (!s) return String(name || '') + '!';
+    const n = s.length;
+    if (n === 1) return s + '~ ' + s + '!';
+    if (n === 2) return s + '! ' + s + '!';
+    const head = s.slice(0, 2);
+    const soft = /[아야어여오요우유으이애에워]/.test(s.slice(-1)) ? '~' : '!';
+    return head + ' ' + head + '! ' + s + soft;
+  }
+  function cryWord(name, types, dex) {
+    if (name && CRY_WORD[name]) return CRY_WORD[name];
+    /* 이름이 없으면 타입별 기본 울음말 */
+    if (!name) {
+      const t = (types && types[0]) || '노말';
+      const base = { '전기': '피카 피카!', '물': '파덕 파덕!', '불꽃': '파이 파이!', '풀': '샤샤!', '비행': '푸우 푸우!', '바위': '우우우!', '고스트': '흐으으~', '드래곤': '그르릉!', '격투': '하압!', '벌레': '지지직!', '얼음': '시이이~', '에스퍼': '삐이~', '페어리': '라라라~' };
+      return base[t] || '라라!';
+    }
+    return genWord(name);
+  }
+
+  /* ══════════ 체급(몸집)으로 목소리 높낮이 ══════════ */
+  const TINY_MON = ['피카츄', '피츄', '라이츄', '이브이', '꼬렛', '푸린', '캐터피', '구구', '주뱃', '삐삐', '픽시', '토게피', '랄토스', '메타몽', '나오하', '꾸왁스', '뜨아거', '꼬부기', '파이리', '이상해씨', '잉어킹', '야부엉', '고라파덕', '식스테일', '모래두지', '디그다', '피죤', '버터플', '에브이', '리피아', '니프티아', '마스카나', '나로테', '빠르모트'];
+  const BIG_MON = ['잠만보', '롱스톤', '라프라스', '망나뇽', '거북왕', '코뿌리', '갱도라', '딱구리', '무장조', '보스로라', '핫삼', '강철톤', '메탕', '메타그로스', '그란돈', '가이오가', '레쿠쟈', '디아루가', '펄기아', '기라티나', '칠색조', '루기아', '마기라스', '보만다', '한카리아스', '삼삼드래', '우라오스', '리자몽', '이상해꽃', '카이리어스', '쥬피썬더', '윈디', '나인테일', '야도란', '팬텀', '앱솔', '데구리'];
+  function bodyClass(name, dex) {
+    const n = String(name || '');
+    if (BIG_MON.indexOf(n) >= 0) return 'large';
+    if (TINY_MON.indexOf(n) >= 0) return 'small';
+    if (dex >= 300) return 'large';
+    if (dex > 0 && dex < 60) return 'small';
+    return 'normal';
+  }
+
+  /* ══════════ 상황별 억양 ══════════
+     같은 울음말이라도 반가움·부탁·주의·전투에서 말투가 달라진다. */
+  const MOODS = {
+    happy: { pitch: 0.03, rate: 0.03, vol: 1.0 },     /* 반가움·기쁨 */
+    ask: { pitch: 0.01, rate: -0.04, vol: 0.96 },     /* 궁금함·부탁 */
+    warn: { pitch: 0.04, rate: 0.05, vol: 1.05 },     /* 주의·놀람 */
+    battle: { pitch: 0.05, rate: 0.07, vol: 1.1 },    /* 기합·공격 */
+    calm: { pitch: -0.03, rate: -0.05, vol: 0.93 },   /* 차분함 */
+    sad: { pitch: -0.02, rate: -0.07, vol: 0.9 }      /* 시무룩 */
+  };
+  function stripWord(w) { return String(w || '').replace(/[!~?…,.]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function moodWord(word, mood, name) {
+    const toks = stripWord(word).split(' ').filter(Boolean);
+    if (!toks.length) return word;
+    const lastW = toks[toks.length - 1] || name || '';
+    const first = toks[0] || lastW;
+    if (!lastW) return word;
+    switch (mood) {
+      case 'happy': return first + '~ ' + first + '! ' + lastW + '!';
+      case 'ask': return first + '? ' + lastW + '?';
+      case 'warn': return first + '! ' + first + '! ' + lastW + '!!';
+      case 'battle': return first + '! ' + lastW + '!!';
+      case 'calm': return first + '… ' + lastW + '…';
+      case 'sad': return first + '… ' + lastW + '…';
+      default: return word;
+    }
+  }
+
+  /* ══════════ 타입별 목소리 높낮이·속도 ───────────────────────────────
+     26차 값은 전기 1.78·페어리 1.86까지 올라가 pitch 한계(2.0)에 붙어
+     기계음처럼 깨졌고, 29차의 0.82~1.18 도 여전히 로봇처럼 들렸다.
+     34차는 사람 목소리 억양 범위(0.94~1.08) 안에서만 움직인다. */
+  const TYPE_VOICE = {
+    '노말': { pitch: 1.00, rate: 1.00 }, '불꽃': { pitch: 0.97, rate: 1.02 },
+    '물': { pitch: 1.03, rate: 0.98 }, '전기': { pitch: 1.06, rate: 1.03 },
+    '풀': { pitch: 1.04, rate: 0.98 }, '얼음': { pitch: 1.05, rate: 1.00 },
+    '격투': { pitch: 0.94, rate: 1.00 }, '독': { pitch: 0.96, rate: 0.97 },
+    '땅': { pitch: 0.94, rate: 0.96 }, '비행': { pitch: 1.05, rate: 1.03 },
+    '에스퍼': { pitch: 1.04, rate: 0.96 }, '벌레': { pitch: 1.05, rate: 1.03 },
+    '바위': { pitch: 0.94, rate: 0.96 }, '고스트': { pitch: 0.97, rate: 0.95 },
+    '드래곤': { pitch: 0.96, rate: 0.99 }, '악': { pitch: 0.97, rate: 1.00 },
+    '강철': { pitch: 1.00, rate: 1.02 }, '페어리': { pitch: 1.06, rate: 1.02 }
+  };
+
+  /* ══════════ 한국어 음성 합성(TTS) ══════════
+     30차 — "아직도 기계음"의 원인을 없앴다.
+     · 예전에는 not-allowed·synthesis-failed·900ms 무응답 한 번에 TTS.ok=false 로
+       세션 전체 TTS 를 영구히 꺼 버려, 그 뒤로는 모든 울음이 WebAudio 기계음으로 떨어졌다.
+       → 이제 speechSynthesis 객체 자체가 없는 브라우저에서만 기계음으로 간다.
+     · 안드로이드 크롬/웹뷰는 첫 터치 전에 발화를 막고(not-allowed), 첫 엔진 초기화에
+       1~2초가 걸린다 → 첫 사용자 터치에서 resume()+무음 워밍업으로 잠금을 풀고,
+       응답이 늦으면 끄지 않고 한 번 더 말해 본다. */
+  const TTS = {
+    supported: null, voice: null, voicePicked: false, unlocked: false,
+    spoken: 0, fails: 0, silent: 0, lastErr: '', lastStartAt: 0, tmr: 0, warm: 0,
+    q: [], busy: false,
+    /* 34차 — 발화 중인 utterance 를 붙잡아 둔다(크롬 안드로이드 GC 로 소리가 끊기는 문제) */
+    active: [], primed: false, started: 0, ended: 0, lastWord: ''
+  };
+  function ttsSupported() {
+    if (TTS.supported != null) return TTS.supported;
+    try { TTS.supported = !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
+    catch (e) { TTS.supported = false; }
+    return TTS.supported;
+  }
+  function voices() {
+    try { return window.speechSynthesis.getVoices() || []; } catch (e) { return []; }
+  }
+  function isKo(v) {
+    const lg = String(v.lang || '').toLowerCase().replace('_', '-');
+    return lg.indexOf('ko') === 0 || /korean|한국/i.test(v.name || '');
+  }
+  /* 한국어 음성만 쓴다 — 영어 음성으로 한글을 읽으면 괴상한 소리가 난다 */
+  function pickVoice() {
+    if (TTS.voicePicked) return TTS.voice;
+    const vs = voices();
+    if (!vs.length) return null;
+    let best = null, bestScore = 0;
+    vs.forEach(function (v) {
+      if (!isKo(v)) return;
+      let sc = 20;
+      if (/ko-kr/i.test(String(v.lang || '').replace('_', '-'))) sc += 6;
+      if (v.localService) sc += 1;
+      /* 34차 — 자연스러운 음성(구글·삼성·neural)을 먼저, 기계적인 espeak 계열은 뒤로 */
+      if (/google|samsung|yuna|sora|siri|natural|neural|enhanced/i.test(v.name || '')) sc += 3;
+      if (/espeak|compact|pico/i.test(v.name || '')) sc -= 4;
+      if (sc > bestScore) { bestScore = sc; best = v; }
+    });
+    TTS.voice = best;
+    TTS.voicePicked = true;
+    return best;
+  }
+  try {
+    if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener('voiceschanged', function () {
+        TTS.voicePicked = false; TTS.voice = null;
+        pickVoice();
+      });
+    }
+  } catch (e) { }
+
+  /* 지금 TTS로 말할 수 있는가
+     30차 — speechSynthesis 객체가 있으면 언제나 말해 본다.
+     · 음성 목록이 비어 있어도(안드로이드 크롬 첫 로딩) u.lang='ko-KR' 만으로 한국어로 읽힌다
+     · 목록에 한국어 음성이 있으면 그 음성을 고른다(pickVoice)
+     · 목록에 한국어가 없어도 포기하지 않는다 — 기계음으로 떨어지는 것보다 낫다 */
+  function ttsUsable() {
+    return ttsSupported();
+  }
+
+  /* ── 안드로이드 브라우저의 음성 잠금 풀기 ──
+     첫 터치/클릭에서 resume() 을 부르고, 아주 짧고 조용한 발화를 한 번 흘려
+     엔진을 깨워 둔다. (이 워밍업이 없으면 첫 울음이 통째로 무시되는 기기가 있다) */
+  function unlockTTS() {
+    try {
+      const sy = window.speechSynthesis;
+      if (!sy) return;
+      try { sy.resume && sy.resume(); } catch (e) { }
+      if (TTS.unlocked) return;
+      TTS.unlocked = true;
+      try {
+        const u = new window.SpeechSynthesisUtterance(' ');
+        const v = pickVoice();
+        u.lang = (v && v.lang) || 'ko-KR';
+        if (v) { try { u.voice = v; } catch (e) { } }
+        u.volume = 0.01; u.rate = 1.5; u.pitch = 1;
+        try { TTS.active.push(u); u.onend = function () { const wi = TTS.active.indexOf(u); if (wi >= 0) TTS.active.splice(wi, 1); }; } catch (e2) { }
+        sy.speak(u);
+        TTS.warm++;
+      } catch (e) { }
+    } catch (e) { }
+  }
+  try {
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function (ev) {
+      window.addEventListener(ev, function () { unlockTTS(); }, { passive: true });
+    });
+  } catch (e) { }
+
+  /* ── 음성 목록이 늦게 오는 기기 대응(34차) ──
+     안드로이드 크롬·삼성 인터넷은 첫 로딩에서 getVoices() 가 [] 이고,
+     voiceschanged 가 0.1~0.5초 뒤에 온다. 그전에 말하면 한국어 음성 없이
+     기본(영어) 음성으로 읽혀 기계음처럼 들린다.
+     → 첫 발화 전에 voiceschanged 를 최대 400ms 기다렸다가 음성을 고른다.
+     목록이 끝내 비어 있어도 u.lang='ko-KR' 로 그대로 말한다(포기하지 않음). */
+  function primeVoices(cb) {
+    if (!ttsSupported()) return cb(false);
+    if (voices().length) { pickVoice(); return cb(true); }
+    if (TTS.primed) return cb(voices().length > 0);
+    TTS.primed = true;
+    let done = false;
+    const fin = function (ok) {
+      if (done) return;
+      done = true;
+      try { window.speechSynthesis.removeEventListener('voiceschanged', onch); } catch (e) { }
+      cb(ok);
+    };
+    const onch = function () {
+      TTS.voicePicked = false; TTS.voice = null; pickVoice();
+      fin(voices().length > 0);
+    };
+    try { window.speechSynthesis.addEventListener('voiceschanged', onch); } catch (e) { }
+    setTimeout(function () { fin(voices().length > 0); }, 400);
+  }
+
+  /* 한 번에 하나만 — 앞 울음이 끝난 뒤 다음 울음을 잇는다(끊김 방지) */
+  function makeUtter(s) {
+    let u;
+    try { u = new window.SpeechSynthesisUtterance(s.text); }
+    catch (e) { TTS.lastErr = String(e && e.message || e); return null; }
+    const voice = pickVoice();
+    u.lang = (voice && voice.lang) || 'ko-KR';
+    if (voice) { try { u.voice = voice; } catch (e) { } }
+    u.pitch = s.pitch;
+    u.rate = s.rate;
+    u.volume = s.vol;
+    return u;
+  }
+  /* 30차 — 실패해도 TTS 를 끄지 않는다.
+     · 한 번에 하나씩 '줄을 세워' 말한다 → 대화·배틀 발화가 서로 씹히지 않는다.
+     · 응답이 늦으면(모바일 엔진 초기화) 한 번 더 말해 보고,
+       그래도 안 되면 이번 울음만 조용히 넘긴다(기계음으로 떨어지지 않게). */
+  function attemptSpeak(s, onDone) {
+    let started = 0, finished = false, watchdog = 0, attempt = 0, utt = null;
+    function release() {
+      try {
+        if (utt) { const i = TTS.active.indexOf(utt); if (i >= 0) TTS.active.splice(i, 1); }
+      } catch (e) { }
+    }
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (watchdog) { clearTimeout(watchdog); watchdog = 0; }
+      if (!started) last.via = 'silent';
+      release();
+      if (onDone) onDone();
+    }
+    function scheduleRetry() {
+      attempt++;
+      if (watchdog) { clearTimeout(watchdog); watchdog = 0; }
+      release();
+      try { window.speechSynthesis.cancel(); } catch (e) { }
+      try { window.speechSynthesis.resume && window.speechSynthesis.resume(); } catch (e) { }
+      setTimeout(function () { if (!started && !finished) go(); }, 150);
+    }
+    function speakNow() {
+      if (finished) return;
+      const u = makeUtter(s);
+      if (!u) { TTS.fails++; finish(); return; }
+      utt = u;
+      /* 34차 — 발화가 끝날 때까지 모듈 배열에 붙잡아 둔다(GC 방지).
+         크롬 안드로이드에서는 지역변수만 두면 발화 중에 수거되어
+         소리가 끊기거나 onend 가 오지 않는다. */
+      try { TTS.active.push(u); } catch (e) { }
+      u.onstart = function () {
+        started = Date.now(); TTS.lastStartAt = started; TTS.spoken++; TTS.silent = 0; TTS.started++;
+        stats.tts++; last.via = 'tts';
+      };
+      u.onend = function () { TTS.ended++; finish(); };
+      u.onerror = function (ev) {
+        const err = String((ev && ev.error) || '');
+        TTS.lastErr = err; TTS.fails++;
+        if (/interrupted|canceled|cancelled/i.test(err)) { finish(); return; }
+        /* not-allowed·synthesis-failed·language-unavailable 은 대개 일시적이다
+           (첫 터치 전 잠금, 엔진 초기화 지연). 끄지 않고 한 번 더 시도한다. */
+        if (!started && attempt < 1) { scheduleRetry(); return; }
+        finish();
+      };
+      try {
+        const sy = window.speechSynthesis;
+        try { sy.resume && sy.resume(); } catch (e) { }
+        /* 안드로이드 크롬은 cancel() 직후 바로 speak() 하면 무음이 되는 경우가 있어
+           한 박자 뒤에 말한다 */
+        setTimeout(function () {
+          if (finished) return;
+          try { sy.speak(u); } catch (e) { TTS.lastErr = String(e && e.message || e); finish(); }
+        }, attempt ? 90 : 30);
+      } catch (e) {
+        TTS.lastErr = String(e && e.message || e);
+        TTS.fails++;
+        finish();
+        return;
+      }
+      if (watchdog) clearTimeout(watchdog);
+      /* 첫 발화가 2.2초 안에 시작하지 않으면(모바일 엔진 초기화) 한 번 더 말해 본다 */
+      watchdog = setTimeout(function () {
+        if (started || finished) return;
+        if (attempt < 1) { scheduleRetry(); return; }
+        TTS.silent++;
+        try { window.speechSynthesis.cancel(); } catch (e) { }
+        finish();
+      }, 2200);
+    }
+    function go() {
+      if (finished) return;
+      TTS.lastWord = String(s.text || '');
+      /* 첫 발화 전에 음성 목록을 잠깐 기다렸다가 고른다 */
+      if (ttsSupported() && !voices().length && !TTS.primed) {
+        let waited = false;
+        const startOnce = function () { if (!waited) { waited = true; if (!finished) speakNow(); } };
+        primeVoices(startOnce);
+        return;
+      }
+      speakNow();
+    }
+    go();
+  }
+
+  /* 말할 거리를 줄 세운다 — 앞 울음이 끝나면 다음 울음이 이어서 나온다 */
+  function say(s, done) {
+    TTS.q.push({ s: s, done: done });
+    /* 너무 밀리면 오래된 것부터 버린다(화면 전환·연속 공격에서 발화가 끝없이 늘어지지 않게) */
+    while (TTS.q.length > 3) {
+      const d = TTS.q.shift();
+      if (d && d.done) { try { setTimeout(d.done, 0); } catch (e) { } }
+    }
+    pump();
+  }
+  function pump() {
+    if (TTS.busy || !TTS.q.length) return;
+    const item = TTS.q.shift();
+    if (!item) return;
+    TTS.busy = true;
+    attemptSpeak(item.s, function () {
+      TTS.busy = false;
+      if (item.done) { try { item.done(); } catch (e) { } }
+      setTimeout(pump, 24);
+    });
+  }
+  function speakCry(s, done) {
+    if (!ttsSupported()) return false;
+    say(s, done);
+    return true;
+  }
+
+  /* ── 부드러운 포켓몬 말소리(폴백) — 8비트 비프음 대신 사인·삼각 멜로디 ──
+     울음말의 마디 수만큼 음을 이어 붙이고, 끝을 살짝 올리거나 내려 성우 억양처럼 만든다. */
+  const SOFT = {
+    '노말': { base: 520, wave: 'triangle' }, '불꽃': { base: 470, wave: 'triangle' },
+    '물': { base: 560, wave: 'sine' }, '전기': { base: 700, wave: 'triangle' },
+    '풀': { base: 600, wave: 'triangle' }, '얼음': { base: 760, wave: 'sine' },
+    '격투': { base: 300, wave: 'triangle' }, '독': { base: 360, wave: 'triangle' },
+    '땅': { base: 270, wave: 'triangle' }, '비행': { base: 720, wave: 'sine' },
+    '에스퍼': { base: 640, wave: 'sine' }, '벌레': { base: 660, wave: 'triangle' },
+    '바위': { base: 250, wave: 'triangle' }, '고스트': { base: 380, wave: 'sine' },
+    '드래곤': { base: 340, wave: 'triangle' }, '악': { base: 330, wave: 'triangle' },
+    '강철': { base: 620, wave: 'sine' }, '페어리': { base: 800, wave: 'sine' }
+  };
+  function softVoice(s, done) {
+    const A = window.SND;
+    stats.synth++;
+    last.via = 'synth';
+    if (!A || !A.ctx) { if (done) setTimeout(done, 260); return false; }
+    try { A.resume && A.resume(); } catch (e) { }
+    if (!A.ctx) { if (done) setTimeout(done, 260); return false; }
+    const tm = SOFT[(s.types && s.types[0]) || '노말'] || SOFT['노말'];
+    const rnd = mulberry32(hashStr(String(s.dex || 0) + '|' + String(s.id) + '|' + (s.mood || '')));
+    const n = s.parts || 3;
+    const scale = [0, 2, 4, 5, 7, 9, 12];
+    const up = s.mood === 'happy' || s.mood === 'battle' || s.mood === 'warn';
+    let t = A.now() + 0.02;
+    const base = tm.base * (0.92 + rnd() * 0.16) * s.pitch;
+    for (let i = 0; i < n; i++) {
+      const step = scale[Math.floor(rnd() * scale.length)] * (up ? 1 : -0.5);
+      const f = Math.max(90, base * Math.pow(2, (step + (i === n - 1 ? 2 : 0)) / 12));
+      const dur = 0.105 + rnd() * 0.045;
+      A.voice({
+        freq: f, dur: dur, type: tm.wave, vol: 0.075, t: t,
+        attack: 0.022, slideTo: f * (i % 2 ? 0.94 : 1.07),
+        filter: 'lowpass', cut: 1700, q: 0.7,
+        vibrato: 5.5, vibDepth: 2.2
+      });
+      /* 한 옥타브 위 약한 배음 — 목소리처럼 들리게 */
+      A.voice({ freq: f * 2, dur: dur * 0.85, type: 'sine', vol: 0.018, t: t, attack: 0.02 });
+      t += dur * 0.92 + 0.035;
+    }
+    if (done) setTimeout(done, Math.max(160, (t - A.now()) * 1000 + 40));
+    return true;
+  }
+
+  /* ── 공식 음원(Audio) 캐시 — 29차부터 기본 경로가 아니다(opts.sample 일 때만) ── */
+  function online() {
+    try { return navigator.onLine !== false; } catch (e) { return true; }
+  }
+  function entry(dex) {
+    const BASE = 'https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/';
+    let e = cache[dex];
+    if (e) return e;
+    e = cache[dex] = { st: 'load', el: null, t: Date.now() };
+    if (!online()) { e.st = 'fail'; return e; }
+    try {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.volume = 0.5;
+      a.addEventListener('canplaythrough', function () { e.st = 'ready'; }, { once: true });
+      a.addEventListener('error', function () { e.st = 'fail'; e.t = Date.now(); stats.fail++; }, { once: true });
+      a.src = BASE + dex + '.ogg';
+      e.el = a;
+      try { a.load(); } catch (e2) { }
+    } catch (err) { e.st = 'fail'; e.t = Date.now(); stats.fail++; }
+    return e;
+  }
+  function stOf(dex) {
+    const e = cache[dex];
+    if (!e) return 'none';
+    if (e.st === 'fail' && Date.now() - e.t > RETRY_MS) { delete cache[dex]; return 'none'; }
+    return e.st;
+  }
+  function playSample(dex) {
+    const e = entry(dex);
+    if (!e || !e.el || stOf(dex) === 'fail') return null;
+    const el = e.el;
+    try { el.currentTime = 0; const pr = el.play(); return pr && pr.catch ? pr : Promise.resolve(); }
+    catch (err) { return null; }
+  }
+
+  /* ── 공개 API ────────────────────────────────────────────── */
+  function buildCry(id, opts) {
+    const dex = dexOf(id);
+    const types = typesOf(id, dex);
+    const nm = nameOf(id, dex);
+    const variant = (opts.variant | 0) || 0;
+    const mood = opts.mood || null;
+    const baseWord = cryWord(nm, types, dex);
+    const word = mood ? moodWord(baseWord, mood, nm) : baseWord;
+    const tv = TYPE_VOICE[(types[0])] || TYPE_VOICE['노말'];
+    const bc = bodyClass(nm, dex);
+    const bPitch = bc === 'small' ? 0.04 : bc === 'large' ? -0.04 : 0;
+    const m = MOODS[mood] || { pitch: 0, rate: 0, vol: 1 };
+    const rnd = mulberry32(hashStr(String(dex || 0) + '|' + String(id) + '|' + word + '|' + (mood || '')));
+    const vv = ((variant % 9) + 9) % 9;
+    const text = String(word).replace(/\s+/g, ' ').trim();
+    const parts = Math.max(2, Math.min(4, text.split(' ').length));
+    return {
+      id: id, dex: dex, types: types, name: nm, mood: mood, text: text, parts: parts,
+      pitch: r2(clamp(tv.pitch * (0.98 + rnd() * 0.04) + (vv - 4) * 0.005 + bPitch + m.pitch, 0.88, 1.10)),
+      rate: r2(clamp(tv.rate * (0.98 + rnd() * 0.04) + (vv - 4) * 0.003 + m.rate, 0.90, 1.08)),
+      vol: r2(clamp(0.95 * (m.vol || 1), 0.5, 1))
+    };
+  }
+
+  function play(id, opts) {
+    opts = opts || {};
+    stats.calls++;
+    const s = buildCry(id, opts);
+    last = {
+      id: id, dex: s.dex, types: s.types, name: s.name, via: null, requested: null, word: s.text, mood: s.mood,
+      text: s.text, pitch: s.pitch, rate: s.rate
+    };
+    const done = typeof opts.done === 'function' ? opts.done : null;
+    /* 34차 — 경로·문구·억양을 콘솔에 남긴다(기계음 문의 때 원인을 바로 보기 위해) */
+    const logRoute = function (via) {
+      try {
+        console.debug('[CRY] ' + (s.name || s.id) + ' via=' + via + ' word="' + s.text + '" pitch=' + s.pitch + ' rate=' + s.rate +
+          ' koVoice=' + (pickVoice() ? pickVoice().lang : 'none') + ' voices=' + voices().length + (TTS.lastErr ? (' err=' + TTS.lastErr) : ''));
+      } catch (e) { }
+    };
+    /* 1순위 — 한국어 음성. speechSynthesis 가 있는 브라우저에서는 언제나 이 길로 간다.
+       (효과음 설정이 꺼져 있으면 CRY.play 가 먼저 'muted' 로 돌려보낸다) */
+    if (!opts.noTts) {
+      last.requested = 'tts';
+      if (speakCry(s, done)) { logRoute('tts'); return 'tts'; }
+    }
+    /* 2순위 — speechSynthesis API 자체가 없는 구형 환경에서만 최소 폴백 */
+    if (opts.sample) {
+      const ready = s.dex ? stOf(s.dex) : 'none';
+      if (ready === 'ready' && playSample(s.dex)) {
+        stats.sample++; last.via = 'sample'; last.requested = 'sample';
+        logRoute('sample');
+        if (done) setTimeout(done, 400);
+        return 'sample';
+      }
+    }
+    last.requested = 'synth';
+    logRoute('synth');
+    if (softVoice(s, done)) return 'synth';
+    last.via = 'none';
+    if (done) setTimeout(done, 200);
+    return 'none';
+  }
+
+  /* ── 효과음 OFF면 울음소리도 내지 않는다 ── */
+  function soundOn() {
+    try { if (window.SND && window.SND.sfxOn === false) return false; } catch (e) { }
+    return true;
+  }
+
+  /* ── 포켓몬이 말하듯 울음소리를 되풀이한다 ──
+     대화창이 열려 있는 동안 앞 울음이 끝난 뒤 0.7~1.1초 쉬고 다시 울리고, 창을 닫으면 멈춘다. */
+  var talk = { t: null, id: null, n: 0, on: false };
+  function talkStop() {
+    talk.on = false;
+    if (talk.t) { clearTimeout(talk.t); talk.t = null; }
+    /* 30차 — 창을 닫으면 줄 서 있던 울음도 비운다 */
+    try { TTS.q.length = 0; } catch (e) { }
+    talk.id = null; talk.n = 0;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
+  }
+  function talkStart(id, maxN, opts) {
+    opts = opts || {};
+    talkStop();
+    talk.on = true;
+    talk.id = id; talk.n = 0;
+    talk.moods = opts.moods || null; talk.mood = opts.mood || null;
+    var limit = maxN || 40;
+    /* 대사가 이어지는 동안 반가움 → 차분 → 궁금 → 기쁨 순으로 억양을 바꿔 실제 대화처럼 */
+    var cycle = ['happy', 'calm', 'ask', 'happy', 'sad', 'happy'];
+    function step() {
+      if (!talk.on || !talk.id || talk.n >= limit) { if (!talk.on || talk.n >= limit) talkStop(); return; }
+      talk.n++;
+      var md = talk.mood || (talk.moods && talk.moods.length ? talk.moods[(talk.n - 1) % talk.moods.length] : cycle[(talk.n - 1) % cycle.length]);
+      var next = false;
+      var go = function () {
+        if (next || !talk.on) return;
+        next = true;
+        talk.t = setTimeout(step, 700 + Math.random() * 420);
+      };
+      try { play(talk.id, { variant: talk.n, mood: md, done: go }); } catch (e) { go(); }
+      /* done 이 오지 않는 환경(무음·차단)에서도 다음 울음이 계속되게 하는 안전장치 */
+      talk.t = setTimeout(go, 2600);
+    }
+    step();
+  }
+
+  function preload(list) {
+    (list || []).slice(0, 16).forEach(function (id) {
+      const dex = dexOf(id);
+      if (dex && !cache[dex]) entry(dex);
+    });
+    stats.pending = Object.keys(cache).filter(function (k) { return cache[k].st === 'load'; }).length;
+    return Object.keys(cache).length;
+  }
+
+  window.CRY = {
+    play: function (id, opt) {
+      if (!soundOn()) return 'muted';
+      return play(id, opt);
+    },
+    talk: talkStart,
+    talkStop: talkStop,
+    isTalking: function () { return !!talk.on; },
+    preload: preload,
+    dexOf: dexOf,
+    typesOf: typesOf,
+    nameOf: nameOf,
+    /* 검증용: 그 포켓몬이 말할 울음말 */
+    word: function (id) {
+      const dex = dexOf(id);
+      return cryWord(nameOf(id, dex), typesOf(id, dex), dex);
+    },
+    ttsReady: function () { return ttsUsable(); },
+    moodWord: function (id, mood) {
+      const dex = dexOf(id);
+      return moodWord(cryWord(nameOf(id, dex), typesOf(id, dex), dex), mood, nameOf(id, dex));
+    },
+    bodyClass: function (id) { return bodyClass(nameOf(id, dexOf(id)), dexOf(id)); },
+    voices: function () { return voices().map(function (v) { return v.name + '(' + v.lang + ')'; }); },
+    /* 29차 검증용 — 방금 울린 소리의 경로·문구·억양 */
+    last: function () {
+      return {
+        id: last.id, dex: last.dex, name: last.name, via: last.via, requested: last.requested,
+        word: last.word, mood: last.mood, text: last.text, pitch: last.pitch, rate: last.rate, types: last.types
+      };
+    },
+    /* 29차 검증용 — 어떤 포켓몬이 어떤 문구·억양으로 울릴지 미리 계산 */
+    preview: function (id, mood) { return buildCry(id, { mood: mood }); },
+    ttsInfo: function () {
+      const vs = voices();
+      return {
+        supported: ttsSupported(), usable: ttsUsable(), unlocked: TTS.unlocked, warm: TTS.warm, silent: TTS.silent,
+        voices: vs.length, ko: vs.filter(isKo).length,
+        chosen: pickVoice() ? (pickVoice().name + '(' + pickVoice().lang + ')') : '',
+        spoken: TTS.spoken, fails: TTS.fails, err: TTS.lastErr
+      };
+    },
+    /* 34차 검증용 — 실제로 어떤 경로로 발화됐는지(콘솔 진단과 같은 값) */
+    diag: function () {
+      const vs = voices();
+      const v = pickVoice();
+      return {
+        supported: ttsSupported(), voices: vs.length, ko: vs.filter(isKo).length,
+        chosen: v ? (v.name + '(' + v.lang + ')') : '', lang: 'ko-KR',
+        active: TTS.active.length, started: TTS.started, ended: TTS.ended,
+        spoken: TTS.spoken, fails: TTS.fails, silent: TTS.silent, err: TTS.lastErr,
+        lastWord: TTS.lastWord, via: last.via, requested: last.requested, pitch: last.pitch, rate: last.rate,
+        voicesList: vs.map(function (x) { return x.name + '(' + x.lang + ')'; })
+      };
+    },
+    /* 30차 검증용 — 음성 잠금 풀기·현재 경로 */
+    unlock: function () { unlockTTS(); return TTS.unlocked; },
+    state: function (id) {
+      const dex = dexOf(id);
+      const e = dex ? cache[dex] : null;
+      return { id: id, dex: dex, st: dex ? stOf(dex) : 'none', ready: !!(e && e.st === 'ready') };
+    },
+    stats: function () {
+      stats.pending = Object.keys(cache).filter(function (k) { return cache[k].st === 'load'; }).length;
+      return {
+        calls: stats.calls, sample: stats.sample, synth: stats.synth, tts: stats.tts,
+        blocked: stats.blocked, fail: stats.fail,
+        pending: stats.pending, cached: Object.keys(cache).length,
+        ready: Object.keys(cache).filter(function (k) { return cache[k].st === 'ready'; }).length,
+        ttsSupported: ttsSupported(), ttsSpoken: TTS.spoken, ttsErr: TTS.lastErr,
+        voice: (pickVoice() || {}).name || '',
+        last: last ? { id: last.id, dex: last.dex, via: last.via, types: last.types, name: last.name, word: last.word } : null
+      };
+    },
+    reset: function () { stats.calls = stats.sample = stats.synth = stats.tts = stats.blocked = stats.fail = 0; }
+  };
+})();
