@@ -32517,6 +32517,11 @@ window.GLBCHAR = (function () {
 
   function updateHUD() {
     try { buildTick(); } catch (e) { }
+    /* 31차 — 체력이 30% 아래로 떨어지면 슬픈 표정(30초에 한 번만) */
+    try {
+      const hpR = (PS.hp || 0) / (PS.maxHp || 100);
+      if (hpR < 0.3 && Date.now() - (P.lowHpFaceAt || 0) > 30000) { P.lowHpFaceAt = Date.now(); autoFace('sad', 2200); }
+    } catch (e) { }
     const c = $('#p3-clock'); if (!c) return;
     const d = nowDate(); const h = gameHour();
     const hh = String(Math.floor(h)).padStart(2, '0'), mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
@@ -40417,6 +40422,13 @@ window.GLBCHAR = (function () {
           return Array.prototype.map.call(ss, function (x) { return x.textContent; });
         },
         maxTrade: MAX_TRADE,
+        buyOptions: function (name) {
+          const info = itemInfoOf(name) || { price: 100, cat: '일반' };
+          buyItem({ name: name, icon: '📦', price: info.price || 100, cat: info.cat || '일반' });
+          const d = dlgEl;
+          const btns = d ? Array.prototype.map.call(d.querySelectorAll('button'), function (b) { return b.textContent; }) : [];
+          return { price: info.price, buttons: btns };
+        },
         processHome: function () { return processHomeNow(); },
         enterHome: function () { if (INT.open) leaveInterior(true); enterInterior('home'); return { id: INT.id, zone: INT.stairZone }; },
         bagAdd2: function (name, icon, n, cat) { return addItem(name, icon || '📦', n || 1, { cat: cat || '일반' }); },
