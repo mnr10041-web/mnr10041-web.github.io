@@ -27261,7 +27261,8 @@ window.GLBCHAR = (function () {
   const MAT_ITEMS = {
     '금광석': 1, '철광석': 1, '돌': 1, '나뭇가지': 1, '나무': 1, '단단한 나무': 1,
     '나뭇잎': 1, '풀': 1, '조개껍질': 1, '진흙': 1, '별조각': 1, '구리': 1, '은': 1, '실': 1, '천': 1,
-    '철사': 1, '유리': 1, '모래': 1, '점토': 1, '숯': 1, '수정': 1, '화석': 1, '깃털': 1
+    '철사': 1, '유리': 1, '모래': 1, '점토': 1, '숯': 1, '수정': 1, '화석': 1, '깃털': 1,
+    '젖은 점토': 1, '소금': 1, '이끼 낀 돌': 1
   };
   function isMat(name) { return !!MAT_ITEMS[name]; }
   function itemDef(key) {
@@ -30441,6 +30442,7 @@ window.GLBCHAR = (function () {
       const pet = /장미|카네이션/.test(n) ? '#E8506A' : /해바라기/.test(n) ? '#F2C43C' : /벚꽃/.test(n) ? '#F8C0D4' : /수국/.test(n) ? '#8AB0E8' : /라벤더|아이리스/.test(n) ? '#9A7AD0' : /연꽃|수련/.test(n) ? '#F8B8D0' : /튤립/.test(n) ? '#F0703A' : '#F08AB0';
       out = S(Ci(16, 12, 4.4, '#F2D44F') + Ci(16, 5.6, 3.8, pet) + Ci(9.6, 12, 3.8, pet) + Ci(22.4, 12, 3.8, pet) + Ci(12, 18, 3.6, pet) + Ci(20, 18, 3.6, pet) + L('M16 20v10', '#3F8A3A', 2));
     }
+    else if (/이끼 낀 돌|이끼돌/.test(n)) out = S(P2('M5 23l6-12 9 1 7 11z', '#8F8A80') + P2('M11 11l4 7 6-5z', 'rgba(255,255,255,.28)') + Ci(11, 21, 2.4, '#5AA84A') + Ci(17, 23, 2.2, '#4E9A3A') + Ci(21, 18, 1.8, '#6AB85A'));
     else if (/허브|바질|민트|로즈마리|타임|세이지|오레가노|이끼|풀|클로버|억새|갈대/.test(n)) out = S(P2('M8 26c2-8 6-12 12-14 4-1 6-1 8 0-6 2-10 6-12 14z', '#5AA84A') + P2('M14 26c0-6 3-9 8-10', '#3F8A3A') + L('M6 28h20', '#3F8A3A', 1.6));
     else if (/선인장|다육|알로에|산세베리아|스투키/.test(n)) out = S(R(13, 10, 6, 18, 3, '#4E9A50') + R(8, 16, 5, 4, 2, '#4E9A50') + R(19, 13, 5, 4, 2, '#4E9A50') + R(10, 20, 3, 8, 1.5, '#4E9A50') + R(11, 26, 10, 4, 1, '#C89A6A'));
     /* ── 물고기·조개·산호·해양생물 ── */
@@ -30473,6 +30475,8 @@ window.GLBCHAR = (function () {
     else if (/금광석|금$|금괴|금화/.test(n)) out = S(P2('M6 22l6-10 8 2 6 8z', '#D8A83C') + P2('M12 12l3 6 5-4z', '#F2D06A') + P2('M8 25h16v3H8z', '#C89830'));
     else if (/철광석|철|강철|금속/.test(n)) out = S(P2('M6 23l5-11 9 1 6 10z', '#7A848E') + P2('M11 12l4 7 5-6z', '#A8B2BC') + Ci(19, 18, 1.4, '#C8D2DC'));
     else if (/별조각|별의모래|수정|보석|광석|원석/.test(n)) out = S(P2('M16 3l5 9 8 1-6 7 2 9-9-5-9 5 2-9-6-7 8-1z', /별조각|별의모래/.test(n) ? '#F8E07A' : '#9FD8F0') + P2('M16 8l3 5 5 .6-3.6 4 1.2 5-5.6-3-5.6 3 1.2-5L8.4 13.6 13.4 13z', 'rgba(255,255,255,.55)'));
+    else if (/젖은 점토|점토 반죽/.test(n)) out = S(P2('M5 23l6-12 9 1 7 11z', '#7A5C40') + P2('M11 11l4 7 6-5z', 'rgba(255,255,255,.22)') + P2('M13 18c2-3 5-3 6 0 1 2-1 4-3 4s-4-2-3-4z', 'rgba(120,200,240,.9)') + Ci(19, 21, 1.2, 'rgba(150,220,250,.75)'));
+    else if (/^(소금|소금 가루)$/.test(n)) out = S(R(7, 11, 18, 16, 4, '#F6FAFF') + R(7, 11, 18, 4, 2, '#DCE8F4') + L('M11 18h10M11 22h10', 'rgba(150,190,220,.55)', 1.2) + Ci(12, 16, 1, '#DCE8F4') + Ci(19, 19, 1, '#DCE8F4'));
     else if (/돌|바위|모래|진흙|점토|자갈/.test(n)) out = S(P2('M5 23l6-12 9 1 7 11z', /모래/.test(n) ? '#E8D49A' : /진흙|점토/.test(n) ? '#9A7A5A' : '#8F8A80') + P2('M11 11l4 7 6-5z', 'rgba(255,255,255,.28)'));
     else if (/화석/.test(n)) out = S('<ellipse cx="16" cy="17" rx="9" ry="11" fill="#B8AC96"/>' + L('M16 8v18M11 12h10M11 17h10M11 22h10', '#8A7F6A', 1.4) + Ci(16, 17, 2.2, '#D8CCB6'));
     else if (/나뭇잎|잎|깃털|실|천|철사|유리|숯|구리|은$/.test(n)) {
@@ -30714,7 +30718,7 @@ window.GLBCHAR = (function () {
         Object.keys(specs).map(function (sp) { return '· <b>' + sp + '</b> → ' + specs[sp].join(' '); }).join('<br>') + '<br><small>4 / 12</small>',
       '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 물가에서 「바다에 들어가기」로 물 위를 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 먼 곳은 <b>활공</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
       '<b>⑤ 기술 진화(★)</b><br>기술을 쓸수록 사용 횟수가 쌓이고, 주인공 레벨이 오르면 <b>★2~★5</b>로 진화해요(★2=사용 5회·Lv.3, ★3=15회·Lv.6, ★4=30회·Lv.12, ★5=50회·Lv.20). 조건을 채우면 그 자리에서 바로 진화하고, 단계가 높을수록 효과가 커지는 대신 <b>쿨타임이 한 단계씩 늘어나요</b>(★1은 쿨타임 0초). 단, <b>이동 기술</b>(수상이동·잠수·활공·구르기·도약·폭포오르기·순간이동)은 ★와 상관없이 <b>쿨타임이 없어요</b>.<br><small>6 / 12</small>',
-      '<b>⑥ 재료 가공</b><br>가공은 <b>포켓몬의 집 안</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석, 철광석=철사)<br>· 물·얼음·독·에스퍼·고스트·페어리 타입은 세 가공과 맞지 않아 가공을 하지 않아요(꾸왁스는 물 타입이라 바위깨기가 아니에요).<br><small>7 / 12</small>',
+      '<b>⑥ 재료 가공</b><br>가공은 <b>포켓몬의 집 안</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석, 철광석=철사)<br>· <b>물</b> → <b>물대포</b> (점토+모래=진흙, 점토=젖은 점토, 모래=소금, 돌+풀=이끼 낀 돌 — 꾸왁스·꼬부기·라프라스 같은 물 타입의 집)<br>· 얼음·독·에스퍼·고스트·페어리 타입은 네 가공과 맞지 않아 집에서 가공을 하지 않아요.<br><small>7 / 12</small>',
       '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 <b>확장</b>해서 계단으로 2·3층과 지하 창고까지 쓸 수 있어요.<br><small>8 / 12</small>',
       '<b>⑧ 박물관·도감</b><br>잡은 곤충·물고기·화석·아이템을 박물관에 <b>기증</b>하면 전시관이 채워지고 해설을 읽을 수 있어요. 도감(📖)은 곤충 200·식물 200·해양 200·나무 50종이에요.<br><small>9 / 12</small>',
       '<b>⑨ 생활</b><br>밭을 고르고 씨앗을 심어 물을 주면 시간이 지나 수확해요. 요리는 Lv.10부터, 재료로 만든 음식은 체력·기력 회복과 버프를 줘요. 상점은 매주 5종씩 새로 들어와요.<br><small>10 / 12</small>',
@@ -31309,10 +31313,10 @@ window.GLBCHAR = (function () {
     } else if (t === T.SAND || t === T.SHORE) {
       if (Math.random() < 0.5) {
         addItem('모래', '🏖️', 1 + rnd(2), {});
-        toast('모래를 모았어요 — 점화로 유리를 만들 수 있어요');
+        toast('모래를 모았어요 — 점화로 유리, 물 타입 집에서 소금을 만들 수 있어요');
       } else if (Math.random() < 0.35) {
         addItem('점토', '🧱', 1 + rnd(2), {});
-        toast('점토를 모았어요 — 점화로 벽돌을 만들 수 있어요');
+        toast('점토를 모았어요 — 점화로 벽돌, 물 타입 집에서 진흙을 만들 수 있어요');
       } else {
         addItem('조개껍질', '🐚', 1, { cat: '일반' });
         toast('조개껍질을 주웠어요');
@@ -32923,7 +32927,9 @@ window.GLBCHAR = (function () {
   }
 
   /* ══════════ 26차 · 기술로 재료 가공 ══════════
-     점토+점화=벽돌 · 깡통+분쇄=철광석 · 나무+풀베기=목재 · 돌+바위깨기=석재 · 모래+점화=유리 … */
+     점토+점화=벽돌 · 깡통+분쇄=철광석 · 나무+풀베기=목재 · 돌+바위깨기=석재 · 모래+점화=유리 …
+     33차 — 물 타입(물대포) 가공: 진흙 · 젖은 점토 · 소금 · 이끼 낀 돌.
+       n: 한 번에 만드는 기본 개수(기술 ★단계가 오르면 더 늘어난다) */
   const PROCESS = [
     { id: 'brick', out: '벽돌', icon: '🧱', need: { '점토': 2 }, skill: 'fire', desc: '점토 2 + 점화' },
     { id: 'iron', out: '철광석', icon: '⛏️', need: { '깡통': 2 }, skill: 'crush', desc: '깡통 2 + 바위깨기' },
@@ -32934,7 +32940,12 @@ window.GLBCHAR = (function () {
     { id: 'charcoal', out: '숯', icon: '⚫', need: { '나뭇가지': 3 }, skill: 'fire', desc: '나뭇가지 3 + 점화' },
     { id: 'sawdust', out: '톱밥', icon: '🌾', need: { '나뭇가지': 2 }, skill: 'cut', desc: '나뭇가지 2 + 풀베기' },
     { id: 'wire', out: '철사', icon: '🧵', need: { '철광석': 1 }, skill: 'crush', desc: '철광석 1 + 바위깨기' },
-    { id: 'crystal', out: '수정', icon: '💎', need: { '모래': 3, '숯': 1 }, skill: 'fire', desc: '모래 3 + 숯 1 + 점화' }
+    { id: 'crystal', out: '수정', icon: '💎', need: { '모래': 3, '숯': 1 }, skill: 'fire', desc: '모래 3 + 숯 1 + 점화' },
+    /* — 물 타입 전용(물대포) — */
+    { id: 'mud', out: '진흙', icon: '🟫', need: { '점토': 1, '모래': 1 }, skill: 'water', n: 2, desc: '점토 1 + 모래 1 + 물대포' },
+    { id: 'wetclay', out: '젖은 점토', icon: '🟤', need: { '점토': 2 }, skill: 'water', n: 2, desc: '점토 2 + 물대포' },
+    { id: 'salt', out: '소금', icon: '🧂', need: { '모래': 2 }, skill: 'water', desc: '모래 2 + 물대포' },
+    { id: 'mossstone', out: '이끼 낀 돌', icon: '🪨', need: { '돌': 1, '풀': 2 }, skill: 'water', desc: '돌 1 + 풀 2 + 물대포' }
   ];
   /* ══════════ 26차 · 토목공사 & 건축 ══════════
      · 토목: 칸별로 물↔땅, 절벽/평지, 바닥재(잔디·흙·모래·돌길)를 바꾼다(레벨에 따라 해금).
@@ -32993,7 +33004,12 @@ window.GLBCHAR = (function () {
     { id: 'treehouse', name: '🌳 나무집', color: '#D8E8C8', roof: '#4A8A4A', shape: 'gable', lv: 20,
       mats: { '나무': 26, '목재': 22, '나뭇잎': 24 }, secs: 160, hard: 5 },
     { id: 'shell', name: '🐚 조개집', color: '#FCF2E8', roof: '#E8B8A0', shape: 'round', lv: 22,
-      mats: { '석재': 20, '유리': 16, '벽돌': 10 }, secs: 170, hard: 5 }
+      mats: { '석재': 20, '유리': 16, '벽돌': 10 }, secs: 170, hard: 5 },
+    /* 33차 — 물 타입 가공 재료로 짓는 집(진흙·젖은 점토 / 이끼 낀 돌) */
+    { id: 'mudhut', name: '🛖 진흙집', color: '#D8B98C', roof: '#8A6A48', shape: 'dome', lv: 3,
+      mats: { '진흙': 24, '젖은 점토': 10, '나무': 10 }, secs: 40, hard: 1 },
+    { id: 'moss', name: '🌿 이끼집', color: '#CFE0C8', roof: '#5E8E5A', shape: 'round', lv: 9,
+      mats: { '이끼 낀 돌': 16, '목재': 8, '진흙': 8 }, secs: 80, hard: 2 }
   ];
   const BUILD_COLORS = [['', '기본'], ['#F2D9B0', '크림'], ['#F6D8EA', '분홍'], ['#DDE8F2', '하늘'], ['#E8F0D8', '연두'], ['#E8D8F0', '보라'], ['#F8E8C0', '노랑']];
   function editableBuilding(b) {
@@ -33261,7 +33277,7 @@ window.GLBCHAR = (function () {
           };
           body.appendChild(ib);
         }
-        body.appendChild(el('div', 'p3p-note', '재료는 기술 가공(점화·풀베기·바위깨기 — 포켓몬 타입별)으로 만든 벽돌·목재·석재·유리가 쓰여요.'));
+        body.appendChild(el('div', 'p3p-note', '재료는 기술 가공(점화·풀베기·바위깨기·물대포 — 포켓몬 타입별)으로 만든 벽돌·목재·석재·유리·진흙이 쓰여요.'));
       }
     };
     draw();
@@ -33269,19 +33285,21 @@ window.GLBCHAR = (function () {
 
   /* 31차 — 가공은 포켓몬의 집 안에서, 그 집 주인이 가진 가공 기술로만.
      32차 — 가공 기술은 '타입'으로 정한다(가공은 포켓몬 타입별로 하는 게 맞다).
+     33차 — 물 타입도 가공을 한다(물대포). 물을 부어 반죽하고 진흙을 만든다.
        · 열을 내는 타입 — 불꽃·전기·드래곤 → 점화
        · 자르고 다듬는 타입 — 풀·벌레·노말·악·비행 → 풀베기
        · 부수고 캐는 타입 — 바위·땅·강철·격투 → 바위깨기
-       · 물·얼음·독·에스퍼·고스트·페어리 → 세 가공과 맞지 않아 집에서 가공 없음
-         (예: 꾸왁스는 물 타입이라 바위깨기가 아니다) */
+       · 물을 다루는 타입 — 물 → 물대포 (진흙·젖은 점토·소금·이끼 낀 돌)
+       · 얼음·독·에스퍼·고스트·페어리 → 네 가공과 맞지 않아 집에서 가공 없음 */
   var TYPE_PROCESS = {
     '불꽃': 'fire', '전기': 'fire', '드래곤': 'fire',
     '풀': 'cut', '벌레': 'cut', '노말': 'cut', '악': 'cut', '비행': 'cut',
-    '바위': 'crush', '땅': 'crush', '강철': 'crush', '격투': 'crush'
+    '바위': 'crush', '땅': 'crush', '강철': 'crush', '격투': 'crush',
+    '물': 'water'
   };
   /* 도감마다 타입 이름이 다르다(포코피아 '페어리' · 바이올렛 '요정') — 하나로 맞춘다 */
   var TYPE_ALIAS = { '요정': '페어리', '페어리': '페어리' };
-  var TYPE_NO_PROCESS = '물·얼음·독·에스퍼·고스트·페어리';
+  var TYPE_NO_PROCESS = '얼음·독·에스퍼·고스트·페어리';
   function typeCanon(t) { return TYPE_ALIAS[t] || t; }
   var MON_TYPE_FALLBACK = {
     naoha: ['풀'], narote: ['풀'], mascana: ['풀'],
@@ -33322,7 +33340,7 @@ window.GLBCHAR = (function () {
     body.appendChild(el('div', 'p3p-info', '🛠️ 가공은 <b>포켓몬의 집 안</b>에서만 — 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.'));
     let tpTxt = '';
     if (!home) {
-      body.appendChild(el('div', 'p3p-note', '⚠️ 지금은 집 밖이에요. <b>뜨아거(불꽃)·나오하(풀)</b> 같은 포켓몬의 집에 들어가면 그 포켓몬 타입에 맞는 가공을 할 수 있어요.<br><small>' + TYPE_NO_PROCESS + ' 타입은 세 가공과 맞지 않아 가공이 없어요.</small>'));
+      body.appendChild(el('div', 'p3p-note', '⚠️ 지금은 집 밖이에요. <b>뜨아거(불꽃)·나오하(풀)·꾸왁스(물)</b> 같은 포켓몬의 집에 들어가면 그 포켓몬 타입에 맞는 가공을 할 수 있어요.<br><small>' + TYPE_NO_PROCESS + ' 타입은 네 가공과 맞지 않아 가공이 없어요.</small>'));
     } else {
       tpTxt = (monTypeOf(home.id) || []).join('·');
       const names = home.skills.map(function (k) { return (SKILL_DEF[k] ? SKILL_DEF[k].icon + SKILL_DEF[k].name : k); });
@@ -33330,7 +33348,7 @@ window.GLBCHAR = (function () {
         ' — 이 포켓몬이 할 수 있는 가공: <b>' + (names.join(' · ') || '없음') + '</b>'));
       /* 32차 — 타입이 세 가공과 맞지 않는 집은 왜 안 되는지 분명히 알려 준다 */
       if (!home.skills.length) body.appendChild(el('div', 'p3p-note', '🔒 <b>' + esc(home.name) + '</b>' + (tpTxt ? '(' + esc(tpTxt) + ')' : '') +
-        ' 타입은 점화·풀베기·바위깨기 가공을 하지 않아요 — 불꽃·풀·바위 계열 포켓몬의 집에서 가공해요.'));
+        ' 타입은 점화·풀베기·바위깨기·물대포 가공을 하지 않아요 — 불꽃·풀·바위·물 계열 포켓몬의 집에서 가공해요.'));
     }
     const g = el('div', 'p3p-list');
     PROCESS.forEach(function (pr) {
@@ -33345,7 +33363,7 @@ window.GLBCHAR = (function () {
         '</small></div><button class="p3p-buy"' + (can ? '' : ' disabled') + '>가공</button>';
       if (can) row.querySelector('button').addEventListener('click', function () {
         Object.keys(pr.need).forEach(function (k) { removeItem(k, pr.need[k]); });
-        const outN = 1 + Math.floor((skillLv(pr.skill) - 1) / 2);
+        const outN = (pr.n || 1) * (1 + Math.floor((skillLv(pr.skill) - 1) / 2));
         addItem(pr.out, pr.icon, outN, {});
         PS.stats.processed = (PS.stats.processed || 0) + 1;
         addExp(8); saveState(); renderPanel();
@@ -33357,7 +33375,7 @@ window.GLBCHAR = (function () {
       g.appendChild(row);
     });
     body.appendChild(g);
-    body.appendChild(el('div', 'p3p-note', '가공한 재료(벽돌·목재·석재·유리)는 건축과 제작에 그대로 쓰여요. 가공 기술은 집 주인 포켓몬의 타입으로 정해져요(점화·풀베기·바위깨기).'));
+    body.appendChild(el('div', 'p3p-note', '가공한 재료(벽돌·목재·석재·유리·진흙·젖은 점토·소금·이끼 낀 돌)는 건축과 제작에 그대로 쓰여요. 가공 기술은 집 주인 포켓몬의 타입으로 정해져요(점화·풀베기·바위깨기·물대포).'));
   }
 
   /* ══════════ 26차 · 포켓몬 친구(채용)와 맡길 일 ══════════
@@ -33375,7 +33393,7 @@ window.GLBCHAR = (function () {
     if (job === 'sort') return sp.indexOf('수납') >= 0 || sp.indexOf('어지르기') >= 0;
     /* 채집은 어떤 친구든 도울 수 있다(특기가 있으면 더 잘한다) */
     if (job === 'gather') return true;
-    if (job === 'process') return sp.indexOf('점화') >= 0 || sp.indexOf('분쇄') >= 0 || sp.indexOf('절삭') >= 0;
+    if (job === 'process') return sp.indexOf('점화') >= 0 || sp.indexOf('분쇄') >= 0 || sp.indexOf('절삭') >= 0 || sp.indexOf('급수') >= 0;
     return false;
   }
   function panelFriend(body) {
@@ -33468,7 +33486,7 @@ window.GLBCHAR = (function () {
         PS.stats.scattered = (PS.stats.scattered || 0) + 1;
         saveState();
       } else if (f.job === 'sort') {
-        const want = kind === '쓰레기' ? /깡통|쓰레기/ : kind === '재료' ? /돌|나뭇가지|나무|점토|모래|철광석|풀/ : kind === '음식' ? /열매|과일|음식/ : kind === '곤충' ? /나비|벌|곤충|매미|잠자리/ : /꽃/;
+        const want = kind === '쓰레기' ? /깡통|쓰레기/ : kind === '재료' ? /돌|나뭇가지|나무|점토|모래|철광석|풀|진흙|소금|이끼 낀 돌/ : kind === '음식' ? /열매|과일|음식/ : kind === '곤충' ? /나비|벌|곤충|매미|잠자리/ : /꽃/;
         const hit = PS.ground.find(function (g) { return want.test(g.name) && Math.hypot(g.x - pos.x, g.y - pos.z) < 14; });
         if (hit) {
           const r = addItem(hit.name, hit.icon, 1, { cat: hit.cat });
@@ -33491,7 +33509,7 @@ window.GLBCHAR = (function () {
           const pr = pick(cand);
           if (Object.keys(pr.need).every(function (k) { return countItem(k) >= pr.need[k]; })) {
             Object.keys(pr.need).forEach(function (k) { removeItem(k, pr.need[k]); });
-            addItem(pr.out, pr.icon, 1, {});
+            addItem(pr.out, pr.icon, (pr.n || 1), {});
             PS.stats.processed = (PS.stats.processed || 0) + 1; saveState();
             toast('🛠️ ' + f.name + '이(가) ' + pr.out + '을(를) 가공했어요');
           }
@@ -34191,6 +34209,7 @@ window.GLBCHAR = (function () {
   var MAT_RARITY = {
     '나뭇가지': 1, '돌': 1, '나무': 1, '풀': 1, '꽃잎': 1, '진흙': 1, '모래': 1, '점토': 1, '깡통': 1, '물': 1,
     '나뭇잎': 2, '철광석': 2, '구리': 2, '철사': 2, '유리': 2, '숯': 2, '석재': 2, '목재': 2, '벽돌': 2, '톱밥': 2, '단단한 나무': 2, '단단한 목재': 2,
+    '젖은 점토': 2, '소금': 2, '이끼 낀 돌': 2,
     '은': 3, '조개껍질': 3, '산호': 3, '털실': 3, '옷감': 3,
     '금광석': 4, '수정': 4, '보석': 4,
     '별조각': 5, '화석': 5, '다이아': 5, '금화': 5
@@ -34694,6 +34713,19 @@ window.GLBCHAR = (function () {
         saveState(); renderPanel(); toast('💊 약을 만들었어요');
       });
       body.appendChild(med);
+      /* 33차 — 물 타입 가공으로 만든 소금의 쓰임: 소금절임(음식) */
+      const salted = el('div', 'p3p-row');
+      salted.style.background = '#EFF6FA';
+      const canSalt = countItem('소금') >= 1 && countItem('열매') >= 2;
+      salted.innerHTML = '<span class="ic">🥬</span><div class="tx"><b>소금절임</b><small>소금 1 · 열매 2 · 물 타입 집에서 만든 소금으로 절인 반찬</small></div><button class="p3p-buy"' + (canSalt ? '' : ' disabled') + '>제작</button>';
+      if (canSalt) salted.querySelector('button').addEventListener('click', function () {
+        removeItem('소금', 1); removeItem('열매', 2);
+        addItem('소금절임', '🥬', 1, { cat: '음식' });
+        if (playerChar) playerChar.hold('hammer');
+        playPose('craft', 1.1);
+        saveState(); renderPanel(); toast('🥬 소금절임을 만들었어요 — 먹으면 기력이 올라요');
+      });
+      body.appendChild(salted);
       const bar = listToolbar(body, { tabs: CATS.map(function (c) { return [c, c]; }) });
       bar.querySelectorAll('.p3p-tab').forEach(function (b, i) {
         b.classList.toggle('on', CATS[i] === cat);
@@ -38853,7 +38885,7 @@ window.GLBCHAR = (function () {
     if (k === 'cut') parts.push('벌목 드롭 ' + (100 + (lv - 1) * 30) + '%');
     if (k === 'crush') parts.push('채굴 드롭 ' + (100 + (lv - 1) * 30) + '%');
     if (k === 'leaf' || k === 'water') parts.push('채집량 ' + (100 + (lv - 1) * 25) + '%');
-    if (k === 'fire' || k === 'crush' || k === 'cut') parts.push('가공 산출 ' + (1 + Math.floor((lv - 1) / 2)) + '개');
+    if (k === 'fire' || k === 'crush' || k === 'cut' || k === 'water') parts.push('가공 산출 ' + (1 + Math.floor((lv - 1) / 2)) + '개');
     if (k === 'build') parts.push('건축 시간 −' + (lv - 1) * 8 + '%');
     if (k === 'strength' || k === 'rock') parts.push('기술 위력 ' + m + '%');
     if (!parts.length) parts.push('기술 효율 ' + m + '%');
@@ -40594,6 +40626,98 @@ window.GLBCHAR = (function () {
           b.click();
           return { clicked: true };
         }
+      },
+      /* ══════════ 33차 검증용 — 물 타입 가공·새 재료·건축 쓰임 ══════════ */
+      d33: {
+        typeMap: function () { return TYPE_PROCESS; },
+        noProcess: function () { return TYPE_NO_PROCESS; },
+        recipes: function () {
+          return PROCESS.map(function (pr) {
+            return { id: pr.id, out: pr.out, icon: pr.icon, skill: pr.skill, need: pr.need, n: pr.n || 1, desc: pr.desc };
+          });
+        },
+        waterRecipes: function () { return this.recipes().filter(function (r) { return r.skill === 'water'; }); },
+        skillsOf: function (id) { return monProcessSkills(id); },
+        item: function (n) { return countItem(n); },
+        add: function (n, icon, k) { return addItem(n, icon || '📦', k || 1, {}); },
+        isMat: function (n) { return !!MAT_ITEMS[n]; },
+        sell: function (n) { return { price: sellPriceOf({ name: n }), rarity: rarityOfItem({ name: n }) }; },
+        icon: function (n) { return pokIcon(n); },
+        styles: function () {
+          return BUILD_STYLES.map(function (s) { return { id: s.id, name: s.name, lv: s.lv, mats: s.mats, shape: s.shape }; });
+        },
+        styleOf: function (id) { return this.styles().filter(function (s) { return s.id === id; })[0] || null; },
+        bagUsed: function () { return { used: bagUsed(), slots: PS.bagSlots }; },
+        buildText: function () {
+          openPanel('build');
+          const bar = document.querySelector('#p3p-body .p3p-tab[data-t="bld"]');
+          if (bar) bar.click();
+          const t = (document.getElementById('p3p-body') || {}).textContent || '';
+          return { mud: t.indexOf('진흙집') >= 0, moss: t.indexOf('이끼집') >= 0, rows: document.querySelectorAll('#p3p-body .p3p-row').length };
+        },
+        craftText: function () {
+          openPanel('craft');
+          const t = (document.getElementById('p3p-body') || {}).textContent || '';
+          return { salt: t.indexOf('소금절임') >= 0, saltReady: this.saltReady() };
+        },
+        saltReady: function () {
+          const rows = document.querySelectorAll('#p3p-body .p3p-row');
+          for (let i = 0; i < rows.length; i++) {
+            if (rows[i].textContent.indexOf('소금절임') >= 0) {
+              const b = rows[i].querySelector('button');
+              return { found: true, disabled: !!(b && b.disabled) };
+            }
+          }
+          return { found: false };
+        },
+        saltMake: function () {
+          const rows = document.querySelectorAll('#p3p-body .p3p-row');
+          for (let i = 0; i < rows.length; i++) {
+            if (rows[i].textContent.indexOf('소금절임') >= 0) {
+              const b = rows[i].querySelector('button');
+              if (!b || b.disabled) return { clicked: false };
+              b.click();
+              return { clicked: true };
+            }
+          }
+          return { clicked: false };
+        },
+        rosaText: function () { return rosaPages(); },
+        setLevel: function (n) { PS.level = Math.max(1, n | 0); saveState(); return PS.level; },
+        buildClick: function (name) {
+          try { if (INT.open) leaveInterior(true); } catch (e) { }
+          PS.buildJob = null;
+          openPanel('build');
+          const tab = document.querySelector('#p3p-body .p3p-tab[data-t="bld"]');
+          if (tab) tab.click();
+          const rows = document.querySelectorAll('#p3p-body .p3p-row');
+          for (let i = 0; i < rows.length; i++) {
+            const nm = (rows[i].querySelector('.tx b') || {}).textContent || '';
+            if (nm.indexOf(name) < 0) continue;
+            const b = rows[i].querySelector('button');
+            if (!b || b.disabled) return { clicked: false, disabled: true, row: nm };
+            b.click();
+            const e = document.getElementById('p3-toast') || document.getElementById('v3-toast');
+            return { clicked: true, row: nm, toast: e ? e.textContent : '', job: !!PS.buildJob };
+          }
+          return { clicked: false, found: false };
+        },
+        clearBuildJob: function () { PS.buildJob = null; return true; },
+        finishBuild: function () {
+          if (!PS.buildJob) return { done: false };
+          const title = PS.buildJob.title;
+          const n0 = (W.buildings || []).length;
+          PS.buildJob.endAt = Date.now() - 1;
+          buildTick();
+          return { done: true, title: title, before: n0, after: (W.buildings || []).length };
+        },
+        townShapes: function () {
+          return (W.buildings || []).filter(function (b) { return b.kind === 'custom'; }).map(function (b) { return { name: b.name, shape: b.shape }; });
+        },
+        townList: function () {
+          return (W.buildings || []).filter(function (b) { return b.kind === 'custom'; }).map(function (b) { return { name: b.name, shape: b.shape, cx: b.cx, cy: b.cy }; });
+        },
+        buildJob: function () { const j = PS.buildJob; return j ? { kind: j.kind, title: j.title, mat: null } : null; }
       }
     }
   };
