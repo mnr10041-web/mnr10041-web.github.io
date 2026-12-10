@@ -1080,7 +1080,8 @@ jobs:
                           await capture('puzzle-story-retry');
                           const retryInputState=()=>fp.evaluate(()=>{
                             const state=window.PUZZLE.st;
-                            return {floor:state.floor,held:!!state.hold,heldShape:state.hold?.shape??null,activeShape:state.piece?.shape??null,x:state.piece?.x,canHold:state.canHold,next:[state.next?.shape??null,state.next2?.shape??null],
+                            const preview=piece=>piece?[piece.kind,piece.shape??null,piece.tc??null,piece.a??null,piece.b??null]:null;
+                            return {floor:state.floor,held:!!state.hold,heldShape:state.hold?.shape??null,activeShape:state.piece?.shape??null,x:state.piece?.x,canHold:state.canHold,next:[preview(state.next),preview(state.next2)],activePreview:preview(state.piece),
                               occupied:state.board.filter(value=>value>=0).length,board:[...state.board],score:state.score,over:state.over};
                           });
                           if(mobile)await press(fp.locator('#scr-puzzle.on button[data-pz="hold"]:visible'));
@@ -1146,8 +1147,8 @@ jobs:
                             if(mobile)await press(fp.locator('#scr-puzzle.on button[data-pz="drop"]:visible'));
                             else await fp.keyboard.press('Space');
                             const locked=await retryInputState();
-                            check('story next previews contain two tetromino shapes',moved.next.every(shape=>/^[IOTSZJL]$/.test(shape??'')),true);
-                            check('story first preview becomes active on landing',locked.activeShape,moved.next[0]);
+                            check('story next previews contain two valid piece kinds',moved.next.every(piece=>piece&&['tetro','puyo'].includes(piece[0])),true);
+                            check('story first preview becomes active on landing',locked.activePreview,moved.next[0]);
                             check('story second preview advances to first on landing',locked.next[0],moved.next[1]);
                             check('story moved swapped piece locks on hard drop',locked.occupied>moved.occupied,true);
                             check('story locking moved swapped piece restores hold',locked.canHold,true);
