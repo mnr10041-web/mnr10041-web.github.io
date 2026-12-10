@@ -36010,7 +36010,7 @@ window.GLBCHAR = (function () {
         kd.appendChild(b);
       });
       body.appendChild(kd);
-      body.appendChild(el('div', 'p3p-note', '38차부터는 「🗑️ 어지르기 · 🧺 분류하기」 판에서 <b>모을 물건 1가지</b>와 <b>모을 장소</b>를 정하면, 분류 친구가 실제로 걸어다니며 그 물건만 주워 지정한 곳에 모아요.'));
+      body.appendChild(el('div', 'p3p-note', '「🗑️ 어지르기 · 🧺 분류하기」 판에서 <b>모을 물건 1가지</b>와 <b>모을 장소</b>를 정하면, 분류 친구가 실제로 걸어다니며 그 물건만 주워 지정한 곳에 모아요.'));
     }
     body.appendChild(el('div', 'p3p-note', '어지르기 친구는 섬에 쓰레기를 뿌리고, 분류 친구는 그 쓰레기를 종류별로 주워요. 채집·가공 친구는 재료를 모아 와요.'));
   }
@@ -40027,7 +40027,7 @@ window.GLBCHAR = (function () {
     },
     {
       id: 'fossil', t: '④ ★ 발굴 — 유물·화석', h:
-        '<b>42차에 새로 생겼어요!</b><br>' +
+        '<b>새로 생겼어요!</b><br>' +
         '섬의 <b>풀밭·흙·모래</b> 위에 하루 <b>4~6개</b>의 <b>★ 모양 땅 균열</b>이 생겨요. 이게 <b>발굴 포인트</b>예요.<br><br>' +
         '<b>찾는 법</b><br>' +
         '1. 섬을 걷다 보면 바닥에 <b>★ 모양으로 갈라진 흙</b>이 보여요(가운데 흙더미 + 다섯 갈래 금).<br>' +
@@ -40085,7 +40085,7 @@ window.GLBCHAR = (function () {
         '<b>토목·건축(안내소)</b><br>' +
         '· 물↔땅, 절벽↔평지, 바닥재 바꾸기.<br>' +
         '· 별·하트·버섯·구름 같은 모양의 집을 짓고, 집은 <b>확장</b>해 계단으로 2·3층, 지하 창고까지 써요.<br><br>' +
-        '<b>🌉 다리 놓기 (42차 개선)</b><br>' +
+        '<b>🌉 다리 놓기</b><br>' +
         '1. <b>건축</b> 기술을 배워요(땅·바위 타입 포켓몬).<br>' +
         '2. <b>강·개울·수로</b>가 보이는 물가에 서서 <b>물 쪽을 바라봐요</b>.<br>' +
         '3. 건축 기술을 쓰면 <b>주인공 쪽 육지 끝에서 건너편 육지 끝까지</b> 다리가 <b>한 줄로</b> 놓여요.<br>' +
@@ -47056,13 +47056,8 @@ window.GLBCHAR = (function () {
     if (n === 'gate' || n === 'locked') { saveRoute({ screen: n }); return; }
     saveRoute({ screen: n });
   }
-  function snapGame(force) {
-    /* 20차: 저장하지 않고 게임을 벗어나면 자동 저장되지 않는다 — 자동 스냅샷을 쓰지 않는다. */
-    return;
-  }
   const ROUTE = {
     record: recordVisible,
-    snapshot: function () { snapGame(true); },
     resume: function () {
       const r = S.state && S.state.route;
       if (!r || !r.screen) return false;
@@ -47141,10 +47136,8 @@ window.GLBCHAR = (function () {
     try { if (window.SND && SND.applyGame) SND.applyGame(null); } catch (e) { }
     return r;
   };
-  /* 새로고침·앱 전환 직전에 게임 판을 저장하고, 플레이 중에는 8초마다 한 번씩 남긴다 */
-  window.addEventListener('pagehide', function () { try { snapGame(true); } catch (e) { } });
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { try { snapGame(true); } catch (e) { } } });
-  setInterval(function () { if (NAV.mode && !document.hidden) { try { snapGame(); } catch (e) { } } }, 5000);
+  /* 저장은 💾 저장하기·저장하고 나가기와 중요한 행동(획득·건축·가공 …)에서만 한다.
+     (화면을 벗어날 때·일정 시간마다 저절로 저장하던 옛 자동저장은 없앴다) */
 
   /* ══════ 6. 첫 상태 정리 ══════ */
   try { history.replaceState({ app: 'home' }, ''); } catch (e) { }
