@@ -2,7 +2,7 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  */
-const VERSION = 'v-20261210-1830';
+const VERSION = 'v-20261210-2045';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -190,7 +190,9 @@ self.addEventListener('fetch', (event) => {
   // 36차 — 포켓몬 울음 파일(assets/cries/*.mp3)은 처음 한 번 전체 파일을 받아 캐시에 담는다.
   // (audio 요소는 Range(206)로 요청하는데, 206 조각을 캐시에 넣으면 다음 재생이 깨진다.)
   if (url.pathname.indexOf('/assets/cries/') >= 0) {
-    const key = url.origin + url.pathname;
+    /* 41차 — ?v=41 같은 버전 쿼리를 캐시 키에 포함한다.
+       (예전에는 pathname 만 써서 쿼리를 붙여도 예전 mp3 가 계속 나갔다) */
+    const key = url.origin + url.pathname + (url.search || '');
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const hit = await cache.match(key);
