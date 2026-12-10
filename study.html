@@ -1555,6 +1555,15 @@ function shuffle(rng, arr){ var a=arr.slice(), i, j, t; for(i=a.length-1;i>0;i--
 function pick(rng, arr){ return arr[Math.floor(rng()*arr.length)]; }
 function uid(p){ return (p||'id')+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* ISO 시각(nowStr()은 UTC)을 지금 기기의 날짜(YYYY-MM-DD)로 바꿉니다.
+   문자열 앞 10자를 그대로 자르면 한국 시각 오전 9시 전에는 UTC 날짜가 하루 전이 되어,
+   오늘 틀린 문제가 오늘 것으로 세어지지 않습니다. */
+function dayOfLocal(iso){
+  if(!iso) return '';
+  var d=(iso instanceof Date)?iso:new Date(iso);
+  if(isNaN(d.getTime())) return String(iso).slice(0,10);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
 function nowStr(){ return new Date().toISOString(); }
 function fmtDate(iso){ if(!iso) return '-'; var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0'); }
 function fmtDateTime(iso){ var d=new Date(iso); if(isNaN(d.getTime())) return '-'; return fmtDate(iso)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
@@ -1763,9 +1772,9 @@ function todayWrongStats(){
   var today=todayStr(), map={};
   (S.progress.wrongs||[]).forEach(function(w){
     if(!w.unitId) return;
-    var wrongToday=(w.history||[]).some(function(h){ return String(h.at||'').slice(0,10)===today; });
+    var wrongToday=(w.history||[]).some(function(h){ return dayOfLocal(h.at)===today; });
     if(!wrongToday) return;
-    var solved=!!(w.lastCorrect && String(w.lastCorrect).slice(0,10)===today &&
+    var solved=!!(w.lastCorrect && dayOfLocal(w.lastCorrect)===today &&
       (new Date(w.lastCorrect).getTime() >= new Date(w.lastWrong||w.firstWrong||0).getTime()));
     var m=map[w.unitId]||(map[w.unitId]={total:0, solved:0});
     m.total++; if(solved) m.solved++;
