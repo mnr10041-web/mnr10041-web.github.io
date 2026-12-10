@@ -2,13 +2,15 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  *
+ * 44차 — 화면 v44: 나모상점 나옹 목소리(말 걸 때부터 npc_meowth_*), 모자·가방·안경 3D 착용,
+ *   어지르기 1마리·1/3 속도·대화, 분류 2마리 스폰, 배틀 패배 울음 톤다운 제거.
  * 42차 — "고쳤는데 폰에서 계속 예전 소리·예전 화면"의 근본 해결:
  *   · game.html · study.html · index.html · js/*.js · assets/cries/* 는 **Network-First**.
  *     → 인터넷이 되면 항상 서버의 최신 파일을 먼저 받아 쓰고, 오프라인일 때만 캐시를 쓴다.
  *   · 울음 파일은 ?v=42 쿼리까지 캐시 키에 넣어 새 파일로 받게 한다(43차에서도 울음 파일은 그대로).
  *   · 설치는 skipWaiting, 활성화는 clients.claim — 새 워커가 바로 이 페이지를 맡는다.
  */
-const VERSION = 'v-20261211-0140';
+const VERSION = 'v-20261211-0500';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
