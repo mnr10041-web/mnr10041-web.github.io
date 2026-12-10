@@ -36462,7 +36462,8 @@ window.GLBCHAR = (function () {
         w.state = 'toDest';
         PS.stats.sorted = (PS.stats.sorted || 0) + 1;
         bumpStat('sortHelp');
-        toast('🧺 ' + w.name + '이(가) ' + tg.name + '을(를) 주웠어요 (' + (w.delivered + 1) + '/' + Math.max(w.total, w.delivered + 1) + ')');
+        /* 43차 — 여러 마리가 동시에 분류하면 토스트가 쏟아지므로 한 마리일 때만 알린다 */
+        if (SORT_WORKS.length === 1) toast('🧺 ' + w.name + '이(가) ' + tg.name + '을(를) 주웠어요 (' + (w.delivered + 1) + '/' + Math.max(w.total, w.delivered + 1) + ')');
         saveState();
       }
       return;
