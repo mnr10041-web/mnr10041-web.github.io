@@ -1,8 +1,14 @@
 /* 재민이의 학습 공간 — 서비스 워커
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
+ *
+ * 42차 — "고쳤는데 폰에서 계속 예전 소리·예전 화면"의 근본 해결:
+ *   · game.html · study.html · index.html · js/*.js · assets/cries/* 는 **Network-First**.
+ *     → 인터넷이 되면 항상 서버의 최신 파일을 먼저 받아 쓰고, 오프라인일 때만 캐시를 쓴다.
+ *   · 울음 파일은 ?v=42 쿼리까지 캐시 키에 넣어 새 파일로 받게 한다.
+ *   · 설치는 skipWaiting, 활성화는 clients.claim — 새 워커가 바로 이 페이지를 맡는다.
  */
-const VERSION = 'v-20261210-2045';
+const VERSION = 'v-20261210-2230';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -142,7 +148,7 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys();
     await Promise.all(keys.map((k) => (k !== CACHE_NAME && k.indexOf('jms-space-') === 0) ? caches.delete(k) : null));
     if (self.registration.navigationPreload) {
-      try { await self.registration.navigationPreload.disable(); } catch (e) {}
+      try { await self.registration.navigationPreload.disable(); } catch (e) { }
     }
     await self.clients.claim();
   })());
@@ -157,6 +163,13 @@ function isHTML(url, request) {
   return url.pathname.endsWith('/') || url.pathname.endsWith('.html');
 }
 
+/* 42차 — 항상 최신을 먼저 받는 대상 */
+function isNetworkFirst(url, request) {
+  if (isHTML(url, request)) return true;
+  if (url.pathname.indexOf('/assets/cries/') >= 0) return true;
+  return /\.(?:js|css|json|webmanifest|woff2?|ttf)$/i.test(url.pathname);
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -164,12 +177,33 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (isHTML(url, request)) {
-    // 페이지: 인터넷이 되면 새 파일을 먼저 받아 보여주고(항상 최신), 안 되면 캐시로 엽니다.
+  /* ── 울음 파일: Network-First + ?v=42 를 캐시 키에 포함 ───────────────
+     · <audio> 는 Range(206)로 요청하기 때문에 206 조각은 캐시하지 않는다.
+       (조각을 캐시하면 다음 재생이 깨진다)
+     · 그래서 버전 쿼리를 붙인 전체 URL로 한 번 받아(200) 캐시에 담고 그대로 돌려준다. */
+  if (url.pathname.indexOf('/assets/cries/') >= 0) {
+    const key = url.origin + url.pathname + (url.search || '');
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const res = await fetch(request);
+        const res = await fetch(new Request(key, { cache: 'no-store' }));
+        if (res && res.ok && res.status === 200) cache.put(key, res.clone());
+        return res;
+      } catch (e) {
+        const hit = await cache.match(key) || await cache.match(url.origin + url.pathname, { ignoreSearch: true });
+        if (hit) return hit;
+        return new Response('', { status: 504 });
+      }
+    })());
+    return;
+  }
+
+  /* ── 화면·코드·자료: Network-First (최신 먼저, 오프라인이면 캐시) ───── */
+  if (isNetworkFirst(url, request)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const res = await fetch(request, { cache: 'no-store' });
         if (res && res.ok) {
           cache.put(request, res.clone());
           return res;
@@ -178,37 +212,19 @@ self.addEventListener('fetch', (event) => {
       } catch (e) {
         const hit = await cache.match(request, { ignoreSearch: true });
         if (hit) return hit;
-        const home = await cache.match('./index.html');
-        if (home) return home;
-        return new Response('<h1>오프라인</h1><p>아직 저장된 화면이 없어요. 인터넷에 연결해 한 번 열어 주세요.</p>',
-          { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: 200 });
-      }
-    })());
-    return;
-  }
-
-  // 36차 — 포켓몬 울음 파일(assets/cries/*.mp3)은 처음 한 번 전체 파일을 받아 캐시에 담는다.
-  // (audio 요소는 Range(206)로 요청하는데, 206 조각을 캐시에 넣으면 다음 재생이 깨진다.)
-  if (url.pathname.indexOf('/assets/cries/') >= 0) {
-    /* 41차 — ?v=41 같은 버전 쿼리를 캐시 키에 포함한다.
-       (예전에는 pathname 만 써서 쿼리를 붙여도 예전 mp3 가 계속 나갔다) */
-    const key = url.origin + url.pathname + (url.search || '');
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      const hit = await cache.match(key);
-      if (hit) return hit;
-      try {
-        const res = await fetch(key);
-        if (res && res.ok && res.status === 200) cache.put(key, res.clone());
-        return res;
-      } catch (e) {
+        if (isHTML(url, request)) {
+          const home = await cache.match('./index.html');
+          if (home) return home;
+          return new Response('<h1>오프라인</h1><p>아직 저장된 화면이 없어요. 인터넷에 연결해 한 번 열어 주세요.</p>',
+            { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: 200 });
+        }
         return new Response('', { status: 504 });
       }
     })());
     return;
   }
 
-  // 그 밖의 파일: 캐시를 먼저 쓰고, 뒤에서 조용히 새 버전으로 갱신합니다.
+  // 그 밖의 파일(그림 등): 캐시를 먼저 쓰고, 뒤에서 조용히 새 버전으로 갱신합니다.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const hit = await cache.match(request, { ignoreSearch: false });
