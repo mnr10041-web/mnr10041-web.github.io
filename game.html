@@ -13515,7 +13515,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   function qJunk(q, subj, grade) {
     var s = String(q.s || '');
     if (subj === 'sci' || subj === 'soc') {
-      if (QMEAS.test(s)) return 'measure';
+      /* 43차 — 그림·도표가 붙은 문항은 자료를 읽고 답하는 문항이라 걸러 내지 않는다 */
+      var hasFig = !!(q.fig || q.figTable);
+      if (!hasFig && QMEAS.test(s)) return 'measure';
       if (s.indexOf('갈래') >= 0) return 'cat';
       if (subj === 'soc' && QSOC_TRIV.test(s)) return 'triv';
     }
@@ -13593,7 +13595,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     var fixed = qPolish(s);
     if (fixed !== s) s = q.s = fixed;
     var stems = d._stems || (d._stems = {});
-    if (stems[s]) { by('dup'); return false; }
+    /* 43차 — 그림·도표 문항은 발문이 같아도 자료(그림·표)가 다르면 다른 문항이다 */
+    var skey = s + ((q.fig || q.figTable) ? '|' + JSON.stringify(q.fig || q.figTable) : '');
+    if (stems[skey]) { by('dup'); return false; }
     var why = qJunk(q, d.subject, d.grade);
     if (why) { by(why); return false; }
     var k = qSig(s);
@@ -13603,7 +13607,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     e.n++;
     if (e.keep.length < e.cap) {
       e.keep.push(q);
-      stems[s] = 1;
+      stems[skey] = 1;
       return true;
     }
     var j = Math.floor(Math.random() * e.n);
@@ -13611,7 +13615,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       var old = e.keep[j];
       old._drop = 1;
       e.keep[j] = q;
-      stems[s] = 1;
+      stems[skey] = 1;
       by('capSwitch');
       return true;
     }
@@ -13996,7 +14000,31 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     histMark('hanja', c[0], 'hanja');
   }
 
+  /* 43차 — 끝없는 한자 퀴즈에서도 한 글자 문제만 나오지 않게 사자성어·한자어를 섞는다.
+     (사용자 지적: “고사성어보다 한자 한 글자만 묻는 너무 쉬운 문제 편중”) */
+  function hanjaIdiomItem(levelId) {
+    const I = (window.DATA && DATA.hanja && DATA.hanja.idioms) || {};
+    let pool = levelId === 'all'
+      ? Object.keys(I).reduce(function (a, k) { return a.concat(I[k] || []); }, [])
+      : (I[levelId] || I.h8 || []);
+    pool = pool.filter(function (x) { return x && x.w && x.m; });
+    if (pool.length < 4) return null;
+    const fresh = pool.filter(function (x) { return !hanjaSeen([x.w]); });
+    if (fresh.length >= 4) pool = fresh;
+    const it = pool[rnd(pool.length)];
+    const others = shuffle(pool.filter(function (x) { return x.m !== it.m; })).slice(0, 3);
+    if (others.length < 3) return null;
+    const opts = shuffle([it.m].concat(others.map(function (x) { return x.m; })));
+    hanjaMark([it.w]);
+    return { k: 'mc', q: (it.w.length === 4 ? '사자성어' : '한자어') + ' ‘' + it.w + '(' + it.r + ')’의 뜻은?',
+      opts: opts, a: opts.indexOf(it.m), why: it.w + ' = ' + it.m };
+  }
+
   function hanjaItem(levelId, gameId) {
+    if (Math.random() < 0.45) {
+      const idiom = hanjaIdiomItem(levelId || 'h8');
+      if (idiom) return idiom;
+    }
     let pool = hanjaPool(levelId || 'h8');
     /* 14일 중복 방지: 최근에 낸 한자는 건너뛰고, 다 나왔으면 가장 오래 전 것부터 */
     if (pool.length) {
@@ -14018,7 +14046,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
        · 음/뜻은 글자마다 겹칠 수 있어(예: 天·川·泉 모두 '천') 값이 중복된 보기가 나왔다
          → 고른 값(음/뜻/한자) 기준으로 서로 다른 값만 3개 채운다.
        · 모자라면 다른 급 한자까지 끌어와 채운다. */
-    const mode = rnd(3);
+    /* 43차 — 너무 쉬운 ‘음’ 묻기를 줄이고 뜻·음→한자 비중을 높인다 */
+    const mr = rnd(5);
+    const mode = mr < 1 ? 0 : (mr < 3 ? 1 : 2);
     const fld = mode === 0 ? 1 : (mode === 1 ? 2 : 0);   /* 0=음, 1=뜻, 2=한자(글자) */
     const full = hanjaPool(levelId || 'h8');
     const H = (window.DATA && DATA.hanja && DATA.hanja.chars) || {};
@@ -45754,7 +45784,9 @@ window.GLBCHAR = (function () {
       const c = pool[rnd(pool.length)];
       if (used[c[0]] && out.length < pool.length) continue;
       used[c[0]] = true;
-      const kind = rnd(3);
+      /* 43차 — 너무 쉬운 ‘음’ 묻기(1/3)를 줄이고 뜻(훈)·음→한자 비중을 높인다 */
+      const kr = rnd(5);
+      const kind = kr < 1 ? 0 : (kr < 3 ? 1 : 2);
       const others = shuffle(pool.filter(x => x[0] !== c[0]));
       if (kind === 0) {
         const opts = shuffle([c[1]].concat(others.slice(0, 3).map(x => x[1]))).filter((v, i, a) => a.indexOf(v) === i);
@@ -45837,13 +45869,15 @@ window.GLBCHAR = (function () {
       for (let i = 0; i < len; i++) items.push(genCalc(per === null ? rnd(5) : per, i + off));
     } else if (sid === 'hanja') {
       const hl = S.state.hanjaLevel || 'h8';
-      if (mid === 'm1') { len = 8; items = hanjaMc(hl, len); }
+      /* 43차 — 한 글자만 묻는 문제에 쏠리지 않게 사자성어·한자어와 부수를 함께 낸다.
+         (기본: 한 글자 3 + 부수 2 + 사자성어 3 / 심화: 한 글자 2 + 부수 2 + 사자성어 4) */
+      if (mid === 'm1') { len = 8; items = hanjaMc(hl, 3).concat(hanjaBu(hl, 2), hanjaIdioms(hl, 3)); }
       else if (mid === 'm2') { len = 5; for (let i = 0; i < len; i++) items.push(hanjaMem(hl)); }
       else {
         len = 8;
-        items = hanjaBu(hl, 5).concat(hanjaIdioms(hl, 3));
-        items = shuffle(items).slice(0, len);
+        items = hanjaMc(hl, 2).concat(hanjaBu(hl, 2), hanjaIdioms(hl, 4));
       }
+      items = shuffle(items).slice(0, len);
     } else {
       const bank = B[sid] && B[sid][mid];
       if (!bank) return null;

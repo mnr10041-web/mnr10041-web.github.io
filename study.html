@@ -4410,7 +4410,7 @@ function generateQuestions(o){
         var blank=def.split(term).join('( )');
         addMc('다음 빈칸에 들어갈 말로 알맞은 것은? — '+blank, '빈칸에 알맞은 용어는? — '+blank, term, termOpts(term,u.id,3), u, '빈칸에는 ‘'+term+'’'+josaI(term)+' 들어갑니다. '+def, p4);
       }
-      addMc('단원 「'+u.t+'」에서 ‘'+term+'’에 대해 배운 내용으로 알맞은 것은?', '「'+u.t+'」 단원의 ‘'+term+'’ 설명으로 옳은 것은?', def, defOpts(def,u.id,3), u, '「'+u.t+'」 단원에서 배우는 내용입니다. '+def, p1);
+      /* 43차 — 같은 용어의 뜻을 세 번 묻던 문항(뜻 고르기 세 가지)은 하나로 줄인다 */
       addShort('‘'+term+'’의 뜻을 한 문장으로 서술하시오.', [def], u, '모범 답안: '+def, p2);
       addShort(def+' — 이 설명에 해당하는 용어를 쓰시오.', [term], u, '정답: '+term, p1);
     });
@@ -5566,7 +5566,9 @@ function quizHistorySeedFromExams(){
   function qJunk(q, subj, grade) {
     var s = String(q.s || '');
     if (subj === 'sci' || subj === 'soc') {
-      if (QMEAS.test(s)) return 'measure';
+      /* 43차 — 그림·도표가 붙은 문항은 자료를 읽고 답하는 문항이라 걸러 내지 않는다 */
+      var hasFig = !!(q.fig || q.figTable);
+      if (!hasFig && QMEAS.test(s)) return 'measure';
       if (s.indexOf('갈래') >= 0) return 'cat';
       if (subj === 'soc' && QSOC_TRIV.test(s)) return 'triv';
     }
@@ -5651,7 +5653,9 @@ function quizHistorySeedFromExams(){
     var fixed = qPolish(s);
     if (fixed !== s) s = q.s = fixed;
     var stems = d._stems || (d._stems = {});
-    if (stems[s]) { by('dup'); return false; }
+    /* 43차 — 그림·도표 문항은 발문이 같아도 자료(그림·표)가 다르면 다른 문항이다 */
+    var skey = s + ((q.fig || q.figTable) ? '|' + JSON.stringify(q.fig || q.figTable) : '');
+    if (stems[skey]) { by('dup'); return false; }
     var why = qJunk(q, d.subject, d.grade);
     if (why) { by(why); return false; }
     var k = qSig(s);
@@ -5661,7 +5665,7 @@ function quizHistorySeedFromExams(){
     e.n++;
     if (e.keep.length < e.cap) {
       e.keep.push(q);
-      stems[s] = 1;
+      stems[skey] = 1;
       return true;
     }
     var j = Math.floor(Math.random() * e.n);
@@ -5669,7 +5673,7 @@ function quizHistorySeedFromExams(){
       var old = e.keep[j];
       old._drop = 1;
       e.keep[j] = q;
-      stems[s] = 1;
+      stems[skey] = 1;
       by('capSwitch');
       return true;
     }
@@ -5801,17 +5805,64 @@ function quizHistorySeedFromExams(){
       var ba = cands.filter(function (q) { return q.lv === 'basic'; });
       if (ba.length >= Math.min(n, 4)) cands = ba;
     }
-    var arr = cands.slice();
-    for (var i = arr.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    /* 43차 — 한 시험 안에서 단원과 문제 틀이 고루 섞이게 뽑는다.
+       단원을 번갈아 돌며, 단원 안에서는 서명(발문 틀)이 다른 문항을 돌아가며 하나씩 집는다.
+       그래서 같은 유형이 연속으로 나오거나 한 단원만 몰려 나오지 않는다. */
+    function shuffleA(a) {
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
     }
-    var out = arr.slice(0, n);
+    var byUnit = {};
+    cands.forEach(function (q) {
+      var u = q.u || 0;
+      (byUnit[u] = byUnit[u] || []).push(q);
+    });
+    var unitKeys = shuffleA(Object.keys(byUnit));
+    var fams = {}, rot = {};
+    unitKeys.forEach(function (u) {
+      var m = {}, order = [];
+      shuffleA(byUnit[u]).forEach(function (q) {
+        var k = qSig(q.s || '');
+        if (!m[k]) { m[k] = []; order.push(k); }
+        m[k].push(q);
+      });
+      fams[u] = { m: m, order: order };
+      rot[u] = 0;
+    });
+    var out = [], familyOf = {}, guard = 0;
+    var lastFam = '';
+    while (out.length < n && guard++ < n * 30) {
+      var added = false;
+      for (var ui = 0; ui < unitKeys.length && out.length < n; ui++) {
+        var u = unitKeys[ui], F = fams[u];
+        if (!F || !F.order.length) continue;
+        for (var t = 0; t < F.order.length; t++) {
+          var k = F.order[rot[u] % F.order.length];
+          rot[u]++;
+          var arr = F.m[k];
+          /* 바로 앞 문항과 같은 틀이면 한 번 건너뛴다 */
+          if (arr.length && k === lastFam && F.order.length > 1) continue;
+          if (arr.length) {
+            var q = arr.shift();
+            out.push(q);
+            familyOf[q.id] = k;
+            lastFam = k;
+            added = true;
+            break;
+          }
+        }
+      }
+      if (!added) break;
+    }
     if (out.length < n) {
-      var rest = pool.filter(function (q) { return out.indexOf(q) < 0; });
+      var rest = cands.filter(function (q) { return out.indexOf(q) < 0; });
       rest.sort(function (a, b) { return lastSeen(a.id) - lastSeen(b.id); });
       out = out.concat(rest.slice(0, n - out.length));
     }
+    out = out.slice(0, n);
     out.forEach(function (q) { mark(q.id); });
     return out;
   }
