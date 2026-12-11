@@ -4823,6 +4823,26 @@ function fillUnitCoverage(qs, o){
   });
   return qs;
 }
+/* ══════════ 46차 — 출제할 때마다 보기(선지) 순서를 섞는다 ══════════
+   같은 문항·같은 답이라도 다시 나올 때 1~4번 위치가 달라지게 choices 를 섞고
+   정답 번호(ans)를 같이 옮긴다. '①·②' 번호가 박힌 보기, 'ㄱ, ㄴ' 조합,
+   '위 보기 중 / 모두 정답' 처럼 순서에 기대는 문항은 그대로 둔다. */
+var SHUF_ORDER_RE=/[①②③④⑤]|ㄱ\s*[,·]|위 보기|위의 보기|보기 중|모두 정답|모두 옳|모두 틀|전부 정답|해당 없음|정답 없음/;
+function shuffleChoicesLive(q){
+  try{
+    if(!q || !q.choices || q.choices.length<3 || typeof q.ans!=='number') return q;
+    if(q.ans<0 || q.ans>=q.choices.length) return q;
+    var txt=q.choices.join(' ')+' '+String(q.stem||'');
+    if(SHUF_ORDER_RE.test(txt)) return q;
+    var idx=q.choices.map(function(_,i){return i;}), i, j, t;
+    for(i=idx.length-1;i>0;i--){ j=Math.floor(Math.random()*(i+1)); t=idx[i]; idx[i]=idx[j]; idx[j]=t; }
+    if(idx.every(function(v,k){return v===k;})) idx.push(idx.shift());
+    q.choices=idx.map(function(k){return q.choices[k];});
+    q.ans=idx.indexOf(q.ans);
+    q.shuffled=true;
+    return q;
+  }catch(e){ return q; }
+}
 function createExam(cfg){
   var g=curGrade(), subj=subjById(cfg.subj);
   if(!subj) return null;
@@ -4886,6 +4906,8 @@ function createExam(cfg){
   qs=fillUnitCoverage(qs, {g:g, subj:subj, units:units, scope:cfg.scope, hist:histSubj});
   /* 모든 문항에 1~30 번호를 반드시 붙인다(라디오 이름·답안 키가 이 번호를 쓴다) */
   qs.forEach(function(q,i){ q.n=i+1; });
+  /* 46차 — 시험지가 만들어지는 순간 보기 순서를 한 번 섞는다(같은 문항도 회차마다 다르게) */
+  qs.forEach(shuffleChoicesLive);
   if(!qs.length){ toast('문항을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); return null; }
   /* 낸 문항을 14일 중복 방지 이력에 기록한다 */
   quizHistoryRecord(qs);

@@ -2452,8 +2452,10 @@ body {
 .fd-map-note { margin-top: 7px; font-size: 9px; font-weight: 800; color: #9FB0D0; line-height: 1.45; }
 
 /* ── 뿌요/테트리스 선택 · 스토리 토너먼트 ── */
-.pz-modes { grid-template-columns: 1fr 1fr; }
-.pz-modes #pzModeStory { grid-column: 1 / -1; }
+/* 46차 — 게임모드 버튼 4개를 모두 같은 크기로 2×2(위 2·아래 2) 배치 */
+.pz-modes { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; align-items: stretch; }
+.pz-modes .pz-mode { height: 100%; }
+.pz-modes #pzModeStory { grid-column: auto; }
 .pz-kinds .pz-diff b { font-size: 11px; }
 .pz-story-wrap { margin-top: 2px; }
 .pz-story { display: flex; flex-direction: column; gap: 6px; }
@@ -4120,7 +4122,7 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   .pz2-setup-wrap .pz2-top { padding-bottom: calc(38px + env(safe-area-inset-top, 0px)); }
   .pz-setup { max-width: 880px; width: 100%; margin: 0 auto; padding: 6px 24px calc(24px + env(safe-area-inset-bottom)); gap: 10px; }
   .pz-setup-title { font-size: 12.5px; letter-spacing: 1.4px; margin-top: 8px; }
-  .pz-modes { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pz-modes { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
   .pz-mode { padding: 14px 14px 12px; border-radius: 18px; }
   .pz-mode b { font-size: 14.5px; }
   .pz-mode small { font-size: 11px; }
@@ -14288,6 +14290,33 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     return out;
   }
 
+  /* ══════════ 46차 — 출제할 때마다 보기 순서를 섞는다 ══════════
+     같은 문제·같은 답이어도 다음에 나올 때 1~4번 위치가 달라지게,
+     보기를 섞고 정답 인덱스(a)를 같이 옮긴다. 게임 내장 문항의 '1번 보기' 편향(85%) 해소.
+     · '①·②' 같은 번호가 박힌 보기, 'ㄱ, ㄴ, ㄷ' 조합 보기, '위 보기 중 / 모두 정답 / 위의 것'
+       처럼 순서에 기대는 문항은 섞지 않는다(그대로 내보낸다).
+     · 보기가 2개(O/X 포함)거나 정답 인덱스가 없는 문항도 그대로 둔다. */
+  var SHUF_ORDER_RE = /[①②③④⑤]|ㄱ\s*[,·]|위 보기|위의 보기|보기 중|모두 정답|모두 옳|모두 틀|전부 정답|해당 없음|정답 없음/;
+  function shuffleOpts(it) {
+    try {
+      if (!it || !it.opts || it.opts.length < 3) return it;
+      if (typeof it.a !== 'number' || it.a < 0 || it.a >= it.opts.length) return it;
+      var txt = it.opts.join(' ');
+      if (SHUF_ORDER_RE.test(txt) || SHUF_ORDER_RE.test(String(it.q || ''))) return it;
+      var idx = it.opts.map(function (_, i) { return i; });
+      for (var i = idx.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = idx[i]; idx[i] = idx[j]; idx[j] = t;
+      }
+      if (idx.every(function (v, k) { return v === k; })) { idx.push(idx.shift()); }   /* 섞인 느낌이 없으면 한 칸 회전 */
+      var opts = idx.map(function (k) { return it.opts[k]; });
+      it.opts = opts;
+      it.a = idx.indexOf(it.a);
+      it.shuffled = true;
+      return it;
+    } catch (e) { return it; }
+  }
+
   function normalize(it) {
     if (it.k === 'ox') {
       return { k: 'mc', q: it.q, opts: ['O', 'X'], a: it.a ? 0 : 1, why: it.why };
@@ -14425,17 +14454,17 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
             const sane = it0 && Array.isArray(it0.opts) && it0.opts.length >= 2 &&
               it0.a >= 0 && it0.a < it0.opts.length &&
               new Set(it0.opts.map(String)).size === it0.opts.length;
-            if (sane) { it0.tier = tier; it0.subject = sid; it0.grade = gid; it0.bank = true; return it0; }
+            if (sane) { it0.tier = tier; it0.subject = sid; it0.grade = gid; it0.bank = true; return shuffleOpts(it0); }
           } else {
             QB.ensure(gid, bs, units);
           }
         } catch (eBank) { }
       }
-      if (sid === 'hanja') return hanjaItem(opt.hanjaLevel, gameId);
-      if (sid === 'math' && (opt.calc || Math.random() < 0.55)) { const c = calc(tier, rnd(30)); c.tier = tier; return c; }
+      if (sid === 'hanja') return shuffleOpts(hanjaItem(opt.hanjaLevel, gameId));
+      if (sid === 'math' && (opt.calc || Math.random() < 0.55)) { const c = calc(tier, rnd(30)); c.tier = tier; return shuffleOpts(c); }
       /* 사회는 내장 문제가 따로 없다 — 은행을 못 불러왔을 때는 역사 문제로 대신한다(멈추지 않게) */
       let p = pools(sid === 'soc' ? 'hist' : sid, tier, hard);
-      if (!p || !p.length) return calc(tier, rnd(30));
+      if (!p || !p.length) return shuffleOpts(calc(tier, rnd(30)));
       const hardOnes = p.filter(x => x.lv === 2);
       if (dkey === 'deep' && hardOnes.length >= 1) p = hardOnes;
       else if (dkey === 'basic' && hardOnes.length && p.length - hardOnes.length >= 4) p = p.filter(x => x.lv !== 2);
@@ -14444,10 +14473,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const it = normalize(pick(p, sid + ':' + tier + ':' + (hard ? 'h' : 'n'), gameId, pools(sid, tier, false)));
       /* 35차 — 보기가 2개 미만이거나 정답 번호가 어긋난 문항은 내보내지 않는다(연산 문제로 대신) */
       if (!it || !Array.isArray(it.opts) || it.opts.length < 2 || !(it.a >= 0 && it.a < it.opts.length)) {
-        const c2 = calc(tier, rnd(30)); c2.tier = tier; return c2;
+        const c2 = calc(tier, rnd(30)); c2.tier = tier; return shuffleOpts(c2);
       }
       it.tier = tier;
-      return it;
+      return shuffleOpts(it);
     },
 
 
@@ -37586,19 +37615,34 @@ window.GLBCHAR = (function () {
     PS.coins -= cost; PS.bagSlots = Math.min(100, PS.bagSlots + 5);
     saveState(); renderPanel(); toast('가방이 ' + PS.bagSlots + '칸이 되었어요!');
   }
+  /* ══════════ 46차 — 과일·야채·작물은 전부 먹을 수 있다 ══════════
+     사용자: "소백딸기만 먹을 수 있고 귤·감·배추 같은 건 먹기가 안 된다"
+     · 분류(cat)가 음식·작물·과일·채소·열매면 먹을 수 있고,
+       이름으로도 과일·야채·작물을 넓게 알아본다(잘 익은 귤 처럼 앞말이 붙어도). */
+  const EDIBLE_CATS = { '음식': 1, '작물': 1, '과일': 1, '채소': 1, '야채': 1, '열매': 1, '농산물': 1 };
+  const EDIBLE_NAMES = ['귤', '감', '배', '사과', '포도', '딸기', '소백딸기', '복숭아', '자두', '살구', '체리', '바나나', '키위',
+    '레몬', '라임', '오렌지', '멜론', '수박', '블루베리', '라즈베리', '무화과', '석류', '파인애플', '망고', '감귤', '한라봉',
+    '배추', '상추', '양배추', '무', '양파', '오이', '호박', '고구마', '시금치', '브로콜리', '고추', '마늘', '버섯', '대파',
+    '부추', '콩나물', '토마토', '당근', '옥수수', '감자', '열매'];
   function isEdible(s) {
     if (!s) return false;
-    if (s.cat === '음식' || s.cat === '작물') return true;
-    return /열매|과일|베리|사과|토마토|당근|옥수수|감자|딸기|포도|빵|주스|수프|샐러드|케이크|쿠키|피자|우유|꿀/.test(s.name || '');
+    if (EDIBLE_CATS[s.cat]) return true;
+    const nm = String(s.name || '');
+    if (/열매|과일|베리|빵|주스|수프|샐러드|케이크|쿠키|피자|우유|꿀|잼|주먹밥|도시락|스무디/.test(nm)) return true;
+    return EDIBLE_NAMES.some(function (n) { return n.length === 1 ? nm === n : nm.indexOf(n) >= 0; });
   }
   function openItemMenu(s, idx) {
     const edible = isEdible(s);
     const heldThis = !!(P.holding && P.holding.name === s.name);
     const menu = [];
-    if (heldThis) menu.push({ label: '🎒 가방에 넣기', run: function () {
-      putHeldInBag(); closeDialog(); renderPanel();
-      toast('🎒 ' + s.name + '을(를) 가방에 넣었어요');
-    } });
+    if (heldThis) {
+      menu.push({ label: '🎒 가방에 넣기', run: function () {
+        putHeldInBag(); closeDialog(); renderPanel();
+        toast('🎒 ' + s.name + '을(를) 가방에 넣었어요');
+      } });
+      /* 46차 — 손에 든 과일·야채도 그 자리에서 먹을 수 있다 */
+      if (edible) menu.push({ label: '😋 먹기', run: function () { eatItem(s); } });
+    }
     else if (!edible) menu.push({ label: '✋ 손에 들기', run: function () { equipItem(s); } });
     showDialog(s.icon + ' ' + s.name, '무엇을 할까요?', menu.concat([
       { label: '내려놓기', run: function () {
@@ -37724,6 +37768,61 @@ window.GLBCHAR = (function () {
       back: flat ? 0 : (inside ? 0.07 : (sofa ? -0.24 : -0.19))
     };
   }
+  /* ══════════ 46차 — 가구의 '실제 메시'로 앉는 면·눕는 면·등받이 앞면을 잰다 ══════════
+     사용자: "아직도 침대에 누우면 사람이 사라져. 침대 표면에 붙어서 위로 눕게 해줘.
+              앉는 것도 의자가 사람을 통과해. 의자 표면에 붙어서 앉게 해줘."
+     · 45차까지는 furnGeo()의 어림값(침대 top 0.47 등)만 써서, 실제 가구 메시가 그보다
+       높거나 두꺼우면 캐릭터가 매트리스·좌석 속으로 파묻히고 등받이가 몸을 뚫었습니다.
+     · 이제 놓인 가구의 3D 오브젝트를 찾아 Box3를 재서 ① 눕는 면(가운데의 낮고 넓은 판의 윗면)
+       ② 앉는 면 ③ 등받이 앞면을 구합니다. */
+  function furnSurfaceInfo(f) {
+    if (!window.THREE || !f) return null;
+    const kind = f.kind || (/침대/.test(String(f.name || '')) ? 'bed' : 'seat');
+    const roots = [];
+    try { if (f.inside && INT.root) roots.push(INT.root); } catch (e) { }
+    try { if (!f.inside && typeof propRoot !== 'undefined' && propRoot) roots.push(propRoot); } catch (e) { }
+    if (!roots.length) return null;
+    let best = null, bd = 1.8;
+    roots.forEach(function (root) {
+      root.children.forEach(function (g) {
+        if (!g || !g.position) return;
+        const d = Math.hypot(g.position.x - f.x, g.position.z - f.z);
+        if (d < bd) { bd = d; best = g; }
+      });
+    });
+    if (!best) return null;
+    best.updateMatrixWorld(true);
+    const parts = [];
+    best.traverse(function (o) {
+      if (!o.isMesh || !o.geometry || !o.visible) return;
+      const b = new THREE.Box3().setFromObject(o);
+      if (!isFinite(b.min.y) || !isFinite(b.max.y)) return;
+      const sz = b.getSize(new THREE.Vector3());
+      parts.push({ b: b, s: sz, c: b.getCenter(new THREE.Vector3()) });
+    });
+    if (!parts.length) return null;
+    const whole = new THREE.Box3();
+    parts.forEach(function (p) { whole.union(p.b); });
+    const w = Math.max(0.01, whole.max.x - whole.min.x), d = Math.max(0.01, whole.max.z - whole.min.z);
+    const cx = (whole.min.x + whole.max.x) / 2, cz = (whole.min.z + whole.max.z) / 2;
+    const near = function (p, kx, kz) {
+      return Math.abs(p.c.x - cx) <= w * kx * 0.5 && Math.abs(p.c.z - cz) <= d * kz * 0.5;
+    };
+    if (kind === 'bed') {
+      /* 눕는 면 — 가운데의 낮고 넓은 판(매트리스·이불·깔개)의 윗면. 머리판·다리 같은 세로 판은 뺀다 */
+      const flat = parts.filter(function (p) { return near(p, 0.85, 0.8) && p.s.y <= 0.18 && (p.s.x * p.s.z) > 0.06; });
+      const top = flat.length ? Math.max.apply(null, flat.map(function (p) { return p.b.max.y; })) : whole.max.y;
+      return { kind: kind, topY: top, backZ: null, cx: cx, cz: cz, minX: whole.min.x, maxX: whole.max.x, minZ: whole.min.z, maxZ: whole.max.z, minY: whole.min.y, maxY: whole.max.y };
+    }
+    /* 앉는 면 — 가운데의 낮은 판 */
+    const seat = parts.filter(function (p) { return near(p, 0.75, 0.7) && p.s.y <= 0.14 && (p.s.x * p.s.z) > 0.04; });
+    const top = seat.length ? Math.max.apply(null, seat.map(function (p) { return p.b.max.y; })) : whole.max.y;
+    /* 등받이 — 뒤쪽(-z)에서 위로 솟은 판의 '앞면' */
+    const backs = parts.filter(function (p) { return (p.c.z - cz) < -d * 0.16 && p.s.y > 0.14; });
+    const backZ = backs.length ? Math.max.apply(null, backs.map(function (p) { return p.b.max.z; })) : null;
+    return { kind: kind, topY: top, backZ: backZ, cx: cx, cz: cz, minX: whole.min.x, maxX: whole.max.x, minZ: whole.min.z, maxZ: whole.max.z, minY: whole.min.y, maxY: whole.max.y };
+  }
+
   /* 40차 — 모델(GLB·사람)에 상관없이 자세의 실제 크기를 재서 가구 표면에 맞춘다.
      · 앉기: 발바닥이 바닥에 닿게 (그러면 엉덩이가 좌석에 얹힌다)
      · 눕기·엎드리기: 몸의 아래면이 매트리스 위에 닿게, 머리는 베개 쪽에 */
@@ -37751,25 +37850,35 @@ window.GLBCHAR = (function () {
       return isFinite(v.x) && isFinite(v.y) ? v : null;
     } catch (e) { return null; }
   }
-  function fitPoseToFurniture(pose, geo, topY, ground) {
+  function fitPoseToFurniture(pose, geo, topY, ground, surf) {
     try {
       if (!playerObj || !window.THREE) return;
       playerObj.updateMatrixWorld(true);
       let box = new THREE.Box3().setFromObject(playerObj);
       if (!isFinite(box.min.y) || !isFinite(box.max.y)) return;
       if (pose === 'sit') {
-        /* 좌석 위에 엉덩이를 얹고, 등받이 쪽으로 등을 붙인다 */
+        /* 46차 — 좌석의 '실제 윗면'에 엉덩이를 얹고, 등받이 '앞면'에 등을 붙인다(몸이 통과하지 않게) */
+        const seatY = (surf ? surf.topY : topY) + 0.055;
         const hip = heroHipWorld();
         if (hip) {
-          let dy = (topY + 0.05) - hip.y;
+          let dy = seatY - hip.y;
           dy = Math.max(-1.2, Math.min(1.6, dy));
           P.y += dy; playerObj.position.y += dy;
-          if (!geo.sofa && geo.back) {
+          const backFace = surf && surf.backZ != null ? surf.backZ : null;
+          if (backFace != null) {
+            playerObj.updateMatrixWorld(true);
+            const b2 = heroModelBox();
+            if (b2) {
+              /* 몸의 뒤쪽(min.z)을 등받이 앞면에 닿게 — 등받이를 뚫고 들어가지 않는다 */
+              const d2 = Math.max(-0.6, Math.min(0.6, (backFace + 0.012) - b2.min.z));
+              P.pos.z += d2; playerObj.position.z += d2;
+            }
+          } else if (!geo.sofa && geo.back) {
             const dz = ((geo._cz || 0) + geo.back * 0.55) - hip.z;
             const d2 = Math.max(-0.8, Math.min(0.8, dz));
             P.pos.z += d2; playerObj.position.z += d2;
           }
-          const dx = (geo._cx || 0) - hip.x;
+          const dx = (surf ? surf.cx : (geo._cx || 0)) - hip.x;
           const d3 = Math.max(-0.6, Math.min(0.6, dx));
           P.pos.x += d3; playerObj.position.x += d3;
           P.sitOn.x = P.pos.x; P.sitOn.z = P.pos.z; P.sitOn.y = P.y;
@@ -37777,7 +37886,7 @@ window.GLBCHAR = (function () {
           return;
         }
       }
-      let dy = (pose === 'sit' ? ground + 0.015 : topY + 0.02) - box.min.y;
+      let dy = (pose === 'sit' ? ground + 0.015 : (surf ? surf.topY : topY) + 0.015) - box.min.y;
       dy = Math.max(-1.3, Math.min(1.7, dy));
       P.y += dy;
       playerObj.position.y += dy;
@@ -37813,8 +37922,12 @@ window.GLBCHAR = (function () {
     const fx = f.x, fz = f.z;
     let ground = 0;
     try { ground = f.inside ? 0 : Math.max(W.hAt(Math.floor(f.x), Math.floor(f.z)), SEA); } catch (e) { ground = 0; }
-    const topY = ground + geo.top;
-    geo._cx = fx; geo._cz = fz;
+    let topY = ground + geo.top;
+    /* 46차 — 놓인 가구 메시를 실측(눕는 면·앉는 면·등받이 앞면). 실패하면 예전 어림값 */
+    let surf = null;
+    try { surf = furnSurfaceInfo(f); } catch (e) { surf = null; }
+    if (surf) { topY = surf.topY; geo._cx = surf.cx; geo._cz = surf.cz; }
+    else { geo._cx = fx; geo._cz = fz; }
     const glb = !!(typeof GLBH !== 'undefined' && GLBH && GLBH.inst && GLBH.inst.group && GLBH.inst.group.parent);
     let rot = 0, px = fx, pz = fz, py = topY;
     if (geo.kind === 'bed') {
@@ -37848,25 +37961,30 @@ window.GLBCHAR = (function () {
       /* 45차 — 앉기는 골반 본으로 좌석에, 눕기·엎드리기는 모델 경계 상자로 매트리스에 맞춘다. */
       const snap = function () {
         try {
-          if (pose === 'sit') { fitPoseToFurniture(pose, geo, topY, ground); return; }
+          if (pose === 'sit') { fitPoseToFurniture(pose, geo, topY, ground, surf); return; }
           const mb = heroModelBox();
           if (!mb) return;
-          let dy = (topY + 0.02) - mb.min.y;
+          let dy = ((surf ? surf.topY : topY) + 0.015) - mb.min.y;
           dy = Math.max(-1.0, Math.min(1.0, dy));
           P.y += dy; playerObj.position.y += dy;
           mb.min.y += dy; mb.max.y += dy;
           if (geo.kind === 'bed') {
-            /* 머리를 베개 쪽(-축 끝)에 맞추고, 다른 축은 매트리스 가운데로 */
-            const half = (geo.len || 1.5) / 2;
+            /* 46차 — 몸을 매트리스(실측) 위에 '가운데'로 올린다. 머리는 베개 쪽(-축)으로 조금 */
+            const cxB = surf ? surf.cx : fx, czB = surf ? surf.cz : fz;
+            playerObj.updateMatrixWorld(true);
+            const mb2 = heroModelBox() || mb;
+            const bodyLen = (geo.axis === 'x') ? (mb2.max.x - mb2.min.x) : (mb2.max.z - mb2.min.z);
+            const bedLen = surf ? ((geo.axis === 'x') ? (surf.maxX - surf.minX) : (surf.maxZ - surf.minZ)) : (geo.len || 1.5);
+            const headShift = Math.max(0, (Math.min(bedLen, bodyLen ? bedLen : bedLen) - bodyLen) * 0.4);
             if (geo.axis === 'x') {
-              const dx = Math.max(-0.8, Math.min(0.8, ((fx - half + 0.24) - mb.min.x)));
+              const dx = Math.max(-2.0, Math.min(2.0, (cxB + headShift) - (mb2.min.x + mb2.max.x) / 2));
               P.pos.x += dx; playerObj.position.x = P.pos.x;
-              const dz = Math.max(-0.5, Math.min(0.5, (fz - (mb.min.z + mb.max.z) / 2)));
+              const dz = Math.max(-1.0, Math.min(1.0, czB - (mb2.min.z + mb2.max.z) / 2));
               P.pos.z += dz; playerObj.position.z = P.pos.z;
             } else {
-              const dz = Math.max(-0.8, Math.min(0.8, ((fz - half + 0.24) - mb.min.z)));
+              const dz = Math.max(-2.0, Math.min(2.0, (czB - headShift) - (mb2.min.z + mb2.max.z) / 2));
               P.pos.z += dz; playerObj.position.z = P.pos.z;
-              const dx = Math.max(-0.5, Math.min(0.5, (fx - (mb.min.x + mb.max.x) / 2)));
+              const dx = Math.max(-1.0, Math.min(1.0, cxB - (mb2.min.x + mb2.max.x) / 2));
               P.pos.x += dx; playerObj.position.x = P.pos.x;
             }
           }
@@ -37874,7 +37992,7 @@ window.GLBCHAR = (function () {
           if (P.sitOn.seat) { P.sitOn.seat.x = P.pos.x; P.sitOn.seat.z = P.pos.z; }
         } catch (e) { }
       };
-      setTimeout(snap, 50); setTimeout(snap, 220);
+      setTimeout(snap, 50); setTimeout(snap, 220); setTimeout(snap, 600);
     }
     toast((pose === 'sit' ? '🪑 ' : pose === 'lie' ? '🛌 ' : '🐾 ') + f.name + ' 위에 ' +
       (pose === 'sit' ? '앉았어요' : pose === 'lie' ? '누웠어요' : '엎드렸어요') + ' — 행동하기 버튼이나 조이스틱으로 벗어나요');
@@ -47013,8 +47131,7 @@ window.GLBCHAR = (function () {
         },
         /** 발밑 판 제거 결과 */
         plates: function () { return { info: (window.__HERO_PLATE_LOG || null), removed: (window.__HERO_PLATE_LOG || {}).n || 0 }; },
-        /** 관절·착용 전체 상태(허브 + 손에 붙은 장갑) */
-        rig: function () {
+        /** 관절·착용 전체 상태(허브 + 손에 붙은 장갑) */        rig: function () {
           const inst = GLBH.inst;
           const bones = (inst && inst.rig && inst.rig.bones) ? Object.keys(inst.rig.bones) : null;
           const g = inst && inst.group;
@@ -47028,6 +47145,42 @@ window.GLBCHAR = (function () {
           try { selectSkill(k); } catch (e) { return { err: String(e) }; }
           return { skill: k, kind: TFX.kind, target: +TFX.target.toFixed(2), want: glbTargetId(), glb: GLBH.id,
             eq: (function () { var g = GLBH.inst && GLBH.inst.group; var h = g && g.getObjectByName('heroEquips'); return h ? h.children.length : 0; })() };
+        },
+        /** 46차 — 먹을 수 있는지 확인(이름 목록) */
+        edible: function (names) {
+          const out = {};
+          (names || ['귤', '감', '배추', '사과', '포도', '무', '양파', '상추', '소백딸기', '감자', '돌', '나무']).forEach(function (n) {
+            out[n] = isEdible({ name: n, cat: '작물' });
+          });
+          out['귤(재료칸)'] = isEdible({ name: '귤', cat: '재료' });
+          return out;
+        },
+        /** 46차 — 뿌요&테트리스 설정 화면의 게임모드 버튼 4개 배치 */
+        puyoModes: function () {
+          try { if (window.PUZZLE && PUZZLE.renderSetup) PUZZLE.renderSetup(); } catch (e) { }
+          try {
+            const sc = document.getElementById('scr-puzzle');
+            if (sc) { document.querySelectorAll('.screen').forEach(function (x) { x.classList.remove('on'); }); sc.classList.add('on'); }
+          } catch (e) { }
+          const bs = Array.prototype.map.call(document.querySelectorAll('.pz-modes .pz-mode'), function (b) {
+            const r = b.getBoundingClientRect();
+            return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), t: b.textContent.trim().slice(0, 10) };
+          });
+          return bs;
+        },
+        /** 46차 — 앉기·눕기 자세가 가구 표면에 붙었는지 실측 확인 */
+        pose: function () {
+          const b = (function () { try { return heroModelBox(); } catch (e) { return null; } })();
+          let surf = null, f = null;
+          try { f = furnNear(4); surf = f ? furnSurfaceInfo(f) : null; } catch (e) { }
+          return {
+            emote: P.emoteHold || null, furn: f ? { name: f.name, kind: f.kind, x: +f.x.toFixed(2), z: +f.z.toFixed(2) } : null,
+            surf: surf ? { topY: +surf.topY.toFixed(3), backZ: (surf.backZ == null ? null : +surf.backZ.toFixed(3)), cx: +surf.cx.toFixed(2), cz: +surf.cz.toFixed(2) } : null,
+            box: b ? { minY: +b.min.y.toFixed(3), maxY: +b.max.y.toFixed(3), minZ: +b.min.z.toFixed(3), maxZ: +b.max.z.toFixed(3) } : null,
+            pos: { x: +(P.pos && P.pos.x).toFixed(2), z: +(P.pos && P.pos.z).toFixed(2), y: +P.y.toFixed(3) },
+            gapY: (b && surf) ? +(b.min.y - surf.topY).toFixed(3) : null,
+            backGap: (b && surf && surf.backZ != null) ? +(b.min.z - surf.backZ).toFixed(3) : null
+          };
         },
         /** 박물관 다중 기증 UI 상태 */
         museumBag: function () {
