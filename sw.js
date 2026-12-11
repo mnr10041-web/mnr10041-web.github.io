@@ -16,7 +16,7 @@
  *   · 울음 파일은 ?v=42 쿼리까지 캐시 키에 넣어 새 파일로 받게 한다(43차에서도 울음 파일은 그대로).
  *   · 설치는 skipWaiting, 활성화는 clients.claim — 새 워커가 바로 이 페이지를 맡는다.
  */
-const VERSION = 'v-20261211-1610';
+const VERSION = 'v-20261211-1630';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
