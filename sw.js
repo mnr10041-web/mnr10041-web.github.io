@@ -2,6 +2,10 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  *
+ * 48차 — 화면 v48: 첫 화면(모험/과목 선택)에 바이올렛 방향 선택 패드(#v3-pickdir)가 떠 있던 문제 수정 —
+ *   패드를 document.body 대신 바이올렛 stage(#v3-stage) 안에 absolute 로 붙이고,
+ *   stage 가 숨거나 게임 화면이 아니면 그리지 않고 즉시 숨김. 포코피아(#p3-pickdir)도 같은 보호,
+ *   게임 종료·홈 복귀(NAV.home·quitToModes)·화면 전환(UI.go)에서 두 패드를 무조건 숨김.
  * 47차 — 화면 v47: 기기 간 저장 데이터 내보내기·불러오기(파일 .json · 백업 코드 PKST1) +
  *   클라우드 자동 동기화(구글 Apps Script 웹앱) — 「저장하기·저장하고 나가기」에서 전체 저장 키 업로드,
  *   게임을 열 때 더 새 저장본이면 자동 복원, 기존 컴퓨터 저장본(poko3d·violet3d, localTs 없음)은 보호,
@@ -20,7 +24,7 @@
  *   · 울음 파일은 ?v=42 쿼리까지 캐시 키에 넣어 새 파일로 받게 한다(43차에서도 울음 파일은 그대로).
  *   · 설치는 skipWaiting, 활성화는 clients.claim — 새 워커가 바로 이 페이지를 맡는다.
  */
-const VERSION = 'v-20261211-1720';
+const VERSION = 'v-20261211-1850';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
