@@ -2,6 +2,10 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  *
+ * 45차 — 화면 v45: 포코피아 도감 1,025종 전체(번호순) · 도감 검색 입력 수정 · 분류 포켓몬 대화 ·
+ *   창백카츄 야생 스폰 · 피크닉 주인공 2D(리코·로드·도트) 복원 · 기술 습득 '위력' 문구 제거 ·
+ *   분류 더미(모인 물건) 3D 복구·한꺼번에 줍기 · 의자 앉기/침대 눕기 자세 정확화 ·
+ *   포켓몬·NPC 전원 건물 회피 + 상·하·좌·우 방향 대상 선택 · 문제은행 채점키/중복보기 정리.
  * 44차 — 화면 v44: 나모상점 나옹 목소리(말 걸 때부터 npc_meowth_*), 모자·가방·안경 3D 착용,
  *   어지르기 1마리·1/3 속도·대화, 분류 2마리 스폰, 배틀 패배 울음 톤다운 제거.
  * 42차 — "고쳤는데 폰에서 계속 예전 소리·예전 화면"의 근본 해결:
@@ -10,7 +14,7 @@
  *   · 울음 파일은 ?v=42 쿼리까지 캐시 키에 넣어 새 파일로 받게 한다(43차에서도 울음 파일은 그대로).
  *   · 설치는 skipWaiting, 활성화는 clients.claim — 새 워커가 바로 이 페이지를 맡는다.
  */
-const VERSION = 'v-20261211-0355';
+const VERSION = 'v-20261211-1000';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -58,6 +62,9 @@ const PRECACHE = [
   './assets/chars/pokopia_girl_old.webp',
   './assets/chars/pokopia_boy_f_old.webp',
   './assets/chars/pokopia_girl_f_old.webp',
+  './assets/chars/liko_full.webp',
+  './assets/chars/roy_full.webp',
+  './assets/chars/dot_full.webp',
   './assets/chars3d/liko.glb',
   './assets/chars3d/roy.glb',
   './assets/chars3d/dot.glb',
