@@ -38445,11 +38445,41 @@ window.GLBCHAR = (function () {
       edible ? { label: '😋 먹기', run: function () { eatItem(s); } }
              : { label: '👕 입기', run: function () { equipItem(s); } },
       { label: '놓기 / 설치하기', run: function () { installItem(s); } },
+      /* 49차 — 수납장을 열지 않아도 가방에서 바로 수납장에 넣는다 */
+      { label: '📦 수납장에 넣기', run: function () { bagToStorage(s); } },
       { label: '버리기', run: function () {
         PS.bag.splice(PS.bag.indexOf(s), 1); saveState(); renderPanel(); toast('버렸어요');
       } },
       { label: '닫기', run: closeDialog }
     ]));
+  }
+  /* ══════════ 49차 — 가방 '무엇을 할까요?'에서 바로 수납장에 넣기 ══════════
+     요구: "수납장 열기를 하지 않더라도 가방에서 물건을 선택하면 수납장에 넣기 버튼"
+     · 1개면 바로, 여러 개면 1개/전부/수량을 고른다. 수납장이 가득이면 들어간 만큼만. */
+  function bagToStorage(s) {
+    if (!s || PS.bag.indexOf(s) < 0) return;
+    const put = function (n) {
+      n = Math.max(1, Math.min(n | 0, s.n || 1));
+      const room = storageRoomFor(s.name);
+      if (room <= 0) return toast('🗄️ 수납장이 가득 찼어요 — 수납장을 늘려 보세요');
+      const take = Math.min(n, room);
+      if (!addStorage(s.name, s.icon, take, s.cat)) return toast('수납장이 가득 찼어요');
+      removeItem(s.name, take);
+      saveState(); try { commitState(); } catch (e) { }
+      closeDialog(); renderPanel();
+      toast('📦 ' + s.name + ' ' + take + '개를 수납장에 넣었어요' + (take < n ? ' (자리가 모자라 ' + (n - take) + '개는 가방에 남음)' : ''));
+    };
+    const total = s.n || 1;
+    if (total <= 1) return put(1);
+    const acts = [
+      { label: '1개 넣기', run: function () { put(1); } },
+      { label: '전부 넣기 (' + total + '개)', run: function () { put(total); } }
+    ];
+    [5, 10, 30].forEach(function (k) {
+      if (total > k) acts.push({ label: k + '개 넣기', run: function () { put(k); } });
+    });
+    acts.push({ label: '닫기', run: closeDialog });
+    showDialog('📦 ' + s.icon + ' ' + s.name + ' — 수납장에 넣기', '가방 ' + total + '개 · 수납장 빈 자리 ' + (PS.storageMax - PS.storage.length) + '칸', acts);
   }
   const PLACEABLE = ['가구', '주방용품', '욕실용품', '운동기구', '장식품', '전등', '음식', '도구', '일반'];
   function installItem(s) {
@@ -46784,6 +46814,8 @@ window.GLBCHAR = (function () {
     debug: {
       /* ══════════ 49차 검증용 ══════════ */
       d49: {
+        bagMenu: function (name) { var s = PS.bag.find(function (x) { return !name || x.name === name; }); if (!s) return null; openItemMenu(s, PS.bag.indexOf(s)); var btns = [].slice.call(document.querySelectorAll('.dlg-acts button')); return { item: s.name, n: s.n || 1, labels: btns.map(function (b) { return (b.textContent || '').trim(); }) }; },
+        dlgClick: function (txt) { var btns = [].slice.call(document.querySelectorAll('.dlg-acts button')); var b = btns.find(function (x) { return (x.textContent || '').indexOf(txt) >= 0; }); if (!b) return { err: 'no-btn', labels: btns.map(function (x) { return x.textContent; }) }; b.click(); return { ok: true }; },
         intCam: function () { return { open: !!INT.open, id: INT.id, rootKids: INT.root ? INT.root.children.length : -1, cam: G && G.camera ? { x: +G.camera.position.x.toFixed(2), y: +G.camera.position.y.toFixed(2), z: +G.camera.position.z.toFixed(2) } : null, room: (typeof ROOM !== 'undefined' && ROOM) ? { w: ROOM.w, d: ROOM.d } : null, py: +P.y.toFixed(2), px: +P.pos.x.toFixed(2), pz: +P.pos.z.toFixed(2), sceneKids: G && G.scene ? G.scene.children.length : -1, running: !!running }; },
         showcase: function (names) { if (!INT.open) enterInterior('home'); var list = names || ['냄비', '컵', '케이크', '책', '액자', '인형', '화분', '램프', '시계', '텔레비', '상자', '우산', '양초', '가방', '모자', '신발']; var out = []; list.forEach(function (nm, i) { var x = -4.2 + (i % 8) * 1.2, z = -1.2 + Math.floor(i / 8) * 1.6; var rec = { name: nm, icon: '📦', x: x, z: z }; addDecorMesh(INT.root, rec, INT.id); out.push(nm); }); return { placed: out.length, list: out }; },
         askTest: function () { window.__ask = []; try { askQuiz(function (ok) { window.__askOk = !!ok; }, '테스트 문제'); } catch (e) { return { err: String(e) }; } return { ok: true }; },
