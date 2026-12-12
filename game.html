@@ -35361,6 +35361,12 @@ window.GLBCHAR = (function () {
       sym.position.set(0, 0.22, 0.20); g.add(sym);
       return g;
     }
+    /* 49차 — 집·건물에 놓는 물품은 실제 물건 모양(애니풍)으로 */
+    if (houseShape(g, n, cat)) {
+      const ring0 = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.38, 18), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+      ring0.rotation.x = -Math.PI / 2; ring0.position.y = 0.02; g.add(ring0);
+      return g;
+    }
     const wood = /나무|장작|목재|막대/.test(n);
     const stone = /돌|광석|철|금|바위/.test(n);
     const fruit = /과일|열매|사과|배|딸기|복숭아|체리|포도/.test(n);
@@ -35438,6 +35444,59 @@ window.GLBCHAR = (function () {
     return g;
   }
 
+  /* ══════════ 49차 — 집·건물에 놓는 물품을 '알아보는' 애니풍 3D로 ══════════
+     상점·제작·드랍으로 얻은 물품을 배치했을 때 네모 상자로만 보이지 않도록,
+     실제 물건의 실루엣(몸통·손잡이·뚜껑·화면·날 등)을 단순한 도형으로 만들어 준다. */
+  const HS_MAT = {};   /* 49차 — 색깔별 재질을 한 번만 만들어 나눠 쓴다(태블릿 성능) */
+  function houseShape(g, n, cat) {
+    const T3 = window.THREE; if (!T3) return false;
+    const M = function (c) {
+      const k = String(c);
+      if (!HS_MAT[k]) HS_MAT[k] = new T3.MeshToonMaterial({ color: c });
+      return HS_MAT[k];
+    };
+    const add = function (mesh, x, y, z) { mesh.position.set(x || 0, y || 0, z || 0); g.add(mesh); return mesh; };
+    const box = function (w, h, d, c) { return new T3.Mesh(new T3.BoxGeometry(w, h, d), M(c)); };
+    const cyl = function (r1, r2, h, c, seg) { return new T3.Mesh(new T3.CylinderGeometry(r1, r2, h, seg || 14), M(c)); };
+    const sph = function (r, c) { return new T3.Mesh(new T3.SphereGeometry(r, 14, 10), M(c)); };
+    const tor = function (r, t, c) { return new T3.Mesh(new T3.TorusGeometry(r, t, 8, 16), M(c)); };
+    const cone = function (r, h, c) { return new T3.Mesh(new T3.ConeGeometry(r, h, 14), M(c)); };
+    const hit = function (re) { return re.test(n); };
+    /* 주방 */
+    if (hit(/냄비|솥/)) { add(cyl(0.20, 0.17, 0.24, 0x9AA4AE), 0, 0.12, 0); add(cyl(0.205, 0.205, 0.03, 0xC8D0D8), 0, 0.25, 0); [-1, 1].forEach(function (s) { add(box(0.12, 0.03, 0.04, 0x6A7480), s * 0.24, 0.20, 0); }); return true; }
+    if (hit(/프라이팬/)) { add(cyl(0.22, 0.22, 0.05, 0x3A3F48), 0, 0.05, 0); add(cyl(0.19, 0.19, 0.02, 0x5A6068), 0, 0.075, 0); add(box(0.30, 0.035, 0.05, 0x8A5A3A), 0.34, 0.07, 0); return true; }
+    if (hit(/컵|머그|잔|물컵/)) { add(cyl(0.10, 0.085, 0.16, 0xF2F4F8), 0, 0.08, 0); add(tor(0.06, 0.018, 0xF2F4F8)).rotation.y = Math.PI / 2; g.children[g.children.length - 1].position.set(0.11, 0.09, 0); return true; }
+    if (hit(/접시|그릇|볼/)) { add(cyl(0.20, 0.15, 0.05, 0xF6F2EA), 0, 0.035, 0); add(cyl(0.16, 0.14, 0.02, 0xE8E2D6), 0, 0.065, 0); return true; }
+    if (hit(/병|자료|주스|우유/)) { add(cyl(0.085, 0.09, 0.22, 0xDCEEF8), 0, 0.12, 0); add(cyl(0.045, 0.05, 0.08, 0xDCEEF8), 0, 0.26, 0); add(cyl(0.05, 0.05, 0.03, 0xE4573D), 0, 0.31, 0); return true; }
+    /* 음식 */
+    if (hit(/케이크/)) { add(cyl(0.20, 0.20, 0.10, 0xF6E2C8), 0, 0.06, 0); add(cyl(0.20, 0.20, 0.05, 0xFFFFFF), 0, 0.13, 0); add(cone(0.03, 0.08, 0xE4573D), 0.08, 0.19, 0); return true; }
+    if (hit(/빵|쿠키|도넛|약과/)) { add(sph(0.17, 0xE8B06A)).scale.set(1, 0.65, 1); add(sph(0.09, 0xF2D8B0), 0.10, 0.12, 0.04); return true; }
+    if (hit(/주먹밥|김밥|삼각/)) { add(new T3.Mesh(new T3.ConeGeometry(0.18, 0.22, 3), M(0xF8F8F0)), 0, 0.12); add(box(0.12, 0.10, 0.02, 0x20242A), 0, 0.06, 0.12); return true; }
+    if (hit(/샌드위치|토스트/)) { add(box(0.26, 0.05, 0.26, 0xE8C88A), 0, 0.04, 0); add(box(0.24, 0.03, 0.24, 0x7AC85A), 0, 0.08, 0); add(box(0.26, 0.05, 0.26, 0xE8C88A), 0, 0.12, 0); return true; }
+    /* 도구 */
+    if (hit(/낚싯대/)) { const rod = cyl(0.012, 0.008, 0.9, 0x8A6A4A); add(rod, 0, 0.45, 0); rod.rotation.z = 0.25; add(cyl(0.05, 0.05, 0.03, 0x3A3F48), 0.13, 0.25, 0); return true; }
+    if (hit(/잠자리채|채반/)) { add(cyl(0.012, 0.012, 0.5, 0x8A6A4A), 0, 0.25, 0); add(tor(0.13, 0.02, 0xE4E8F0), 0, 0.55, 0); return true; }
+    if (hit(/삽|곡괭이|도끼/)) { add(cyl(0.014, 0.014, 0.55, 0x8A6A4A), 0, 0.28, 0); add(box(0.16, 0.16, 0.03, 0x9AA4AE), 0, 0.06, 0.06); return true; }
+    if (hit(/물뿌리개|물조리개/)) { add(cyl(0.11, 0.13, 0.20, 0x6AC8A8), 0, 0.11, 0); add(cyl(0.02, 0.03, 0.22, 0x6AC8A8), 0.16, 0.20, 0).rotation.z = -0.7; return true; }
+    if (hit(/사다리/)) { [-1, 1].forEach(function (s) { add(box(0.04, 0.8, 0.04, 0xB08050), s * 0.12, 0.4, 0); }); for (let i = 0; i < 5; i++) add(box(0.26, 0.03, 0.03, 0xC8A06A), 0, 0.12 + i * 0.15, 0); return true; }
+    /* 생활·가전 */
+    if (hit(/책|노트|일기/)) { add(box(0.22, 0.05, 0.30, 0xE4573D), 0, 0.04, 0); add(box(0.20, 0.04, 0.28, 0xF8F4E8), 0, 0.075, 0); return true; }
+    if (hit(/액자|그림|사진/)) { add(box(0.30, 0.38, 0.03, 0xC8A06A), 0, 0.30, 0); add(box(0.24, 0.30, 0.01, 0xDCEEF8), 0, 0.30, 0.02); return true; }
+    if (hit(/인형|봉제|쿠션/)) { add(sph(0.16, 0xF2C8DC), 0, 0.11, 0).scale.set(1, 0.9, 1); add(sph(0.11, 0xF2C8DC), 0, 0.28, 0); add(sph(0.03, 0x2B2B33), 0.05, 0.29, 0.10); add(sph(0.03, 0x2B2B33), -0.05, 0.29, 0.10); return true; }
+    if (hit(/화분|플랜트|식물/)) { add(cyl(0.13, 0.10, 0.16, 0xC87858), 0, 0.08, 0); add(sph(0.16, 0x4FA86B), 0, 0.26, 0).scale.set(1, 0.8, 1); add(sph(0.10, 0x6AC86A), 0.08, 0.34, 0); return true; }
+    if (hit(/램프|전등|조명|스탠드|가로등/)) { add(cyl(0.11, 0.13, 0.04, 0x8A8A96), 0, 0.02, 0); add(cyl(0.02, 0.02, 0.34, 0xB8B8C0), 0, 0.20, 0); add(cone(0.15, 0.16, 0xFFE9A8), 0, 0.42, 0); return true; }
+    if (hit(/시계/)) { add(cyl(0.16, 0.16, 0.05, 0xF8F4E8), 0, 0.20, 0).rotation.x = Math.PI / 2; add(box(0.02, 0.10, 0.01, 0x2B2B33), 0, 0.23, 0.03); add(box(0.08, 0.02, 0.01, 0xE4573D), 0.03, 0.20, 0.03); return true; }
+    if (hit(/텔레비|티비|모니터|컴퓨터/)) { add(box(0.36, 0.24, 0.05, 0x2B2B33), 0, 0.28, 0); add(box(0.30, 0.18, 0.01, 0x9EDEFF), 0, 0.28, 0.03); add(box(0.10, 0.06, 0.08, 0x5A5A62), 0, 0.14, 0); return true; }
+    if (hit(/냉장고/)) { add(box(0.34, 0.66, 0.30, 0xE8ECF4), 0, 0.33, 0); add(box(0.30, 0.02, 0.02, 0x9AA4AE), 0, 0.30, 0.16); return true; }
+    if (hit(/상자|궤짝|보관함/)) { add(box(0.32, 0.22, 0.26, 0xC8A06A), 0, 0.11, 0); add(box(0.34, 0.05, 0.28, 0xA8804A), 0, 0.24, 0); return true; }
+    if (hit(/우산/)) { add(cyl(0.01, 0.01, 0.5, 0x8A8A96), 0, 0.25, 0); add(cone(0.22, 0.14, 0xE4573D), 0, 0.52, 0); return true; }
+    if (hit(/양초|촛대/)) { add(cyl(0.05, 0.06, 0.16, 0xF2F0E8), 0, 0.08, 0); add(cone(0.02, 0.05, 0xFFC84A), 0, 0.19, 0); return true; }
+    if (hit(/가방|배낭|파우치/)) { add(box(0.24, 0.28, 0.14, 0xC87858), 0, 0.16, 0); add(tor(0.08, 0.015, 0x8A5A3A), 0, 0.34, 0); return true; }
+    if (hit(/모자|캡/)) { add(cyl(0.16, 0.16, 0.05, 0xE4573D), 0, 0.06, 0); add(cyl(0.10, 0.11, 0.08, 0xE4573D), 0, 0.12, 0); add(box(0.20, 0.02, 0.12, 0xE4573D), 0.14, 0.05, 0); return true; }
+    if (hit(/신발|운동화/)) { add(sph(0.13, 0x3B5A8C), 0, 0.09, 0).scale.set(1.5, 0.8, 1); add(box(0.36, 0.03, 0.16, 0xF2F2F2), 0, 0.03, 0); return true; }
+    if (hit(/악기|기타|피아노|북/)) { add(box(0.10, 0.42, 0.26, 0xC8A06A), 0, 0.24, 0); add(cyl(0.13, 0.13, 0.10, 0xF2E0C0), 0, 0.10, 0); return true; }
+    return false;
+  }
   /* ══════════ 38차 · 쓰레기·과일·재료 3D 모델 ══════════
      어지르기 포켓몬이 뿌리는 물건을 바닥에서 바로 알아볼 수 있게 종류별 메시를 만든다. */
   function litterModel(g, n) {
@@ -46725,6 +46784,8 @@ window.GLBCHAR = (function () {
     debug: {
       /* ══════════ 49차 검증용 ══════════ */
       d49: {
+        intCam: function () { return { open: !!INT.open, id: INT.id, rootKids: INT.root ? INT.root.children.length : -1, cam: G && G.camera ? { x: +G.camera.position.x.toFixed(2), y: +G.camera.position.y.toFixed(2), z: +G.camera.position.z.toFixed(2) } : null, room: (typeof ROOM !== 'undefined' && ROOM) ? { w: ROOM.w, d: ROOM.d } : null, py: +P.y.toFixed(2), px: +P.pos.x.toFixed(2), pz: +P.pos.z.toFixed(2), sceneKids: G && G.scene ? G.scene.children.length : -1, running: !!running }; },
+        showcase: function (names) { if (!INT.open) enterInterior('home'); var list = names || ['냄비', '컵', '케이크', '책', '액자', '인형', '화분', '램프', '시계', '텔레비', '상자', '우산', '양초', '가방', '모자', '신발']; var out = []; list.forEach(function (nm, i) { var x = -4.2 + (i % 8) * 1.2, z = -1.2 + Math.floor(i / 8) * 1.6; var rec = { name: nm, icon: '📦', x: x, z: z }; addDecorMesh(INT.root, rec, INT.id); out.push(nm); }); return { placed: out.length, list: out }; },
         askTest: function () { window.__ask = []; try { askQuiz(function (ok) { window.__askOk = !!ok; }, '테스트 문제'); } catch (e) { return { err: String(e) }; } return { ok: true }; },
         tableCands: function () { return tableTopCandidates(4.2).map(function (t) { return { name: t.name, src: t.src, x: +t.x.toFixed(2), z: +t.z.toFixed(2), topY: +tableTopY(t).toFixed(3) }; }); },
         tablePlace: function (itemName) { var s = PS.bag.find(function (x) { return !itemName || x.name === itemName; }); if (!s) return { err: 'no-item' }; var t = tableTopCandidates(4.2)[0]; if (!t) return { err: 'no-table' }; var ty = tableTopY(t); placeOnTable(s, t); var last = PS.placed[PS.placed.length - 1]; return { item: s.name, table: t.name, onTop: !!last.onTop, y: last.topY, meshTop: +ty.toFixed(3), x: last.x, z: last.z }; },
