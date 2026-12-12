@@ -368,7 +368,7 @@ const View = {
     const w = Math.max(280, window.innerWidth), h = Math.max(240, window.innerHeight);
     this.w = w; this.h = h;
     let dpr = Math.min(2, window.devicePixelRatio || 1);
-    const budget = 1350000;
+    const budget = 1200000;
     if (w * h * dpr * dpr > budget) dpr = Math.max(1, Math.sqrt(budget / (w * h)));
     this.dpr = dpr;
     c.width = Math.round(w * this.dpr); c.height = Math.round(h * this.dpr);
@@ -1226,8 +1226,10 @@ const ART = {
   },
 
   /* 소품 그리기 */
-  tree(c, x, y, s, rnd) {
-    c.save(); c.translate(x, y); c.scale(s, s);
+  treeSprite() {
+    if (this._tree) return this._tree;
+    const cv = this.mk(180, 190), c = cv.getContext('2d');
+    c.translate(90, 175); c.scale(1.55, 1.55);
     c.fillStyle = 'rgba(10,30,20,.16)';
     c.beginPath(); c.ellipse(0, 0, 34, 7, 0, 0, TAU); c.fill();
     c.fillStyle = '#6b4423';
@@ -1237,18 +1239,29 @@ const ART = {
       c.fillStyle = i % 2 ? '#4fa73c' : '#61bd49';
       c.beginPath(); c.arc(bx, by, r, 0, TAU); c.fill();
       c.fillStyle = 'rgba(255,255,255,.18)';
-      c.beginPath(); c.arc(bx - r * 0.3, by - r * 0.35, r * 0.45, 0, TAU); c.fill();
+      c.beginPath(); c.arc(bx - r * 0.32, by - r * 0.36, r * 0.42, 0, TAU); c.fill();
     });
-    c.restore();
+    this._tree = cv;
+    return cv;
   },
-  mushroom(c, x, y, s, rnd) {
-    c.save(); c.translate(x, y); c.scale(s, s);
+  tree(c, x, y, s, rnd) {
+    const sc = s * 1.18;
+    c.drawImage(this.treeSprite(), x - 90 * sc, y - 175 * sc, 180 * sc, 190 * sc);
+  },
+  mushroomSprite() {
+    if (this._mush) return this._mush;
+    const cv = this.mk(90, 90), c = cv.getContext('2d');
+    c.translate(45, 78); c.scale(1.6, 1.6);
     c.fillStyle = '#f5e7cf'; c.fillRect(-6, -22, 12, 22);
     c.fillStyle = '#e44a4a';
     c.beginPath(); c.ellipse(0, -22, 22, 15, 0, Math.PI, 0); c.fill();
     c.fillStyle = 'rgba(255,255,255,.85)';
     [[-10, -26, 4], [4, -30, 3], [12, -24, 3]].forEach(([a, b, r]) => { c.beginPath(); c.arc(a, b, r, 0, TAU); c.fill(); });
-    c.restore();
+    this._mush = cv;
+    return cv;
+  },
+  mushroom(c, x, y, s, rnd) {
+    c.drawImage(this.mushroomSprite(), x - 45 * s, y - 78 * s, 90 * s, 90 * s);
   },
   palm(c, x, y, s, rnd) {
     c.save(); c.translate(x, y); c.scale(s, s);
@@ -2022,15 +2035,23 @@ const ART = {
   },
 
   /* ── 소품 ────────────────────────────────────────────── */
-  coin(c, x, y, r, spin, t) {
-    const w = Math.max(0.18, Math.abs(Math.cos(spin == null ? 0 : spin)));
-    c.save(); c.translate(x, y);
-    const g = c.createLinearGradient(-r, -r, r, r);
+  coinCache: null,
+  coinSprite() {
+    if (this.coinCache) return this.coinCache;
+    const S = 72, cv = this.mk(S, S), c = cv.getContext('2d');
+    const r = S / 2 - 6;
+    const g = c.createLinearGradient(S / 2 - r, S / 2 - r, S / 2 + r, S / 2 + r);
     g.addColorStop(0, '#fff3b0'); g.addColorStop(0.45, '#ffd34d'); g.addColorStop(1, '#d99a08');
-    c.fillStyle = g; ell(c, 0, 0, r * w, r); c.fill();
-    c.strokeStyle = '#a87400'; c.lineWidth = Math.max(1, r * 0.14); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.65)'; ell(c, -r * 0.22 * w, -r * 0.24, r * 0.26 * w, r * 0.42); c.fill();
-    c.restore();
+    c.fillStyle = g; ell(c, S / 2, S / 2, r, r); c.fill();
+    c.strokeStyle = '#a87400'; c.lineWidth = 3.4; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.65)'; ell(c, S / 2 - r * 0.26, S / 2 - r * 0.3, r * 0.24, r * 0.42); c.fill();
+    this.coinCache = cv;
+    return cv;
+  },
+  coin(c, x, y, r, spin, t) {
+    const w = Math.max(0.16, Math.abs(Math.cos(spin == null ? 0 : spin)));
+    const sp = this.coinSprite();
+    c.drawImage(sp, x - r * w, y - r, r * 2 * w, r * 2);
   },
   heart(c, x, y, r, full) {
     c.save(); c.translate(x, y); c.scale(r / 10, r / 10);
@@ -2149,7 +2170,7 @@ const FX = {
         grav: opt.grav == null ? 620 : opt.grav, type: opt.type || 'spark', rot: Math.random() * TAU, spin: (Math.random() - 0.5) * 12,
       });
     }
-    if (this.list.length > 420) this.list.splice(0, this.list.length - 420);
+    if (this.list.length > 300) this.list.splice(0, this.list.length - 300);
   },
   ring(x, y, col, size) { this.list.push({ x, y, vx: 0, vy: 0, life: 0, max: 0.42, size: size || 20, col: col || '#fff', grav: 0, type: 'ring' }); },
   shake(mag, t) { this.shakeMag = Math.max(this.shakeMag, mag); this.shakeT = Math.max(this.shakeT, t); },
