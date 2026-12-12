@@ -45422,6 +45422,34 @@ window.GLBCHAR = (function () {
       { label: '➡️ 오른쪽으로', run: function () { if (decorMove(it, step, 0)) { closeDialog(); decorMenu(it); } } },
       { label: '🔄 90° 돌리기', run: function () { if (decorMove(it, 0, 0, Math.PI / 2)) { closeDialog(); decorMenu(it); } } }
     );
+    /* 52차 — 바닥에 놓인 소품·주방가전은 「자리 바꾸기」 창에서 바로 탁자·수납장 위로 올릴 수 있다 */
+    if (!it.builtin) {
+      try {
+        if (it.onTop) {
+          acts.push({ label: '🧱 바닥으로 내리기', run: function () {
+            closeDialog();
+            it.onTop = false; it.y = 0;
+            delete it.topKey; delete it.topUid; delete it.lo; delete it.topRef;
+            saveState(); reenterInterior(); toast('🧱 ' + it.name + '을(를) 바닥에 내렸어요');
+          } });
+        } else if (wantsTopPlacement(it)) {
+          const hosts = topSurfaceCandidates(4.2).filter(function (h) { return h.rec !== it; });
+          hosts.forEach(function (h) {
+            acts.push({ label: '🪵 ' + h.name + ' 위로 올리기', run: function () {
+              closeDialog();
+              it.onTop = true;
+              it.topKey = (h.src === 'builtin') ? h.key : null;
+              it.topUid = (h.src === 'decor') ? h.uid : null;
+              it.topName = h.name;
+              it.lo = { x: 0, z: 0 };
+              decorSyncTopPos(it);
+              saveState(); reenterInterior();
+              toast('🪵 ' + it.name + '을(를) ' + h.name + ' 위에 올렸어요');
+            } });
+          });
+        }
+      } catch (e) { }
+    }
     /* 51차 — 붙박이 가구도 실제로 치우고(가방으로) 처음 자리로 되돌릴 수 있다 */
     if (it.builtin) {
       acts.push({ label: '🧺 치우기 (가방으로)', run: function () { closeDialog(); decorRemove(it); } });
@@ -50203,6 +50231,14 @@ window.GLBCHAR = (function () {
           const d = document.querySelector('.p3-dialog');
           return { open: !!d, text: d ? d.textContent.replace(/\s+/g, ' ').slice(0, 400) : null,
             acts: d ? Array.prototype.map.call(d.querySelectorAll('.dlg-acts button'), function (x) { return x.textContent; }) : [] };
+        },
+        itemMenu: function (nm) {
+          const list = ((PS.interiors || {})[INT.id] || []).filter(function (x) { return x && x.name === nm; });
+          if (!list.length) return { err: 'no-item' };
+          const it = list[list.length - 1];
+          decorMenu(it);
+          const d = document.querySelector('.p3-dialog');
+          return { open: !!d, acts: d ? Array.prototype.map.call(d.querySelectorAll('.dlg-acts button'), function (x) { return x.textContent; }) : [] };
         },
         clickAct: function (txt) {
           const d = document.querySelector('.p3-dialog');
