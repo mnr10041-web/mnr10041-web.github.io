@@ -5180,7 +5180,7 @@ function answerPanelHtml(exam){
     var val=exam.answers[q.n]||'';
     if(q.type==='mc'){
       return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><div class="mc">'+
-        [0,1,2,3].map(function(i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="ans-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+
+        (q.choices&&q.choices.length?q.choices:[0,1,2,3]).map(function(c,i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="ans-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+
         '</div></div>';
     }
     return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><input type="text" data-ans="'+q.n+'" data-exam="'+exam.id+'" value="'+esc(val)+'" placeholder="답 쓰기" aria-label="'+q.n+'번 주관식 답"></div>';
@@ -5197,7 +5197,7 @@ function scanPanelHtml(exam){
     var val=exam.answers[q.n]||'';
     if(q.type==='mc'){
       return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><div class="mc">'+
-        [0,1,2,3].map(function(i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="scan-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+'</div></div>';
+        (q.choices&&q.choices.length?q.choices:[0,1,2,3]).map(function(c,i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="scan-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+'</div></div>';
     }
     return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><input type="text" data-ans="'+q.n+'" data-exam="'+exam.id+'" value="'+esc(val)+'" placeholder="답" aria-label="'+q.n+'번 답"></div>';
   }).join('');
