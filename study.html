@@ -4882,6 +4882,7 @@ function createExam(cfg){
       } else {
         bank.mc.concat(bank.sa).forEach(function(q){
           var cu=matchCurriculumUnit(q, poolUnits);
+          if(!cu && q.cu){ for(var _ci=0;_ci<poolUnits.length;_ci++){ if(poolUnits[_ci].id===q.cu){ cu=poolUnits[_ci]; break; } } }
           if(!cu){
             /* 앱 교육과정에 없는 이름의 단원 문항도 학년·학기 시험에서는 그대로 쓴다. */
             if(cfg.scope!=='unit'){ q.unitTitle=q.unitTitle||subj.name; bankQs.push(q); }
@@ -5913,6 +5914,7 @@ function quizHistorySeedFromExams(){
     };
     if (q.fig) base.fig = q.fig;
     if (q.figTable) base.figTable = q.figTable;
+    if (q.cu) base.cu = q.cu;
     if (q.t === 'mc') {
       return Object.assign(base, {
         type: 'mc', stem: passageOf(q) + q.s, choices: q.o.slice(), ans: q.a,
