@@ -2322,6 +2322,11 @@ const SPR = {
       sy = 0.96; sx = 1.05; rot = 0.09 * amp; slide = 0.3; bob = -0.6;
     } else if (pose === 'stomp') {
       sy = 0.91; sx = 1.1; rot = 0.15 * amp; slide = 0.55; bob = -1.4;
+    } else if (pose === 'stomp') {
+      R.thighF = 84; R.shinF = 62; R.footF = -6;
+      R.thighB = 96; R.shinB = 74; R.footB = -4;
+      R.armF = -120; R.foreF = -150; R.armB = 118; R.foreB = 96;
+      R.lean = 12;
     } else if (pose === 'land') {
       const e = Math.exp(-Math.max(0, o.landT == null ? 0.12 : o.landT) * 14);
       sy = 1 - 0.2 * e; sx = 1 + 0.2 * e; bob = 1.8 * e;
@@ -2355,7 +2360,12 @@ const SPR = {
   /* ── 그리기 (x, y = 발 위치 / s = 배율) ── */
   draw(c, k, x, y, s, o) {
     o = o || {};
-    /* 마리오·루이지: 파츠 리그(팔·다리 관절 애니메이션)로 그린다 */
+    /* 마리오·루이지: 걷기·달리기·점프·대시는 '옆모습' 리그로 그린다 */
+    if ((k === 'mario' || k === 'luigi') && typeof SPRV !== 'undefined' && SPRV.isSide(o.pose || 'idle')) {
+      SPRV.draw(c, k, x, y, s, o);
+      return;
+    }
+    /* 서 있을 때(대기·승리·방어 등): 정면 스탠딩 파츠 리그 */
     if ((k === 'mario' || k === 'luigi') && typeof SPRP !== 'undefined' && SPRP.ok(k)) {
       if (SPRP.draw(c, k, x, y, s, o)) return;
     }
@@ -3196,6 +3206,330 @@ const SPRP = {
     return true;
   },
 };
+/* ═══════════════════════════════════════════════════════════════════
+   SPRV · 옆모습(측면) 걷기·달리기 리그 — 마리오 & 루이지
+   ─ 서 있을 때(대기)는 정면 스탠딩 아트워크, 걷기·달리기·점프·대시는
+     이 측면 리그로 그린다. 캐릭터는 오른쪽을 보고, 왼쪽 이동 시 반전.
+   ─ 파츠는 캡슐+원 + 얇은 외곽선으로 그려 관절에 틈이 없다.
+   ─ 좌표계: 발바닥 y=0, 위로 -100 (키 100), 앞쪽 +x
+   ═══════════════════════════════════════════════════════════════════ */
+const SPRV = {
+  C: {
+    mario: {
+      cap: '#d81d14', capD: '#8c0c07', capL: '#ff5a45',
+      shirt: '#dd2318', shirtD: '#96110b',
+      pants: '#2b56c9', pantsD: '#15307a', pantsL: '#5b86e6',
+      skin: '#f8cda6', skinD: '#d2956a',
+      glove: '#fcfcfa', gloveD: '#d2d2ca',
+      shoe: '#81451b', shoeD: '#48220a', sole: '#c08452',
+      hair: '#2b1a0b', button: '#f5c62d', letter: 'M', eye: '#1f66cc',
+    },
+    luigi: {
+      cap: '#24a44c', capD: '#0f6428', capL: '#5adb7c',
+      shirt: '#24a44c', shirtD: '#11682b',
+      pants: '#2b49a4', pantsD: '#152a63', pantsL: '#4e72cd',
+      skin: '#f8cda6', skinD: '#d2956a',
+      glove: '#fcfcfa', gloveD: '#d2d2ca',
+      shoe: '#6d3817', shoeD: '#3c1b06', sole: '#a96f3c',
+      hair: '#2b1a0b', button: '#f5c62d', letter: 'L', eye: '#1f66cc',
+    },
+  },
+
+  /* 옆모습으로 그릴 포즈인가 (서 있을 때는 정면 아트워크 유지) */
+  isSide(pose) {
+    return pose === 'walk' || pose === 'run' || pose === 'jump' || pose === 'rise' ||
+      pose === 'apex' || pose === 'fall' || pose === 'stomp' || pose === 'land' ||
+      pose === 'dash' || pose === 'hurt';
+  },
+
+  /* ── 관절 각도(절대, 도): 0=오른쪽, 90=아래 ───────────────── */
+  pose(o) {
+    const p = o.phase || 0, t = o.t || 0;
+    const TAU = Math.PI * 2;
+    const pose = o.pose || 'idle';
+    const S = (k) => Math.sin(TAU * (p + k));
+    let R = {
+      thighF: 90, shinF: 90, footF: 0,
+      thighB: 90, shinB: 90, footB: 0,
+      armF: 90, foreF: 90, armB: 90, foreB: 90,
+      lean: 0, bob: 0, head: 0, squash: 1, tilt: 0,
+    };
+    if (pose === 'walk' || pose === 'run') {
+      const run = pose === 'run';
+      const A = run ? 50 : 38;
+      const K = run ? 78 : 56;
+      const AA = run ? 52 : 32;
+      const leg = (ph) => {
+        const s = S(ph);
+        const thigh = 90 - A * s;
+        const swing = Math.max(0, Math.sin(TAU * (p + ph) + 0.55));
+        const flex = K * Math.pow(swing, 1.2) + (K * 0.20) * Math.max(0, -s);
+        return { thigh, shin: thigh + flex, foot: -8 + (run ? 18 : 12) * Math.sin(TAU * (p + ph) + 1.25) };
+      };
+      const arm = (ph) => {
+        const s = S(ph);
+        const up = 90 + AA * s;
+        const bend = (run ? 70 : 30) * (0.5 + 0.5 * Math.max(0, s));
+        return { up, fore: up - bend };
+      };
+      const F = leg(0), B = leg(0.5), aF = arm(0.5), aB = arm(0);
+      R.thighF = F.thigh; R.shinF = F.shin; R.footF = F.foot;
+      R.thighB = B.thigh; R.shinB = B.shin; R.footB = B.foot;
+      R.armF = aF.up; R.foreF = aF.fore;
+      R.armB = aB.up; R.foreB = aB.fore;
+      R.lean = run ? 15 : 6;
+      R.bob = -(run ? 3.4 : 2.6) * Math.abs(Math.sin(TAU * p * 2));
+      R.head = run ? -6 : -2;
+      R.tilt = run ? 3 : 1.5;
+    } else if (pose === 'jump' || pose === 'rise') {
+      R.thighF = 54; R.shinF = 104; R.footF = 14;
+      R.thighB = 112; R.shinB = 128; R.footB = -20;
+      R.armF = -58; R.foreF = -84; R.armB = 40; R.foreB = 12;
+      R.lean = -5; R.head = -3;
+    } else if (pose === 'fall') {
+      R.thighF = 66; R.shinF = 92; R.footF = 6;
+      R.thighB = 106; R.shinB = 116; R.footB = -12;
+      R.armF = -40; R.foreF = -68; R.armB = 52; R.foreB = 24;
+      R.lean = 3;
+    } else if (pose === 'apex') {
+      const h = Math.sin(t * 3.4);
+      R.thighF = 58 + h * 4; R.shinF = 106; R.footF = 10;
+      R.thighB = 110; R.shinB = 124; R.footB = -16;
+      R.armF = -50; R.foreF = -76; R.armB = 44; R.foreB = 16;
+      R.lean = -1;
+    } else if (pose === 'dash') {
+      R.thighF = 52; R.shinF = 118; R.footF = 20;
+      R.thighB = 126; R.shinB = 144; R.footB = -24;
+      R.armF = -170; R.foreF = -178; R.armB = 58; R.foreB = 30;
+      R.lean = 22; R.bob = -1.2;
+    } else if (pose === 'land') {
+      const e = Math.exp(-Math.max(0, o.landT == null ? 0.12 : o.landT) * 13);
+      R.thighF = 76 + 10 * e; R.shinF = 96 - 4 * e; R.footF = 5;
+      R.thighB = 104; R.shinB = 110; R.footB = -5;
+      R.armF = 70; R.foreF = 48; R.armB = 112; R.foreB = 94;
+      R.squash = 1 - 0.13 * e; R.lean = 5 * e;
+    } else if (pose === 'hurt') {
+      R.thighF = 98; R.shinF = 118; R.footF = -8;
+      R.thighB = 80; R.shinB = 94; R.footB = 4;
+      R.armF = 130; R.foreF = 106; R.armB = 140; R.foreB = 114;
+      R.lean = -12; R.head = 7;
+    } else {
+      const br = Math.sin(t * 1.9);
+      R.armF = 84 + br * 3; R.foreF = 78 + br * 3;
+      R.armB = 96 - br * 3; R.foreB = 100 - br * 3;
+      R.bob = br * 0.6; R.head = br * 1.2;
+    }
+    if (o.squash) R.squash *= 1 - o.squash;
+    return R;
+  },
+
+  /* ── 캡슐 ─────────────────────────────────────────────────── */
+  _cap(c, x1, y1, x2, y2, w, fill, edge) {
+    c.lineCap = 'round';
+    c.strokeStyle = edge || 'rgba(48,20,8,.5)';
+    c.lineWidth = w + 0.9;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    c.strokeStyle = fill;
+    c.lineWidth = w;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  },
+
+  /* ── 다리 ──────────────────────────────────────────────────── */
+  _leg(c, a, P, back) {
+    const shoe = back ? P.shoeD : P.shoe;
+    const pant = back ? P.pantsD : P.pants;
+    c.save();
+    c.translate(back ? -1.6 : 1.4, -HIPY);
+    c.save();
+    c.rotate((a.thigh - 90) * Math.PI / 180);
+    this._cap(c, 0, 0, 0, THIGH, 12.4, pant);
+    c.translate(0, THIGH);
+    c.save();
+    c.rotate((a.shin - a.thigh) * Math.PI / 180);
+    this._cap(c, 0, 0, 0, SHIN, 10.6, pant);
+    c.translate(0, SHIN);
+    c.save();
+    c.rotate((a.foot - a.shin) * Math.PI / 180);
+    this._boot(c, shoe, back ? P.shoeD : P.sole);
+    c.restore();
+    c.restore();
+    c.restore();
+    c.restore();
+  },
+
+  _boot(c, col, sole) {
+    c.fillStyle = col;
+    c.strokeStyle = 'rgba(40,16,4,.55)';
+    c.lineWidth = 0.9;
+    c.beginPath(); rrectPath(c, -4.8, -3.0, 16.0, 9.2, 4.6); c.fill(); c.stroke();
+    c.fillStyle = sole;
+    c.beginPath(); rrectPath(c, -5.0, 3.4, 16.4, 3.0, 1.5); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.18)';
+    c.beginPath(); rrectPath(c, -2.0, -2.2, 9.0, 3.0, 1.5); c.fill();
+  },
+
+  /* ── 팔 ───────────────────────────────────────────────────── */
+  _arm(c, a, P, back) {
+    const shirt = back ? P.shirtD : P.shirt;
+    const glove = back ? P.gloveD : P.glove;
+    c.save();
+    c.translate(back ? -1.2 : 1.2, -SHY);
+    c.save();
+    c.rotate((a.arm - 90) * Math.PI / 180);
+    this._cap(c, 0, 0, 0, UARM, 9.6, shirt);
+    c.translate(0, UARM);
+    c.save();
+    c.rotate((a.fore - a.arm) * Math.PI / 180);
+    this._cap(c, 0, 0, 0, FARM, 8.6, shirt);
+    c.translate(0, FARM);
+    c.fillStyle = glove;
+    c.strokeStyle = 'rgba(40,16,4,.45)';
+    c.lineWidth = 0.9;
+    c.beginPath(); c.arc(0.8, 1.6, 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.4)';
+    c.beginPath(); c.arc(-1.0, -0.6, 2.7, 0, Math.PI * 2); c.fill();
+    c.restore();
+    c.restore();
+    c.restore();
+  },
+
+  /* ── 몸통 ─────────────────────────────────────────────────── */
+  _body(c, P, a) {
+    const o = 'rgba(48,20,8,.5)';
+    /* 셔츠(어깨~가슴) */
+    const g = c.createLinearGradient(-11, -SHY - 4, 12, -HIPY + 4);
+    g.addColorStop(0, P.shirtD); g.addColorStop(0.45, P.shirt); g.addColorStop(1, P.shirt);
+    c.fillStyle = g;
+    c.strokeStyle = o; c.lineWidth = 1.0;
+    c.beginPath(); rrectPath(c, -11.5, -SHY - 4, 23.5, (SHY - HIPY) + 10, 9); c.fill(); c.stroke();
+    /* 멜빵 바지(가슴판 + 골반) */
+    c.fillStyle = P.pants;
+    c.beginPath(); rrectPath(c, -12.2, -HIPY - 5, 24.6, 19, 8); c.fill(); c.stroke();
+    /* 가슴 멜빵 */
+    c.beginPath(); rrectPath(c, -8.4, -HIPY - 2.5, 18.6, 13.5, 5.0); c.fill();
+    /* 어깨 끈 */
+    c.beginPath(); rrectPath(c, -7.0, -SHY - 1, 8.0, 26, 4.0); c.fill();
+    /* 단추 */
+    c.fillStyle = P.button;
+    c.beginPath(); c.arc(-2.6, -HIPY + 3.4, 2.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.6)';
+    c.beginPath(); c.arc(-3.4, -HIPY + 2.6, 0.85, 0, Math.PI * 2); c.fill();
+    /* 목 */
+    c.fillStyle = P.skinD;
+    c.beginPath(); rrectPath(c, -3.4, -SHY - 12, 7.8, 10, 3.4); c.fill();
+  },
+
+  /* ── 머리 ─────────────────────────────────────────────────── */
+  _head(c, P, a) {
+    const o = 'rgba(48,20,8,.45)';
+    c.save();
+    c.translate(1.0, -HEADY);
+    c.rotate((a.head || 0) * Math.PI / 180);
+    /* 얼굴 */
+    const g = c.createLinearGradient(-15, -14, 14, 15);
+    g.addColorStop(0, P.skin); g.addColorStop(1, P.skinD);
+    c.fillStyle = g;
+    c.strokeStyle = o; c.lineWidth = 1.0;
+    c.beginPath(); ellipsePath(c, 0, 0, 17.6, 16.6); c.fill(); c.stroke();
+    /* 귀 */
+    c.fillStyle = P.skinD;
+    c.beginPath(); ellipsePath(c, -13.6, 2.0, 4.5, 5.6); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.18)';
+    c.beginPath(); ellipsePath(c, -13.7, 1.6, 2.1, 2.9); c.fill();
+    /* 수염 */
+    c.fillStyle = P.hair;
+    c.beginPath(); ellipsePath(c, 9.0, 11.6, 7.8, 3.2); c.fill();
+    c.beginPath(); ellipsePath(c, -0.4, 12.4, 5.6, 2.8); c.fill();
+    c.beginPath(); ellipsePath(c, -6.6, 12.8, 3.2, 2.1); c.fill();
+    /* 코 */
+    c.fillStyle = P.skin;
+    c.strokeStyle = o; c.lineWidth = 0.9;
+    c.beginPath(); ellipsePath(c, 16.4, 5.0, 7.4, 6.0); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.4)';
+    c.beginPath(); ellipsePath(c, 14.2, 2.8, 3.4, 2.1); c.fill();
+    c.fillStyle = 'rgba(170,100,60,.18)';
+    c.beginPath(); ellipsePath(c, 17.2, 8.2, 4.8, 2.0); c.fill();
+    /* 눈 */
+    c.fillStyle = '#fff';
+    c.beginPath(); ellipsePath(c, 4.6, 1.2, 4.1, 5.0); c.fill();
+    c.fillStyle = P.eye;
+    c.beginPath(); ellipsePath(c, 6.0, 1.8, 2.3, 3.0); c.fill();
+    c.fillStyle = '#141414';
+    c.beginPath(); ellipsePath(c, 6.7, 2.0, 1.1, 1.8); c.fill();
+    /* 눈썹 */
+    c.strokeStyle = P.hair; c.lineWidth = 2.3; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(1.8, -2.4); c.lineTo(7.4, -1.4); c.stroke();
+    /* 모자 */
+    c.fillStyle = P.capD;
+    c.beginPath(); ellipsePath(c, -3.4, -6.2, 13.6, 3.6); c.fill();
+    c.fillStyle = P.cap;
+    c.strokeStyle = o; c.lineWidth = 0.9;
+    c.beginPath(); ellipsePath(c, -3.0, -10.8, 17.0, 6.9); c.fill(); c.stroke();
+    c.fillStyle = P.capL;
+    c.beginPath(); ellipsePath(c, -5.8, -13.6, 8.6, 2.4); c.fill();
+    /* 챙 */
+    c.fillStyle = P.cap;
+    c.beginPath(); rrectPath(c, 4.4, -7.6, 17.6, 4.6, 2.3); c.fill(); c.stroke();
+    c.fillStyle = P.capL;
+    c.beginPath(); rrectPath(c, 5.8, -7.1, 12.8, 1.4, 0.7); c.fill();
+    /* 엠블럼 */
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(-3.4, -13.6, 4.6, 0, Math.PI * 2); c.fill();
+    c.fillStyle = P.cap;
+    c.font = 'bold 6.2px system-ui, -apple-system, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(P.letter, -3.4, -13.4);
+    c.restore();
+  },
+
+  draw(c, who, x, y, s, o) {
+    o = o || {};
+    const P = this.C[who] || this.C.mario;
+    const a = this.pose(o);
+    const face = o.face == null ? 1 : (o.face < 0 ? -1 : 1);
+    const k = s * 0.56;
+    c.save();
+    if (o.shadow !== false) {
+      c.save();
+      c.globalAlpha *= 0.26;
+      c.fillStyle = '#0a1420';
+      c.beginPath(); c.ellipse(x, y + 1, 13 * k, 3.4 * k, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+    if (o.alpha != null) c.globalAlpha *= Math.max(0, Math.min(1, o.alpha));
+    if (o.hurt) c.globalAlpha *= 0.6 + 0.4 * Math.abs(Math.sin((o.t || 0) * 26));
+    c.translate(x, y + a.bob * k * 0.5);
+    c.scale(face * k, k * a.squash);
+    c.rotate(a.lean * Math.PI / 180 * 0.6);
+    this._arm(c, { arm: a.armB, fore: a.foreB }, P, true);
+    this._leg(c, { thigh: a.thighB, shin: a.shinB, foot: a.footB }, P, true);
+    this._body(c, P, a);
+    this._head(c, P, a);
+    this._leg(c, { thigh: a.thighF, shin: a.shinF, foot: a.footF }, P, false);
+    this._arm(c, { arm: a.armF, fore: a.foreF }, P, false);
+    c.restore();
+  },
+};
+
+const HIPY = 31, SHY = 55, HEADY = 73;
+const THIGH = 12.5, SHIN = 12.5, UARM = 12, FARM = 11;
+
+function rrectPath(c, x, y, w, h, r) {
+  if (w < 0) { x += w; w = -w; }
+  if (h < 0) { y += h; h = -h; }
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function ellipsePath(c, x, y, rx, ry) {
+  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+}
+
 /* ═══════════════════════════════════════════════════════════════
    ZONES · FIELD — 6개 구역 데이터와 횡스크롤 탐험 엔진
    ═══════════════════════════════════════════════════════════════ */
@@ -3603,9 +3937,12 @@ const Field = {
     if (this.luTrail.length > 26) this.luTrail.shift();
     const tr = this.luTrail[Math.min(this.luTrail.length - 1, 22)];
     if (tr) {
-      this.lu.x = lerp(this.lu.x, tr.x - 34 * P.face, Math.min(1, dt * 6));
+      const luTx = tr.x - 34 * P.face;
+      const luDx = luTx - this.lu.x;
+      this.lu.x = lerp(this.lu.x, luTx, Math.min(1, dt * 6));
       this.lu.y = lerp(this.lu.y, tr.y, Math.min(1, dt * 8));
-      this.lu.face = P.face;
+      /* 루이지는 '자기가 움직이는 방향'을 본다 (마리오가 돌아설 때 뒤로 걷지 않게) */
+      this.lu.face = Math.abs(luDx) > 26 ? (luDx > 0 ? 1 : -1) : P.face;
       this.lu.anim = Math.abs(this.lu.x - this.player.x) > 26 ? 'walk' : 'idle';
       this.lu.phase = (this.lu.phase + dt * 1.6) % 1;
     }
