@@ -2355,6 +2355,10 @@ const SPR = {
   /* ── 그리기 (x, y = 발 위치 / s = 배율) ── */
   draw(c, k, x, y, s, o) {
     o = o || {};
+    /* 마리오·루이지: 파츠 리그(팔·다리 관절 애니메이션)로 그린다 */
+    if ((k === 'mario' || k === 'luigi') && typeof SPRP !== 'undefined' && SPRP.ok(k)) {
+      if (SPRP.draw(c, k, x, y, s, o)) return;
+    }
     const def = SPRITE_DEF[k];
     if (!def) return;
     const pose = o.pose || 'idle';
@@ -2445,10 +2449,16 @@ const SPR = {
   },
   clearGhosts() { this.ghosts.length = 0; },
   drawGhosts(c) {
+    let rig = 0;
     for (let i = 0; i < this.ghosts.length; i++) {
       const g = this.ghosts[i];
       const a = (1 - g.life / g.max) * 0.34 * clamp(1.5 / Math.max(1, g.s), 0.45, 1);
       if (a < 0.02) continue;
+      /* 파츠 리그 캐릭터는 잔상을 3겹까지만 (5파츠×다중 잔상 = 성능 부담) */
+      if ((g.k === 'mario' || g.k === 'luigi') && typeof SPRP !== 'undefined' && SPRP.ok(g.k)) {
+        if (rig >= 3) continue;
+        rig++;
+      }
       this.draw(c, g.k, g.x, g.y, g.s, { pose: g.pose, phase: g.phase, t: g.t, face: g.face, alpha: a, shadow: false });
     }
   },
@@ -2989,6 +2999,201 @@ const FX = {
       c.fillRect(0, 0, W, bh); c.fillRect(0, H - bh, W, bh);
       c.restore();
     }
+  },
+};
+/* ═══════════════════════════════════════════════════════════════
+   SPRP · 파츠 리그 (마리오 · 루이지)
+   ─ 스탠딩 아트워크를 머리+몸통 / 앞팔 / 뒷팔 / 앞다리 / 뒷다리 5파츠로
+     미리 분리해 두고(assets/mario/*_torso·armF·armB·legF·legB.webp),
+     관절(어깨·힙) 회전으로 양팔·양다리를 실제로 반대 방향으로 휘저어 걷고 뛴다.
+   ─ 파츠는 '정지 화면'이라, 몸통에는 팔·다리 안쪽 살을 조금 남겨 두어
+     크게 돌려도 구멍이 보이지 않는다(에셋 생성 스크립트 참고).
+   ─ 좌우 교차: 안쪽으로 들어오는 쪽(앞)을 몸통 위에, 나가는 쪽(뒤)을 아래에 그린다.
+   ═══════════════════════════════════════════════════════════════ */
+const RIG_DEF = {
+  mario: { art: 'mario', h: 58, H0: 400, footY: 407, w: 258, ch: 438, cx: 129,
+           shB: [75.3, 179.6], shF: [181.5, 179.6], hipB: [94.5, 292.0], hipF: [162.5, 292.0],
+           box: { armB: [0, 170, 87, 134], armF: [171, 170, 87, 134], legB: [33, 288, 89, 121], legF: [136, 288, 89, 121], torso: [31, 7, 182, 309] } },
+  luigi: { art: 'luigi', h: 60, H0: 400, footY: 407, w: 223, ch: 438, cx: 111,
+           shB: [72.2, 175.9], shF: [145.0, 174.3], hipB: [82.0, 294.0], hipF: [139.0, 294.0],
+           box: { armB: [0, 165, 87, 141], armF: [123, 165, 100, 141], legB: [23, 290, 81, 119], legF: [118, 290, 82, 119], torso: [42, 7, 137, 311] } },
+};
+const RIG_PARTS = ['armB', 'armF', 'legB', 'legF', 'torso'];
+const D2R = Math.PI / 180;
+
+const SPRP = {
+  base: 'assets/mario/',
+  img: {}, ready: {}, n: 0, d: 0,
+  load() {
+    Object.keys(RIG_DEF).forEach((k) => {
+      const d = RIG_DEF[k];
+      RIG_PARTS.forEach((p) => {
+        this.n++;
+        const im = new Image();
+        im.decoding = 'async';
+        im.onload = () => { this.ready[k + ':' + p] = true; this.d++; };
+        im.onerror = () => { this.d++; };
+        im.src = this.base + d.art + '_' + p + '.webp';
+        this.img[k + ':' + p] = im;
+      });
+    });
+  },
+  ok(k) {
+    if (!RIG_DEF[k]) return false;
+    for (let i = 0; i < RIG_PARTS.length; i++) {
+      const key = k + ':' + RIG_PARTS[i];
+      const im = this.img[key];
+      if (!this.ready[key] || !im || !im.naturalWidth) return false;
+    }
+    return true;
+  },
+
+  /* ── 포즈 → 관절 각도(도). 양수 = 팔·다리 끝이 화면 왼쪽으로 ── */
+  angles(k, o) {
+    const t = o.t || 0, ph = o.phase || 0;
+    const s = Math.sin(ph * TAU), s2 = Math.sin(ph * TAU * 2);
+    let pose = o.pose || 'idle';
+    if (o.hurt) pose = 'hurt';
+    const R = { aF: 0, aB: 0, lF: 0, lB: 0, liftF: 0, liftB: 0, lean: 0, bob: 0, rot: 0, sy: 1, sx: 1 };
+    switch (pose) {
+      case 'walk':
+        R.aF = -26 * s; R.aB = 26 * s; R.lF = 25 * s; R.lB = -25 * s;
+        R.liftF = Math.max(0, s) * 5.2; R.liftB = Math.max(0, -s) * 5.2;
+        R.lean = 5; R.rot = 1.8 * s; R.bob = -Math.abs(s) * 2.2; break;
+      case 'run':
+        R.aF = -45 * s; R.aB = 45 * s; R.lF = 41 * s; R.lB = -41 * s;
+        R.liftF = Math.max(0, s) * 9.0; R.liftB = Math.max(0, -s) * 9.0;
+        R.lean = 14; R.rot = 2.6 * s; R.bob = -Math.abs(s) * 3.4; break;
+      case 'dash':
+        R.aF = -118; R.aB = 62; R.lF = 30; R.lB = -32; R.lean = 20; R.rot = 1.5 * s2; break;
+      case 'jump': case 'rise':
+        R.aF = -150; R.aB = -138; R.lF = 20; R.lB = -32; R.lean = -4; R.bob = -1.2;
+        R.sy = 1.05; R.sx = 0.96; break;
+      case 'apex':
+        R.aF = -138 + Math.sin(t * 3.4) * 6; R.aB = -126; R.lF = 16; R.lB = -22; R.lean = 1; break;
+      case 'fall':
+        R.aF = -112; R.aB = -96; R.lF = 8; R.lB = -14; R.lean = 6; R.sy = 0.97; R.sx = 1.02; break;
+      case 'stomp':
+        R.aF = -156; R.aB = -146; R.lF = 30; R.lB = -30; R.lean = 10; R.sy = 0.92; R.sx = 1.08; break;
+      case 'land':
+        R.aF = -26; R.aB = 26; R.lF = 10; R.lB = -10;
+        R.sy = 1 - 0.16 * Math.exp(-Math.max(0, o.landT == null ? 0.12 : o.landT) * 13);
+        R.sx = 2 - R.sy; break;
+      case 'attack':
+        R.aF = -104; R.aB = 48; R.lF = -18; R.lB = 16; R.lean = 12; R.rot = 1.2 * s2; break;
+      case 'hammer': {
+        const cph = ((o.ht == null ? t : o.ht) * 2.4) % 1;
+        if (cph < 0.42) { const q = cph / 0.42; R.aF = -152 * Math.sin(q * Math.PI / 2); R.aB = -146 * Math.sin(q * Math.PI / 2); R.lean = -5 * q; R.bob = -1.2 * q; }
+        else { const q = Math.min(1, (cph - 0.42) / 0.3); R.aF = lerp(-152, 26, easeIn(q)); R.aB = lerp(-146, 20, easeIn(q)); R.lean = lerp(-5, 16, easeIn(q)); R.bob = lerp(-1.2, 0.8, q); }
+        R.lF = 6; R.lB = -6; break;
+      }
+      case 'guard': R.aF = -46; R.aB = -34; R.lF = 7; R.lB = -7; R.sy = 0.95; R.sx = 1.04; R.bob = 0.6; break;
+      case 'hurt':
+        R.aF = -86 + Math.sin(t * 26) * 8; R.aB = -66 - Math.sin(t * 26) * 8;
+        R.lF = 13; R.lB = -11; R.rot = -7 + Math.sin(t * 40) * 2; R.bob = 1; break;
+      case 'victory': {
+        const v = Math.sin(t * 7.5);
+        R.aF = -148 + v * 26; R.aB = -140 - v * 26;
+        R.lF = 8 + Math.max(0, v) * 12; R.lB = -8 - Math.max(0, -v) * 12;
+        R.bob = -Math.abs(v) * 5.5; R.rot = v * 3; break;
+      }
+      case 'roar': case 'cast':
+        R.aF = -74; R.aB = -60; R.lF = 6; R.lB = -6; R.lean = -4; R.sy = 1.04; R.sx = 0.97; break;
+      case 'sit': R.aF = -18; R.aB = 18; R.bob = 3; break;
+      default: {
+        const br = Math.sin(t * 1.85);
+        R.aF = 2.2 * br; R.aB = -2.2 * br; R.bob = br * 0.7; R.rot = br * 0.7;
+        R.sy = 1 + br * 0.012; R.sx = 2 - R.sy;
+      }
+    }
+    if (o.squash) { R.sy *= 1 - o.squash; R.sx *= 1 + o.squash * 0.9; }
+    return R;
+  },
+
+  _part(c, k, p, ang, lift, alpha, flash, blend) {
+    const d = RIG_DEF[k];
+    const im = this.img[k + ':' + p];
+    if (!im) return;
+    const pv = p === 'armB' ? d.shB : p === 'armF' ? d.shF : p === 'legB' ? d.hipB : p === 'legF' ? d.hipF : null;
+    c.save();
+    if (pv) {
+      c.translate(pv[0], pv[1]);
+      c.rotate(ang * D2R);
+      if (lift) c.translate(0, -lift);
+      c.translate(-pv[0], -pv[1]);
+    }
+    if (blend) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = alpha * flash * 0.95; }
+    else if (alpha != null) c.globalAlpha = alpha;
+    const b = d.box[p];
+    c.drawImage(im, b[0], b[1], b[2], b[3]);
+    c.restore();
+  },
+
+  draw(c, k, x, y, s, o) {
+    o = o || {};
+    const d = RIG_DEF[k];
+    if (!d || !this.ok(k)) return false;
+    const face = o.face == null ? 1 : (o.face < 0 ? -1 : 1);
+    const R = this.angles(k, o);
+    const q = s * (d.h / d.H0);                 /* 캔버스 픽셀 → 게임 픽셀 */
+    const unit = q;
+    const t = o.t || 0;
+    c.save();
+    if (o.shadow) {
+      const lift = clamp(-R.bob / 12, 0, 0.6);
+      c.save();
+      c.fillStyle = 'rgba(10,20,30,' + (0.24 - lift * 0.14).toFixed(3) + ')';
+      c.beginPath();
+      c.ellipse(x, y + 1, d.w * 0.30 * unit * (1 - lift * 0.2), 4.4 * s * (1 - lift * 0.35), 0, 0, TAU);
+      c.fill();
+      c.restore();
+    }
+    c.translate(x, y + R.bob * s);
+    c.scale(face * unit * R.sx, unit * R.sy);
+    c.rotate((R.rot + R.lean) * D2R * 1.0);
+    c.translate(-d.w / 2, -d.footY);
+    if (o.hurt) c.globalAlpha *= 0.6 + 0.4 * Math.abs(Math.sin(t * 26));
+    else if (o.alpha != null) c.globalAlpha *= clamp(o.alpha, 0, 1);
+
+    /* 앞/뒤 결정: 안쪽(몸쪽)으로 들어오는 팔다리를 위에 그린다 */
+    const legFrontIsF = R.lF >= -R.lB ? true : false;
+    const armFrontIsF = R.aF <= -R.aB ? true : false;
+    const armBack = armFrontIsF ? 'armB' : 'armF';
+    const armFore = armFrontIsF ? 'armF' : 'armB';
+    const legBack = legFrontIsF ? 'legB' : 'legF';
+    const legFore = legFrontIsF ? 'legF' : 'legB';
+    const aBack = armFrontIsF ? R.aB : R.aF;
+    const aFore = armFrontIsF ? R.aF : R.aB;
+    const lBack = legFrontIsF ? R.lB : R.lF;
+    const lFore = legFrontIsF ? R.lF : R.lB;
+    const liftBack = legFrontIsF ? R.liftB : R.liftF;
+    const liftFore = legFrontIsF ? R.liftF : R.liftB;
+
+    this._part(c, k, armBack, aBack, 0, null, 0);
+    this._part(c, k, legBack, lBack, liftBack, null, 0);
+    this._part(c, k, 'torso', 0, 0, null, 0);
+    this._part(c, k, legFore, lFore, liftFore, null, 0);
+    this._part(c, k, armFore, aFore, 0, null, 0);
+
+    if (o.flash) {
+      const fl = clamp(o.flash, 0, 1);
+      this._part(c, k, armBack, aBack, 0, null, fl, true);
+      this._part(c, k, legBack, lBack, liftBack, null, fl, true);
+      this._part(c, k, 'torso', 0, 0, null, fl, true);
+      this._part(c, k, legFore, lFore, liftFore, null, fl, true);
+      this._part(c, k, armFore, aFore, 0, null, fl, true);
+    }
+    c.restore();
+    if (o.glowCol) {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      const g = FX.glow(o.glowCol);
+      const gr = d.w * unit * 0.9;
+      c.globalAlpha = 0.16 + 0.06 * Math.sin(t * 5);
+      c.drawImage(g, x - gr / 2, y - d.h * s * 0.55 - gr / 2, gr, gr);
+      c.restore();
+    }
+    return true;
   },
 };
 /* ═══════════════════════════════════════════════════════════════
@@ -4169,7 +4374,7 @@ const Battle = {
     const p = S.party[i];
     const both = S.party[0].hp > 0 && S.party[1].hp > 0;
     const opts = [
-      { id: 'attack', label: '공격', icon: '👊', desc: '점프해서 밟는다 · 타이밍에 맞춰 A를 누르면 강타!' },
+      { id: 'attack', label: '공격', icon: '👊', desc: '점프해서 밟는다 · 학습문제를 풀어야 통한다! (정답 뒤 A 타이밍 = 강타)' },
       { id: 'bros', label: '브라더스 어택', icon: '🔥', desc: '두 형제의 필살기 · 문제를 맞히면 큰 피해! (BP 3)', disabled: !both || p.bp < 3 },
       { id: 'item', label: '아이템', icon: '🍄', desc: '버섯으로 회복하거나 시럽으로 BP를 채운다' },
       { id: 'guard', label: '방어', icon: '🛡️', desc: '이번 턴 받는 피해를 크게 줄인다' },
@@ -4193,9 +4398,32 @@ const Battle = {
     const baseX = i === 0 ? 300 : 224;
     bt.phase = 'attack';
     bt.atkKind = 'jump';
-    bt.hint = 'A를 눌러 강타!'; bt.hintT = 0.7;
-    this.say(partyName(p) + '의 점프 공격!');
-    /* ① 준비 — 살짝 앉았다 일어나며 힘을 모은다 */
+    /* ① 학습문제 — 모든 공격은 문제를 풀어야 나간다 */
+    this.say(partyName(p) + '의 점프 공격! 문제를 풀면 공격이 통한다!');
+    const subject = bt.opts.subject === 'all' ? ['kor', 'math', 'eng', 'sci', 'soc'][(Math.random() * 5) | 0] : bt.opts.subject;
+    await QB.ensure(subject);
+    const QN = QB.pick(subject, prefs.diff);
+    bt.questionCount++;
+    const timer0 = 12 + badgeBonus('time') + (prefs.diff === 'easy' ? 4 : prefs.diff === 'hard' ? -2 : 0);
+    const qok = await Quiz.ask(QN.q, subject, { title: '👊 점프 공격', time: Math.max(7, timer0), src: QN.src });
+    if (qok) bt.rightCount++;
+    bt.lastQuizOk = qok;
+    if (!qok) {
+      /* 오답 — 제대로 못 뛰어 공격이 빗나간다 */
+      bt.phase = 'attack';
+      this.say('문제를 틀려 공격이 빗나갔다!');
+      Snd.sfx('block');
+      for (let k = 0; k < 6; k++) { bt.playerOff[i] = lerp(bt.playerOff[i], 26, 0.3); await sleep(1 / 60); }
+      FX.dust(baseX + 26, 378, { n: 4, size: 4, w: 14, col: 'rgba(255,250,235,.55)' });
+      FX.popText('MISS…', 470, 268, '#9fb4e8', 28);
+      FX.shake(3, 0.16);
+      for (let k = 0; k < 10; k++) { bt.playerOff[i] = lerp(bt.playerOff[i], 0, 0.3); await sleep(1 / 60); }
+      bt.playerOff[i] = 0; bt.landT[i] = 0.14;
+      await sleep(0.28);
+      return;
+    }
+    bt.hint = '정답! A를 눌러 강타!'; bt.hintT = 0.7;
+    /* ② 준비 — 살짝 앉았다 일어나며 힘을 모은다 */
     for (let k = 0; k < 5; k++) { bt.playerOff[i] = lerp(bt.playerOff[i], -18, 0.42); await sleep(1 / 60); }
     FX.dust(baseX, 378, { n: 3, size: 4, w: 10, col: 'rgba(255,250,235,.6)' });
     /* ② 도약 대시 — 잔상 3겹 + 속도선 + 발밑 먼지 */
@@ -4213,6 +4441,7 @@ const Battle = {
     const quality = await this.timingWindow(0.78, 0.32);
     const st = totalStats(p);
     let dmg = Math.max(1, Math.round((st.atk + 1 + Math.random() * 3) * 1.35 - bt.enemy.def * 0.7));
+    dmg = Math.round(dmg * 1.15);            /* 문제를 맞히고 나간 공격 보너스 */
     let tag = null;
     if (quality === 'perfect') { dmg = Math.round(dmg * 1.7); bt.combo++; tag = 'EXCELLENT!!'; }
     else if (quality === 'good') { dmg = Math.round(dmg * 1.25); bt.combo++; tag = 'GREAT!'; }
@@ -6592,6 +6821,7 @@ window.addEventListener('error', (e) => { console.warn('[mario] error', e.messag
 (function boot() {
   try {
     SPR.load();
+    SPRP.load();
     Game.init();
   } catch (err) {
     console.error(err);
@@ -6605,7 +6835,7 @@ window.addEventListener('error', (e) => { console.warn('[mario] error', e.messag
 window.MARIO = {
   Game: Game, Field: Field, Battle: Battle, Mini: Mini, Title: Title, WorldMap: WorldMap,
   Quiz: Quiz, Settings: Settings, QB: QB, Pause: Pause, Toast: null, ZONES: ZONES, S: () => S, prefs: prefs, view: View, snd: Snd, ui: UI,
-  fx: FX, art: ART, spr: SPR, play: (n) => Snd.play(n), sfx: (n) => Snd.sfx(n),
+  fx: FX, art: ART, spr: SPR, rig: SPRP, play: (n) => Snd.play(n), sfx: (n) => Snd.sfx(n),
   goto: (scene) => { Game.scene = scene; if (scene === 'field') Field.build(S.zone); },
   battle: (o) => { Game.enterZone(o.zone || 1); Game.startBattle(Object.assign({ zone: 1, subject: 'kor', name: '굼바', type: 'goomba', hp: 30, maxHp: 30, atk: 6, def: 1, exp: 12, coins: 6, onWin: () => { } }, o)); },
   fps: () => Game.fps,
