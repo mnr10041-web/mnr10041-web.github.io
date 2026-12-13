@@ -1428,6 +1428,14 @@ const ART = {
   /* ── 캐릭터: 마리오 & 루이지 ─────────────────────────── */
   plumber(c, x, y, s, o) {
     o = o || {};
+    /* 원작 공식 2D 이미지 우선 (없으면 아래 Canvas 도형으로 폴백) */
+    const sk = o.who === 'luigi' ? 'luigi' : 'mario';
+    if (SPR.ok(sk)) {
+      SPR.draw(c, sk, x, y, s, {
+        t: o.t, phase: o.phase, face: o.face, pose: o.pose, hurt: o.expr === 'hurt', shadow: true,
+      });
+      return;
+    }
     const lu = o.who === 'luigi';
     const P = lu
       ? { hat: '#22a04b', hatD: '#176f34', shirt: '#22a04b', shirtD: '#176f34', pants: '#2b4fb0', skin: '#ffd0a8', hair: '#2b1a12', shoe: '#5a3413', glow: '#7ef2a2' }
@@ -1632,6 +1640,12 @@ const ART = {
   /* ── 적 ──────────────────────────────────────────────── */
   enemy(c, type, x, y, s, o) {
     o = o || {}; const t = o.t || 0, hurt = o.hurt || 0, face = o.face == null ? -1 : o.face;
+    if (SPR.ok(type)) {
+      SPR.draw(c, type, x, y, s, {
+        t, face, pose: hurt ? 'hurt' : 'walk', phase: t * 1.9, hurt, shadow: true,
+      });
+      return;
+    }
     c.save(); c.translate(x, y); c.scale(face * s, s);
     c.fillStyle = 'rgba(10,20,30,.2)'; c.beginPath(); c.ellipse(0, 1, 15, 4, 0, 0, TAU); c.fill();
     const bob = Math.sin(t * 4) * 1.2;
@@ -1772,6 +1786,12 @@ const ART = {
   /* ── 보스 ────────────────────────────────────────────── */
   boss(c, key, x, y, s, o) {
     o = o || {}; const t = o.t || 0;
+    if (SPR.ok(key)) {
+      SPR.draw(c, key, x, y, s, {
+        t, face: 1, pose: o.hurt ? 'hurt' : 'idle', hurt: o.hurt, shadow: true,
+      });
+      return;
+    }
     c.save(); c.translate(x, y); c.scale(s, s);
     if (o.hurt) { c.globalAlpha = 0.7 + Math.sin(t * 40) * 0.15; }
     const bob = Math.sin(t * 2) * 1.6;
@@ -1989,6 +2009,10 @@ const ART = {
   /* ── NPC ─────────────────────────────────────────────── */
   toad(c, x, y, s, o) {
     o = o || {}; const t = o.t || 0;
+    if (SPR.ok('toad')) {
+      SPR.draw(c, 'toad', x, y, s, { t, face: o.face, pose: 'idle', shadow: true });
+      return;
+    }
     c.save(); c.translate(x, y); c.scale(s * (o.face || 1), s);
     c.translate(0, Math.sin(t * 2.4) * 0.8);
     c.fillStyle = 'rgba(10,20,30,.2)'; c.beginPath(); c.ellipse(0, 1, 13, 4, 0, 0, TAU); c.fill();
@@ -2006,8 +2030,30 @@ const ART = {
     c.fillStyle = '#fff'; circle(c, -5, -44, 1.2); c.fill(); circle(c, 8, -44, 1.2); c.fill();
     c.restore();
   },
+  peach(c, x, y, s, o) {
+    o = o || {}; const t = o.t || 0;
+    if (SPR.ok('peach')) {
+      SPR.draw(c, 'peach', x, y, s, { t, face: o.face, pose: o.pose || 'idle', shadow: true });
+      return;
+    }
+    c.save(); c.translate(x, y); c.scale(s * (o.face || 1), s);
+    c.fillStyle = 'rgba(10,20,30,.18)'; c.beginPath(); c.ellipse(0, 1, 15, 4, 0, 0, TAU); c.fill();
+    c.fillStyle = '#ff9ad5'; c.beginPath(); c.moveTo(0, -34); c.lineTo(-17, 0); c.lineTo(17, 0); c.closePath(); c.fill();
+    c.fillStyle = '#ffd0a8'; circle(c, 0, -44, 10); c.fill();
+    c.fillStyle = '#ffd34d'; circle(c, 0, -53, 5); c.fill();
+    c.restore();
+  },
   starKid(c, x, y, s, o) {
     o = o || {}; const t = o.t || 0;
+    if (SPR.ok('luma')) {
+      c.save();
+      const g = c.createRadialGradient(x, y - 18 * s, 2, x, y - 18 * s, 30 * s);
+      g.addColorStop(0, 'rgba(255,240,150,.45)'); g.addColorStop(1, 'rgba(255,240,150,0)');
+      c.fillStyle = g; c.fillRect(x - 34 * s, y - 52 * s, 68 * s, 58 * s);
+      c.restore();
+      SPR.draw(c, 'luma', x, y, s, { t, pose: 'idle' });
+      return;
+    }
     c.save(); c.translate(x, y); c.scale(s, s); c.translate(0, Math.sin(t * 2.2) * 2);
     const g = c.createRadialGradient(0, -16, 2, 0, -16, 26);
     g.addColorStop(0, 'rgba(255,240,150,.55)'); g.addColorStop(1, 'rgba(255,240,150,0)');
@@ -2020,6 +2066,10 @@ const ART = {
   },
   villager(c, x, y, s, o) {
     o = o || {}; const t = o.t || 0;
+    if (SPR.ok('bluetoad')) {
+      SPR.draw(c, 'bluetoad', x, y, s, { t, face: o.face, pose: 'idle', shadow: true });
+      return;
+    }
     c.save(); c.translate(x, y); c.scale(s * (o.face || 1), s); c.translate(0, Math.sin(t * 2) * 0.7);
     c.fillStyle = 'rgba(10,20,30,.2)'; c.beginPath(); c.ellipse(0, 1, 12, 4, 0, 0, TAU); c.fill();
     c.fillStyle = '#7cc45a'; roundRect(c, -10, -22, 20, 21, 7); c.fill();
@@ -2150,6 +2200,107 @@ const ART = {
     c.fillStyle = gg; this.starShape(c, 0, 0, 13, 5); c.fill();
     c.strokeStyle = '#d99a00'; c.lineWidth = 1.4; c.stroke();
     c.restore();
+  },
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   SPR · 원작 공식 2D 캐릭터 이미지 (assets/mario/)
+   ─ 발(feet) 기준으로 그리고, 숨쉬기·걷기 바운스·점프 기울임·
+     공격 돌진·피격 깜빡임을 이미지 위에 그대로 살린다.
+     이미지가 아직 로드되지 않았거나 실패하면 기존 Canvas 도형으로 폴백.
+   ═══════════════════════════════════════════════════════════════ */
+const SPRITE_DEF = {
+  mario:      { f: 'mario.webp',      h: 58 },
+  luigi:      { f: 'luigi.webp',      h: 60 },
+  toad:       { f: 'toad.webp',       h: 56 },
+  bluetoad:   { f: 'bluetoad.webp',   h: 56 },
+  peach:      { f: 'peach.webp',      h: 66 },
+  luma:       { f: 'luma.webp',       h: 34 },
+  goomba:     { f: 'goomba.webp',     h: 32 },
+  koopa:      { f: 'koopa.webp',      h: 40 },
+  boo:        { f: 'boo.webp',        h: 44 },
+  piranha:    { f: 'piranha.webp',    h: 44 },
+  spiny:      { f: 'spiny.webp',      h: 32 },
+  hammerbro:  { f: 'hammerbro.webp',  h: 46 },
+  beetle:     { f: 'beetle.webp',     h: 32 },
+  goombaKing: { f: 'goombaking.webp', h: 82 },
+  kingBoo:    { f: 'kingboo.webp',    h: 92 },
+  catherine:  { f: 'queenbee.webp',   h: 80 },
+  bowserJr:   { f: 'bowserjr.webp',   h: 76 },
+  dryBowser:  { f: 'drybowser.webp',  h: 96 },
+  bowser:     { f: 'bowser.webp',     h: 108 },
+};
+const SPR = {
+  base: 'assets/mario/',
+  img: {}, ready: {}, failed: {},
+  total: 0, done: 0,
+  load() {
+    const keys = Object.keys(SPRITE_DEF);
+    this.total = keys.length;
+    keys.forEach((k) => {
+      const im = new Image();
+      im.decoding = 'async';
+      im.onload = () => { this.ready[k] = true; this.done++; };
+      im.onerror = () => { this.failed[k] = true; this.done++; };
+      im.src = this.base + SPRITE_DEF[k].f;
+      this.img[k] = im;
+    });
+  },
+  ok(k) { const im = this.img[k]; return !!(this.ready[k] && im && im.naturalWidth > 0); },
+  hOf(k) { return SPRITE_DEF[k] ? SPRITE_DEF[k].h : 40; },
+  /* x, y = 발 위치 / s = 배율 */
+  draw(c, k, x, y, s, o) {
+    o = o || {};
+    const im = this.img[k], def = SPRITE_DEF[k];
+    if (!im || !def) return;
+    const t = o.t || 0, ph = o.phase || 0, pose = o.pose || 'idle';
+    const face = o.face == null ? 1 : (o.face < 0 ? -1 : 1);
+    const sw = Math.sin(ph * TAU);
+    let bob = 0, rot = 0, sx = 1, sy = 1, dx = 0;
+    switch (pose) {
+      case 'idle':
+        bob = Math.sin(t * 2.1) * 0.5; sy = 1 + Math.sin(t * 2.1) * 0.012; sx = 2 - sy; break;
+      case 'walk':
+        bob = Math.abs(sw) * 1.6; rot = sw * 0.04; sy = 1 + Math.abs(sw) * 0.02; sx = 2 - sy; break;
+      case 'run':
+        bob = Math.abs(sw) * 2.3; rot = sw * 0.07; sy = 1 + Math.abs(sw) * 0.03; sx = 2 - sy; break;
+      case 'jump': rot = -0.12; bob = -1; sy = 1.03; sx = 0.98; break;
+      case 'fall': rot = 0.1; bob = -0.5; sy = 0.98; sx = 1.02; break;
+      case 'hurt': rot = 0.16; bob = 0.6; dx = Math.sin(t * 46) * 1.4; break;
+      case 'guard': sy = 0.93; sx = 1.07; rot = -0.06; break;
+      case 'hammer': rot = 0.1; dx = 4; break;
+      case 'attack': rot = 0.12; dx = 7 + Math.sin(t * 22) * 0.6; break;
+      case 'victory': bob = -Math.abs(Math.sin(t * 6.5)) * 2.2; rot = Math.sin(t * 6.5) * 0.05; break;
+      case 'sit': sy = 0.88; bob = 1; break;
+    }
+    if (o.hurt) { bob += 0.6; dx += Math.sin(t * 52) * 1.6; }
+    const H = def.h, Wd = H * (im.naturalWidth / im.naturalHeight);
+    c.save();
+    if (o.shadow) {
+      c.save();
+      c.fillStyle = 'rgba(10,20,30,.22)';
+      c.beginPath(); c.ellipse(x, y + 1, Wd * s * 0.34, 4.2 * s, 0, 0, TAU); c.fill();
+      c.restore();
+    }
+    c.translate(x + dx * face * s, y + bob * s);
+    c.rotate(rot * face);
+    c.scale(face * s * sx, s * sy);
+    if (o.hurt) c.globalAlpha *= 0.55 + 0.45 * Math.abs(Math.sin(t * 26));
+    else if (o.alpha != null) c.globalAlpha *= Math.max(0, Math.min(1, o.alpha));
+    c.drawImage(im, -Wd / 2, -H, Wd, H);
+    c.restore();
+  },
+  /* 대화창·HUD 초상화: (cx, cy) 중심에 boxH 높이로 맞춤 */
+  fit(c, k, cx, cy, boxH, o) {
+    o = o || {};
+    const im = this.img[k];
+    if (!im || !this.ok(k)) return false;
+    const H = boxH, Wd = H * (im.naturalWidth / im.naturalHeight);
+    c.save();
+    if (o.face < 0) { c.translate(cx, cy); c.scale(-1, 1); cx = 0; cy = 0; }
+    c.drawImage(im, cx - Wd / 2, cy - H / 2, Wd, H);
+    c.restore();
+    return true;
   },
 };
 
@@ -3209,10 +3360,17 @@ const Field = {
     c.save();
     c.beginPath(); c.arc(boxX + 52, boxY + 54, 36, 0, TAU); c.clip();
     c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(boxX + 16, boxY + 18, 72, 72);
-    if (line.kind === 'boss') ART.boss(c, this.Z.bossKey, boxX + 52, boxY + 84, 0.42, { t });
-    else if (line.kind === 'star') ART.starKid(c, boxX + 52, boxY + 66, 1.2, { t });
-    else if (line.kind === 'toad') ART.toad(c, boxX + 52, boxY + 92, 1.0, { t, face: 1 });
-    else ART.plumber(c, boxX + 52, boxY + 88, 0.72, { who: 'mario', pose: 'idle', t });
+    if (line.kind === 'boss') {
+      if (!SPR.fit(c, this.Z.bossKey, boxX + 52, boxY + 55, 62)) ART.boss(c, this.Z.bossKey, boxX + 52, boxY + 84, 0.42, { t });
+    } else if (line.kind === 'star') {
+      if (!SPR.fit(c, 'luma', boxX + 52, boxY + 54, 44)) ART.starKid(c, boxX + 52, boxY + 66, 1.2, { t });
+    } else if (line.kind === 'toad') {
+      if (!SPR.fit(c, 'toad', boxX + 52, boxY + 54, 60)) ART.toad(c, boxX + 52, boxY + 92, 1.0, { t, face: 1 });
+    } else if (line.kind === 'villager') {
+      if (!SPR.fit(c, 'bluetoad', boxX + 52, boxY + 54, 58)) ART.villager(c, boxX + 52, boxY + 90, 0.95, { t, face: 1 });
+    } else {
+      if (!SPR.fit(c, 'mario', boxX + 52, boxY + 55, 60)) ART.plumber(c, boxX + 52, boxY + 88, 0.72, { who: 'mario', pose: 'idle', t });
+    }
     c.restore();
     /* 이름 */
     c.fillStyle = line.kind === 'boss' ? '#ff9b8a' : '#ffe9a3';
@@ -3849,7 +4007,7 @@ const Battle = {
       roundRect(c, 18, y, 300, 58, 14);
       c.fillStyle = 'rgba(8,13,30,.78)'; c.fill();
       c.strokeStyle = p.hp > 0 ? 'rgba(140,175,255,.5)' : 'rgba(255,90,90,.6)'; c.lineWidth = 2; c.stroke();
-      ART.plumber(c, 44, y + 52, 0.5, { who: p.id, pose: p.hp > 0 ? 'idle' : 'hurt', t: t + i, face: 1 });
+      ART.plumber(c, 44, y + 52, 0.62, { who: p.id, pose: p.hp > 0 ? 'idle' : 'hurt', t: t + i, face: 1 });
       c.fillStyle = p.hp > 0 ? '#eef3ff' : '#ff9b9b';
       c.font = font(13, 900); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
       c.fillText(partyName(p) + '  Lv.' + p.lv, 66, y + 22);
@@ -4717,8 +4875,9 @@ const Title = {
     }
     /* 주인공 */
     const bounce = Math.sin(t * 2.2) * 2;
-    ART.plumber(c, 648, 500 + bounce, 2.0, { who: 'mario', face: 1, pose: 'idle', t, expr: 'happy' });
-    ART.plumber(c, 762, 506 + Math.sin(t * 2.2 + 0.8) * 2, 1.9, { who: 'luigi', face: -1, pose: 'idle', t: t + 1, expr: 'happy' });
+    ART.plumber(c, 606, 498 + bounce, 2.0, { who: 'mario', face: 1, pose: 'idle', t, expr: 'happy' });
+    ART.plumber(c, 706, 504 + Math.sin(t * 2.2 + 0.8) * 2, 1.9, { who: 'luigi', face: -1, pose: 'idle', t: t + 1, expr: 'happy' });
+    ART.peach(c, 804, 508 + Math.sin(t * 2.2 + 1.6) * 1.6, 1.8, { face: -1, pose: 'idle', t });
     /* 로고 */
     const ly = 128 + Math.sin(t * 1.4) * 2;
     c.save();
@@ -5057,6 +5216,12 @@ const WorldMap = {
       c.fillStyle = sel ? '#2a1a00' : 'rgba(220,232,255,.9)';
       c.fillText(label, nd.x, nd.y + r + 19);
       this.hits.push({ x: nd.x - r, y: nd.y - r - 10, w: r * 2, h: r * 2.4, i });
+      /* 원작 2D 캐릭터: 선택한 섬에 형제와 그 구역 보스 */
+      if (sel) {
+        const gy = nd.y + r * 0.58;
+        SPR.draw(c, 'mario', nd.x - r * 1.42, gy, 0.70, { t, face: 1, pose: 'idle', phase: t * 0.9 });
+        SPR.draw(c, Z.bossKey, nd.x + r * 1.55, gy, 0.50, { t, face: -1, pose: 'idle' });
+      }
     });
     /* 상단 요약 */
     c.save();
@@ -5109,8 +5274,9 @@ const WorldMap = {
       c.strokeStyle = 'rgba(255,120,40,.55)'; c.lineWidth = 2;
       c.beginPath(); c.moveTo(nd.x - 60, nd.y + r * 0.6); c.quadraticCurveTo(nd.x, nd.y + r * 0.35, nd.x + 60, nd.y + r * 0.62); c.stroke();
     } else {
-      /* 섬 장식 — 가장자리 */
-      if (nd.id === 1) {
+      /* 섬 장식 — 가장자리 (선택된 섬은 캐릭터 자리로 비워 둠) */
+      if (!sel) {
+        if (nd.id === 1) {
         ART.mushroom(c, nd.x - 42, nd.y + r * 0.5, 0.95, rnd);
         ART.tree(c, nd.x + 44, nd.y + r * 0.55, 0.55, rnd);
         ART.mushroom(c, nd.x + 24, nd.y + r * 0.22, 0.65, rnd);
@@ -5126,6 +5292,7 @@ const WorldMap = {
       if (nd.id === 3) { ART.palm(c, nd.x - 40, nd.y + r * 0.5, 0.75, rnd); ART.palm(c, nd.x + 46, nd.y + r * 0.55, 0.6, rnd); }
       if (nd.id === 4) { ART.smallDome(c, nd.x - 30, nd.y + r * 0.45, 0.8, rnd); ART.smallDome(c, nd.x + 40, nd.y + r * 0.5, 0.6, rnd); }
       if (nd.id === 5) { ART.column(c, nd.x - 34, nd.y + r * 0.52, 0.7, rnd); ART.column(c, nd.x + 40, nd.y + r * 0.5, 0.55, rnd); }
+      }
       c.fillStyle = 'rgba(255,255,255,.22)';
       c.beginPath(); c.ellipse(nd.x - r * 0.8, nd.y + r * 0.05, r * 0.9, r * 0.2, -0.2, 0, TAU); c.fill();
     }
@@ -5327,7 +5494,8 @@ const Ending = {
     }
     c.globalAlpha = 1;
     ART.plumber(c, 380, 470, 1.9, { who: 'mario', face: 1, pose: 'victory', t });
-    ART.plumber(c, 520, 474, 1.8, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
+    ART.plumber(c, 510, 474, 1.8, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
+    ART.peach(c, 632, 476, 1.75, { face: -1, pose: 'idle', t });
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = font(46, 900); c.lineJoin = 'round';
     c.lineWidth = 12; c.strokeStyle = 'rgba(30,10,10,.8)';
@@ -5561,6 +5729,7 @@ const Game = {
 window.addEventListener('error', (e) => { console.warn('[mario] error', e.message); });
 (function boot() {
   try {
+    SPR.load();
     Game.init();
   } catch (err) {
     console.error(err);
@@ -5574,7 +5743,7 @@ window.addEventListener('error', (e) => { console.warn('[mario] error', e.messag
 window.MARIO = {
   Game: Game, Field: Field, Battle: Battle, Mini: Mini, Title: Title, WorldMap: WorldMap,
   Quiz: Quiz, Settings: Settings, QB: QB, Pause: Pause, Toast: null, ZONES: ZONES, S: () => S, prefs: prefs, view: View, snd: Snd, ui: UI,
-  fx: FX, art: ART, play: (n) => Snd.play(n), sfx: (n) => Snd.sfx(n),
+  fx: FX, art: ART, spr: SPR, play: (n) => Snd.play(n), sfx: (n) => Snd.sfx(n),
   goto: (scene) => { Game.scene = scene; if (scene === 'field') Field.build(S.zone); },
   battle: (o) => { Game.enterZone(o.zone || 1); Game.startBattle(Object.assign({ zone: 1, subject: 'kor', name: '굼바', type: 'goomba', hp: 30, maxHp: 30, atk: 6, def: 1, exp: 12, coins: 6, onWin: () => { } }, o)); },
   fps: () => Game.fps,
