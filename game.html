@@ -30433,14 +30433,15 @@ window.GLBCHAR = (function () {
     const dir = w.dir, side = { x: -dir.z, z: dir.x };
     const topY = w.topY, botY = w.baseY;
     const lip = w._lip || w.lip;
+    const lipTop = (w._lipY != null) ? w._lipY : topY;
     const run = Math.max(1.2, w.fallRun) + 1.4;
-    const dropH = Math.max(0.5, topY - botY);
+    const dropH = Math.max(0.5, lipTop - botY);
     const outMax = Math.min(Math.max(0.7, w.fallRun + 0.35), 0.34 + dropH * 0.26);
     const sink = (w.baseY <= SEA + 0.3) ? 0.36 : 0.16;
     const botY2 = w.baseY - sink;
     /* 넘어가는 둥근 턱(roll) — 턱 바로 뒤에서 시작해 조금씩 앞으로 넘어간다.
        개울 끝의 넘어가는 물결(curl)이 이 위를 덮으므로 흙마루가 보이지 않는다. */
-    const yTop = topY + 0.04;
+    const yTop = lipTop + 0.04;
     const rollBack = 0.08, rollR = Math.min(0.62, Math.max(0.34, dropH * 0.14));
     const prof = [];
     for (let c = 0; c <= cols; c++) {
@@ -30488,7 +30489,7 @@ window.GLBCHAR = (function () {
         /* 넘어가는 구간에서는 roll 곡선이 이기고, 다 넘어간 뒤에는 절벽면·중력 곡선을 따른다 */
         const sFall = (roll >= 1) ? Math.max(sRoll, sFace, sFree) : sRoll;
         const s = sFall + 0.02 + lift;
-        const bow = (0.14 + lift * 0.55) * Math.sin(u * Math.PI) * (roll >= 0.98 ? 1 : roll);
+        const bow = (0.06 + lift * 0.35) * Math.sin(u * Math.PI) * (roll >= 0.98 ? 1 : roll * roll);
         pos.push(lip.x + dir.x * s + side.x * lat2 + dir.x * bow, y,
                  lip.z + dir.z * s + side.z * lat2 + dir.z * bow);
         uv.push(u * 2.2, t * 2.6);
@@ -30573,21 +30574,66 @@ window.GLBCHAR = (function () {
       const Wd = w.width || 2.4, dir = w.dir, side = { x: -dir.z, z: dir.x };
       const lipR = wfRefineLip(w);
       w._lip = lipR;
+      w._lipY = null;
+      /* 58차 — 정제된 턱 뒤에 낮은 선반(단)이 있으면 그 선반 끝까지 물을 흘려 보내고
+         선반 끝을 진짜 턱으로 삼는다(절벽과 물막 사이에 흔마루가 끼는 것을 막는다). */
+      let lipEdge = null;
+      try {
+        const y0 = surfaceY(lipR.x, lipR.z);
+        let yPrev = y0;
+        let cur = { x: lipR.x, z: lipR.z, s: lipR.s };
+        for (let s = 0.12; s <= 2.6; s += 0.12) {
+          const x = lipR.x + dir.x * s, z = lipR.z + dir.z * s;
+          if (W.isWater(x, z)) break;
+          const y = surfaceY(x, z);
+          if (y < yPrev - 0.10) break;       /* 이보다 급하면 선반이 아니라 절벽 */
+          if (y > yPrev + 0.30) break;       /* 다시 솟음 */
+          if (y0 - y > 0.40) break;          /* 턱에서 0.4m 넘게 내려가면 선반이 아니다 */
+          cur = { x: x, z: z, s: lipR.s + s };
+          yPrev = y;
+        }
+        if (Math.hypot(cur.x - lipR.x, cur.z - lipR.z) > 0.5) lipEdge = cur;
+      } catch (e) { lipEdge = null; }
+      if (lipEdge) {
+        w._lip = lipEdge;
+        try { w._lipY = Math.min(w.topY, surfaceY(lipEdge.x, lipEdge.z) + 0.05); } catch (e) { }
+      }
       /* ① 위쪽 웅덩이 */
       if (w.pond) wfPondMesh(w.pond, true, true);
       /* ② 웅덩이 → 턱 개울 — 턱 끝에서 물이 둥글게 넘어가도록 개울 끝을 조금 더 앞·아래로 이어 준다
          58차 — 개울 끝과 물막 첫 줄 사이의 흙마루 틈을 없애는 연결부(넘어가는 물결) */
       if (w.up && w.up.length > 1) {
-        const pts = w.up.map(function (p) { return { x: p.x, z: p.z, y: p.y != null ? p.y : p.h }; });
-        pts[pts.length - 1] = { x: lipR.x, z: lipR.z, y: w.topY };
-        /* 넘어가는 구간 — 턱 앞으로 0.02→ 0.42m, 수면은 0.05→ 0.46m 내려간다 */
+        let pts = w.up.map(function (p) { return { x: p.x, z: p.z, y: p.y != null ? p.y : p.h }; });
+        /* 58차 — 정제된 턱(lipR)이 계획 턱보다 뒤로 당겨졌으면(절벽 틈 위에 걸친 경우)
+           마지막 점만 바꾸면 개울 띠가 허공으로 길게 뻥다지므로, 턱 앞으로 넘어간 점들은 잘라 내고
+           개울이 정확히 턱에서 끝나게 한다(물이 절벽 밖으로 삐져나오지 않게). */
+        const sOf = function (p) { return dir.x * (p.x - w.lip.x) + dir.z * (p.z - w.lip.z); };
+        const lipS = (w._lip && w._lip.s != null) ? w._lip.s : 0;
+        if (lipS < -0.05) {
+          const keep = pts.filter(function (p) { return sOf(p) < lipS - 0.04; });
+          if (keep.length >= 2) pts = keep;
+        }
+        pts.push({ x: lipR.x, z: lipR.z, y: w.topY });
+        /* 선반이 있으면 선반 끝(lipEdge)까지 지면을 따라 수면을 이어 준다 */
+        if (lipEdge) {
+          const dl = Math.hypot(lipEdge.x - lipR.x, lipEdge.z - lipR.z);
+          const n2 = Math.max(1, Math.ceil(dl / 0.32));
+          for (let k = 1; k <= n2; k++) {
+            const t2 = k / n2;
+            const x2 = lipR.x + (lipEdge.x - lipR.x) * t2, z2 = lipR.z + (lipEdge.z - lipR.z) * t2;
+            pts.push({ x: x2, z: z2, y: Math.min(w.topY, surfaceY(x2, z2) + 0.06) });
+          }
+        }
+        const EL = w._lip || lipR;
+        const ELY = (w._lipY != null) ? w._lipY : w.topY;
+        /* 넘어가는 구간 — 턱 앞으로 0.03→ 0.42m, 수면은 0.02→ 0.46m 내려간다 */
         const rollR2 = Math.min(0.62, Math.max(0.34, (w.topY - w.baseY) * 0.14));
         const curl = [
           { s: 0.03, dy: 0.02 }, { s: 0.10, dy: 0.06 }, { s: 0.20, dy: 0.14 },
           { s: 0.31, dy: 0.26 }, { s: 0.42, dy: rollR2 * 0.72 }
         ];
         curl.forEach(function (c2) {
-          pts.push({ x: lipR.x + dir.x * c2.s, z: lipR.z + dir.z * c2.s, y: w.topY + 0.03 - c2.dy });
+          pts.push({ x: EL.x + dir.x * c2.s, z: EL.z + dir.z * c2.s, y: ELY + 0.03 - c2.dy });
         });
         wfRibbon('pond', pts, Wd * 0.72, Wd * 0.94, 0.05, 2.2);
         wfRibbon('white', pts, Wd * 0.10, Wd * 0.14, 0.07, 2.9);
@@ -50469,7 +50515,7 @@ window.GLBCHAR = (function () {
         /* 폭포 턱(꺾이는 경계) 상태 — 개울 끝 수면과 물막 첫 줄의 틈 */
         lip: function (i) {
           const w = (W.waterfalls || [])[i || 0]; if (!w) return null;
-          const dir = w.dir;
+          const dir = w.dir, EL = w._lip || w.lip, ELY = (w._lipY != null) ? w._lipY : w.topY;
           const up = w.up || [], last = up.length ? up[up.length - 1] : null;
           const sheetTop = [];
           (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) {
@@ -50478,19 +50524,20 @@ window.GLBCHAR = (function () {
             const a = m.geometry.attributes.position.array;
             let best = null;
             for (let k = 0; k < a.length; k += 3) {
-              const dx = a[k] - w.lip.x, dz = a[k + 2] - w.lip.z;
+              const dx = a[k] - EL.x, dz = a[k + 2] - EL.z;
               const lat = Math.abs(-dir.z * dx + dir.x * dz);
               if (lat > (w.width || 2) * 0.6) continue;
               const along = dir.x * dx + dir.z * dz;
               if (Math.abs(along) > 12) continue;
-              if (a[k + 1] < w.topY - 0.35 || a[k + 1] > w.topY + 0.3) continue;
+              if (a[k + 1] > ELY + 0.25) continue;
               if (!best || a[k + 1] > best.y) best = { y: a[k + 1], along: +along.toFixed(2) };
             }
-            if (best) sheetTop.push({ mesh: m.name, y: +best.y.toFixed(3), along: best.along });
+            if (best) sheetTop.push({ mesh: m.name, y: +best.y.toFixed(3), along: best.along, dy: +(best.y - ELY).toFixed(3) });
           });
           return { i: i, topY: +w.topY.toFixed(2), lipY: +w.lipY.toFixed(2), baseY: +w.baseY.toFixed(2),
+            lipYEff: +ELY.toFixed(2),
             lip: { x: +w.lip.x.toFixed(2), z: +w.lip.z.toFixed(2) },
-            meshLip: w._lip ? { x: +w._lip.x.toFixed(2), z: +w._lip.z.toFixed(2), s: +w._lip.s.toFixed(2) } : null,
+            meshLip: EL ? { x: +EL.x.toFixed(2), z: +EL.z.toFixed(2), s: +(EL.s != null ? EL.s : 0).toFixed(2) } : null,
             streamEnd: last ? { x: +last.x.toFixed(2), z: +last.z.toFixed(2), y: +(last.y != null ? last.y : last.h).toFixed(2),
               along: +(dir.x * (last.x - w.lip.x) + dir.z * (last.z - w.lip.z)).toFixed(2) } : null,
             sheetTop: sheetTop };
