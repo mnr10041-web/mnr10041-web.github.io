@@ -14,7 +14,7 @@
    · 이 페이지도 sw.js 를 직접 등록하고, 새 워커가 활성화되면 한 번만 새로고침한다.
    · 게임을 하는 중(게임 화면)이면 끊지 않고, 게임 선택 화면으로 돌아왔을 때 적용한다. */
 (function () {
-  var V = 'v57';
+  var V = 'v58';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -7368,12 +7368,18 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     },
 
     /* ── 항해 노래 재생 — seconds 초 동안 한 곡을 연주하고 스스로 멈춘다 ──
-       which 를 주지 않으면 random(직전 곡은 피함). 음소거(bgmOn=false)면 연주하지 않는다. */
+       which 를 주지 않으면 random(직전 곡은 피함).
+       58차 — 두 가지를 고쳤다.
+         ① 마디 수(song.bars)가 배열로 남아 선율·코드가 통째로 빠지던 버그
+         ② 배경음(BGM)이 꺼져 있으면 뱃노래도 아예 안 나왔다(사용자 저장 설정 poko.bgm=false).
+            '뱃노래 듣기'·출항처럼 **직접 부른 노래**는 force 로 배경음 설정과 상관없이 들려준다.
+            (설정 값은 바꾸지 않는다 — 그녀가 고른 배경음 설정은 그대로 둔다) */
     voyage: { on: false, idx: -1, name: '', timer: null, song: null, step: 0, nextTime: 0, endAt: 0, dur: 0 },
-    startVoyageSong: function (seconds, which, onEnd) {
+    startVoyageSong: function (seconds, which, onEnd, force) {
       const dur = Math.max(1, seconds || 20);
       this.stopVoyageSong();
-      if (!this.bgmOn) { return { ok: false, muted: true, idx: -1, name: '', dur: dur }; }
+      const muted = !this.bgmOn;
+      if (muted && !force) { return { ok: false, muted: true, idx: -1, name: '', dur: dur }; }
       this.resume();
       if (!this.ctx) { return { ok: false, muted: false, idx: -1, name: '', dur: dur }; }
       const list = this.VOYAGE_SONGS;
@@ -7385,19 +7391,22 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         const ex = this.expandBar;
         song = Object.assign({}, song, { lead: (song.bars || []).map(function (b) { return ex(b); }) });
       }
-      song.bars = song.bars || song.lead.length;
+      /* 58차 — 예전에는 song.bars 가 '마디 문자열 배열'인 재로 남아 (step/16) % bars 가 NaN 이 되었고,
+         그러면 playStep 이 song.lead[NaN]·song.chords[NaN] 을 읽어 **리드 선율과 코드 진행이 통째로 빠졌다**
+         (드럼·패드만 남아 뱃노래가 안 들리는 원인). 이제 마디 수(number)를 확실하게 넣는다. */
+      song.bars = (typeof song.bars === 'number' && song.bars > 0) ? song.bars : ((song.lead && song.lead.length) || 8);
       this.lastVoyageIdx = idx;
       const now = this.ctx.currentTime;
       const v = this.voyage = {
         on: true, idx: idx, name: song.name, mood: song.mood, song: song, step: 0,
-        nextTime: now + 0.08, endAt: now + dur, dur: dur, onEnd: onEnd || null, timer: null
+        nextTime: now + 0.08, endAt: now + dur, dur: dur, onEnd: onEnd || null, timer: null, force: !!force
       };
       try { this.musicBus.gain.cancelScheduledValues(now); this.musicBus.gain.setValueAtTime(0.5, now); } catch (e) { }
       const self = this;
       const tick = function () {
         const vv = self.voyage;
         if (!vv || !vv.on || !self.ctx) return;
-        if (!self.bgmOn) { self.stopVoyageSong(); return; }
+        if (!self.bgmOn && !vv.force) { self.stopVoyageSong(); return; }
         const t = self.ctx.currentTime;
         if (t >= vv.endAt) { self.stopVoyageSong(true); return; }
         const spb = 60 / song.bpm / 4;                 /* 16분음표 한 칸 */
@@ -7416,7 +7425,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       };
       v.timer = setInterval(tick, 60);
       tick();
-      return { ok: true, muted: false, idx: idx, name: song.name, mood: song.mood, dur: dur, bpm: song.bpm };
+      return { ok: true, muted: muted, forced: !!force, idx: idx, name: song.name, mood: song.mood, dur: dur, bpm: song.bpm };
     },
     stopVoyageSong: function (ended) {
       const v = this.voyage;
@@ -7509,7 +7518,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
 
     playStep: function (song, step, t, spb) {
       const s = this;
-      const bars = song.bars;
+      const bars = (typeof song.bars === 'number' && song.bars > 0) ? song.bars : ((song.lead && song.lead.length) || 8);
       const bar = Math.floor(step / 16) % bars;
       const k = step % 16;
       const line = song.lead[bar] || '';
@@ -30414,7 +30423,12 @@ window.GLBCHAR = (function () {
     }
     wfPush(k, pos, uv, idx);
   }
-  /* 절벽 물막 — 높이마다 지형에 닿는 거리와 중력 낙하 중 바깥 쪽을 따라간다 */
+  /* 절벽 물막 — 높이마다 지형에 닿는 거리와 중력 낙하 중 바깥 쪽을 따라간다
+     58차 — 사용자: "물이 꺾어져서 떨어지는 절벽의 경계가 아직도 물이 끊어진 느낌이 나
+              물이 자연스럽게 연결돼서 떨어지는 느낌으로 연결해줘"
+       · 물막의 첫 줄이 턱에서 0.15m 앞(t=0)에 떨어져 있어 개울 끝과 물막 사이에 흙마루가 얇게 보였다.
+         이제 물막은 **턱 뒤 0.55m에서 개울 수면 높이로 시작해 턱을 둥글게 감싸 넘어가도록**(roll)
+         휘어져 내려가고, 그 아래에서만 절벽면·중력 곡선을 따른다. */
   function wfFallSheet(k, w, width, lift, rows, cols) {
     const dir = w.dir, side = { x: -dir.z, z: dir.x };
     const topY = w.topY, botY = w.baseY;
@@ -30424,6 +30438,10 @@ window.GLBCHAR = (function () {
     const outMax = Math.min(Math.max(0.7, w.fallRun + 0.35), 0.34 + dropH * 0.26);
     const sink = (w.baseY <= SEA + 0.3) ? 0.36 : 0.16;
     const botY2 = w.baseY - sink;
+    /* 넘어가는 둥근 턱(roll) — 턱 바로 뒤에서 시작해 조금씩 앞으로 넘어간다.
+       개울 끝의 넘어가는 물결(curl)이 이 위를 덮으므로 흙마루가 보이지 않는다. */
+    const yTop = topY + 0.04;
+    const rollBack = 0.08, rollR = Math.min(0.62, Math.max(0.34, dropH * 0.14));
     const prof = [];
     for (let c = 0; c <= cols; c++) {
       const lat = (c / cols - 0.5) * width;
@@ -30449,27 +30467,36 @@ window.GLBCHAR = (function () {
     const prev = [];
     for (let r = 0; r <= rows; r++) {
       const t = r / rows;
-      const y = topY + (botY2 - topY) * t;
+      const y = yTop + (botY2 - yTop) * t;
+      const d = yTop - y;
+      const roll = Math.max(0, Math.min(1, d / Math.max(0.05, rollR)));
+      const ease = 1 - Math.cos(roll * Math.PI / 2);
+      const sRoll = -rollBack * (1 - ease) + 0.12 * ease;
       for (let c = 0; c <= cols; c++) {
         const u = c / cols;
         const lat = (u - 0.5) * width;
-        let sGround = sAt(prof[c], y);
-        if (r) sGround = Math.max(sGround, prev[c] || 0);
-        prev[c] = sGround;
-        if (!r) sGround = -0.10 + lift * 2;
-        const sFree = outMax * Math.sqrt(Math.max(0, Math.min(1, (topY - y) / Math.max(0.2, dropH))));
+        /* 턱 위(개울) 쪽 지형면은 무시한다 — 그 구간은 물이 흙 위를 흐르는 개울이다 */
+        const g = sAt(prof[c], y);
+        const sGround = g > 0.02 ? g : 0;
+        const sFace = r ? Math.max(sGround, prev[c] || 0) : sGround;
+        prev[c] = sFace;
+        const sFree = outMax * Math.sqrt(Math.max(0, Math.min(1, d / Math.max(0.2, dropH))));
         const flare = 1 + 0.10 * Math.max(0, t - 0.74) / 0.26;
-        const lat2 = lat * flare;
-        const s = Math.max(sGround, sFree) + 0.10 + lift;
-        const bow = (0.14 + lift * 0.55) * Math.sin(u * Math.PI);
+        /* 턱 바로 아래는 살짝 좁혔다가(목) 곧 제 폭으로 — 옆으로 삐져나온 자락이 생기지 않게 */
+        const neck = 0.86 + 0.14 * Math.min(1, t / 0.16);
+        const lat2 = lat * flare * neck;
+        /* 넘어가는 구간에서는 roll 곡선이 이기고, 다 넘어간 뒤에는 절벽면·중력 곡선을 따른다 */
+        const sFall = (roll >= 1) ? Math.max(sRoll, sFace, sFree) : sRoll;
+        const s = sFall + 0.02 + lift;
+        const bow = (0.14 + lift * 0.55) * Math.sin(u * Math.PI) * (roll >= 0.98 ? 1 : roll);
         pos.push(lip.x + dir.x * s + side.x * lat2 + dir.x * bow, y,
                  lip.z + dir.z * s + side.z * lat2 + dir.z * bow);
         uv.push(u * 2.2, t * 2.6);
       }
     }
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const a = r * (cols + 1) + c, b = a + 1, d = a + (cols + 1), e = d + 1;
-      idx.push(a, d, b, b, d, e);
+      const a = r * (cols + 1) + c, b = a + 1, d2 = a + (cols + 1), e = d2 + 1;
+      idx.push(a, d2, b, b, d2, e);
     }
     wfPush(k, pos, uv, idx);
   }
@@ -30548,16 +30575,26 @@ window.GLBCHAR = (function () {
       w._lip = lipR;
       /* ① 위쪽 웅덩이 */
       if (w.pond) wfPondMesh(w.pond, true, true);
-      /* ② 웅덩이 → 턱 개울 */
+      /* ② 웅덩이 → 턱 개울 — 턱 끝에서 물이 둥글게 넘어가도록 개울 끝을 조금 더 앞·아래로 이어 준다
+         58차 — 개울 끝과 물막 첫 줄 사이의 흙마루 틈을 없애는 연결부(넘어가는 물결) */
       if (w.up && w.up.length > 1) {
         const pts = w.up.map(function (p) { return { x: p.x, z: p.z, y: p.y != null ? p.y : p.h }; });
         pts[pts.length - 1] = { x: lipR.x, z: lipR.z, y: w.topY };
+        /* 넘어가는 구간 — 턱 앞으로 0.02→ 0.42m, 수면은 0.05→ 0.46m 내려간다 */
+        const rollR2 = Math.min(0.62, Math.max(0.34, (w.topY - w.baseY) * 0.14));
+        const curl = [
+          { s: 0.03, dy: 0.02 }, { s: 0.10, dy: 0.06 }, { s: 0.20, dy: 0.14 },
+          { s: 0.31, dy: 0.26 }, { s: 0.42, dy: rollR2 * 0.72 }
+        ];
+        curl.forEach(function (c2) {
+          pts.push({ x: lipR.x + dir.x * c2.s, z: lipR.z + dir.z * c2.s, y: w.topY + 0.03 - c2.dy });
+        });
         wfRibbon('pond', pts, Wd * 0.72, Wd * 0.94, 0.05, 2.2);
         wfRibbon('white', pts, Wd * 0.10, Wd * 0.14, 0.07, 2.9);
       }
-      /* ③ 절벽 물막 */
-      wfFallSheet('water', w, Wd * 0.96, 0.05, 15, 9);
-      wfFallSheet('white', w, Wd * 0.48, 0.085, 15, 5);
+      /* ③ 절벽 물막 — 턱 뒤에서 시작해 둥글게 넘어간다(rows 를 늘려 곡선을 부드럽게) */
+      wfFallSheet('water', w, Wd * 0.96, 0.05, 22, 9);
+      wfFallSheet('white', w, Wd * 0.48, 0.085, 20, 5);
       /* ④ 아래 물길 */
       if (w.lo && w.lo.length > 1) {
         const pts = w.lo.map(function (p) { return { x: p.x, z: p.z, y: p.y != null ? p.y : p.h }; });
@@ -31698,6 +31735,105 @@ window.GLBCHAR = (function () {
     });
   }
 
+  /* ══════════ 58차 — 2·3단 고지대 자연 조경 ══════════
+     사용자: "자연배경에서 높은 2단 3단 높이의 배경들의 꾸밈이 너무 단조로워
+               평지처럼 나무, 바위, 꽃 등 자연 조경을 다양하게 꾸며줘"
+     · 지금까지는 타일 종류(GRASS·DEEPGRASS·ROCK)별 확률만으로 나무·바위·꽃을 놓아,
+       넓은 고지대 평탄면이 거의 빈 잔디처럼 보였다(높은 대역 밀도가 평지의 1/10 수준).
+     · 바다보다 2.6m 이상 높은 평탄면(경사·절벽 끝 제외)에 나무·바위·꽃·풀덤불을 고른다.
+     · 이미 쓰는 InstancedMesh 목록(W.trees·W.rocks·W.flowers·W.bushes)에만 더하므로
+       새 지오메트리·재질·드로우콜이 늘지 않는다(태플릿 성능 그대로).
+     · 폭포(웅덩이·개울·턱·아래 물길)·건물·문 앞·물가 2칸은 비워 둔다. */
+  let HL_STATS = null;
+  function decorateHighlands() {
+    const N = SIZE * SIZE;
+    const skip = new Uint8Array(N);
+    function mark(x, z, r) {
+      const x0 = Math.max(2, Math.floor(x - r)), x1 = Math.min(SIZE - 3, Math.ceil(x + r));
+      const z0 = Math.max(2, Math.floor(z - r)), z1 = Math.min(SIZE - 3, Math.ceil(z + r));
+      for (let z2 = z0; z2 <= z1; z2++) for (let x2 = x0; x2 <= x1; x2++) {
+        if (Math.hypot(x2 + 0.5 - x, z2 + 0.5 - z) <= r) skip[z2 * SIZE + x2] = 1;
+      }
+    }
+    (W.waterfalls || []).forEach(function (w) {
+      if (w.pond) mark(w.pond.x, w.pond.z, w.pond.r * 1.5 + 0.6);
+      (w.up || []).forEach(function (p) { mark(p.x, p.z, 2.4); });
+      (w.lo || []).forEach(function (p) { mark(p.x, p.z, 2.1); });
+      if (w.lip) mark(w.lip.x, w.lip.z, 3.4);
+      if (w.pool) mark(w.pool.x, w.pool.z, 2.8);
+      if (w.top) mark(w.top.x, w.top.z, 2.4);
+    });
+    (W.buildings || []).forEach(function (b) {
+      mark(b.cx, b.cy, Math.max(b.w || 6, b.h || 6) * 0.72 + 2.2);
+    });
+    const GRASSY = {}; GRASSY[T.GRASS] = 1; GRASSY[T.DEEPGRASS] = 1; GRASSY[T.FOREST] = 1; GRASSY[T.MEADOW] = 1; GRASSY[T.FLOWER] = 1;
+    const R = mulberry32(582213);
+    const MINH = SEA + 2.6, TOPH = SEA + 4.8;
+    const st = { tiles: 0, trees: 0, rocks: 0, flowers: 0, bushes: 0, high: 0 };
+    for (let y = 3; y < SIZE - 3; y++) {
+      for (let x = 3; x < SIZE - 3; x++) {
+        const i = y * SIZE + x;
+        const h = W.h[i];
+        if (h < MINH) continue;
+        if (skip[i]) continue;
+        if (W.isWater(x + 0.5, y + 0.5)) continue;
+        if (W.block[i]) continue;
+        const t = W.type[i];
+        if (t === T.PATH || t === T.PLAZA || t === T.FARM || t === T.TOWN || t === T.CLIFF || t === T.SNOW || t === T.MOUNTAIN) continue;
+        const grassy = !!GRASSY[t], rocky = (t === T.ROCK);
+        if (!grassy && !rocky) continue;
+        if (W.nearDoor && W.nearDoor(x + 0.5, y + 0.5)) continue;
+        if (W.inEntry && W.inEntry(x + 0.5, y + 0.5)) continue;
+        /* 절벽 끝·급경사 제외 — 주변 8칸과 0.85m 넘게 차이 나면 놓지 않는다 */
+        let lo = h, ok = true;
+        for (let k = 0; k < 8 && ok; k++) {
+          const dx = [1, -1, 0, 0, 1, 1, -1, -1][k], dz = [0, 0, 1, -1, 1, -1, 1, -1][k];
+          const j = W.at(x + dx, y + dz);
+          if (j < 0) { ok = false; break; }
+          if (W.type[j] === T.WATER || W.type[j] === T.LAKE) { ok = false; break; }
+          if (W.h[j] < lo) lo = W.h[j];
+        }
+        if (!ok || h - lo > 0.85) continue;
+        /* 물가 2칸은 비운다 */
+        let wet = false;
+        for (let dz = -2; dz <= 2 && !wet; dz++) for (let dx = -2; dx <= 2; dx++) {
+          if (W.isWater(x + dx + 0.5, y + dz + 0.5)) { wet = true; break; }
+        }
+        if (wet) continue;
+        st.tiles++;
+        const high = h >= TOPH;
+        if (high) st.high++;
+        const r = R();
+        if (grassy) {
+          const pT = high ? 0.075 : 0.055;
+          const pR = high ? 0.040 : 0.032;
+          const pF = 0.072;
+          const pB = 0.045;
+          if (r < pT) {
+            W.trees.push({ x: x + 0.25 + R() * 0.5, y: y + 0.25 + R() * 0.5, kind: R() < 0.18 ? 1 : 0 });
+            st.trees++;
+          } else if (r < pT + pR) {
+            W.rocks.push({ x: x + 0.5, y: y + 0.5, s: 0.45 + R() * 0.6 });
+            st.rocks++;
+          } else if (r < pT + pR + pF) {
+            const cx = x + 0.5, cz2 = y + 0.5;
+            for (let q = 0; q < 2; q++) W.flowers.push({ x: cx + (R() - 0.5) * 0.8, y: cz2 + (R() - 0.5) * 0.8, c: R() });
+            st.flowers += 2;
+          } else if (r < pT + pR + pF + pB) {
+            W.bushes.push({ x: x + 0.5 + (R() - 0.5) * 0.5, y: y + 0.5 + (R() - 0.5) * 0.5 });
+            st.bushes++;
+          }
+        } else if (rocky) {
+          if (r < 0.075) { W.rocks.push({ x: x + 0.5, y: y + 0.5, s: 0.5 + R() * 0.8 }); st.rocks++; }
+          else if (r < 0.075 + 0.022) { W.flowers.push({ x: x + 0.5, y: y + 0.5, c: R() }); st.flowers++; }
+          else if (r < 0.075 + 0.022 + 0.020) { W.trees.push({ x: x + 0.3 + R() * 0.4, y: y + 0.3 + R() * 0.4, kind: 0 }); st.trees++; }
+        }
+      }
+    }
+    HL_STATS = st;
+    return st;
+  }
+
   function buildProps() {
     /* 1) 청크별 색인 — 나무·바위·꽃·풀숲 */
     W.bushes = [];
@@ -31715,6 +31851,8 @@ window.GLBCHAR = (function () {
       }
     }
     PROP_BUSH_LIST = W.bushes;
+    /* 58차 — 높은 2·3단 평탄 지대에도 평지처럼 나무·바위·꽃·풀덤불(같은 InstancedMesh 에 더한다) */
+    try { decorateHighlands(); PROP_BUSH_LIST = W.bushes; } catch (e) { try { console.warn('highland props', e); } catch (e2) { } }
     function indexOf(kind) {
       const arr = propList(kind);
       for (let i = 0; i < arr.length; i++) {
@@ -34861,7 +34999,7 @@ window.GLBCHAR = (function () {
         '<br><small>괴력은 <b>폭발·건축·분쇄</b>, 자석은 <b>수납·발전·탐색·리사이클</b>, 액체흡입은 <b>먹보·급수·재배</b> 특기에서도 배울 수 있어요. 타입 조건은 그대로예요.</small><br><small>4 / 12</small>',
       '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 물가에서 「바다에 들어가기」로 물 위를 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. <b>활공</b>·<b>자석</b> 변신 중에는 바다·강·호수 위를 <b>그대로 날아서</b> 건널 수 있어요(물에 빠지지 않아요). <b>도약</b>·<b>활공</b>은 ★단계가 오를수록 <b>더 높은 자연 고지대·고원·절벽</b>을 넘어가고(도약 1.9→6.3m · 활공 2.4→7.2m), 메인섬 10곳·서브섬 10곳, 모두 <b>폭포 20곳</b>이 있어요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
       '<b>⑤ 기술 진화(★)</b><br>기술을 쓸수록 사용 횟수가 쌓이고, 주인공 레벨이 오르면 <b>★2~★5</b>로 진화해요(★2=사용 5회·Lv.3, ★3=15회·Lv.6, ★4=30회·Lv.12, ★5=50회·Lv.20). 조건을 채우면 그 자리에서 바로 진화하고, 단계가 높을수록 효과가 커지는 대신 <b>쿨타임이 한 단계씩 길어져요</b>(★1 6초 → ★5 26초). 쿨타임은 <b>10번 사용할 때매다 1번</b>만 걸려요. 단, <b>이동 기술</b>(수상이동·잠수·활공·구르기·도약·폭포오르기·순간이동)은 ★와 상관없이 <b>쿨타임이 없어요</b>.<br><small>6 / 12</small>',
-      '<b>⑥ 재료 가공</b><br>가공은 <b>포켓몬의 집 안</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯, 빈병=유리블록)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥, 타이어=고무타일, 해진 신발=천, 천=밧줄)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석·재활용 철판, 철광석=철사, 쓰레기봉투=재활용 벽돌)<br>· <b>물</b> → <b>물대포</b> (점토+모래=진흙, 점토=젖은 점토, 모래=소금, 돌+풀=이끼 낀 돌 — 꾸왁스·꼬부기·라프라스 같은 물 타입의 집)<br>· 얼음·독·에스퍼·고스트·페어리 타입은 네 가공과 맞지 않아 집에서 가공을 하지 않아요.<br>· 분류로 모은 깡통·빈병·해진 신발·타이어·쓰레기봉투도 이 가공으로 <b>재활용 철판·유리블록·고무타일·재활용 벽돌·천·밧줄</b>이 되어 건축에 그대로 쓰여요.<br><small>7 / 12</small>',
+      '<b>⑥ 재료 가공</b><br>가공은 <b>그 포켓몬의 집(집 안·집 앞)</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요. 길에서 만난 포켓몬과의 대화로는 가공이 열리지 않아요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯, 빈병=유리블록)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥, 타이어=고무타일, 해진 신발=천, 천=밧줄)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석·재활용 철판, 철광석=철사, 쓰레기봉투=재활용 벽돌)<br>· <b>물</b> → <b>물대포</b> (점토+모래=진흙, 점토=젖은 점토, 모래=소금, 돌+풀=이끼 낀 돌 — 꾸왁스·꼬부기·라프라스 같은 물 타입의 집)<br>· 얼음·독·에스퍼·고스트·페어리 타입은 네 가공과 맞지 않아 집에서 가공을 하지 않아요.<br>· 분류로 모은 깡통·빈병·해진 신발·타이어·쓰레기봉투도 이 가공으로 <b>재활용 철판·유리블록·고무타일·재활용 벽돌·천·밧줄</b>이 되어 건축에 그대로 쓰여요.<br><small>7 / 12</small>',
       '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 <b>확장</b>해서 계단으로 2·3층과 지하 창고까지 쓸 수 있어요.<br><small>8 / 12</small>',
       '<b>⑧ 박물관·도감</b><br>잡은 곤충·물고기·화석·아이템을 박물관에 <b>기증</b>하면 전시관이 채워지고 해설을 읽을 수 있어요. 도감(📖)은 곤충 200·식물 200·해양 200·나무 50종이에요.<br><small>9 / 12</small>',
       '<b>⑨ 생활</b><br>밭을 고르고 씨앗을 심어 물을 주면 시간이 지나 수확해요. 요리는 Lv.10부터, 재료로 만든 음식은 <b>기력(⚡) 회복</b>과 버프를 주고, 약을 먹어도 기력이 회복되고 상태이상이 낳아요. 상점은 매주 5종씩 새로 들어와요.<br><small>10 / 12</small>',
@@ -34922,7 +35060,14 @@ window.GLBCHAR = (function () {
       : '어서 오세요! 오늘 남은 출항은 <b>' + left + ' / ' + LAPRAS_DAILY + '회</b>예요. 어느 섬으로 모실까요?';
     showDialog('⛵ 라프라스 선장', body, [
       { label: PS.currentIsland ? '🏝️ 포코피아 섬으로 돌아가기' : '⛵ 배 부르기', run: function () { closeDialog(); openPanel('dock'); } },
-      { label: '🎵 뱃노래 듣기', run: function () { try { if (window.SND && SND.startVoyageSong) SND.startVoyageSong(6, null, null); } catch (e) { } toast('🎵 라프라스 선장이 뱃노래를 불러요~ ♪'); } },
+      { label: '🎵 뱃노래 듣기', run: function () {
+        let r = null;
+        try { if (window.SND && SND.startVoyageSong) r = SND.startVoyageSong(8, null, null, true); } catch (e) { }
+        if (r && r.ok) toast(r.muted
+          ? '🎵 ' + (r.name || '뱃노래') + ' — 배경음이 꺼져 있어 이 노래만 들려드려요'
+          : '🎵 ' + (r.name || '뱃노래') + '을(를) 불러요~ ♪');
+        else toast('🎵 뱃노래를 부르려는데 소리를 켤 수 없어요 — 화면을 한 번 누르고 다시 불러 주세요');
+      } },
       { label: '닫기', run: closeDialog }
     ]);
   }
@@ -34937,15 +35082,19 @@ window.GLBCHAR = (function () {
     ];
     /* 집이 있는 주민만 '집 구경' (캠핑장 방문객은 집이 없다) */
     if (typeof n.slot === 'number') acts.push({ label: '🏡 집 구경', run: function () { visitHome(n); } });
-    /* 37차 — 어지르기·분류하기 특기 주민과 그 일을 같이 한다 */
+    /* 58차 — 가공은 그 포켓몬의 집(집 안·집 앞)에서만.
+       길·들판에서 만난 주민과의 대화에는 가공 버튼을 두지 않고 안내만 한다. */
+    let procHint = '';
     if (n.mon) {
       if (canDoJob(n.mon, 'scatter')) acts.push({ label: '🗑️ 같이 어지르기', run: function () { helpWithJob(n.name, n.mon); } });
       if (canDoJob(n.mon, 'sort')) acts.push({ label: '🧺 같이 분류하기', run: function () { helpWithJob(n.name, n.mon); } });
-      /* 39차 — 집 앞에서 주인 포켓몬에게 말을 걸어도 그 타입의 가공을 할 수 있다 */
-      if (monProcessSkills(n.mon).length) acts.push({ label: '🛠️ 가공하기', run: function () { closeDialog(); openProcessFor(n.mon); } });
+      if (monProcessSkills(n.mon).length) {
+        if (processEnterGate(n.mon)) acts.push({ label: '🛠️ 가공하기', run: function () { closeDialog(); openProcessFor(n.mon); } });
+        else procHint = '<br><small>🛠️ 가공은 <b>' + esc(n.name) + '의 집</b>에서만 할 수 있어요 — 집 안이나 집 앞에서 말을 걸어 주세요.</small>';
+      }
     }
     acts.push({ label: '닫기', run: closeDialog });
-    showDialog('💬 ' + esc(n.name), esc(line) + '<br><small>무엇을 할까요?</small>', acts);
+    showDialog('💬 ' + esc(n.name), esc(line) + '<br><small>무엇을 할까요?</small>' + procHint, acts);
   }
   /* ══════════ 31차 · 포켓몬마다 다른 10가지 대사 ══════════
      집 안이든 밖이든 같은 말만 반복하지 않도록, 종류(타입)·날씨·시간·친밀도에 맞춘
@@ -37811,17 +37960,19 @@ window.GLBCHAR = (function () {
       '</div>' +
       '<div class="p3-right">' +
       /* 54차 — 상태창을 가방 바로 위로, 오늘의 미션을 월드맵 바로 위로, 도감을 설정 바로 위로.
-         제스처(😊)·꾸미기(🎨) 버튼은 없애고 상태창(📊) 안으로 옮겼다. */
+         제스처(😊)·꾸미기(🎨) 버튼은 없애고 상태창(📊) 안으로 옮겼다.
+         58차 — 사용자: "오늘의 미션 버튼과 월드맵 버튼은 가방버튼 바로 밑으로 위치 옮겨줘"
+         → 상태 · 가방 · 오늘의 미션 · 월드맵 다음에 제작·기술·달리기, 그 아래 사진·앨범·도감·설정. */
       '<button class="p3-mini" data-panel="status" title="상태창">📊</button>' +
       '<button class="p3-mini" data-panel="bag" title="가방">🎒</button>' +
+      '<button class="p3-mini" data-panel="mission" title="오늘의 미션">📋</button>' +
+      '<button class="p3-mini" data-panel="map" title="섬 지도">🗺️</button>' +
       '<button class="p3-mini" data-panel="craft" title="제작">🔨</button>' +
       '<button class="p3-mini" data-panel="skill" title="기술">✨</button>' +
       '<button class="p3-mini" id="p3-run" title="달리기">🏃</button>' +
       '<button class="p3-mini" id="p3-cure" title="약 먹기" style="display:none">💊</button>' +
       '<button class="p3-mini" id="p3-dive" title="잠수" style="display:none">🫧</button>' +
       '<button class="p3-mini" id="p3-ditto" title="메타몽 변신">🟣</button>' +
-      '<button class="p3-mini" data-panel="mission" title="오늘의 미션">📋</button>' +
-      '<button class="p3-mini" data-panel="map" title="섬 지도">🗺️</button>' +
       '<button class="p3-mini" id="p3-photo" title="사진찍기">📷</button>' +
       '<button class="p3-mini" data-panel="album" title="사진 앨범">🖼️</button>' +
       '<button class="p3-mini" data-panel="dex" title="도감">📕</button>' +
@@ -38767,13 +38918,31 @@ window.GLBCHAR = (function () {
   /* 39차 — 사용자: "집에 있는 포켓몬에게 말을 걸면 가공하기도 선택해서 해당하는 가공을 할 수 있게"
      집 안(가공 창)뿐 아니라 집 앞에서 주인 포켓몬에게 말을 걸어 연 경우(ownerId)에도 같은 창을 연다. */
   var PROC_OWNER = null;
+  /* 58차 — 사용자: "가공은 해당 포켓몬의 집에서만 되게 해달라고 했는데 해당 포켓몬과의 대화로 그냥
+     진행되니까 설명을 현 상황에 맞추던지 현 상황에 설명을 맞추던지 통일해줘"
+     → 규칙은 원래 요청대로 **그 포켓몬의 집(집 안·집 앞)**에서만. 길·들판에서 만난 주민과의
+       대화에서는 가공 창을 열지 않고 "그 포켓몬의 집에서만 가공할 수 있어요"라고 안내한다. */
+  var PROC_FRONT_R = 4.8;       /* 그 집 정문 앞 이만큼 안이면 '집 앞'으로 본다 */
+  function processEnterGate(id) {
+    if (!id) return false;
+    const slot = (PS.villagers || []).indexOf(id);
+    if (slot < 0) return false;
+    /* ① 그 포켓몬의 집 안에 들어와 있으면 OK */
+    if (INT.open && String(INT.id || '') === 'vhome:' + slot) return true;
+    /* ② 그 집 정문 앞(집 앞마당)에 서 있으면 OK */
+    let b = null;
+    try { b = villagerHome(slot); } catch (e) { b = null; }
+    if (!b) return false;
+    const dx = P.pos.x - b.cx, dz = P.pos.z - (b.ty + b.h + 1.2);
+    return Math.hypot(dx, dz) <= PROC_FRONT_R;
+  }
   function processHomeById(id) {
     if (!id) return null;
     const v = VILLAGER_POOL.find(function (x) { return x.id === id; }) || {};
     return { slot: (PS.villagers || []).indexOf(id), id: id, name: v.name || CRY.nameOf(id, CRY.dexOf(id)) || '포켓몬', skills: monProcessSkills(id), specs: monSpecs(id) };
   }
   function processHomeNow() {
-    if (PROC_OWNER) { const h = processHomeById(PROC_OWNER); if (h && h.skills.length) return h; }
+    if (PROC_OWNER && processEnterGate(PROC_OWNER)) { const h = processHomeById(PROC_OWNER); if (h && h.skills.length) return h; }
     if (!INT.open || String(INT.id || '').indexOf('vhome:') !== 0) return null;
     const slot = +String(INT.id).split(':')[1];
     const id = (PS.villagers || [])[slot];
@@ -38786,10 +38955,10 @@ window.GLBCHAR = (function () {
   function panelProcess(body) {
     body.innerHTML = '';
     const home = processHomeNow();
-    body.appendChild(el('div', 'p3p-info', '🛠️ 가공은 <b>포켓몬의 집 안</b>에서만 — 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.'));
+    body.appendChild(el('div', 'p3p-info', '🛠️ 가공은 <b>그 포켓몬의 집(집 안·집 앞)</b>에서만 — 그 집 주인의 <b>타입</b>에 맞는 가공만 해요.'));
     let tpTxt = '';
     if (!home) {
-      body.appendChild(el('div', 'p3p-note', '⚠️ 지금은 집 밖이에요. <b>뜨아거(불꽃)·나오하(풀)·꾸왁스(물)</b> 같은 포켓몬의 집에 들어가면 그 포켓몬 타입에 맞는 가공을 할 수 있어요.<br><small>' + TYPE_NO_PROCESS + ' 타입은 네 가공과 맞지 않아 가공이 없어요.</small>'));
+      body.appendChild(el('div', 'p3p-note', '⚠️ 지금은 가공할 수 있는 집이 아니에요. <b>뜨아거(불꽃)·나오하(풀)·꾸왁스(물)</b> 같은 포켓몬의 <b>집 안이나 집 앞</b>에서 그 포켓몬에게 말을 걸면 그 타입에 맞는 가공을 할 수 있어요.<br><small>· 길이나 들판에서 만난 포켓몬과의 대화로는 가공이 열리지 않아요. ' + TYPE_NO_PROCESS + ' 타입은 네 가공과 맞지 않아 가공이 없어요.</small>'));
     } else {
       tpTxt = (monTypeOf(home.id) || []).join('·');
       const names = home.skills.map(function (k) { return (SKILL_DEF[k] ? SKILL_DEF[k].icon + SKILL_DEF[k].name : k); });
@@ -44556,7 +44725,8 @@ window.GLBCHAR = (function () {
     try {
       if (window.SND) {
         SND.stopBgm();
-        info = SND.startVoyageSong(VOYAGE_SECONDS, null, null);
+        /* 58차 — 출항할 때는 배경음 설정과 상관없이 뱃노래를 들려준다(뱃노래가 안 들리던 원인) */
+        info = SND.startVoyageSong(VOYAGE_SECONDS, null, null, true);
       }
     } catch (e) { info = null; }
     if (info && info.idx >= 0) {
@@ -44565,7 +44735,7 @@ window.GLBCHAR = (function () {
       try { laprasDay().song = info.idx; saveState(); } catch (e) { }
     }
     const songEl = document.getElementById('p3v-song');
-    if (songEl) songEl.textContent = VOYAGING.songName ? ('♪ ' + VOYAGING.songName) : '♪ 소리를 켜면 뱃노래가 흘러요';
+    if (songEl) songEl.textContent = VOYAGING.songName ? ('♪ ' + VOYAGING.songName) : '♪ 화면을 누르면 뱃노래가 흘러요';
     if (playerChar && playerChar.emote) playerChar.emote('♪');
     updateHUD();
     return true;
@@ -44830,7 +45000,7 @@ window.GLBCHAR = (function () {
   const SKILL_GUIDE_ORDER = ['water', 'surf', 'dive', 'waterfall', 'leaf', 'cut', 'till', 'crush', 'build',
     'fire', 'power', 'teleport', 'strength', 'roll', 'magnet', 'glide', 'jump', 'crate', 'absorb'];
   const SKILL_GUIDE_USE = {
-    water: '식물에 물 주기 · 물 타입 집 가공(진흙·소금·이끼 낀 돌)',
+    water: '식물에 물 주기 · 물 타입 포켓몬 집에서 가공(진흙·소금·이끼 낀 돌)',
     surf: '물가에서 「바다에 들어가기」 — 물 위를 달려요',
     dive: '🫧 버튼으로 심해까지 잠수',
     waterfall: '폭포 아래에서 쓰면 물줄기를 타고 절벽 위로 (메인섬 10곳·서브섬 10곳, 모두 20곳)',
@@ -50242,6 +50412,200 @@ window.GLBCHAR = (function () {
           return (mons || ['machop', 'machamp', 'golem', 'poliwrath', 'magnemite', 'magneton', 'ditto', 'gulpin']).map(function (m) {
             const p = (window.POKOPIA_BY_ID || {})[m] || {};
             return { mon: m, name: p.k || null, types: p.t || [], specs: p.s || [], learn: skillsForMon(m) };
+          });
+        }
+      },
+      /* ══════════ 58차 검증용 ══════════ */
+      d58: {
+        /* 검증용 — 낮 시각으로 바꾸고 하늘을 바로 갱신 */
+        day: function (h) {
+          PS.timeMode = 'custom'; PS.customHour = h == null ? 11 : h;
+          try { E3D.applySky(G, PS.customHour, { rain: false, snow: false, fog: false }, gameMonth()); } catch (e) { }
+          try { applyWeatherVisual(); } catch (e) { }
+          return { mode: PS.timeMode, hour: +gameHour().toFixed(1), weather: PS.weather };
+        },
+        /* 폭포 턱 바로 위·아래 정점 목록(진단용) */
+        lipScan: function (i) {
+          const w = (W.waterfalls || [])[i || 0]; if (!w || !WF_ROOT) return null;
+          const dir = w.dir, out = [];
+          WF_ROOT.children.forEach(function (m) {
+            if (m.name !== 'wf-water') return;
+            const a = m.geometry.attributes.position.array;
+            const rows = {};
+            for (let k = 0; k < a.length; k += 3) {
+              const dx = a[k] - w.lip.x, dz = a[k + 2] - w.lip.z;
+              const lat = -dir.z * dx + dir.x * dz, along = dir.x * dx + dir.z * dz;
+              if (Math.abs(lat) > (w.width || 2)) continue;
+              if (along < -3 || along > 3) continue;
+              const y = +a[k + 1].toFixed(2);
+              rows[y] = rows[y] || [];
+              if (rows[y].length < 6) rows[y].push([+along.toFixed(2), +lat.toFixed(2)]);
+            }
+            const ys = Object.keys(rows).map(Number).sort(function (a2, b2) { return b2 - a2; });
+            out.push({ mesh: m.name, top: ys.slice(0, 4).map(function (y) { return { y: y, pts: rows[y] }; }) });
+          });
+          return { i: i, topY: +w.topY.toFixed(2), lip: [+w.lip.x.toFixed(2), +w.lip.z.toFixed(2)], dir: [+dir.x.toFixed(2), +dir.z.toFixed(2)], g: out };
+        },
+        /* HUD 오른쪽 버튼 순서·위치·겹침 */
+        hud: function () {
+          const right = document.querySelector('.p3-right');
+          if (!right) return null;
+          const kids = [].slice.call(right.children).map(function (x) {
+            const r = x.getBoundingClientRect(), s = getComputedStyle(x);
+            return { id: x.id || null, panel: x.dataset ? (x.dataset.panel || null) : null,
+              title: x.title || '', x: Math.round(r.x), y: Math.round(r.y),
+              w: Math.round(r.width), h: Math.round(r.height), disp: s.display };
+          });
+          const rr = right.getBoundingClientRect();
+          const overlap = [];
+          for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+            const a = kids[i], b = kids[j];
+            if (a.disp === 'none' || b.disp === 'none') continue;
+            if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) overlap.push([a.title, b.title]);
+          }
+          return { vw: innerWidth, vh: innerHeight, col: { x: Math.round(rr.x), y: Math.round(rr.y), w: Math.round(rr.width), h: Math.round(rr.height) },
+            scroll: right.scrollHeight, client: right.clientHeight, overlap: overlap, kids: kids };
+        },
+        /* 폭포 턱(꺾이는 경계) 상태 — 개울 끝 수면과 물막 첫 줄의 틈 */
+        lip: function (i) {
+          const w = (W.waterfalls || [])[i || 0]; if (!w) return null;
+          const dir = w.dir;
+          const up = w.up || [], last = up.length ? up[up.length - 1] : null;
+          const sheetTop = [];
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) {
+            if (!m.geometry || !m.geometry.attributes || !m.geometry.attributes.position) return;
+            if (m.name !== 'wf-water' && m.name !== 'wf-white') return;
+            const a = m.geometry.attributes.position.array;
+            let best = null;
+            for (let k = 0; k < a.length; k += 3) {
+              const dx = a[k] - w.lip.x, dz = a[k + 2] - w.lip.z;
+              const lat = Math.abs(-dir.z * dx + dir.x * dz);
+              if (lat > (w.width || 2) * 0.6) continue;
+              const along = dir.x * dx + dir.z * dz;
+              if (Math.abs(along) > 12) continue;
+              if (a[k + 1] < w.topY - 0.35 || a[k + 1] > w.topY + 0.3) continue;
+              if (!best || a[k + 1] > best.y) best = { y: a[k + 1], along: +along.toFixed(2) };
+            }
+            if (best) sheetTop.push({ mesh: m.name, y: +best.y.toFixed(3), along: best.along });
+          });
+          return { i: i, topY: +w.topY.toFixed(2), lipY: +w.lipY.toFixed(2), baseY: +w.baseY.toFixed(2),
+            lip: { x: +w.lip.x.toFixed(2), z: +w.lip.z.toFixed(2) },
+            meshLip: w._lip ? { x: +w._lip.x.toFixed(2), z: +w._lip.z.toFixed(2), s: +w._lip.s.toFixed(2) } : null,
+            streamEnd: last ? { x: +last.x.toFixed(2), z: +last.z.toFixed(2), y: +(last.y != null ? last.y : last.h).toFixed(2),
+              along: +(dir.x * (last.x - w.lip.x) + dir.z * (last.z - w.lip.z)).toFixed(2) } : null,
+            sheetTop: sheetTop };
+        },
+        /* 2·3단 고지대(높은 지형) 조경 분포 */
+        props: function () {
+          const bands = {};
+          function addFX(k, arr, getH) {
+            (arr || []).forEach(function (p) {
+              const h = getH(p); const b = Math.round(h * 2) / 2;
+              const o = bands[b] || (bands[b] = { h: b, trees: 0, rocks: 0, flowers: 0, bushes: 0, land: 0 });
+              o[k]++;
+            });
+          }
+          addFX('trees', W.trees, function (p) { return W.hAt(p.x, p.y); });
+          addFX('rocks', W.rocks, function (p) { return W.hAt(p.x, p.y); });
+          addFX('flowers', W.flowers, function (p) { return W.hAt(p.x, p.y); });
+          addFX('bushes', W.bushes, function (p) { return W.hAt(p.x, p.y); });
+          const N = SIZE * SIZE;
+          for (let i = 0; i < N; i++) {
+            if (W.type[i] === T.WATER || W.type[i] === T.LAKE) continue;
+            const b = Math.round(W.h[i] * 2) / 2;
+            const o = bands[b] || (bands[b] = { h: b, trees: 0, rocks: 0, flowers: 0, bushes: 0, land: 0 });
+            o.land++;
+          }
+          const list = Object.keys(bands).map(function (k) { return bands[k]; }).sort(function (a, b) { return a.h - b.h; });
+          const hi = list.filter(function (o) { return o.h >= 6; });
+          return {
+            total: { trees: (W.trees || []).length, rocks: (W.rocks || []).length, flowers: (W.flowers || []).length, bushes: (W.bushes || []).length },
+            hl: (typeof HL_STATS !== 'undefined') ? HL_STATS : null,
+            hi: hi.map(function (o) {
+              const per = o.land ? (o.land / 100).toFixed(0) : '0';
+              return { h: o.h, land: o.land, trees: o.trees, rocks: o.rocks, flowers: o.flowers, bushes: o.bushes,
+                per100: { trees: +(o.trees / (o.land / 100 || 1)).toFixed(2), rocks: +(o.rocks / (o.land / 100 || 1)).toFixed(2),
+                  flowers: +(o.flowers / (o.land / 100 || 1)).toFixed(2), bushes: +(o.bushes / (o.land / 100 || 1)).toFixed(2) } };
+            })
+          };
+        },
+        /* 높은 지대의 지형 종류 분포 — 왜 조경이 없는지 */
+        types: function () {
+          const name = {};
+          Object.keys(T).forEach(function (k) { name[T[k]] = k; });
+          const by = {};
+          const N = SIZE * SIZE;
+          for (let i = 0; i < N; i++) {
+            if (W.type[i] === T.WATER || W.type[i] === T.LAKE) continue;
+            const b = Math.round(W.h[i] * 2) / 2;
+            if (b < 6) continue;
+            const o = by[b] || (by[b] = {});
+            const tn = name[W.type[i]] || ('?' + W.type[i]);
+            o[tn] = (o[tn] || 0) + 1;
+          }
+          return by;
+        },
+        /* 높은 곳에 넓게 펼쳐진 평탄 지대 찾기(조경 확인용) */
+        highSpots: function (minH, step) {
+          const grid = {};
+          const mh = minH == null ? 7.0 : minH, st = step || 4;
+          for (let z = 6; z < SIZE - 6; z += st) for (let x = 6; x < SIZE - 6; x += st) {
+            const i = z * SIZE + x; if (W.isWater(x + 0.5, z + 0.5)) continue;
+            if (W.h[i] < mh) continue;
+            const k2 = Math.floor(x / 40) + ',' + Math.floor(z / 40);
+            const o = grid[k2] || (grid[k2] = { n: 0, sx: 0, sz: 0, sh: 0 });
+            o.n++; o.sx += x; o.sz += z; o.sh += W.h[i];
+          }
+          return Object.keys(grid).map(function (k2) { const o = grid[k2];
+            return { k: k2, n: o.n, x: Math.round(o.sx / o.n), z: Math.round(o.sz / o.n), h: +(o.sh / o.n).toFixed(1) }; })
+            .sort(function (a, b) { return b.n - a.n; });
+        },
+        /* 한 지점 주변 조경 개수 */
+        near: function (x, z, r) {
+          const rr = r || 12; let t = 0, rk = 0, f = 0, b = 0;
+          (W.trees || []).forEach(function (p) { if (Math.hypot(p.x - x, p.y - z) <= rr) t++; });
+          (W.rocks || []).forEach(function (p) { if (Math.hypot(p.x - x, p.y - z) <= rr) rk++; });
+          (W.flowers || []).forEach(function (p) { if (Math.hypot(p.x - x, p.y - z) <= rr) f++; });
+          (W.bushes || []).forEach(function (p) { if (Math.hypot(p.x - x, p.y - z) <= rr) b++; });
+          return { x: x, z: z, r: rr, trees: t, rocks: rk, flowers: f, bushes: b };
+        },
+        /* 가공 위치 판정 */
+        proc: function (id) {
+          const who = (id === undefined) ? PROC_OWNER : id;
+          const home = (who && processEnterGate(who)) ? (function () { const h = processHomeById(who); return (h && h.skills.length) ? h : null; }()) : processHomeNow();
+          return { intOpen: !!INT.open, intId: INT.id || null, owner: PROC_OWNER, who: who, home: home ? { id: home.id, name: home.name, slot: home.slot, skills: home.skills } : null,
+            enterOK: !!processEnterGate(who), skill: monProcessSkills(who || ((PS.villagers || [])[0])) };
+        },
+        song: function () { return SND.voyageState(); },
+        /* 주민·집 위치(가공 위치 검증용) */
+        vill: function () {
+          return (PS.villagers || []).map(function (id, slot) {
+            const b = (typeof villagerHome === 'function') ? villagerHome(slot) : null;
+            return { slot: slot, id: id, name: (function () { try { return villagerNameForSlot(slot); } catch (e) { return null; } })(),
+              skills: monProcessSkills(id),
+              home: b ? { cx: +b.cx.toFixed(1), cz: +b.cy.toFixed(1), x: b.tx, z: b.ty, w: b.w, h: b.h, front: [+(b.cx).toFixed(1), +(b.ty + b.h + 2).toFixed(1)] } : null };
+          });
+        },
+        goto: function (x, z) { placePlayerAt(x, z); return { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2) }; },
+        /* 수면 음량(RMS) — 뱃노래가 실제로 소리를 내는지 */
+        rms: function (ms) {
+          return new Promise(function (res) {
+            try {
+              SND.resume();
+              if (!SND.ctx) { res({ err: 'no-ctx' }); return; }
+              if (!window.__rmsAn) {
+                const an = SND.ctx.createAnalyser(); an.fftSize = 2048;
+                SND.master.connect(an); window.__rmsAn = an;
+              }
+              const an = window.__rmsAn, buf = new Float32Array(an.fftSize);
+              let peak = 0, sum = 0, n = 0;
+              const t0 = performance.now();
+              const id = setInterval(function () {
+                an.getFloatTimeDomainData(buf);
+                for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); sum += v * v; n++; if (v > peak) peak = v; }
+              }, 22);
+              setTimeout(function () { clearInterval(id); res({ rms: +Math.sqrt(sum / Math.max(1, n)).toFixed(5), peak: +peak.toFixed(4), ms: Math.round(performance.now() - t0), ctx: SND.ctx.state }); }, ms || 1200);
+            } catch (e) { res({ err: String(e) }); }
           });
         }
       },
