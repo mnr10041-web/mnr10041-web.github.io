@@ -29917,7 +29917,7 @@ window.GLBCHAR = (function () {
   /* ── 폭포 하나 조립: 웅덩이 → 개울 → 턱 → 물막 → 아래 물길 ───────── */
   function wfAddFall(o) {
     const dir = o.dir, topY = o.topY, seed = o.seed || 1;
-    const lip = o.lip;
+    let lip = o.lip;
     const lipY = topY - 0.02;
     const pondY = Math.max(lipY + 0.035, o.pondWater != null ? o.pondWater : lipY + 0.035);
     /* 1) 위쪽 웅덩이 */
@@ -29928,7 +29928,14 @@ window.GLBCHAR = (function () {
     const rOut = wfPondRadius(pond.r, a, seed) * 0.72;
     const outPt = { x: pond.x + Math.cos(a) * rOut, z: pond.z + Math.sin(a) * rOut };
     const bend = Math.min(0.45, Math.hypot(lip.x - outPt.x, lip.z - outPt.z) * 0.08 + 0.10);
-    const up = wfStreamPath(outPt, lip, pondY, lipY, seed + 0.7, bend);
+    let up = wfStreamPath(outPt, lip, pondY, lipY, seed + 0.7, bend);
+    /* 개울 끝이 절벽 틈(구덩이) 위로 걸치면, 단단한 땅의 마지막 지점을 새 턱으로 삼는다 */
+    let cut = up.length - 1;
+    while (cut > 1 && wfSurf(up[cut].x, up[cut].z) < topY - 1.0) cut--;
+    if (cut < up.length - 1) {
+      up = up.slice(0, cut + 1);
+      lip = { x: up[cut].x, z: up[cut].z };
+    }
     /* 3) 아래 물가 — 낙차를 먼저 재고, 낮은 턱에서 다시 긴 개울로 흐르면
           그 턱 아래 물까지 한 번에 떨어지는 키 큰 폭포로 바꾼다. */
     let baseInfo = o.baseInfo || wfFindBase(lip, dir, topY);
