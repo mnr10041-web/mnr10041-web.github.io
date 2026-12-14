@@ -4246,7 +4246,7 @@ function repairQuestionFigure(q){
 }
 
 /* ═══ 문제 자료 그림(SVG) 생성기 — 2026-12-14 전면 개편 ═══════════════════════
-   문제은행·게임 문항의 fig = {t:'bar'|'line'|'shape'|'fraction'|'numberline'|'clock'|'grid'|'circuit'|'chain'|'layers', …}
+   문제은행·게임 문항의 fig = {t:'bar'|'line'|'shape'|'fraction'|'numberline'|'clock'|'grid'|'picto'|'circuit'|'chain'|'layers', …}
    원칙
     1) 그림 안에 정답(수치·명칭)을 찍지 않는다. 구하는 값은 ? 로 둔다.
     2) 도형은 발문의 조건대로 그린다 — 직각삼각형은 90°와 직각 기호, 이등변삼각형은 같은 변
@@ -4496,6 +4496,26 @@ function bankFigSvg(f) {
       }
     }
     return o6 + '</svg>';
+  }
+
+  /* ─────────── 그림그래프(칸 그림) ─────────── */
+  if (f.t === 'picto') {
+    var items = f.items || [];
+    if (!items.length) return '';
+    var maxN = 0, ii;
+    for (ii = 0; ii < items.length; ii++) maxN = Math.max(maxN, nn(items[ii].n, 0));
+    var per = f.cols || Math.max(6, Math.min(14, maxN));
+    var po = SVOPEN(280, 40 + items.length * 30 + 14);
+    po += T(12, 18, '◼ 1칸 = 1' + (f.u || '칸'), { fs: 8.6, c: '#63717f', a: 'start' });
+    for (ii = 0; ii < items.length; ii++) {
+      var it2 = items[ii], ny2 = Math.ceil(nn(it2.n, 0) / per), y2 = 30 + ii * 30;
+      po += T(56, y2 + 9, it2.l, { fs: 9.5, c: INK, a: 'end' });
+      for (var q2 = 0; q2 < nn(it2.n, 0); q2++) {
+        var col = q2 % per, row = Math.floor(q2 / per);
+        po += '<rect x="' + f1(64 + col * 13) + '" y="' + f1(y2 + row * 13) + '" width="9" height="9" rx="1.5" fill="#7c9cf5"/>';
+      }
+    }
+    return po + '</svg>';
   }
 
   /* ─────────── 전기 회로 ─────────── */
