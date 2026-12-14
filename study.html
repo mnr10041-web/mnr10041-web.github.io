@@ -4470,8 +4470,9 @@ function bankFigSvg(f) {
 
   /* ─────────── 좌표평면 ─────────── */
   if (f.t === 'grid') {
-    var gx0 = 40, gy0 = 24, cell = Math.min(26, 200 / Math.max(4, nn(f.nx, 6))), nx = Math.max(4, nn(f.nx, 6)), ny = Math.max(4, nn(f.ny, 6));
-    var o6 = SVOPEN(280, 176), gx1 = gx0 + cell * nx, gy1 = gy0 + cell * ny;
+    var nx = Math.max(4, Math.min(12, nn(f.nx, 6))), ny = Math.max(4, Math.min(12, nn(f.ny, 6)));
+    var gx0 = 46, gy0 = 20, cell = Math.min(24, 126 / ny, 196 / nx);
+    var o6 = SVOPEN(280, 184), gx1 = gx0 + cell * nx, gy1 = gy0 + cell * ny;
     o6 += '<rect x="' + gx0 + '" y="' + gy0 + '" width="' + (cell * nx) + '" height="' + (cell * ny) + '" fill="#fcfdff" stroke="none"/>';
     for (i = 0; i <= nx; i++) o6 += LN2(gx0 + i * cell, gy0, gx0 + i * cell, gy1, { c: '#dbe3ee', w: 0.8 });
     for (i = 0; i <= ny; i++) o6 += LN2(gx0, gy0 + i * cell, gx1, gy0 + i * cell, { c: '#dbe3ee', w: 0.8 });
@@ -4511,11 +4512,13 @@ function bankFigSvg(f) {
       co += LN2(x1, 72, x1 - 16, 60, { c: INK, w: 2 });
     }
     /* 전구 — 오른쪽 전선에 */
-    co += CI2(x1, 88, 14, { f: '#fff9db', c: GOLD, w: 1.8 });
-    co += LN2(x1 - 10, 78, x1 + 10, 98, { c: GOLD, w: 1.4 }) + LN2(x1 + 10, 78, x1 - 10, 98, { c: GOLD, w: 1.4 });
+    var bcy = (y0 + y1) / 2 + 6;
+    co += LN2(x1, bcy - 14, x1, bcy + 14, { c: INK, w: 0 });   /* 전선은 그대로 지나간다 */
+    co += CI2(x1, bcy, 13, { f: '#fff9db', c: GOLD, w: 1.8 });
+    co += LN2(x1 - 9, bcy - 9, x1 + 9, bcy + 9, { c: GOLD, w: 1.4 }) + LN2(x1 + 9, bcy - 9, x1 - 9, bcy + 9, { c: GOLD, w: 1.4 });
     if (f.lbl) {
       co += T(118, y0 + 24, '전지', { fs: 9, c: '#63717f' });
-      co += T(x1 - 22, 88, '전구', { fs: 9, c: '#63717f', a: 'end' });
+      co += T(x1 - 18, bcy + 4, '전구', { fs: 9, c: '#63717f', a: 'end' });
     }
     return co + '</svg>';
   }
@@ -4817,7 +4820,7 @@ function bankFigSvg(f) {
     oS += '<ellipse cx="' + ycx + '" cy="' + ytop + '" rx="' + f1(rx) + '" ry="' + f1(ry) + '" fill="#dbe6fb" stroke="' + LN + '" stroke-width="1.6"/>';
     oS += '<ellipse cx="' + ycx + '" cy="' + ybot + '" rx="' + f1(rx) + '" ry="' + f1(ry) + '" fill="none" stroke="' + LN + '" stroke-width="1.2"/>';
     oS += LN2(ycx, ytop, ycx + rx, ytop, { c: INK, w: 1.2, dash: '4 3' });
-    oS += T(ycx + rx / 2, ytop - 5, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w2) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK });
+    oS += T(ycx + rx / 2, ytop + ry + 10, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w2) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK });
     oS += LN2(ycx + rx + 10, ytop, ycx + rx + 10, ybot, { c: FAINT, w: 1, dash: '3 3' });
     oS += T(ycx + rx + 14, (ytop + ybot) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9, c: unk === 'h' ? WARM : INK, a: 'start' });
     return oS + '</svg>';
@@ -4829,7 +4832,7 @@ function bankFigSvg(f) {
     oS += '<ellipse cx="' + kcx + '" cy="' + kbot + '" rx="' + f1(krx) + '" ry="' + f1(kry) + '" fill="none" stroke="' + LN + '" stroke-width="1.2"/>';
     oS += LN2(kcx, ktop, kcx, kbot, { c: FAINT, w: 1, dash: '3 3' });
     oS += LN2(kcx, kbot, kcx + krx, kbot, { c: INK, w: 1.2, dash: '4 3' });
-    oS += T(kcx + krx / 2, kbot - 5, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w2) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK });
+    oS += T(kcx + krx / 2, kbot + kry + 10, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w2) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK });
     oS += T(kcx + 7, (ktop + kbot) / 2, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9, c: unk === 'h' ? WARM : INK, a: 'start' });
     return oS + '</svg>';
   }
