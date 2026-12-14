@@ -14,7 +14,7 @@
    · 이 페이지도 sw.js 를 직접 등록하고, 새 워커가 활성화되면 한 번만 새로고침한다.
    · 게임을 하는 중(게임 화면)이면 끊지 않고, 게임 선택 화면으로 돌아왔을 때 적용한다. */
 (function () {
-  var V = 'v60';
+  var V = 'v61';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -30155,9 +30155,26 @@ window.GLBCHAR = (function () {
         }
       }
       if (route && route.length > 1) {
+        /* 61차 — 길 찾기가 턱 쪽으로 되돌아 나오면 위 개울과 겹쳐 '옆으로 튀어나온 판'이 된다.
+           아래로 나가는 점부터 쓰고, 각진 BFS 길을 부드럽게 이어 물길이 곧게 흐르게 한다. */
+        let r0 = 0;
+        while (r0 < route.length - 3 && (dir.x * (route[r0].x - baseInfo.x) + dir.z * (route[r0].z - baseInfo.z)) < 0.10) r0++;
+        let rp = route.slice(r0);
+        if (rp.length < 3) rp = route.slice();
+        let cur2 = rp.map(function (p) { return { x: p.x, z: p.z }; });
+        for (let it = 0; it < 2; it++) {
+          const nx = [cur2[0]];
+          for (let i = 0; i < cur2.length - 1; i++) {
+            const a2 = cur2[i], b2 = cur2[i + 1];
+            nx.push({ x: a2.x * 0.75 + b2.x * 0.25, z: a2.z * 0.75 + b2.z * 0.25 });
+            nx.push({ x: a2.x * 0.25 + b2.x * 0.75, z: a2.z * 0.25 + b2.z * 0.75 });
+          }
+          nx.push(cur2[cur2.length - 1]);
+          cur2 = nx;
+        }
         const y0 = baseY + 0.03, y1 = wfWaterSurface();
-        lo = route.map(function (p, i) {
-          const t = i / (route.length - 1);
+        lo = cur2.map(function (p, i) {
+          const t = i / (cur2.length - 1);
           return { x: p.x, z: p.z, y: Math.max(y1, y0 + (y1 - y0) * wfSmooth(t)) };
         });
         for (let i = 1; i < lo.length; i++) if (lo[i].y > lo[i - 1].y) lo[i].y = lo[i - 1].y;
@@ -30573,22 +30590,167 @@ window.GLBCHAR = (function () {
     return pts;
   }
 
-  /* 물길 띠 — 점마다 정해진 수면 높이(p.y)로, 끊김 없이 매끈하게 */
-  function wfRibbon(k, pts, w0, w1, lift, uvScale) {
-    const n = pts.length;
+  /* ══════════ 61차 — 물길 중심선 도구 ══════════
+     물줄기가 겹치거나 옆으로 튀어나오거나 중간에 끊기는 원인은
+       (a) 점 간격이 제각각이라 방향(법선)이 급히 꺾이는 것,
+       (b) 지형을 따라가며 수면이 턱 아래로 꺼졌다가 끝에서 다시 솟는 것,
+       (c) 구간마다 폭이 달라 이음매에서 어긋나는 것이었다.
+     이제 물길은 같은 간격(0.30m)으로 다시 찍고, 방향을 부드럽게 하며,
+     수면 높이는 아래로만 흐르게 하고, 폭은 한 함수로 이어 준다. */
+  function wfResample(pts, step) {
+    if (!pts || pts.length < 2) return (pts || []).slice();
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+    const total = cum[cum.length - 1];
+    if (!(total > 1e-6)) return [pts[0], pts[pts.length - 1]];
+    const n = Math.max(2, Math.ceil(total / step) + 1);
+    const out = [];
+    let j = 0;
+    for (let k = 0; k < n; k++) {
+      const s = total * k / (n - 1);
+      while (j < cum.length - 2 && cum[j + 1] < s) j++;
+      const L = (cum[j + 1] - cum[j]) || 1;
+      const f = Math.min(1, Math.max(0, (s - cum[j]) / L));
+      const a = pts[j], b = pts[j + 1];
+      const ya = (a.y != null) ? a.y : (a.h != null ? a.h : null);
+      const yb = (b.y != null) ? b.y : (b.h != null ? b.h : null);
+      out.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f,
+        y: (ya != null && yb != null) ? ya + (yb - ya) * f : (ya != null ? ya : yb) });
+    }
+    return out;
+  }
+  function wfChaikin(pts, iters) {
+    let cur = pts.map(function (p) { return { x: p.x, z: p.z, y: p.y }; });
+    for (let it = 0; it < iters; it++) {
+      if (cur.length < 3) break;
+      const nx = [cur[0]];
+      for (let i = 0; i < cur.length - 1; i++) {
+        const a = cur[i], b = cur[i + 1];
+        const ya = (a.y != null && b.y != null) ? a.y * 0.75 + b.y * 0.25 : (a.y != null ? a.y : b.y);
+        const yb = (a.y != null && b.y != null) ? a.y * 0.25 + b.y * 0.75 : (a.y != null ? a.y : b.y);
+        nx.push({ x: a.x * 0.75 + b.x * 0.25, z: a.z * 0.75 + b.z * 0.25, y: ya });
+        nx.push({ x: a.x * 0.25 + b.x * 0.75, z: a.z * 0.25 + b.z * 0.75, y: yb });
+      }
+      nx.push(cur[cur.length - 1]);
+      cur = nx;
+    }
+    return cur;
+  }
+  /* 수면 높이 — 아래로만 흐르고, 지형에 묻히지 않게 위로만 살짝 올린다.
+     마지막 tail 구간은 끝 높이(yEnd)로 매끄럽게 모아 물막 첫 줄과 정확히 만난다. */
+  function wfStreamY(pts, yEnd, tail, rise) {
+    const n = pts.length; if (!n) return pts;
+    /* 끝에서 tail 미터 안쪽은 지형 따라가기를 하지 않는다 — 절벽 끝에서 물이 꺼지지 않게 */
+    const distEnd = new Array(n).fill(0);
+    for (let i = n - 2; i >= 0; i--) distEnd[i] = distEnd[i + 1] + Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+    const prot = (tail == null ? 0 : tail);
+    const maxRise = (rise == null ? 0.075 : rise);
+    let cur = (pts[0].y != null) ? pts[0].y : 1e9;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      let want = (p.y != null) ? Math.min(p.y, cur) : cur;
+      if (distEnd[i] > prot) {
+        const s = surfaceY(p.x, p.z);
+        const hug = s + 0.06;
+        if (want > hug) want = hug;                       /* 지형 아래로는 내려간다(물이 뜨지 않게) */
+        else if (hug - want > maxRise) want = want + maxRise;  /* 지형이 솟으면 천천히만 올린다 */
+      }
+      p.y = want; cur = want;
+    }
+    if (yEnd != null && prot > 0) {
+      let acc = 0, k0 = n - 1;
+      for (let i = n - 1; i > 0; i--) {
+        acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+        k0 = i;
+        if (acc >= prot) break;
+      }
+      const y0 = pts[k0].y;
+      const span = Math.max(0.35, acc);
+      let a2 = 0;
+      for (let i = k0; i < n; i++) {
+        if (i > k0) a2 += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+        pts[i].y = y0 + (yEnd - y0) * wfSmooth(Math.min(1, a2 / span));
+      }
+    }
+    return pts;
+  }
+  /* 폭 — 시작·끝 폭을 smoothstep 으로 이어 중간에 툭 줄어들지 않게 */
+  function wfWidth(t, w0, w1) { return w0 + (w1 - w0) * wfSmooth(Math.max(0, Math.min(1, t))); }
+  function wfSpan(a, b) { return Math.hypot(b.x - a.x, b.z - a.z); }
+  /* 웅덩이 물 윤곽을 지형에 맞춰 자른다 — 물가가 경사 위로 떠 보이지 않게 */
+  function wfPondClip(p) {
+    if (!p || !p.pts || p.pts.length < 6) return p ? p.pts : [];
+    const N = p.pts.length, out = [];
+    for (let k = 0; k < N; k++) {
+      const q = p.pts[k];
+      const dx = q.x - p.x, dz = q.z - p.z;
+      const L = Math.hypot(dx, dz) || 1;
+      const ux = dx / L, uz = dz / L;
+      let r = L;
+      while (r > p.r * 0.35) {
+        const x = p.x + ux * r, z = p.z + uz * r;
+        const s = surfaceY(x, z);
+        if (s >= p.y - 0.62) break;
+        r -= 0.12;
+      }
+      out.push({ x: p.x + ux * r, z: p.z + uz * r, a: q.a, r: r });
+    }
+    /* 이웃과 크게 튀는 반경은 부드럽게 (물가가 톱니처럼 되지 않게) */
+    for (let pass = 0; pass < 2; pass++) {
+      const rr = out.map(function (q) { return q.r; });
+      for (let k = 0; k < N; k++) {
+        const a = rr[(k + N - 1) % N], b = rr[k], c = rr[(k + 1) % N];
+        out[k].r = Math.min(rr[k], (a + b * 2 + c) / 4);
+      }
+      out.forEach(function (q) {
+        const ang = Math.atan2(q.z - p.z, q.x - p.x);
+        q.x = p.x + Math.cos(ang) * q.r; q.z = p.z + Math.sin(ang) * q.r;
+      });
+    }
+    return out;
+  }
+
+  /* 물길 띠 — 점마다 정해진 수면 높이(p.y)로, 끊김 없이 매끈하게.
+     61차 — 폭을 함수로 받고, 이웃과 겹친 점(길이 0)에서 법선이 0이 되어
+     폭이 찌부러지던(물줄기가 끊겨 보이던) 문제를 없앴다. */
+  function wfRibbon(k, pts, w0, w1, lift, uvScale, wFn, hugEdge) {
+    if (!pts || pts.length < 2) return;
+    const clean = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (!i || wfSpan(clean[clean.length - 1], p) > 0.02) clean.push(p);
+      else if (i === pts.length - 1) clean[clean.length - 1] = p;
+    }
+    const n = clean.length;
     if (n < 2) return;
     const pos = [], uv = [], idx = [];
-    let acc = 0;
+    let acc = 0, lastTx = 0, lastTz = 1;
     for (let i = 0; i < n; i++) {
-      const p = pts[i], a = pts[Math.max(0, i - 1)], c = pts[Math.min(n - 1, i + 1)];
+      const p = clean[i];
+      const a = clean[Math.max(0, i - 2)], c = clean[Math.min(n - 1, i + 2)];
       let tx = c.x - a.x, tz = c.z - a.z;
-      const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+      const tl = Math.hypot(tx, tz);
+      if (tl < 1e-4) { tx = lastTx; tz = lastTz; }
+      else { tx /= tl; tz /= tl; lastTx = tx; lastTz = tz; }
       const ax = -tz, az = tx;
-      const t = i / (n - 1), w = (w0 + (w1 - w0) * t) * 0.5;
-      const y = (p.y != null ? p.y : surfaceY(p.x, p.z)) + lift;
-      pos.push(p.x + ax * w, y, p.z + az * w);
-      pos.push(p.x - ax * w, y, p.z - az * w);
-      if (i) acc += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+      const t = i / (n - 1);
+      const wNow = (wFn ? wFn(t, i, n) : wfWidth(t, w0, w1));
+      const half = Math.max(0.18, wNow * 0.5);
+      let y = (p.y != null ? p.y : surfaceY(p.x, p.z)) + lift;
+      let yl = y, yr = y;
+      if (hugEdge) {
+        /* 경사면에서 물띠 한쪽이 공중에 뜨지 않게 — 좌우 끝을 지형에 붙인다 */
+        const lx = p.x + ax * half, lz = p.z + az * half;
+        const rx = p.x - ax * half, rz = p.z - az * half;
+        yl = Math.min(y + 0.42, Math.max(y, surfaceY(lx, lz) + lift));
+        yr = Math.min(y + 0.42, Math.max(y, surfaceY(rx, rz) + lift));
+        pos.push(lx, yl, lz);
+        pos.push(rx, yr, rz);
+      } else {
+        pos.push(p.x + ax * half, y, p.z + az * half);
+        pos.push(p.x - ax * half, y, p.z - az * half);
+      }
+      if (i) acc += Math.hypot(p.x - clean[i - 1].x, p.z - clean[i - 1].z);
       const v = acc / (uvScale || 2.4);
       uv.push(0, v); uv.push(1, v);
       if (i) { const q = i * 2; idx.push(q - 2, q, q - 1, q - 1, q, q + 1); }
@@ -30599,7 +30761,7 @@ window.GLBCHAR = (function () {
      58차 — 사용자: "물이 꺾어져서 떨어지는 절벽의 경계가 아직도 물이 끊어진 느낌이 나
               물이 자연스럽게 연결돼서 떨어지는 느낌으로 연결해줘"
        · 물막의 첫 줄이 턱에서 0.15m 앞(t=0)에 떨어져 있어 개울 끝과 물막 사이에 흙마루가 얇게 보였다.
-         이제 물막은 **턱 뒤 0.55m에서 개울 수면 높이로 시작해 턱을 둥글게 감싸 넘어가도록**(roll)
+         이제 물막은 **턱에서 개울 수면 높이로 시작해 턱을 둥글게 감싸 넘어가도록**(roll)
          휘어져 내려가고, 그 아래에서만 절벽면·중력 곡선을 따른다. */
   const footKey_ = '_foot';
   /* ══════════ 59차 — 절벽 물막: 턱과 아래 물가를 한 줄기로 잇는다 ══════════
@@ -30608,8 +30770,12 @@ window.GLBCHAR = (function () {
      · 첫 줄은 개울 끝(턱)과 같은 좌표·같은 폭·같은 높이에서 시작한다(58차의 흙마루 틈 제거 유지).
      · 처음 collarR 만큼은 1/4 원으로 둥글게 넘어가고, 그 아래는 절벽면(surfaceY)과 자유낙하 곡선 중
        앞선 쪽을 따라간다 → 물이 흙을 뚫거나 공중에 뜨지 않는다.
-     · 마지막 22% 구간은 아래 물가 좌표(웅덩이·바다)로 정확히 모여 0.30m 잠긴다 → 물과 물이 겹친다.
-     · 폭은 턱에서 아래로 갈수록 살짝 좁아졌다가 바닥에서 7% 퍼진다(물보라). */
+     · 마지막 줄은 아래 물가 수면에 잠긴다 → 물과 물이 겹친다.
+     · 폭은 턱에서 아래로 갈수록 살짝 좁아졌다가 바닥에서 7% 퍼진다(물보라).
+     61차 — 줄마다 '한 거리'로만 앞뒤를 정한다. 칸마다 따로 밀면 줄이 비스듬히 벌어져
+            옆으로 튀어나온 물판이 되므로, 그 줄에서 가장 멀리 밀어야 하는 칸을 기준으로
+            줄 전체를 같은 거리만큼 옮긴다(물막이 반듯한 천 조각처럼 유지된다).
+            첫 줄은 턱 좌표에 정확히 붙여 위 개울 끝과 틈이 없다. */
   function wfFallSheet(k, w, width, lift, rows, cols, opt) {
     const dir = w.dir, side = { x: -dir.z, z: dir.x };
     const EL = w._lip || w.lip;
@@ -30620,43 +30786,74 @@ window.GLBCHAR = (function () {
     const bA = (opt && opt.bAlong != null) ? opt.bAlong : Math.max(0.35, w.fallRun * 0.55);
     const bL = (opt && opt.bLat != null) ? opt.bLat : 0;
     const foot = { x: EL.x, z: EL.z, s: 0 };
-    const collarR = Math.min(0.60, Math.max(0.26, dropH * 0.15));
-    const v0 = 1.3;
-    const maxS = Math.max(2.2, Math.min(9.5, bA + 1.6));
+    const collarR = Math.min(0.38, Math.max(0.20, dropH * 0.075));
+    const v0 = 0.55;
+    const maxS = Math.max(3.0, Math.min(12.0, bA + 3.0));
     const pos = [], uv = [], idx = [];
-    const sPrev = [];
-    for (let c = 0; c <= cols; c++) sPrev.push(0);
+    let sPrev = 0;
+    /* 바다·호수로 떨어지는 폭포 — 마지막 줄이 실제 물속에 닿도록 한 번 더 민다 */
+    let sWet = 0;
+    if (opt && opt.wetBase) {
+      let sp = 0, g = 0;
+      while (g++ < 100 && sp < maxS + 6) {
+        if (W.isWater(EL.x + dir.x * sp, EL.z + dir.z * sp)) break;
+        sp += 0.08;
+      }
+      if (g < 100 && sp < maxS + 6) sWet = sp + 0.30;
+    }
+    /* ① 줄마다 필요한 앞거리를 먼저 재고 */
+    const sReq = new Array(rows + 1).fill(0);
+    const wRow = new Array(rows + 1).fill(0);
+    const yRow = new Array(rows + 1).fill(0);
+    let sPrev2 = 0;
     for (let r = 0; r <= rows; r++) {
       const u = r / rows;
       const d = dropH * u;
       const y = yTop - d;
-      /* 턱을 넘어가는 둥근 구간 */
       const dC = Math.min(d, collarR);
       const sCollar = collarR * Math.sin(Math.acos(Math.max(-1, Math.min(1, 1 - dC / collarR))));
       let sFree = 0;
       if (d > collarR) sFree = collarR + v0 * Math.sqrt(2 * (d - collarR) / 9.8);
-      /* 59차 — 아래 물가로 끌어당기던 '발'은 없앴다(수면 아래에서 옆으로 길게 뻗어
-         물 밖에서 잘린 혀처럼 보였다). 물막은 그 높이의 지형면을 따라 수면에 닿고,
-         마지막 줄만 0.10m 잠긴다. */
-      const e2 = 0;
       const wNow = width * (1 - 0.10 * u) * (1 + 0.07 * Math.max(0, u - 0.80) / 0.20);
-      for (let c = 0; c <= cols; c++) {
-        const latC = bL * e2 + ((c / cols) - 0.5) * wNow * (1 - 0.16 * e2);
-        /* 이 높이에서 절벽면이 시작하는 거리 — 앞 줄보다 뒤로 가지 않게 누적 */
-        let sC = sPrev[c];
-        while (sC < maxS) {
-          const tx = EL.x + dir.x * sC + side.x * latC, tz = EL.z + dir.z * sC + side.z * latC;
-          if (surfaceY(tx, tz) <= y - 0.015) break;
-          sC += 0.10;
+      let sRow = Math.max(sCollar, sFree, sPrev2);
+      if (r > 0) {
+        for (let c = 0; c <= cols; c += 2) {
+          const latC = ((c / cols) - 0.5) * wNow;
+          let sTest = sRow;
+          while (sTest < maxS) {
+            const tx = EL.x + dir.x * sTest + side.x * latC, tz = EL.z + dir.z * sTest + side.z * latC;
+            if (surfaceY(tx, tz) <= y + lift - 0.02) break;
+            sTest += 0.07;
+          }
+          if (sTest > sRow) sRow = sTest;
         }
-        if (sC > maxS) sC = maxS;
-        sPrev[c] = sC;
-        const bowl = 0.05 * Math.sin((c / cols) * Math.PI) * Math.min(1, u * 4);
-        const s = Math.max(sCollar, sFree, sC) + bowl;
-        const yv = ((r === rows) ? yBot : y) + lift;
-        const px = EL.x + dir.x * s + side.x * latC, pz = EL.z + dir.z * s + side.z * latC;
-        if (r === rows && c === (cols >> 1)) { foot.x = px; foot.z = pz; foot.s = s; }
-        pos.push(px, yv, pz);
+      }
+      if (r === 0) sRow = 0;
+      if (r === rows && sWet > sRow) sRow = sWet;
+      if (sRow > maxS + 6) sRow = maxS + 6;
+      sReq[r] = sRow; sPrev2 = sRow; wRow[r] = wNow; yRow[r] = y;
+    }
+    /* ② 앞거리가 한 줄에서 갑자기 크게 늘면 물판이 되므로 여러 줄에 걸쳐 완만하게 편다 */
+    let sArr = sReq.slice();
+    for (let it = 0; it < 3; it++) {
+      const nx = sArr.slice();
+      for (let r = 2; r < rows; r++) nx[r] = (sArr[r - 1] + 2 * sArr[r] + sArr[r + 1]) / 4;
+      sArr = nx;
+    }
+    for (let r = 1; r <= rows; r++) if (sArr[r] < sArr[r - 1]) sArr[r] = sArr[r - 1];
+    sArr[0] = 0;
+    if (sWet > 0 && sArr[rows] < sWet) sArr[rows] = sWet;
+    for (let r = 0; r <= rows; r++) {
+      const u = r / rows;
+      const y = yRow[r];
+      const wNow = wRow[r];
+      const sRow = sArr[r];
+      const vy = ((r === rows) ? yBot : y) + lift;
+      for (let c = 0; c <= cols; c++) {
+        const latC = bL + ((c / cols) - 0.5) * wNow;
+        const px = EL.x + dir.x * sRow + side.x * latC, pz = EL.z + dir.z * sRow + side.z * latC;
+        if (r === rows && c === (cols >> 1)) { foot.x = px; foot.z = pz; foot.s = sRow; foot.y = vy; }
+        pos.push(px, vy, pz);
         uv.push((c / cols) * 1.6, u * 2.8);
       }
     }
@@ -30666,6 +30863,7 @@ window.GLBCHAR = (function () {
     }
     wfPush(k, pos, uv, idx);
     if (!w[footKey_]) w[footKey_] = foot;
+    if (!w._footY) w._footY = foot.y;
   }
   function wfRefineLip(w) {
     const dir = w.dir;
@@ -30680,7 +30878,9 @@ window.GLBCHAR = (function () {
   /* 웅덩이 수면 — 물결 윤곽 그대로 여러 겹으로 채운다 */
   function wfPondMesh(p, water, inner) {
     if (!p || !p.pts || p.pts.length < 6) return;
-    const pts = p.pts, N = pts.length;
+    /* 61차 — 물 윤곽을 지형에 맞춰 자른다: 경사면 위로 물판이 떠 보이지 않게 */
+    const pts = wfPondClip(p), N = pts.length;
+    if (N < 6) return;
     const cy = p.y + 0.022;
     function ringMesh(key, rings, yOff) {
       const pos = [], uv = [], idx = [];
@@ -30774,61 +30974,147 @@ window.GLBCHAR = (function () {
       w._topW = topW;
       /* ① 위쪽 웅덩이 */
       if (w.pond) wfPondMesh(w.pond, true, true);
-      /* ② 웅덩이 → 턱 개울: 턱에서 정확히 끝나고, 폭이 물막 첫 줄과 같아진다 */
+      /* ② 웅덩이 → 턱 개울 — 61차: 같은 간격으로 다시 찍고 방향을 부드럽게,
+         턱으로는 곧게 모아 폭이 줄거나 끝에서 옆으로 튀어나오는 조각이 없게 한다. */
       if (w.up && w.up.length > 1) {
-        const pts = [];
         const sOf = function (p) { return dir.x * (p.x - w.lip.x) + dir.z * (p.z - w.lip.z); };
         const lipS = (w._lip && w._lip.s != null) ? w._lip.s : 0;
+        let base = [];
         w.up.forEach(function (p) {
           if (lipS < -0.05 && sOf(p) >= lipS - 0.04) return;   /* 턱 밖으로 넘어간 점은 버린다 */
-          const y = p.y != null ? p.y : p.h;
-          pts.push({ x: p.x, z: p.z, y: Math.max(y, surfaceY(p.x, p.z) + 0.02), src: p });
+          const y = (p.y != null) ? p.y : p.h;
+          base.push({ x: p.x, z: p.z, y: y });
         });
-        pts.push({ x: EL.x, z: EL.z, y: ELY + 0.012 });
-        wfHugGround(pts, null, 1);
-        for (let i = 1; i < pts.length; i++) if (pts[i].y > pts[i - 1].y) pts[i].y = pts[i - 1].y;
-        pts.forEach(function (p) { if (p.src) p.src.y = p.y; });
+        /* 웅덩이 물속에서 시작해 물가를 넘어 나오게 — 입구가 직선으로 끊겨 보이지 않게 */
+        if (w.pond && base.length) {
+          const q0 = base[0];
+          const dxp = w.pond.x - q0.x, dzp = w.pond.z - q0.z;
+          const dp = Math.hypot(dxp, dzp);
+          if (dp > 0.05) {
+            const back = Math.min(dp * 0.40, 1.15);
+            base.unshift({ x: q0.x + dxp / dp * back, z: q0.z + dzp / dp * back,
+              y: Math.min(q0.y, w.pond.y + 0.02) });
+          }
+        }
+        if (base.length < 2) {
+          const p0 = w.pond ? { x: w.pond.x, z: w.pond.z } : { x: EL.x - dir.x * 2, z: EL.z - dir.z * 2 };
+          base = [{ x: p0.x, z: p0.z, y: ELY }, { x: EL.x, z: EL.z, y: ELY }];
+        }
+        base.push({ x: EL.x, z: EL.z, y: ELY + 0.012 });
+        let pts = wfResample(base, 0.30);
+        pts = wfChaikin(pts, 1);
+        pts = wfResample(pts, 0.30);
+        /* 마지막 1.2m 는 턱(EL)로 곧게 — 끝에서 방향이 꺾여 옆으로 튀어나오지 않게 */
+        const nL = Math.min(5, pts.length - 1);
+        if (nL >= 2) {
+          const p0 = pts[pts.length - 1 - nL];
+          for (let k = 1; k <= nL; k++) {
+            const f = k / nL, p = pts[pts.length - 1 - nL + k];
+            p.x = p0.x + (EL.x - p0.x) * f;
+            p.z = p0.z + (EL.z - p0.z) * f;
+          }
+        }
+        const lastP = pts[pts.length - 1];
+        lastP.x = EL.x; lastP.z = EL.z; lastP.y = ELY + 0.012;
+        /* 61차 — 낙차가 작고 옆으로 긴 '경사형'은 물막(수직 천) 대신 개울을 아래 물가까지
+           그대로 이어 준다. 예전엔 경사면에 납작한 물판이 깔려 물이 흙에 묻힌 것처럼 보였다. */
+        const dropH2 = Math.max(0, ELY - baseWater);
+        const bA2 = Math.max(0.34, dir.x * (w.x - EL.x) + dir.z * (w.z - EL.z));
+        const slopeMode = (dropH2 < 1.2 && bA2 > 0.55) || (dropH2 < 1.7 && bA2 > 1.9);
+        if (slopeMode) {
+          const nAdd = Math.max(2, Math.ceil(bA2 / 0.30));
+          for (let k = 1; k <= nAdd; k++) {
+            const f = k / nAdd;
+            pts.push({ x: EL.x + (w.x - EL.x) * f, z: EL.z + (w.z - EL.z) * f, y: null });
+          }
+          w._slopeMode = 1;
+        }
+        wfStreamY(pts, slopeMode ? baseWater + 0.01 : ELY + 0.012, slopeMode ? Math.max(1.0, bA2 * 0.95) : 0.62);
+        /* 폭: 웅덩이 출구에서 조금 넓고 턱에서 topW — 12% 안쪽으로만 완만하게 */
+        const wA = Math.max(topW * 1.16, Math.min(Wd * 0.78, 1.42));
         const upA = (WFB.pond ? WFB.pond.p.length / 3 : 0);
-        wfRibbon('pond', pts, Math.min(Wd * 0.80, 1.55), topW, 0.03, 2.2);
-        wfRibbon('white', pts, Math.min(Wd * 0.15, 0.26), topW * 0.22, 0.05, 2.9);
+        wfRibbon('pond', pts, wA, topW, 0.03, 2.2,
+          function (t) { return wfWidth(Math.min(1, t / 0.26), wA, topW); }, true);
+        wfRibbon('white', pts, Math.min(Wd * 0.20, 0.34), topW * 0.30, 0.055, 2.9,
+          function (t) { return wfWidth(t, Math.min(Wd * 0.20, 0.34), topW * 0.30); });
+        const endP = pts[pts.length - 1];
         w._geoUp = { a: upA, b: (WFB.pond ? WFB.pond.p.length / 3 : 0), n: pts.length,
-          end: { x: +pts[pts.length - 1].x.toFixed(2), z: +pts[pts.length - 1].z.toFixed(2), y: +pts[pts.length - 1].y.toFixed(3) } };
+          end: { x: +endP.x.toFixed(2), z: +endP.z.toFixed(2), y: +endP.y.toFixed(3) } };
+        w._upDraw = pts;
+        if (w._slopeMode) {
+          /* 물막이 없으니 물보라 자리(발)는 개울 끝 */
+          w._foot = { x: endP.x, z: endP.z, s: 0, y: endP.y };
+          w._footY = endP.y;
+        }
       }
       /* ③ 절벽 물막 — 턱에서 아래 물가까지 한 줄기 */
       const sheetOpt = { yBot: baseWater - 0.10, bAlong: Math.max(0.34, bA), bLat: bL };
-      const wv0 = (WFB.water ? WFB.water.p.length / 3 : 0);
-      wfFallSheet('water', w, topW, 0.03, 26, 10, sheetOpt);
-      wfFallSheet('white', w, topW * 0.52, 0.055, 22, 6, sheetOpt);
-      w._geoWater = { rows: 27, cols: 11, a: wv0, b: (WFB.water ? WFB.water.p.length / 3 : 0) };
-      /* ④ 아래 물길 — 바다·호수 수면과 같은 높이로 1.2m 들어가 끝난다 */
-      if (w.lo && w.lo.length > 1) {
-        const pts = [];
+      if (!w._slopeMode) {
+        const wv0 = (WFB.water ? WFB.water.p.length / 3 : 0);
+        wfFallSheet('water', w, topW, 0.03, 26, 10, sheetOpt);
+        wfFallSheet('white', w, topW * 0.52, 0.055, 22, 6, sheetOpt);
+        w._geoWater = { rows: 27, cols: 11, a: wv0, b: (WFB.water ? WFB.water.p.length / 3 : 0) };
+      }
+      /* ④ 아래 물길 — 61차: 물보라 자리(아래끝)에서 곧장 흘러나가 바다·호수로.
+         (예전엔 길 찾기가 턱 쪽으로 되돌아 나와 위 개울과 겹쳐 '옆으로 튀어나온 판'이 생겼다) */
+      if (!wetBase && w.lo && w.lo.length > 1) {
+        let base = [];
         w.lo.forEach(function (p) {
-          const y = p.y != null ? p.y : p.h;
-          pts.push({ x: p.x, z: p.z, y: Math.max(y, surfaceY(p.x, p.z) + 0.02), src: p });
+          const y = (p.y != null) ? p.y : p.h;
+          base.push({ x: p.x, z: p.z, y: y });
         });
-        wfHugGround(pts, null, 0);
-        for (let i = 1; i < pts.length; i++) if (pts[i].y > pts[i - 1].y) pts[i].y = pts[i - 1].y;
-        pts.forEach(function (p) { if (p.src) p.src.y = p.y; });
+        /* 턱(아래 물가) 뒤로 되돌아가는 점은 버린다 — 겹침의 원인 */
+        const fxp = (w._foot ? w._foot.x : w.x), fzp = (w._foot ? w._foot.z : w.z);
+        let k0 = 0;
+        while (k0 < base.length - 2 && (dir.x * (base[k0].x - fxp) + dir.z * (base[k0].z - fzp)) < 0.10) k0++;
+        if (k0) base = base.slice(k0);
+        /* 물막 아래끝(발)에서 정확히 시작 — 물막과 틈이 생기지 않게 */
+        base.unshift({ x: fxp, z: fzp, y: (w._footY != null ? w._footY : base[0].y) });
+        let pts = wfResample(base, 0.32);
+        pts = wfChaikin(pts, 1);
+        pts = wfResample(pts, 0.32);
+        wfStreamY(pts, null, 0);
+        /* 끝은 물속으로 1.2m 더 들어간다 */
         const e0 = pts[pts.length - 1], e1 = pts[pts.length - 2] || e0;
         let ex = e0.x - e1.x, ez = e0.z - e1.z;
         const el = Math.hypot(ex, ez);
         if (el > 0.001) {
           ex /= el; ez /= el;
           for (let k = 1; k <= 4; k++) {
-            pts.push({ x: e0.x + ex * k * 0.34, z: e0.z + ez * k * 0.34, y: baseWater - 0.02 });
+            pts.push({ x: e0.x + ex * k * 0.32, z: e0.z + ez * k * 0.32, y: e0.y - 0.015 });
           }
         }
-        wfRibbon('pond', pts, topW * 0.88, topW * 0.58, 0.03, 2.5);
+        wfRibbon('pond', pts, topW * 0.86, topW * 0.60, 0.03, 2.5,
+          function (t) { return wfWidth(t, topW * 0.86, topW * 0.60); }, true);
         wfRibbon('white', pts, topW * 0.14, topW * 0.09, 0.05, 3.0);
+        w._geoLo = { n: pts.length };
+        w._loDraw = pts;
       }
       /* ⑤ 떨어지는 자리 — 웅덩이·거품·물보라 (물보라는 흐름과 직각으로 세운다) */
-      if (w.poolPond) wfPondMesh(w.poolPond, true, true);
+      if (w.poolPond) {
+        /* 61차 — 바닥이 평평하지 않으면(경사·절벽면) 웅덩이 판을 그리지 않는다 */
+        const pp = w.poolPond;
+        let mn = 1e9, mx = -1e9;
+        for (let a8 = 0; a8 < 8; a8++) {
+          const ang = a8 / 8 * Math.PI * 2;
+          const yy = surfaceY(pp.x + Math.cos(ang) * pp.r * 0.85, pp.z + Math.sin(ang) * pp.r * 0.85);
+          if (yy < mn) mn = yy; if (yy > mx) mx = yy;
+        }
+        const yc = surfaceY(pp.x, pp.z);
+        if (mx - mn <= 0.60 && yc > pp.y - 0.75) wfPondMesh(pp, true, true);
+      }
       const ly = wetBase ? (SEA + 0.045) : (w.baseY + 0.045);
       const perpX = -dir.z, perpZ = dir.x;
       const ww = topW * 1.15;
       /* 물보라 자리 = 물막이 실제로 물에 닿은 점 (예전엔 계획 좌표라 물줄기와 어긋났다) */
-      const ft = w._foot || { x: w.x, z: w.z };
+      let ft = w._foot || { x: w.x, z: w.z };
+      if (w._slopeMode && w._loDraw && w._loDraw.length) {
+        /* 경사형은 '떨어지는 자리'가 없으니 물이 바다·호수에 닿는 끝에 물보라를 둔다 */
+        const le = w._loDraw[w._loDraw.length - 1];
+        if (W.isWater(le.x, le.z)) ft = { x: le.x, z: le.z };
+        else ft = null;
+      }
+      if (!ft) ft = { x: w.x, z: w.z };
       const fx0 = ft.x + dir.x * 0.12, fz0 = ft.z + dir.z * 0.12;
       /* 부드러운 원판 — 가운데가 밝고 가장자리로 사라진다(도넛처럼 보이지 않게) */
       [[ww * 0.42, 'foam', 0.010], [ww * 0.88, 'spray', 0.006]].forEach(function (dz) {
@@ -51774,7 +52060,7 @@ window.GLBCHAR = (function () {
               }
               return { n: pts.length, buried: buried, float: fl, maxBuried: +mb.toFixed(2), maxFloat: +mf.toFixed(2) };
             }
-            const up = scan(w.up, 0.5, 3.0), lo = scan(w.lo, 0.5, 0.6);
+            const up = scan(w._upDraw || w.up, 0.5, 3.0), lo = scan(w._loDraw || w.lo, 0.5, 0.6);
             const last = w.up && w.up.length ? w.up[w.up.length - 1] : null;
             const topGap = last ? Math.abs(last.y - w.lipY) : null;
             const pondGap = (w.pond && w.up && w.up.length) ? +Math.hypot(w.up[0].x - w.pond.x, w.up[0].z - w.pond.z).toFixed(2) : null;
@@ -51879,6 +52165,232 @@ window.GLBCHAR = (function () {
           });
           return out;
         }
+      },
+      /* ══════════ 61차 검증용 — 물길 기하 진단 ══════════ */
+      d61: {
+        /* 폭포 20곳의 실제 정점을 읽어 겹침·돌출·폭변화·뜬조각·끊김을 수치로 */
+        geom: function () {
+          const S = function (x, z) { try { return surfaceY(x, z); } catch (e) { return null; } };
+          const meshes = {};
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) {
+            if (!m.geometry || !m.geometry.attributes || !m.geometry.attributes.position) return;
+            if (!meshes[m.name]) meshes[m.name] = m;
+          });
+          function arr(n) { const m = meshes[n]; return m ? m.geometry.attributes.position.array : null; }
+          const out = [];
+          (W.waterfalls || []).forEach(function (w, i) {
+            const dir = w.dir;
+            const r = { i: i, island: w.island || null, hill: !!w.hill,
+              topY: +w.topY.toFixed(2), baseY: +w.baseY.toFixed(2),
+              width: +(w.width || 0).toFixed(2), run: +w.fallRun.toFixed(2) };
+            const pa = arr('wf-pond'), gu = w._geoUp;
+            if (pa && gu) {
+              const n = gu.n, a = gu.a, rows = [];
+              for (let k = 0; k < n; k++) {
+                const o = (a + k * 2) * 3;
+                const lx = pa[o], ly = pa[o + 1], lz = pa[o + 2];
+                const rx = pa[o + 3], ry = pa[o + 4], rz = pa[o + 5];
+                rows.push({ cx: (lx + rx) / 2, cy: (ly + ry) / 2, cz: (lz + rz) / 2,
+                  w: Math.hypot(rx - lx, rz - lz), ly: ly, ry: ry,
+                  lx: lx, lz: lz, rx: rx, rz: rz,
+                  al: dir.x * ((lx + rx) / 2 - w.lip.x) + dir.z * ((lz + rz) / 2 - w.lip.z) });
+              }
+              let wmin = 1e9, wmax = 0, jump = 0, yup = 0, pokeN = 0, maxpoke = 0, floatN = 0, maxfloat = 0;
+              for (let k = 0; k < rows.length; k++) {
+                const q = rows[k];
+                if (q.w < wmin) wmin = q.w; if (q.w > wmax) wmax = q.w;
+                if (k) {
+                  const j = Math.abs(q.w - rows[k - 1].w); if (j > jump) jump = j;
+                  if (q.cy > rows[k - 1].cy + 0.001) yup = Math.max(yup, q.cy - rows[k - 1].cy);
+                }
+                const s = S(q.cx, q.cz);
+                if (s != null) { const d = q.cy - s; if (d < -0.03) { pokeN++; if (-d > maxpoke) maxpoke = -d; } if (d > 0.62) { floatN++; if (d > maxfloat) maxfloat = d; } }
+              }
+              /* 접힘: 이웃 행 사각형의 두 변(좌측·우측 가장자리)이 서로 교차하는지 */
+              let foldN = 0, foldMax = 0, overN = 0, overMax = 0;
+              for (let k = 1; k < rows.length; k++) {
+                const A = rows[k - 1], B = rows[k];
+                function seg(p1, p2, p3, p4) {
+                  function o(a, b, c) { return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x); }
+                  const d1 = o(p1, p2, p3), d2 = o(p1, p2, p4), d3 = o(p3, p4, p1), d4 = o(p3, p4, p2);
+                  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+                }
+                if (seg({ x: A.lx, z: A.lz }, { x: B.lx, z: B.lz }, { x: A.rx, z: A.rz }, { x: B.rx, z: B.rz })) foldN++;
+                /* 옆으로 튀어나옴: 이 행의 좌우축이 진행 방향과 90도에서 20도 이상 벌어짐 */
+                const ax = B.cx - A.cx, az = B.cz - A.cz, L = Math.hypot(ax, az);
+                if (L > 0.02) {
+                  const ux = ax / L, uz = az / L;
+                  const ex = B.rx - B.lx, ez = B.rz - B.lz, el = Math.hypot(ex, ez) || 1;
+                  const dev = Math.abs(ux * (ex / el) + uz * (ez / el));
+                  if (dev > 0.34) { overN++; if (dev > overMax) overMax = dev; }
+                }
+                /* 폭이 진행거리에 비해 너무 크면(겹침) */
+                if (L > 0.02 && B.w > L * 3.2) overN++;
+              }
+              /* 아래로 갈수록 끝(턱)에서 옆으로 넘어간 정도 */
+              r.up = { n: rows.length, wmin: +wmin.toFixed(2), wmax: +wmax.toFixed(2),
+                ratio: +(wmin / (wmax || 1)).toFixed(2), wjump: +jump.toFixed(2), yup: +yup.toFixed(2),
+                pokeN: pokeN, maxpoke: +maxpoke.toFixed(2), floatN: floatN, maxfloat: +maxfloat.toFixed(2),
+                foldN: foldN, overN: overN, overMax: +overMax.toFixed(2),
+                lastAl: +(rows.length ? rows[rows.length - 1].al : 0).toFixed(2), end: gu.end };
+            }
+            const wa = arr('wf-water'), gw = w._geoWater;
+            if (wa && gw) {
+              const R = gw.rows, C = gw.cols, a = gw.a;
+              let pokeN = 0, maxpoke = 0, floatN = 0, maxfloat = 0, yup = 0, wmin = 1e9, wmax = 0, jump = 0;
+              const prow = [];
+              for (let rr = 0; rr < R; rr++) {
+                const o = (a + rr * C) * 3;
+                const xs = wa[o], ys = wa[o + 1], zs = wa[o + 2];
+                const xe = wa[o + (C - 1) * 3], ze = wa[o + (C - 1) * 3 + 2];
+                const ww = Math.hypot(xe - xs, ze - zs);
+                const cx = (xs + xe) / 2, cz = (zs + ze) / 2;
+                prow.push({ y: ys, w: ww, cx: cx, cz: cz, s: dir.x * (cx - w.lip.x) + dir.z * (cz - w.lip.z) });
+                if (ww < wmin) wmin = ww; if (ww > wmax) wmax = ww;
+                if (rr) {
+                  const j = Math.abs(ww - prow[rr - 1].w); if (j > jump) jump = j;
+                  if (ys > prow[rr - 1].y + 0.001) yup = Math.max(yup, ys - prow[rr - 1].y);
+                }
+                for (let c = 0; c < C; c += 2) {
+                  const oo = (a + rr * C + c) * 3;
+                  const s2 = S(wa[oo], wa[oo + 2]);
+                  if (s2 == null) continue;
+                  const d = wa[oo + 1] - s2;
+                  if (d < -0.03) { pokeN++; if (-d > maxpoke) maxpoke = -d; }
+                  if (d > 0.62) { floatN++; if (d > maxfloat) maxfloat = d; }
+                }
+              }
+              /* 폭이 줄어드는 단면이 있는지(줄마다 폭 비교) */
+              r.sheet = { rows: R, cols: C, wmin: +wmin.toFixed(2), wmax: +wmax.toFixed(2),
+                wjump: +jump.toFixed(2), yup: +yup.toFixed(2),
+                pokeN: pokeN, maxpoke: +maxpoke.toFixed(2), floatN: floatN, maxfloat: +maxfloat.toFixed(2),
+                y0: +prow[0].y.toFixed(2), y1: +prow[R - 1].y.toFixed(2),
+                s0: +prow[0].s.toFixed(2), s1: +prow[R - 1].s.toFixed(2) };
+            }
+            if (w.lo && w.lo.length > 1) {
+              const src = w._loDraw || w.lo;
+              let pokeN = 0, maxpoke = 0, floatN = 0, maxfloat = 0, yup = 0;
+              for (let k = 0; k < src.length; k++) {
+                const p = src[k], s2 = S(p.x, p.z);
+                if (k && p.y > src[k - 1].y + 0.001) yup = Math.max(yup, p.y - src[k - 1].y);
+                if (s2 == null) continue;
+                const d = p.y - s2;
+                if (d < -0.03) { pokeN++; if (-d > maxpoke) maxpoke = -d; }
+                if (d > 0.62) { floatN++; if (d > maxfloat) maxfloat = d; }
+              }
+              r.lo = { n: w.lo.length, yfirst: +w.lo[0].y.toFixed(2), ylast: +w.lo[w.lo.length - 1].y.toFixed(2),
+                yup: +yup.toFixed(2), pokeN: pokeN, maxpoke: +maxpoke.toFixed(2),
+                floatN: floatN, maxfloat: +maxfloat.toFixed(2),
+                loGeo: w._geoLo || null,
+                start: src.length ? { x: +src[0].x.toFixed(2), z: +src[0].z.toFixed(2), y: +src[0].y.toFixed(2) } : null };
+            }
+            const EL = w._lip || w.lip, ELY = (w._lipY != null) ? w._lipY : w.topY;
+            const upLast = (w.up && w.up.length) ? w.up[w.up.length - 1] : null;
+            r.seam = { lipGap: upLast ? +Math.hypot(upLast.x - EL.x, upLast.z - EL.z).toFixed(2) : null,
+              lipDy: upLast ? +((upLast.y != null ? upLast.y : upLast.h) - ELY).toFixed(2) : null };
+            r.foot = w._foot ? { x: +w._foot.x.toFixed(2), z: +w._foot.z.toFixed(2) } : null;
+            if (w._foot) {
+              r.footWet = !!W.isWater(w._foot.x, w._foot.z);
+              r.footSurf = +surfaceY(w._foot.x, w._foot.z).toFixed(2);
+              let sd = -1;
+              for (let sp = 0; sp <= 10; sp += 0.1) {
+                if (W.isWater(EL.x + w.dir.x * sp, EL.z + w.dir.z * sp)) { sd = sp; break; }
+              }
+              r.shoreD = +sd.toFixed(1);
+            }
+            out.push(r);
+          });
+          return out;
+        },
+        /* 폭포 i 의 위 개울 리본 줄별 좌표 — 폭 0(핀치)·급격한 꺾임 확인 */
+        upRows: function (i) {
+          const w = (W.waterfalls || [])[i || 0]; if (!w || !w._geoUp) return null;
+          let mesh = null;
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) { if (m.name === 'wf-pond') mesh = mesh || m; });
+          if (!mesh) return null;
+          const a = mesh.geometry.attributes.position.array, gu = w._geoUp, rows = [];
+          for (let k = 0; k < gu.n; k++) {
+            const o = (gu.a + k * 2) * 3;
+            rows.push([+a[o].toFixed(2), +a[o + 1].toFixed(2), +a[o + 2].toFixed(2),
+                       +a[o + 3].toFixed(2), +a[o + 4].toFixed(2), +a[o + 5].toFixed(2)]);
+          }
+          return { i: i, n: gu.n, end: gu.end, rows: rows };
+        },
+        /* 폭포 i 의 물막 격자 전체(정점) — 줄별 폭·기울기 */
+        sheetGrid: function (i) {
+          const w = (W.waterfalls || [])[i || 0]; if (!w || !w._geoWater) return null;
+          let mesh = null;
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) { if (m.name === 'wf-water') mesh = mesh || m; });
+          if (!mesh) return null;
+          const a = mesh.geometry.attributes.position.array, gw = w._geoWater, out = [];
+          for (let r = 0; r < gw.rows; r++) {
+            const row = [];
+            for (let c = 0; c < gw.cols; c++) {
+              const o = (gw.a + r * gw.cols + c) * 3;
+              row.push([+a[o].toFixed(2), +a[o + 1].toFixed(2), +a[o + 2].toFixed(2)]);
+            }
+            out.push(row);
+          }
+          return { i: i, rows: gw.rows, cols: gw.cols, grid: out,
+                   lip: [+(w._lip || w.lip).x.toFixed(2), +(w._lip || w.lip).z.toFixed(2)],
+                   dir: [+w.dir.x.toFixed(3), +w.dir.z.toFixed(3)] };
+        },
+        /* 물 메쉬 목록·표시 제어(조각 식별용) */
+        meshes: function () {
+          const a = [];
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) {
+            if (m.geometry && m.geometry.attributes && m.geometry.attributes.position) a.push(m.name);
+          });
+          return a;
+        },
+        only: function (n) {
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) {
+            if (!m.geometry || !m.geometry.attributes || !m.geometry.attributes.position) return;
+            m.visible = (m.name === n);
+          });
+          return n;
+        },
+        vis: function (v) { if (WF_ROOT) WF_ROOT.visible = !!v; return !!v; },
+        visAll: function () {
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) {
+            if (m.geometry && m.geometry.attributes && m.geometry.attributes.position) m.visible = true;
+          });
+          return 1;
+        },
+        /* 물길이 기존 물(강·호수·바다) 위를 지나는지 — 겹침 진단 */
+        wet: function () {
+          const out = [];
+          (W.waterfalls || []).forEach(function (w, i) {
+            let wn = 0, ln = 0;
+            (w.up || []).forEach(function (p) { if (W.isWater(p.x, p.z)) wn++; });
+            (w.lo || []).forEach(function (p) { if (W.isWater(p.x, p.z)) ln++; });
+            out.push({ i: i, upN: (w.up || []).length, upWater: wn, loN: (w.lo || []).length, loWater: ln,
+              pondWater: w.pond ? !!W.isWater(w.pond.x, w.pond.z) : null,
+              pondR: w.pond ? +w.pond.r.toFixed(2) : null,
+              pondY: w.pond ? +w.pond.y.toFixed(2) : null,
+              surfPond: w.pond ? +surfaceY(w.pond.x, w.pond.z).toFixed(2) : null });
+          });
+          return out;
+        },
+        /* 아래 물길 그려진 점 + 지형 높이 */
+        loPts: function (i) {
+          const w = (W.waterfalls || [])[i || 0]; if (!w) return null;
+          const src = w._loDraw || [];
+          return { footY: w._footY, foot: w._foot, baseY: w.baseY, sea: SEA,
+            pts: src.map(function (p) { return [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +surfaceY(p.x, p.z).toFixed(2)]; }) };
+        },
+        /* 계획 통계·메쉬 목록·정점 수 (스모크용) */
+        stats: function () {
+          const p = W.wfPlan || {}, L = p.log || {};
+          const meshes = [];
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) {
+            if (!m.name) return;
+            meshes.push(m.name + ':' + (m.count != null ? m.count : (m.geometry && m.geometry.attributes && m.geometry.attributes.position ? m.geometry.attributes.position.count : 0)));
+          });
+          return { total: p.total, main: p.main, sub: p.sub, planMS: WF_PLAN_MS,
+            ponds: L.ponds, streams: L.streams, lowers: L.lowers, hills: L.hills, errors: L.errors || [],
+            meshes: meshes };
+        },
       },
       d58: {
         /* 검증용 — 낮 시각으로 바꾸고 하늘을 바로 갱신 */
