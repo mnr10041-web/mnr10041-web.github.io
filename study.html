@@ -4245,8 +4245,6 @@ function repairQuestionFigure(q){
   return true;
 }
 
-/* 문제은행 그림(fig) — 화면에서 SVG로 직접 그린다(2026-12-14 전면 개편).
-   답은 그림에 찍지 않고, 도형은 발문 조건대로 정확히 그린다. */
 /* ═══ 문제 자료 그림(SVG) 생성기 — 2026-12-14 전면 개편 ═══════════════════════
    문제은행·게임 문항의 fig = {t:'bar'|'line'|'shape'|'fraction'|'numberline'|'clock'|'grid', …}
    원칙
@@ -4418,8 +4416,8 @@ function bankFigSvg(f) {
       else if (k < num) fillc = '#7c9cf5';
       o3 += '<rect x="' + f1(bx + k * cw) + '" y="' + by + '" width="' + f1(cw) + '" height="' + bh + '" fill="' + fillc + '" stroke="#6c8cf0" stroke-width="1.2"/>';
     }
-    /* 전체를 똑같이 나눈 수(분모)는 그림에서 칸 수로 보이므로 숫자를 찍지 않는다 */
-    o3 += T(bx + den * cw / 2, by + bh + 16, '전체를 똑같이 ' + den + '로 나눈 것', { fs: 9, c: '#63717f' });
+    /* 전체를 똑같이 나눈 칸 수가 곧 분모 — 합(정답)은 찍지 않는다 */
+    o3 += T(bx + den * cw / 2, by + bh + 16, '전체를 똑같이 나눈 ' + den + '칸', { fs: 9, c: '#63717f' });
     if (f.qmark) o3 += T(bx + den * cw + 12, by + bh / 2 + 4, '?', { fs: 15, c: WARM, b: true });
     return o3 + '</svg>';
   }
@@ -4697,7 +4695,7 @@ function bankFigSvg(f) {
   /* 직육면체 / 정육면체 */
   if (sh === 'box' || sh === 'cube') {
     var bwc = nn(f.w, 5), bhc = nn(f.h || f.hh, 3), bdc = nn(f.d, 2);
-    if (sh === 'cube') { bwc = bhc = bdc = nn(f.w, 4); }
+    if (sh === 'cube') { bwc = nn(f.w != null ? f.w : (f.h != null ? f.h : f.d), 4); bhc = bwc; bdc = bwc; }
     var kx = 0.62, ky = 0.42;                        /* 뒤로 물러나는 방향(비율) */
     var depthX = bdc * kx, depthY = bdc * ky;
     var bpts = [[0, 0], [bwc, 0], [bwc, bhc], [0, bhc]];
@@ -4713,9 +4711,9 @@ function bankFigSvg(f) {
     oS += PG([A3, A2, B2, B3], { f: '#dbe6fb', c: LN, w: 1.5 });
     oS += PG([A1, A2, B2, B1], { f: '#d3e0fa', c: LN, w: 1.5 });
     oS += PG([A0, A1, A2, A3], { f: '#eef3fd', c: LN, w: 1.6 });
-    oS += T((A0[0] + A1[0]) / 2, A0[1] + 16, (unk === 'w' ? '?' : '가로 ' + f.w + ucm), { fs: 9.3, c: unk === 'w' ? WARM : INK });
-    oS += T(A3[0] - 6, (A3[1] + A0[1]) / 2 + 3, (unk === 'h' ? '?' : '세로 ' + (f.h || f.hh) + ucm), { fs: 9.3, c: unk === 'h' ? WARM : INK, a: 'end' });
-    oS += T((A3[0] + B3[0]) / 2 - 2, (A3[1] + B3[1]) / 2 - 6, (unk === 'd' ? '?' : '높이 ' + f.d + ucm), { fs: 9.3, c: unk === 'd' ? WARM : INK });
+    oS += T((A0[0] + A1[0]) / 2, A0[1] + 16, (unk === 'w' ? '?' : '가로 ' + bwc + ucm), { fs: 9.3, c: unk === 'w' ? WARM : INK });
+    oS += T(A3[0] - 6, (A3[1] + A0[1]) / 2 + 3, (unk === 'h' ? '?' : '세로 ' + bhc + ucm), { fs: 9.3, c: unk === 'h' ? WARM : INK, a: 'end' });
+    oS += T((A3[0] + B3[0]) / 2 - 2, (A3[1] + B3[1]) / 2 - 6, (unk === 'd' ? '?' : '높이 ' + bdc + ucm), { fs: 9.3, c: unk === 'd' ? WARM : INK });
     if (sh === 'cube') oS += TICK(A0[0], A0[1], A1[0], A1[1], 1) + TICK(A1[0], A1[1], A2[0], A2[1], 1) + TICK(A0[0], A0[1], A3[0], A3[1], 1);
     return oS + '</svg>';
   }
@@ -4786,9 +4784,9 @@ function bankFigSvg(f) {
     oS += CI2(gcx, gcy, gR, { f: '#eef3fd', c: LN });
     oS += '<ellipse cx="' + gcx + '" cy="' + gcy + '" rx="' + gR + '" ry="' + f1(gR * 0.34) + '" fill="none" stroke="' + LN + '" stroke-width="1" stroke-dasharray="4 3"/>';
     oS += DOT(gcx, gcy, { r: 2.6 });
-    oS += T(gcx - 8, gcy + 12, 'O', { fs: 9.5, c: '#3b5bdb' });
-    oS += LN2(gcx, gcy, gcx + gR * 0.72, gcy - gR * 0.7, { c: INK, w: 1.3, dash: '4 3' });
-    oS += T(gcx + gR * 0.42, gcy - gR * 0.5, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK });
+    oS += T(gcx - 10, gcy + 13, 'O', { fs: 9.5, c: '#3b5bdb' });
+    oS += LN2(gcx, gcy, gcx + gR * 0.66, gcy - gR * 0.75, { c: INK, w: 1.3, dash: '4 3' });
+    oS += T(gcx + gR * 0.62, gcy - gR * 0.86, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK, a: 'start' });
     return oS + '</svg>';
   }
   /* 그 밖의 사각형(기본) */
