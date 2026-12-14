@@ -50,7 +50,15 @@
 문항(`q`)은 `id, t(mc|sa), lv(basic|normal|advanced), u(단원 번호), s(발문), o(보기), a(정답),
 ac(인정 답), w(해설)`에 더해 다음 자료를 가질 수 있습니다.
 - `figTable`: `{h:["용어","뜻"], r:[["…","…"]], cap:"표 제목"}` — 도표
-- `fig`: `{t:"bar|line|shape|numberline|clock|fraction|grid", …}` — 앱이 화면에서 그리는 작은 SVG
+- `fig`: `{t:"bar|line|shape|numberline|clock|fraction|grid|picto|circuit|chain|layers", …}` — 앱이 화면에서 그리는 작은 SVG
+  - `shape`은 `s`로 도형을 고른다: `right-tri`(직각삼각형: `w`,`h`, 빗변은 ?), `tri`(삼각형: `ang:[두 각]`),
+    `iso-tri`, `equi-tri`, `rect`(가로 `w`·세로 `h`), `square`, `para`(밑변 `w`·높이 `h`), `rhombus`(`d1`,`d2`),
+    `trap`(`w`·`top`·`h`), `pentagon`, `hexagon`, `circle`(`r`), `semicircle`, `sector`,
+    `box`(가로 `w`·세로 `h`·높이 `d`), `cube`, `prism`, `pyramid`, `cylinder`(`r`,`h`), `cone`, `sphere`.
+  - `fraction`은 `{d:전체 칸수, n:색칠 칸수}` 또는 `{d, parts:[a,b]}`(더하는 두 부분을 다른 색으로 — 합은 찍지 않는다).
+  - `numberline`은 `{a,b,nt:눈금 수, pts:[{v,l}]}` — 비교·읽기 문항은 점의 수를 `l`로 적고, 답이 되는 점은 `l`을 비운다.
+  - `bar`/`line`은 `v`(값)·`l`(항목 이름), `nv:0`이면 값 눈금을 감춘다. `picto`는 `{items:[{l,n}]}`(그림그래프).
+  - **그림 안에 정답을 찍지 않는다.** 구하는 값은 `?`로 두고, 그래프·표의 값 눈금처럼 자료 자체인 숫자만 남긴다.
 
 ## 출처와 라이선스
 - 국어 어휘의 뜻풀이·예문: 국립국어원 **한국어기초사전**(CC BY-SA 2.0 KR)을 가공한 자료.
