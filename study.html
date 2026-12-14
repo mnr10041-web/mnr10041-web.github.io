@@ -4915,7 +4915,9 @@ function svgQuizHtml(k) {
       else if (r[0] === 'hide') { if (t.indexOf(w) >= 0) t = ''; }
       else if (w) { t = t.split(w).join(to); }
     }
-    t = t.replace(/([＠])(\d+)\1/g, function (mm, mark, idx) { return keep[+idx] || ''; });
+    for (i = 0; i < keep.length; i++) {
+      t = t.split('＠' + i + '＠').join(keep[i]);
+    }
     return '>' + t + '<';
   });
 }
