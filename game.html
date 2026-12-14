@@ -14,7 +14,7 @@
    · 이 페이지도 sw.js 를 직접 등록하고, 새 워커가 활성화되면 한 번만 새로고침한다.
    · 게임을 하는 중(게임 화면)이면 끊지 않고, 게임 선택 화면으로 돌아왔을 때 적용한다. */
 (function () {
-  var V = 'v59';
+  var V = 'v60';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -29188,13 +29188,53 @@ window.GLBCHAR = (function () {
         좌표만 남기고, 불러올 때 rebuildBuilt() 가 다시 세운다.) */
     DIRTY = true;
   }
+  /* ══════════ 60차 — 저장이 조용히 실패하던 원인을 없앤다 ══════════
+     사용자: "탁자 위에 물건을 올려놓고 저장해도 자꾸 다음 플레이 때 바닥으로 내려와"
+     실제 원인은 '탁자 위 높이(y)가 저장되지 않는 것'이 아니라 **저장 자체가 실패**한 것이었습니다.
+       · 방 안에 물건을 하나라도 놓으면 배치 물품 레코드가 자기 3D 메시(it._obj)를 가리키고,
+         그 메시의 userData.decor 가 다시 그 레코드를 가리켜 **순환 참조**가 생깁니다.
+       · 예전 저장은 JSON.stringify(PS, 리플레이서)로 3D 객체를 걸러 냈지만,
+         THREE.Object3D 에는 toJSON() 이 있어서 **리플레이서보다 먼저** toJSON 이 돌고,
+         그 안에서 userData.decor 를 따라가다 순환 오류를 던집니다.
+       · 그래서 commitState 의 try/catch 가 오류를 삼킨 채 아무것도 저장하지 않았고,
+         다음 플레이에는 '탁자 위에 올리기 전' 저장본이 그대로 불려와 물건이 바닥에 있었습니다.
+     이제 저장 직전에 PS 를 **순수 데이터만 남긴 사본(jsonSafe)** 으로 바꿔 직렬화합니다.
+     (3D 객체·함수·_obj 참조는 처음부터 따라가지 않으므로 toJSON 도 불리지 않는다) */
+  function jsonSafe(v, seen, depth) {
+    if (v == null) return v;
+    const t = typeof v;
+    if (t === 'number') return isFinite(v) ? v : 0;
+    if (t === 'string' || t === 'boolean') return v;
+    if (t !== 'object') return undefined;                  /* 함수·심볼 등은 저장하지 않는다 */
+    if (v.isObject3D || v.isBufferGeometry || v.isMaterial || v.isTexture) return undefined;
+    seen = seen || []; depth = depth || 0;
+    if (depth > 12) return undefined;
+    if (seen.indexOf(v) >= 0) return undefined;            /* 순환 참조 방지 */
+    seen.push(v);
+    let out;
+    if (Array.isArray(v)) {
+      out = new Array(v.length);
+      for (let i = 0; i < v.length; i++) {
+        const s = jsonSafe(v[i], seen, depth + 1);
+        out[i] = (s === undefined) ? null : s;
+      }
+    } else {
+      out = {};
+      for (const k in v) {
+        if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+        if (k === '_obj' || k === '_col' || k === 'parent' || k === 'children') continue;
+        const s = jsonSafe(v[k], seen, depth + 1);
+        if (s !== undefined) out[k] = s;
+      }
+    }
+    seen.pop();
+    return out;
+  }
   /* 명시적 저장 — 이때만 세이브 파일을 쓴다 */
   function commitState() {
     try { if (PS) recipeMissionTick(); } catch (e) { }
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(PS, function (k, v) {
-        return (v && v.isObject3D) ? undefined : v;
-      }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify(jsonSafe(PS)));
       DIRTY = false;
       try { WORLD_SIG = worldSig(); } catch (e) { }
     } catch (e) { }
@@ -33508,7 +33548,8 @@ window.GLBCHAR = (function () {
         const cyi = Math.sin(pitchI) * Di + 0.4;
         const czi = Math.cos(LOOK.yaw) * horizI * Di;
         G.camera.position.set(cxi, cyi, czi);
-        G.camera.lookAt(0, 0.75, 0);
+        /* 60차 — 모눈 방꾸미기에서는 아래 조작 시트에 가리지 않게 방을 화면 위쪽에 모은다 */
+        G.camera.lookAt(0, 0.75 + (DC.on ? (DC.lookDY || 0) : 0), DC.on ? (DC.lookDZ || 0) : 0);
         if (G.sun) { G.sun.position.set(camTarget.x - 18, 34, camTarget.z + 12); G.sun.target.position.set(camTarget.x, 0, camTarget.z); G.sun.target.updateMatrixWorld(); }
         return;
       }
@@ -41355,12 +41396,14 @@ window.GLBCHAR = (function () {
     const fake = { x: host.x, z: host.z, kind: 'seat', name: host.name, inside: true, rot: host.rot || 0 };
     let surf = null;
     try { surf = furnSurfaceInfo(fake); } catch (e) { surf = null; }
-    const top = (surf && isFinite(surf.maxY)) ? surf.maxY : 0.8;
+    /* 60차 — 윗면을 실측하지 못했을 때 어림값(0.8)으로 덮어쓰면 물품이 엉뚱한 높이에 놓인다.
+       이미 저장된 높이가 있으면 그것을 그대로 지킨다. */
+    const top = (surf && isFinite(surf.maxY)) ? surf.maxY : null;
     const lo = it.lo || { x: 0, z: 0 };
     const w = rotY2(lo.x, lo.z, host.rot || 0);
     it.x = Math.round((host.x + w.x) * 100) / 100;
     it.z = Math.round((host.z + w.z) * 100) / 100;
-    it.y = Math.round((top + 0.015) * 1000) / 1000;
+    it.y = (top != null) ? Math.round((top + 0.015) * 1000) / 1000 : (it.y != null ? it.y : 0.815);
     it.topRef = { x: host.x, z: host.z };
     return host;
   }
@@ -45714,10 +45757,13 @@ window.GLBCHAR = (function () {
     updateCamera(0, true);
     closePanel(true);
     toast('🏠 ' + spec.name + '에 들어왔어요' + (canDecorate(id) && PS.level >= 5 ? ' · 🎨 꾸미기 가능' : ''));
+    try { decoSyncHudBtn(); } catch (e0) { }
     saveState();
   }
   function leaveInterior(quiet) {
     if (!INT.open) return;
+    try { if (DC.on) decoExit(true); } catch (e0) { }
+    try { decoSyncHudBtn(); } catch (e1) { }
     INT.open = false; INT.id = null; INT.npcs = [];
     if (INT.root && G) G.scene.remove(INT.root);
     INT.root = null;
@@ -46386,6 +46432,7 @@ window.GLBCHAR = (function () {
       floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, 0.3, ROOM.d), E3D.toon(fs.floor));
     }
     floor.position.y = -0.15; floor.receiveShadow = true; root.add(floor);
+    INT.floorMesh = floor;                 /* 60차 — 모눈 모드에서 바닥 진단·탭 판정에 쓴다 */
     const wmat = E3D.toon(fs.wall || spec.wall);
     function wall(w, h, d, x, y, z) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wmat);
@@ -46438,10 +46485,16 @@ window.GLBCHAR = (function () {
     const stairFloors = pInteriorFloors(spec, id);
     if (stairFloors && stairFloors.length > 1) buildStairsPoko(root);
     function g2Add(parent, m) { parent.add(m); return m; }
-    /* 52차 — 기본 가구를 옮기거나 돌려 둔 상태면, 그 위에 올려 둔 물품 높이·자리도 다시 맞춘다 */
-    try { ((PS.interiors || {})[id] || []).forEach(function (it) { if (it) decorUid(it); }); reflowTopItems(null); } catch (e0) { }
+    /* 52차 — 기본 가구를 옮기거나 돌려 둔 상태면, 그 위에 올려 둔 물품 높이·자리도 다시 맞춘다
+       60차 — 순서를 바꿨습니다: ① 바닥·가구를 먼저 세우고 ② 그 위 물품의 높이·자리를 실측해 다시 잡고
+       ③ 올린 물품을 세운다. 예전에는 올린 물품의 받침 가구 메시가 아직 만들어지기 전에 높이를 재서
+       실제 윗면을 못 찾고 어림값만 쓰게 되는 경우가 있었습니다. */
     const placed = (PS.interiors && PS.interiors[id]) || [];
-    placed.forEach(function (it) { addDecorMesh(root, it, id); });
+    placed.forEach(function (it) { if (it && !it.onTop) addDecorMesh(root, it, id); });
+    try { placed.forEach(function (it) { if (it) decorUid(it); }); reflowTopItems(null); } catch (e0) { }
+    placed.forEach(function (it) { if (it && it.onTop) addDecorMesh(root, it, id); });
+    /* 60차 — 칸 정보가 있는 물품은 칸에 다시 맞추고, 탁자 위 물품은 받침 윗면 높이를 다시 확인한다 */
+    try { decoHealPlaced(id); } catch (e1) { }
     (fs.npcs || spec.npcs || []).forEach(function (n) {
       const o = n.kind === 'human' ? humanNPC(n) : (n.kind === 'emoji' ? emojiNPC(n.emoji) : (n.kind === 'poke' ? pokeNPC(n.id, 1.55) : E3D.monSprite(n.id, 1.5)));
       o.position.set(n.x, n.kind === 'mon' ? 0.02 : 0, n.z);
@@ -47220,6 +47273,12 @@ window.GLBCHAR = (function () {
     const g = itemShape(it.name, it.cat || '가구');
     const wall = WALL_RE.test(String(it.name || ''));
     const flat = FLAT_RE.test(String(it.name || ''));
+    /* 60차 — 탁자·수납장 위에 올린 물품은 높이(y)가 비어 있거나 어긋나 있으면
+       받침 가구의 실제 윗면으로 다시 계산해 바닥으로 내려오지 않게 한다 */
+    if (it.onTop) {
+      const hy = decoTopYOf(it);
+      if (hy != null) it.y = Math.round(hy * 1000) / 1000;
+    }
     g.position.set(it.x, wall ? 1.35 : (it.y != null ? it.y : 0), it.z);
     if (wall && it.z != null && it.z < -3.4) g.rotation.y = 0;
     /* 49차 — 밀기·당기기·회전한 각도를 그대로 세운다 */
@@ -47413,6 +47472,7 @@ window.GLBCHAR = (function () {
         acts.push({ label: '↩️ 처음 자리로', run: function () { closeDialog(); decorResetBuiltin(it); } });
       }
     }
+    acts.push({ label: '🟩 모눈 칸으로 배치하기', run: function () { closeDialog(); decoEnter(); } });
     acts.push({ label: '닫기', run: closeDialog });
     showDialog('🪑 ' + it.name + ' 자리 바꾸기',
       '지금 자리 (' + it.x + ', ' + it.z + ') · 돌림 ' + Math.round(((it.rot || 0) * 180 / Math.PI) % 360) + '°<br><small>' +
@@ -47554,7 +47614,8 @@ window.GLBCHAR = (function () {
     if (id === 'museum') return { label: '전시 둘러보기', icon: '🏛️', run: function () {
       showDialog('박물관 전시', '지금 전시된 생물 <b>' + PS.museum.length + '</b>점 · 화석/유물 <b>' + PS.museumItems.length + '</b>점<br>밖에서 기증하면 이 전시관이 늘어나요.', [{ label: '닫기', run: closeDialog }]);
     } };
-    if (canDecorate(id) && PS.level >= 5) return { label: '방 꾸미기', icon: '🎨', run: function () { openPanel('roomdecor'); } };
+    /* 60차 — 방꾸미기 버튼은 곧바로 '모눈 칸' 방꾸미기로 (가구 목록 창은 모드 안에서 열 수 있다) */
+    if (canDecorate(id) && PS.level >= 5) return { label: '방꾸미기 (모눈 칸)', icon: '🎨', run: function () { if (!decoEnter()) openPanel('roomdecor'); } };
     return { label: '나가기', icon: '🚪', run: function () { leaveInterior(); } };
   }
   function panelRoomDecor(body) {
@@ -47568,6 +47629,11 @@ window.GLBCHAR = (function () {
     PS.interiors = PS.interiors || {};
     PS.interiors[id] = PS.interiors[id] || [];
     body.appendChild(el('div', 'p3p-info', '🎨 ' + ((intSpec(id) || INT_SPEC[id] || {}).name || '집') + ' 꾸미기 — 가방의 가구를 지금 내 자리에 놓아요'));
+    /* 60차 — 목록으로 놓는 예전 방식 위에 '모눈 칸' 방꾸미기 입구를 둔다 */
+    const dcb = el('button', 'p3p-tab', '🟩 모눈 칸으로 배치하기 (동물의 숲처럼)');
+    dcb.style.cssText = 'width:100%;margin:0 0 8px;background:linear-gradient(160deg,#DFF3FF,#BFE2FF);border-color:#8FC0EC;font-weight:900;color:#12406E';
+    dcb.addEventListener('click', function () { decoEnter(); });
+    body.appendChild(dcb);
     const g = el('div', 'p3p-grid');
     PS.bag.forEach(function (s) {
       /* 52차 — 주방가전(에어프라이어 등)·소품도 방꾸미기 목록에 나오게 넓혔다 */
@@ -47661,6 +47727,969 @@ window.GLBCHAR = (function () {
       body.appendChild(lst);
     }
   }
+  /* ══════════════════════════════════════════════════════════════════════════
+     60차 — 동물의 숲(ACNH) 스타일 '모눈 칸' 방꾸미기
+     사용자 요청(2026-12-14):
+       "방꾸미기를 누르면 동숲처럼 가구 배치할 공간이 모눈종이처럼 칸수가 보이고,
+        각 가구가 차지하는 칸수도 보이고, 각 칸수마다 맞춰 물품을 밀거나 당기거나
+        회전하거나 올려서 놓을 수 있게. 수납장이나 탁자 등의 위에 놓을 수 있는 것들은
+        위치를 결정할 수 있게 — 예를 들어 탁자가 9칸을 차지할 경우 2칸을 차지하는
+        물건을 탁자 위에 놓는다면 놓을 위치 2칸을 선택할 수 있도록.
+        여러 가구를 계속 연속적으로 배치할 수 있고, 모든 배치가 끝나고
+        '방꾸미기 종료'를 누르면 배치한 대로 원래 방으로 보이게."
+     · 칸 하나 = 0.5m — 방 11×9m 이면 22×18칸.
+     · 가구의 칸수는 실제 3D 메시를 재서(회전 전 가로·세로) 계산한다.
+     · 바닥 모눈 위에서 ①칸을 눌러 놓기 ②방향 버튼으로 한 칸씩 밀기·당기기 ③90° 회전
+       ④탁자·수납장 위 상판 모눈에서 놓을 칸 고르기 ⑤가방으로 치우기
+       ⑥놓은 뒤에도 모드를 끄지 않고 계속 다음 가구를 놓는다.
+     · '방꾸미기 종료'를 누르면 모눈·조작 UI가 사라지고 배치한 그대로 저장된다.
+     ══════════════════════════════════════════════════════════════════════════ */
+  const DC = {
+    on: false, G: 0.5, nx: 22, nz: 18, ox: -5.5, oz: -4.5,
+    grid: null, feet: null, hi: null, topGrid: null,
+    sel: null, top: null, ui: null, camSave: null, hint: '',
+    lookDY: 0, lookDZ: 0
+  };
+  /* 가구 레코드 → {mw, md, cw, cd} (회전 전 실측 크기·칸수) 캐시 */
+  const DC_SIZE = new Map();
+  const DECO_GUESS = [
+    [/침대/, 1.9, 1.1], [/소파/, 2.3, 0.9], [/벤치/, 1.8, 0.55], [/스툴/, 0.6, 0.6], [/의자/, 0.62, 0.62],
+    [/탁자|테이블|책상|식탁|작업대|재봉/, 1.5, 1.0], [/수납장|서랍장|옷장|책장|진열장|선반/, 1.5, 0.5],
+    [/카펫|러그|매트|깔개/, 2.4, 1.8], [/냉장고/, 0.8, 0.75], [/세탁기/, 0.7, 0.7],
+    [/화분/, 0.5, 0.5], [/전시함|수족관/, 1.4, 0.6], [/벽난로/, 1.6, 0.5], [/계산대|카운터/, 2.0, 0.8],
+    [/스탠드|조명|램프/, 0.4, 0.4]
+  ];
+  function decoGuessSize(name) {
+    const n = String(name || '');
+    for (let i = 0; i < DECO_GUESS.length; i++) if (DECO_GUESS[i][0].test(n)) return [DECO_GUESS[i][1], DECO_GUESS[i][2]];
+    return [0.55, 0.55];
+  }
+  function decoGridInit() {
+    DC.G = 0.5;
+    DC.nx = Math.max(4, Math.round(ROOM.w / DC.G));
+    DC.nz = Math.max(4, Math.round(ROOM.d / DC.G));
+    DC.ox = -(DC.nx * DC.G) / 2;
+    DC.oz = -(DC.nz * DC.G) / 2;
+  }
+  function decoCellX(i) { return DC.ox + (i + 0.5) * DC.G; }
+  function decoCellZ(j) { return DC.oz + (j + 0.5) * DC.G; }
+  /* 칸수·실측 크기 — 회전을 뺀 가로×세로로 재고, 90° 돌면 칸수를 맞바꾼다 */
+  function decoCells(it) {
+    if (!it) return { cw: 1, cd: 1, mw: DC.G, md: DC.G };
+    let m = DC_SIZE.get(it);
+    if (!m) {
+      let w = 0, d = 0;
+      if (it._obj) {
+        try {
+          const g = it._obj, r0 = g.rotation.y || 0;
+          g.rotation.y = 0; g.updateMatrixWorld(true);
+          const b = new THREE.Box3().setFromObject(g);
+          w = b.max.x - b.min.x; d = b.max.z - b.min.z;
+          g.rotation.y = r0; g.updateMatrixWorld(true);
+        } catch (e) { w = 0; d = 0; }
+      }
+      if (!(w > 0.08) || !(d > 0.08)) { const k = decoGuessSize(it.name); w = k[0]; d = k[1]; }
+      m = { mw: w, md: d,
+        cw: Math.max(1, Math.min(DC.nx, Math.round(w / DC.G))),
+        cd: Math.max(1, Math.min(DC.nz, Math.round(d / DC.G))) };
+      DC_SIZE.set(it, m);
+    }
+    const q = Math.abs(Math.round((it.rot || 0) / (Math.PI / 2))) % 2;
+    return { mw: m.mw, md: m.md, cw: q ? m.cd : m.cw, cd: q ? m.cw : m.cd, cw0: m.cw, cd0: m.cd };
+  }
+  /* 받침 가구의 실제 윗면 높이 (물품 바닥이 놓일 높이) */
+  function decoTopYOf(it) {
+    if (!it || !it.onTop) return null;
+    try {
+      const host = decorHostOf(it);
+      if (!host) return null;
+      const fake = { x: host.x, z: host.z, kind: 'seat', name: host.name, inside: true, rot: host.rot || 0 };
+      const surf = furnSurfaceInfo(fake);
+      if (surf && isFinite(surf.maxY)) return surf.maxY + 0.015;
+    } catch (e) { }
+    return null;
+  }
+  /* 방을 다시 세울 때 — 탁자 위 물품의 높이를 실제 윗면으로 다시 맞춘다 */
+  function decoHealPlaced(id) {
+    const list = ((PS.interiors || {})[id] || []);
+    list.forEach(function (it) {
+      if (!it) return;
+      if (it.gw && it.gd) DC_SIZE.delete(it);      /* 예전에 저장한 칸수는 실측으로 다시 */
+      if (!it.onTop) return;
+      const y = decoTopYOf(it);
+      if (y != null) {
+        it.y = Math.round(y * 1000) / 1000;
+        if (it._obj && it._obj.position) it._obj.position.y = it.y;
+      }
+    });
+  }
+  /* ── 바닥 점유 지도 ── (1 = 못 놓는 칸: 벽·문 앞·계단·다른 가구·사람) */
+  function decoOccMap(skip) {
+    const nx = DC.nx, nz = DC.nz;
+    const map = new Uint8Array(nx * nz);
+    const b = intRoomBox();
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const x = decoCellX(i), z = decoCellZ(j);
+        if (x < b.x0 - 0.01 || x > b.x1 + 0.01 || z < b.z0 - 0.01 || z > b.z1 + 0.01) map[j * nx + i] = 1;
+      }
+    }
+    /* 출입문 앞 통로 — 가구를 놓으면 나갈 수 없으니 막아 둔다 */
+    const jd = Math.max(0, Math.floor((2.95 - DC.oz) / DC.G));
+    for (let j = jd; j < nz; j++) {
+      for (let i = 0; i < nx; i++) if (Math.abs(decoCellX(i)) < 1.15) map[j * nx + i] = 1;
+    }
+    /* 계단 자리 */
+    if (INT.stair) {
+      const sx = INT.stair.x, sz = INT.stair.z;
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        if (Math.hypot(decoCellX(i) - sx, decoCellZ(j) - sz) < 1.25) map[j * nx + i] = 1;
+      }
+    }
+    const markBox = function (x, z, cw, cd) {
+      const x0 = x - (cw * DC.G) / 2, z0 = z - (cd * DC.G) / 2;
+      const i0 = Math.max(0, Math.round((x0 - DC.ox) / DC.G)), i1 = Math.min(nx - 1, i0 + cw - 1);
+      const j0 = Math.max(0, Math.round((z0 - DC.oz) / DC.G)), j1 = Math.min(nz - 1, j0 + cd - 1);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) map[j * nx + i] = 1;
+    };
+    (INT.builtin || []).forEach(function (f) {
+      if (!f || f === skip) return;
+      if (FURN_FLAT[f.type] || FLAT_RE.test(String(f.name || ''))) return;
+      const c = decoCells(f);
+      markBox(f.x, f.z, c.cw, c.cd);
+    });
+    ((PS.interiors || {})[INT.id] || []).forEach(function (it) {
+      if (!it || it === skip || it.onTop) return;
+      if (FLAT_RE.test(String(it.name || ''))) return;
+      const c = decoCells(it);
+      markBox(it.x, it.z, c.cw, c.cd);
+    });
+    return map;
+  }
+  function decoAnchor(x, z, cw, cd) {
+    const i0 = Math.round((x - DC.ox) / DC.G - cw / 2);
+    const j0 = Math.round((z - DC.oz) / DC.G - cd / 2);
+    return { i0: i0, j0: j0, x: DC.ox + (i0 + cw / 2) * DC.G, z: DC.oz + (j0 + cd / 2) * DC.G };
+  }
+  function decoCheck(it, x, z) {
+    const c = decoCells(it);
+    const i0 = Math.round((x - DC.ox) / DC.G - c.cw / 2);
+    const j0 = Math.round((z - DC.oz) / DC.G - c.cd / 2);
+    if (i0 < 0 || j0 < 0 || i0 + c.cw > DC.nx || j0 + c.cd > DC.nz) return { ok: false, why: '방 밖으로 나가요', c: c, i0: i0, j0: j0 };
+    const map = decoOccMap(it);
+    for (let j = j0; j < j0 + c.cd; j++) for (let i = i0; i < i0 + c.cw; i++) {
+      if (map[j * DC.nx + i]) return { ok: false, why: '그 칸에 벽이나 다른 가구가 있어요', c: c, i0: i0, j0: j0 };
+    }
+    for (let n = 0; n < (INT.npcs || []).length; n++) {
+      const nn = INT.npcs[n];
+      if (Math.hypot(nn.x - x, nn.z - z) < 0.8) return { ok: false, why: nn.name + '가 서 있는 자리예요', c: c, i0: i0, j0: j0 };
+    }
+    return { ok: true, c: c, i0: i0, j0: j0 };
+  }
+  /* ── 3D 격자·발자국·강조 표시 ── */
+  function decoClear3D() {
+    [DC.grid, DC.feet, DC.hi, DC.topGrid].forEach(function (g) {
+      if (!g) return;
+      try { if (g.parent) g.parent.remove(g); } catch (e) { }
+      try { g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); } catch (e) { }
+    });
+    DC.grid = DC.feet = DC.hi = DC.topGrid = null;
+  }
+  /* 모눈종이 바닥 — 캔버스 텍스처 한 장(실기기에서도 또렷하게 보이도록) */
+  function decoGridTexture() {
+    const px = 44;                                  /* 칸 하나의 픽셀 */
+    const cv = document.createElement('canvas');
+    cv.width = DC.nx * px; cv.height = DC.nz * px;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.fillStyle = 'rgba(214,236,255,0.42)';         /* 아주 옅은 종이색 */
+    c.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i <= DC.nx; i++) {
+      const x = i * px;
+      c.strokeStyle = (i % 2) ? 'rgba(88,152,222,0.72)' : 'rgba(41,102,182,1)';
+      c.lineWidth = (i % 2) ? 2 : 4;
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, cv.height); c.stroke();
+    }
+    for (let j = 0; j <= DC.nz; j++) {
+      const y = j * px;
+      c.strokeStyle = (j % 2) ? 'rgba(88,152,222,0.72)' : 'rgba(41,102,182,1)';
+      c.lineWidth = (j % 2) ? 2 : 4;
+      c.beginPath(); c.moveTo(0, y); c.lineTo(cv.width, y); c.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+  function decoBuildGrid() {
+    if (DC.grid) return;
+    const g = new THREE.Group(); g.name = 'decoGrid';
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(DC.nx * DC.G, DC.nz * DC.G),
+      new THREE.MeshBasicMaterial({ map: decoGridTexture(), transparent: true, opacity: 0.95, depthWrite: false }));
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.position.set(0, 0.06, 0);
+    sheet.renderOrder = 3;
+    g.add(sheet);
+    INT.root.add(g);
+    DC.grid = g;
+  }
+  function decoLabelSprite(text) {
+    const cv = document.createElement('canvas'); cv.width = 160; cv.height = 72;
+    const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(255,255,255,0.94)';
+    c.strokeStyle = '#2F6FC0'; c.lineWidth = 4;
+    const r = 18;
+    c.beginPath();
+    c.moveTo(6 + r, 8); c.lineTo(154 - r, 8); c.quadraticCurveTo(154, 8, 154, 8 + r);
+    c.lineTo(154, 64 - r); c.quadraticCurveTo(154, 64, 154 - r, 64);
+    c.lineTo(6 + r, 64); c.quadraticCurveTo(6, 64, 6, 64 - r);
+    c.lineTo(6, 8 + r); c.quadraticCurveTo(6, 8, 6 + r, 8);
+    c.closePath(); c.fill(); c.stroke();
+    c.font = 'bold 34px system-ui, sans-serif'; c.fillStyle = '#1E4E8A';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(text, 80, 38);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+    spr.scale.set(0.92, 0.41, 1);
+    spr.renderOrder = 6;
+    return spr;
+  }
+  /* 모든 가구의 발밑 점유 칸을 윤곽선으로, 가구마다 '3×2' 크기 표를 띄운다 */
+  function decoBuildFeet() {
+    if (DC.feet) return;
+    const g = new THREE.Group(); g.name = 'decoFeet';
+    const rect = function (x, z, cw, cd, color) {
+      const w = cw * DC.G - 0.03, d = cd * DC.G - 0.03;
+      const pts = [
+        x - w / 2, 0, z - d / 2, x + w / 2, 0, z - d / 2,
+        x + w / 2, 0, z - d / 2, x + w / 2, 0, z + d / 2,
+        x + w / 2, 0, z + d / 2, x - w / 2, 0, z + d / 2,
+        x - w / 2, 0, z + d / 2, x - w / 2, 0, z - d / 2
+      ];
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.9, depthWrite: false }));
+      ln.renderOrder = 5; ln.frustumCulled = false;
+      g.add(ln);
+    };
+    const addOne = function (rec, color, labelColor) {
+      if (!rec || rec.onTop) return;
+      const c = decoCells(rec);
+      rect(rec.x, rec.z, c.cw, c.cd, color);
+      const spr = decoLabelSprite(c.cw + '×' + c.cd);
+      spr.position.set(rec.x, 0.42, rec.z);
+      g.add(spr);
+    };
+    (INT.builtin || []).forEach(function (b) { addOne(b, 0x7A5B2E); });
+    ((PS.interiors || {})[INT.id] || []).forEach(function (d) { addOne(d, 0x2F6FC0); });
+    INT.root.add(g);
+    DC.feet = g;
+  }
+  function decoHiShow(x, z, cw, cd, y, ok) {
+    if (!DC.hi) {
+      const g = new THREE.Group(); g.name = 'decoHi';
+      const mat = new THREE.MeshBasicMaterial({ color: 0x3DDC84, transparent: true, opacity: 0.45, depthWrite: false });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      plane.rotation.x = -Math.PI / 2; plane.renderOrder = 4;
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0x1E9E5A, transparent: true, opacity: 0.98 });
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), edgeMat);
+      edges.rotation.x = -Math.PI / 2; edges.renderOrder = 5;
+      g.add(plane); g.add(edges);
+      g.userData = { mat: mat, edgeMat: edgeMat };
+      INT.root.add(g); DC.hi = g;
+    }
+    const g = DC.hi;
+    g.visible = true;
+    g.position.set(x, y == null ? 0.085 : y, z);
+    g.scale.set(Math.max(0.06, cw * DC.G - 0.04), 1, Math.max(0.06, cd * DC.G - 0.04));
+    g.userData.mat.color.setHex(ok ? 0x3DDC84 : 0xFF5A5A);
+    g.userData.edgeMat.color.setHex(ok ? 0x1E9E5A : 0xC02020);
+  }
+  function decoHiHide() { if (DC.hi) DC.hi.visible = false; }
+  /* ── 선택·이동 ── */
+  function decoSetPos(it, x, z) {
+    it.x = Math.round(x * 1000) / 1000;
+    it.z = Math.round(z * 1000) / 1000;
+    if (it._obj) it._obj.position.set(it.x, it._obj.position.y, it.z);
+  }
+  function decoRefresh() {
+    const it = DC.sel;
+    if (DC.top) { decoTopRefresh(); }
+    else if (it) {
+      if (it.onTop) {
+        const c = decoCells(it);
+        decoHiShow(it.x, it.z, c.cw, c.cd, (it.y || 0) + 0.012, true);
+      } else {
+        const chk = decoCheck(it, it.x, it.z);
+        decoHiShow(it.x, it.z, chk.c.cw, chk.c.cd, 0.085, chk.ok);
+      }
+    } else decoHiHide();
+    decoUIRefresh();
+  }
+  /* 가구 위에 있는 물품을 골랐을 때는 그 받침의 상판 모눈으로 자동 진입 */
+  function decoEnsureTop() {
+    const it = DC.sel;
+    if (!it || !it.onTop || DC.top) return !!DC.top;
+    const host = decorHostOf(it);
+    const h = host ? decoHostInfo(host, host.builtin ? 'builtin' : 'decor') : null;
+    if (!h) return false;
+    const c = decoCells(it);
+    const lo = it.lo || { x: 0, z: 0 };
+    const a = Math.round((lo.x + h.mw / 2) / (h.mw / h.cw) - c.cw / 2);
+    const b = Math.round((lo.z + h.md / 2) / (h.md / h.cd) - c.cd / 2);
+    DC.top = { host: h, a: Math.max(0, Math.min(h.cw - c.cw, a)), b: Math.max(0, Math.min(h.cd - c.cd, b)) };
+    decoTopBuild();
+    return true;
+  }
+  function decoStep(di, dj) {
+    const it = DC.sel;
+    if (!it) { toast('먼저 놓을 물건을 골라 주세요'); return; }
+    if (!DC.top && it.onTop) decoEnsureTop();
+    if (DC.top) { decoTopStep(di, dj); return; }
+    const c = decoCells(it);
+    const a = decoAnchor(it.x, it.z, c.cw, c.cd);
+    decoSetPos(it, DC.ox + (a.i0 + di + c.cw / 2) * DC.G, DC.oz + (a.j0 + dj + c.cd / 2) * DC.G);
+    if (!it.onTop) {
+      try { reflowTopItems(it); } catch (e0) { }     /* 받침을 옮기면 위 물건도 따라온다 */
+      decoPersist(it);
+      decoBuildFeetRefresh();
+    }
+    decoRefresh();
+  }
+  function decoRotate() {
+    const it = DC.sel;
+    if (!it) { toast('먼저 물건을 골라 주세요'); return; }
+    if (!DC.top && it.onTop) decoEnsureTop();
+    it.rot = ((it.rot || 0) + Math.PI / 2) % (Math.PI * 2);
+    if (it._obj) it._obj.rotation.y = it.rot;
+    if (DC.top) { decoTopRotate(); return; }
+    const c = decoCells(it);
+    const a = decoAnchor(it.x, it.z, c.cw, c.cd);
+    decoSetPos(it, a.x, a.z);
+    decoPersist(it);
+    if (!it.onTop) { try { reflowTopItems(it); } catch (e0) { } }
+    decoBuildFeetRefresh();
+    decoRefresh();
+  }
+  /* 옮긴 자리·각도를 저장 형식에 반영(기본 가구는 조정값, 놓은 물품은 충돌 상자) */
+  function decoPersist(it) {
+    if (!it) return;
+    if (it.builtin && it.key) {
+      const adj = furnAdjOf(INT.id);
+      const o = adj[it.key] || (adj[it.key] = {});
+      o.x = it.x; o.z = it.z; o.rot = it.rot || 0;
+      delete o.removed;
+    }
+    if (!it.onTop) {
+      const c = decorColliderOf(it);
+      const cl = decoCells(it);
+      if (c) {
+        c.hw0 = Math.max(0.12, cl.cw * DC.G / 2 - 0.03);
+        c.hd0 = Math.max(0.12, cl.cd * DC.G / 2 - 0.03);
+        decorSyncCollider(c, it);
+      }
+    }
+  }
+  /* ── 탁자·수납장 위 상판 모눈 ── */
+  function decoHostInfo(rec, src) {
+    if (!rec) return null;
+    const c = decoCells(rec);
+    let topY = null;
+    try {
+      const fake = { x: rec.x, z: rec.z, kind: 'seat', name: rec.name, inside: true, rot: rec.rot || 0 };
+      const surf = furnSurfaceInfo(fake);
+      if (surf && isFinite(surf.maxY)) topY = surf.maxY;
+    } catch (e) { topY = null; }
+    if (topY == null) return null;
+    return { rec: rec, src: src, name: rec.name, x: rec.x, z: rec.z, rot: rec.rot || 0,
+      topY: topY, cw: c.cw, cd: c.cd, mw: c.mw, md: c.md };
+  }
+  function decoHostList(it) {
+    const out = [];
+    (INT.builtin || []).forEach(function (b) {
+      if (!b || b === it || b.onTop) return;
+      if (!TOP_HOST_RE.test(String(b.name || ''))) return;
+      const h = decoHostInfo(b, 'builtin');
+      if (h) out.push(h);
+    });
+    ((PS.interiors || {})[INT.id] || []).forEach(function (d) {
+      if (!d || d === it || d.onTop) return;
+      if (!TOP_HOST_RE.test(String(d.name || ''))) return;
+      const h = decoHostInfo(d, 'decor');
+      if (h) out.push(h);
+    });
+    out.sort(function (a, b) { return Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z); });
+    return out;
+  }
+  function decoTopPick() {
+    const it = DC.sel;
+    if (!it) { toast('먼저 올릴 물건을 골라 주세요'); return; }
+    const hosts = decoHostList(it);
+    if (!hosts.length) { toast('🪵 위에 올릴 탁자·수납장이 없어요'); return; }
+    const acts = hosts.slice(0, 7).map(function (h) {
+      return { label: '🪵 ' + h.name + ' (' + h.cw + '×' + h.cd + ' = ' + (h.cw * h.cd) + '칸)', run: function () { closeDialog(); decoTopStart(it, h); } };
+    });
+    acts.push({ label: '닫기', run: closeDialog });
+    const cl = decoCells(it);
+    showDialog('🪵 어디 위에 올릴까요?',
+      '올릴 물건은 <b>' + cl.cw + '×' + cl.cd + ' = ' + (cl.cw * cl.cd) + '칸</b>이에요.<br><small>받침 가구를 고르면 상판에 모눈이 나타나고, 그 위에서 놓을 칸을 직접 고를 수 있어요.</small>', acts);
+  }
+  function decoTopStart(it, h) {
+    const c = decoCells(it);
+    if (!h || c.cw > h.cw || c.cd > h.cd) { toast('🚫 이 물건은 ' + (h ? h.name : '받침') + ' 위에 다 올라가지 않아요 (너무 커요)'); return; }
+    DC.top = { host: h, a: Math.max(0, Math.floor((h.cw - c.cw) / 2)), b: Math.max(0, Math.floor((h.cd - c.cd) / 2)) };
+    it.onTop = true;
+    it.topKey = (h.src === 'builtin') ? (h.rec.key || null) : null;
+    it.topUid = (h.src === 'decor') ? decorUid(h.rec) : null;
+    it.topName = h.name;
+    decoTopApply();
+    decoTopBuild();
+    toast('🪵 ' + h.name + ' 위 — 방향 버튼으로 놓을 칸을 고르고 ✅ 놓기를 눌러요');
+  }
+  function decoTopBuild() {
+    if (DC.topGrid && DC.topGrid.parent) { DC.topGrid.parent.remove(DC.topGrid); DC.topGrid = null; }
+    const t = DC.top;
+    if (!t) return;
+    const h = t.host;
+    const cw = t.host.cw, cd = t.host.cd;
+    const sx = h.mw / cw, sz = h.md / cd;    /* 상판 한 칸의 실제 크기 */
+    const g = new THREE.Group(); g.name = 'decoTopGrid';
+    g.position.set(h.x, h.topY + 0.012, h.z);
+    g.rotation.y = h.rot || 0;
+    const x0 = -h.mw / 2, z0 = -h.md / 2;
+    const pts = [];
+    for (let i = 0; i <= cw; i++) { const x = x0 + i * sx; pts.push(x, 0, z0, x, 0, z0 + cd * sz); }
+    for (let j = 0; j <= cd; j++) { const z = z0 + j * sz; pts.push(x0, 0, z, x0 + cw * sx, 0, z); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xFF8A1E, transparent: true, opacity: 0.95, depthWrite: false }));
+    ln.renderOrder = 7; ln.frustumCulled = false;
+    g.add(ln);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(cw * sx, cd * sz),
+      new THREE.MeshBasicMaterial({ color: 0xFFCF80, transparent: true, opacity: 0.24, depthWrite: false }));
+    sheet.rotation.x = -Math.PI / 2; sheet.position.y = -0.002; sheet.renderOrder = 6;
+    g.add(sheet);
+    INT.root.add(g);
+    DC.topGrid = g;
+  }
+  /* 상판 위 놓을 칸 → 물품의 받침 기준 로컬 위치(lo) */
+  function decoTopLocal() {
+    const t = DC.top;
+    if (!t) return { x: 0, z: 0 };
+    const h = t.host, c = decoCells(DC.sel);
+    const sx = h.mw / h.cw, sz = h.md / h.cd;
+    const cx = -h.mw / 2 + (t.a + c.cw / 2) * sx;
+    const cz = -h.md / 2 + (t.b + c.cd / 2) * sz;
+    return { x: Math.round(cx * 1000) / 1000, z: Math.round(cz * 1000) / 1000 };
+  }
+  function decoTopApply() {
+    const t = DC.top, it = DC.sel;
+    if (!t || !it) return;
+    const lo = decoTopLocal();
+    it.lo = lo;
+    decorSyncTopPos(it);           /* x·z·y 를 받침 기준으로 다시 계산 */
+    if (it._obj) it._obj.position.set(it.x, it.y == null ? t.host.topY : it.y, it.z);
+    if (it._obj) it._obj.rotation.y = it.rot || 0;
+  }
+  function decoTopRefresh() {
+    const t = DC.top, it = DC.sel;
+    if (!t || !it) return;
+    const c = decoCells(it);
+    const h = t.host;
+    const sx = h.mw / h.cw, sz = h.md / h.cd;
+    const cx = h.x + rotY2(-h.mw / 2 + (t.a + c.cw / 2) * sx, -h.md / 2 + (t.b + c.cd / 2) * sz, h.rot || 0).x;
+    const cz = h.z + rotY2(-h.mw / 2 + (t.a + c.cw / 2) * sx, -h.md / 2 + (t.b + c.cd / 2) * sz, h.rot || 0).z;
+    decoHiShow(cx, cz, c.cw, c.cd, h.topY + 0.02, true);
+  }
+  function decoTopStep(di, dj) {
+    const t = DC.top, it = DC.sel;
+    if (!t || !it) return;
+    const c = decoCells(it);
+    t.a = Math.max(0, Math.min(t.host.cw - c.cw, t.a + di));
+    t.b = Math.max(0, Math.min(t.host.cd - c.cd, t.b + dj));
+    decoTopApply();
+    decoRefresh();
+  }
+  function decoTopRotate() {
+    const t = DC.top, it = DC.sel;
+    if (!t || !it) return;
+    const c = decoCells(it);
+    t.a = Math.max(0, Math.min(t.host.cw - c.cw, t.a));
+    t.b = Math.max(0, Math.min(t.host.cd - c.cd, t.b));
+    decoTopApply();
+    decoTopBuild();
+    decoRefresh();
+  }
+  /* 탭한 상판 위치 → 가장 가까운 칸 */
+  function decoTopTap(wx, wz) {
+    const t = DC.top, it = DC.sel;
+    if (!t || !it) return;
+    const h = t.host, c = decoCells(it);
+    const rel = rotY2(wx - h.x, wz - h.z, -(h.rot || 0));
+    const u = (rel.x + h.mw / 2) / (h.mw / h.cw) - c.cw / 2;
+    const v = (rel.z + h.md / 2) / (h.md / h.cd) - c.cd / 2;
+    t.a = Math.max(0, Math.min(h.cw - c.cw, Math.round(u)));
+    t.b = Math.max(0, Math.min(h.cd - c.cd, Math.round(v)));
+    decoTopApply();
+    decoRefresh();
+  }
+  /* ── 가방에서 물건 꺼내기 / 가방으로 치우기 ── */
+  function decoNewRecord(slot) {
+    const it = { name: slot.name, icon: slot.icon, cat: slot.cat || '가구', x: 0, z: 0, rot: 0, _new: true };
+    /* 미리보기 메시(아직 '놓은 것'이 아니므로 충돌 상자 없이) */
+    const g = itemShape(it.name, it.cat);
+    const wall = WALL_RE.test(String(it.name || ''));
+    g.position.set(0, wall ? 1.35 : 0, 0);
+    it._obj = g;
+    try { g.userData.decor = it; } catch (e) { }
+    INT.root.add(g);
+    return it;
+  }
+  function decoDropNew() {
+    const it = DC.sel;
+    if (!it || !it._new) return;
+    try { if (it._obj && it._obj.parent) it._obj.parent.remove(it._obj); } catch (e) { }
+    DC_SIZE.delete(it);
+    DC.sel = null;
+  }
+  function decoPickBag(name) {
+    const slot = (PS.bag || []).find(function (s) { return s.name === name && (s.n || 0) > 0; });
+    if (!slot) { toast('가방에 없어요'); return; }
+    if (DC.sel && DC.sel._new) decoDropNew();
+    const it = decoNewRecord(slot);
+    const spot = decoFindFreeSpot(it);
+    if (!spot) { try { if (it._obj && it._obj.parent) it._obj.parent.remove(it._obj); } catch (e) { } toast('놓을 빈 칸이 없어요 — 먼저 다른 물건을 옮겨 보세요'); return; }
+    decoSetPos(it, spot.x, spot.z);
+    DC.sel = it;
+    DC.top = null;
+    decoRefresh();
+    const c = decoCells(it);
+    toast('🧺 ' + it.name + ' — ' + c.cw + '×' + c.cd + ' = ' + (c.cw * c.cd) + '칸 · 방향 버튼으로 옮기고 ✅ 놓기');
+  }
+  function decoFindFreeSpot(it) {
+    const c = decoCells(it);
+    let best = null, bd = 1e9;
+    for (let j = 0; j + c.cd <= DC.nz; j++) {
+      for (let i = 0; i + c.cw <= DC.nx; i++) {
+        const x = DC.ox + (i + c.cw / 2) * DC.G, z = DC.oz + (j + c.cd / 2) * DC.G;
+        if (!decoCheck(it, x, z).ok) continue;
+        const d = Math.hypot(x - P.pos.x, z - P.pos.z);
+        if (d < bd) { bd = d; best = { x: x, z: z }; }
+      }
+    }
+    return best;
+  }
+  function decoPickAt(wx, wz) {
+    let best = null, bd = 1e9;
+    const test = function (rec) {
+      if (!rec) return;
+      const c = decoCells(rec);
+      if (Math.abs(wx - rec.x) > (c.cw * DC.G) / 2 + 0.06) return;
+      if (Math.abs(wz - rec.z) > (c.cd * DC.G) / 2 + 0.06) return;
+      const d = Math.hypot(wx - rec.x, wz - rec.z);
+      if (d < bd) { bd = d; best = rec; }
+    };
+    ((PS.interiors || {})[INT.id] || []).forEach(test);
+    if (!best) (INT.builtin || []).forEach(test);
+    return best;
+  }
+  function decoSelectRec(rec) {
+    if (!rec) return;
+    if (DC.sel && DC.sel._new && DC.sel !== rec) decoDropNew();
+    DC.sel = rec;
+    DC.top = null;
+    /* 이미 탁자 위에 있는 물품이면 그 받침의 상판 모눈으로 바로 들어간다 */
+    if (rec.onTop) decoEnsureTop();
+    decoRefresh();
+  }
+  function decoCommit() {
+    const it = DC.sel;
+    if (!it) { toast('먼저 놓을 물건을 골라 주세요'); return; }
+    if (DC.top) {
+      decoTopApply();
+      decoFinishPlace(true);
+      return;
+    }
+    const chk = decoCheck(it, it.x, it.z);
+    if (!chk.ok) { toast('🚫 ' + chk.why + ' — 다른 칸으로 옮겨 보세요'); return; }
+    decoFinishPlace(false);
+  }
+  function decoFinishPlace(onTop) {
+    const it = DC.sel;
+    if (!it) return;
+    const c = decoCells(it);
+    it.gw = c.cw0; it.gd = c.cd0;
+    if (onTop) {
+      it.onTop = true;
+    } else {
+      it.onTop = false;
+      it.y = 0;
+      delete it.topKey; delete it.topUid; delete it.topName; delete it.topRef; delete it.lo;
+      if (it._obj) it._obj.position.y = 0;
+    }
+    if (it._new) {
+      delete it._new;
+      PS.interiors[INT.id].push(it);
+      removeItem(it.name, 1);
+      /* 놓은 자리를 통행에서 막는다 */
+      if (!FLAT_RE.test(String(it.name || '')) && !onTop) {
+        const col = intAddCollider('decor:' + it.name, it.x, it.z, 1, 1, it.rot || 0);
+        if (col) { it._col = col; decoPersist(it); }
+      }
+    } else {
+      decoPersist(it);
+    }
+    if (onTop) { decorSyncTopPos(it); if (it._obj) it._obj.position.set(it.x, it.y, it.z); }
+    DC_SIZE.delete(it);
+    decoCells(it);          /* 다시 잰다(회전 반영) */
+    saveState();
+    try { commitState(); } catch (e) { }
+    renderPanel();
+    decoBuildFeetRefresh();
+    toast('✅ ' + it.name + ' — ' + c.cw + '×' + c.cd + ' = ' + (c.cw * c.cd) + '칸에 놓았어요' + (onTop ? ' (가구 위)' : ''));
+    DC.top = null;
+    DC.sel = it;
+    decoRefresh();
+  }
+  function decoBuildFeetRefresh() {
+    if (DC.feet && DC.feet.parent) { DC.feet.parent.remove(DC.feet); DC.feet = null; }
+    DC_SIZE.clear();
+    ((PS.interiors || {})[INT.id] || []).forEach(function (it) { decoCells(it); });
+    decoBuildFeet();
+  }
+  /* 선택 해제 — 아무것도 들지 않은 상태(이때 칸을 누르면 그 칸의 가구를 집는다) */
+  function decoDeselect() {
+    if (DC.sel && DC.sel._new) decoDropNew();
+    DC.sel = null; DC.top = null;
+    if (DC.topGrid && DC.topGrid.parent) { DC.topGrid.parent.remove(DC.topGrid); }
+    DC.topGrid = null;
+    decoHiHide();
+    decoUIRefresh();
+  }
+  function decoToBag() {
+    const it = DC.sel;
+    if (!it) { toast('먼저 물건을 골라 주세요'); return; }
+    if (it._new) { decoDropNew(); decoRefresh(); toast('미리보기를 취소했어요'); return; }
+    const nm = it.name, ic = it.icon || '🪑';
+    try { if (it._obj && it._obj.parent) it._obj.parent.remove(it._obj); } catch (e) { }
+    const col = decorColliderOf(it);
+    if (col) { const i = (INT.colliders || []).indexOf(col); if (i >= 0) INT.colliders.splice(i, 1); }
+    if (it.builtin) {
+      const adj = furnAdjOf(INT.id);
+      const o = adj[it.key] || (adj[it.key] = {});
+      o.x = it.x; o.z = it.z; o.rot = it.rot || 0; o.removed = 1;
+    } else {
+      const list = (PS.interiors || {})[INT.id] || [];
+      const i = list.indexOf(it);
+      if (i >= 0) list.splice(i, 1);
+    }
+    addItem(nm, ic, 1, { cat: it.cat || '가구' });
+    DC_SIZE.delete(it);
+    DC.sel = null; DC.top = null;
+    saveState(); try { commitState(); } catch (e) { }
+    decoBuildFeetRefresh();
+    decoRefresh();
+    toast('🧺 ' + nm + '을(를) 가방에 넣었어요');
+  }
+  function decoFloorDown() {
+    const it = DC.sel;
+    if (!it) return;
+    DC.top = null;
+    it.onTop = false; it.y = 0;
+    delete it.topKey; delete it.topUid; delete it.topName; delete it.topRef; delete it.lo;
+    if (it._obj) it._obj.position.y = 0;
+    const spot = decoFindFreeSpot(it);
+    if (spot) decoSetPos(it, spot.x, spot.z);
+    if (DC.topGrid && DC.topGrid.parent) { DC.topGrid.parent.remove(DC.topGrid); DC.topGrid = null; }
+    decoRefresh();
+    toast('🧱 바닥으로 내렸어요 — 놓을 칸을 고르고 ✅ 놓기');
+  }
+  /* ── 바닥 탭 ── */
+  function decoCellAtEvent(ev) {
+    try {
+      const r = stage.getBoundingClientRect();
+      const nx = ((ev.clientX - r.left) / r.width) * 2 - 1;
+      const ny = -(((ev.clientY - r.top) / r.height) * 2 - 1);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(nx, ny), G.camera);
+      const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const pt = new THREE.Vector3();
+      if (!ray.ray.intersectPlane(pl, pt)) return null;
+      return { x: pt.x, z: pt.z,
+        i: Math.floor((pt.x - DC.ox) / DC.G), j: Math.floor((pt.z - DC.oz) / DC.G) };
+    } catch (e) { return null; }
+  }
+  /* 칸을 직접 누르면 — 고른 물건은 그 칸으로, 고른 게 없으면 그 칸의 가구를 집는다 */
+  function decoTapCell(i, j) {
+    const x = DC.ox + (i + 0.5) * DC.G, z = DC.oz + (j + 0.5) * DC.G;
+    if (DC.top && DC.sel) { decoTopTap(x, z); return true; }
+    if (DC.sel) {
+      const c = decoCells(DC.sel);
+      /* 누른 칸이 물건 발밑에 오도록 — 짝수 칸 물건도 누른 칸을 덮는다 */
+      const i0 = i - Math.floor((c.cw - 1) / 2), j0 = j - Math.floor((c.cd - 1) / 2);
+      decoSetPos(DC.sel, DC.ox + (i0 + c.cw / 2) * DC.G, DC.oz + (j0 + c.cd / 2) * DC.G);
+      decoRefresh();
+      return true;
+    }
+    const rec = decoPickAt(x, z);
+    if (rec) {
+      decoSelectRec(rec);
+      const c = decoCells(rec);
+      toast('🪑 ' + rec.name + ' (' + c.cw + '×' + c.cd + '칸) — 방향 버튼으로 옮기고 🔄 로 돌려요');
+      return true;
+    }
+    toast('가구나 놓을 물건을 먼저 골라 주세요');
+    return false;
+  }
+  function decoTap(ev) {
+    const p = decoCellAtEvent(ev);
+    if (!p) return;
+    decoTapCell(p.i, p.j);
+  }
+  /* 칸의 화면 좌표(검증·안내용) */
+  function decoScreenOf(i, j, y) {
+    try {
+      const v = new THREE.Vector3(DC.ox + (i + 0.5) * DC.G, y == null ? 0.05 : y, DC.oz + (j + 0.5) * DC.G);
+      v.project(G.camera);
+      const r = stage.getBoundingClientRect();
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+    } catch (e) { return null; }
+  }
+  function decoKey(k) {
+    if (k === 'u') decoStep(0, -1);
+    else if (k === 'd') decoStep(0, 1);
+    else if (k === 'l') decoStep(-1, 0);
+    else if (k === 'r') decoStep(1, 0);
+    else if (k === 'rot') decoRotate();
+    else if (k === 'top') { if (DC.top) decoFloorDown(); else decoTopPick(); }
+    else if (k === 'bag') decoToBag();
+    else if (k === 'none') decoDeselect();
+    else if (k === 'ok') decoCommit();
+  }
+  /* ── 화면 UI ── */
+  function decoStyle() {
+    if (document.getElementById('p3-deco-css')) return;
+    const st = document.createElement('style'); st.id = 'p3-deco-css';
+    st.textContent = [
+      '#p3-deco{position:absolute;inset:0;z-index:40;pointer-events:none;font-size:12px;font-family:inherit}',
+      '#p3-deco .dc-hit{position:absolute;inset:0;z-index:1;pointer-events:auto;touch-action:none}',
+      '#p3-deco .dc-top{position:absolute;left:8px;right:8px;top:calc(6px + env(safe-area-inset-top));z-index:3;display:flex;align-items:center;gap:8px;pointer-events:auto;background:rgba(255,255,255,.95);border:2px solid #BFD8F2;border-radius:14px;padding:6px 8px;box-shadow:0 4px 14px rgba(20,40,70,.18)}',
+      '#p3-deco .dc-title{font-weight:900;color:#1E4E8A;white-space:nowrap;font-size:12.5px}',
+      '#p3-deco .dc-hint{flex:1 1 auto;min-width:0;color:#48607C;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#p3-deco .dc-exit{border:0;border-radius:11px;background:linear-gradient(160deg,#7DE29A,#31B25E);color:#07351B;font:inherit;font-weight:900;padding:7px 11px;box-shadow:0 3px 0 #1E8C45;white-space:nowrap;cursor:pointer}',
+      '#p3-deco .dc-exit:active{transform:translateY(2px);box-shadow:0 1px 0 #1E8C45}',
+      '#p3-deco .dc-sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;pointer-events:auto;background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(234,244,255,.99));border-top:3px solid #BFD8F2;border-radius:18px 18px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(20,40,70,.18);max-height:46%;overflow:auto}',
+      '#p3-deco .dc-sel{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:800;color:#22436B;margin-bottom:6px;min-height:20px;font-size:11.5px}',
+      '#p3-deco .dc-badge{background:#E6F1FF;border:1px solid #BFD8F2;border-radius:9px;padding:2px 7px;font-size:11px;white-space:nowrap}',
+      '#p3-deco .dc-badge.ok{background:#E3F8EA;border-color:#9FDDB4;color:#12603A}',
+      '#p3-deco .dc-badge.no{background:#FFE9E9;border-color:#F3B4B4;color:#9B2020}',
+      '#p3-deco .dc-tray{display:flex;gap:6px;overflow-x:auto;padding:2px 0 5px;-webkit-overflow-scrolling:touch}',
+      '#p3-deco .dc-chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:64px;border:2px solid #CFE0F5;background:#fff;border-radius:12px;padding:4px 7px;font:inherit;font-weight:900;color:#22436B;cursor:pointer}',
+      '#p3-deco .dc-chip.on{border-color:#2F7BD6;background:#E6F1FF;box-shadow:0 0 0 2px #BFD8F2 inset}',
+      '#p3-deco .dc-chip .ic{font-size:17px;line-height:1.1}',
+      '#p3-deco .dc-chip .nm{font-size:10px;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#p3-deco .dc-chip .sz{font-size:9.5px;color:#5A7898;font-weight:900}',
+      '#p3-deco .dc-keys{display:flex;gap:8px;align-items:center;margin-top:4px}',
+      '#p3-deco .dc-pad{display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(2,31px);gap:3px;flex:0 0 auto}',
+      '#p3-deco .dc-pad [data-dc="u"]{grid-column:2;grid-row:1}',
+      '#p3-deco .dc-pad [data-dc="l"]{grid-column:1;grid-row:2}',
+      '#p3-deco .dc-pad [data-dc="d"]{grid-column:2;grid-row:2}',
+      '#p3-deco .dc-pad [data-dc="r"]{grid-column:3;grid-row:2}',
+      '#p3-deco .dc-k{border:2px solid #CFE0F5;background:#fff;border-radius:11px;font:inherit;font-weight:900;color:#22436B;padding:6px 8px;cursor:pointer;white-space:nowrap}',
+      '#p3-deco .dc-k:active{background:#FFE9A6}',
+      '#p3-deco .dc-acts{flex:1 1 auto;display:flex;gap:6px;flex-wrap:wrap;min-width:0}',
+      '#p3-deco .dc-k.ok{background:linear-gradient(160deg,#FFE07A,#F5B93C);border-color:#E0A02A;color:#4A2A00}',
+      '#p3-stage.dc-on .p3-hud .p3-top,#p3-stage.dc-on .p3-hud .p3-right,#p3-stage.dc-on .p3-hud .p3-left,#p3-stage.dc-on .g3d-joy{display:none !important}',
+      '@media (max-width:520px){#p3-deco .dc-k{padding:5px 7px;font-size:11px}#p3-deco .dc-chip{min-width:58px}}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  /* 방 안에서는 HUD 도구 줄에 🎨 꾸미기 버튼을 띄운다(모눈 칸 방꾸미기 입구) */
+  function decoSyncHudBtn() {
+    try {
+      const tw = document.getElementById('p3-tools');
+      if (!tw) return;
+      let b = document.getElementById('p3-deco-btn');
+      const can = !!(INT.open && INT.id && interiorEditable(INT.id) && PS.level >= 5);
+      if (!can) { if (b) b.style.display = 'none'; return; }
+      if (!b) {
+        b = document.createElement('button');
+        b.id = 'p3-deco-btn'; b.className = 'p3-tool'; b.textContent = '🎨';
+        b.title = '방꾸미기 (모눈 칸)';
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (window.SND && SND.tap) SND.tap();
+          decoEnter();
+        });
+        tw.appendChild(b);
+      }
+      b.style.display = '';
+    } catch (e) { }
+  }
+  /* 방이 조작 시트에 가리지 않도록 — 방의 앞쪽 끝이 시트 위에 오게 시선을 맞춘다 */
+  function decoFitView() {
+    if (!DC.on || !G || G.fallback) return null;
+    const r = stage.getBoundingClientRect();
+    const sheet = DC.ui ? DC.ui.querySelector('.dc-sheet') : null;
+    const sheetTop = sheet ? (r.top + r.height - sheet.offsetHeight) : (r.top + r.height * 0.68);
+    const want = sheetTop - 10;
+    const projZ = function (z) {
+      const v = new THREE.Vector3(0, 0, z); v.project(G.camera);
+      return r.top + (1 - v.y) / 2 * r.height;
+    };
+    DC.lookDY = 0;
+    updateCamera(0, true);
+    let nearY = projZ(ROOM.d / 2), farY = projZ(-ROOM.d / 2);
+    const worldPerPx = (2 * Math.tan((G.camera.fov || 52) * Math.PI / 360) * intCamDist()) / Math.max(1, r.height);
+    for (let i = 0; i < 5; i++) {
+      const diff = nearY - want;
+      if (Math.abs(diff) < 6) break;
+      DC.lookDY -= diff * worldPerPx;          /* 시선을 내리면 방이 위로 올라온다 */
+      updateCamera(0, true);
+      nearY = projZ(ROOM.d / 2); farY = projZ(-ROOM.d / 2);
+    }
+    return { nearY: Math.round(nearY), farY: Math.round(farY), sheetTop: Math.round(sheetTop), dy: +DC.lookDY.toFixed(2) };
+  }
+  function decoEnter() {
+    if (DC.on) return true;
+    if (!INT.open || !INT.id) { toast('방 안에서만 꾸밀 수 있어요'); return false; }
+    if (!interiorEditable(INT.id)) { toast(FURN_LOCK_MSG); return false; }
+    if (PS.level < 5) { toast('🎨 실내 꾸미기는 Lv.5부터 열려요'); return false; }
+    PS.interiors = PS.interiors || {};
+    PS.interiors[INT.id] = PS.interiors[INT.id] || [];
+    try { closePanel(true); } catch (e) { }
+    try { closeDialog(true); } catch (e) { }
+    decoGridInit();
+    DC.on = true;
+    try { stage.classList.add('dc-on'); } catch (e0) { }
+    DC.sel = null; DC.top = null;
+    DC.camSave = { yaw: LOOK.yaw, pitch: LOOK.pitch };
+    LOOK.yaw = 0; LOOK.pitch = 1.0;
+    updateCamera(0, true);
+    decoBuildGrid();
+    decoBuildFeet();
+    decoUI();
+    try { decoFitView(); } catch (e0) { }
+    decoRefresh();
+    toast('🎨 모눈 방꾸미기 — 칸을 눌러 놓고, 방향 버튼으로 한 칸씩 옮겨요');
+    return true;
+  }
+  function decoExit(quiet) {
+    if (!DC.on) return false;
+    if (DC.sel && DC.sel._new) decoDropNew();
+    DC.on = false;
+    try { if (stage) stage.classList.remove('dc-on'); } catch (e0) { }
+    DC.sel = null; DC.top = null;
+    decoClear3D();
+    if (DC.ui) { try { DC.ui.parentNode && DC.ui.parentNode.removeChild(DC.ui); } catch (e) { } DC.ui = null; }
+    if (DC.camSave) { LOOK.yaw = DC.camSave.yaw; LOOK.pitch = DC.camSave.pitch; DC.camSave = null; }
+    DC.lookDY = 0; DC.lookDZ = 0;
+    updateCamera(0, true);
+    saveState();
+    try { commitState(); } catch (e) { }
+    try { if (window.CLOUD && CLOUD.push) CLOUD.push(true); } catch (e) { }
+    if (!quiet) toast('✅ 방꾸미기 끝 — 배치한 그대로 저장했어요');
+    return true;
+  }
+  function decoUI() {
+    decoStyle();
+    if (DC.ui) return;
+    const w = el('div', '');
+    w.id = 'p3-deco';
+    w.innerHTML =
+      '<div class="dc-hit" id="dc-hit"></div>' +
+      '<div class="dc-top">' +
+        '<span class="dc-title">🎨 방꾸미기</span>' +
+        '<span class="dc-hint" id="dc-hint"></span>' +
+        '<button class="dc-exit" id="dc-exit">✅ 방꾸미기 종료</button>' +
+      '</div>' +
+      '<div class="dc-sheet">' +
+        '<div class="dc-sel" id="dc-sel"></div>' +
+        '<div class="dc-tray" id="dc-tray"></div>' +
+        '<div class="dc-keys">' +
+          '<div class="dc-pad">' +
+            '<button class="dc-k" data-dc="u">▲</button>' +
+            '<button class="dc-k" data-dc="l">◀</button>' +
+            '<button class="dc-k" data-dc="d">▼</button>' +
+            '<button class="dc-k" data-dc="r">▶</button>' +
+          '</div>' +
+          '<div class="dc-acts">' +
+            '<button class="dc-k" data-dc="rot">🔄 회전</button>' +
+            '<button class="dc-k" data-dc="top" id="dc-topbtn">🪵 위에 올리기</button>' +
+            '<button class="dc-k" data-dc="bag">🧺 가방으로</button>' +
+            '<button class="dc-k" data-dc="none">✖ 선택 해제</button>' +
+            '<button class="dc-k ok" data-dc="ok">✅ 놓기</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    stage.appendChild(w);
+    DC.ui = w;
+    w.querySelector('#dc-exit').addEventListener('click', function (e) { e.stopPropagation(); decoExit(); });
+    Array.prototype.forEach.call(w.querySelectorAll('[data-dc]'), function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); decoKey(b.getAttribute('data-dc')); });
+    });
+    const hit = w.querySelector('#dc-hit');
+    hit.addEventListener('pointerup', function (e) { e.stopPropagation(); decoTap(e); });
+    if (!DC.onKey) {
+      DC.onKey = function (e) {
+        if (!DC.on) return;
+        const k = e.key;
+        const map = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r', w: 'u', s: 'd', a: 'l', d: 'r', r: 'rot', Enter: 'ok', Escape: 'exit', Delete: 'bag' };
+        const cmd = map[k] || map[String(k).toLowerCase()];
+        if (!cmd) return;
+        e.preventDefault(); e.stopPropagation();
+        if (cmd === 'exit') decoExit(); else decoKey(cmd);
+      };
+      window.addEventListener('keydown', DC.onKey, true);
+    }
+  }
+  function decoUIRefresh() {
+    if (!DC.ui) return;
+    const it = DC.sel;
+    const hint = DC.ui.querySelector('#dc-hint');
+    const sel = DC.ui.querySelector('#dc-sel');
+    const tray = DC.ui.querySelector('#dc-tray');
+    const topBtn = DC.ui.querySelector('#dc-topbtn');
+    if (hint) hint.textContent = it ? (DC.top ? '상판 칸을 골라 올려요' : '칸을 누르거나 방향 버튼') : '가방 물건을 골라 칸에 놓아요';
+    /* 선택한 물건 정보 */
+    let html = '';
+    if (it) {
+      const c = decoCells(it);
+      const chk = (DC.top || it.onTop) ? { ok: true } : decoCheck(it, it.x, it.z);
+      html = '<span class="dc-badge">' + (it.icon || '🪑') + ' ' + esc(it.name) + '</span>' +
+        '<span class="dc-badge">' + c.cw + '×' + c.cd + ' = ' + (c.cw * c.cd) + '칸</span>' +
+        (DC.top ? '<span class="dc-badge">🪵 ' + esc(DC.top.host.name) + ' 위 ' + (DC.top.a + 1) + ',' + (DC.top.b + 1) + '칸</span>'
+          : it.onTop ? '<span class="dc-badge ok">🪵 ' + esc(it.topName || '가구') + ' 위에 있음</span>'
+          : '<span class="dc-badge ' + (chk.ok ? 'ok' : 'no') + '">' + (chk.ok ? '놓을 수 있어요' : '🚫 ' + chk.why) + '</span>') +
+        '<span class="dc-badge">돌림 ' + Math.round(((it.rot || 0) * 180 / Math.PI) % 360) + '°</span>' +
+        (it._new ? '<span class="dc-badge">새로 꺼냄 · ✅ 놓기를 눌러야 저장</span>' : '');
+    } else {
+      html = '<span class="dc-badge">놓을 물건을 고르세요 · 방 22×18칸(11×9m)</span>';
+    }
+    if (sel) sel.innerHTML = html;
+    if (topBtn) topBtn.textContent = DC.top ? '⬇️ 바닥으로' : '🪵 위에 올리기';
+    /* 트레이 — 가방의 가구·소품 */
+    if (tray) {
+      const re = /가구|식물|장식|러그|조명|쿠션|액자|화분|칠기|인형|주방|가전|소품|전자|생활|욕실|음식|문구/;
+      const list = (PS.bag || []).filter(function (s) { return s && s.n > 0 && re.test(String(s.cat || '') + String(s.name || '')); });
+      let h = '';
+      list.forEach(function (s) {
+        let cw, cd;
+        if (it && it.name === s.name && it._obj) { const m = decoCells(it); cw = m.cw; cd = m.cd; }
+        else { const k = decoGuessSize(s.name); cw = Math.max(1, Math.round(k[0] / DC.G)); cd = Math.max(1, Math.round(k[1] / DC.G)); }
+        h += '<button class="dc-chip' + (it && it._new && it.name === s.name ? ' on' : '') + '" data-bag="' + esc(s.name) + '">' +
+          '<span class="ic">' + (s.icon || '🪑') + '</span><span class="nm">' + esc(s.name) + '</span>' +
+          '<span class="sz">' + cw + '×' + cd + (s.n > 1 ? ' ·' + s.n : '') + '</span></button>';
+      });
+      if (!h) h = '<span class="dc-badge">가방에 가구·소품이 없어요</span>';
+      tray.innerHTML = h;
+      Array.prototype.forEach.call(tray.querySelectorAll('[data-bag]'), function (b) {
+        b.addEventListener('click', function (e) { e.stopPropagation(); decoPickBag(b.getAttribute('data-bag')); });
+      });
+    }
+  }
+
   function reenterInterior() {
     const id = INT.id; if (!id) { renderPanel(); return; }
     leaveInterior(true);
@@ -50148,8 +51177,9 @@ window.GLBCHAR = (function () {
     },
     hasPanel: function () { return !!curPanel; },
     state: function () { return PS; },
-    /* 47차 — 기기 간 저장 데이터: 저장 파일과 같은 형식(3D 오브젝트 제외)으로 지금 상태를 복사한다 */
-    snap: function () { try { return PS ? JSON.parse(JSON.stringify(PS, function (k, v) { return (v && v.isObject3D) ? undefined : v; })) : null; } catch (e) { return null; } },
+    /* 47차 — 기기 간 저장 데이터: 저장 파일과 같은 형식(3D 오브젝트 제외)으로 지금 상태를 복사한다
+       60차 — 3D 객체를 '걸러 내는' 대신 순수 데이터 사본을 만든다(toJSON 순환으로 null 이 되던 문제) */
+    snap: function () { try { return PS ? JSON.parse(JSON.stringify(jsonSafe(PS))) : null; } catch (e) { return null; } },
     dirty: function () { return !!DIRTY; },
     world: W,
     player: P,
@@ -50252,6 +51282,161 @@ window.GLBCHAR = (function () {
     },
     leave: function () { leaveInterior(); },
     debug: {
+      /* ══════════ 60차 검증용 — 모눈 칸 방꾸미기 · 탁자 위 물품 저장 ══════════ */
+      d60: {
+        enter: function () { return decoEnter(); },
+        exit: function () { return decoExit(true); },
+        info: function () {
+          return { on: DC.on, grid: !!(DC.grid && DC.grid.parent), feet: !!(DC.feet && DC.feet.parent), topGrid: !!(DC.topGrid && DC.topGrid.parent),
+            nx: DC.nx, nz: DC.nz, G: DC.G, ox: +DC.ox.toFixed(2), oz: +DC.oz.toFixed(2), room: { w: ROOM.w, d: ROOM.d },
+            ui: !!DC.ui, hint: DC.ui ? (DC.ui.querySelector('#dc-hint') || {}).textContent : null,
+            selText: DC.ui ? (DC.ui.querySelector('#dc-sel') || {}).textContent : null };
+        },
+        bag: function () { return (PS.bag || []).map(function (s) { return { name: s.name, cat: s.cat, n: s.n }; }); },
+        trayNames: function () {
+          if (!DC.ui) return [];
+          return Array.prototype.map.call(DC.ui.querySelectorAll('[data-bag]'), function (b) { return { name: b.getAttribute('data-bag'), text: b.textContent }; });
+        },
+        give: function (nm, cat, n) { addItem(nm, '🪑', n || 1, { cat: cat || '가구' }); saveState(); decoUIRefresh(); return true; },
+        pickBag: function (nm) { decoPickBag(nm); return this.sel(); },
+        clickChip: function (nm) {
+          if (!DC.ui) return { err: 'no-ui' };
+          const b = Array.prototype.find.call(DC.ui.querySelectorAll('[data-bag]'), function (x) { return x.getAttribute('data-bag') === nm; });
+          if (!b) return { err: 'no-chip' };
+          b.click(); return this.sel();
+        },
+        sel: function () {
+          const it = DC.sel; if (!it) return null;
+          const c = decoCells(it);
+          return { name: it.name, x: it.x, z: it.z, y: it.y, rot: +(it.rot || 0).toFixed(3), cw: c.cw, cd: c.cd,
+            onTop: !!it.onTop, isNew: !!it._new, topName: it.topName || null, lo: it.lo || null,
+            top: DC.top ? { host: DC.top.host.name, cw: DC.top.host.cw, cd: DC.top.host.cd, a: DC.top.a, b: DC.top.b } : null };
+        },
+        list: function () {
+          return ((PS.interiors || {})[INT.id] || []).map(function (it, i) {
+            const c = decoCells(it);
+            return { i: i, name: it.name, x: it.x, z: it.z, y: it.y, rot: +(it.rot || 0).toFixed(3),
+              onTop: !!it.onTop, topName: it.topName || null, cw: c.cw, cd: c.cd, lo: it.lo || null, meshY: it._obj ? +it._obj.position.y.toFixed(3) : null };
+          });
+        },
+        builtin: function () {
+          return (INT.builtin || []).map(function (b) {
+            const c = decoCells(b);
+            return { name: b.name, type: b.type, key: b.key, x: +b.x.toFixed(2), z: +b.z.toFixed(2), cw: c.cw, cd: c.cd, rot: +(b.rot || 0).toFixed(2) };
+          });
+        },
+        hosts: function () {
+          return decoHostList(DC.sel).map(function (h) {
+            return { name: h.name, src: h.src, x: +h.x.toFixed(2), z: +h.z.toFixed(2), cw: h.cw, cd: h.cd, topY: +h.topY.toFixed(3) };
+          });
+        },
+        onHost: function (idx) {
+          const hosts = decoHostList(DC.sel);
+          const h = hosts[idx || 0];
+          if (!h || !DC.sel) return { err: 'no-host' };
+          decoTopStart(DC.sel, h);
+          return this.sel();
+        },
+        pickPlaced: function (nm) {
+          const list = ((PS.interiors || {})[INT.id] || []).filter(function (x) { return x && x.name === nm; });
+          if (!list.length) return { err: 'no-item' };
+          decoSelectRec(list[list.length - 1]);
+          return this.sel();
+        },
+        pickBuiltin: function (nm) {
+          const b = (INT.builtin || []).find(function (x) { return x.name === nm; });
+          if (!b) return { err: 'no-furn' };
+          decoSelectRec(b);
+          return this.sel();
+        },
+        step: function (di, dj) { decoStep(di, dj); return this.sel(); },
+        rotate: function () { decoRotate(); return this.sel(); },
+        place: function () { decoCommit(); return { sel: this.sel(), n: ((PS.interiors || {})[INT.id] || []).length }; },
+        toBag: function () { decoToBag(); return { n: ((PS.interiors || {})[INT.id] || []).length }; },
+        tapCell: function (i, j) { return decoTapCell(i, j); },
+        screenOf: function (i, j, y) { return decoScreenOf(i, j, y); },
+        rinfo: function () {
+          const out = {};
+          try {
+            const i = G.renderer.info.render;
+            out.calls = i.calls; out.tris = i.triangles;
+            out.rootVis = INT.root ? INT.root.visible : null;
+            out.rootParent = INT.root && INT.root.parent ? (INT.root.parent.type || '?') : null;
+            out.rootInScene = !!(INT.root && G.scene && INT.root.parent === G.scene);
+            out.camLayer = G.camera.layers.mask;
+            const box = INT.root ? INT.root.getObjectByName('probeBox') : null;
+            out.box = box ? { vis: box.visible, layer: box.layers.mask, y: box.position.y, inFrustum: null } : null;
+            const f = INT.root ? INT.root.children.find(function (c) { return c.name === 'decoGrid'; }) : null;
+            out.gridLayer = f ? f.layers.mask : null;
+            out.autoClear = G.renderer.autoClear;
+            out.localClipping = G.renderer.localClippingEnabled;
+            out.sceneChildren = G.scene.children.length;
+            out.sceneNames = G.scene.children.map(function (c) { return c.name || c.type; }).slice(0, 14);
+          } catch (e) { out.err = String(e); }
+          return out;
+        },
+        fit: function () { return decoFitView(); },
+        diag: function () {
+          const out = {};
+          try {
+            const c = G.camera;
+            out.cam = { x: +c.position.x.toFixed(2), y: +c.position.y.toFixed(2), z: +c.position.z.toFixed(2), fov: c.fov };
+          } catch (e) { out.cam = String(e); }
+          const proj = function (x, y, z) {
+            const v = new THREE.Vector3(x, y, z); v.project(G.camera);
+            const r = stage.getBoundingClientRect();
+            return [Math.round(r.left + (v.x + 1) / 2 * r.width), Math.round(r.top + (1 - v.y) / 2 * r.height), +v.z.toFixed(3)];
+          };
+          try {
+            out.room = { w: ROOM.w, d: ROOM.d,
+              nw: proj(-ROOM.w / 2, 0, -ROOM.d / 2), ne: proj(ROOM.w / 2, 0, -ROOM.d / 2),
+              sw: proj(-ROOM.w / 2, 0, ROOM.d / 2), se: proj(ROOM.w / 2, 0, ROOM.d / 2), c: proj(0, 0, 0) };
+          } catch (e) { out.room = String(e); }
+          if (DC.grid) {
+            const lines = [], rest = {};
+            DC.grid.traverse(function (o) {
+              if (o.isLineSegments) lines.push({ vis: o.visible, n: o.geometry.attributes.position.count, op: o.material.opacity });
+              else rest[o.type] = (rest[o.type] || 0) + 1;
+            });
+            out.grid = { parent: !!DC.grid.parent, vis: DC.grid.visible, lines: lines, rest: rest };
+          }
+          if (DC.feet) {
+            const k = {};
+            DC.feet.traverse(function (o) { k[o.type] = (k[o.type] || 0) + 1; });
+            out.feet = { parent: !!DC.feet.parent, vis: DC.feet.visible, kinds: k };
+          }
+          try {
+            out.rootKids = INT.root ? INT.root.children.length : -1;
+            const names = {};
+            if (INT.root) INT.root.children.forEach(function (c) { const q = c.name || c.type; names[q] = (names[q] || 0) + 1; });
+            out.kids = names;
+          } catch (e) { }
+          out.floor = INT.floorMesh ? { vis: INT.floorMesh.visible, y: +INT.floorMesh.position.y.toFixed(2) } : null;
+          out.hi = DC.hi ? { vis: DC.hi.visible, x: +DC.hi.position.x.toFixed(2), z: +DC.hi.position.z.toFixed(2), sx: +DC.hi.scale.x.toFixed(2), sz: +DC.hi.scale.z.toFixed(2) } : null;
+          return out;
+        },
+        clickKey: function (k) {
+          if (!DC.ui) return { err: 'no-ui' };
+          if (k === 'exit') { const b = DC.ui.querySelector('#dc-exit'); if (b) b.click(); return this.info(); }
+          const b = DC.ui.querySelector('[data-dc="' + k + '"]');
+          if (!b) return { err: 'no-btn' };
+          b.click(); return this.sel();
+        },
+        hiColor: function () { return DC.hi ? '#' + DC.hi.userData.mat.color.getHexString() : null; },
+        cellsAt: function (i, j) {
+          const map = decoOccMap(DC.sel);
+          return { blocked: map[j * DC.nx + i] === 1 };
+        },
+        save: function () { try { commitState(); } catch (e) { } return true; },
+        /* 저장 파일에 탁자 위 물품이 어떻게 남았는지(새로고침 뒤 비교용) */
+        saved: function () {
+          try {
+            const o = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+            const l = (o.interiors && o.interiors[INT.id]) || [];
+            return { n: l.length, items: l.map(function (it) { return { name: it.name, x: +(+it.x).toFixed(3), z: +(+it.z).toFixed(3), y: it.y, onTop: !!it.onTop, topKey: it.topKey || null, topUid: it.topUid || null, lo: it.lo || null }; }) };
+          } catch (e) { return { err: String(e) }; }
+        }
+      },
       /* ══════════ 51차 검증용 — 붙박이 가구 이동/치우기·계단·잠금·3D 모양 ══════════ */
       d51: {
         enter: function (id, floor) {
