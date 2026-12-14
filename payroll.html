@@ -1373,7 +1373,11 @@ function computeRow(e, p){
      통상임금·평균임금 비교(1일 통상임금), 연차수당, 퇴직금의 1일 기준이 모두 이 값을 쓴다. */
   const dayBasis = isOdd ? ceil2(dayH / 2) : num(p.dayStdHours);
   const monthDays = isOdd ? MONTH_DAYS / 2 : (isBiweek ? MONTH_DAYS / 7 * 5 + MONTH_DAYS / 14 : MONTH_DAYS / 7 * 5);
-  const weekH = ceil2(isOdd ? dayH * 7 / 2 : dayH * 5 + (isBiweek ? (MONTH_DAYS / 14) * 8 / 2 : 0));
+  /* 주 근로시간 — 2026-12-14 수정
+     · 일근직 : 1일 소정 × 5일 = 40h
+     · 일근직+격주토요(생활관리원) : 5일 + 격주 토요일 1일의 2주 평균(= 1일 소정 ÷ 2) → 40h + 4h = 44h
+       (이전에는 월평균 토요 횟수 365/12/14를 곱해 48.70h로 표시되던 것을 바로잡음) */
+  const weekH = ceil2(isOdd ? dayH * 7 / 2 : dayH * 5 + (isBiweek ? num(p.dayStdHours) / 2 : 0));
   const monthH = ceil2(dayH * monthDays);
   /* 격주 토요일 : '연장' = 연장근로(분모 209h + 1.5배 환산) / '소정' = 소정근로일(분모 226.38h, 가산 없음) */
   const satH = isBiweek ? ceil2((MONTH_DAYS / 14) * num(p.dayStdHours)) : 0;
