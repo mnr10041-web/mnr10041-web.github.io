@@ -1118,17 +1118,42 @@ const SVGS = {
     '<path d="M245 110 A35 35 0 0 0 210 75" fill="none" stroke="#f08c00" stroke-width="2"/>'+TX(258,98,'직각 90°',{fs:11,c:'#a35b00'})+
     TX(180,138,'각도는 두 반직선이 벌어진 정도를 수로 나타낸 것',{fs:11,c:'#63717f'}),'각도 도해');},
   triangle: function(){return SV(360,150,
-    PL('30,110 110,110 70,45',{f:'#e7efff'})+TX(70,126,'정삼각형',{fs:11})+
-    PL('145,110 235,110 165,45',{f:'#e6f7f1',s:'#6cc3a8'})+TX(190,126,'이등변삼각형',{fs:11})+
-    PL('260,110 340,110 340,45',{f:'#fff6e5',s:'#e0b062'})+TX(300,126,'직각삼각형',{fs:11})+
+    /* 정삼각형 — 세 변의 길이가 같다(눈금 3개) */
+    PL('40,108 120,108 80,39',{f:'#e7efff'})+
+    LN(80,73.5,94,69,{c:'#5c7cfa',w:1.6})+LN(60,73.5,53,84,{c:'#5c7cfa',w:1.6})+LN(80,108,80,100,{c:'#5c7cfa',w:1.6})+
+    TX(80,126,'정삼각형',{fs:11})+
+    /* 이등변삼각형 — 두 변의 길이가 같다(같은 변에 같은 눈금) */
+    PL('150,108 240,108 195,45',{f:'#e6f7f1',s:'#6cc3a8'})+
+    LN(172,76,164,70,{c:'#0ca678',w:1.6})+LN(218,76,226,70,{c:'#0ca678',w:1.6})+
+    TX(195,126,'이등변삼각형',{fs:11})+
+    /* 직각삼각형 — 한 각이 90°(직각 기호) */
+    PL('270,108 340,108 340,42',{f:'#fff6e5',s:'#e0b062'})+
+    PL('330,108 330,98 340,98',{f:'none',s:'#a35b00',sw:1.4,r:0})+
+    TX(305,126,'직각삼각형',{fs:11})+
     TX(180,145,'세 변의 길이에 따라 이름이 달라진다',{fs:10.5,c:'#63717f'}),'삼각형 분류');},
   shapes: function(){return SV(360,190,
-    PL('20,46 60,46 60,86 20,86',{f:'#e7efff'})+TX(40,102,'정사각형',{fs:10})+
-    PL('84,52 158,52 158,86 84,86',{f:'#e6f7f1',s:'#6cc3a8'})+TX(121,102,'직사각형',{fs:10})+
-    PL('180,86 210,46 286,46 256,86',{f:'#fff6e5',s:'#e0b062'})+TX(233,102,'평행사변형',{fs:10})+
-    PL('304,86 334,46 352,46 344,86',{f:'#ffe3e3',s:'#f08c80'})+TX(330,102,'사다리꼴',{fs:10})+
-    PL('40,140 70,116 100,140 70,164',{f:'#f1ecff',s:'#9a7bf0'})+TX(70,182,'마름모',{fs:10})+
-    PL('150,140 180,116 210,140 180,164',{f:'#e7efff'})+PL('180,116 210,140 180,164',{f:'#c9d6ff'})+TX(258,144,'네 변과 네 각의 성질로',{fs:10.5,c:'#63717f',a:'start'})+TX(258,160,'사각형의 이름이 정해진다',{fs:10.5,c:'#63717f',a:'start'})+
+    /* 정사각형 — 네 각 직각 + 네 변 같음 */
+    PL('20,46 60,46 60,86 20,86',{f:'#e7efff'})+
+    PL('20,68 26,68 26,62 20,62',{f:'none',s:'#5c7cfa',sw:1.1,r:0})+LN(50,46,50,52,{c:'#5c7cfa',w:1.4})+LN(20,66,26,66,{c:'#5c7cfa',w:1.4})+
+    TX(40,102,'정사각형',{fs:10})+
+    /* 직사각형 — 네 각 직각 + 마주 보는 변 같음 */
+    PL('84,52 158,52 158,86 84,86',{f:'#e6f7f1',s:'#6cc3a8'})+
+    PL('84,74 90,74 90,68 84,68',{f:'none',s:'#0ca678',sw:1.1,r:0})+LN(121,52,121,58,{c:'#0ca678',w:1.4})+LN(84,66,90,66,{c:'#0ca678',w:1.4})+LN(84,72,90,72,{c:'#0ca678',w:1.4})+
+    TX(121,102,'직사각형',{fs:10})+
+    /* 평행사변형 — 두 쌍의 변이 나란하다 */
+    PL('180,86 210,46 286,46 256,86',{f:'#fff6e5',s:'#e0b062'})+
+    LN(212,78,220,88,{c:'#a35b00',w:1.2})+LN(266,54,274,66,{c:'#a35b00',w:1.2})+LN(190,66,202,66,{c:'#a35b00',w:1.2})+LN(268,66,280,66,{c:'#a35b00',w:1.2})+
+    TX(233,102,'평행사변형',{fs:10})+
+    /* 사다리꼴 — 한 쌍의 변만 나란하다 */
+    PL('304,86 334,46 352,46 344,86',{f:'#ffe3e3',s:'#f08c80'})+
+    LN(326,66,336,66,{c:'#b02525',w:1.2})+LN(320,88,332,88,{c:'#b02525',w:1.2})+
+    TX(330,102,'사다리꼴',{fs:10})+
+    /* 마름모 — 네 변 같음 + 두 대각선이 수직 */
+    PL('40,140 70,116 100,140 70,164',{f:'#f1ecff',s:'#9a7bf0'})+
+    LN(70,116,70,164,{c:'#7048e8',w:0.9,dash:true})+LN(40,140,100,140,{c:'#7048e8',w:0.9,dash:true})+
+    PL('62,133 68,133 68,127 62,127',{f:'none',s:'#7048e8',sw:1,r:0})+
+    TX(70,182,'마름모',{fs:10})+
+    TX(258,144,'네 변과 네 각의 성질로',{fs:10.5,c:'#63717f',a:'start'})+TX(258,160,'사각형의 이름이 정해진다',{fs:10.5,c:'#63717f',a:'start'})+
     TX(180,18,'사각형 가족 — 변의 길이·평행·직각을 살펴보기',{fs:11,c:'#63717f'}),'사각형 분류');},
   circleParts: function(){return SV(360,190,
     CI(120,92,62,{f:'#f7faff',s:'#3b5bdb',sw:1.6})+CI(120,92,3.2,{f:'#3b5bdb',s:'#3b5bdb'})+TX(108,84,'O',{fs:11,c:'#2b4bb5'})+
@@ -4144,7 +4169,7 @@ var FIG_SH={
   graph:{q:'그림의 그래프에서 •로 표시된 곳의 이름을 쓰시오.', a:['꼭짓점'], e:'방향이 바뀌는 점을 꼭짓점이라고 합니다.'},
   trig:{q:'그림의 직각삼각형에서 sin θ를 식으로 쓰시오.', a:['높이/빗변','높이 ÷ 빗변'], e:'sin θ = 높이 ÷ 빗변입니다.'}
 };
-var FIG_CAPS={posTable:'품사 분류표',factorTree:'소인수분해',bonding:'화학 결합',passive:'능동과 수동',circleArea:'원의 넓이',lens:'볼록렌즈',fraction:'분수 나타내기',fractionAdd:'분수의 덧셈',numberline:'수직선',angle:'각의 종류',triangle:'삼각형의 종류',shapes:'사각형',circleParts:'원의 구성 요소',coordPlane:'좌표평면',linearGraph:'일차함수 그래프',parabola:'이차함수 그래프',barGraph:'막대그래프',lineGraph:'꺾은선그래프',ratio:'비율과 백분율',solids:'입체도형',symmetry:'대칭',refraction:'빛의 굴절',circuit:'전기 회로',stateChange:'상태 변화',earthLayers:'지구 내부',constellation:'별자리',timeline:'연표',map:'지도',sentenceTree:'문장 성분',tenseLine:'시제',magnet:'자석',soundWave:'소리 파동',plantParts:'식물의 기관',digestion:'소화 기관',circulation:'혈액 순환',experiment:'실험 장치',photosynthesis:'광합성',foodChain:'먹이사슬',solar:'태양계',cell:'세포',dna:'DNA',atom:'원자',economy:'수요와 공급',tripart:'삼권분립',paragraph:'문단의 짜임',graph:'그래프',trig:'삼각비'};
+var FIG_CAPS={posTable:'품사 분류표',factorTree:'소인수분해',bonding:'화학 결합',passive:'능동과 수동',circleArea:'원의 넓이',lens:'볼록렌즈',fraction:'분수 나타내기',fractionAdd:'분수의 덧셈',numberline:'수직선',angle:'각의 종류',triangle:'삼각형의 종류',shapes:'사각형',circleParts:'원의 구성 요소',coordPlane:'좌표평면',linearGraph:'일차함수 그래프',parabola:'이차함수 그래프',barGraph:'막대그래프',lineGraph:'꺾은선그래프',ratio:'비율과 백분율',solids:'입체도형',symmetry:'대칭',refraction:'빛의 굴절',circuit:'전기 회로',stateChange:'상태 변화',earthLayers:'지구 내부',constellation:'별자리',timeline:'연표',map:'지도',sentenceTree:'문장 성분',tenseLine:'시제',magnet:'자석',soundWave:'소리 파동',plantParts:'식물의 기관',digestion:'소화 기관',circulation:'혈액 순환',experiment:'실험 장치',photosynthesis:'광합성',foodChain:'먹이사슬',solar:'태양계',cell:'세포',dna:'유전 물질의 구조',atom:'원자',economy:'수요와 공급',tripart:'삼권분립',paragraph:'문단의 짜임',graph:'그래프',trig:'삼각비'};
 function figureQuestionsFor(u, subj, rng){
   var out={mc:[], sh:[]};
   var key=figureKeyFor(u, subj);
@@ -4220,111 +4245,614 @@ function repairQuestionFigure(q){
   return true;
 }
 
-/* 문제은행 그림(fig) — 저장용량이 거의 없는 작은 SVG를 화면에서 직접 그린다.
-   fig = {t:'bar'|'line'|'shape'|'numberline'|'clock'|'fraction'|'grid', ...} */
-function bankFigSvg(f){
-  if(!f || !f.t) return '';
-  var W=280, H=160, pad=28, i, n, maxv=1, svg='';
-  var vals=f.v||[], labs=f.l||[];
-  vals.forEach(function(v){ if(Number(v)>maxv) maxv=Number(v); });
-  var open='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160" width="280" height="160" role="img" style="max-width:100%;height:auto">';
-  var axis='<line x1="'+pad+'" y1="'+(H-pad)+'" x2="'+(W-8)+'" y2="'+(H-pad)+'" stroke="#9aa7b8" stroke-width="1"/><line x1="'+pad+'" y1="10" x2="'+pad+'" y2="'+(H-pad)+'" stroke="#9aa7b8" stroke-width="1"/>';
-  if(f.t==='bar'){
-    n=vals.length; if(!n) return '';
-    var bw=(W-pad-12)/n, bh=H-pad-28;
-    svg=open+axis;
-    for(i=0;i<n;i++){
-      var v=Number(vals[i])||0, h=bh*v/maxv, x=pad+i*bw+bw*0.16, y=H-pad-h;
-      svg+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*0.68).toFixed(1)+'" height="'+Math.max(0,h).toFixed(1)+'" rx="3" fill="#7c9cf5"/>';
-      svg+='<text x="'+(x+bw*0.34).toFixed(1)+'" y="'+(y-3).toFixed(1)+'" font-size="9" text-anchor="middle" fill="#44506a">'+esc(String(vals[i]))+'</text>';
-      if(labs[i]!=null) svg+='<text x="'+(x+bw*0.34).toFixed(1)+'" y="'+(H-pad+13)+'" font-size="9" text-anchor="middle" fill="#5d6b82">'+esc(String(labs[i]))+'</text>';
-    }
-    svg+='</svg>'; return svg;
+/* 문제은행 그림(fig) — 화면에서 SVG로 직접 그린다(2026-12-14 전면 개편).
+   답은 그림에 찍지 않고, 도형은 발문 조건대로 정확히 그린다. */
+/* ═══ 문제 자료 그림(SVG) 생성기 — 2026-12-14 전면 개편 ═══════════════════════
+   문제은행·게임 문항의 fig = {t:'bar'|'line'|'shape'|'fraction'|'numberline'|'clock'|'grid', …}
+   원칙
+    1) 그림 안에 정답(수치·명칭)을 찍지 않는다. 구하는 값은 ? 로 둔다.
+    2) 도형은 발문의 조건대로 그린다 — 직각삼각형은 90°와 직각 기호, 이등변삼각형은 같은 변
+       눈금, 사각형은 평행·직각 표시, 입체도형은 가로·세로·높이 비율과 숨은 모서리 점선.
+    3) 크기·각도는 실제 비율로 계산해 그린다(눈대중 금지).
+   쓰는 법: qFigHtml / QUIZ.figHtml 이 부른다. 그림이 없으면 빈 문자열. */
+function bankFigSvg(f) {
+  if (!f || !f.t) return '';
+  var INK = '#44506a', LN = '#6c8cf0', FAINT = '#9aa7b8', FILL = '#e8eefc';
+  var WARM = '#e46a5a', GRN = '#0ca678', GOLD = '#e8a33d';
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function nn(v, d) { var n = Number(v); return isFinite(n) ? n : (d || 0); }
+  function f1(v) { return (Math.round(v * 10) / 10).toString(); }
+  function f2(v) { return (Math.round(v * 100) / 100).toString(); }
+  function T(x, y, s, op) {
+    op = op || {};
+    return '<text x="' + f1(x) + '" y="' + f1(y) + '" font-size="' + (op.fs || 9.5) + '" text-anchor="' + (op.a || 'middle') + '"' +
+      ' fill="' + (op.c || INK) + '"' + (op.b ? ' font-weight="700"' : '') +
+      (op.rot ? ' transform="rotate(' + op.rot + ' ' + f1(x) + ' ' + f1(y) + ')"' : '') + '>' + esc(s) + '</text>';
   }
-  if(f.t==='line'){
-    n=vals.length; if(n<2) return '';
-    var step=(W-pad-16)/(n-1), bh2=H-pad-28, pts=[];
-    for(i=0;i<n;i++){ pts.push((pad+i*step).toFixed(1)+','+(H-pad-(bh2*(Number(vals[i])||0)/maxv)).toFixed(1)); }
-    svg=open+axis+'<polyline points="'+pts.join(' ')+'" fill="none" stroke="#6c8cf0" stroke-width="2.2" stroke-linejoin="round"/>';
-    for(i=0;i<n;i++){
-      var x2=pad+i*step, y2=H-pad-(bh2*(Number(vals[i])||0)/maxv);
-      svg+='<circle cx="'+x2.toFixed(1)+'" cy="'+y2.toFixed(1)+'" r="3" fill="#6c8cf0"/>';
-      if(labs[i]!=null) svg+='<text x="'+x2.toFixed(1)+'" y="'+(H-pad+13)+'" font-size="9" text-anchor="middle" fill="#5d6b82">'+esc(String(labs[i]))+'</text>';
-    }
-    svg+='</svg>'; return svg;
+  function LN2(x1, y1, x2, y2, op) {
+    op = op || {};
+    return '<line x1="' + f1(x1) + '" y1="' + f1(y1) + '" x2="' + f1(x2) + '" y2="' + f1(y2) + '" stroke="' + (op.c || INK) +
+      '" stroke-width="' + (op.w || 1.6) + '"' + (op.dash ? ' stroke-dasharray="' + op.dash + '"' : '') + (op.cap ? ' stroke-linecap="round"' : '') + '/>';
   }
-  if(f.t==='shape'){
-    var s=f.s||'rect';
-    svg=open;
-    if(s==='circle'){
-      var r=Number(f.w)||10, rr=Math.min(52, 20+r*1.2);
-      svg+='<circle cx="140" cy="78" r="'+rr.toFixed(1)+'" fill="#e8eefc" stroke="#6c8cf0" stroke-width="2"/>';
-      svg+='<line x1="140" y1="78" x2="'+(140+rr).toFixed(1)+'" y2="78" stroke="#44506a" stroke-dasharray="4 3"/>';
-      svg+='<text x="140" y="74" font-size="10" text-anchor="middle" fill="#44506a">r='+esc(String(f.w))+'</text>';
-    } else if(s==='tri'){
-      svg+='<polygon points="60,124 224,124 140,34" fill="#e8eefc" stroke="#6c8cf0" stroke-width="2"/>';
-      if(f.w!=null) svg+='<text x="142" y="140" font-size="10" text-anchor="middle" fill="#44506a">'+esc(String(f.w))+(f.h!=null?' cm':'')+'</text>';
-      if(f.h!=null) svg+='<text x="148" y="82" font-size="10" fill="#44506a">h='+esc(String(f.h))+'</text>';
-      svg+='<path d="M140 34 L140 124" stroke="#9aa7b8" stroke-dasharray="3 3"/>';
-    } else if(s==='box'){
-      svg+='<polygon points="70,62 190,62 214,42 94,42" fill="#dbe6fb" stroke="#6c8cf0"/>';
-      svg+='<polygon points="70,62 70,122 190,122 190,62" fill="#eef3fd" stroke="#6c8cf0"/>';
-      svg+='<polygon points="190,62 214,42 214,102 190,122" fill="#d3e0fa" stroke="#6c8cf0"/>';
-      if(f.w!=null) svg+='<text x="130" y="138" font-size="10" text-anchor="middle" fill="#44506a">'+esc(String(f.w))+'</text>';
-      if(f.h!=null) svg+='<text x="52" y="96" font-size="10" fill="#44506a">'+esc(String(f.h))+'</text>';
-      if(f.d!=null) svg+='<text x="218" y="88" font-size="10" fill="#44506a">'+esc(String(f.d))+'</text>';
+  function PG(pts, op) {
+    op = op || {};
+    return '<polygon points="' + pts.map(function (p) { return f1(p[0]) + ',' + f1(p[1]); }).join(' ') + '" fill="' + (op.f || FILL) +
+      '" stroke="' + (op.c || LN) + '" stroke-width="' + (op.w || 1.8) + '"' + (op.join ? ' stroke-linejoin="round"' : '') + '/>';
+  }
+  function PL(pts, op) {
+    op = op || {};
+    return '<polyline points="' + pts.map(function (p) { return f1(p[0]) + ',' + f1(p[1]); }).join(' ') + '" fill="none" stroke="' + (op.c || LN) +
+      '" stroke-width="' + (op.w || 2) + '"' + (op.dash ? ' stroke-dasharray="' + op.dash + '"' : '') + ' stroke-linejoin="round"/>';
+  }
+  function CI2(cx, cy, r, op) {
+    op = op || {};
+    return '<circle cx="' + f1(cx) + '" cy="' + f1(cy) + '" r="' + f1(r) + '" fill="' + (op.f || FILL) + '" stroke="' + (op.c || LN) +
+      '" stroke-width="' + (op.w || 1.8) + '"' + (op.dash ? ' stroke-dasharray="' + op.dash + '"' : '') + '/>';
+  }
+  function DOT(x, y, op) { op = op || {}; return '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + (op.r || 2.6) + '" fill="' + (op.c || INK) + '"/>'; }
+  /* 직각 기호(ㄱ자) — (x,y) 꼭짓점, (dx,dy) 변의 방향(단위벡터) */
+  function RA(x, y, dx1, dy1, dx2, dy2, len) {
+    len = len || 8;
+    var p1 = [x + dx1 * len, y + dy1 * len], p2 = [x + dx2 * len, y + dy2 * len];
+    return PL([[p1[0], p1[1]], [x + (dx1 + dx2) * len, y + (dy1 + dy2) * len], [p2[0], p2[1]]], { c: INK, w: 1.2 });
+  }
+  /* 같은 길이 눈금 — 선분 중앙에 수직 눈금 n개 */
+  function TICK(x1, y1, x2, y2, n, op) {
+    op = op || {}; n = n || 1;
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = -dy / L, uy = dx / L, out = '', i, off;
+    for (i = 0; i < n; i++) {
+      off = (i - (n - 1) / 2) * 4;
+      var cx = mx + (dx / L) * off, cy = my + (dy / L) * off;
+      out += LN2(cx - ux * 4.5, cy - uy * 4.5, cx + ux * 4.5, cy + uy * 4.5, { c: op.c || INK, w: 1.3 });
+    }
+    return out;
+  }
+  /* 평행 표시 — 선분 위 화살표 n개 */
+  function PAR(x1, y1, x2, y2, n, op) {
+    op = op || {}; n = n || 1;
+    var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / L, uy = dy / L, out = '', i, t0;
+    for (i = 0; i < n; i++) {
+      t0 = 0.5 + (i - (n - 1) / 2) * 0.12;
+      var cx = x1 + dx * t0, cy = y1 + dy * t0;
+      out += PL([[cx - ux * 5 + (-uy) * 4, cy - uy * 5 + (ux) * 4], [cx, cy], [cx - ux * 5 - (-uy) * 4, cy - uy * 5 - (ux) * 4]], { c: op.c || WARM, w: 1.6 });
+    }
+    return out;
+  }
+  function ARROW(x1, y1, x2, y2, op) {
+    op = op || {};
+    var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / L, uy = dy / L, s = op.s || 5;
+    return LN2(x1, y1, x2, y2, op) + PL([[x2 - ux * s + (-uy) * s * 0.6, y2 - uy * s + ux * s * 0.6], [x2, y2], [x2 - ux * s - (-uy) * s * 0.6, y2 - uy * s - ux * s * 0.6]], { c: op.c || INK, w: op.w || 1.4 });
+  }
+  /* 도형 좌표(수학 좌표, y 위쪽)를 그림 상자에 비율 맞춰 넣는다 */
+  function FIT(pts, box) {
+    box = box || {};
+    var x0 = box.x || 30, y0 = box.y || 20, x1 = box.x1 || 250, y1 = box.y1 || 148;
+    var mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9, i;
+    for (i = 0; i < pts.length; i++) {
+      if (!pts[i]) continue;
+      mnx = Math.min(mnx, pts[i][0]); mxx = Math.max(mxx, pts[i][0]);
+      mny = Math.min(mny, pts[i][1]); mxy = Math.max(mxy, pts[i][1]);
+    }
+    var dw = Math.max(1e-6, mxx - mnx), dh = Math.max(1e-6, mxy - mny);
+    var s = Math.min((x1 - x0) / dw, (y1 - y0) / dh);
+    var ox = x0 + ((x1 - x0) - dw * s) / 2, oy = y0 + ((y1 - y0) - dh * s) / 2;
+    return {
+      s: s,
+      X: function (x) { return ox + (x - mnx) * s; },
+      Y: function (y) { return oy + (mxy - y) * s; },
+      P: function (p) { return [ox + (p[0] - mnx) * s, oy + (mxy - p[1]) * s]; },
+      box: { x: ox, y: oy, w: dw * s, h: dh * s }
+    };
+  }
+  /* 두 변을 아는 직각삼각형 — 밑변 w, 높이 h */
+  function rightTriPts(w, h) { return [[0, 0], [w, 0], [w, h]]; }
+  function SVOPEN(w, h) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h +
+      '" role="img" style="max-width:100%;height:auto">';
+  }
+
+  /* ─────────── 막대그래프 ─────────── */
+  if (f.t === 'bar') {
+    var vals = (f.v || []).map(function (v) { return nn(v, 0); }), labs = f.l || [];
+    var n = vals.length;
+    if (!n) return '';
+    var maxv = 0, i;
+    for (i = 0; i < n; i++) maxv = Math.max(maxv, vals[i]);
+    if (maxv <= 0) maxv = 1;
+    var W = Math.max(240, Math.min(320, 46 + n * 34)), H = 176, padL = 30, padB = 34, top = 26;
+    var plotW = W - padL - 14, plotH = H - padB - top;
+    var bw = plotW / n, out = SVOPEN(W, H);
+    out += LN2(padL, H - padB, W - 10, H - padB, { c: FAINT, w: 1 });
+    out += LN2(padL, top - 8, padL, H - padB, { c: FAINT, w: 1 });
+    out += ARROW(padL, H - padB, W - 10, H - padB, { c: FAINT, w: 1, s: 4 });
+    out += ARROW(padL, H - padB, padL, top - 10, { c: FAINT, w: 1, s: 4 });
+    if (f.u) out += T(padL - 4, top - 14, '(' + f.u + ')', { fs: 8.5, c: '#63717f', a: 'start' });
+    for (i = 0; i < n; i++) {
+      var hh = plotH * vals[i] / maxv, x = padL + i * bw + bw * 0.17, y = H - padB - hh;
+      out += '<rect x="' + f1(x) + '" y="' + f1(y) + '" width="' + f1(bw * 0.66) + '" height="' + f1(Math.max(1, hh)) + '" rx="3" fill="#7c9cf5"/>';
+      if (f.nv) out += T(x + bw * 0.33, y - 4, f1(vals[i]), { fs: 9, c: INK });
+      if (labs[i] != null) out += T(x + bw * 0.33, H - padB + 13, labs[i], { fs: 9, c: '#5d6b82' });
+    }
+    return out + '</svg>';
+  }
+
+  /* ─────────── 꺾은선그래프 ─────────── */
+  if (f.t === 'line') {
+    var lv = (f.v || []).map(function (v) { return nn(v, 0); }), ll = f.l || [];
+    var ln2 = lv.length;
+    if (ln2 < 2) return '';
+    var mx2 = 0;
+    for (i = 0; i < ln2; i++) mx2 = Math.max(mx2, lv[i]);
+    if (mx2 <= 0) mx2 = 1;
+    var W2 = Math.max(240, Math.min(320, 52 + ln2 * 40)), H2 = 176;
+    var pL = 30, pB = 34, t2 = 26, pw = W2 - pL - 14, ph = H2 - pB - t2;
+    var st = pw / (ln2 - 1), o2 = SVOPEN(W2, H2), pts = [], j;
+    o2 += ARROW(pL, H2 - pB, W2 - 10, H2 - pB, { c: FAINT, w: 1, s: 4 });
+    o2 += ARROW(pL, H2 - pB, pL, t2 - 10, { c: FAINT, w: 1, s: 4 });
+    for (j = 0; j < ln2; j++) {
+      var px = pL + j * st, py = H2 - pB - ph * lv[j] / mx2;
+      pts.push([px, py]);
+    }
+    o2 += PL(pts, { c: LN, w: 2.2 });
+    for (j = 0; j < ln2; j++) {
+      o2 += '<circle cx="' + f1(pts[j][0]) + '" cy="' + f1(pts[j][1]) + '" r="3.2" fill="' + LN + '"/>';
+      if (f.nv) o2 += T(pts[j][0], pts[j][1] - 6, f1(lv[j]), { fs: 8.8, c: INK });
+      if (ll[j] != null) o2 += T(pts[j][0], H2 - pB + 13, ll[j], { fs: 9, c: '#5d6b82' });
+    }
+    return o2 + '</svg>';
+  }
+
+  /* ─────────── 분수 막대 ─────────── */
+  if (f.t === 'fraction') {
+    var den = Math.max(1, Math.min(16, nn(f.d, 4)));
+    var parts = f.parts || null;             /* [2,4] → 2칸 + 4칸(색을 달리) */
+    var num = Math.min(den, nn(f.n, 1));
+    var cw = Math.min(26, 224 / den), bx = 24, by = 54, bh = 54, k;
+    var o3 = SVOPEN(280, 150);
+    for (k = 0; k < den; k++) {
+      var fillc = '#f4f7fd';
+      if (parts) { if (k < nn(parts[0], 0)) fillc = '#7c9cf5'; else if (k < nn(parts[0], 0) + nn(parts[1], 0)) fillc = '#bcd0fb'; }
+      else if (k < num) fillc = '#7c9cf5';
+      o3 += '<rect x="' + f1(bx + k * cw) + '" y="' + by + '" width="' + f1(cw) + '" height="' + bh + '" fill="' + fillc + '" stroke="#6c8cf0" stroke-width="1.2"/>';
+    }
+    /* 전체를 똑같이 나눈 수(분모)는 그림에서 칸 수로 보이므로 숫자를 찍지 않는다 */
+    o3 += T(bx + den * cw / 2, by + bh + 16, '전체를 똑같이 ' + den + '로 나눈 것', { fs: 9, c: '#63717f' });
+    if (f.qmark) o3 += T(bx + den * cw + 12, by + bh / 2 + 4, '?', { fs: 15, c: WARM, b: true });
+    return o3 + '</svg>';
+  }
+
+  /* ─────────── 수직선 ─────────── */
+  if (f.t === 'numberline') {
+    var na = nn(f.a, 0), nb = nn(f.b, 10), ticks = nn(f.nt, 10), o4 = SVOPEN(280, 132);
+    if (nb === na) nb = na + 1;
+    if (nb < na) { var tmp = na; na = nb; nb = tmp; }
+    var x0 = 26, x1 = 254, yl = 62;
+    var stepv = (nb - na) / ticks;
+    o4 += ARROW(x0 - 8, yl, x1 + 8, yl, { c: INK, w: 1.8, s: 5 });
+    for (i = 0; i <= ticks; i++) {
+      var tx = x0 + (x1 - x0) * i / ticks;
+      var tv = na + stepv * i, lab = (Math.abs(stepv) < 1) ? f2(tv) : (Math.round(tv * 100) / 100).toString();
+      o4 += LN2(tx, yl - 5, tx, yl + 5, { c: INK, w: 1.1 });
+      if (!f.tl0) o4 += T(tx, yl + 17, lab, { fs: 8.6, c: '#5d6b82' });
+    }
+    var ptsN = f.pts || (f.x != null ? [{ v: nn(f.x, 0), l: f.lx }] : []);
+    for (i = 0; i < ptsN.length; i++) {
+      var p = ptsN[i], pv = nn(p.v, 0), pxx = x0 + (x1 - x0) * (pv - na) / (nb - na);
+      if (pxx < x0 - 4 || pxx > x1 + 4) continue;
+      o4 += '<circle cx="' + f1(pxx) + '" cy="' + yl + '" r="4.4" fill="' + WARM + '"/>';
+      if (p.l != null && p.l !== '') o4 += T(pxx, yl - 9, p.l, { fs: 9.5, c: WARM, b: true });
+    }
+    if (f.arc) { /* 구간 표시 */ }
+    return o4 + '</svg>';
+  }
+
+  /* ─────────── 시계 ─────────── */
+  if (f.t === 'clock') {
+    var hh = nn(f.h, 3) % 12, mm = nn(f.m, 0), o5 = SVOPEN(280, 170);
+    var cx = 140, cy = 84, R = 60;
+    o5 += '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="#fbfdff" stroke="' + INK + '" stroke-width="2"/>';
+    for (i = 0; i < 60; i++) {
+      var a = i * 6 * Math.PI / 180, r1 = (i % 5 === 0) ? R - 9 : R - 5;
+      o5 += LN2(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1, cx + Math.sin(a) * (R - 1), cy - Math.cos(a) * (R - 1), { c: i % 5 === 0 ? INK : FAINT, w: i % 5 === 0 ? 1.6 : 0.7 });
+    }
+    for (i = 1; i <= 12; i++) {
+      var an = i * 30 * Math.PI / 180;
+      o5 += T(cx + Math.sin(an) * (R - 19), cy - Math.cos(an) * (R - 19) + 4, String(i), { fs: 10.5, c: INK });
+    }
+    var ha = ((hh % 12) + mm / 60) * 30 * Math.PI / 180, ma = mm * 6 * Math.PI / 180;
+    if (f.sh != null) { var sa = nn(f.sh, 0) * 6 * Math.PI / 180; o5 += LN2(cx, cy, cx + Math.sin(sa) * (R - 10), cy - Math.cos(sa) * (R - 10), { c: WARM, w: 1.2 }); }
+    o5 += LN2(cx, cy, cx + Math.sin(ha) * (R * 0.52), cy - Math.cos(ha) * (R * 0.52), { c: INK, w: 4.2, cap: 1 });
+    o5 += LN2(cx, cy, cx + Math.sin(ma) * (R * 0.78), cy - Math.cos(ma) * (R * 0.78), { c: LN, w: 2.4, cap: 1 });
+    o5 += DOT(cx, cy, { r: 3 });
+    return o5 + '</svg>';
+  }
+
+  /* ─────────── 좌표평면 ─────────── */
+  if (f.t === 'grid') {
+    var gx0 = 40, gy0 = 24, cell = Math.min(26, 200 / Math.max(4, nn(f.nx, 6))), nx = Math.max(4, nn(f.nx, 6)), ny = Math.max(4, nn(f.ny, 6));
+    var o6 = SVOPEN(280, 176), gx1 = gx0 + cell * nx, gy1 = gy0 + cell * ny;
+    o6 += '<rect x="' + gx0 + '" y="' + gy0 + '" width="' + (cell * nx) + '" height="' + (cell * ny) + '" fill="#fcfdff" stroke="none"/>';
+    for (i = 0; i <= nx; i++) o6 += LN2(gx0 + i * cell, gy0, gx0 + i * cell, gy1, { c: '#dbe3ee', w: 0.8 });
+    for (i = 0; i <= ny; i++) o6 += LN2(gx0, gy0 + i * cell, gx1, gy0 + i * cell, { c: '#dbe3ee', w: 0.8 });
+    o6 += ARROW(gx0 - 14, gy1, gx1 + 12, gy1, { c: INK, w: 1.5, s: 5 });
+    o6 += ARROW(gx0, gy1 + 14, gx0, gy0 - 12, { c: INK, w: 1.5, s: 5 });
+    o6 += T(gx1 + 10, gy1 + 16, 'x', { fs: 11, c: INK });
+    o6 += T(gx0 - 12, gy0 - 8, 'y', { fs: 11, c: INK });
+    o6 += T(gx0 - 9, gy1 + 12, 'O', { fs: 9, c: '#63717f' });
+    if (f.num) {
+      for (i = 1; i <= nx; i++) o6 += T(gx0 + i * cell, gy1 + 12, String(i), { fs: 8, c: '#7b8798' });
+      for (i = 1; i <= ny; i++) o6 += T(gx0 - 9, gy1 - i * cell + 3, String(i), { fs: 8, c: '#7b8798' });
+    }
+    var gp = f.pts || (f.x != null && f.y != null ? [{ x: nn(f.x, 0), y: nn(f.y, 0), l: f.l || 'P' }] : []);
+    for (i = 0; i < gp.length; i++) {
+      var q = gp[i], ax = gx0 + nn(q.x, 0) * cell, ay = gy1 - nn(q.y, 0) * cell;
+      o6 += DOT(ax, ay, { r: 3.6, c: WARM });
+      if (q.l) o6 += T(ax + 8, ay - 6, q.l, { fs: 9.5, c: WARM, b: true, a: 'start' });
+      if (q.guide) {
+        o6 += LN2(ax, ay, ax, gy1, { c: WARM, w: 1, dash: '3 3' });
+        o6 += LN2(ax, ay, gx0, ay, { c: WARM, w: 1, dash: '3 3' });
+      }
+    }
+    return o6 + '</svg>';
+  }
+
+  /* ─────────── 도형 ─────────── */
+  if (f.t !== 'shape') return '';
+  var sh = f.s || 'rect';
+  var ucm = f.u === '' ? '' : ' cm';
+  var oS = SVOPEN(280, 180);
+  var unk = f.unk || '';    /* '?로 둘 곳' — 기본은 발문이 묻는 값 */
+
+  /* 삼각형 — 두 각(밑각)을 주고 나머지 각을 묻는 꼴 */
+  if (sh === 'tri' || sh === 'tri-ang') {
+    var a1 = nn(f.ang ? f.ang[0] : f.a1, 60), a2 = nn(f.ang ? f.ang[1] : f.a2, 60);
+    var apex = 180 - a1 - a2;
+    if (apex <= 1) { apex = 1; }
+    var B1 = a1 * Math.PI / 180, B2 = a2 * Math.PI / 180, AP = apex * Math.PI / 180;
+    var Rcir = 1 / (2 * Math.sin(AP));
+    var cAB = 2 * Rcir * Math.sin(B2);
+    var tri = [[0, 0], [1, 0], [cAB * Math.cos(B1), cAB * Math.sin(B1)]];
+    var F = FIT(tri, { x: 34, y: 26, x1: 244, y1: 138 });
+    var A = F.P(tri[2]), Bp = F.P(tri[0]), Cp = F.P(tri[1]);
+    oS += PG([A, Bp, Cp], { f: FILL, c: LN });
+    /* 세 각에 값 또는 ? */
+    oS += T(Bp[0] + 20, Bp[1] - 9, a1 + '°', { fs: 9.5, c: INK });
+    oS += T(Cp[0] - 20, Cp[1] - 9, a2 + '°', { fs: 9.5, c: INK });
+    oS += T(A[0], A[1] + 20, (f.ask == null || f.ask === 'apex') ? '?' : (apex + '°'), { fs: 12, c: WARM, b: true });
+    return oS + '</svg>';
+  }
+  /* 직각삼각형 */
+  if (sh === 'right-tri' || sh === 'rtri') {
+    var rw = nn(f.w, 3), rh = nn(f.h, 4);
+    var rt = rightTriPts(rw, rh);
+    var Fr = FIT(rt, { x: 40, y: 28, x1: 236, y1: 140 });
+    var R0 = Fr.P([rw, 0]), R1 = Fr.P([0, 0]), R2 = Fr.P([rw, rh]);
+    oS += PG([R1, R0, R2], { f: FILL, c: LN });
+    oS += RA(R0[0], R0[1], -1, 0, 0, -1, 9);
+    oS += T((R1[0] + R0[0]) / 2, R0[1] + 16, (unk === 'w' ? '?' : f.w + ucm), { fs: 10, c: unk === 'w' ? WARM : INK });
+    oS += T(R0[0] + 8, (R0[1] + R2[1]) / 2 + 4, (unk === 'h' ? '?' : f.h + ucm), { fs: 10, c: unk === 'h' ? WARM : INK, a: 'start' });
+    oS += T((R1[0] + R2[0]) / 2 - 6, (R1[1] + R2[1]) / 2 - 6, (unk === 'hyp' || !unk ? '?' : f.hyp + ucm), { fs: 10.5, c: WARM, b: true });
+    return oS + '</svg>';
+  }
+  /* 이등변삼각형 */
+  if (sh === 'iso-tri') {
+    var ib = nn(f.w, 6), ih = nn(f.h, 5);
+    var ip = [[0, 0], [ib, 0], [ib / 2, ih]];
+    var Fi = FIT(ip, { x: 40, y: 28, x1: 240, y1: 140 });
+    var I0 = Fi.P(ip[0]), I1 = Fi.P(ip[1]), I2 = Fi.P(ip[2]);
+    oS += PG([I0, I1, I2], { f: FILL, c: LN });
+    oS += TICK(I0[0], I0[1], I2[0], I2[1], 1) + TICK(I1[0], I1[1], I2[0], I2[1], 1);
+    oS += T((I0[0] + I1[0]) / 2, I0[1] + 16, (unk === 'w' ? '?' : f.w + ucm), { fs: 10, c: unk === 'w' ? WARM : INK });
+    oS += T((I0[0] + I1[0]) / 2, I0[1] + 30, '두 변의 길이가 같다', { fs: 8.4, c: '#63717f' });
+    if (f.h != null && !unk) oS += LN2(I2[0], I2[1], (I0[0] + I1[0]) / 2, I0[1], { c: FAINT, dash: '3 3', w: 1 });
+    return oS + '</svg>';
+  }
+  /* 정삼각형 */
+  if (sh === 'equi-tri') {
+    var es = nn(f.w, 5), ep = [[0, 0], [es, 0], [es / 2, es * Math.sqrt(3) / 2]];
+    var Fe = FIT(ep, { x: 44, y: 28, x1: 236, y1: 140 });
+    var E0 = Fe.P(ep[0]), E1 = Fe.P(ep[1]), E2 = Fe.P(ep[2]);
+    oS += PG([E0, E1, E2], { f: FILL, c: LN });
+    oS += TICK(E0[0], E0[1], E1[0], E1[1], 1) + TICK(E1[0], E1[1], E2[0], E2[1], 1) + TICK(E2[0], E2[1], E0[0], E0[1], 1);
+    oS += T((E0[0] + E1[0]) / 2, E0[1] + 16, (unk === 'w' ? '?' : f.w + ucm), { fs: 10, c: unk === 'w' ? WARM : INK });
+    return oS + '</svg>';
+  }
+  /* 예각/둔각삼각형 — 한 각을 크게 */
+  if (sh === 'acute-tri' || sh === 'obtuse-tri') {
+    var oa = sh === 'obtuse-tri' ? nn(f.ang ? f.ang[0] : 120, 120) : nn(f.ang ? f.ang[0] : 70, 70);
+    var oaR = oa * Math.PI / 180, oc = nn(f.w, 6);
+    var op = [[0, 0], [oc, 0], [oc * 0.55 * Math.cos(oaR) + 0.0, oc * Math.sin(Math.min(oaR, 2.6))]];
+    var Fo = FIT(op, { x: 36, y: 26, x1: 244, y1: 140 });
+    var O0 = Fo.P(op[0]), O1 = Fo.P(op[1]), O2 = Fo.P(op[2]);
+    oS += PG([O0, O1, O2], { f: FILL, c: LN });
+    oS += T(O2[0], O2[1] - 8, oa + '°', { fs: 9.5, c: INK });
+    return oS + '</svg>';
+  }
+  /* 직사각형 */
+  if (sh === 'rect') {
+    var rwc = nn(f.w, 6), rhc = nn(f.h, 4), rp = [[0, 0], [rwc, 0], [rwc, rhc], [0, rhc]];
+    var Fq = FIT(rp, { x: 44, y: 30, x1: 236, y1: 138 });
+    var Q = [Fq.P(rp[0]), Fq.P(rp[1]), Fq.P(rp[2]), Fq.P(rp[3])];
+    oS += PG(Q, { f: FILL, c: LN });
+    oS += RA(Q[0][0], Q[0][1], 1, 0, 0, -1, 8) + RA(Q[1][0], Q[1][1], -1, 0, 0, -1, 8) +
+      RA(Q[2][0], Q[2][1], -1, 0, 0, 1, 8) + RA(Q[3][0], Q[3][1], 1, 0, 0, 1, 8);
+    oS += TICK(Q[0][0], Q[0][1], Q[1][0], Q[1][1], 1) + TICK(Q[3][0], Q[3][1], Q[2][0], Q[2][1], 1);
+    oS += TICK(Q[0][0], Q[0][1], Q[3][0], Q[3][1], 2) + TICK(Q[1][0], Q[1][1], Q[2][0], Q[2][1], 2);
+    oS += T((Q[0][0] + Q[1][0]) / 2, Q[0][1] + 16, (unk === 'w' ? '?' : '가로 ' + f.w + ucm), { fs: 9.5, c: unk === 'w' ? WARM : INK });
+    oS += T(Q[3][0] - 6, (Q[3][1] + Q[0][1]) / 2 + 3, (unk === 'h' ? '?' : '세로 ' + f.h + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'end' });
+    return oS + '</svg>';
+  }
+  /* 정사각형 */
+  if (sh === 'square') {
+    var ss = nn(f.w, 5), sp = [[0, 0], [ss, 0], [ss, ss], [0, ss]];
+    var Fs = FIT(sp, { x: 52, y: 28, x1: 228, y1: 138 });
+    var S = [Fs.P(sp[0]), Fs.P(sp[1]), Fs.P(sp[2]), Fs.P(sp[3])];
+    oS += PG(S, { f: FILL, c: LN });
+    oS += RA(S[0][0], S[0][1], 1, 0, 0, -1, 8) + RA(S[1][0], S[1][1], -1, 0, 0, -1, 8) +
+      RA(S[2][0], S[2][1], -1, 0, 0, 1, 8) + RA(S[3][0], S[3][1], 1, 0, 0, 1, 8);
+    for (i = 0; i < 4; i++) oS += TICK(S[i][0], S[i][1], S[(i + 1) % 4][0], S[(i + 1) % 4][1], 1);
+    oS += T((S[0][0] + S[1][0]) / 2, S[0][1] + 16, (unk === 'w' ? '?' : '한 변 ' + f.w + ucm), { fs: 9.5, c: unk === 'w' ? WARM : INK });
+    return oS + '</svg>';
+  }
+  /* 평행사변형 */
+  if (sh === 'para') {
+    var pb = nn(f.w, 7), phh = nn(f.h, 4), psk = nn(f.sk, pb * 0.28);
+    var pp = [[0, 0], [pb, 0], [pb + psk, phh], [psk, phh]];
+    var Fp = FIT(pp, { x: 34, y: 28, x1: 246, y1: 140 });
+    var Pq = [Fp.P(pp[0]), Fp.P(pp[1]), Fp.P(pp[2]), Fp.P(pp[3])];
+    oS += PG(Pq, { f: FILL, c: LN });
+    oS += PAR(Pq[0][0], Pq[0][1], Pq[1][0], Pq[1][1], 1) + PAR(Pq[3][0], Pq[3][1], Pq[2][0], Pq[2][1], 1);
+    oS += PAR(Pq[1][0], Pq[1][1], Pq[2][0], Pq[2][1], 1) + PAR(Pq[0][0], Pq[0][1], Pq[3][0], Pq[3][1], 1);
+    oS += LN2(Pq[3][0], Pq[3][1], Pq[3][0], Pq[0][1], { c: FAINT, dash: '3 3', w: 1 });
+    oS += RA(Pq[3][0], Pq[0][1], 1, 0, 0, -1, 7);
+    oS += T((Pq[0][0] + Pq[1][0]) / 2, Pq[0][1] + 16, (unk === 'w' ? '?' : '밑변 ' + f.w + ucm), { fs: 9.5, c: unk === 'w' ? WARM : INK });
+    oS += T(Pq[3][0] - 6, (Pq[3][1] + Pq[0][1]) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + f.h + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'end' });
+    return oS + '</svg>';
+  }
+  /* 마름모 */
+  if (sh === 'rhombus') {
+    var d1 = nn(f.d1, 6), d2 = nn(f.d2, 4), rp2 = [[0, d2 / 2], [d1 / 2, d2], [d1, d2 / 2], [d1 / 2, 0]];
+    var Fr2 = FIT(rp2, { x: 48, y: 26, x1: 232, y1: 140 });
+    var RQ = [Fr2.P(rp2[0]), Fr2.P(rp2[1]), Fr2.P(rp2[2]), Fr2.P(rp2[3])];
+    oS += PG(RQ, { f: FILL, c: LN });
+    for (i = 0; i < 4; i++) oS += TICK(RQ[i][0], RQ[i][1], RQ[(i + 1) % 4][0], RQ[(i + 1) % 4][1], 1);
+    oS += LN2(RQ[0][0], RQ[0][1], RQ[2][0], RQ[2][1], { c: FAINT, dash: '3 3', w: 1 });
+    oS += LN2(RQ[1][0], RQ[1][1], RQ[3][0], RQ[3][1], { c: FAINT, dash: '3 3', w: 1 });
+    var rcx = (RQ[0][0] + RQ[2][0]) / 2, rcy = (RQ[0][1] + RQ[2][1]) / 2;
+    oS += RA(rcx, rcy, 1, 0, 0, -1, 6);
+    oS += T(rcx, RQ[0][1] + 15, (unk === 'd1' ? '?' : '대각선 ' + f.d1 + ucm), { fs: 9, c: unk === 'd1' ? WARM : INK });
+    return oS + '</svg>';
+  }
+  /* 사다리꼴 */
+  if (sh === 'trap') {
+    var tb = nn(f.w, 8), tt = nn(f.top, 4), th = nn(f.h || f.hh, 4), tsk = nn(f.sk, (tb - tt) / 2);
+    var tp = [[0, 0], [tb, 0], [tsk + tt, th], [tsk, th]];
+    var Ft = FIT(tp, { x: 34, y: 28, x1: 246, y1: 140 });
+    var TQ = [Ft.P(tp[0]), Ft.P(tp[1]), Ft.P(tp[2]), Ft.P(tp[3])];
+    oS += PG(TQ, { f: FILL, c: LN });
+    oS += PAR(TQ[0][0], TQ[0][1], TQ[1][0], TQ[1][1], 1) + PAR(TQ[3][0], TQ[3][1], TQ[2][0], TQ[2][1], 1);
+    oS += LN2(TQ[3][0], TQ[3][1], TQ[3][0], TQ[0][1], { c: FAINT, dash: '3 3', w: 1 });
+    oS += RA(TQ[3][0], TQ[0][1], 1, 0, 0, -1, 7);
+    oS += T((TQ[0][0] + TQ[1][0]) / 2, TQ[0][1] + 16, (unk === 'w' ? '?' : '밑변 ' + f.w + ucm), { fs: 9.5, c: unk === 'w' ? WARM : INK });
+    oS += T((TQ[3][0] + TQ[2][0]) / 2, TQ[3][1] - 8, (unk === 'top' ? '?' : '윗변 ' + f.top + ucm), { fs: 9.5, c: unk === 'top' ? WARM : INK });
+    oS += T(TQ[3][0] - 6, (TQ[3][1] + TQ[0][1]) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'end' });
+    return oS + '</svg>';
+  }
+  /* 정다각형(오각형·육각형 등) */
+  if (sh === 'pentagon' || sh === 'hexagon' || sh === 'polygon') {
+    var pn = sh === 'pentagon' ? 5 : (sh === 'hexagon' ? 6 : Math.max(3, nn(f.n, 5)));
+    var pr = nn(f.w, 4), pp2 = [], k2;
+    for (k2 = 0; k2 < pn; k2++) {
+      var ang2 = -Math.PI / 2 + k2 * 2 * Math.PI / pn;
+      pp2.push([pr * Math.cos(ang2), -pr * Math.sin(ang2)]);
+    }
+    var Fpn = FIT(pp2, { x: 50, y: 24, x1: 230, y1: 142 });
+    var PN = pp2.map(function (p) { return Fpn.P(p); });
+    oS += PG(PN, { f: FILL, c: LN });
+    for (k2 = 0; k2 < pn; k2++) oS += TICK(PN[k2][0], PN[k2][1], PN[(k2 + 1) % pn][0], PN[(k2 + 1) % pn][1], 1);
+    oS += T(PN[0][0], PN[0][1] - 8, (unk === 'w' ? '?' : '한 변 ' + f.w + ucm), { fs: 9.5, c: unk === 'w' ? WARM : INK });
+    oS += T(140, 158, (pn === 5 ? '정오각형' : (pn === 6 ? '정육각형' : '정다각형')) + ' — 모든 변과 각이 같다', { fs: 8.4, c: '#63717f' });
+    return oS + '</svg>';
+  }
+  /* 원 */
+  if (sh === 'circle') {
+    var cr = nn(f.r != null ? f.r : f.w, 4), cxs = 140, cys = 88, RR = 46;
+    oS += CI2(cxs, cys, RR, { f: FILL, c: LN });
+    oS += DOT(cxs, cys, { r: 2.6 });
+    oS += T(cxs - 8, cys + 12, 'O', { fs: 9.5, c: '#3b5bdb' });
+    if (f.mode === 'd') {
+      oS += LN2(cxs - RR, cys, cxs + RR, cys, { c: INK, w: 1.4, dash: '4 3' });
+      oS += T(cxs, cys - 7, (unk === 'd' ? '?' : '지름 ' + f.d + ucm), { fs: 9.5, c: unk === 'd' ? WARM : INK });
     } else {
-      svg+='<rect x="62" y="48" width="150" height="72" rx="4" fill="#eef3fd" stroke="#6c8cf0" stroke-width="2"/>';
-      if(f.w!=null) svg+='<text x="137" y="136" font-size="10" text-anchor="middle" fill="#44506a">가로 '+esc(String(f.w))+' cm</text>';
-      if(f.h!=null) svg+='<text x="38" y="88" font-size="10" fill="#44506a">세로 '+esc(String(f.h))+'</text>';
+      oS += LN2(cxs, cys, cxs + RR, cys, { c: INK, w: 1.4, dash: '4 3' });
+      oS += T(cxs + RR / 2, cys - 6, (unk === 'r' ? '?' : 'r = ' + (f.r != null ? f.r : f.w) + ucm), { fs: 9.5, c: unk === 'r' ? WARM : INK });
     }
-    svg+='</svg>'; return svg;
+    if (f.circ) oS += T(cxs, 152, '원주 = 지름 × 원주율 · 넓이 = 반지름 × 반지름 × 원주율', { fs: 8.2, c: '#63717f' });
+    return oS + '</svg>';
   }
-  if(f.t==='numberline'){
-    var a=Number(f.a||0), b=Number(f.b||10), at=Number(f.x||5);
-    svg=open+'<line x1="24" y1="80" x2="256" y2="80" stroke="#44506a" stroke-width="2"/>';
-    for(i=0;i<=10;i++){
-      var xx=24+232*i/10;
-      svg+='<line x1="'+xx.toFixed(1)+'" y1="74" x2="'+xx.toFixed(1)+'" y2="86" stroke="#44506a"/>';
-      svg+='<text x="'+xx.toFixed(1)+'" y="102" font-size="9" text-anchor="middle" fill="#5d6b82">'+esc(String(Math.round(a+(b-a)*i/10)))+'</text>';
-    }
-    var px=24+232*(at-a)/Math.max(1,(b-a));
-    svg+='<circle cx="'+px.toFixed(1)+'" cy="80" r="4.5" fill="#e46a5a"/></svg>'; return svg;
+  /* 반원 */
+  if (sh === 'semicircle') {
+    var sr = nn(f.r != null ? f.r : f.w, 4), scx = 140, scy = 120, sRR = 72;
+    oS += '<path d="M' + f1(scx - sRR) + ' ' + scy + ' A' + f1(sRR) + ' ' + f1(sRR) + ' 0 0 1 ' + f1(scx + sRR) + ' ' + scy + ' Z" fill="' + FILL + '" stroke="' + LN + '" stroke-width="1.8"/>';
+    oS += LN2(scx - sRR, scy, scx + sRR, scy, { c: INK, w: 1.4, dash: '4 3' });
+    oS += DOT(scx, scy, { r: 2.4 });
+    oS += T(scx + sRR / 2, scy - 6, 'r = ' + (f.r != null ? f.r : f.w) + ucm, { fs: 9.5, c: INK });
+    return oS + '</svg>';
   }
-  if(f.t==='clock'){
-    var hh=Number(f.h||3)%12, mm=Number(f.m||0);
-    var ha=(hh+mm/60)*30*Math.PI/180, ma=mm*6*Math.PI/180;
-    svg=open+'<circle cx="140" cy="80" r="56" fill="#fbfdff" stroke="#44506a" stroke-width="2"/>';
-    for(i=0;i<12;i++){
-      var ang=i*30*Math.PI/180;
-      svg+='<line x1="'+(140+48*Math.sin(ang)).toFixed(1)+'" y1="'+(80-48*Math.cos(ang)).toFixed(1)+'" x2="'+(140+54*Math.sin(ang)).toFixed(1)+'" y2="'+(80-54*Math.cos(ang)).toFixed(1)+'" stroke="#9aa7b8"/>';
-    }
-    svg+='<line x1="140" y1="80" x2="'+(140+30*Math.sin(ha)).toFixed(1)+'" y2="'+(80-30*Math.cos(ha)).toFixed(1)+'" stroke="#44506a" stroke-width="4" stroke-linecap="round"/>';
-    svg+='<line x1="140" y1="80" x2="'+(140+46*Math.sin(ma)).toFixed(1)+'" y2="'+(80-46*Math.cos(ma)).toFixed(1)+'" stroke="#6c8cf0" stroke-width="2.4" stroke-linecap="round"/></svg>';
-    return svg;
+  /* 부채꼴 */
+  if (sh === 'sector') {
+    var dr = nn(f.r != null ? f.r : f.w, 4), dang = nn(f.ang ? f.ang[0] : f.a1, 90), scx2 = 140, scy2 = 130, dRR = 76;
+    var a0 = -Math.PI / 2 - dang * Math.PI / 360, a1b = -Math.PI / 2 + dang * Math.PI / 360;
+    var p1x = scx2 + dRR * Math.cos(a0), p1y = scy2 + dRR * Math.sin(a0);
+    var p2x = scx2 + dRR * Math.cos(a1b), p2y = scy2 + dRR * Math.sin(a1b);
+    oS += '<path d="M' + scx2 + ' ' + scy2 + ' L' + f1(p1x) + ' ' + f1(p1y) + ' A' + dRR + ' ' + dRR + ' 0 0 1 ' + f1(p2x) + ' ' + f1(p2y) + ' Z" fill="' + FILL + '" stroke="' + LN + '" stroke-width="1.8"/>';
+    oS += DOT(scx2, scy2, { r: 2.4 });
+    oS += T(scx2 + 6, scy2 - 10, (f.ang ? dang + '°' : ''), { fs: 9, c: INK, a: 'start' });
+    oS += T(scx2 - 18, scy2 - 34, 'r = ' + (f.r != null ? f.r : f.w) + ucm, { fs: 9, c: INK, a: 'end' });
+    return oS + '</svg>';
   }
-  if(f.t==='fraction'){
-    var den=Math.max(1,Number(f.d||4)), num=Math.min(den,Number(f.n||1)), cw=200/den;
-    svg=open;
-    for(i=0;i<den;i++){
-      svg+='<rect x="'+(40+i*cw).toFixed(1)+'" y="52" width="'+cw.toFixed(1)+'" height="58" fill="'+(i<num?'#7c9cf5':'#f4f7fd')+'" stroke="#6c8cf0"/>';
-    }
-    svg+='<text x="140" y="132" font-size="11" text-anchor="middle" fill="#44506a">'+num+'/'+den+'</text></svg>'; return svg;
+  /* 직육면체 / 정육면체 */
+  if (sh === 'box' || sh === 'cube') {
+    var bwc = nn(f.w, 5), bhc = nn(f.h || f.hh, 3), bdc = nn(f.d, 2);
+    if (sh === 'cube') { bwc = bhc = bdc = nn(f.w, 4); }
+    var kx = 0.62, ky = 0.42;                        /* 뒤로 물러나는 방향(비율) */
+    var depthX = bdc * kx, depthY = bdc * ky;
+    var bpts = [[0, 0], [bwc, 0], [bwc, bhc], [0, bhc]];
+    var allP = bpts.concat([[depthX, depthY], [bwc + depthX, depthY], [bwc + depthX, bhc + depthY], [depthX, bhc + depthY]]);
+    var Fb = FIT(allP, { x: 52, y: 26, x1: 226, y1: 146 });
+    var A0 = Fb.P([0, 0]), A1 = Fb.P([bwc, 0]), A2 = Fb.P([bwc, bhc]), A3 = Fb.P([0, bhc]);
+    var B0 = Fb.P([depthX, depthY]), B1 = Fb.P([bwc + depthX, depthY]), B2 = Fb.P([bwc + depthX, bhc + depthY]), B3 = Fb.P([depthX, bhc + depthY]);
+    /* 뒤면(보이지 않는 모서리는 점선) */
+    oS += PL([B0, B1], { c: FAINT, w: 1, dash: '3 3' });
+    oS += PL([B0, B3], { c: FAINT, w: 1, dash: '3 3' });
+    oS += PL([B0, A0], { c: FAINT, w: 1, dash: '3 3' });
+    /* 위면·옆면·앞면 */
+    oS += PG([A3, A2, B2, B3], { f: '#dbe6fb', c: LN, w: 1.5 });
+    oS += PG([A1, A2, B2, B1], { f: '#d3e0fa', c: LN, w: 1.5 });
+    oS += PG([A0, A1, A2, A3], { f: '#eef3fd', c: LN, w: 1.6 });
+    oS += T((A0[0] + A1[0]) / 2, A0[1] + 16, (unk === 'w' ? '?' : '가로 ' + f.w + ucm), { fs: 9.3, c: unk === 'w' ? WARM : INK });
+    oS += T(A3[0] - 6, (A3[1] + A0[1]) / 2 + 3, (unk === 'h' ? '?' : '세로 ' + (f.h || f.hh) + ucm), { fs: 9.3, c: unk === 'h' ? WARM : INK, a: 'end' });
+    oS += T((A3[0] + B3[0]) / 2 - 2, (A3[1] + B3[1]) / 2 - 6, (unk === 'd' ? '?' : '높이 ' + f.d + ucm), { fs: 9.3, c: unk === 'd' ? WARM : INK });
+    if (sh === 'cube') oS += TICK(A0[0], A0[1], A1[0], A1[1], 1) + TICK(A1[0], A1[1], A2[0], A2[1], 1) + TICK(A0[0], A0[1], A3[0], A3[1], 1);
+    return oS + '</svg>';
   }
-  if(f.t==='grid'){
-    svg=open;
-    for(i=0;i<=8;i++){
-      svg+='<line x1="'+(24+i*28)+'" y1="16" x2="'+(24+i*28)+'" y2="140" stroke="#dbe3ee"/>';
-      svg+='<line x1="24" y1="'+(16+i*15.5)+'" x2="248" y2="'+(16+i*15.5)+'" stroke="#dbe3ee"/>';
-    }
-    if(f.x!=null && f.y!=null){
-      var gx=24+Number(f.x)*28, gy=140-Number(f.y)*15.5;
-      svg+='<circle cx="'+gx+'" cy="'+gy+'" r="5" fill="#e46a5a"/>';
-      svg+='<text x="'+(gx+7)+'" y="'+(gy-5)+'" font-size="10" fill="#44506a">('+esc(String(f.x))+', '+esc(String(f.y))+')</text>';
-    }
-    svg+='</svg>'; return svg;
+  /* 각기둥(삼각기둥) */
+  if (sh === 'prism') {
+    var pbw = nn(f.w, 5), pbh = nn(f.h || f.hh, 4);
+    var pbp = [[0, 0], [pbw, 0], [pbw / 2, pbw * 0.55]];
+    var pbp2 = pbp.map(function (p) { return [p[0] + 0.5, p[1] + 0.28]; });
+    var all2 = pbp.concat(pbp2);
+    var Fpr = FIT(all2, { x: 48, y: 26, x1: 228, y1: 146 });
+    var G1 = pbp.map(function (p) { return Fpr.P(p); }), G2 = pbp2.map(function (p) { return Fpr.P(p); });
+    oS += PG(G1, { f: '#dbe6fb', c: LN, w: 1.5 });
+    oS += PG(G2, { f: '#eef3fd', c: LN, w: 1.5 });
+    oS += LN2(G1[0][0], G1[0][1], G2[0][0], G2[0][1], { c: LN, w: 1.4 });
+    oS += LN2(G1[1][0], G1[1][1], G2[1][0], G2[1][1], { c: LN, w: 1.4 });
+    oS += LN2(G1[2][0], G1[2][1], G2[2][0], G2[2][1], { c: LN, w: 1.4 });
+    oS += T((G1[0][0] + G1[1][0]) / 2, G1[0][1] + 15, (unk === 'w' ? '?' : '밑면 한 변 ' + f.w + ucm), { fs: 9, c: unk === 'w' ? WARM : INK });
+    oS += T(G2[1][0] + 8, (G1[1][1] + G2[1][1]) / 2, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9, c: unk === 'h' ? WARM : INK, a: 'start' });
+    return oS + '</svg>';
   }
-  return '';
+  /* 각뿔 */
+  if (sh === 'pyramid') {
+    var ybw = nn(f.w, 5), ybh = nn(f.h || f.hh, 4), ybd = ybw * 0.5;
+    var base4 = [[0, 0], [ybw, 0], [ybw + ybd * 0.5, ybd], [ybd * 0.5, ybd]];
+    var apexP = [ybw / 2 + ybd * 0.25, ybh];
+    var all3 = base4.concat([apexP]);
+    var Fpy = FIT(all3, { x: 50, y: 24, x1: 226, y1: 148 });
+    var H0 = base4.map(function (p) { return Fpy.P(p); }), AP2 = Fpy.P(apexP);
+    oS += PG(H0, { f: '#dbe6fb', c: LN, w: 1.4 });
+    oS += LN2(H0[0][0], H0[0][1], AP2[0], AP2[1], { c: LN, w: 1.4 });
+    oS += LN2(H0[1][0], H0[1][1], AP2[0], AP2[1], { c: LN, w: 1.4 });
+    oS += LN2(H0[2][0], H0[2][1], AP2[0], AP2[1], { c: LN, w: 1.4 });
+    oS += LN2(H0[3][0], H0[3][1], AP2[0], AP2[1], { c: FAINT, w: 1, dash: '3 3' });
+    var ctr = [(H0[0][0] + H0[2][0]) / 2, (H0[0][1] + H0[2][1]) / 2];
+    oS += LN2(AP2[0], AP2[1], ctr[0], ctr[1], { c: FAINT, w: 1, dash: '3 3' });
+    oS += RA(ctr[0], ctr[1], 1, 0, 0, -1, 6);
+    oS += T((H0[0][0] + H0[1][0]) / 2, H0[0][1] + 15, '밑면 한 변 ' + f.w + ucm, { fs: 9, c: INK });
+    oS += T(ctr[0] + 7, (AP2[1] + ctr[1]) / 2, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9, c: unk === 'h' ? WARM : INK, a: 'start' });
+    return oS + '</svg>';
+  }
+  /* 원기둥 */
+  if (sh === 'cylinder') {
+    var yr = nn(f.r || f.w2, 3), yh = nn(f.h || f.hh, 6), ycx = 140, ytop = 48, ybot = 132, ry = Math.max(9, yr * 9);
+    var rx = Math.min(58, yr * 13);
+    oS += '<path d="M' + f1(ycx - rx) + ' ' + ytop + ' L' + f1(ycx - rx) + ' ' + ybot + ' A' + f1(rx) + ' ' + f1(ry) + ' 0 0 0 ' + f1(ycx + rx) + ' ' + ybot + ' L' + f1(ycx + rx) + ' ' + ytop + '" fill="#eef3fd" stroke="' + LN + '" stroke-width="1.6"/>';
+    oS += '<ellipse cx="' + ycx + '" cy="' + ytop + '" rx="' + f1(rx) + '" ry="' + f1(ry) + '" fill="#dbe6fb" stroke="' + LN + '" stroke-width="1.6"/>';
+    oS += '<ellipse cx="' + ycx + '" cy="' + ybot + '" rx="' + f1(rx) + '" ry="' + f1(ry) + '" fill="none" stroke="' + LN + '" stroke-width="1.2"/>';
+    oS += LN2(ycx, ytop, ycx + rx, ytop, { c: INK, w: 1.2, dash: '4 3' });
+    oS += T(ycx + rx / 2, ytop - 5, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w2) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK });
+    oS += LN2(ycx + rx + 10, ytop, ycx + rx + 10, ybot, { c: FAINT, w: 1, dash: '3 3' });
+    oS += T(ycx + rx + 14, (ytop + ybot) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9, c: unk === 'h' ? WARM : INK, a: 'start' });
+    return oS + '</svg>';
+  }
+  /* 원뿔 */
+  if (sh === 'cone') {
+    var kr = nn(f.r || f.w2, 3), kh = nn(f.h || f.hh, 6), kcx = 140, ktop = 46, kbot = 132, kry = Math.max(9, kr * 8), krx = Math.min(56, kr * 12);
+    oS += '<path d="M' + kcx + ' ' + ktop + ' L' + f1(kcx - krx) + ' ' + kbot + ' A' + f1(krx) + ' ' + f1(kry) + ' 0 0 0 ' + f1(kcx + krx) + ' ' + kbot + ' Z" fill="#eef3fd" stroke="' + LN + '" stroke-width="1.6"/>';
+    oS += '<ellipse cx="' + kcx + '" cy="' + kbot + '" rx="' + f1(krx) + '" ry="' + f1(kry) + '" fill="none" stroke="' + LN + '" stroke-width="1.2"/>';
+    oS += LN2(kcx, ktop, kcx, kbot, { c: FAINT, w: 1, dash: '3 3' });
+    oS += LN2(kcx, kbot, kcx + krx, kbot, { c: INK, w: 1.2, dash: '4 3' });
+    oS += T(kcx + krx / 2, kbot - 5, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w2) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK });
+    oS += T(kcx + 7, (ktop + kbot) / 2, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9, c: unk === 'h' ? WARM : INK, a: 'start' });
+    return oS + '</svg>';
+  }
+  /* 구 */
+  if (sh === 'sphere') {
+    var gr = nn(f.r || f.w, 3), gcx = 140, gcy = 88, gR = 52;
+    oS += CI2(gcx, gcy, gR, { f: '#eef3fd', c: LN });
+    oS += '<ellipse cx="' + gcx + '" cy="' + gcy + '" rx="' + gR + '" ry="' + f1(gR * 0.34) + '" fill="none" stroke="' + LN + '" stroke-width="1" stroke-dasharray="4 3"/>';
+    oS += DOT(gcx, gcy, { r: 2.6 });
+    oS += T(gcx - 8, gcy + 12, 'O', { fs: 9.5, c: '#3b5bdb' });
+    oS += LN2(gcx, gcy, gcx + gR * 0.72, gcy - gR * 0.7, { c: INK, w: 1.3, dash: '4 3' });
+    oS += T(gcx + gR * 0.42, gcy - gR * 0.5, (unk === 'r' ? '?' : 'r = ' + (f.r || f.w) + ucm), { fs: 9, c: unk === 'r' ? WARM : INK });
+    return oS + '</svg>';
+  }
+  /* 그 밖의 사각형(기본) */
+  var dq = [[0, 0], [nn(f.w, 6), 0], [nn(f.w, 6), nn(f.h, 4)], [0, nn(f.h, 4)]];
+  var Fd = FIT(dq, { x: 44, y: 30, x1: 236, y1: 138 });
+  var DQ = dq.map(function (p) { return Fd.P(p); });
+  oS += PG(DQ, { f: FILL, c: LN });
+  oS += T((DQ[0][0] + DQ[1][0]) / 2, DQ[0][1] + 16, '가로 ' + f.w + ucm, { fs: 9.5, c: INK });
+  oS += T(DQ[3][0] - 6, (DQ[3][1] + DQ[0][1]) / 2 + 3, '세로 ' + f.h + ucm, { fs: 9.5, c: INK, a: 'end' });
+  return oS + '</svg>';
+}
+
+/* ── 문제에 쓰는 개념 도해 — 강의·요약 도해에서 정답 글자만 가린다 ─────────
+   [방식, 글자, 바꿀 글자] — 방식: 'sub'(글자 일부 교체) · 'exact'(그 글자만 있는 칸) · 'hide'(그 글자가 든 칸 비우기) */
+var FIG_MASK = {
+  angle: [['sub', '직각']],
+  atom: [['sub', '전자']],
+  bonding: [['sub', '이온 결합'], ['sub', '공유 결합']],
+  cell: [['sub', '세포벽'], ['sub', '엽록체']],
+  circleParts: [['sub', '지름']],
+  circulation: [['sub', '체순환']],
+  constellation: [['hide', '북두칠성의 국자']],
+  coordPlane: [['sub', '(2, 3)']],
+  digestion: [['exact', '위'], ['sub', '→ 위 →', '→ ? →']],
+  dna: [['sub', 'DNA']],
+  earthLayers: [['exact', '지각']],
+  economy: [['sub', '균형 가격']],
+  experiment: [['exact', '비커']],
+  factorTree: [['sub', '2 × 2 × 3 × 5']],
+  fraction: [['sub', '3/4']],
+  fractionAdd: [['sub', '5/6']],
+  graph: [['sub', '꼭짓점']],
+  linearGraph: [['sub', 'y절편 1']],
+  numberline: [['sub', '0.6']],
+  parabola: [['sub', '(1, -1)']],
+  paragraph: [['sub', '처음 문단']],
+  passive: [['sub', 'The book was written by him.']],
+  posTable: [['sub', '동사·형용사'], ['sub', '동사와 형용사']],
+  sentenceTree: [['sub', '목적어']],
+  shapes: [['exact', '정사각형']],
+  solids: [['exact', '각기둥']],
+  soundWave: [['sub', '진동수']],
+  stateChange: [['sub', '융해']],
+  symmetry: [['sub', '선대칭']],
+  tenseLine: [['exact', '과거']],
+  triangle: [['exact', '정삼각형']],
+  trig: [['sub', '높이/빗변']],
+  tripart: [['sub', '입법부']]
+};
+function svgQuizHtml(k) {
+  if (!k || !SVGS[k]) return '';
+  var svg = SVGS[k]();
+  var rules = FIG_MASK[k] || [];
+  if (!rules.length) return svg;
+  return svg.replace(/>([^<>]*)</g, function (m, txt) {
+    var t = txt, i, r, w, to;
+    for (i = 0; i < rules.length; i++) {
+      r = rules[i]; w = r[1]; to = (r[2] == null ? '?' : r[2]);
+      if (r[0] === 'exact') { if (t === w) t = to; }
+      else if (r[0] === 'hide') { if (t.indexOf(w) >= 0) t = ''; }
+      else if (w) { t = t.split(w).join(to); }
+    }
+    return '>' + t + '<';
+  });
 }
 
 function qFigHtml(q){
@@ -4334,7 +4862,7 @@ function qFigHtml(q){
       t.r.map(function(r){return '<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>';}).join('')+'</tbody></table></div>';
   }
   if(q.fig && q.fig.k && SVGS[q.fig.k]){
-    return '<figure class="q-fig"><div class="qfig-label">[자료]</div>'+SVGS[q.fig.k]()+'<figcaption>'+esc(q.fig.cap||'')+'</figcaption></figure>';
+    return '<figure class="q-fig"><div class="qfig-label">[자료]</div>'+svgQuizHtml(q.fig.k)+'<figcaption>'+esc(q.fig.cap||'')+'</figcaption></figure>';
   }
   if(q.fig && q.fig.t){
     var sv=bankFigSvg(q.fig);
