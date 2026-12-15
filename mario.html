@@ -282,6 +282,11 @@
             <div class="switch" id="swSfx"></div></div>
         </div>
         <div class="sect">
+          <div class="lbl">📚 문제 출제 <span class="hint">같은 문제는 2주 뒤에</span></div>
+          <div class="mini" id="quizHistNote">최근 14일 동안 푼 문제는 다시 나오지 않아요.</div>
+          <div class="fieldline" style="margin-top:6px"><button class="btn" id="btnQuizHistReset">14일 문제 기록 지우기</button></div>
+        </div>
+        <div class="sect">
           <div class="lbl">📊 모험 기록</div>
           <div class="statgrid">
             <div class="stat"><b id="stQ">0</b><span>푼 문제</span></div>
@@ -684,7 +689,12 @@ const Snd = {
     if (this.lastTheme === name && this.timer) return;
     this.stop();
     this.lastTheme = name;
-    const th = Object.assign({}, MUSIC[name] || MUSIC.field1);
+    let key = name;
+    if (!MUSIC[key] && /^field(\d+)$/.test(key)) {
+      const n0 = parseInt(key.slice(5), 10);
+      key = 'field' + (((n0 - 1) % 6) + 1);   /* 12구역까지 6개 테마 순환 */
+    }
+    const th = Object.assign({}, MUSIC[key] || MUSIC.field1);
     th.drumArr = typeof th.drum === 'string' ? th.drum.trim().split(/\s+/) : null;
     this.theme = th; this.step = 0;
     if (!this.ac) return;
@@ -788,6 +798,8 @@ const GRADE_FULL = Object.fromEntries(GRADES.map((g) => [g.id,
   (g.id[0] === 'e' ? '초등학교 ' : g.id[0] === 'm' ? '중학교 ' : '고등학교 ') + g.name.slice(1) + '학년']));
 const DIFFS = [{ id: 'easy', name: '쉬움' }, { id: 'normal', name: '보통' }, { id: 'hard', name: '어려움' }];
 const SUBJ = { kor: '국어', math: '수학', eng: '영어', sci: '과학', soc: '사회', hist: '역사' };
+/* 문제 풀이 제한시간 배율 — 나라님 요청으로 지금의 2배 (2026-12-15) */
+const QUIZ_TIME_MULT = 2;
 
 const DEF_PREF = { grade: 'e4', diff: 'normal', bgm: true, sfx: true, entry: false, code: '', limit: 0, shake: true };
 let prefs = Object.assign({}, DEF_PREF);
@@ -878,7 +890,7 @@ const totalStats = (p) => {
 const BADGES = [
   { name: '파워 점프', atk: 2, def: 0, desc: '점프 공격 위력 +2' },
   { name: '아이언 가드', atk: 0, def: 3, desc: '받는 피해 -3' },
-  { name: '퀴즈 마스터', atk: 1, def: 0, time: 2, desc: '문제 제한시간 +2초' },
+  { name: '퀴즈 마스터', atk: 1, def: 0, time: 1, desc: '문제 제한시간 +2초' },
   { name: '코인 러시', atk: 0, def: 1, desc: '전투 승리 코인 +50%' },
   { name: '브라더스 하트', atk: 1, def: 1, desc: '두 형제 모두 능력치 +1' },
   { name: '별빛 방패', atk: 0, def: 2, hp: 6, desc: '최대 HP +6' },
@@ -894,6 +906,48 @@ const QB = {
   base: 'assets/questions/',
   rootIdx: null, comboIdx: {}, combos: {}, pools: {}, built: {}, loading: {},
   used: {}, status: { loaded: false, source: '-', total: 0, err: '' },
+  /* ── 14일(2주) 비중복 — 최근에 푼 문제는 다시 내지 않는다 (저장 공간별로 따로) ── */
+  histKey: 'mariorpg.quizhist.v1', histDays: 14, hist: null, histMemo: 0,
+  histLoad() {
+    if (this.hist) return this.hist;
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(this.histKey) || '{}') || {}; } catch (e) { o = {}; }
+    const cut = Date.now() - this.histDays * 86400000;
+    const out = {};
+    for (const k in o) { const ts = o[k]; if (typeof ts === 'number' && ts >= cut) out[k] = ts; }
+    this.hist = out;
+    return out;
+  },
+  histSave() {
+    if (!this.hist) return;
+    const keys = Object.keys(this.hist);
+    if (keys.length > 8000) {
+      keys.sort((a, b) => this.hist[a] - this.hist[b]);
+      keys.slice(0, keys.length - 8000).forEach((k) => { delete this.hist[k]; });
+    }
+    try { localStorage.setItem(this.histKey, JSON.stringify(this.hist)); this.histMemo = keys.length; } catch (e) { }
+  },
+  qid(q) {
+    if (!q) return '';
+    if (q.id) return String(q.id);
+    const str = (q.s || '') + '|' + (q.o ? q.o.join('|') : '');
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+    return 'h' + h.toString(36);
+  },
+  seenRecently(q) {
+    const h = this.histLoad();
+    const ts = h[this.qid(q)];
+    return !!ts && ts >= Date.now() - this.histDays * 86400000;
+  },
+  markSeen(q) {
+    const id = this.qid(q);
+    if (!id) return;
+    this.histLoad()[id] = Date.now();
+    this.histSave();
+  },
+  recentCount() { return Object.keys(this.histLoad()).length; },
+  resetHist() { this.hist = {}; this.histSave(); },
   async fetchJSON(url) {
     const ctl = new AbortController();
     const to = setTimeout(() => ctl.abort(), 8000);
@@ -954,16 +1008,27 @@ const QB = {
     let list = pool.filter((q) => q.lv === want);
     if (!list.length) list = pool.filter((q) => q.lv !== (want === 'advanced' ? 'basic' : 'advanced'));
     if (!list.length) list = pool;
-    const uid = key + ':' + subject;
-    this.used[uid] = this.used[uid] || new Set();
-    if (this.used[uid].size >= list.length * 0.85) this.used[uid].clear();
+    /* 최근 14일 안에 푼 문제는 후보에서 뺀다 */
+    const hist = this.histLoad();
+    let fresh = list.filter((q) => !this.seenRecently(q));
     let q = null;
-    for (let i = 0; i < 60 && !q; i++) {
-      const cand = list[Math.floor(Math.random() * list.length)];
-      if (!this.used[uid].has(cand.id)) q = cand;
+    if (!fresh.length) {
+      /* 이 학년·과목 문항을 14일 안에 모두 풀었다 → 가장 오래 전에 푼 것부터 다시 낸다 */
+      fresh = list.slice().sort((a, b) => (hist[this.qid(a)] || 0) - (hist[this.qid(b)] || 0));
+      q = fresh[0] || null;
+    } else {
+      const uid = key + ':' + subject;
+      this.used[uid] = this.used[uid] || new Set();
+      if (this.used[uid].size >= fresh.length * 0.85) this.used[uid].clear();
+      for (let i = 0; i < 90 && !q; i++) {
+        const cand = fresh[Math.floor(Math.random() * fresh.length)];
+        const cid = this.qid(cand);
+        if (!this.used[uid].has(cid)) q = cand;
+      }
+      q = q || fresh[Math.floor(Math.random() * fresh.length)];
+      if (q) this.used[uid].add(this.qid(q));
     }
-    q = q || list[Math.floor(Math.random() * list.length)];
-    if (q && q.id) this.used[uid].add(q.id);
+    if (q) this.markSeen(q);
     return { q: q, src: src };
   },
   gradeName(g) { return GRADE_FULL[g || prefs.grade] || ''; },
@@ -1077,8 +1142,25 @@ const PAL = {
   4: { name: '별빛 천문대', biome: 'observatory', skyTop: '#070b24', skyMid: '#141c48', skyBot: '#2b3a78', sun: '#fff6d8', far: '#1c2450', hill: '#2a3566', hill2: '#1d2549', ground: '#3b4d84', ground2: '#2b3a68', dirt: '#232e52', dirt2: '#161d38', accent: '#ffd76a', glow: '#cfe4ff' },
   5: { name: '고대 유적', biome: 'ruins', skyTop: '#5c3a6e', skyMid: '#c97a67', skyBot: '#ffd39b', sun: '#ffe1a0', far: '#8a5f74', hill: '#b78a63', hill2: '#8f6547', ground: '#c79a67', ground2: '#a87c4e', dirt: '#8d6440', dirt2: '#6b472c', accent: '#58d0a8', glow: '#ffe0a0' },
   6: { name: '쿠파 마왕성', biome: 'castle', skyTop: '#24050e', skyMid: '#5a0d18', skyBot: '#c5301c', sun: '#ff8a4a', far: '#2a0a14', hill: '#3a0f18', hill2: '#240810', ground: '#4a2530', ground2: '#331822', dirt: '#2a1520', dirt2: '#1a0c14', accent: '#ff7a2a', glow: '#ffb066' },
+  7: { name: '구름 하늘 왕국', biome: 'cloud', skyTop: '#2f7fd6', skyMid: '#8ecbff', skyBot: '#eaf7ff', sun: '#fffbe0', far: '#b9d6f0', hill: '#eaf6ff', hill2: '#c6e0f8', ground: '#f2fbff', ground2: '#d4ebfb', dirt: '#c3d8ec', dirt2: '#9db6cf', accent: '#ffe066', glow: '#fff6c8' },
+  8: { name: '수정 얼음 동굴', biome: 'ice', skyTop: '#06122e', skyMid: '#0f3a5c', skyBot: '#3f96bc', sun: '#d9fbff', far: '#17405c', hill: '#2f7f9e', hill2: '#1f5a76', ground: '#b4ecff', ground2: '#6fcbee', dirt: '#3f7f9e', dirt2: '#255a70', accent: '#8ff4ff', glow: '#c9f6ff' },
+  9: { name: '유령 저택', biome: 'ghost', skyTop: '#1a0e2a', skyMid: '#39214f', skyBot: '#6a4478', sun: '#e8d8ff', far: '#2a1a3c', hill: '#43305a', hill2: '#2b1c3c', ground: '#7a6194', ground2: '#54406a', dirt: '#3d2f4e', dirt2: '#241a30', accent: '#9bff8f', glow: '#d9c4ff' },
+  10: { name: '별빛 우주 성역', biome: 'space', skyTop: '#05061a', skyMid: '#141a44', skyBot: '#3f2c7c', sun: '#ffffff', far: '#1a1a44', hill: '#2f2762', hill2: '#1a1638', ground: '#544a86', ground2: '#382f64', dirt: '#2b234e', dirt2: '#161033', accent: '#a8c0ff', glow: '#dcd6ff' },
+  11: { name: '용암 마왕성 심층', biome: 'lava', skyTop: '#1a0206', skyMid: '#4a0710', skyBot: '#b02c1c', sun: '#ffb060', far: '#2a0a10', hill: '#4d141c', hill2: '#2e0b11', ground: '#733232', ground2: '#4f2024', dirt: '#361419', dirt2: '#1c0a0e', accent: '#ffb347', glow: '#ff8a4a' },
+  12: { name: '다크 쿠파 최종 성역', biome: 'void', skyTop: '#04030c', skyMid: '#190b30', skyBot: '#42124f', sun: '#c9a4ff', far: '#12081f', hill: '#2a1550', hill2: '#170a2a', ground: '#452a66', ground2: '#2b1844', dirt: '#20122f', dirt2: '#0e0718', accent: '#ff5ad0', glow: '#c98cff' },
 };
+/* 생물군별 입자·불빛 색 (새 구역 포함) */
+const BIOME_PARTICLE = {
+  meadow: '#fff6c8', beach: '#fff6c8', ruins: '#ffe9b0', observatory: '#ffe9a3',
+  cave: '#8ce8ff', ice: '#c9f6ff', cloud: '#ffffff', ghost: '#d9c4ff',
+  space: '#cfc4ff', castle: '#ff9a5c', lava: '#ffb060', void: '#ff8fe0',
+};
+/* 별이 보이는 생물군 */
+const IS_NIGHT_BIOME = { observatory: 1, cave: 1, space: 1, void: 1, ghost: 1, ice: 1 };
 
+/* ═══════════════════════════════════════════════════════════════
+   ART — (위에서 이어짐)
+   ═══════════════════════════════════════════════════════════════ */
 const ART = {
   cache: {}, order: [],
   stars: null,
@@ -1112,6 +1194,151 @@ const ART = {
         const gg = c.createRadialGradient(x, y, 2, x, y, r);
         gg.addColorStop(0, 'rgba(120,225,255,.28)'); gg.addColorStop(1, 'rgba(120,225,255,0)');
         c.fillStyle = gg; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      return cv;
+    }
+    if (b === 'cloud') {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, P.skyTop); g.addColorStop(0.5, P.skyMid); g.addColorStop(1, P.skyBot);
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      const sg = c.createRadialGradient(880, 90, 20, 880, 90, 340);
+      sg.addColorStop(0, 'rgba(255,250,210,.55)'); sg.addColorStop(1, 'rgba(255,250,210,0)');
+      c.fillStyle = sg; c.fillRect(540, 0, 740, 400);
+      for (let i = 0; i < 7; i++) {
+        const x = rnd() * w, y = 110 + rnd() * 150, sc = 0.7 + rnd() * 0.9;
+        c.save(); c.translate(x, y); c.scale(sc, sc);
+        c.fillStyle = 'rgba(255,255,255,.86)';
+        const puffs = [[-60, 0, 26], [-30, -12, 34], [6, -20, 40], [44, -8, 32], [74, 4, 24], [6, 14, 36]];
+        c.beginPath(); puffs.forEach(([px, py, r]) => { c.moveTo(px + r, py); c.arc(px, py, r, 0, TAU); });
+        c.fill();
+        c.fillStyle = 'rgba(205,232,255,.9)'; c.beginPath(); c.ellipse(6, 22, 64, 12, 0, 0, TAU); c.fill();
+        c.restore();
+      }
+      c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(0, 304, w, 96);
+      for (let i = 0; i < 12; i++) {
+        const x = rnd() * w, y = 300 + rnd() * 70, r = 28 + rnd() * 44;
+        c.fillStyle = 'rgba(255,255,255,.88)'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+      }
+      return cv;
+    }
+    if (b === 'ice') {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, P.skyTop); g.addColorStop(0.55, P.skyMid); g.addColorStop(1, P.skyBot);
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 30; i++) {
+        const x = rnd() * w, len = 50 + rnd() * 170, wid = 14 + rnd() * 30;
+        c.fillStyle = i % 2 ? 'rgba(190,240,255,.5)' : 'rgba(150,215,245,.34)';
+        c.beginPath(); c.moveTo(x - wid, 0); c.lineTo(x, len); c.lineTo(x + wid, 0); c.closePath(); c.fill();
+      }
+      for (let i = 0; i < 14; i++) {
+        const x = rnd() * w, y = 120 + rnd() * 200, r = 30 + rnd() * 70;
+        const gg = c.createRadialGradient(x, y, 2, x, y, r);
+        gg.addColorStop(0, 'rgba(150,245,255,.3)'); gg.addColorStop(1, 'rgba(150,245,255,0)');
+        c.fillStyle = gg; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      c.beginPath(); c.moveTo(0, h);
+      for (let x = 0; x <= w; x += 6) {
+        const t = x / w * TAU;
+        c.lineTo(x, h * 0.74 - Math.abs(Math.sin(t * 3.1)) * 70 - Math.abs(Math.sin(t * 7.3)) * 30);
+      }
+      c.lineTo(w, h); c.closePath(); c.fillStyle = 'rgba(180,238,255,.3)'; c.fill();
+      return cv;
+    }
+    if (b === 'ghost') {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, P.skyTop); g.addColorStop(0.6, P.skyMid); g.addColorStop(1, P.skyBot);
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      const mg = c.createRadialGradient(840, 110, 10, 840, 110, 160);
+      mg.addColorStop(0, 'rgba(230,215,255,.45)'); mg.addColorStop(1, 'rgba(230,215,255,0)');
+      c.fillStyle = mg; c.fillRect(620, 0, 440, 320);
+      c.fillStyle = '#e8dcff'; circle(c, 840, 110, 40); c.fill();
+      const bx = 700, by = 220;
+      c.fillStyle = shade(P.far, -0.2);
+      c.fillRect(bx, by, 240, 150);
+      c.beginPath(); c.moveTo(bx - 18, by); c.lineTo(bx + 120, by - 96); c.lineTo(bx + 258, by); c.closePath(); c.fill();
+      [[bx + 14, 66], [bx + 100, 92], [bx + 190, 58]].forEach(([x, hh]) => {
+        c.fillRect(x, by - hh, 34, hh + 10);
+        c.beginPath(); c.moveTo(x - 8, by - hh); c.lineTo(x + 17, by - hh - 34); c.lineTo(x + 42, by - hh); c.closePath(); c.fill();
+      });
+      for (let i = 0; i < 6; i++) {
+        c.fillStyle = 'rgba(180,255,170,' + (0.3 + 0.3 * Math.sin(i * 2.1)).toFixed(2) + ')';
+        c.fillRect(bx + 24 + i * 34, by + 32, 13, 20); c.fillRect(bx + 24 + i * 34, by + 86, 13, 20);
+      }
+      const fg = c.createLinearGradient(0, 240, 0, h);
+      fg.addColorStop(0, 'rgba(120,90,160,0)'); fg.addColorStop(1, 'rgba(120,90,160,.5)');
+      c.fillStyle = fg; c.fillRect(0, 240, w, h);
+      return cv;
+    }
+    if (b === 'space') {
+      const g = c.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, P.skyTop); g.addColorStop(0.45, '#241a5e'); g.addColorStop(1, P.skyBot);
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 5; i++) {
+        const x = rnd() * w, y = 80 + rnd() * 220, r = 120 + rnd() * 180;
+        const ng = c.createRadialGradient(x, y, 10, x, y, r);
+        ng.addColorStop(0, i % 2 ? 'rgba(150,120,255,.22)' : 'rgba(255,130,200,.16)');
+        ng.addColorStop(1, 'rgba(20,10,60,0)');
+        c.fillStyle = ng; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      for (let i = 0; i < 340; i++) {
+        const x = rnd() * w, y = rnd() * 340, r = rnd() * 1.6;
+        c.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.75).toFixed(2) + ')';
+        c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+      }
+      const px = 250, py = 120, pr = 58;
+      const pg = c.createRadialGradient(px - 20, py - 20, 8, px, py, pr);
+      pg.addColorStop(0, '#b9a8ff'); pg.addColorStop(1, '#3a2a78');
+      c.fillStyle = pg; circle(c, px, py, pr); c.fill();
+      c.strokeStyle = 'rgba(200,190,255,.45)'; c.lineWidth = 6;
+      c.beginPath(); c.ellipse(px, py, pr * 1.7, pr * 0.42, -0.35, 0, TAU); c.stroke();
+      c.fillStyle = 'rgba(16,12,44,.92)';
+      [[900, 250, 56], [1000, 250, 74], [1110, 250, 48]].forEach(([x, y, hh]) => {
+        c.fillRect(x - 14, y - hh, 28, hh);
+        c.beginPath(); c.moveTo(x - 20, y - hh); c.lineTo(x, y - hh - 26); c.lineTo(x + 20, y - hh); c.closePath(); c.fill();
+      });
+      return cv;
+    }
+    if (b === 'lava') {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, P.skyTop); g.addColorStop(0.62, P.skyMid); g.addColorStop(1, P.skyBot);
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(255,115,45,.5)';
+      c.beginPath(); c.moveTo(0, 306);
+      for (let x = 0; x <= w; x += 20) c.lineTo(x, 306 + Math.sin(x / 90) * 24);
+      c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.fill();
+      c.fillStyle = shade(P.far, -0.1);
+      c.fillRect(700, 150, 260, 200);
+      [680, 742, 812, 880, 940].forEach((x, i) => {
+        c.fillRect(x, 118 - (i % 2) * 24, 42, 232);
+        c.beginPath(); c.moveTo(x - 8, 118 - (i % 2) * 24); c.lineTo(x + 21, 82 - (i % 2) * 24); c.lineTo(x + 50, 118 - (i % 2) * 24); c.closePath(); c.fill();
+      });
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = 'rgba(255,170,70,' + (0.4 + 0.4 * Math.sin(i * 1.7)).toFixed(2) + ')';
+        c.fillRect(748 + i * 26, 200, 8, 18);
+      }
+      const gg = c.createRadialGradient(300, 340, 20, 300, 340, 250);
+      gg.addColorStop(0, 'rgba(255,140,50,.35)'); gg.addColorStop(1, 'rgba(255,80,20,0)');
+      c.fillStyle = gg; c.fillRect(30, 110, 560, 290);
+      return cv;
+    }
+    if (b === 'void') {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#04030c'); g.addColorStop(0.55, P.skyMid); g.addColorStop(1, P.skyBot);
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(10,6,20,.92)';
+      [[200, 330, 96], [430, 338, 138], [700, 344, 84], [980, 334, 126]].forEach(([x, y, hh]) => {
+        c.fillRect(x - 42, y - hh, 84, hh);
+        c.beginPath(); c.moveTo(x - 42, y - hh); c.lineTo(x - 22, y - hh - 28); c.lineTo(x - 2, y - hh); c.closePath(); c.fill();
+      });
+      for (let i = 0; i < 9; i++) {
+        const x = 140 + i * 120, y = 250 + rnd() * 80;
+        c.strokeStyle = 'rgba(255,90,210,.45)'; c.lineWidth = 2 + rnd() * 2;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + 18, y - 40 - rnd() * 50); c.lineTo(x + 6, y - 92); c.stroke();
+      }
+      for (let i = 0; i < 190; i++) {
+        const x = rnd() * w, y = rnd() * 300;
+        c.fillStyle = 'rgba(220,190,255,' + (0.2 + rnd() * 0.6).toFixed(2) + ')';
+        c.beginPath(); c.arc(x, y, rnd() * 1.3, 0, TAU); c.fill();
       }
       return cv;
     }
@@ -1252,6 +1479,21 @@ const ART = {
         this.column(c, x, baseY - 2, 0.62 + rnd() * 0.35, rnd);
       } else if (b === 'castle') {
         this.deadTree(c, x, baseY - 2, 0.62 + rnd() * 0.32, rnd);
+      } else if (b === 'cloud') {
+        this.puff(c, x, baseY - 6, 0.6 + rnd() * 0.5);
+      } else if (b === 'ice') {
+        this.iceSpike(c, x, baseY - 2, 0.7 + rnd() * 0.6, rnd);
+      } else if (b === 'ghost') {
+        if (rnd() < 0.6) this.deadTree(c, x, baseY - 2, 0.58 + rnd() * 0.3, rnd);
+        else this.column(c, x, baseY - 2, 0.55 + rnd() * 0.3, rnd);
+      } else if (b === 'space') {
+        this.smallDome(c, x, baseY - 4, 0.46 + rnd() * 0.24, rnd);
+      } else if (b === 'lava') {
+        if (rnd() < 0.7) this.deadTree(c, x, baseY - 2, 0.6 + rnd() * 0.34, rnd);
+        else this.iceSpike(c, x, baseY - 2, 0.6 + rnd() * 0.4, rnd, '#ff9a5c', '#7a2a1c');
+      } else if (b === 'void') {
+        if (rnd() < 0.5) this.column(c, x, baseY - 2, 0.55 + rnd() * 0.3, rnd);
+        else this.deadTree(c, x, baseY - 2, 0.55 + rnd() * 0.3, rnd);
       }
     };
     for (let i = 0; i < 11; i++) prop(40 + i * 118 + rnd() * 50);
@@ -1305,15 +1547,58 @@ const ART = {
         c.fillStyle = 'rgba(255,120,40,' + (0.3 + rnd() * 0.5) + ')';
         c.beginPath(); c.arc(x, y, 1.2 + rnd() * 2.2, 0, TAU); c.fill();
       }
+    } else if (b === 'cloud') {
+      for (let i = 0; i < 8; i++) {
+        const x = rnd() * w, y = h - rnd() * 40;
+        c.fillStyle = 'rgba(255,255,255,.75)';
+        c.beginPath(); c.arc(x, y, 12 + rnd() * 20, 0, TAU); c.fill();
+      }
+    } else if (b === 'ice') {
+      for (let i = 0; i < 18; i++) {
+        const x = rnd() * w, hh = 18 + rnd() * 46;
+        const g = c.createLinearGradient(x, h - hh, x, h);
+        g.addColorStop(0, 'rgba(210,250,255,.8)'); g.addColorStop(1, 'rgba(120,200,255,.08)');
+        c.fillStyle = g; c.beginPath(); c.moveTo(x - 7, h); c.lineTo(x, h - hh); c.lineTo(x + 7, h); c.closePath(); c.fill();
+      }
+      for (let i = 0; i < 22; i++) {
+        c.fillStyle = 'rgba(255,255,255,' + (0.3 + rnd() * 0.5).toFixed(2) + ')';
+        c.beginPath(); c.arc(rnd() * w, rnd() * h, 1 + rnd() * 2, 0, TAU); c.fill();
+      }
+    } else if (b === 'ghost') {
+      for (let i = 0; i < 10; i++) {
+        const x = rnd() * w, y = 30 + rnd() * (h - 60);
+        c.fillStyle = 'rgba(200,180,255,.22)';
+        c.beginPath(); c.arc(x, y, 8 + rnd() * 12, 0, TAU); c.fill();
+      }
+      for (let i = 0; i < 8; i++) this.grassTuft(c, rnd() * w, h - rnd() * 10, 0.9 + rnd() * 0.5, '#4a3a5e');
+    } else if (b === 'space' || b === 'void') {
+      for (let i = 0; i < 24; i++) {
+        const x = rnd() * w, y = rnd() * h;
+        c.fillStyle = b === 'space' ? 'rgba(200,215,255,' + (0.4 + rnd() * 0.6).toFixed(2) + ')'
+          : 'rgba(255,150,230,' + (0.3 + rnd() * 0.6).toFixed(2) + ')';
+        this.starShape(c, x, y, 2 + rnd() * 3, 5); c.fill();
+      }
+    } else if (b === 'lava') {
+      for (let i = 0; i < 22; i++) {
+        const x = rnd() * w, y = h - rnd() * 40;
+        c.fillStyle = 'rgba(255,130,50,' + (0.3 + rnd() * 0.5).toFixed(2) + ')';
+        c.beginPath(); c.arc(x, y, 1.4 + rnd() * 2.4, 0, TAU); c.fill();
+      }
     }
     return cv;
   },
 
   makeClouds(P, rnd) {
     const w = 1280, h = 220, cv = this.mk(w, h), c = cv.getContext('2d');
-    const night = P.biome === 'observatory' || P.biome === 'cave';
-    const solid = P.biome === 'beach' ? 'rgba(255,244,232,.92)' : P.biome === 'castle' ? 'rgba(96,52,64,.75)' : night ? 'rgba(190,205,255,.32)' : 'rgba(255,255,255,.94)';
-    const under = P.biome === 'beach' ? 'rgba(230,208,196,.9)' : P.biome === 'castle' ? 'rgba(70,36,48,.8)' : night ? 'rgba(150,168,230,.28)' : 'rgba(214,232,250,.95)';
+    const night = !!IS_NIGHT_BIOME[P.biome];
+    let solid = P.biome === 'beach' ? 'rgba(255,244,232,.92)' : P.biome === 'castle' ? 'rgba(96,52,64,.75)' : night ? 'rgba(190,205,255,.32)' : 'rgba(255,255,255,.94)';
+    let under = P.biome === 'beach' ? 'rgba(230,208,196,.9)' : P.biome === 'castle' ? 'rgba(70,36,48,.8)' : night ? 'rgba(150,168,230,.28)' : 'rgba(214,232,250,.95)';
+    if (P.biome === 'cloud') { solid = 'rgba(255,255,255,.95)'; under = 'rgba(214,232,250,.95)'; }
+    else if (P.biome === 'ice') { solid = 'rgba(226,248,255,.6)'; under = 'rgba(180,226,250,.5)'; }
+    else if (P.biome === 'ghost') { solid = 'rgba(160,132,200,.34)'; under = 'rgba(105,84,140,.34)'; }
+    else if (P.biome === 'space') { solid = 'rgba(130,120,220,.2)'; under = 'rgba(90,78,170,.24)'; }
+    else if (P.biome === 'lava') { solid = 'rgba(130,66,54,.7)'; under = 'rgba(86,38,32,.82)'; }
+    else if (P.biome === 'void') { solid = 'rgba(96,52,130,.5)'; under = 'rgba(52,26,72,.58)'; }
     for (let i = 0; i < 6; i++) {
       const x = i * 214 + rnd() * 80, y = 46 + rnd() * 96, s = 0.75 + rnd() * 0.7;
       c.save(); c.translate(x, y); c.scale(s, s);
@@ -1416,6 +1701,27 @@ const ART = {
     for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * 3, 0); c.quadraticCurveTo(i * 5, -8, i * 7, -16); c.stroke(); }
     c.restore();
   },
+  puff(c, x, y, s) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    c.fillStyle = 'rgba(255,255,255,.92)';
+    const puffs = [[-34, 4, 16], [-14, -6, 21], [12, -10, 24], [34, 2, 15], [6, 10, 20]];
+    c.beginPath(); puffs.forEach(([px, py, r]) => { c.moveTo(px + r, py); c.arc(px, py, r, 0, TAU); });
+    c.fill();
+    c.fillStyle = 'rgba(196,226,250,.85)'; c.beginPath(); c.ellipse(0, 14, 34, 7, 0, 0, TAU); c.fill();
+    c.restore();
+  },
+  iceSpike(c, x, y, s, rnd, top, bot) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    const g = c.createLinearGradient(0, 0, 0, -54);
+    g.addColorStop(0, bot || 'rgba(90,190,235,.85)'); g.addColorStop(1, top || 'rgba(215,250,255,.95)');
+    c.fillStyle = g;
+    const n = 3;
+    for (let i = 0; i < n; i++) {
+      const dx = (i - 1) * 13, hh = 30 + (i === 1 ? 24 : 8);
+      c.beginPath(); c.moveTo(dx - 8, 0); c.lineTo(dx, -hh); c.lineTo(dx + 8, 0); c.closePath(); c.fill();
+    }
+    c.restore();
+  },
   starfish(c, x, y, s) {
     c.save(); c.translate(x, y); c.scale(s, s); c.rotate(-0.3);
     c.fillStyle = '#ff8a5c'; this.starShape(c, 0, 0, 7, 5); c.fill();
@@ -1452,7 +1758,7 @@ const ART = {
       c.fillStyle = 'rgba(200,210,240,.45)';
       [[-12, -8, 9], [10, 6, 7], [4, -16, 5]].forEach(([dx, dy, rr]) => { circle(c, sx + dx, sy + dy, rr); c.fill(); });
     }
-    if (P.biome === 'meadow' || P.biome === 'beach') {
+    if (P.biome === 'meadow' || P.biome === 'beach' || P.biome === 'cloud') {
       /* 새 */
       const bt = (t * 40 + camNorm * 40) % 700;
       for (let i = 0; i < 3; i++) {
@@ -1463,11 +1769,11 @@ const ART = {
         c.quadraticCurveTo(bx + w * 0.3, by - 5, bx + w, by); c.stroke();
       }
     }
-    if (P.biome === 'observatory' && !this.stars) {
+    if (IS_NIGHT_BIOME[P.biome] && !this.stars) {
       const rnd = mulberry(77); this.stars = [];
       for (let i = 0; i < 160; i++) this.stars.push([rnd() * W, rnd() * 380, rnd() * 1.4 + 0.4, rnd() * 0.6 + 0.4]);
     }
-    if (P.biome === 'observatory') {
+    if (IS_NIGHT_BIOME[P.biome]) {
       this.stars.forEach(([x, y, r, a], i) => {
         const tw = 0.55 + 0.45 * Math.sin(t * 2 + i);
         c.fillStyle = 'rgba(255,250,225,' + (a * tw).toFixed(2) + ')';
@@ -1483,11 +1789,39 @@ const ART = {
         c.beginPath(); c.moveTo(x, y); c.lineTo(x - 90, y - 34); c.stroke();
       }
     }
-    if (P.biome === 'castle') {
+    if (P.biome === 'castle' || P.biome === 'lava' || P.biome === 'void') {
       for (let i = 0; i < 24; i++) {
         const ex = (i * 137 + t * 18 * (1 + i % 3)) % W, ey = H - ((t * 22 + i * 63) % H);
-        c.fillStyle = 'rgba(255,150,60,' + (0.35 + 0.4 * ((i * 7) % 10) / 10) + ')';
+        c.fillStyle = (P.biome === 'void' ? 'rgba(255,120,210,' : 'rgba(255,150,60,') + (0.35 + 0.4 * ((i * 7) % 10) / 10) + ')';
         circle(c, ex, ey, 1.4 + (i % 3) * 0.8); c.fill();
+      }
+    }
+    if (P.biome === 'ice') {
+      for (let i = 0; i < 46; i++) {
+        const fx = (i * 149 + t * 16 * (1 + (i % 4) * 0.3)) % (W + 40) - 20;
+        const fy = (i * 83 + t * 26) % (H + 20) - 10;
+        c.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.35 * ((i * 3) % 10) / 10).toFixed(2) + ')';
+        circle(c, fx + Math.sin(t + i) * 6, fy, 1.2 + (i % 3) * 0.7); c.fill();
+      }
+    }
+    if (P.biome === 'ghost') {
+      for (let i = 0; i < 7; i++) {
+        const wx = (i * 163 + t * 12) % (W + 80) - 40;
+        const wy = 150 + (i % 4) * 60 + Math.sin(t * 0.8 + i) * 14;
+        c.globalAlpha = 0.18 + 0.12 * Math.sin(t * 1.4 + i);
+        c.fillStyle = '#d9c4ff';
+        c.beginPath(); c.arc(wx, wy, 16 + (i % 3) * 5, 0, TAU); c.fill();
+        c.globalAlpha = 1;
+      }
+    }
+    if (P.biome === 'space' || P.biome === 'void') {
+      for (let i = 0; i < 26; i++) {
+        const ax = (i * 71 + t * 9 * (1 + i % 3)) % (W + 60) - 30;
+        const ay = (i * 127 + t * 13 * (1 + i % 2)) % (H + 40) - 20;
+        c.globalAlpha = 0.2 + 0.28 * (0.5 + 0.5 * Math.sin(t * 1.7 + i));
+        c.fillStyle = P.biome === 'space' ? '#dcd6ff' : '#ff9be6';
+        circle(c, ax, ay, 1.1 + (i % 4) * 0.5); c.fill();
+        c.globalAlpha = 1;
       }
     }
     /* 비네트 */
@@ -1521,7 +1855,7 @@ const ART = {
   /* 성벽 그림자 등 공통 오버레이 */
   drawWaterGlow(c, zoneId, t, camX) {
     const P = PAL[zoneId];
-    if (P.biome !== 'cave' && P.biome !== 'castle') return;
+    if (['cave', 'castle', 'ice', 'lava', 'void', 'ghost', 'space'].indexOf(P.biome) < 0) return;
     c.globalAlpha = 0.5 + Math.sin(t * 1.6) * 0.1;
     const g = c.createRadialGradient(W / 2, H, 60, W / 2, H, H * 0.8);
     g.addColorStop(0, rgba(P.accent, 0.35)); g.addColorStop(1, rgba(P.accent, 0));
@@ -1912,6 +2246,12 @@ const ART = {
       case 'bowserJr': this.bBowserJr(c, t, o); break;
       case 'dryBowser': this.bDryBowser(c, t, o); break;
       case 'bowser': this.bBowser(c, t, o); break;
+      case 'cloudQueen': this.bCatherine(c, t, o); break;
+      case 'frostBoo': this.bKingBoo(c, t, o); break;
+      case 'ghostBowser': this.bDryBowser(c, t, o); break;
+      case 'astroJr': this.bBowserJr(c, t, o); break;
+      case 'magmaBowser': this.bBowser(c, t, o); break;
+      case 'darkBowser': this.bBowser(c, t, o); break;
       default: this.bGoombaKing(c, t, o);
     }
     c.globalAlpha = 1;
@@ -2504,6 +2844,13 @@ const SPRITE_DEF = {
   bowserJr:   { f: 'bowserjr.webp',   h: 76,  mot: 'biped',  hip: 0.78, amp: 1.25 },
   dryBowser:  { f: 'drybowser.webp',  h: 96,  mot: 'boss',   hip: 0.76 },
   bowser:     { f: 'bowser.webp',     h: 108, mot: 'boss',   hip: 0.74 },
+  /* 7~12구역 보스 — 원작 원화에 구역별 색을 입혀 새 보스로 */
+  cloudQueen:  { f: 'queenbee.webp',  h: 86,  mot: 'hover',  hip: 0, amp: 1.15, tint: 'hue-rotate(150deg) saturate(0.55) brightness(1.22)' },
+  frostBoo:    { f: 'kingboo.webp',   h: 96,  mot: 'float',  hip: 0, amp: 1.0,  tint: 'hue-rotate(140deg) saturate(1.25) brightness(1.15)' },
+  ghostBowser: { f: 'drybowser.webp', h: 100, mot: 'boss',   hip: 0.76, tint: 'hue-rotate(70deg) saturate(1.1) brightness(0.96)' },
+  astroJr:     { f: 'bowserjr.webp',  h: 82,  mot: 'biped',  hip: 0.78, amp: 1.25, tint: 'hue-rotate(215deg) saturate(1.35) brightness(1.05)' },
+  magmaBowser: { f: 'bowser.webp',    h: 112, mot: 'boss',   hip: 0.74, tint: 'hue-rotate(-28deg) saturate(1.5) brightness(1.04)' },
+  darkBowser:  { f: 'bowser.webp',    h: 118, mot: 'boss',   hip: 0.74, tint: 'hue-rotate(255deg) saturate(0.75) brightness(0.6)' },
 };
 /* 정지 자세는 원작 '스탠딩' 아트워크로 그린다 (2D 게임처럼 포즈 전환) */
 const POSE_STAND = { idle: 1, stand: 1, sit: 1, breathe: 1 };
@@ -2645,6 +2992,7 @@ const SPR = {
     const hipF = def.hip == null ? 0.8 : def.hip;
 
     c.save();
+    if (def.tint) c.filter = def.tint;
     if (o.shadow) {
       const lift = clamp(-M.bob / 14, 0, 0.6);
       c.save();
@@ -2741,7 +3089,9 @@ const SPR = {
     const im = this.img[k];
     if (!im || !this.ok(k)) return false;
     const H = boxH, Wd = H * (im.naturalWidth / im.naturalHeight);
+    const d0 = SPRITE_DEF[k];
     c.save();
+    if (d0 && d0.tint) c.filter = d0.tint;
     if (o.face < 0) { c.translate(cx, cy); c.scale(-1, 1); cx = 0; cy = 0; }
     c.drawImage(im, cx - Wd / 2, cy - H / 2, Wd, H);
     c.restore();
@@ -3858,14 +4208,87 @@ const ZONES = [
     ],
   },
   {
-    id: 6, name: '쿠파 마왕성', sub: 'all', subName: '전 과목', boss: '쿠파 대마왕', bossKey: 'bowser',
-    rec: 'Lv.10~', tag: '🔥', color: '#ff6a3d',
-    blurb: '여섯 별을 모은 쿠파 대마왕이 왕국을 어둠에 가두려 해요. 전 과목 종합 문제로 최종 결전!',
-    story: ['용암이 끓는 마왕성. 여섯 별이 쿠파의 왕좌에 박혀 있어요.', '마리오와 루이지, 모든 힘을 모아라!'],
-    bossLine: ['크하하하! 여섯 별이 모두 내 손에 있다!', '이제 별빛 왕국은 영원한 어둠이다!', '네까짓 게! 전 과목? 하나도 두렵지 않아!'],
-    clear: '쿠파 대마왕을 물리쳤다! 별빛 왕국에 평화가 찾아왔어요!',
+    id: 6, name: '쿠파 마왕성', sub: 'kor', subName: '국어', boss: '쿠파 대마왕', bossKey: 'bowser',
+    rec: 'Lv.10~12', tag: '🔥', color: '#ff6a3d',
+    blurb: '쿠파가 온 왕국에 선전포고문을 뿌렸어요. 국어 문제로 쿠파의 협박 편지를 읽어 내고 첫 결전을 치러요!',
+    story: ['용암이 끓는 마왕성. 여섯 별이 쿠파의 왕좌에 박혀 있어요.', '쿠파는 낯선 말투의 선전포고문을 읽어 주며 깔깔대고 있어요.'],
+    bossLine: ['크하하하! 여섯 별이 모두 내 손에 있다!', '내 선전포고문도 못 읽는 꼬마들이 감히!', '국어 실력으로 내 글을 읽어 봐라!'],
+    clear: '쿠파 대마왕을 물리쳤다! …하지만 쿠파의 웃음소리와 함께 왕국 아래 봉인이 깨졌어요.',
     npcs: [
-      { x: 300, kind: 'star', name: '별 요정 루마', lines: ['마지막이야, 마리오.', '여섯 별의 힘이 너희를 지켜 줄 거야.'] },
+      { x: 300, kind: 'star', name: '별 요정 루마', lines: ['마지막 결전이야, 마리오.', '여섯 별의 힘이 너희를 지켜 줄 거야.'] },
+      { x: 1220, kind: 'villager', name: '마왕성 사서', lines: ['쿠파가 남긴 글자가 벽마다 붙어 있어…', '국어 문제로 이 글의 뜻을 풀어 줄래?'], quiz: true },
+    ],
+  },
+  {
+    id: 7, name: '구름 하늘 왕국', sub: 'math', subName: '수학', boss: '구름 여왕 미스트', bossKey: 'cloudQueen',
+    rec: 'Lv.12~14', tag: '☁️', color: '#8fd4ff',
+    blurb: '봉인이 깨지자 하늘 위로 구름 다리가 열렸어요. 구름 여왕 미스트가 별의 조각을 구름 퍼즐에 숨겼어요. 수학 문제로 구름 다리를 이어요!',
+    story: ['발밑이 온통 하얀 구름 바다인 하늘 왕국.', '미스트가 구름을 숫자로 묶어 길을 막고 있어요.'],
+    bossLine: ['후후, 이 구름은 내 마음대로란다.', '숫자를 모르면 한 발짝도 못 갈 거야!', '구름 다리를 세어 봐, 몇 개일까?'],
+    clear: '구름 다리가 반짝이며 이어졌어요! 다음은 얼음 아래 수정 동굴이에요.',
+    npcs: [
+      { x: 380, kind: 'star', name: '별 요정 루마', lines: ['봉인이 깨져서 왕국이 더 깊은 곳과 이어졌어.', '하늘 왕국은 구름 수로 길이 열려. 수학 문제가 열쇠야!'] },
+      { x: 1460, kind: 'villager', name: '구름 목동', lines: ['구름 양을 세다가 몇 마리인지 잊어버렸어!', '수학 문제 하나만 같이 풀어 줄래?'], quiz: true },
+    ],
+  },
+  {
+    id: 8, name: '수정 얼음 동굴', sub: 'eng', subName: '영어', boss: '얼음 유령왕 프로스트 부끄', bossKey: 'frostBoo',
+    rec: 'Lv.14~16', tag: '❄️', color: '#7fe6ff',
+    blurb: '수정 얼음 동굴의 얼음벽에는 영어 주문이 새겨져 있어요. 영어 문제로 주문을 풀어 얼음을 녹여요!',
+    story: ['숨을 내쉴 때마다 하얀 김이 피어오르는 얼음 동굴.', '얼음 속에 갇힌 낱말들이 영어 주문을 이루고 있어요.'],
+    bossLine: ['차가운 얼음 속에서 영원히 지내라!', '영어 주문 하나 못 읽으면서 어딜!', '내 얼음은 네 문제 실력보다 단단해!'],
+    clear: '얼음이 사르르 녹으며 수정빛 길이 열렸어요! 이제 유령 저택이야.',
+    npcs: [
+      { x: 340, kind: 'toad', name: '수정 광부', lines: ['얼음벽에 영어 글자가 새겨져 있어!', '읽을 수 있으면 길이 열릴 텐데…'] },
+      { x: 1580, kind: 'villager', name: '얼음 마을 아이', lines: ['내 이름이 영어로 얼음에 갇혔어!', '영어 문제를 맞히면 녹아날 거야?'], quiz: true },
+    ],
+  },
+  {
+    id: 9, name: '유령 저택', sub: 'sci', subName: '과학', boss: '망령 보운', bossKey: 'ghostBowser',
+    rec: 'Lv.16~18', tag: '🕯️', color: '#b98cff',
+    blurb: '유령 저택의 촛불이 스스로 꺼졌다 켜졌다 해요. 과학 문제로 유령의 정체를 밝혀요!',
+    story: ['삐걱거리는 문, 저절로 흔들리는 초상화.', '유령들은 빛·소리·온도의 비밀을 알고 있어요.'],
+    bossLine: ['크르르… 내 저택에 무단 침입이냐.', '이상한 현상은 다 내 장난이다!', '과학으로 설명해 봐, 어디 한번!'],
+    clear: '저택의 촛불이 따뜻하게 다시 켜졌어요! 별의 조각을 되찾았어요.',
+    npcs: [
+      { x: 320, kind: 'star', name: '별 요정 루마', lines: ['무서워 보여도 유령도 과학으로 설명돼.', '빛과 소리의 비밀을 알면 무섭지 않아!'] },
+      { x: 1660, kind: 'villager', name: '저택 관리인', lines: ['밤마다 문이 저절로 닫혀!', '과학 문제로 이유를 알려 줄래?'], quiz: true },
+    ],
+  },
+  {
+    id: 10, name: '별빛 우주 성역', sub: 'soc', subName: '사회·역사', boss: '별을 삼킨 자 아스트로 주니어', bossKey: 'astroJr',
+    rec: 'Lv.18~20', tag: '🌌', color: '#8f9bff',
+    blurb: '하늘 끝 우주 성역에는 세계 곳곳의 별 이야기가 새겨진 지도가 있어요. 사회·역사 문제로 지도를 되살려요!',
+    story: ['성역의 바닥에는 별자리 지도가 반짝여요.', '아스트로 주니어가 지도의 별을 하나씩 삼키고 있어요.'],
+    bossLine: ['크하하! 별은 이제 내 간식이야!', '지도도 세계도 다 내 것이 될 거야!', '세상 이야기를 알아야 별을 찾을 수 있지!'],
+    clear: '별자리 지도가 다시 빛나요! 이제 용암 아래 마왕성 심층이에요.',
+    npcs: [
+      { x: 360, kind: 'star', name: '별 요정 루마', lines: ['여긴 세계의 별 이야기가 모인 곳이야.', '지도가 되살아나면 다음 길이 보일 거야.'] },
+      { x: 1720, kind: 'villager', name: '별지도 연구원', lines: ['지도가 조각조각 찢겼어!', '사회·역사 문제를 알면 조각이 맞춰질 거야.'], quiz: true },
+    ],
+  },
+  {
+    id: 11, name: '용암 마왕성 심층', sub: 'kor', subName: '국어', boss: '마그마 쿠파', bossKey: 'magmaBowser',
+    rec: 'Lv.20~23', tag: '🌋', color: '#ff7a3d',
+    blurb: '쿠파가 도망친 용암 심층에는 고대 용의 기록이 잠겨 있어요. 국어 문제로 기록을 읽어 봉인을 풀어요!',
+    story: ['용암이 콸콸 흐르는 심층, 벽마다 고대 용의 글이 새겨져 있어요.', '마그마 쿠파가 그 글을 읽지 못하게 막고 있어요.'],
+    bossLine: ['크하하! 여기까지 내려오다니!', '이 기록은 아무도 못 읽는다!', '글자도 제대로 못 읽으면서!'],
+    clear: '봉인이 풀리고 마지막 문이 열렸어요! 다크 쿠파가 기다려요.',
+    npcs: [
+      { x: 330, kind: 'villager', name: '용암 대장장이', lines: ['벽의 고대 글씨를 읽어야 문이 열려.', '국어 문제로 그 글을 풀어 봐!'], quiz: true },
+      { x: 1560, kind: 'star', name: '별 요정 루마', lines: ['조금만 더 가면 마지막 문이야.', '다크 쿠파는 아주 강해. 준비됐지?'] },
+    ],
+  },
+  {
+    id: 12, name: '다크 쿠파 최종 성역', sub: 'math', subName: '수학', boss: '다크 쿠파', bossKey: 'darkBowser',
+    rec: 'Lv.23~', tag: '🖤', color: '#c07bff',
+    blurb: '모든 어둠이 모인 최종 성역. 다크 쿠파의 봉인은 수의 마법으로 잠겨 있어요. 마지막 수학 결전!',
+    story: ['검은 별들이 소용돌이치는 최종 성역.', '다크 쿠파가 수의 마법으로 모든 봉인을 묶고 있어요.'],
+    bossLine: ['크하하하! 여기까지 왔구나, 마리오!', '이 봉인은 수의 마법! 못 풀면 영원히 갇힌다!', '마지막 문제, 맞혀 보시지!'],
+    clear: '다크 쿠파를 물리쳤다! 별빛 왕국에 진짜 평화가 찾아왔어요!',
+    npcs: [
+      { x: 340, kind: 'star', name: '별 요정 루마', lines: ['마지막이야, 마리오.', '수의 봉인을 풀면 왕국이 돌아와.'] },
+      { x: 1500, kind: 'villager', name: '성을 지키던 기사', lines: ['다크 쿠파의 봉인은 숫자로 잠겨 있어!', '수학 문제로 봉인을 풀어 줘!'], quiz: true },
     ],
   },
 ];
@@ -3876,6 +4299,12 @@ const BOSS_STATS = {
   bowserJr: { name: '쿠파 주니어', hp: 325, atk: 19, def: 6, exp: 280, coins: 150 },
   dryBowser: { name: '드라이 보운', hp: 400, atk: 23, def: 8, exp: 380, coins: 190 },
   bowser: { name: '쿠파 대마왕', hp: 560, atk: 28, def: 10, exp: 700, coins: 350 },
+  cloudQueen: { name: '구름 여왕 미스트', hp: 480, atk: 30, def: 10, exp: 760, coins: 380 },
+  frostBoo: { name: '얼음 유령왕 프로스트 부끄', hp: 520, atk: 33, def: 11, exp: 840, coins: 410 },
+  ghostBowser: { name: '망령 보운', hp: 560, atk: 36, def: 12, exp: 930, coins: 450 },
+  astroJr: { name: '별을 삼킨 자 아스트로 주니어', hp: 610, atk: 39, def: 13, exp: 1020, coins: 490 },
+  magmaBowser: { name: '마그마 쿠파', hp: 660, atk: 42, def: 14, exp: 1120, coins: 540 },
+  darkBowser: { name: '다크 쿠파', hp: 720, atk: 46, def: 16, exp: 1350, coins: 640 },
 };
 const ENEMY_STATS = {
   goomba: { name: '굼바', hp: 40, atk: 6, def: 1, exp: 14, coins: 7 },
@@ -3905,7 +4334,10 @@ const Field = {
     const G = 478;
     const pits = [[1450, 110], [2650, 96], [1250, 120], [2050, 140], [3000, 110], [1350, 130], [2500, 160], [3200, 120], [1500, 120], [2400, 110], [1400, 100], [2200, 130], [3100, 100], [1300, 140], [2100, 150], [2900, 160]];
     const pitSets = [[[1450, 110], [2680, 96]], [[1250, 120], [2100, 140], [3050, 110]], [[1380, 130], [2520, 150], [3260, 120]],
-      [[1520, 120], [2460, 110]], [[1420, 100], [2260, 130], [3120, 100]], [[1320, 140], [2140, 160], [2980, 150]]];
+      [[1520, 120], [2460, 110]], [[1420, 100], [2260, 130], [3120, 100]], [[1320, 140], [2140, 160], [2980, 150]],
+      [[1560, 120], [2480, 140], [3400, 110]], [[1300, 130], [2200, 120], [3100, 140]],
+      [[1400, 120], [2350, 150], [3300, 100]], [[1250, 140], [2150, 110], [3050, 140], [3650, 100]],
+      [[1500, 130], [2450, 120], [3350, 150]], [[1350, 140], [2300, 130], [3250, 120], [3750, 100]]];
     const myPits = pitSets[(zoneId - 1) % pitSets.length];
     this.worldW = 3560 + zoneId * 60;
     const G2 = G;
@@ -3925,11 +4357,21 @@ const Field = {
       [[560, 394, 150], [820, 338, 120], [1050, 394, 140], [1700, 386, 170], [1940, 322, 120], [2260, 394, 150], [2700, 360, 140], [3000, 320, 120], [3300, 386, 140]],
       [[520, 400, 160], [790, 344, 130], [1040, 400, 150], [1700, 390, 160], [1960, 330, 130], [2300, 390, 160], [2600, 336, 120], [2950, 388, 150], [3260, 330, 130]],
       [[540, 398, 150], [800, 342, 130], [1030, 398, 150], [1740, 388, 170], [1980, 328, 130], [2320, 392, 150], [2760, 350, 130], [3060, 398, 150], [3350, 340, 120]],
+      [[520, 390, 150], [780, 336, 130], [1020, 392, 150], [1700, 386, 170], [1950, 326, 120], [2280, 392, 150], [2700, 350, 130], [3000, 392, 150], [3320, 330, 120]],
+      [[540, 398, 140], [800, 344, 120], [1040, 398, 150], [1680, 388, 160], [1930, 330, 130], [2260, 394, 150], [2680, 356, 140], [2980, 326, 120], [3300, 392, 140]],
+      [[560, 392, 150], [820, 340, 120], [1060, 392, 140], [1720, 386, 170], [1970, 326, 120], [2300, 392, 160], [2720, 352, 130], [3040, 392, 150], [3360, 336, 120]],
+      [[520, 396, 160], [790, 342, 130], [1030, 396, 150], [1690, 390, 160], [1940, 332, 130], [2280, 392, 160], [2700, 358, 130], [3020, 330, 120], [3340, 392, 140], [3660, 344, 120]],
+      [[540, 394, 150], [800, 338, 130], [1040, 394, 150], [1700, 388, 160], [1950, 328, 130], [2290, 394, 150], [2730, 352, 140], [3060, 394, 150], [3380, 332, 120]],
+      [[560, 398, 150], [820, 344, 130], [1060, 398, 150], [1720, 390, 170], [1980, 330, 130], [2320, 394, 150], [2740, 356, 130], [3070, 392, 150], [3400, 336, 120], [3700, 392, 140]],
     ];
     const myLedges = ledgeSets[(zoneId - 1) % ledgeSets.length];
+    const biome = (PAL[zoneId] || PAL[1]).biome;
+    const ledgeType = (biome === 'beach' ? 'sand'
+      : biome === 'observatory' || biome === 'cloud' ? 'cloud'
+        : biome === 'cave' || biome === 'ice' || biome === 'space' ? 'crystal'
+          : biome === 'castle' || biome === 'lava' || biome === 'void' ? 'lavaRock' : 'grass');
     myLedges.forEach(([lx, ly, lw], i) => {
-      const type = (Z.id === 3 ? 'sand' : Z.id === 4 ? 'cloud' : 'grass');
-      this.plats.push({ x: lx, y: ly, w: lw, h: 22, type: Z.id === 6 ? 'lavaRock' : Z.id === 2 ? 'crystal' : type });
+      this.plats.push({ x: lx, y: ly, w: lw, h: 22, type: ledgeType });
     });
     /* 보스 앞 발판 */
     this.plats.push({ x: this.worldW - 520, y: 400, w: 150, h: 22, type: 'grass' });
@@ -3982,6 +4424,12 @@ const Field = {
       ['boo', 'beetle', 'boo', 'hammerbro'],
       ['spiny', 'spiny', 'beetle', 'hammerbro'],
       ['hammerbro', 'spiny', 'boo', 'hammerbro'],
+      ['koopa', 'beetle', 'piranha', 'koopa'],
+      ['beetle', 'beetle', 'spiny', 'hammerbro'],
+      ['boo', 'boo', 'spiny', 'hammerbro'],
+      ['boo', 'hammerbro', 'spiny', 'beetle'],
+      ['hammerbro', 'spiny', 'hammerbro', 'boo'],
+      ['hammerbro', 'spiny', 'boo', 'piranha'],
     ][zoneId - 1];
     for (let i = 0; i < 7; i++) {
       const ex = 700 + i * 330 + (rnd() * 90 - 45);
@@ -4407,8 +4855,8 @@ const Field = {
     writeSave();
     this.dialogStart([
       { who: '별빛', text: this.Z.clear, kind: 'star' },
-      { who: '루마', text: this.zone === 6 ? '별빛 왕국이 되살아났어! 고마워, 마리오와 루이지!' : '별을 되찾았어! 오른쪽 반짝이는 문으로 가면 월드맵으로 돌아갈 수 있어.', kind: 'star' },
-    ], () => { if (this.zone === 6) setTimeout(() => Game.startEnding(), 700); });
+      { who: '루마', text: this.zone === ZONES.length ? '별빛 왕국이 되살아났어! 고마워, 마리오와 루이지!' : (this.zone === 6 ? '여섯 별을 되찾았어! 그런데 봉인이 깨지면서 더 깊은 곳으로 가는 문이 열렸어!' : '별을 되찾았어! 오른쪽 반짝이는 문으로 가면 월드맵으로 돌아갈 수 있어.'), kind: 'star' },
+    ], () => { if (this.zone === ZONES.length) setTimeout(() => Game.startEnding(), 700); });
   },
 
   /* ── 대화 ── */
@@ -4458,6 +4906,12 @@ const Field = {
       else if (pr.kind === 'observatory') ART.smallDome(c, pr.x, pr.y, pr.s * 1.0, rnd);
       else if (pr.kind === 'ruins') ART.column(c, pr.x, pr.y, pr.s * 1.05, rnd);
       else if (pr.kind === 'castle') ART.deadTree(c, pr.x, pr.y, pr.s * 1.1, rnd);
+      else if (pr.kind === 'cloud') { ART.puff(c, pr.x, pr.y - 26 - rnd() * 40, 0.7 + pr.s * 0.6); }
+      else if (pr.kind === 'ice') ART.iceSpike(c, pr.x, pr.y, pr.s * 1.25, rnd);
+      else if (pr.kind === 'ghost') { if (rnd() < 0.6) ART.deadTree(c, pr.x, pr.y, pr.s * 1.0, rnd); else ART.column(c, pr.x, pr.y, pr.s * 0.95, rnd); }
+      else if (pr.kind === 'space') ART.iceSpike(c, pr.x, pr.y, pr.s * 1.0, rnd, 'rgba(220,205,255,.95)', 'rgba(120,100,200,.8)');
+      else if (pr.kind === 'lava') { if (rnd() < 0.6) ART.deadTree(c, pr.x, pr.y, pr.s * 1.1, rnd); else ART.iceSpike(c, pr.x, pr.y, pr.s * 1.1, rnd, '#ffb066', '#7a2a1c'); }
+      else if (pr.kind === 'void') { if (rnd() < 0.5) ART.column(c, pr.x, pr.y, pr.s * 0.95, rnd); else ART.deadTree(c, pr.x, pr.y, pr.s * 1.0, rnd); }
       c.globalAlpha = 1;
     });
     /* 발판 */
@@ -4470,9 +4924,11 @@ const Field = {
     this.plats.forEach((p) => {
       if (p.type !== 'ground' || p.x + p.w < cam - 60 || p.x > cam + W + 60) return;
       const rnd2 = mulberry((Math.round(p.x) | 0) + 31);
+      const PB = PAL[this.zone] || PAL[1];
+      const tuftCol = rgba(PB.ground, 0.62);
       for (let i = 0; i < p.w / 46; i++) {
         const gx = p.x + rnd2() * p.w;
-        ART.grassTuft(c, gx, p.y + 14, 0.9 + rnd2() * 0.5, 'rgba(45,120,60,.55)');
+        ART.grassTuft(c, gx, p.y + 14, 0.9 + rnd2() * 0.5, tuftCol);
       }
     });
     c.restore();
@@ -4509,7 +4965,7 @@ const Field = {
     /* 공중 부유물 */
     if (this.amb) {
       const Z = PAL[this.zone];
-      c.fillStyle = Z.biome === 'castle' ? 'rgba(255,150,60,.55)' : Z.biome === 'cave' ? 'rgba(140,235,255,.5)' : Z.biome === 'observatory' ? 'rgba(255,240,170,.6)' : 'rgba(255,255,220,.55)';
+      c.fillStyle = rgba(BIOME_PARTICLE[Z.biome] || '#fff6c8', 0.6);
       this.amb.forEach((a) => {
         if (a.x < cam - 20 || a.x > cam + W + 20) return;
         c.globalAlpha = 0.3 + 0.3 * Math.sin(a.ph);
@@ -4626,6 +5082,25 @@ const Field = {
       if (this.zone === 2) {
         c.fillStyle = 'rgba(120,230,255,.18)';
         for (let i = 0; i < p.w / 150; i++) { c.beginPath(); c.moveTo(p.x + rnd() * p.w, p.y + 16); c.lineTo(p.x + rnd() * p.w, p.y + 40); c.lineTo(p.x + rnd() * p.w, p.y + 30); c.fill(); }
+      }
+      {
+        const bm = (PAL[this.zone] || PAL[1]).biome;
+        if (bm === 'ice') {
+          c.fillStyle = 'rgba(210,250,255,.35)';
+          for (let i = 0; i < p.w / 90; i++) { c.beginPath(); c.arc(p.x + rnd() * p.w, p.y + 10 + rnd() * 30, 1.4 + rnd() * 1.6, 0, TAU); c.fill(); }
+        } else if (bm === 'cloud') {
+          c.fillStyle = 'rgba(255,255,255,.5)';
+          for (let i = 0; i < p.w / 120; i++) { c.beginPath(); c.ellipse(p.x + rnd() * p.w, p.y + 6 + rnd() * 16, 18 + rnd() * 16, 5 + rnd() * 4, 0, 0, TAU); c.fill(); }
+        } else if (bm === 'ghost') {
+          c.strokeStyle = 'rgba(155,255,143,.22)'; c.lineWidth = 2;
+          for (let i = 0; i < p.w / 140; i++) { const gx = p.x + rnd() * p.w; c.beginPath(); c.moveTo(gx, p.y + 8); c.quadraticCurveTo(gx + 10, p.y + 26, gx + 4, p.y + 46); c.stroke(); }
+        } else if (bm === 'space') {
+          c.fillStyle = 'rgba(220,210,255,.4)';
+          for (let i = 0; i < p.w / 100; i++) { ART.starShape(c, p.x + rnd() * p.w, p.y + 10 + rnd() * 30, 2 + rnd() * 2.4, 5); c.fill(); }
+        } else if (bm === 'lava' || bm === 'void') {
+          c.strokeStyle = bm === 'lava' ? 'rgba(255,150,60,.5)' : 'rgba(255,90,210,.45)'; c.lineWidth = 2.2;
+          for (let i = 0; i < p.w / 110; i++) { const gx = p.x + rnd() * p.w; c.beginPath(); c.moveTo(gx, p.y + 16); c.lineTo(gx + 9, p.y + 32); c.lineTo(gx + 2, p.y + 52); c.stroke(); }
+        }
       }
       c.restore();
       /* 그늘 */
@@ -4781,7 +5256,7 @@ const Field = {
     c.fillStyle = '#ffd34d'; c.font = font(11.5, 900);
     c.fillText('🪙 ' + S.coins, 146, 80);
     c.fillStyle = '#ffe066'; c.textAlign = 'right';
-    c.fillText('★ ' + (S.cleared ? S.cleared.length : 0) + ' / 6', 306, 80);
+    c.fillText('★ ' + (S.cleared ? S.cleared.length : 0) + ' / ' + ZONES.length, 306, 80);
     c.restore();
     /* 구역 표시 */
     const Z = this.Z;
@@ -4794,7 +5269,7 @@ const Field = {
     c.fillStyle = '#f2f6ff'; c.font = font(14, 900);
     c.fillText(this.zone + '구역 · ' + Z.name, W - 220, 34);
     c.fillStyle = '#9fb4e8'; c.font = font(11, 800);
-    c.fillText(Z.subName + ' · ' + GRADE_FULL[prefs.grade] + ' · ' + (DIFFS.find((d) => d.id === prefs.diff) || DIFFS[1]).name, W - 246, 54);
+    c.fillText('📚 전담 ' + Z.subName + ' · ' + GRADE_FULL[prefs.grade] + ' · ' + (DIFFS.find((d) => d.id === prefs.diff) || DIFFS[1]).name, W - 246, 54);
     /* 진행도 */
     const prog = clamp(this.player.x / this.worldW, 0, 1);
     roundRect(c, W - 246, 66, 212, 6, 3); c.fillStyle = 'rgba(0,0,0,.45)'; c.fill();
@@ -5262,6 +5737,33 @@ const Battle = {
         FX.flash('rgba(255,120,50,.5)', 0.16);
         Snd.sfx('flame');
         break;
+      case 'cloudQueen':
+        FX.stars(ex - 60, ey, 16, { col: ['#ffffff', '#d7efff', '#ffe066'], speed: 260 });
+        FX.waves(sx, sy, { n: 2, col: ['rgba(255,255,255,.8)', 'rgba(210,235,255,.6)'], size: 190, r0: 14, flat: 0.36, life: 0.4, w: 5 });
+        break;
+      case 'frostBoo':
+        FX.shards(ex - 55, ey, 16, { col: ['#d9fbff', '#8fe6ff', '#ffffff'], speed: 400, spread: 0.9 });
+        FX.flash('rgba(180,240,255,.45)', 0.14);
+        break;
+      case 'ghostBowser':
+        FX.ghostWave(ex - 45, ey, -1);
+        FX.shards(ex - 50, ey, 12, { col: ['#d9c4ff', '#9bff8f', '#e8dcff'], dir: dir, spread: 0.8, speed: 380 });
+        break;
+      case 'astroJr':
+        FX.stars(sx, sy, 18, { col: ['#cfc4ff', '#8f9bff', '#ffffff', '#ff9be6'], speed: 340 });
+        FX.flash('rgba(160,150,255,.4)', 0.14);
+        break;
+      case 'magmaBowser':
+        FX.flames(ex - 70, ey + 10, 22, { dir: dir, spread: 0.8, speed: 400, size: 22, w: 26 });
+        FX.shards(ex - 50, ey, 10, { col: ['#ffb060', '#ff6a2a', '#7a2a1c'], speed: 380 });
+        Snd.sfx('flame');
+        break;
+      case 'darkBowser':
+        FX.flames(ex - 70, ey + 10, 24, { dir: dir, spread: 0.9, speed: 420, size: 26, w: 28 });
+        FX.stars(ex - 60, ey, 16, { col: ['#ff9be6', '#c07bff', '#ffffff'], speed: 300 });
+        FX.flash('rgba(180,60,220,.45)', 0.18);
+        Snd.sfx('flame');
+        break;
       default:
         FX.dust(300, 380, { n: 6, size: 6, w: 26 });
         FX.impact(sx, sy, { power: 0.9, col: '#ffd9a3', shake: 6 });
@@ -5581,7 +6083,7 @@ const Battle = {
       m.y -= m.v * 0.016; m.x += Math.sin(t * 0.6 + m.ph) * 0.18;
       if (m.y < 60) { m.y = H; m.x = Math.random() * W; }
       c.globalAlpha = 0.25 + 0.3 * Math.sin(t + m.ph);
-      c.fillStyle = P.biome === 'castle' ? '#ff9a5c' : P.biome === 'cave' ? '#8ce8ff' : P.biome === 'observatory' ? '#ffe9a3' : '#fff6c8';
+      c.fillStyle = BIOME_PARTICLE[P.biome] || '#fff6c8';
       circle(c, m.x, m.y, m.s); c.fill();
     });
     c.globalAlpha = 1;
@@ -5730,6 +6232,12 @@ const Battle = {
     /* 턴 표시 */
     c.fillStyle = 'rgba(255,255,255,.35)'; c.font = font(11, 800); c.textAlign = 'center';
     c.fillText('TURN ' + bt.turn + (bt.combo > 1 ? '  ·  COMBO x' + bt.combo : ''), W / 2, 30);
+    /* 이 구역 전담 과목 — 배틀에서도 분명하게 */
+    const bZ = ZONES[(bt.zone || 1) - 1];
+    if (bZ) {
+      c.fillStyle = rgba(bZ.color, 0.9); c.font = font(10.5, 900); c.textAlign = 'center';
+      c.fillText('📚 ' + (bt.zone || 1) + '구역 전담 · ' + bZ.subName + ' · ' + GRADE_FULL[prefs.grade], W / 2, 47);
+    }
   },
   drawMenu(c, bt, t) {
     const m = bt.menu;
@@ -5839,7 +6347,7 @@ const Mini = {
     this.t = 0; this.state = 'play'; this.ended = false; this.resultT = 0;
     this.right = 0; this.hearts = 3; this.score = 0; this.combo = 0; this.bestCombo = 0;
     this.feedback = null; this.feedbackT = 0; this.round = 0;
-    this.timeLeft = kind === 'blockjump' ? 95 : 32;
+    this.timeLeft = kind === 'blockjump' ? 190 : 64;   /* 문제 풀이 시간 2배(95→190, 32→64) */
     this.pool = [];
     if (kind === 'blockjump') {
       this.questions = 5;
@@ -6199,7 +6707,12 @@ const Quiz = {
     this.active = true; this.q = q; this.subject = subject; this.answered = false; this.opt = opt;
     const gradeName = GRADE_FULL[prefs.grade] || '';
     const diffName = (DIFFS.find((d) => d.id === prefs.diff) || DIFFS[1]).name;
-    $('qTag').textContent = (SUBJ[subject] || '') + ' · ' + gradeName.replace('학교 ', '').replace('학년', '') + ' · ' + diffName + (opt.src === '문제은행' ? ' · 52,556문항' : ' · 내장');
+    const zNo = (typeof Field !== 'undefined' && Field && Field.zone) ? Field.zone : 0;
+    const zSub = (typeof Field !== 'undefined' && Field && Field.Z) ? Field.Z.sub : '';
+    const bankN = (QB.pools[prefs.grade + '_' + subject] || []).length;
+    $('qTag').textContent = (SUBJ[subject] || '') + ' · ' + gradeName.replace('학교 ', '').replace('학년', '') + ' · ' + diffName
+      + (zNo && zSub === subject ? ' · ' + zNo + '구역 전담' : '')
+      + (opt.src === '문제은행' ? ' · 문제은행 ' + bankN.toLocaleString() + '문항' : ' · 내장');
     $('qStem').innerHTML = '';
     const stem = document.createElement('div');
     stem.textContent = q.s;
@@ -6224,7 +6737,7 @@ const Quiz = {
       (opt.combo ? '정답이면 브라더스 콤보가 터집니다! 남은 시간 안에 골라요.' : '정답을 고르면 결과가 나옵니다.');
     UI.modal('quiz');
     Snd.sfx('select');
-    const total = Math.max(5, opt.time || 12);
+    const total = Math.max(10, (opt.time || 12) * QUIZ_TIME_MULT);
     this.remaining = total; this.total = total;
     if (this.timer) clearInterval(this.timer);
     const started = performance.now();
@@ -6359,6 +6872,10 @@ const Settings = {
       ? '오늘 사용 ' + fmtTime(Time.ms) + ' · 남은 ' + fmtTime(Time.leftMs())
       : '시간제한 없이 마음껏 모험할 수 있어요.';
     $('saveNote').textContent = hasSave() ? '저장된 모험: ' + new Date(S.ts).toLocaleString('ko-KR') + ' · ' + S.zone + '구역' : '아직 저장된 모험이 없어요.';
+    const qhNote = $('quizHistNote');
+    if (qhNote) qhNote.innerHTML = '이 저장 공간에서 최근 <b>14일</b> 동안 푼 문제 <b>' + QB.recentCount().toLocaleString() + '개</b>는 다시 나오지 않아요. 같은 문제는 2주가 지나야 다시 나옵니다.';
+    const qhBtn = $('btnQuizHistReset');
+    if (qhBtn) qhBtn.onclick = () => { QB.resetHist(); Snd.sfx('cancel'); UI.toast('14일 문제 기록을 지웠어요'); this.render(); };
   },
   refreshStats() {
     $('stQ').textContent = (S.stats.q || 0) + '문제';
@@ -6637,10 +7154,10 @@ const Title = {
       c.fillText('↑↓ 선택 · A 확인', 96, 500);
       c.fillStyle = 'rgba(160,185,255,.9)'; c.font = font(11.5, 800);
       c.fillText('🎓 ' + GRADE_FULL[prefs.grade] + ' · ⚔️ ' + (DIFFS.find((d) => d.id === prefs.diff) || DIFFS[1]).name, 96, 518);
-      c.fillText('📚 문제은행 52,556문항 · 6개 구역 · 보스 6종', 96, 536);
+      c.fillText('📚 문제은행 52,556문항 · 12개 구역 · 보스 12종 · 구역별 전담 과목', 96, 536);
       if (hasSave()) {
         c.fillStyle = 'rgba(255,211,77,.9)'; c.font = font(11.5, 800); c.textAlign = 'right';
-        c.fillText('저장된 모험: ' + S.zone + '구역 · Lv.' + S.party[0].lv + ' · ★' + (S.cleared || []).length + '/6', W - 26, 536);
+        c.fillText('저장된 모험: ' + S.zone + '구역 · Lv.' + S.party[0].lv + ' · ★' + (S.cleared || []).length + '/' + ZONES.length, W - 26, 536);
       }
       /* 65차 — 마스터 저장으로 접속 중임을 첫 화면에도 표시 */
       if (MNG.master()) {
@@ -6736,8 +7253,11 @@ const Title = {
     c.fillText('📖 이 게임에 담긴 것들', 60, 66);
     c.fillStyle = '#c8d6f5'; c.font = font(13.5, 700);
     const lines = [
-      '· 6개 구역 — 버섯 초원(국어) · 숫자 동굴(수학) · 영어 해변(영어) · 별빛 천문대(과학) · 고대 유적(사회·역사) · 쿠파 마왕성(전 과목)',
-      '· 스토리 진행과 NPC 대화, 퀘스트, 경험치·레벨업, 배지·장비 시스템, 구역별 중간 보스 6종',
+      '· 12개 구역 — 1 버섯 초원·6 쿠파 마왕성·11 용암 심층(국어) / 2 숫자 동굴·7 구름 하늘 왕국·12 다크 최종 성역(수학) / 3 영어 해변·8 수정 얼음 동굴(영어) / 4 별빛 천문대·9 유령 저택(과학) / 5 고대 유적·10 별빛 우주 성역(사회·역사)',
+      '· 구역마다 전담 과목이 정해져 있고, 그 구역에서는 설정한 학년의 그 과목 문제만 나옵니다',
+      '· 같은 문제는 14일(2주) 안에 다시 나오지 않습니다 (저장 공간별로 따로 기록)',
+      '· 문제 풀이 제한시간은 이전 판의 2배입니다',
+      '· 스토리 진행과 NPC 대화, 퀘스트, 경험치·레벨업, 배지·장비 시스템, 구역 보스 12종',
       '· 턴제 배틀: 점프 타이밍 공격 · 브라더스 어택(문제) · 방어 반격(문제) · 아이템 · 도망',
       '· 미니게임 학습 2종: 정답 블록 점프 · 제한시간 퀴즈 콤보',
       '· 문제은행 52,556문항(e1~h3 · 국어·영어·수학·과학·사회)을 그대로 불러오고, 네트워크가 없으면 내장 문제로 폴백',
@@ -6763,19 +7283,26 @@ const WorldMap = {
   idx: 0, t: 0, nodes: [], previewT: 0, confirmOpen: false,
   enter() {
     this.t = 0; this.idx = 0;
+    /* 1막(1~6구역)은 위 줄 왼→오, 2막(7~12구역)은 아래 줄 오→왼 (뱀처럼 이어진다) */
     this.nodes = [
-      { id: 1, x: 140, y: 358, r: 34, kind: 'land' },
-      { id: 2, x: 268, y: 262, r: 34, kind: 'land' },
-      { id: 3, x: 420, y: 352, r: 34, kind: 'land' },
-      { id: 4, x: 552, y: 250, r: 34, kind: 'land' },
-      { id: 5, x: 690, y: 336, r: 34, kind: 'land' },
-      { id: 6, x: 838, y: 208, r: 40, kind: 'castle' },
+      { id: 1, x: 96, y: 196, r: 30, kind: 'land' },
+      { id: 2, x: 250, y: 196, r: 30, kind: 'land' },
+      { id: 3, x: 404, y: 196, r: 30, kind: 'land' },
+      { id: 4, x: 558, y: 196, r: 30, kind: 'land' },
+      { id: 5, x: 712, y: 196, r: 30, kind: 'land' },
+      { id: 6, x: 866, y: 192, r: 36, kind: 'castle' },
+      { id: 7, x: 866, y: 336, r: 30, kind: 'land' },
+      { id: 8, x: 720, y: 336, r: 30, kind: 'land' },
+      { id: 9, x: 574, y: 336, r: 30, kind: 'land' },
+      { id: 10, x: 428, y: 336, r: 30, kind: 'land' },
+      { id: 11, x: 282, y: 336, r: 30, kind: 'land' },
+      { id: 12, x: 132, y: 332, r: 34, kind: 'castle' },
     ];
     /* 현재 진행 가능한 구역으로 커서 */
     let firstOpen = 1;
-    for (let z = 1; z <= 6; z++) { if (!isZoneCleared(z)) { firstOpen = z; break; } firstOpen = 6; }
+    for (let z = 1; z <= ZONES.length; z++) { if (!isZoneCleared(z)) { firstOpen = z; break; } firstOpen = ZONES.length; }
     const cur = S.zone || 1;
-    const target = Math.min(6, Math.max(cur, firstOpen));
+    const target = Math.min(ZONES.length, Math.max(cur, firstOpen));
     this.idx = this.nodes.findIndex((n) => n.id === target);
     if (this.idx < 0) this.idx = 0;
     Snd.play('title');
@@ -6868,7 +7395,12 @@ const WorldMap = {
     c.lineDashOffset = -t * 40;
     c.strokeStyle = 'rgba(255,220,120,.55)'; c.lineWidth = 4; c.lineJoin = 'round';
     c.beginPath();
-    this.nodes.forEach((nd, i) => { if (i === 0) c.moveTo(nd.x, nd.y); else c.quadraticCurveTo((this.nodes[i - 1].x + nd.x) / 2, Math.min(this.nodes[i - 1].y, nd.y) - 40, nd.x, nd.y); });
+    this.nodes.forEach((nd, i) => {
+      if (i === 0) { c.moveTo(nd.x, nd.y); return; }
+      const pv = this.nodes[i - 1];
+      if (Math.abs(nd.x - pv.x) < 60) c.quadraticCurveTo(pv.x + 74, (pv.y + nd.y) / 2, nd.x, nd.y);
+      else c.quadraticCurveTo((pv.x + nd.x) / 2, Math.min(pv.y, nd.y) - 40, nd.x, nd.y);
+    });
     c.stroke();
     c.restore();
     /* 노드 */
@@ -6877,7 +7409,7 @@ const WorldMap = {
       const Z = ZONES[nd.id - 1];
       const cleared = isZoneCleared(nd.id);
       const sel = i === this.idx;
-      const unlocked = nd.id === 1 || isZoneCleared(nd.id - 1) || nd.id <= (S0.cleared || []).length + 1 || nd.id === 6;
+      const unlocked = nd.id === 1 || isZoneCleared(nd.id - 1) || nd.id <= (S0.cleared || []).length + 1 || nd.id === ZONES.length;
       const castle = nd.kind === 'castle';
       const r = (castle ? 40 : nd.r) * (sel ? 1.04 : 1) + (sel ? Math.sin(t * 4) * 1.5 : 0);
       c.save();
@@ -6933,10 +7465,11 @@ const WorldMap = {
       c.font = font(12, 900); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
       const label = nd.id + '구역 · ' + ZONES[nd.id - 1].name;
       const lw = c.measureText(label).width + 18;
-      roundRect(c, nd.x - lw / 2, nd.y + r + 4, lw, 20, 8);
+      const labelY = castle ? nd.y + 62 : nd.y + r + 4;
+      roundRect(c, nd.x - lw / 2, labelY, lw, 20, 8);
       c.fillStyle = sel ? 'rgba(255,211,77,.92)' : 'rgba(6,10,22,.72)'; c.fill();
       c.fillStyle = sel ? '#2a1a00' : 'rgba(220,232,255,.9)';
-      c.fillText(label, nd.x, nd.y + r + 19);
+      c.fillText(label, nd.x, labelY + 15);
       this.hits.push({ x: nd.x - r, y: nd.y - r - 10, w: r * 2, h: r * 2.4, i });
       /* 원작 2D 캐릭터: 선택한 섬에 형제와 그 구역 보스 */
       if (sel) {
@@ -6952,7 +7485,7 @@ const WorldMap = {
     c.fillStyle = '#ffe9a3'; c.font = font(14, 900); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.fillText('🗺️ 별빛 왕국 월드맵', 32, 36);
     c.fillStyle = '#a8b8e8'; c.font = font(11.5, 800);
-    c.fillText('★ ' + (S.cleared || []).length + '/6 · Lv.' + S.party[0].lv + ' · 🪙 ' + S.coins + ' · ' + GRADE_FULL[prefs.grade], 32, 55);
+    c.fillText('★ ' + (S.cleared || []).length + '/' + ZONES.length + ' · Lv.' + S.party[0].lv + ' · 🪙 ' + S.coins + ' · ' + GRADE_FULL[prefs.grade], 32, 55);
     c.restore();
     /* 미리보기 카드 */
     this.drawPreview(c, t);
@@ -7039,7 +7572,7 @@ const WorldMap = {
     c.fillStyle = '#ffe9a3'; c.font = font(16, 900);
     c.fillText(nd.id + '구역 · ' + Z.name, x + 24, y + 30);
     c.fillStyle = Z.color; c.font = font(12, 900);
-    c.fillText(Z.subName + ' · 보스 ' + Z.boss + ' · ' + Z.rec, x + 24, y + 50);
+    c.fillText('📚 ' + Z.subName + ' 문제만 출제 · 보스 ' + Z.boss + ' · ' + Z.rec, x + 24, y + 50);
     c.fillStyle = '#b8c8ee'; c.font = font(11.5, 700);
     const bl = wrapLines(c, Z.blurb, w - 250);
     drawLines(c, bl.slice(0, 2), x + 24, y + 68, 17);
@@ -7140,7 +7673,7 @@ const Intro = {
   pages: [
     { title: '별빛 왕국', sub: '어느 밤, 하늘의 별이 하나둘 사라졌어요.', body: '왕국의 여섯 별이 모두 꺼지자 성과 마을이 어둠에 잠겼습니다.\n별을 훔쳐 간 것은 쿠파 대마왕. 그는 여섯 별을 자기 왕좌에 박아 두었어요.' },
     { title: '두 형제의 출발', sub: '빨간 모자 마리오, 초록 모자 루이지.', body: '형제는 각 구역에 숨은 별을 되찾아 왕국을 밝히기로 했습니다.\n별을 지키는 보스들은 문제를 내고, 형제는 문제를 풀어 브라더스 어택을 날립니다!' },
-    { title: '학습 모험', sub: '국어 · 수학 · 영어 · 과학 · 사회·역사', body: '구역마다 다른 과목의 문제가 나옵니다. 설정에서 학년(초1~고3)과 난이도를 고르면\n52,556문항 문제은행에서 알맞은 문제가 나와요. 자, 출발!' },
+    { title: '학습 모험', sub: '12개 구역 · 구역마다 전담 과목 하나', body: '구역마다 전담 과목이 정해져 있어요. 그 구역에서는 설정한 학년의 그 과목 문제만 나옵니다.\n같은 문제는 2주 안에 다시 나오지 않고, 문제 풀이 시간은 이전보다 2배 넉넉해요. 자, 출발!' },
   ],
   enter() { this.page = 0; this.t = 0; Snd.play('title'); },
   update(dt) {
@@ -7226,9 +7759,9 @@ const Ending = {
     lg.addColorStop(0, '#fff6c0'); lg.addColorStop(1, '#ffb800');
     c.fillStyle = lg; c.fillText('별빛 왕국에 평화가!', W / 2, 130);
     c.font = font(16, 800); c.fillStyle = '#dfe8ff';
-    c.fillText('여섯 별을 모두 되찾았어요 · 쿠파 대마왕을 물리쳤습니다', W / 2, 180);
+    c.fillText('열두 구역을 모두 지나 · 다크 쿠파를 물리쳤습니다', W / 2, 180);
     c.font = font(14, 800); c.fillStyle = '#ffe9a3';
-    c.fillText('마리오 Lv.' + S.party[0].lv + ' · 루이지 Lv.' + S.party[1].lv + ' · ★' + (S.cleared || []).length + '/6 · 🪙 ' + S.coins, W / 2, 212);
+    c.fillText('마리오 Lv.' + S.party[0].lv + ' · 루이지 Lv.' + S.party[1].lv + ' · ★' + (S.cleared || []).length + '/' + ZONES.length + ' · 🪙 ' + S.coins, W / 2, 212);
     c.fillStyle = '#b8c8ee'; c.font = font(13, 700);
     c.fillText('푼 문제 ' + S.stats.q + '개 · 정답률 ' + (S.stats.q ? Math.round(S.stats.right / S.stats.q * 100) : 0) + '%', W / 2, 238);
     c.fillStyle = 'rgba(255,255,255,.6)'; c.font = font(12, 800);
@@ -7423,7 +7956,7 @@ const Game = {
       Mini.start(k, zone, () => { this.scene = 'field'; Field.state = 'play'; this.fade = 0.5; Snd.play('field' + Field.zone); if (onEnd) onEnd(); });
     };
     UI.confirm('⭐ 학습 미니게임',
-      '원하는 미니게임을 골라 주세요.\n\n· 정답 블록 점프 — 문제의 정답 블록을 점프로 맞히기 (5문제)\n· 제한시간 퀴즈 콤보 — 30초 동안 연속 정답으로 콤보 쌓기',
+      '원하는 미니게임을 골라 주세요.\n\n· 정답 블록 점프 — 문제의 정답 블록을 점프로 맞히기 (5문제)\n· 제한시간 퀴즈 콤보 — 60초 동안 연속 정답으로 콤보 쌓기',
       '블록 점프', '퀴즈 콤보').then((ok) => pick(ok ? 'blockjump' : 'quizrush'));
   },
   toWorldMap() {
