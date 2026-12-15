@@ -2826,39 +2826,100 @@ const PAPR = {
       /* 종이 휘어짐 — 위쪽(머리)을 살짝 눕혀 종이장 느낌을 준다 */
       c.transform(1, 0, A.warp * 0.085, 1, 0, 0);
     }
+    if (o.shadow !== false && typeof PAPERCUT !== 'undefined') PAPERCUT.drop(c, im, W, H, 1.2);
     c.drawImage(im, -W / 2, -H, W, H);
     c.restore();
     return true;
   },
 };
 
+/* ═══════════════════════════════════════════════════════════════════
+   PAPERCUT · 종이 캐릭터 공통 연출
+   ─ 마리오·루이지 말고 나머지 캐릭터도 모두 페이퍼 마리오 종이 그림이다.
+     · 방향 전환: 종이장이 가로로 접히며 넘어간다
+     · 이동·점프·피격: 종이가 살랑 흔들리고 휘어진다(비틀림)
+     · 모든 자세에 종이 한 장이 떠 있는 듯한 얇은 그림자를 깐다
+   ═══════════════════════════════════════════════════════════════════ */
+const PAPERCUT = {
+  faceMem: {}, flipAt: {},
+  /* 방향 전환 시 종이 접힘(가로 0.12 → 1) */
+  fold(k, face, o, t) {
+    if (!o.flip) return 1;
+    const prev = this.faceMem[k];
+    if (prev == null) { this.faceMem[k] = face; return 1; }
+    if (prev !== face) { this.faceMem[k] = face; this.flipAt[k] = t; }
+    const p = Math.min(1, Math.max(0, (t - (this.flipAt[k] == null ? -9 : this.flipAt[k])) / 0.20));
+    if (p >= 1) return 1;
+    return 0.12 + 0.88 * Math.abs(Math.cos(p * Math.PI));
+  },
+  /* 종이 휘어짐 — 위쪽이 진행 방향으로 살짝 눕는다 */
+  warp(def, o, t, ph) {
+    const pose = o.pose || 'idle';
+    if (pose === 'run') return Math.sin(ph * TAU * 2) * 0.052;
+    if (pose === 'dash') return Math.sin(ph * TAU * 2) * 0.075;
+    if (pose === 'walk') return Math.sin(ph * TAU * 2) * 0.030;
+    if (pose === 'jump' || pose === 'rise' || pose === 'apex' || pose === 'fall') return Math.sin(t * 9) * 0.045;
+    if (pose === 'hurt') return 0.10 + Math.sin(t * 30) * 0.05;
+    if (pose === 'attack') return -0.07 + Math.sin(t * 24) * 0.02;
+    if (pose === 'victory') return Math.sin(t * 7.5) * 0.05;
+    if (o.hurt) return 0.09;
+    return Math.sin(t * 1.25 + ((def && def.ph) || 0)) * 0.014;
+  },
+  /* 종이 그림자 — 같은 그림의 실루엣을 미리 떠서 살짝 띄워 깐다
+     (매 프레임 filter 를 바꾸지 않도록 한 번만 만들어 둔다) */
+  sil(im) {
+    if (im.__sil) return im.__sil;
+    const nw = im.naturalWidth, nh = im.naturalHeight;
+    if (!nw || !nh) return null;
+    const cv = document.createElement('canvas');
+    cv.width = nw; cv.height = nh;
+    const x = cv.getContext('2d');
+    x.drawImage(im, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = '#120c08';
+    x.fillRect(0, 0, nw, nh);
+    im.__sil = cv;
+    return cv;
+  },
+  drop(c, im, w, h, lift) {
+    const s = this.sil(im);
+    if (!s) return;
+    c.save();
+    c.globalAlpha *= 0.15;
+    c.drawImage(s, -w / 2, -h + (lift == null ? 1.3 : lift), w, h);
+    c.restore();
+  },
+};
+/* 모든 캐릭터가 원작 「페이퍼 마리오」 종이 아트워크(assets/mario/pm2_*.webp)를 쓴다.
+   · 한 장의 종이를 오린 그림이라 다리 분할 리그는 쓰지 않는다(hip: 0) —
+     종이가 찢어진 것처럼 보이지 않게 통째로 젖히고 흔든다(PAPERCUT). */
 const SPRITE_DEF = {
   mario:      { f: 'mario.webp',      h: 58,  idle: 'mario_idle.webp',    hi: 58, mot: 'biped',  hip: 0.78 },
   luigi:      { f: 'luigi.webp',      h: 60,  idle: 'luigi_idle.webp',    hi: 59, mot: 'biped',  hip: 0.78 },
-  toad:       { f: 'toad.webp',       h: 56,  idle: 'toad_idle.webp',     hi: 55, mot: 'biped',  hip: 0.80 },
-  bluetoad:   { f: 'bluetoad.webp',   h: 56,  idle: 'bluetoad_idle.webp', hi: 55, mot: 'biped',  hip: 0.80 },
-  peach:      { f: 'peach.webp',      h: 66,  mot: 'biped',  hip: 0.80, amp: 0.9 },
-  luma:       { f: 'luma.webp',       h: 34,  mot: 'float',  hip: 0, amp: 1.4 },
-  goomba:     { f: 'goomba.webp',     h: 34,  mot: 'waddle', hip: 0.80 },
-  koopa:      { f: 'koopa.webp',      h: 42,  mot: 'waddle', hip: 0.78, amp: 0.85 },
-  boo:        { f: 'boo.webp',        h: 46,  mot: 'float',  hip: 0, amp: 1.2 },
-  piranha:    { f: 'piranha.webp',    h: 46,  mot: 'sway',   hip: 0, amp: 1.3 },
-  spiny:      { f: 'spiny.webp',      h: 34,  mot: 'waddle', hip: 0.82, amp: 0.9 },
-  hammerbro:  { f: 'hammerbro.webp',  h: 48,  mot: 'biped',  hip: 0.76 },
-  beetle:     { f: 'beetle.webp',     h: 34,  mot: 'waddle', hip: 0.82, amp: 0.9 },
-  goombaKing: { f: 'goombaking.webp', h: 82,  mot: 'waddle', hip: 0.82, amp: 0.8 },
-  kingBoo:    { f: 'kingboo.webp',    h: 92,  mot: 'float',  hip: 0, amp: 1.0 },
-  catherine:  { f: 'queenbee.webp',   h: 80,  mot: 'hover',  hip: 0, amp: 1.1 },
-  bowserJr:   { f: 'bowserjr.webp',   h: 76,  mot: 'biped',  hip: 0.78, amp: 1.25 },
-  dryBowser:  { f: 'drybowser.webp',  h: 96,  mot: 'boss',   hip: 0.76 },
-  bowser:     { f: 'bowser.webp',     h: 108, mot: 'boss',   hip: 0.74 },
-  /* 7~12구역 보스 — 원작 원화에 구역별 색을 입혀 새 보스로 */
-  cloudQueen:  { f: 'queenbee.webp',  h: 86,  mot: 'hover',  hip: 0, amp: 1.15, tint: 'hue-rotate(150deg) saturate(0.55) brightness(1.22)' },
-  frostBoo:    { f: 'kingboo.webp',   h: 96,  mot: 'float',  hip: 0, amp: 1.0,  tint: 'hue-rotate(140deg) saturate(1.25) brightness(1.15)' },
-  ghostBowser: { f: 'drybowser.webp', h: 100, mot: 'boss',   hip: 0.76, tint: 'hue-rotate(70deg) saturate(1.1) brightness(0.96)' },
-  astroJr:     { f: 'bowserjr.webp',  h: 82,  mot: 'biped',  hip: 0.78, amp: 1.25, tint: 'hue-rotate(215deg) saturate(1.35) brightness(1.05)' },
-  magmaBowser: { f: 'bowser.webp',    h: 112, mot: 'boss',   hip: 0.74, tint: 'hue-rotate(-28deg) saturate(1.5) brightness(1.04)' },
-  darkBowser:  { f: 'bowser.webp',    h: 118, mot: 'boss',   hip: 0.74, tint: 'hue-rotate(255deg) saturate(0.75) brightness(0.6)' },
+  toad:       { f: 'pm2_toad.webp',       h: 56,  idle: 'pm2_toad.webp',     hi: 56, mot: 'biped',  hip: 0, amp: 1.15, paper: true },
+  bluetoad:   { f: 'pm2_bluetoad.webp',   h: 56,  idle: 'pm2_bluetoad.webp', hi: 56, mot: 'biped',  hip: 0, amp: 1.15, paper: true },
+  peach:      { f: 'pm2_peach.webp',      h: 66,  mot: 'biped',  hip: 0, amp: 1.05, paper: true },
+  luma:       { f: 'pm2_luma.webp',       h: 34,  mot: 'float',  hip: 0, amp: 1.4, paper: true },
+  goomba:     { f: 'pm2_goomba.webp',     h: 34,  mot: 'waddle', hip: 0, amp: 1.1, paper: true },
+  koopa:      { f: 'pm2_koopa.webp',      h: 42,  mot: 'waddle', hip: 0, amp: 1.0, paper: true },
+  boo:        { f: 'pm2_boo.webp',        h: 46,  mot: 'float',  hip: 0, amp: 1.2, paper: true },
+  piranha:    { f: 'pm2_piranha.webp',    h: 46,  mot: 'sway',   hip: 0, amp: 1.3, paper: true },
+  spiny:      { f: 'pm2_spiny.webp',      h: 34,  mot: 'waddle', hip: 0, amp: 1.0, paper: true },
+  hammerbro:  { f: 'pm2_hammerbro.webp',  h: 48,  mot: 'biped',  hip: 0, amp: 1.1, paper: true },
+  beetle:     { f: 'pm2_beetle.webp',     h: 34,  mot: 'waddle', hip: 0, amp: 1.0, paper: true },
+  goombaKing: { f: 'pm2_goombaKing.webp', h: 82,  mot: 'waddle', hip: 0, amp: 0.9, paper: true },
+  kingBoo:    { f: 'pm2_kingBoo.webp',    h: 92,  mot: 'float',  hip: 0, amp: 1.0, paper: true },
+  catherine:  { f: 'pm2_catherine.webp',  h: 80,  mot: 'hover',  hip: 0, amp: 1.1, paper: true },
+  bowserJr:   { f: 'pm2_bowserJr.webp',   h: 76,  mot: 'biped',  hip: 0, amp: 1.2,  paper: true },
+  dryBowser:  { f: 'pm2_dryBowser.webp',  h: 96,  mot: 'boss',   hip: 0, paper: true },
+  bowser:     { f: 'pm2_bowser.webp',     h: 108, mot: 'boss',   hip: 0, paper: true },
+  /* 7~12구역 보스 — 원작 종이 아트워크에 구역별 색을 입혀 새 보스로 */
+  cloudQueen:  { f: 'pm2_catherine.webp', h: 86,  mot: 'hover',  hip: 0, amp: 1.15, paper: true, tint: 'hue-rotate(150deg) saturate(0.55) brightness(1.22)' },
+  frostBoo:    { f: 'pm2_kingBoo.webp',   h: 96,  mot: 'float',  hip: 0, amp: 1.0,  paper: true, tint: 'hue-rotate(140deg) saturate(1.25) brightness(1.15)' },
+  ghostBowser: { f: 'pm2_dryBowser.webp', h: 100, mot: 'boss',   hip: 0, paper: true, tint: 'hue-rotate(70deg) saturate(1.1) brightness(0.96)' },
+  astroJr:     { f: 'pm2_bowserJr.webp',  h: 82,  mot: 'biped',  hip: 0, amp: 1.2,  paper: true, tint: 'hue-rotate(215deg) saturate(1.35) brightness(1.05)' },
+  magmaBowser: { f: 'pm2_bowser.webp',    h: 112, mot: 'boss',   hip: 0, paper: true, tint: 'hue-rotate(-28deg) saturate(1.5) brightness(1.04)' },
+  darkBowser:  { f: 'pm2_bowser.webp',    h: 118, mot: 'boss',   hip: 0, paper: true, tint: 'hue-rotate(255deg) saturate(0.75) brightness(0.6)' },
 };
 /* 정지 자세는 원작 '스탠딩' 아트워크로 그린다 (2D 게임처럼 포즈 전환) */
 const POSE_STAND = { idle: 1, stand: 1, sit: 1, breathe: 1 };
@@ -3015,6 +3076,14 @@ const SPR = {
     c.scale(face * s * M.sx, s * M.sy);
     if (o.hurt) c.globalAlpha *= 0.55 + 0.45 * Math.abs(Math.sin(t * 26));
     else if (o.alpha != null) c.globalAlpha *= clamp(o.alpha, 0, 1);
+
+    /* ── 종이 캐릭터: 접힘·휘어짐 연출 + 종이 그림자 ── */
+    if (def.paper) {
+      const fk = PAPERCUT.fold(k, face, o, t);
+      const wp = PAPERCUT.warp(def, o, t, ph);
+      if (o.shadow) PAPERCUT.drop(c, im, Wd, H, 1.3);
+      c.transform(fk, 0, wp * face, 1, 0, 0);
+    }
 
     if ((M.slide || M.step) && hipF > 0 && hipF < 0.95) {
       /* 몸통(힙 위)은 그대로, 다리(힙 아래)는 두 쪽으로 나눠 따로 움직인다.

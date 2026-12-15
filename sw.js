@@ -19,6 +19,10 @@
  *   · 감정 파일은 assets/cries/<도감번호>_{joy,flustered,sad,angry}.mp3, 목록은 assets/cries/index.json(v64).
  * 페이퍼 마리오(2026-12-15 11:50) — 마리오·루이지 캐릭터를 원작 「페이퍼 마리오」 2D 종이
  *   스프라이트로 교체(대기·걷기·달리기·점프·피격·승리 전 자세, 방향 전환은 종이 넘김).
+ * 페이퍼 마리오 전 캐릭터 통일(2026-12-15 15:30) — 피치·키노피오(빨강/파랑)·루마·적 7종·보스 12종까지
+ *   전부 원작 「페이퍼 마리오」 종이 아트워크(assets/mario/pm2_*.webp 17종, 296KB)로 바꿨다.
+ *   · 타이틀·필드·대화창 초상화·전투 어디서나 같은 종이 화풍. 방향 전환은 종이 접힘, 이동·점프·피격은
+ *     종이가 휘어지는 비틀림, 모든 자세에 종이가 떠 있는 얇은 그림자(PAPERCUT).
  * 그림·도표(2026-12-15 00:30) — 학습·게임 문제의 그림을 새 생성기로 바꾸고 답 노출을 없앴다.
  *   · 문제은행 53,202문항의 그림 3,470개·도표 1,770개를 전수 검사 — 분수 막대에 찍히던 합(6/10),
  *     소수 덧셈 수직선의 정답 위치, 발문과 다른 곱셈 묶음 수, 그릴 수 없는 삼각형 각도를 바로잡았다.
@@ -144,7 +148,7 @@
  *     반격 10→20초, 기본 12→24초, 미니게임 32→64초·95→190초).
  *   · 마스터/재민이 저장 공간 분리는 그대로 — 새 문제 기록도 저장 공간별로 따로 쌓인다.
  */
-const VERSION = 'v-20261215-1500';
+const VERSION = 'v-20261215-1530';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -291,6 +295,24 @@ const PRECACHE = [
   './assets/mario/pm_luigi_walk7.webp',
   './assets/mario/pm_luigi_walk8.webp',
   './assets/mario/pm_luigi_walk9.webp',
+  /* 페이퍼 마리오 캐릭터 통일(2026-12-15 15:30) — 피치·키노피오·적·보스까지 종이 그림 */
+  './assets/mario/pm2_peach.webp',
+  './assets/mario/pm2_toad.webp',
+  './assets/mario/pm2_bluetoad.webp',
+  './assets/mario/pm2_luma.webp',
+  './assets/mario/pm2_goomba.webp',
+  './assets/mario/pm2_koopa.webp',
+  './assets/mario/pm2_boo.webp',
+  './assets/mario/pm2_piranha.webp',
+  './assets/mario/pm2_spiny.webp',
+  './assets/mario/pm2_hammerbro.webp',
+  './assets/mario/pm2_beetle.webp',
+  './assets/mario/pm2_goombaKing.webp',
+  './assets/mario/pm2_kingBoo.webp',
+  './assets/mario/pm2_catherine.webp',
+  './assets/mario/pm2_bowserJr.webp',
+  './assets/mario/pm2_dryBowser.webp',
+  './assets/mario/pm2_bowser.webp',
   './assets/chars/rico_bust.webp',
   './assets/chars/roy_bust.webp',
   './assets/chars/dot_bust.webp'
