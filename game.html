@@ -124,7 +124,8 @@
      재민이 저장은 예전 키 그대로 — 기존 진행 보존. 클라우드도 jaemin-main / master-main 으로 나뉜다.
    65차 — 초기화도 코드별로: 초기화하면 그 저장 공간의 클라우드 슬롯도 함께 비우고(초기화 표식),
      다른 기기에 예전 저장본이 남아 있어도 그 저장 공간만 새 게임으로 맞춘다. */
-  var V = 'v70';
+  /* 69차 — 박물관 전시물 그림·설명 팝업 (70차 뒤에 들어가 화면 표기는 v71) */
+  var V = 'v71';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -3103,6 +3104,69 @@ body.home-left .v3pic-head { padding-left: 104px; }
 }
 .dlg-acts button:first-child { background: linear-gradient(160deg,#FFD44F,#F2A03C); color: #4a2a00; }
 .dlg-acts button:active { transform: translateY(1px); }
+
+/* ══════════ 69차 — 박물관 전시물 상세 팝업(그림 + 이름 + 설명) ══════════ */
+.pk-ex {
+  position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center;
+  background: rgba(8,12,22,.60); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+  animation: pkExFade .16s ease-out;
+}
+@keyframes pkExFade { from { opacity: 0 } to { opacity: 1 } }
+.pk-ex-card {
+  position: relative; display: flex; flex-direction: column; width: min(520px, 100%); max-height: 100%;
+  background: linear-gradient(180deg,#FFFDF6,#F7F0E1); border: 3px solid #E3C276; border-radius: 20px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.45); overflow: hidden;
+}
+@keyframes pkExUp { from { opacity: .5 } to { opacity: 1 } }
+.pk-ex-x {
+  position: absolute; top: 8px; right: 8px; z-index: 3; width: 36px; height: 36px; border: 0; border-radius: 50%;
+  background: rgba(16,20,30,.52); color: #fff; font: inherit; font-size: 15px; font-weight: 900; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.pk-ex-x:active { transform: scale(.94); }
+.pk-ex-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 12px 6px; }
+.pk-ex-pic {
+  position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #2B466B, #0D1626 72%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.10);
+}
+.pk-ex-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pk-ex-pic .em { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 84px; }
+.pk-ex-top { display: flex; align-items: center; gap: 6px; margin: 10px 2px 0; font-size: 10.5px; font-weight: 900; }
+.pk-ex-hall { background: #F3E3BC; color: #8A6A2A; border-radius: 99px; padding: 3px 9px; }
+.pk-ex-hall.empty { background: #E8E8EE; color: #6A6A7A; }
+.pk-ex-stars { margin-left: auto; color: #D89A2A; font-size: 12px; letter-spacing: 1px; }
+.pk-ex-name { margin: 7px 2px 0; font-size: 20px; line-height: 1.25; font-weight: 900; color: #2A2418; }
+.pk-ex-name small { font-size: 12px; font-weight: 800; color: #8A7A5E; margin-left: 5px; }
+.pk-ex-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 2px 0; }
+.pk-ex-tags span { font-size: 10.5px; font-weight: 800; color: #4A5A3A; background: #EDF3E2; border: 1px solid #D6E2C4; border-radius: 7px; padding: 2px 7px; }
+.pk-ex-tags span.warn { color: #8A5A2A; background: #FBEDDC; border-color: #EDD6B8; }
+.pk-ex-desc { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.68; color: #3A3428; }
+.pk-ex-desc b { color: #6A4A12; }
+.pk-ex-meta { margin: 9px 2px 2px; padding-top: 8px; border-top: 1px dashed #E0D2B4; font-size: 11px; line-height: 1.6; color: #6A5C46; }
+.pk-ex-acts { flex: none; display: flex; gap: 6px; padding: 8px 12px 12px; }
+.pk-ex-acts button {
+  flex: 1 1 auto; border: 0; border-radius: 12px; padding: 11px 8px; font: inherit; font-size: 13px; font-weight: 900;
+  background: #F1E7D2; color: #4A3A20; cursor: pointer;
+}
+.pk-ex-acts button.go { background: linear-gradient(160deg,#FFD44F,#F2A03C); color: #4A2A00; }
+.pk-ex-acts button:disabled { opacity: .38; }
+.pk-ex-acts button:active { transform: translateY(1px); }
+/* 가로 화면·낮은 화면: 그림과 설명을 좌우로 놓아 잘리지 않게 */
+@media (min-aspect-ratio: 1/1) and (max-height: 680px) {
+  .pk-ex-card { width: min(800px, 100%); }
+  .pk-ex-body { display: flex; gap: 13px; align-items: flex-start; overflow: hidden; }
+  .pk-ex-pic { flex: 0 0 44%; width: 44%; aspect-ratio: 1 / 1; max-height: calc(100% - 4px); }
+  .pk-ex-text { flex: 1 1 auto; min-width: 0; max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 2px; }
+  .pk-ex-pic .em { font-size: 64px; }
+  .pk-ex-name { font-size: 18px; }
+  .pk-ex-top { padding-right: 40px; }
+}
+@media (min-width: 900px) {
+  .pk-ex-card { width: min(580px, 100%); }
+  .pk-ex-name { font-size: 22px; }
+  .pk-ex-desc { font-size: 13.5px; }
+}
 
 /* ── 테라 배틀 ── */
 .v3-hud .v3-right { bottom: calc(30px + env(safe-area-inset-bottom)); }
@@ -48162,22 +48226,55 @@ window.GLBCHAR = (function () {
     return { ok: ok && d < 0.45, x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), d: +d.toFixed(2), steps: n };
   }
 
-  /* ══════════ 26차 · 박물관 전시 — 기증한 생물을 전시대에 놓는다 ══════════ */
+  /* ══════════ 26차 · 박물관 전시 — 기증한 생물을 전시대에 놓는다 ══════════
+     69차 — 전시물 앞에서 「전시 둘러보기」를 누르면 그 전시물의 그림·이름·설명 팝업이 뜨게 했다.
+     · 관마다 전시대 자리 3곳(MUSEUM_SPOTS)을 데이터로 들고 있다가, 플레이어와 가장 가까운 자리를
+       찾아 그 전시물(아직이면 '빈 전시대') 안내를 띄운다.
+     · 그림은 곤충·해양생물이면 게임에 나오는 3D 모형을 그대로 한 장 찍어(캔버스 스냅샷) 쓰고,
+       식물은 꽃·잎 그림을 그려 넣고, 화석·유물은 전시함 연출 그림에 유물 그림을 얹는다. */
   var MUSEUM_SHOWN = 0;
+  var MUSEUM_SPOTS = {
+    '곤충관': [{ x: -4.8, z: -2.9, y: 1.18 }, { x: -3.6, z: -3.5, y: 1.18 }, { x: -4.7, z: -0.5, y: 1.10 }],
+    '해양관': [{ x: -1.2, z: -3.6, y: 1.18 }, { x: 0, z: -4.0, y: 1.30 }, { x: 1.2, z: -3.6, y: 1.18 }],
+    '식물관': [{ x: 4.8, z: -2.9, y: 1.18 }, { x: 3.6, z: -3.5, y: 1.18 }, { x: 4.7, z: -0.5, y: 1.10 }],
+    '화석·광물관': [{ x: -2.9, z: 2.7, y: 0.95 }, { x: 0, z: 2.9, y: 1.05 }, { x: 2.9, z: 2.7, y: 0.95 }]
+  };
+  var MUSEUM_STANDS = [];      /* [{hall,no,x,z,y,item}] — item 이 null 이면 빈 전시대 */
+  var MUSEUM_SHOW_GRP = null;  /* 전시물 3D 그룹(다시 세울 때 지운다) */
+  var MUSEUM_ART = {};         /* '전시물 그림' 캐시(이름·키 → data URL) */
+  var MUSEUM_POP = null;       /* 지금 떠 있는 전시물 팝업 */
+  var MUSEUM_HALL_HOW = {
+    '곤충관': '풀숲·꽃밭을 걷다 만난 곤충을 채집해 기증해요',
+    '해양관': '낚시하거나 잠수해서 잡은 물고기·조개를 기증해요',
+    '식물관': '들풀·정원에서 꽃과 식물을 캐서 기증해요',
+    '화석·광물관': '★ 갈라진 땅에서 땅고르기(발굴)로 캐낸 화석·유물을 기증해요'
+  };
+
   function buildMuseumDisplays() {
     if (!INT.root || !window.THREE) return;
     const all = (PS.museumItems || []).slice(-12);
-    /* 41차 — 관별로 다른 전시 위치에 놓는다(곤충관 왼쪽 · 해양관 가운데 · 식물관 오른쪽 · 화석·광물관 안쪽) */
-    const HALL_SPOTS = {
-      '곤충관': [{ x: -4.8, z: -2.9, y: 1.18 }, { x: -3.6, z: -3.5, y: 1.18 }, { x: -4.7, z: -0.5, y: 1.10 }],
-      '해양관': [{ x: -1.2, z: -3.6, y: 1.18 }, { x: 0, z: -4.0, y: 1.30 }, { x: 1.2, z: -3.6, y: 1.18 }],
-      '식물관': [{ x: 4.8, z: -2.9, y: 1.18 }, { x: 3.6, z: -3.5, y: 1.18 }, { x: 4.7, z: -0.5, y: 1.10 }],
-      '화석·광물관': [{ x: -2.9, z: 2.7, y: 0.95 }, { x: 0, z: 2.9, y: 1.05 }, { x: 2.9, z: 2.7, y: 0.95 }]
-    };
+    /* 이전에 세운 전시물 그룹은 지우고 새로 세운다(기증할 때마다 겹쳐 쌓이지 않게) */
+    try {
+      if (MUSEUM_SHOW_GRP && MUSEUM_SHOW_GRP.parent) MUSEUM_SHOW_GRP.parent.remove(MUSEUM_SHOW_GRP);
+      (INT.root.children || []).slice().forEach(function (c) {
+        if (c && c.userData && c.userData.museumShow && c.parent) c.parent.remove(c);
+      });
+    } catch (e) { }
+    const grp = new THREE.Group();
+    grp.userData.museumShow = 1;
+    INT.root.add(grp);
+    MUSEUM_SHOW_GRP = grp;
+    /* 41차 — 관별로 다른 전시 위치(곤충관 왼쪽 · 해양관 가운데 · 식물관 오른쪽 · 화석·광물관 안쪽) */
+    MUSEUM_STANDS = [];
     const items = [];
-    Object.keys(HALL_SPOTS).forEach(function (h) {
-      (PS.museumItems || []).slice().reverse().filter(function (i) { return museumItemHall(i) === h; }).slice(0, 3).reverse()
-        .forEach(function (it, i) { items.push({ it: it, sp: HALL_SPOTS[h][i] }); });
+    Object.keys(MUSEUM_SPOTS).forEach(function (h) {
+      const mine = (PS.museumItems || []).slice().reverse().filter(function (i) { return museumItemHall(i) === h; }).slice(0, 3).reverse();
+      MUSEUM_SPOTS[h].forEach(function (sp, i) {
+        const it = mine[i] || null;
+        MUSEUM_STANDS.push({ hall: h, no: i + 1, x: sp.x, z: sp.z, y: sp.y, item: it });
+        if (it) items.push({ it: it, sp: sp });
+        else { try { buildMuseumEmptyStand(grp, h, i + 1, sp); } catch (e) { } }
+      });
     });
     MUSEUM_SHOWN = all.length;
     items.forEach(function (pair) {
@@ -48197,8 +48294,480 @@ window.GLBCHAR = (function () {
       const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.16), new THREE.MeshBasicMaterial({ map: signTexture(String(it.name || '').slice(0, 8), '#FFFDF6', '#4A3A22'), transparent: true }));
       plate.position.set(0, sp.y - 0.02, 0.30); g.add(plate);
       g.position.set(sp.x, 0, sp.z);
-      INT.root.add(g);
+      grp.add(g);
     });
+  }
+  /* 아직 기증하지 않은 자리 — 빈 전시대를 세우고 '비어 있음' 팻말을 단다 */
+  function buildMuseumEmptyStand(root, hall, no, sp) {
+    const hh = Math.max(0.66, sp.y - 0.10);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.29, hh, 14), E3D.toon(0xE7EDF5));
+    post.position.set(sp.x, hh / 2, sp.z); root.add(post);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 16), E3D.toon(0xCFD8E4));
+    top.position.set(sp.x, hh + 0.02, sp.z); root.add(top);
+    const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.40, 14, 1, true), glassMat(0.10));
+    dome.position.set(sp.x, hh + 0.24, sp.z); root.add(dome);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.60, 0.16),
+      new THREE.MeshBasicMaterial({ map: signTexture('비어 있음', '#F2F0EA', '#8A8578'), transparent: true }));
+    plate.position.set(sp.x, hh * 0.62, sp.z + 0.30); root.add(plate);
+  }
+
+  /* ══════════ 69차 — 전시물 그림 만들기 ══════════ */
+  function museumArtKey(it) { return String((it && (it.key || '')) || '') + '|' + String((it && it.name) || ''); }
+  function museumCatEntry(it) {
+    const C = window.CAT || {};
+    const lists = [C.insects, C.plants, C.sea];
+    const key = it && it.key, nm = it && it.name;
+    let byName = null;
+    for (let i = 0; i < lists.length; i++) {
+      const arr = lists[i] || [];
+      for (let j = 0; j < arr.length; j++) {
+        if (key && arr[j].id === key) return arr[j];
+        if (!byName && nm && arr[j].name === nm) byName = arr[j];
+      }
+    }
+    return byName;
+  }
+  function museumHex(c) {
+    let s = String(c || '#8AC85A').replace('#', '');
+    if (s.length === 3) s = s.split('').map(function (x) { return x + x; }).join('');
+    const n = parseInt(s, 16) || 0;
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  function museumShade(c, k) {
+    const o = museumHex(c);
+    const f = function (v) { return Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)))); };
+    return 'rgb(' + f(o.r) + ',' + f(o.g) + ',' + f(o.b) + ')';
+  }
+  /* 박물관 전시함 느낌의 배경(밤빛 벽 + 스포트라이트 + 둥근 받침) */
+  function museumBackdrop(g, S, kind) {
+    const grd = g.createLinearGradient(0, 0, 0, S);
+    if (kind === 'plant') { grd.addColorStop(0, '#21384A'); grd.addColorStop(.58, '#173B33'); grd.addColorStop(1, '#0A1917'); }
+    else { grd.addColorStop(0, '#26405F'); grd.addColorStop(.55, '#16233A'); grd.addColorStop(1, '#0A1120'); }
+    g.fillStyle = grd; g.fillRect(0, 0, S, S);
+    const spot = g.createRadialGradient(S * 0.5, S * 0.28, S * 0.04, S * 0.5, S * 0.36, S * 0.64);
+    spot.addColorStop(0, 'rgba(255,246,214,0.40)');
+    spot.addColorStop(0.55, 'rgba(255,246,214,0.09)');
+    spot.addColorStop(1, 'rgba(255,246,214,0)');
+    g.fillStyle = spot; g.fillRect(0, 0, S, S);
+    const fl = g.createRadialGradient(S * 0.5, S * 0.80, S * 0.02, S * 0.5, S * 0.80, S * 0.34);
+    fl.addColorStop(0, 'rgba(240,246,255,0.50)');
+    fl.addColorStop(0.6, 'rgba(190,208,232,0.18)');
+    fl.addColorStop(1, 'rgba(160,180,210,0)');
+    g.fillStyle = fl;
+    g.beginPath(); g.ellipse(S * 0.5, S * 0.80, S * 0.32, S * 0.10, 0, 0, Math.PI * 2); g.fill();
+  }
+  function museumGlass(g, S) {
+    g.save();
+    g.globalAlpha = 0.085; g.fillStyle = '#FFFFFF';
+    [[0.08, 0.26], [0.46, 0.55]].forEach(function (p) {
+      g.beginPath();
+      g.moveTo(S * p[0], 0); g.lineTo(S * (p[0] + 0.09), 0);
+      g.lineTo(S * (p[1] - 0.14), S); g.lineTo(S * (p[1] - 0.22), S);
+      g.closePath(); g.fill();
+    });
+    g.restore();
+    const vg = g.createRadialGradient(S * 0.5, S * 0.46, S * 0.26, S * 0.5, S * 0.5, S * 0.82);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    g.fillStyle = vg; g.fillRect(0, 0, S, S);
+    g.save();
+    g.strokeStyle = 'rgba(227,194,118,.55)'; g.lineWidth = Math.max(3, S * 0.007);
+    g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, S - g.lineWidth, S - g.lineWidth);
+    g.globalAlpha = 0.75; g.fillStyle = '#E8CE8E';
+    g.font = '800 ' + Math.round(S * 0.025) + 'px system-ui,-apple-system,"Malgun Gothic",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillText('P O K O P I A   M U S E U M', S / 2, S * 0.962);
+    g.restore();
+  }
+  /* 박물관 인장 — 그림 왼쪽 아래에 그 전시물의 그림문자를 작게 찍는다 */
+  function museumSeal(g, S, emoji) {
+    if (!emoji) return;
+    const x = S * 0.118, y = S * 0.838, r = S * 0.074;
+    g.save();
+    const rg = g.createRadialGradient(x, y - r * 0.35, r * 0.1, x, y, r);
+    rg.addColorStop(0, 'rgba(255,253,244,.97)');
+    rg.addColorStop(1, 'rgba(240,226,190,.94)');
+    g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.lineWidth = Math.max(2, S * 0.006); g.strokeStyle = 'rgba(206,174,108,.95)'; g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = Math.round(r * 1.2) + 'px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",serif';
+    g.fillText(String(emoji), x, y + r * 0.05);
+    g.restore();
+  }
+  function museumEmojiOn(g, S, emoji, px, cy) {
+    g.save();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = Math.round(px) + 'px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",serif';
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = S * 0.05; g.shadowOffsetY = S * 0.014;
+    g.fillText(String(emoji || '🪶'), S / 2, cy);
+    g.restore();
+  }
+  /* 게임의 3D 모형을 그대로 한 장 찍는다(투명 배경) — 전시물 그림의 바탕 */
+  function museumShot(build, size, view) {
+    let renderer = null, host = null;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(size, size, false);
+      try { renderer.outputColorSpace = THREE.SRGBColorSpace; } catch (e) { }
+      try { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.22; } catch (e) { }
+      host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-9999px;top:0;width:' + size + 'px;height:' + size + 'px;pointer-events:none;';
+      host.appendChild(renderer.domElement);
+      document.body.appendChild(host);
+      const scene = new THREE.Scene();
+      scene.add(new THREE.AmbientLight(0xffffff, 1.05));
+      const k1 = new THREE.DirectionalLight(0xfff4dc, 2.1); k1.position.set(2.6, 3.8, 3.4); scene.add(k1);
+      const f1 = new THREE.DirectionalLight(0xcfe4ff, 0.95); f1.position.set(-3.2, 1.4, -2.2); scene.add(f1);
+      const r1 = new THREE.DirectionalLight(0xffffff, 0.85); r1.position.set(0, 0.8, -3.6); scene.add(r1);
+      const obj = build();
+      const inner = new THREE.Group();
+      inner.add(obj);
+      inner.rotation.y = 0.42;
+      const outer = new THREE.Group();
+      outer.add(inner);
+      scene.add(outer);
+      outer.updateMatrixWorld(true);
+      /* 보이는 모양(회전 포함)을 기준으로 가운데·크기를 재서 화면 가운데에 맞춰 놓는다 */
+      const box = new THREE.Box3().setFromObject(outer);
+      const c = box.getCenter(new THREE.Vector3());
+      const sz = box.getSize(new THREE.Vector3());
+      outer.position.set(-c.x, -c.y, -c.z);
+      const maxd = Math.max(sz.x, sz.y, sz.z) || 0.4;
+      const fov = 30, dist = (maxd * 0.5) / Math.tan(fov * Math.PI / 360) * (view === 'top' ? 1.95 : 1.8);
+      /* 곤충은 위에서 내려다보는 각도(날개·등딱지가 넓게 보이게), 물고기·해양생물은 옆에서 */
+      const ang = (view === 'top' ? 54 : 15) * Math.PI / 180;
+      const cam = new THREE.PerspectiveCamera(fov, 1, Math.max(0.01, dist * 0.05), dist * 8);
+      cam.position.set(0, dist * Math.sin(ang), dist * Math.cos(ang));
+      cam.lookAt(0, 0, 0);
+      renderer.render(scene, cam);
+      const cv = document.createElement('canvas');
+      cv.width = size; cv.height = size;
+      cv.getContext('2d').drawImage(renderer.domElement, 0, 0);
+      return { canvas: cv, dispose: function () {
+        try { renderer.dispose(); } catch (e) { }
+        try { renderer.forceContextLoss(); } catch (e) { }
+        try { if (host && host.parentNode) host.parentNode.removeChild(host); } catch (e) { }
+      } };
+    } catch (e) {
+      try { if (renderer) { renderer.dispose(); renderer.forceContextLoss(); } } catch (e2) { }
+      try { if (host && host.parentNode) host.parentNode.removeChild(host); } catch (e2) { }
+      return null;
+    }
+  }
+  /* 식물 그림 — 무리(꽃·작물·수생·허브·다육·나무/풀)마다 다른 모양으로 그린다 */
+  function museumPlantDraw(g, S, sp) {
+    const h = hashStr(String(sp.id || '') + '|' + String(sp.name || ''));
+    const rnd = function (n) { return ((h >>> (n % 24)) % 1000) / 1000; };
+    const col = sp.color || '#F28AA8';
+    const cx = S * 0.5, baseY = S * 0.80, topY = S * 0.30;
+    const grp = sp.group || '꽃';
+    const leafC = '#4E8A46', leafD = '#3A6E36';
+    g.save();
+    g.lineCap = 'round';
+    /* 그림자 */
+    g.fillStyle = 'rgba(0,0,0,.28)';
+    g.beginPath(); g.ellipse(cx, baseY + S * 0.012, S * 0.14, S * 0.028, 0, 0, Math.PI * 2); g.fill();
+    if (grp === '수생식물') {
+      g.fillStyle = 'rgba(90,170,216,.35)';
+      g.fillRect(0, baseY - S * 0.02, S, S * 0.24);
+      g.strokeStyle = 'rgba(200,240,255,.45)'; g.lineWidth = S * 0.006;
+      g.beginPath(); g.moveTo(0, baseY - S * 0.02); g.lineTo(S, baseY - S * 0.02); g.stroke();
+    }
+    if (grp === '나무' || grp === '풀') {
+      g.fillStyle = '#6B4A2E'; g.fillRect(cx - S * 0.018, baseY - S * 0.20, S * 0.036, S * 0.20);
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2 + rnd(i) * 0.5;
+        const rr = S * (0.10 + rnd(i + 3) * 0.07);
+        g.fillStyle = i % 3 === 0 ? leafD : (i % 3 === 1 ? leafC : museumShade(col, -0.1));
+        g.beginPath(); g.ellipse(cx + Math.cos(a) * rr, baseY - S * 0.26 + Math.sin(a) * rr * 0.8, S * 0.055, S * 0.045, a, 0, Math.PI * 2); g.fill();
+      }
+    } else {
+      /* 줄기 */
+      g.strokeStyle = leafC; g.lineWidth = S * 0.013;
+      g.beginPath();
+      g.moveTo(cx + (rnd(1) - 0.5) * S * 0.05, baseY);
+      g.quadraticCurveTo(cx - (rnd(2) - 0.5) * S * 0.10, S * 0.55, cx, grp === '작물' ? topY + S * 0.02 : topY + S * 0.10);
+      g.stroke();
+      /* 잎 */
+      const leaves = grp === '허브' ? 5 : 3;
+      for (let i = 0; i < leaves; i++) {
+        const t = 0.22 + i * (0.5 / leaves);
+        const y = baseY - (baseY - topY) * t;
+        const dir = i % 2 ? 1 : -1;
+        g.fillStyle = i % 2 ? leafC : leafD;
+        g.beginPath();
+        g.ellipse(cx + dir * S * 0.045, y, S * 0.072, S * 0.030, dir * (0.5 + rnd(i + 5) * 0.4), 0, Math.PI * 2);
+        g.fill();
+      }
+      if (grp === '작물') {
+        /* 이삭 */
+        g.fillStyle = '#E8C24A';
+        for (let i = 0; i < 7; i++) {
+          const y = topY + S * 0.02 - i * S * 0.026;
+          [-1, 1].forEach(function (d) {
+            g.beginPath(); g.ellipse(cx + d * S * 0.016, y, S * 0.017, S * 0.026, d * 0.5, 0, Math.PI * 2); g.fill();
+          });
+        }
+        g.strokeStyle = '#C89A2A'; g.lineWidth = S * 0.008;
+        g.beginPath(); g.moveTo(cx, topY + S * 0.03); g.lineTo(cx, topY - S * 0.16); g.stroke();
+      } else if (grp === '다육식물') {
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2;
+          g.fillStyle = i % 2 ? museumShade(col, 0.05) : museumShade(col, -0.18);
+          g.beginPath();
+          g.ellipse(cx + Math.cos(a) * S * 0.06, topY + S * 0.10 + Math.sin(a) * S * 0.045, S * 0.05, S * 0.028, a, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else {
+        /* 꽃잎 */
+        const petals = 6 + Math.round(rnd(7) * 3);
+        const fr = S * 0.105;
+        const cxf = cx, cyf = topY + S * 0.03;
+        for (let i = 0; i < petals; i++) {
+          const a = (i / petals) * Math.PI * 2 - Math.PI / 2;
+          const grad = g.createLinearGradient(cxf, cyf - fr, cxf, cyf + fr);
+          grad.addColorStop(0, museumShade(col, 0.30));
+          grad.addColorStop(1, museumShade(col, -0.12));
+          g.fillStyle = grad;
+          g.beginPath();
+          g.ellipse(cxf + Math.cos(a) * fr * 0.62, cyf + Math.sin(a) * fr * 0.62, fr * 0.46, fr * 0.30, a, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = '#F6D75A';
+        g.beginPath(); g.arc(cxf, cyf, fr * 0.34, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(180,120,20,.85)';
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2;
+          g.beginPath(); g.arc(cxf + Math.cos(a) * fr * 0.18, cyf + Math.sin(a) * fr * 0.18, fr * 0.045, 0, Math.PI * 2); g.fill();
+        }
+      }
+    }
+    g.restore();
+  }
+  /* 화석·유물 — 유리 전시함 안에 놓인 모습 */
+  function museumRelicDraw(g, S, it) {
+    g.save();
+    g.strokeStyle = 'rgba(210,228,255,.30)'; g.lineWidth = S * 0.008;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(S * 0.15, S * 0.13, S * 0.70, S * 0.58, S * 0.04);
+    else g.rect(S * 0.15, S * 0.13, S * 0.70, S * 0.58);
+    g.stroke();
+    g.restore();
+    museumEmojiOn(g, S, it && it.icon, S * 0.36, S * 0.44);
+    const y = S * 0.76;
+    g.save();
+    g.fillStyle = 'rgba(255,250,236,.94)';
+    g.fillRect(S * 0.22, y - S * 0.042, S * 0.56, S * 0.084);
+    g.strokeStyle = 'rgba(180,150,90,.6)'; g.lineWidth = S * 0.004; g.strokeRect(S * 0.22, y - S * 0.042, S * 0.56, S * 0.084);
+    g.fillStyle = '#4A3A22';
+    g.font = '900 ' + Math.round(S * 0.038) + 'px system-ui,-apple-system,"Malgun Gothic",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String((it && it.name) || '전시물').slice(0, 14), S * 0.5, y + S * 0.004);
+    g.restore();
+  }
+  function museumArt(inIt) {
+    const it = inIt || {};
+    const k = museumArtKey(it);
+    if (MUSEUM_ART[k]) return MUSEUM_ART[k];
+    const S = 640;
+    let url = '';
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = S;
+      const g = cv.getContext('2d');
+      const sp = museumCatEntry(it);
+      if (sp && (sp.kind === '곤충' || sp.kind === '해양생물')) {
+        museumBackdrop(g, S);
+        let shot = null;
+        try { shot = museumShot(function () { return sp.kind === '곤충' ? bugMesh(sp) : seaMesh(sp); }, 600, sp.kind === '곤충' ? 'top' : 'side'); } catch (e) { shot = null; }
+        if (shot) { try { g.drawImage(shot.canvas, (S - 600) / 2, (S - 600) / 2); } finally { shot.dispose(); } }
+        else museumEmojiOn(g, S, it.icon, S * 0.34, S * 0.48);
+        museumSeal(g, S, it.icon);
+        museumGlass(g, S);
+      } else if (sp && sp.kind === '식물') {
+        museumBackdrop(g, S, 'plant');
+        museumPlantDraw(g, S, sp);
+        museumGlass(g, S);
+      } else {
+        museumBackdrop(g, S, 'relic');
+        museumRelicDraw(g, S, it);
+        museumGlass(g, S);
+      }
+      url = cv.toDataURL('image/jpeg', 0.9);
+    } catch (e) { url = ''; }
+    MUSEUM_ART[k] = url;
+    return url;
+  }
+  /* 빈 전시대 그림 — 점선 유리함과 물음표 */
+  function museumEmptyArt(hall) {
+    const S = 520, cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const g = cv.getContext('2d');
+    try {
+      museumBackdrop(g, S);
+      g.save();
+      g.setLineDash([S * 0.026, S * 0.022]);
+      g.strokeStyle = 'rgba(226,240,255,.55)'; g.lineWidth = S * 0.008;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(S * 0.20, S * 0.20, S * 0.60, S * 0.50, S * 0.05);
+      else g.rect(S * 0.20, S * 0.20, S * 0.60, S * 0.50);
+      g.stroke();
+      g.restore();
+      g.save();
+      g.fillStyle = 'rgba(232,206,142,.75)';
+      g.font = '900 ' + Math.round(S * 0.20) + 'px system-ui,-apple-system,sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('?', S * 0.5, S * 0.45);
+      g.font = '900 ' + Math.round(S * 0.052) + 'px system-ui,-apple-system,"Malgun Gothic",sans-serif';
+      g.fillStyle = 'rgba(230,240,255,.75)';
+      g.fillText(String(hall || ''), S * 0.5, S * 0.62);
+      g.restore();
+      museumGlass(g, S);
+      return cv.toDataURL('image/jpeg', 0.88);
+    } catch (e) { return ''; }
+  }
+
+  /* ══════════ 69차 — 전시물 상세 팝업 ══════════ */
+  function museumStandNear(maxD) {
+    const md = maxD || 2.5;
+    let best = null, bd = md;
+    for (let i = 0; i < MUSEUM_STANDS.length; i++) {
+      const s = MUSEUM_STANDS[i];
+      const d = Math.hypot(P.pos.x - s.x, P.pos.z - s.z);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+  function museumRelicDesc(it) {
+    const nm = String((it && it.name) || '전시물');
+    const jo = museumJosa(nm);
+    if (it && it.cat === '화석') {
+      return nm + jo + ' 땅속에서 캐낸 화석이에요. 오래전에 살던 생물의 뼈나 흔적이 돌처럼 굳은 것이라, 조각마다 생김새와 단단함이 달라요. ★ 갈라진 땅을 땅고르기로 파내면 더 캐낼 수 있어요.';
+    }
+    if (it && it.cat === '유물') {
+      return nm + jo + ' 옛사람들이 쓰던 유물이에요. 누가 언제 만들었는지는 알 수 없지만, 모양과 무늬로 그때의 생활을 짐작할 수 있어요. ★ 갈라진 땅을 땅고르기로 파내면 더 발굴할 수 있어요.';
+    }
+    return nm + jo + ' 박물관에 기증된 소중한 전시물이에요.';
+  }
+  /* 이름 끝소리에 따라 '은/는' */
+  function museumJosa(w) {
+    const s = String(w || '');
+    const c = s.charCodeAt(s.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return '는';
+    return ((c - 0xAC00) % 28 !== 0) ? '은' : '는';
+  }
+  function museumStars(n) {
+    const k = Math.max(0, Math.min(5, n | 0));
+    return '★'.repeat(k) + '☆'.repeat(5 - k);
+  }
+  function museumPopClose() {
+    if (MUSEUM_POP && MUSEUM_POP.parentNode) MUSEUM_POP.parentNode.removeChild(MUSEUM_POP);
+    MUSEUM_POP = null;
+    try { document.removeEventListener('keydown', museumPopKey, true); } catch (e) { }
+  }
+  function museumPopKey(ev) { if (ev && ev.key === 'Escape') museumPopClose(); }
+  function openMuseumExhibit(stand) {
+    if (!stand) { museumOverview(); return null; }
+    museumPopClose();
+    const it = stand.item;
+    const filled = MUSEUM_STANDS.filter(function (s) { return !!s.item; });
+    const idx = it ? filled.indexOf(stand) : -1;
+    const wrap = document.createElement('div');
+    wrap.className = 'pk-ex';
+    const card = document.createElement('div');
+    card.className = 'pk-ex-card';
+    let picHtml = '';
+    let textHtml = '';
+    if (it) {
+      let img = '';
+      try { img = museumArt(it) || ''; } catch (e) { img = ''; }
+      picHtml = img
+        ? '<div class="pk-ex-pic"><img class="pk-ex-img" src="' + img + '" alt="' + esc(it.name || '') + ' 전시물 그림"></div>'
+        : '<div class="pk-ex-pic"><div class="em">' + esc(it.icon || '🪶') + '</div></div>';
+      const sp = museumCatEntry(it);
+      const tags = ['<span>' + esc(it.cat || (sp && sp.kind) || '전시물') + '</span>'];
+      if (sp && sp.group) tags.push('<span>' + esc(sp.group) + '</span>');
+      if (sp && sp.no) tags.push('<span>도감 No.' + (sp.no | 0) + '</span>');
+      if (sp && sp.where) tags.push('<span>서식 ' + esc(sp.where) + '</span>');
+      if (sp && sp.months && window.CAT && CAT.monthText) {
+        const mt = CAT.monthText(sp.months);
+        if (mt) tags.push('<span>볼 수 있는 때 ' + esc(mt) + '</span>');
+      }
+      if (sp && sp.rarityName) tags.push('<span class="warn">희귀도 ' + esc(sp.rarityName) + '</span>');
+      const same = (PS.museumItems || []).filter(function (x) { return x && x.name === it.name; }).length;
+      const desc = sp && sp.desc ? esc(sp.desc) : esc(museumRelicDesc(it));
+      const meta = ['기증일 ' + esc(it.date || '-')];
+      if (same > 1) meta.push('같은 전시물 <b>' + same + '점</b>');
+      meta.push('이 자리는 <b>' + esc(stand.hall) + ' ' + stand.no + '번</b> 전시대예요');
+      textHtml = '<div class="pk-ex-text">' +
+        '<div class="pk-ex-top"><span class="pk-ex-hall">' + esc(stand.hall) + ' ' + stand.no + '번 전시대</span>' +
+        '<span class="pk-ex-stars">' + museumStars(sp ? sp.rarity : 3) + '</span></div>' +
+        '<h3 class="pk-ex-name">' + esc(it.name || '전시물') + (sp && sp.group ? '<small>' + esc(sp.group) + '</small>' : '') + '</h3>' +
+        '<div class="pk-ex-tags">' + tags.join('') + '</div>' +
+        '<p class="pk-ex-desc">' + desc + '</p>' +
+        '<div class="pk-ex-meta">' + meta.join(' · ') + '</div>' +
+        '</div>';
+    } else {
+      picHtml = '<div class="pk-ex-pic"><img class="pk-ex-img" src="' + (museumEmptyArt(stand.hall) || '') + '" alt="빈 전시대"></div>';
+      textHtml = '<div class="pk-ex-text">' +
+        '<div class="pk-ex-top"><span class="pk-ex-hall empty">' + esc(stand.hall) + ' ' + stand.no + '번 전시대</span></div>' +
+        '<h3 class="pk-ex-name">아직 비어 있는 전시대</h3>' +
+        '<p class="pk-ex-desc">여기는 <b>' + esc(stand.hall) + ' ' + stand.no + '번</b> 자리예요.<br>' +
+        esc(MUSEUM_HALL_HOW[stand.hall] || '채집·낚시·발굴로 모아 기증해 보세요') + '. 기증하면 바로 이 전시대에 놓여요.</p>' +
+        '<div class="pk-ex-meta">지금 <b>' + esc(stand.hall) + '</b>에는 ' +
+        MUSEUM_STANDS.filter(function (s) { return s.hall === stand.hall && s.item; }).length + '/3 점이 전시돼 있어요</div>' +
+        '</div>';
+    }
+    card.innerHTML = '<button class="pk-ex-x" aria-label="닫기">✕</button>' +
+      '<div class="pk-ex-body">' + picHtml + textHtml + '</div>' +
+      '<div class="pk-ex-acts"></div>';
+    wrap.appendChild(card);
+    /* 버튼 — 기증 안내 / 이전·다음 / 닫기 */
+    const acts = card.querySelector('.pk-ex-acts');
+    const prevB = document.createElement('button'); prevB.textContent = '◀ 이전';
+    const nextB = document.createElement('button'); nextB.textContent = '다음 ▶';
+    if (!it || filled.length < 2) { prevB.disabled = true; nextB.disabled = true; }
+    const step = function (d) {
+      if (!it || filled.length < 2) return;
+      const j = (idx + d + filled.length) % filled.length;
+      openMuseumExhibit(filled[j]);
+    };
+    prevB.addEventListener('click', function () { step(-1); });
+    nextB.addEventListener('click', function () { step(1); });
+    if (!it) {
+      const goB = document.createElement('button'); goB.className = 'go';
+      goB.textContent = '🎁 기증하러 가기';
+      goB.addEventListener('click', function () { museumPopClose(); openPanel('museum'); });
+      acts.appendChild(goB);
+    } else {
+      acts.appendChild(prevB); acts.appendChild(nextB);
+    }
+    const closeB = document.createElement('button'); closeB.className = it ? 'go' : '';
+    closeB.textContent = '닫기';
+    closeB.addEventListener('click', museumPopClose);
+    acts.appendChild(closeB);
+    /* 바깥(어두운 영역)을 눌러도 닫힌다 */
+    wrap.addEventListener('click', function (ev) { if (ev.target === wrap) museumPopClose(); });
+    card.querySelector('.pk-ex-x').addEventListener('click', museumPopClose);
+    if (it) { try { if (window.SND && SND.tone) SND.tone(660, 0.09, 'triangle', 0.05, 0, 660); } catch (e) { } }
+    document.body.appendChild(wrap);
+    MUSEUM_POP = wrap;
+    try { document.addEventListener('keydown', museumPopKey, true); } catch (e) { }
+    return wrap;
+  }
+  /* 여러 전시물 한눈에 — 관장 대화·전시대가 멀 때 */
+  function museumOverview() {
+    const filled = MUSEUM_STANDS.filter(function (s) { return !!s.item; });
+    const cnt = {};
+    MUSEUM_STANDS.forEach(function (s) { if (s.item) cnt[s.hall] = (cnt[s.hall] || 0) + 1; });
+    const halls = MUSEUM_HALLS.map(function (h) { return '<b>' + h + '</b> ' + (cnt[h] || 0) + '/3'; }).join(' · ');
+    const body = '지금 전시된 생물 <b>' + PS.museum.length + '</b>종 · 기증품 <b>' + PS.museumItems.length + '</b>점<br>' + halls +
+      '<br><small>전시대 앞에서 「전시 둘러보기」를 누르면 그 전시물의 그림과 설명이 커다랗게 펼쳐져요.</small>' +
+      (filled.length ? '<br><br>바로 볼 전시물:' : '<br><br>아직 전시된 것이 없어요 — 기증하면 이곳에 차곡차곡 놓여요.');
+    const acts = filled.map(function (s) {
+      return { label: (s.item.icon || '🪶') + ' ' + s.item.name, run: function () { closeDialog(); openMuseumExhibit(s); } };
+    });
+    acts.push({ label: '닫기', run: closeDialog });
+    showDialog('🏛️ 야부엉 관장의 박물관', body, acts);
   }
 
   function buildInteriorRoom(spec, id) {
@@ -49362,10 +49931,8 @@ window.GLBCHAR = (function () {
     } });
     if (id === 'museum') {
       acts.push({ label: '🎁 생물 기증하기', run: function () { closeDialog(); openPanel('museum'); } });
-      acts.push({ label: '🏛️ 전시 둘러보기', run: function () {
-        closeDialog();
-        showDialog('🏛️ 야부엉 관장의 박물관', '지금 전시된 생물 <b>' + PS.museum.length + '</b>점 · 기증품 <b>' + PS.museumItems.length + '</b>점<br>기증한 생물은 이 전시관의 전시대에 실제로 놓여요.', [{ label: '닫기', run: closeDialog }]);
-      } });
+      /* 69차 — 관장에게 말을 걸어도 전시물 목록에서 바로 골라 그림·설명을 볼 수 있다 */
+      acts.push({ label: '🏛️ 전시 둘러보기', run: function () { closeDialog(); museumOverview(); } });
     }
     acts.push({ label: '닫기', run: closeDialog });
     showDialog(n.name, lines, acts);
@@ -49384,6 +49951,13 @@ window.GLBCHAR = (function () {
     }
     const n = nearestInteriorThing();
     const dec = decorRecNear(2.0);
+    /* 69차 — 박물관: 전시물이 직원보다 가까우면 '전시 둘러보기'가 먼저 나온다 */
+    if (id === 'museum' && !dec) {
+      const st0 = museumStandNear(2.5);
+      const dS = st0 ? Math.hypot(P.pos.x - st0.x, P.pos.z - st0.z) : 99;
+      const dN = n ? Math.hypot(P.pos.x - n.x, P.pos.z - n.z) : 99;
+      if (st0 && dS <= dN) return { label: '전시 둘러보기', icon: '🏛️', run: function () { openMuseumExhibit(st0); } };
+    }
     /* 49차 — 놓은 가구가 직원보다 가까우면 '옮기기·돌리기'가 먼저 나온다 */
     if (dec && (!n || Math.hypot(P.pos.x - dec.x, P.pos.z - dec.z) <= Math.hypot(P.pos.x - n.x, P.pos.z - n.z))) {
       return { label: '🪑 ' + dec.name + ' 옮기기·돌리기', icon: '🪑', run: function () { decorMenu(dec); } };
@@ -49406,8 +49980,11 @@ window.GLBCHAR = (function () {
       const nm = { studio: '스튜디오', wallshop: '벽지 상점', cookshop: '요리 레시피 상점', craftshop: '제작 레시피 상점' }[id] || '상점';
       return { label: nm + ' 이용하기', icon: '🏪', run: function () { const n2 = nearestInteriorThing(); if (n2) talkInteriorNPC(id, n2); else toast('직원에게 말을 걸어 보세요'); } };
     }
+    /* 69차 — 전시물 앞이면 그 전시물의 그림·설명 팝업, 아니면 전시관 안내 */
     if (id === 'museum') return { label: '전시 둘러보기', icon: '🏛️', run: function () {
-      showDialog('박물관 전시', '지금 전시된 생물 <b>' + PS.museum.length + '</b>점 · 화석/유물 <b>' + PS.museumItems.length + '</b>점<br>밖에서 기증하면 이 전시관이 늘어나요.', [{ label: '닫기', run: closeDialog }]);
+      const st = museumStandNear(2.5);
+      if (st) openMuseumExhibit(st);
+      else museumOverview();
     } };
     /* 60차 — 방꾸미기 버튼은 곧바로 '모눈 칸' 방꾸미기로 (가구 목록 창은 모드 안에서 열 수 있다) */
     if (canDecorate(id) && PS.level >= 5) return { label: '방꾸미기 (모눈 칸)', icon: '🎨', run: function () { if (!decoEnter()) openPanel('roomdecor'); } };
@@ -54631,6 +55208,96 @@ window.GLBCHAR = (function () {
         try { openPanel('museum'); } catch (e) { }
         const el2 = document.querySelector('.p3p-halls');
         return el2 ? el2.textContent : null;
+      },
+      /* ══════════ 69차 검증용 — 박물관 전시물 그림·설명 팝업 ══════════ */
+      museum69: {
+        talkDirector: function () {
+          const n = (INT.npcs || [])[0];
+          if (!n) return null;
+          talkInteriorNPC('museum', n);
+          return n.name;
+        },
+        enter: function (items) {
+          if (items && items.length) {
+            PS.museumItems = items.map(function (x) { return JSON.parse(JSON.stringify(x)); });
+            PS.museum = [];
+            saveState();
+          }
+          enterInterior('museum');
+          return this.stands();
+        },
+        rooms: function () {
+          return MUSEUM_SPOTS;
+        },
+        stands: function () {
+          return MUSEUM_STANDS.map(function (s, i) {
+            return { i: i, hall: s.hall, no: s.no, x: s.x, z: s.z, item: s.item ? s.item.name : null };
+          });
+        },
+        goTo: function (i) {
+          const s = MUSEUM_STANDS[i | 0];
+          if (!s) return null;
+          /* 전시대 정면 — 방 안쪽(0,0) 쪽에서 바라보는 방향으로 1.15m 떨어져 선다 */
+          const dx = 0 - s.x, dz = 0 - s.z, dl = Math.hypot(dx, dz) || 1;
+          P.pos.x = clamp(s.x + dx / dl * 0.95, -ROOM.w / 2 + 0.5, ROOM.w / 2 - 0.5);
+          P.pos.z = clamp(s.z + dz / dl * 0.95, -ROOM.d / 2 + 0.5, ROOM.d / 2 - 1.6);
+          P.y = 0; P.target = null;
+          if (playerObj) playerObj.position.set(P.pos.x, P.y, P.pos.z);
+          try { updateCamera(0, true); } catch (e) { }
+          const a = interiorAction();
+          const near = museumStandNear(2.5);
+          return { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), label: a.label,
+            near: near ? { hall: near.hall, no: near.no, item: near.item ? near.item.name : null } : null };
+        },
+        act: function () { const a = interiorAction(); try { a.run(); } catch (e) { return { err: String(e) }; } return this.pop(); },
+        open: function (i) { const s = MUSEUM_STANDS[i | 0]; if (!s) return null; openMuseumExhibit(s); return this.pop(); },
+        openEmpty: function (hall, no) {
+          const s = MUSEUM_STANDS.find(function (x) { return x.hall === hall && x.no === no; });
+          if (!s) return null;
+          openMuseumExhibit(s); return this.pop();
+        },
+        overview: function () { museumOverview(); return { dialog: !!document.querySelector('.p3-dialog'), pop: !!MUSEUM_POP }; },
+        pop: function () {
+          const w = MUSEUM_POP;
+          if (!w) return null;
+          const q = function (sel) { const e = w.querySelector(sel); return e ? e.textContent : null; };
+          const img = w.querySelector('.pk-ex-img');
+          const card = w.querySelector('.pk-ex-card');
+          const pic = w.querySelector('.pk-ex-pic');
+          const cr = card.getBoundingClientRect(), pr = pic.getBoundingClientRect();
+          const body = w.querySelector('.pk-ex-body');
+          const wr = w.getBoundingClientRect();
+          const cs = getComputedStyle(w);
+          return {
+            overlayRect: { x: Math.round(wr.x), y: Math.round(wr.y), w: Math.round(wr.width), h: Math.round(wr.height) },
+            pad: { t: cs.paddingTop, b: cs.paddingBottom, box: cs.boxSizing },
+            hall: q('.pk-ex-hall'), name: q('.pk-ex-name'), tags: q('.pk-ex-tags'),
+            desc: q('.pk-ex-desc'), meta: q('.pk-ex-meta'),
+            imgLen: img ? String(img.getAttribute('src') || '').length : 0,
+            imgKind: img && img.getAttribute('src') ? String(img.getAttribute('src')).slice(0, 22) : null,
+            rect: { x: Math.round(cr.x), y: Math.round(cr.y), w: Math.round(cr.width), h: Math.round(cr.height) },
+            picRect: { x: Math.round(pr.x), y: Math.round(pr.y), w: Math.round(pr.width), h: Math.round(pr.height) },
+            cardScroll: card.scrollHeight, cardClient: card.clientHeight,
+            bodyScroll: body ? body.scrollHeight : null, bodyClient: body ? body.clientHeight : null,
+            vw: window.innerWidth, vh: window.innerHeight,
+            btns: Array.prototype.map.call(w.querySelectorAll('.pk-ex-acts button'), function (b) { return { t: b.textContent, off: !!b.disabled }; })
+          };
+        },
+        next: function () { const b = MUSEUM_POP && MUSEUM_POP.querySelectorAll('.pk-ex-acts button'); if (b && b.length > 1) b[1].click(); return this.pop(); },
+        prev: function () { const b = MUSEUM_POP && MUSEUM_POP.querySelector('.pk-ex-acts button'); if (b) b.click(); return this.pop(); },
+        backdrop: function () { if (MUSEUM_POP) MUSEUM_POP.click(); return { open: !!MUSEUM_POP }; },
+        close: function () { museumPopClose(); return !MUSEUM_POP; },
+        art: function (i) { const s = MUSEUM_STANDS[i | 0]; return s && s.item ? String(museumArt(s.item) || '').slice(0, 30) : null; },
+        artData: function (name, cat, key) {
+          return museumArt({ name: name, icon: '🪶', cat: cat, key: key || null }) || null;
+        },
+        cat: function (i) {
+          const s = MUSEUM_STANDS[i | 0]; if (!s || !s.item) return null;
+          const e = museumCatEntry(s.item);
+          return e ? { id: e.id, kind: e.kind, group: e.group, no: e.no, rarity: e.rarity, desc: String(e.desc || '').slice(0, 40) } : null;
+        },
+        cacheN: function () { return Object.keys(MUSEUM_ART).length; },
+        clearCache: function () { MUSEUM_ART = {}; return true; }
       },
       coins: function () { return PS.coins; },
       /* 41차 검증용 — 실내 직원(나옹 점장 등)과 대화 */
