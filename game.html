@@ -9,12 +9,110 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>재민's 리코와 로드의 모험</title>
 <script>
+/* 64차 — 재민이 저장 · 마스터 저장 공간 완전 분리
+   · 마스터 코드(MNR1004)로 들어온 탭은 모든 저장 키에 'master:' 를 붙여 따로 저장한다.
+     (포코피아·테라 배틀·퍼즐·오늘의 미션·문제 이력·클라우드 시각·설정까지 전부)
+   · 재민이(입장 코드)는 지금까지 쓰던 키를 그대로 쓴다 — 기존 진행이 1바이트도 바뀌지 않는다.
+   · 마스터 여부는 sessionStorage 에만 남긴다: 새로고침해도 마스터 저장 그대로 이어지고,
+     탭·앱을 닫으면 재민이 저장으로 돌아간다(아이가 마스터로 남지 않게).
+   · 저장 접근을 Storage.prototype 한 곳에서 갈라 준다 → 빠뜨리는 키가 없다. */
+(function () {
+  'use strict';
+  var K = 'pk.master.session.v1';
+  var master = false;
+  try { master = sessionStorage.getItem(K) === '1'; } catch (e) { master = false; }
+  var NS = master ? 'master:' : '';
+  window.__SAVE_NS = master ? 'master' : 'jaemin';
+  window.__MASTER_SESSION_INIT = master;
+
+  /* 두 저장 공간이 똑같이 봐야 하는 키 — 게임 진행이 아니거나, 다른 앱(공부 스케줄러)이 쓰는 것 */
+  var SHARED = { 'study-scheduler.state.v1': 1, 'pokostudy.sync.url': 1, 'peerjs': 1, 'pk.fresh.last': 1 };
+  function map(k) {
+    if (typeof k !== 'string') return k;
+    if (k.slice(0, 7) === 'master:') return k;
+    if (SHARED[k]) return k;
+    return NS + k;
+  }
+  window.__SAVE_KEY_MAP = map;
+
+  var base = {
+    getItem: localStorage.getItem, setItem: localStorage.setItem,
+    removeItem: localStorage.removeItem, key: localStorage.key, clear: localStorage.clear
+  };
+  try {
+    var proto = Object.getPrototypeOf(window.localStorage);
+    if (proto && !proto.__pkNs) {
+      proto.__pkNs = true;
+      proto.getItem = function (k) { return base.getItem.call(this, this === window.sessionStorage ? k : map(k)); };
+      proto.setItem = function (k, v) { return base.setItem.call(this, this === window.sessionStorage ? k : map(k), v); };
+      proto.removeItem = function (k) { return base.removeItem.call(this, this === window.sessionStorage ? k : map(k)); };
+      /* clear() 는 지금 저장 공간의 키만 지운다 — 다른 저장 공간은 건드리지 않는다 */
+      proto.clear = function () {
+        if (this === window.sessionStorage) return base.clear.call(this);
+        var ks = [], i, k, wantMaster = !!NS;
+        for (i = 0; i < this.length; i++) {
+          k = base.key.call(this, i);
+          if (!k || SHARED[k]) continue;
+          if ((k.slice(0, 7) === 'master:') === wantMaster) ks.push(k);
+        }
+        for (i = 0; i < ks.length; i++) { try { base.removeItem.call(this, ks[i]); } catch (e) { } }
+      };
+    }
+  } catch (e) { }
+
+  /* 마스터 진행을 그대로 마스터 저장으로 한 번 복사할 때 쓰는 키 목록(게임 진행만) */
+  var GAME_KEYS = ['pokestudy.v1', 'violet3d.v2', 'poko3d.v3', 'pokestudy.pzpref.v1', 'pokestudy.pzbest.v1',
+    'pokestudy.pzstory.v2', 'pokestudy.pzstory.v1', 'pokestudy.pzresume.v1', 'pokestudy.pzmission.v1',
+    'pokestudy.quizHistory.v1', 'jaemin_shared_quiz_history_v1'];
+
+  window.PKNS = {
+    master: function () { return window.__SAVE_NS === 'master'; },
+    label: function () { return window.__SAVE_NS === 'master' ? '마스터 저장' : '재민이 저장'; },
+    prefix: function () { return window.__SAVE_NS === 'master' ? 'master:' : ''; },
+    raw: function () { return base; },
+    /* 저장 공간 전환 — 섞이지 않게 새로고침하며 깨끗하게 갈아 끼운다 */
+    switchTo: function (on) {
+      try { if (on) sessionStorage.setItem(K, '1'); else sessionStorage.removeItem(K); } catch (e) { }
+      try {
+        var d = document.createElement('div');
+        d.id = 'nsSwitchOverlay';
+        d.style.cssText = 'position:fixed;inset:0;z-index:30000;background:rgba(255,253,247,.97);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-weight:900;color:#5A4A32;font-size:15px;text-align:center;padding:24px';
+        d.innerHTML = '<div style="font-size:38px">' + (on ? '🔑' : '🎒') + '</div><div>' + (on ? '마스터 저장으로 전환 중…' : '재민이 저장으로 전환 중…') + '</div>' +
+          '<div style="font-size:12px;font-weight:700;color:#8A7A5E">' + (on ? '재민이 진행은 그대로 남아 있어요' : '마스터 진행은 그대로 남아 있어요') + '</div>';
+        document.body.appendChild(d);
+      } catch (e) { }
+      try { location.reload(); return true; } catch (e) { return false; }
+    },
+    /* 재민이 저장의 게임 진행을 마스터 저장으로 한 번 복사(마스터 저장은 덮어씀) */
+    copyJaeminToMaster: function () {
+      var n = 0, i, v;
+      for (i = 0; i < GAME_KEYS.length; i++) {
+        v = null;
+        try { v = base.getItem.call(window.localStorage, GAME_KEYS[i]); } catch (e) { v = null; }
+        if (v == null) continue;
+        try { base.setItem.call(window.localStorage, 'master:' + GAME_KEYS[i], v); n++; } catch (e) { }
+      }
+      return n;
+    },
+    /* 마스터 저장에 진행이 있는지(설정 화면 안내용) */
+    hasMasterSave: function () {
+      try {
+        return !!(base.getItem.call(window.localStorage, 'master:poko3d.v3') || base.getItem.call(window.localStorage, 'master:violet3d.v2'));
+      } catch (e) { return false; }
+    }
+  };
+})();
+</script>
+<script>
 /* 36차 — 새 버전(서비스 워커) 감지:
    폰에 예전 화면이 캐시로 남아 '고쳤는데 그대로'로 보이는 일을 막는다.
    · 이 페이지도 sw.js 를 직접 등록하고, 새 워커가 활성화되면 한 번만 새로고침한다.
    · 게임을 하는 중(게임 화면)이면 끊지 않고, 게임 선택 화면으로 돌아왔을 때 적용한다. */
 (function () {
-  var V = 'v63';
+/* 64차 — 재민이 · 마스터 저장 공간 분리:
+     마스터 코드로 들어온 탭은 모든 저장 키를 'master:' 이름공간에 따로 저장한다(아래 head 스크립트).
+     재민이 저장은 예전 키 그대로 — 기존 진행 보존. 클라우드도 jaemin-main / master-main 으로 나뉜다. */
+  var V = 'v64';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -12379,11 +12477,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       $('#scr-gate').innerHTML = html;
       const submit = function () {
         const v = $('#gateCode').value;
+        /* 64차 — 마스터 코드는 마스터 저장(따로 된 진행)으로 들어간다 */
         if (S.isMasterCode(v)) {
-          S.setMaster(true);
           SND.fanfare();
-          UI.go('home');
-          UI.toast('🔑 마스터 모드 — 언제든 자유롭게 모험할 수 있어요');
+          S.setMaster(true);
+          return;
+        }
+        /* 마스터 저장에 있다가 재민이 입장 코드를 넣으면 재민이 저장으로 돌아간다 */
+        if (window.PKNS && PKNS.master() && S.checkEntryCode(v)) {
+          SND.fanfare();
+          S.setMaster(false);
           return;
         }
         if (S.checkEntryCode(v)) {
@@ -12460,7 +12563,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         '<h3>🔑 마스터코드</h3>' +
         /* 24차 — 실제 마스터 코드는 절대 화면에 띄우지 않는다. 형식 예시는 입장 코드와
            전혀 다른 더미(STUDY-0000)만 보여 준다. */
-        '<div class="msub">마스터코드를 입력하면 오늘 모험을 이어갈 수 있어요.<br>형식 예: <b>STUDY-0000</b> (실제 코드와 다른 예시예요)</div>' +
+        '<div class="msub">마스터코드를 입력하면 오늘 모험을 이어갈 수 있어요.<br>형식 예: <b>STUDY-0000</b> (실제 코드와 다른 예시예요)<br><b>♾ 를 고르면 마스터 저장</b>으로 들어가요 — 재민이 진행과 따로 저장돼요.</div>' +
         '<label class="pin-lab">마스터코드<input class="gate-input" id="mlCode" placeholder="STUDY-0000" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"></label>' +
         '<div class="pin-err" id="mlErr"></div>' +
         '<div class="modal-btns" id="mlBtns">' +
@@ -12485,10 +12588,10 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         const left = S.extraLeftMs();
         $('#modal-root').innerHTML = '<div class="modal-back" id="mlBack2"><div class="modal">' +
           '<h3>🔓 마스터 확인</h3>' +
-          '<div class="msub">오늘 모험을 어떻게 열까요?</div>' +
+          '<div class="msub">오늘 모험을 어떻게 열까요?<br><b>♾ 를 고르면 마스터 저장</b>으로 들어가요 — 재민이 진행과 따로 저장돼요.</div>' +
           '<div class="modal-btns">' +
           '<button class="btn primary wide" id="mlExt"' + (left > 0 ? '' : ' disabled') + '>⏱ +1시간 연장' + (left > 0 ? '' : ' (한도 사용)') + '</button>' +
-          '<button class="btn blue wide" id="mlUnlimited">♾ 오늘 무제한</button>' +
+          '<button class="btn blue wide" id="mlUnlimited">♾ 마스터 저장으로 (무제한)</button>' +
           '<button class="btn wide" id="mlClose2">닫기</button>' +
           '</div></div></div>';
         $('#mlClose2').addEventListener('click', function () { $('#modal-root').innerHTML = ''; });
@@ -12504,11 +12607,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         });
         const unl = $('#mlUnlimited');
         unl.addEventListener('click', function () {
-          S.setMaster(true);
           $('#modal-root').innerHTML = '';
           SND.fanfare();
-          UI.toast('오늘은 무제한 모험 모드예요!');
-          UI.go('home');
+          S.setMaster(true);
         });
       };
       $('#mlOk').addEventListener('click', submit);
@@ -13374,8 +13475,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         (S.gateUnlocked() ? '오늘은 열렸어요' : '오늘의 공부 미션을 마치면 열려요') + '</div></span>' +
         '<button class="chip" id="gateManage">' + (S.gateUnlocked() ? '상태' : '열기') + '</button></div>' +
         '<div class="set-row"><span class="si">🔑</span><span class="sl">마스터 코드' +
-        '<div class="sd">' + (S.isMaster() ? '켜짐 · 입장 코드와 시간 제한 없이 언제든 접속' : '꺼짐 · 코드로 입장·시간 연장') + '</div></span>' +
+        '<div class="sd">' + (S.isMaster() ? '켜짐 · 마스터 저장으로 접속 중 (입장 코드·시간 제한 없음)' : '꺼짐 · 코드로 입장·시간 연장') + '</div></span>' +
         (S.isMaster() ? '<button class="chip" id="masterOff">해제</button>' : '<button class="chip" id="masterOn">입력</button>') + '</div>' +
+        '<div class="set-row"><span class="si">💾</span><span class="sl">지금 저장 공간<div class="sd">' +
+        (S.isMaster()
+          ? '마스터 저장 — 재민이 저장과 따로 저장돼요 (서로 섞이지 않아요)'
+          : '재민이 저장 — 마스터 저장과 따로 저장돼요 (서로 섞이지 않아요)') + '</div></span>' +
+        (S.isMaster() ? '<button class="chip" id="nsToJaemin">재민이로</button>' : '<button class="chip" id="nsToMaster">마스터로</button>') + '</div>' +
+        (S.isMaster()
+          ? '<button class="set-row" id="nsCopy" style="width:100%;text-align:left"><span class="si">🧬</span><span class="sl">재민이 진행을 마스터로 가져오기<div class="sd">한 번만 복사해요 — 마스터 저장의 진행을 덮어써요</div></span><span style="color:#B9A98E">›</span></button>'
+          : '') +
         '</div>';
 
       html += '<div class="sec-title">제작자에게<span class="line"></span></div>';
@@ -13446,11 +13555,16 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (mOn) mOn.addEventListener('click', function () { SND.tap(); UI.openMasterLock(); });
       const mo = $('#masterOff');
       if (mo) mo.addEventListener('click', function () {
-        S.setMaster(false);
         SND.tap();
-        UI.toast('마스터 모드를 해제했어요');
-        UI.renderSettings();
+        S.setMaster(false);
       });
+      /* 64차 — 저장 공간(재민이 · 마스터) 바꾸기 */
+      const nsM = $('#nsToMaster');
+      if (nsM) nsM.addEventListener('click', function () { SND.tap(); UI.openMasterLock(); });
+      const nsJ = $('#nsToJaemin');
+      if (nsJ) nsJ.addEventListener('click', function () { SND.tap(); S.setMaster(false); });
+      const nsC = $('#nsCopy');
+      if (nsC) nsC.addEventListener('click', function () { SND.tap(); UI.confirmCopy(); });
       $('#gateManage').addEventListener('click', function () {
         SND.tap();
         if (S.gateUnlocked()) UI.toast('오늘의 게임은 이미 열려 있어요');
@@ -13479,13 +13593,42 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       $('#resetAll').addEventListener('click', function () { UI.confirmReset(); });
     },
 
+    /* 64차 — 재민이 진행을 마스터 저장으로 한 번 복사(마스터 저장은 덮어씀) */
+    confirmCopy: function () {
+      const had = window.PKNS ? PKNS.hasMasterSave() : false;
+      const html = '<div class="modal-back" id="cpBack"><div class="modal">' +
+        '<h3>🧬 재민이 진행 가져오기</h3>' +
+        '<div class="msub">지금 <b>재민이 저장</b>의 진행(파트너·도감·코인·방꾸미기·가방·문제 이력)을<br><b>마스터 저장</b>으로 그대로 복사해요.' +
+        (had ? '<br><b style="color:#C0402B">마스터 저장에 있던 진행은 지워지고 이 진행으로 바뀝니다.</b>' : '<br>마스터 저장은 아직 비어 있어요.') +
+        '<br>재민이 저장은 그대로 남아요.</div>' +
+        '<div class="modal-btns"><button class="btn primary wide" id="cpYes">복사하기</button>' +
+        '<button class="btn wide" id="cpNo">취소</button></div></div></div>';
+      $('#modal-root').innerHTML = html;
+      $('#cpNo').addEventListener('click', function () { $('#modal-root').innerHTML = ''; });
+      $('#cpBack').addEventListener('click', function (e) { if (e.target.id === 'cpBack') $('#modal-root').innerHTML = ''; });
+      $('#cpYes').addEventListener('click', function () {
+        let n = 0;
+        try { n = PKNS.copyJaeminToMaster(); } catch (e) { }
+        $('#modal-root').innerHTML = '';
+        if (!n) { UI.toast('복사할 재민이 진행이 없어요'); return; }
+        /* 메모리에도 같이 넣어 둔다 — 새로고침 직전 저장이 엣 상태를 다시 쓰지 않게 */
+        try {
+          const raw = PKNS.raw().getItem.call(localStorage, 'master:pokestudy.v1');
+          if (raw && S.importJSON) S.importJSON(raw);
+        } catch (e) { }
+        UI.toast('🧬 ' + n + '개 저장을 마스터로 복사했어요 — 화면을 새로 고칩니다');
+        setTimeout(function () { try { location.reload(); } catch (e) { } }, 700);
+      });
+    },
+
     confirmReset: function () {
         /* 메인 설정의 초기화는 세 게임을 한꺼번에 지운다.
            (게임 안 설정의 초기화는 그 게임 데이터만 지운다 — violet3d.js / pokopia3d.js / puzzle.js) */
         const html = '<div class="modal-back" id="rsBack"><div class="modal">' +
           '<h3>정말 처음부터 시작할까요?</h3>' +
           '<div class="msub"><b>바이올렛 · 포코피아 · 뿌요테트리스 3개 게임이 모두 초기화됩니다.</b><br>' +
-          '파트너, 도감, 코인, 오답 노트도 함께 지워져요.</div>' +
+          '파트너, 도감, 코인, 오답 노트도 함께 지워져요.<br>' +
+          '<b>지금은 ' + (window.PKNS ? PKNS.label() : '이 기기 저장') + '만 지워져요 — 다른 저장 공간의 진행은 그대로 남아요.</b></div>' +
           '<div class="modal-btns"><button class="btn primary wide" id="rsYes">3개 게임 모두 지우기</button>' +
           '<button class="btn wide" id="rsNo">취소</button></div></div></div>';
         $('#modal-root').innerHTML = html;
@@ -23679,7 +23822,7 @@ window.HERO3D = (function () {
         '<b>어떤 부탁이 있나요?</b><br>· 포켓몬 ○○ 잡아 오기 · 재료 모아 오기 · 가공품 전달<br>· 배틀 상대가 되어 주기 · 사진 찍어 오기 · 길 안내<br>· 음식 만들어 주기 · 도구 빌려주기<br><br>' +
         '<b>보상</b><br>· 코인·경험치·재료·희귀 아이템. 일부는 <b>특별한 포켓몬</b>을 소개해 줘요.<br><br>' +
         '<b>진행 방법</b><br>1) 사람에게 말을 걸어 「📋 부탁 받기」<br>2) 📊 진행상황에서 목표 확인<br>3) 완료하면 그 사람에게 돌아가 보고<br><br>' +
-        '<b>일상 팁</b><br>· 하루 <b>누적 2시간</b>까지 플레이할 수 있어요(학습 미션 100%로 늘어나요).<br>· 마스터코드는 1시간 연장·해제용이고, 그 시간은 누적에 들어가지 않아요.<br>· 저장은 💾 저장하기(또는 「저장하고 나가기」)로 해요.' +
+        '<b>일상 팁</b><br>· 하루 <b>누적 2시간</b>까지 플레이할 수 있어요(학습 미션 100%로 늘어나요).<br>· 마스터코드는 1시간 연장·해제용이고, 그 시간은 누적에 들어가지 않아요.<br>· <b>마스터 저장</b>은 재민이 저장과 따로 저장돼요 — 마스터 코드로 들어가면 마스터 진행으로 이어지고, 재민이 진행은 그대로 남아요.<br>· 저장은 💾 저장하기(또는 「저장하고 나가기」)로 해요.' +
         '<br><br><b>서브 퀘스트 예시</b><br>· 포켓몬 3마리 잡아 오기<br>· 재료 5개 모아 오기<br>· 배틀 상대 되어 주기<br>· 사진 찍어 오기(📷)<br>· 요리 만들어 주기(🥪)<br><br>보상이 큰 부탁은 대개 <b>배틀·희귀 재료</b>예요. 매일 5개만 해도 코인이 꾸준히 쌓여요.'
     },
     {
@@ -46844,7 +46987,8 @@ window.GLBCHAR = (function () {
         '· 로사에게 다시 물어보면 언제든 이 공략을 열 수 있어요(안내소 → 로사).<br><br>' +
         '<b>⑥ 저장</b><br>' +
         '· 자동 저장은 없어요. 가방·설정의 <b>💾 저장하기</b>를 누르거나, 나갈 때 「저장하고 나가기」를 눌러 주세요.<br>' +
-        '· 저장하지 않고 끄면 마지막으로 저장한 시점으로 돌아가요.' +
+        '· 저장하지 않고 끄면 마지막으로 저장한 시점으로 돌아가요.<br>' +
+        '· <b>재민이 저장</b>과 <b>마스터 저장</b>은 완전히 따로예요 — 마스터 코드로 들어가면 마스터 진행으로 시작하고, 둘은 서로 섞이지 않아요(서로 다른 클라우드 칸도 써요).' +
         '<br><br><b>⑦ 처음 30분 추천 순서</b><br>' +
         '1) 안내소에 들러 <b>초반 도구 꾸러미</b>를 받아요(탐험모자·잠자리채·낚싯대·새총).<br>' +
         '2) 집 앞 <b>이브이</b>와 대화 → 쓰다듬기로 친해져요.<br>' +
@@ -57349,7 +57493,8 @@ window.GLBCHAR = (function () {
 })();
 
 /* 🧭 셸 — 세션 전용 마스터 코드 · 휴대폰 뒤로가기
-   · MNR-1004 는 이번 실행(메모리)에서만 유효. 페이지를 닫거나 새로고침하면 해제된다.
+   · MNR-1004 세션: 64차부터 마스터는 자기 저장 공간(master:)으로 따로 저장된다.
+     표시는 sessionStorage 에만 — 새로고침해도 마스터 저장 그대로, 탭을 닫으면 재민이 저장으로.
    · 모든 게임 모드에 항상 보이는 '홈으로' 버튼.
    · '홈으로'를 누르면 그 게임은 끝난다 — 자동 저장도, 30초 이어하기도 없다.
    · 뒤로가기(popstate)는 게임 안의 이전 화면으로 이동한다. */
@@ -57372,14 +57517,19 @@ window.GLBCHAR = (function () {
 
   const origGateUnlocked = S.gateUnlocked.bind(S);
   const origTimeUp = S.timeUp.bind(S);
-  window.__MASTER_SESSION = false;
+  /* 64차 — 마스터는 이제 자기 저장 공간(master:)을 쓴다.
+     이 탭이 마스터 저장으로 열렸는지는 sessionStorage 표시(pk.master.session.v1)로 판별한다.
+     새로고침해도 그대로 마스터 저장이고, 탭·앱을 닫으면 재민이 저장으로 돌아간다. */
+  window.__MASTER_SESSION = !!(window.PKNS ? PKNS.master() : window.__MASTER_SESSION_INIT);
 
   S.isMaster = function () { return !!window.__MASTER_SESSION; };
   S.setMaster = function (on) {
     window.__MASTER_SESSION = !!on;
     if (on) window.__MASTER_AT = Date.now();
     S.state.master = false;              // 저장소에는 절대 남기지 않는다
-    S.save();
+    try { S.save(); } catch (e) { }
+    /* 저장 공간을 통째로 갈아 끼운다 — 재민이 저장과 마스터 저장이 섞이지 않게 */
+    if (window.PKNS) { try { PKNS.switchTo(!!on); return; } catch (e) { } }
   };
   S.gateUnlocked = function () {
     return !!window.__MASTER_SESSION || origGateUnlocked();
@@ -57388,13 +57538,13 @@ window.GLBCHAR = (function () {
     if (window.__MASTER_SESSION) return false;
     return origTimeUp();
   };
+  /* 64차 — 마스터 표시는 sessionStorage 에 있고 새로고침으로는 지워지지 않는다.
+     탭·앱을 닫으면 브라우저가 지워 주므로 아이가 마스터로 남지 않는다.
+     (그래서 pagehide·beforeunload 에서 지우던 예전 처리는 없앴다.) */
   function clearMaster() {
     if (!window.__MASTER_SESSION) return;
-    window.__MASTER_SESSION = false;
-    try { S.state.master = false; S.save(); } catch (e) { }
+    try { if (window.PKNS) PKNS.switchTo(false); else window.__MASTER_SESSION = false; } catch (e) { window.__MASTER_SESSION = false; }
   }
-  window.addEventListener('pagehide', clearMaster);
-  window.addEventListener('beforeunload', clearMaster);
   // 탭이 백그라운드로 완전히 내려가도(모바일) 세션은 앱이 살아있는 동안만 유지한다.
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' && window.__MASTER_HARD_EXIT) clearMaster();
@@ -58194,7 +58344,7 @@ window.GLBCHAR = (function () {
       '<div class="modal bk-modal">' +
       '<button class="bk-x" id="bkX" aria-label="닫기">✕</button>' +
       '<h3 style="padding-right:34px">📤 저장 데이터 내보내기</h3>' +
-      '<div class="msub">지금 이 기기의 진행 상황을 그대로 담았어요' + (isDirty() ? ' (게임 중 저장하지 않은 변경도 포함)' : '') + '</div>' +
+      '<div class="msub"><b>' + (window.PKNS ? PKNS.label() : '이 기기') + '</b>의 진행 상황을 그대로 담았어요' + (isDirty() ? ' (게임 중 저장하지 않은 변경도 포함)' : '') + '</div>' +
       '<div class="bk-cloud"><div class="t"><b id="bkCloudState">☁️ 클라우드 상태 확인 중…</b><small>저장하기를 누르면 자동으로 올라가요</small></div>' +
       '<button class="btn" id="bkCloudSync">☁️ 지금 동기화</button></div>' +
       sumHtml(bundle.keys) +
@@ -58275,7 +58425,7 @@ window.GLBCHAR = (function () {
       try { o = normalize(raw); } catch (e) { msg('불러오지 못했어요: ' + e.message, 'err'); hideConfirm(); return; }
       var c = document.getElementById('bkConfirm');
       c.innerHTML =
-        '<div class="t">현재 기기의 저장 데이터를 덮어쓰고 불러온 데이터로 이어할까요?</div>' +
+        '<div class="t">현재 ' + (window.PKNS ? PKNS.label() : '기기 저장') + '를 덮어쓰고 불러온 데이터로 이어할까요?</div>' +
         '<div class="s">' + from + ' · ' + (o.exportedAt ? new Date(o.exportedAt).toLocaleString('ko-KR') + ' 내보냄' : '내보낸 시각 없음') +
         '<br>되돌릴 수 없어요. 지금 상태를 먼저 <b>내보내기</b> 해 두면 안전해요.<br>오늘 플레이 시간은 이 기기 기준으로 유지돼요.</div>' +
         sumHtml(o.keys) +
@@ -58311,7 +58461,9 @@ window.GLBCHAR = (function () {
    · 검증은 window.__CLOUD_SLOT='test_e2e_47' 처럼 슬롯을 바꿔서 한다(운영 슬롯 jaemin-main 보호). */
 (function () {
   'use strict';
-  var DEFAULT_SLOT = 'jaemin-main';
+  /* 64차 — 마스터는 자기 클라우드 슬롯(master-main)을 쓴다.
+     재민이 슬롯(jaemin-main)은 마스터 모드에서 절대 읽지도 쓰지도 않는다. */
+  var DEFAULT_SLOT = (window.PKNS && PKNS.master()) ? 'master-main' : 'jaemin-main';
   var K_TS = 'pokestudy.cloud.localTs';
   var K_SLOT = 'pokestudy.cloud.slot';
   var st = { state: 'idle', at: 0, msg: '', busy: false };
@@ -58320,7 +58472,12 @@ window.GLBCHAR = (function () {
   function api() { try { return (window.STORE && STORE.CLOUD_URL) || ''; } catch (e) { return ''; } }
   function slot() {
     try { if (window.__CLOUD_SLOT) return String(window.__CLOUD_SLOT); } catch (e) { }
-    try { return localStorage.getItem(K_SLOT) || DEFAULT_SLOT; } catch (e) { return DEFAULT_SLOT; }
+    try {
+      var v = localStorage.getItem(K_SLOT) || DEFAULT_SLOT;
+      /* 안전장치 — 마스터 저장인데 재민이 슬롯이 잡히면 절대 쓰지 않는다 */
+      if (window.PKNS && PKNS.master() && v === 'jaemin-main') v = 'master-main';
+      return v;
+    } catch (e) { return DEFAULT_SLOT; }
   }
   function ts() { try { return Number(localStorage.getItem(K_TS) || 0) || 0; } catch (e) { return 0; } }
   function setTs(v) { try { localStorage.setItem(K_TS, String(v || 0)); } catch (e) { } }
@@ -58333,16 +58490,18 @@ window.GLBCHAR = (function () {
   }
 
   function label() {
+    /* 64차 — 어느 저장 공간의 클라우드인지 함께 보여 준다(마스터 · 재민이) */
+    var tag = (window.PKNS && st.state !== 'idle') ? (PKNS.label() + ' ☁️ ') : '';
     switch (st.state) {
-      case 'checking': return '확인 중…';
-      case 'pushing': return '올리는 중…';
-      case 'pulling': return '내려받는 중…';
-      case 'ok': return '연결됨' + (st.at ? ' · 마지막 ' + whenText(st.at) : '');
-      case 'protect': return '연결됨 · 이 기기의 저장본을 지키는 중 (자동으로 덮어쓰지 않아요)';
-      case 'empty': return '연결됨 · 클라우드에 저장본이 아직 없어요';
-      case 'offline': return '연결 안 됨 — ' + (st.msg || '인터넷이 없거나 잠시 문제가 있어요');
-      case 'error': return '오류 — ' + (st.msg || '알 수 없음');
-      default: return '대기 중';
+      case 'checking': return tag + '확인 중…';
+      case 'pushing': return tag + '올리는 중…';
+      case 'pulling': return tag + '내려받는 중…';
+      case 'ok': return tag + '연결됨' + (st.at ? ' · 마지막 ' + whenText(st.at) : '');
+      case 'protect': return tag + '연결됨 · 이 기기의 저장본을 지키는 중 (자동으로 덮어쓰지 않아요)';
+      case 'empty': return tag + '연결됨 · 클라우드에 저장본이 아직 없어요';
+      case 'offline': return tag + '연결 안 됨 — ' + (st.msg || '인터넷이 없거나 잠시 문제가 있어요');
+      case 'error': return tag + '오류 — ' + (st.msg || '알 수 없음');
+      default: return tag + '대기 중';
     }
   }
   function setState(s, msg, at) {
@@ -58510,7 +58669,7 @@ window.GLBCHAR = (function () {
       if (!e || !e.keys) { setState('empty'); toast('☁️ 클라우드에 저장본이 아직 없어요'); return false; }
       setState('ok', '', e.updatedAt);
       ask('☁️ 클라우드 저장본으로 이어할까요?',
-        whenText(e.updatedAt) + '에 저장된 저장본이에요.<br>이 기기의 저장 데이터를 덮어씁니다. 되돌릴 수 없어요.',
+        whenText(e.updatedAt) + '에 저장된 저장본이에요.<br>이 기기의 <b>' + (window.PKNS ? PKNS.label() : '저장 데이터') + '</b>를 덮어씁니다. 되돌릴 수 없어요.',
         function () {
           var ov = overlay('클라우드 저장본을 불러오는 중…');
           if (!apply(e)) { if (ov.parentNode) ov.parentNode.removeChild(ov); return; }
