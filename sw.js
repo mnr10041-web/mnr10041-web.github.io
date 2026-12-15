@@ -163,7 +163,7 @@
  *   · 타이틀 「📖 엔딩 도감 (N/10)」에서 해금/미해금(힌트·지금 기록) 확인, 해금한 엔딩은 다시 재생.
  *   · 해금은 모험 저장과 함께 재민이/마스터 저장 공간별로 따로 남고, 새 모험에서도 유지된다.
  */
-const VERSION = 'v-20261215-1800';
+const VERSION = 'v-20261215-1900';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
