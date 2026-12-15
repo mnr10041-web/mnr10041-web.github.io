@@ -6333,6 +6333,12 @@ const Settings = {
     $('entryCode').value = prefs.code || '';
     $('entryCode').disabled = !prefs.entry;
     $('entryNote').textContent = prefs.entry ? '켜짐 · 첫 화면에서 물어봅니다' : '꺼짐';
+    /* 65차 — 마스터 저장에서는 입장코드를 묻지 않는다(부모 모드) — 그 사실을 화면에도 적는다 */
+    if (MNG.master()) {
+      $('entryRow').style.opacity = '.45';
+      $('entryCode').disabled = true;
+      $('entryNote').textContent = '마스터 저장에서는 묻지 않아요';
+    }
     /* 65차 — 지금 어느 저장 공간(재민이 / 마스터)인지 분명하게 */
     const nsNow = $('nsNow');
     if (nsNow) nsNow.innerHTML = '지금 저장 공간: <b>' + MNG.label() + '</b>' +
