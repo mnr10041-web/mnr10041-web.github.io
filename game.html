@@ -111,8 +111,10 @@
 (function () {
 /* 64차 — 재민이 · 마스터 저장 공간 분리:
      마스터 코드로 들어온 탭은 모든 저장 키를 'master:' 이름공간에 따로 저장한다(아래 head 스크립트).
-     재민이 저장은 예전 키 그대로 — 기존 진행 보존. 클라우드도 jaemin-main / master-main 으로 나뉜다. */
-  var V = 'v64';
+     재민이 저장은 예전 키 그대로 — 기존 진행 보존. 클라우드도 jaemin-main / master-main 으로 나뉜다.
+   65차 — 초기화도 코드별로: 초기화하면 그 저장 공간의 클라우드 슬롯도 함께 비우고(초기화 표식),
+     다른 기기에 예전 저장본이 남아 있어도 그 저장 공간만 새 게임으로 맞춘다. */
+  var V = 'v65';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -13534,7 +13536,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         '<button class="btn" id="cloudPull" style="flex:1;min-height:40px;font-size:13.5px">⬇️ 불러오기</button>' +
         '</div>' +
         '<button class="set-row" id="bkOpen" style="width:100%;text-align:left"><span class="si">📤</span><span class="sl">저장 데이터 내보내기 / 불러오기<div class="sd">폰·PC·태블릿으로 이어하기 — 파일(.json) 또는 백업 코드</div></span><span style="color:#B9A98E">›</span></button>' +
-        '<button class="set-row" id="resetAll" style="width:100%;text-align:left"><span class="si">🧹</span><span class="sl danger">처음부터 다시 시작<div class="sd">모든 진행이 지워져요</div></span></button>' +
+        '<button class="set-row" id="resetAll" style="width:100%;text-align:left"><span class="si">🧹</span><span class="sl danger">처음부터 다시 시작<div class="sd">' + (S.isMaster() ? '마스터 저장만 지워요 — 재민이 저장은 그대로 (클라우드도 마스터만)' : '재민이 저장만 지워요 — 마스터 저장은 그대로 (클라우드도 재민이만)') + '</div></span></button>' +
         '</div>';
       html += '<div class="small-note center" style="margin-top:14px">재민\'s 리코와 로드의 모험 · 오프라인 학습 게임 <b>' + (window.GAME_VERSION || 'v53') + '</b><br>모든 그림과 소리는 이 파일 안에서 만들어져요.<br>포켓몬 울음은 실제 성우 목소리로 하나씩 만들어 둔 소리 파일이에요.</div>';
       $('#scr-settings').innerHTML = html;
@@ -13621,15 +13623,38 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       });
     },
 
+    /* 65차 — 초기화도 코드별로: 이 저장 공간의 클라우드 슬롯만 초기화하고, 다 끝나면(최대 6초) 넘어간다 */
+    resetWithCloud: function (list, done) {
+      const run = function () { try { if (done) done(); } catch (e) { } };
+      if (!window.CLOUD || !CLOUD.resetKeys) { run(); return; }
+      const label = window.PKNS ? PKNS.label() : '이 기기';
+      let ov = null;
+      try { ov = CLOUD.overlay('☁️ ' + label + '의 클라우드 저장본도 함께 초기화하는 중…'); } catch (e) { ov = null; }
+      let went = false;
+      const finish = function () {
+        if (went) return;
+        went = true;
+        try { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); } catch (e) { }
+        run();
+      };
+      const timer = setTimeout(finish, 6000);
+      CLOUD.resetKeys(list).then(function () { clearTimeout(timer); finish(); }, function () { clearTimeout(timer); finish(); });
+    },
+
     confirmReset: function () {
         /* 메인 설정의 초기화는 세 게임을 한꺼번에 지운다.
-           (게임 안 설정의 초기화는 그 게임 데이터만 지운다 — violet3d.js / pokopia3d.js / puzzle.js) */
+           (게임 안 설정의 초기화는 그 게임 데이터만 지운다 — violet3d.js / pokopia3d.js / puzzle.js)
+           65차 — 어느 저장 공간(재민이/마스터)을 지우는지를 분명히 적고, 그 저장 공간의 클라우드도 함께 비운다. */
+        const isM = !!(window.PKNS && PKNS.master());
+        const mine = isM ? '마스터 저장' : '재민이 저장';
+        const other = isM ? '재민이 저장' : '마스터 저장';
         const html = '<div class="modal-back" id="rsBack"><div class="modal">' +
           '<h3>정말 처음부터 시작할까요?</h3>' +
-          '<div class="msub"><b>바이올렛 · 포코피아 · 뿌요테트리스 3개 게임이 모두 초기화됩니다.</b><br>' +
+          '<div class="msub"><b>' + mine + '</b>의 바이올렛 · 포코피아 · 뿌요테트리스 3개 게임이 모두 초기화됩니다.<br>' +
           '파트너, 도감, 코인, 오답 노트도 함께 지워져요.<br>' +
-          '<b>지금은 ' + (window.PKNS ? PKNS.label() : '이 기기 저장') + '만 지워져요 — 다른 저장 공간의 진행은 그대로 남아요.</b></div>' +
-          '<div class="modal-btns"><button class="btn primary wide" id="rsYes">3개 게임 모두 지우기</button>' +
+          '☁️ <b>' + mine + '의 클라우드 저장본도 함께 비워져요</b> — 같은 ' + mine + '을 쓰는 폰·태블릿도 새 게임으로 맞춰져요.<br>' +
+          '<b>' + other + '의 진행은 그대로 남아요 (한 바이트도 건드리지 않아요).</b></div>' +
+          '<div class="modal-btns"><button class="btn primary wide" id="rsYes">' + mine + ' 3개 게임 지우기</button>' +
           '<button class="btn wide" id="rsNo">취소</button></div></div></div>';
         $('#modal-root').innerHTML = html;
         const close = function () { $('#modal-root').innerHTML = ''; };
@@ -13639,7 +13664,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
              세 게임의 저장 키를 모두 지우고, 각 게임 모듈의 메모리 상태도 함께 초기화한다. */
           var KEYS = ['violet3d.v2', 'poko3d.v3',
             'pokestudy.pzpref.v1', 'pokestudy.pzbest.v1', 'pokestudy.pzstory.v2', 'pokestudy.pzstory.v1',
-            'pokestudy.pzresume.v1',
+            'pokestudy.pzresume.v1', 'pokestudy.pzmission.v1',
             'pokestudy.quizHistory.v1', 'jaemin_shared_quiz_history_v1'];
           try { KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } }); } catch (e) { }
           try { if (window.BATTLE && BATTLE.hardReset) BATTLE.hardReset(); } catch (e) { }
@@ -13648,12 +13673,14 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
           try { if (window.QUIZ && QUIZ.resetHistory) QUIZ.resetHistory(); } catch (e) { }
           S.reset();
           close();
+          /* ☁️ 같은 저장 공간의 클라우드도 초기화 — 이 기기 진행은 올리지 않는다 */
+          try { if (window.CLOUD && CLOUD.resetCloud) CLOUD.resetCloud(); } catch (e) { }
           UI.renderSplash();
           UI.go('splash');
           SND.stopBgm();
           /* 한 번 더 확인 — 혹시 남은 키가 있으면 지운 뒤 알린다 */
           var left = KEYS.filter(function (k) { try { return localStorage.getItem(k) != null; } catch (e) { return false; } });
-          UI.toast('3개 게임을 모두 초기화했어요' + (left.length ? ' (' + left.join(', ') + ' 남음)' : ''));
+          UI.toast(mine + '을 초기화했어요 — 클라우드도 함께 비웠어요' + (left.length ? ' (' + left.join(', ') + ' 남음)' : ''));
         });
     },
 
@@ -23639,13 +23666,15 @@ window.HERO3D = (function () {
         });
       });
       body.querySelector('#v3-reset').addEventListener('click', function () {
-        showDialog('정말 초기화할까요?', '테라 배틀의 주인공·배지·도감·파티가 모두 사라지고 처음부터 시작해요. 되돌릴 수 없어요.', [
+        showDialog('정말 초기화할까요?', '테라 배틀의 주인공·배지·도감·파티가 모두 사라지고 처음부터 시작해요.<br>☁️ <b>' + (window.PKNS ? PKNS.label() : '이 기기 저장') + '</b>의 클라우드 저장본에서도 테라 배틀만 지워요 — 다른 저장 공간은 그대로예요.<br>되돌릴 수 없어요.', [
           { label: '취소', run: closeDialog },
           { label: '초기화', run: function () {
             /* 22차 — 저장 파일까지 지운다(메모리 상태를 다시 쓰지 않는다) */
             try { localStorage.removeItem(SAVE); } catch (e) { }
             PS = defState(); DIRTY = false;
-            closeDialog(); location.reload();
+            closeDialog();
+            /* 65차 — 이 저장 공간의 클라우드에서도 테라 배틀만 초기화한 뒤 새로고침 */
+            try { UI.resetWithCloud(['violet3d.v2'], function () { location.reload(); }); } catch (e) { location.reload(); }
           } }
         ]);
       });
@@ -23822,7 +23851,7 @@ window.HERO3D = (function () {
         '<b>어떤 부탁이 있나요?</b><br>· 포켓몬 ○○ 잡아 오기 · 재료 모아 오기 · 가공품 전달<br>· 배틀 상대가 되어 주기 · 사진 찍어 오기 · 길 안내<br>· 음식 만들어 주기 · 도구 빌려주기<br><br>' +
         '<b>보상</b><br>· 코인·경험치·재료·희귀 아이템. 일부는 <b>특별한 포켓몬</b>을 소개해 줘요.<br><br>' +
         '<b>진행 방법</b><br>1) 사람에게 말을 걸어 「📋 부탁 받기」<br>2) 📊 진행상황에서 목표 확인<br>3) 완료하면 그 사람에게 돌아가 보고<br><br>' +
-        '<b>일상 팁</b><br>· 하루 <b>누적 2시간</b>까지 플레이할 수 있어요(학습 미션 100%로 늘어나요).<br>· 마스터코드는 1시간 연장·해제용이고, 그 시간은 누적에 들어가지 않아요.<br>· <b>마스터 저장</b>은 재민이 저장과 따로 저장돼요 — 마스터 코드로 들어가면 마스터 진행으로 이어지고, 재민이 진행은 그대로 남아요.<br>· 저장은 💾 저장하기(또는 「저장하고 나가기」)로 해요.' +
+        '<b>일상 팁</b><br>· 하루 <b>누적 2시간</b>까지 플레이할 수 있어요(학습 미션 100%로 늘어나요).<br>· 마스터코드는 1시간 연장·해제용이고, 그 시간은 누적에 들어가지 않아요.<br>· <b>마스터 저장</b>은 재민이 저장과 따로 저장돼요 — 마스터 코드로 들어가면 마스터 진행으로 이어지고, 재민이 진행은 그대로 남아요.<br>· <b>초기화도 코드별로 따로예요</b> — 지금 들어온 코드(재민이 저장 · 마스터 저장)의 진행과 그 클라우드만 지우고, 다른 저장 공간은 건드리지 않아요.<br>· 저장은 💾 저장하기(또는 「저장하고 나가기」)로 해요.' +
         '<br><br><b>서브 퀘스트 예시</b><br>· 포켓몬 3마리 잡아 오기<br>· 재료 5개 모아 오기<br>· 배틀 상대 되어 주기<br>· 사진 찍어 오기(📷)<br>· 요리 만들어 주기(🥪)<br><br>보상이 큰 부탁은 대개 <b>배틀·희귀 재료</b>예요. 매일 5개만 해도 코인이 꾸준히 쌓여요.'
     },
     {
@@ -26388,7 +26417,8 @@ window.HERO3D = (function () {
     },
     resetAll: function () {
       /* 뿌요&테트리스 안의 초기화 — 이 게임 데이터만 지운다(다른 게임·학습 기록은 그대로).
-         22차 — 저장한 판(이어하기)까지 지우고, 빈 파일을 다시 만들지 않는다. */
+         22차 — 저장한 판(이어하기)까지 지우고, 빈 파일을 다시 만들지 않는다.
+         65차 — 어느 저장 공간(재민이/마스터)인지 알리고, 그 저장 공간의 클라우드에서도 뿌요&테트리스만 지운다. */
       try {
         localStorage.removeItem(PREF_KEY);
         localStorage.removeItem(REC_KEY);
@@ -26398,7 +26428,8 @@ window.HERO3D = (function () {
       } catch (e) { }
       this.st = null; try { this.stopAll && this.stopAll(); } catch (e) { }
       this.setup = { mode: 'ai', diff: 1, opp: null };
-      if (window.UI) UI.toast('뿌요&테트리스를 초기화했습니다');
+      try { if (window.CLOUD && CLOUD.resetKeys) CLOUD.resetKeys(['pokestudy.pzpref.v1', 'pokestudy.pzbest.v1', 'pokestudy.pzstory.v2', 'pokestudy.pzstory.v1', 'pokestudy.pzresume.v1', 'pokestudy.pzmission.v1']); } catch (e) { }
+      if (window.UI) UI.toast((window.PKNS ? PKNS.label() : '이 기기 저장') + '의 뿌요&테트리스를 초기화했습니다');
     },
 
     renderSetup: function () {
@@ -46891,11 +46922,14 @@ window.GLBCHAR = (function () {
     });
     const reset = el('button', 'btn wide', '🔄 초기화 (섬 처음부터)');
     reset.addEventListener('click', function () {
-      showDialog('정말 초기화할까요?', '섬의 모든 진행과 만든 주인공이 사라져요.<br>다시 시작하면 <b>캐릭터 만들기 화면</b>부터 나와요. 되돌릴 수 없어요.', [
+      showDialog('정말 초기화할까요?', '섬의 모든 진행과 만든 주인공이 사라져요.<br>다시 시작하면 <b>캐릭터 만들기 화면</b>부터 나와요.<br>☁️ <b>' + (window.PKNS ? PKNS.label() : '이 기기 저장') + '</b>의 클라우드 저장본에서도 포코피아만 지워요 — 다른 저장 공간은 그대로예요.<br>되돌릴 수 없어요.', [
         { label: '취소', run: closeDialog },
         { label: '초기화', run: function () {
           try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
-          PS = defaultState(); PS.charCreated = false; DIRTY = false; location.reload();
+          PS = defaultState(); PS.charCreated = false; DIRTY = false;
+          closeDialog();
+          /* 65차 — 이 저장 공간의 클라우드에서도 포코피아만 초기화한 뒤 새로고침 */
+          try { UI.resetWithCloud(['poko3d.v3'], function () { location.reload(); }); } catch (e) { location.reload(); }
         } }
       ]);
     });
@@ -58466,6 +58500,7 @@ window.GLBCHAR = (function () {
   var DEFAULT_SLOT = (window.PKNS && PKNS.master()) ? 'master-main' : 'jaemin-main';
   var K_TS = 'pokestudy.cloud.localTs';
   var K_SLOT = 'pokestudy.cloud.slot';
+  var K_SEEN = 'pokestudy.cloud.resetSeen';   /* 65차 — 이미 반영한 '초기화 마커'의 시각 */
   var st = { state: 'idle', at: 0, msg: '', busy: false };
   var booted = false;
 
@@ -58474,8 +58509,9 @@ window.GLBCHAR = (function () {
     try { if (window.__CLOUD_SLOT) return String(window.__CLOUD_SLOT); } catch (e) { }
     try {
       var v = localStorage.getItem(K_SLOT) || DEFAULT_SLOT;
-      /* 안전장치 — 마스터 저장인데 재민이 슬롯이 잡히면 절대 쓰지 않는다 */
+      /* 안전장치 — 마스터 저장인데 재민이 슬롯이 잡히면 절대 쓰지 않는다 (반대도 같다) */
       if (window.PKNS && PKNS.master() && v === 'jaemin-main') v = 'master-main';
+      if (window.PKNS && !PKNS.master() && v === 'master-main') v = 'jaemin-main';
       return v;
     } catch (e) { return DEFAULT_SLOT; }
   }
@@ -58564,8 +58600,18 @@ window.GLBCHAR = (function () {
      · localTs 없음 + 저장본 없음       → restore (새 기기)
      · entry.updatedAt > localTs      → restore
      · 그 외                          → same */
+  /* 65차 — 코드별 초기화: 초기화한 기기가 클라우드에 남기는 표식(`__resetAt`).
+     · 이 표식이 이 기기가 마지막으로 반영한 시각보다 새로우면, 이 기기에 예전 저장본이 남아 있어도
+       (= localTs 가 0 이라 protect 로 판정되더라도) 그 저장 공간만 새 게임으로 맞춘다.
+     · 표식은 `pokestudy.v1`(빈 새 상태) 안에만 담는다 — 다음 진행 저장이 올라가면 자연히 사라진다. */
+  function resetMark(e) { try { var v = e && e.keys && e.keys['pokestudy.v1']; return Number((v && v.__resetAt) || 0) || 0; } catch (err) { return 0; } }
+  function seenReset() { try { return Number(localStorage.getItem(K_SEEN) || 0) || 0; } catch (err) { return 0; } }
+  function markSeen(v) { try { localStorage.setItem(K_SEEN, String(v || 0)); } catch (err) { } }
+  function needReset(e) { var r = resetMark(e); return !!(r && r > seenReset()); }
+
   function decide(e) {
     if (!e || !e.keys) return 'empty';
+    if (needReset(e)) return 'reset';          /* 다른 기기에서 이 저장 공간을 초기화했다 */
     var t = ts();
     if (!t) return hasSave() ? 'protect' : 'restore';
     return (Number(e.updatedAt || 0) > t) ? 'restore' : 'same';
@@ -58615,6 +58661,14 @@ window.GLBCHAR = (function () {
     get('action=loadSave&slot=' + encodeURIComponent(slot())).then(function (r) {
       var e = r && r.entry;
       var d = decide(e);
+      if (d === 'reset') {
+        var ovR = overlay((window.PKNS ? PKNS.label() : '이 기기') + ' 저장 공간을 새 게임으로 맞추는 중…<br><span style="font-size:12px;font-weight:700;color:#8A7A5E">다른 기기에서 초기화했어요</span>');
+        markSeen(resetMark(e));
+        if (!apply(e)) { if (ovR.parentNode) ovR.parentNode.removeChild(ovR); return; }
+        setState('ok');
+        setTimeout(function () { try { location.reload(); } catch (er) { } }, 250);
+        return;
+      }
       if (d === 'restore') {
         var last = 0;
         try { last = Number(sessionStorage.getItem('pk.cloud.restored') || 0); } catch (e2) { }
@@ -58686,9 +58740,61 @@ window.GLBCHAR = (function () {
     });
   }
 
+  /* ── 65차 — 초기화도 코드별로: 이 저장 공간의 클라우드 슬롯만 초기화한다 ── */
+  var DEFAULT_V1 = { v: 1, partner: 'twater', wrongList: [] };
+  function freshState(resetAt) {
+    var s = null;
+    try { if (window.STORE && window.STORE.state) s = JSON.parse(JSON.stringify(window.STORE.state)); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') s = JSON.parse(JSON.stringify(DEFAULT_V1));
+    if (!s.partner) s.partner = 'twater';
+    if (!Array.isArray(s.wrongList)) s.wrongList = [];
+    if (!s.level || typeof s.level !== 'object') s.level = { mode: 'grade', id: 'e4', diff: 'hard', diffs: ['basic', 'challenge', 'deep'] };
+    if (resetAt) {
+      s.__resetAt = resetAt;
+      s.__resetBy = (window.PKNS ? PKNS.label() : '이 기기');
+      try { s.__resetAtISO = new Date(resetAt).toISOString(); } catch (e) { }
+    }
+    return s;
+  }
+  function pushRaw(keys, resetAt) {
+    var now = resetAt || Date.now();
+    if (st.busy) st.busy = false;
+    st.busy = true;
+    return post({ action: 'saveData', slot: slot(), updatedAt: now, keys: keys, force: true })
+      .then(function (res) {
+        st.busy = false;
+        if (res && res.ok === false) throw new Error(res.error || res.message || '클라우드가 초기화를 거부했어요');
+        setTs(now);
+        if (resetAt) markSeen(resetAt);
+        setState('ok', '', now);
+        return true;
+      })
+      .catch(function (err) {
+        st.busy = false;
+        setState('offline', (err && err.message) || '알 수 없는 오류');
+        return false;
+      });
+  }
+  /* 전체 초기화 — 이 기기의 진행은 올리지 않고 '빈 새 상태 + 초기화 표식'만 올린다 */
+  function resetCloud() {
+    var now = Date.now();
+    return pushRaw({ 'pokestudy.v1': freshState(now) }, now);
+  }
+  /* 게임 하나만 초기화 — 그 키만 빼고 나머지는 그대로 올린다(다른 저장 공간은 슬롯 자체가 달라 영향 없음) */
+  function resetKeys(list) {
+    var now = Date.now(), b, keys;
+    try { b = window.SAVEBUNDLE.collect(); } catch (e) { b = null; }
+    keys = (b && b.keys) ? b.keys : {};
+    (list || []).forEach(function (k) { try { delete keys[k]; } catch (e) { } });
+    if (!Object.keys(keys).length) return pushRaw({ 'pokestudy.v1': freshState(now) }, now);
+    return pushRaw(keys, 0);
+  }
+
   window.CLOUD = {
     boot: boot, push: push, pull: pull, render: render, slot: slot,
-    status: function () { return { state: st.state, at: st.at, msg: st.msg, localTs: ts(), hasSave: hasSave() }; },
+    resetCloud: resetCloud, resetKeys: resetKeys, resetMark: resetMark, needReset: needReset,
+    overlay: overlay, seenReset: seenReset, markSeen: markSeen,
+    status: function () { return { state: st.state, at: st.at, msg: st.msg, localTs: ts(), hasSave: hasSave(), seenReset: seenReset() }; },
     label: label, decide: decide, apply: apply, get: get, post: post,
     timeouts: function () { return { get: T_GET, post: T_POST }; }
   };
