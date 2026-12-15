@@ -2421,7 +2421,7 @@ const PAPR = {
 
   /* ── 방향 전환: 종이장이 넘어가듯 가로로 접힌다 ───────────────── */
   flipK(who, face, o, t) {
-    if (o.shadow === false) return 1;              /* 잔상·반투명 사본은 넘김 없음 */
+    if (!o.flip) return 1;                            /* 현장 캐릭터만 (HUD·대화창 초상화는 제외) */
     const prev = this.faceMem[who];
     if (prev == null) { this.faceMem[who] = face; return 1; }
     if (prev !== face) { this.faceMem[who] = face; this.flipAt[who] = t; }
@@ -4523,7 +4523,7 @@ const Field = {
     const P = this.player;
     SPR.drawGhosts(c);
     ART.plumber(c, this.lu.x, this.lu.y, 1, {
-      who: 'luigi', face: this.lu.face,
+      who: 'luigi', face: this.lu.face, flip: true,
       pose: this.lu.anim === 'walk' ? (Math.abs(this.lu.x - P.x) > 110 ? 'run' : 'walk') : 'idle',
       phase: this.lu.phase, t: t + 1,
     });
@@ -4533,7 +4533,7 @@ const Field = {
           : P.anim === 'walk' ? (Math.abs(P.vx) > 215 ? 'run' : 'walk') : 'idle';
     if (P.inv > 0 && Math.floor(P.inv * 12) % 2 === 0) c.globalAlpha = 0.55;
     ART.plumber(c, P.x, P.y, 1, {
-      who: 'mario', face: P.face, pose: mPose, phase: P.phase, t,
+      who: 'mario', face: P.face, pose: mPose, phase: P.phase, t, flip: true,
       landT: P.landT, expr: P.hurtT > 0 ? 'hurt' : 'normal',
     });
     c.globalAlpha = 1;

@@ -2,6 +2,8 @@
  * 오프라인 캐시 + 새 버전 자동 반영
  * 배포할 때 아래 VERSION 값만 올리면 모든 기기가 새 파일을 받아갑니다.
  *
+ * 페이퍼 마리오(2026-12-15 11:50) — 마리오·루이지 캐릭터를 원작 「페이퍼 마리오」 2D 종이
+ *   스프라이트로 교체(대기·걷기·달리기·점프·피격·승리 전 자세, 방향 전환은 종이 넘김).
  * 그림·도표(2026-12-15 00:30) — 학습·게임 문제의 그림을 새 생성기로 바꾸고 답 노출을 없앴다.
  *   · 문제은행 53,202문항의 그림 3,470개·도표 1,770개를 전수 검사 — 분수 막대에 찍히던 합(6/10),
  *     소수 덧셈 수직선의 정답 위치, 발문과 다른 곱셈 묶음 수, 그릴 수 없는 삼각형 각도를 바로잡았다.
@@ -115,7 +117,7 @@
  * 65차 — 화면 v65: 초기화를 코드별로(재민이/마스터 각자) · 초기화 시 그 클라우드 슬롯도 함께 비움 ·
  *        마리오(mario.html)에도 마스터 코드·저장 공간 분리·코드별 초기화 추가.
  */
-const VERSION = 'v-20261215-1215';
+const VERSION = 'v-20261215-1230';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -231,6 +233,37 @@ const PRECACHE = [
   './assets/questions/h3_soc/index.json',
   './assets/questions/h3_sci/index.json',
   './assets/cries/index.json',
+  /* 페이퍼 마리오 스프라이트(마리오·루이지) — 오프라인에서도 종이 캐릭터가 나오도록 */
+  './assets/mario/pm_mario_idle0.webp',
+  './assets/mario/pm_mario_idle1.webp',
+  './assets/mario/pm_mario_idle2.webp',
+  './assets/mario/pm_mario_idle3.webp',
+  './assets/mario/pm_mario_idle4.webp',
+  './assets/mario/pm_mario_idle5.webp',
+  './assets/mario/pm_mario_idle6.webp',
+  './assets/mario/pm_mario_idle7.webp',
+  './assets/mario/pm_mario_walk0.webp',
+  './assets/mario/pm_mario_walk1.webp',
+  './assets/mario/pm_mario_walk2.webp',
+  './assets/mario/pm_mario_walk3.webp',
+  './assets/mario/pm_mario_walk4.webp',
+  './assets/mario/pm_mario_walk5.webp',
+  './assets/mario/pm_mario_walk6.webp',
+  './assets/mario/pm_mario_walk7.webp',
+  './assets/mario/pm_mario_walk8.webp',
+  './assets/mario/pm_mario_walk9.webp',
+  './assets/mario/pm_luigi_idle0.webp',
+  './assets/mario/pm_luigi_idle1.webp',
+  './assets/mario/pm_luigi_walk0.webp',
+  './assets/mario/pm_luigi_walk1.webp',
+  './assets/mario/pm_luigi_walk2.webp',
+  './assets/mario/pm_luigi_walk3.webp',
+  './assets/mario/pm_luigi_walk4.webp',
+  './assets/mario/pm_luigi_walk5.webp',
+  './assets/mario/pm_luigi_walk6.webp',
+  './assets/mario/pm_luigi_walk7.webp',
+  './assets/mario/pm_luigi_walk8.webp',
+  './assets/mario/pm_luigi_walk9.webp',
   './assets/chars/rico_bust.webp',
   './assets/chars/roy_bust.webp',
   './assets/chars/dot_bust.webp'
