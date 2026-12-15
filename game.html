@@ -114,7 +114,7 @@
      재민이 저장은 예전 키 그대로 — 기존 진행 보존. 클라우드도 jaemin-main / master-main 으로 나뉜다.
    65차 — 초기화도 코드별로: 초기화하면 그 저장 공간의 클라우드 슬롯도 함께 비우고(초기화 표식),
      다른 기기에 예전 저장본이 남아 있어도 그 저장 공간만 새 게임으로 맞춘다. */
-  var V = 'v66';
+  var V = 'v67';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -58295,6 +58295,10 @@ window.GLBCHAR = (function () {
       if (v == null) v = lsJson(e.k);
       if (v != null) keys[e.k] = v;
     });
+    /* 65차 — 초기화 표식(__resetAt)은 클라우드·백업에 남기지 않는다(그 기기가 한 번 반영하면 끝).
+       표식을 받은 기기가 계속 플레이하면 표식이 따라 올라가 다른 기기를 또 초기화하는 일을 막는다. */
+    var s1 = keys['pokestudy.v1'];
+    if (s1) { try { delete s1.__resetAt; delete s1.__resetBy; delete s1.__resetAtISO; } catch (err) { } }
     return { app: APP, ver: VER, exportedAt: new Date().toISOString(), gameVersion: (window.GAME_VERSION || ''), keys: keys };
   }
   function isDirty() {
@@ -58681,6 +58685,11 @@ window.GLBCHAR = (function () {
 
   function apply(e) {
     try {
+      /* 65차 — 초기화 표식은 이 기기의 저장에 남기지 않는다(다음에 올릴 때 따라가지 않게) */
+      try {
+        var v1 = e && e.keys && e.keys['pokestudy.v1'];
+        if (v1) { delete v1.__resetAt; delete v1.__resetBy; delete v1.__resetAtISO; }
+      } catch (e0) { }
       var o = window.SAVEBUNDLE.normalize({ app: 'pokestudy', ver: 1, exportedAt: new Date(e.updatedAt || Date.now()).toISOString(), keys: e.keys });
       window.SAVEBUNDLE.applyBundle(o);
       setTs(e.updatedAt || Date.now());
