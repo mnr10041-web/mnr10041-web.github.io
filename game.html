@@ -48297,8 +48297,22 @@ window.GLBCHAR = (function () {
       grp.add(g);
     });
   }
-  /* 아직 기증하지 않은 자리 — 빈 전시대를 세우고 '비어 있음' 팻말을 단다 */
+  /* 아직 기증하지 않은 자리 — 빈 전시대를 세우고 '비어 있음' 팻말을 단다.
+     이미 가구(긴 의자 등)가 놓인 자리에는 세우지 않는다(가구를 뚫고 솓는 일이 없게). */
+  function museumSpotBusy(sp) {
+    try {
+      const mine = (PS.interiors || {})[INT.id] || [];
+      const list = (INT.builtin || []).concat(mine);
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (!b || b.x == null || b.z == null) continue;
+        if (Math.hypot(b.x - sp.x, b.z - sp.z) < 0.6) return true;
+      }
+    } catch (e) { }
+    return false;
+  }
   function buildMuseumEmptyStand(root, hall, no, sp) {
+    if (museumSpotBusy(sp)) return;
     const hh = Math.max(0.66, sp.y - 0.10);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.29, hh, 14), E3D.toon(0xE7EDF5));
     post.position.set(sp.x, hh / 2, sp.z); root.add(post);
