@@ -114,7 +114,7 @@
      재민이 저장은 예전 키 그대로 — 기존 진행 보존. 클라우드도 jaemin-main / master-main 으로 나뉜다.
    65차 — 초기화도 코드별로: 초기화하면 그 저장 공간의 클라우드 슬롯도 함께 비우고(초기화 표식),
      다른 기기에 예전 저장본이 남아 있어도 그 저장 공간만 새 게임으로 맞춘다. */
-  var V = 'v65';
+  var V = 'v66';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -8449,8 +8449,44 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     faint: { pitch: 0.06, rate: 0.14, vol: 0.96 },     /* 기절 — 당황해 짧게 지르는 소리 */
     panic: { pitch: 0.07, rate: 0.20, vol: 0.98 },     /* 당황·깜짝 — 다급하게 */
     startle: { pitch: 0.08, rate: 0.16, vol: 1.0 },    /* 놀람 — 짧고 높게 */
-    excited: { pitch: 0.07, rate: 0.14, vol: 1.0 }     /* 피크닉·음식 들뜸 */
+    excited: { pitch: 0.07, rate: 0.14, vol: 1.0 },    /* 피크닉·음식 들뜸 */
+    /* 64차 — 4감정 파일 재생용(파일에 이미 연기가 들어 있어 재생값은 조금만) */
+    joy: { pitch: 0.03, rate: 0.04, vol: 1.02 },
+    flustered: { pitch: 0.05, rate: 0.07, vol: 0.99 },
+    sad: { pitch: -0.02, rate: -0.05, vol: 0.93 },
+    angry: { pitch: 0.0, rate: 0.03, vol: 1.07 }
   };
+  /* ══════════ 64차 — 포켓몬 4감정 울음(기쁨·당황·슬픔·분노) ══════════
+     1,025종 모두 감정별 파일(assets/cries/<도감번호>_<감정>.mp3)을 가진다. index.json 의 moods 가 알려 준다.
+     · 포코피아 대화: 4감정 중 무작위 — **직전에 울린 감정은 피한다**(같은 소리만 반복되지 않게)
+     · 바이올렛 배틀: 상황에 맞는 감정
+         등장·공격·적 위협·강한 기술 → angry   /  약점 피격·HP 저하·상태이상·도망 실패 → flustered
+         기절·패배 → sad                      /  승리·포획 성공·레벨업·회복 → joy */
+  const EMO4 = ['joy', 'flustered', 'sad', 'angry'];
+  const EMO_OF_MOOD = {
+    happy: 'joy', greet: 'joy', excited: 'joy', calm: 'joy', dodge: 'joy',
+    curious: 'flustered', ask: 'flustered', hurt: 'flustered', panic: 'flustered',
+    startle: 'flustered', crit: 'flustered',
+    warn: 'angry', appear: 'angry', battle: 'angry', battleBoost: 'angry',
+    sad: 'sad', sleepy: 'sad', faint: 'sad'
+  };
+  const EMO_LAST = {};          /* 포켓몬별로 마지막에 울린 감정 */
+  const EMO_LOG = [];           /* 검증용 — 최근 선택 기록 */
+  function emoOf(mood) { return EMO4.indexOf(mood) >= 0 ? mood : (EMO_OF_MOOD[mood] || null); }
+  /* 직전과 다른 감정을 고른다. prefer(상황에 맞는 감정)가 있고 직전과 다르면 그것을 쓴다. */
+  function emoNext(id, prefer) {
+    const key = String(id == null ? '' : id);
+    const last = EMO_LAST[key];
+    let pick = null;
+    if (prefer && EMO4.indexOf(prefer) >= 0 && prefer !== last) pick = prefer;
+    if (!pick) {
+      const pool = EMO4.filter(function (e) { return e !== last; });
+      pick = pool[Math.floor(Math.random() * pool.length)] || 'joy';
+    }
+    EMO_LAST[key] = pick;
+    try { EMO_LOG.push({ id: key, emo: pick, at: Date.now() }); if (EMO_LOG.length > 200) EMO_LOG.shift(); } catch (e) { }
+    return pick;
+  }
   function stripWord(w) { return String(w || '').replace(/[!~?…,.]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   function moodWord(word, mood, name) {
     const toks = stripWord(word).split(' ').filter(Boolean);
@@ -8499,7 +8535,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   /* 41차 — 캐시 버스팅: 울음 파일은 이름이 그대로라 기기·서비스워커·브라우저 HTTP 캐시가
      예전 mp3 를 계속 재생했다(40차에 바꿔도 '안 바뀐 것 같다'의 원인).
      모든 울음 URL 에 ?v=41 을 붙여 새 파일로 받게 하고, 서비스워커도 전체 URL 기준으로 캐시한다. */
-  const CRYV = '56';
+  const CRYV = '64';
   function cryUrl(p) { return CRYDIR + p + (CRYV ? '?v=' + CRYV : ''); }
   /* 46차 — 나모상점 나옹 대사는 다시 만들어(끝 잔향·잡음 정리) ?v=46 으로 새로 받게 한다.
      다른 울음 1,982개까지 통째로 다시 받지 않게 이 세 파일에만 버전을 붙인다. */
@@ -8550,11 +8586,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       if (s.dex) return cryUrl(s.dex + '.mp3');
       return null;
     }
-    /* 37차 — 그 포켓몬의 기분별 파일(예: 25_battle.mp3)이 있으면 그것을 먼저 쓴다 */
-    if (s.dex && s.mood && AU.moods[s.dex] && AU.moods[s.dex][s.mood] &&
-      ['happy', 'battle', 'hurt', 'sleepy', 'greet', 'curious'].indexOf(s.mood) >= 0) {
+    /* 64차 — 4감정 파일(예: 25_joy.mp3)을 먼저 쓴다. 감정이 없으면 종 기본 울음으로. */
+    const emo = s.mood ? emoOf(s.mood) : null;
+    if (s.dex && emo && AU.moods[s.dex] && AU.moods[s.dex][emo]) {
       AU.moodHits++;
-      return cryUrl(s.dex + '_' + s.mood + '.mp3');
+      AU.emo = emo;
+      return cryUrl(s.dex + '_' + emo + '.mp3');
     }
     if (s.dex && AU.dex[s.dex]) return cryUrl(s.dex + '.mp3');
     const t = (s.types && s.types[0]) || '노말';
@@ -9187,6 +9224,12 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       for (let ai = 0; ai < AU.all.length; ai++) { const a = AU.all[ai]; if (a && !a.paused) { busy = true; break; } }
       if (busy || Date.now() - AU.lastAt < 900) { AU.skipped++; return 'skip'; }
     }
+    /* 64차 — 감정을 정하지 않은 호출(주변 울음·검증용)도 4감정 중 하나로 운다.
+       (예전 기본 파일 {도감번호}.mp3 은 60차 목소리라 새 4감정과 결이 달라 섞이지 않게) */
+    if (!opts.mood) {
+      const dx = dexOf(id);
+      opts = Object.assign({}, opts, { mood: emoNext(dx || id) });
+    }
     const s = buildCry(id, opts);
     last = {
       id: id, dex: s.dex, types: s.types, name: s.name, via: null, requested: null, word: s.text, mood: s.mood,
@@ -9281,7 +9324,8 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       const i = talk.n;
       talk.n++;
       const T = TALK_TONES[i % TALK_TONES.length];
-      const md = (opts.moods && opts.moods[i]) || T.mood;
+      /* 64차 — 대화 울음은 4감정 중 하나. 대화를 열 때 정해 둔 감정(opts.emo)을 쓴다. */
+      const md = opts.emo || (opts.moods && opts.moods[i]) || emoNext(talk.id);
       let next = false;
       const go = function () {
         if (next || !talk.on) return;
@@ -9410,6 +9454,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       return play(id, opt);
     },
     talk: talkStart,
+    /* 64차 — 4감정 검증용 */
+    emos: function () { return EMO4.slice(); },
+    emoOf: function (mood) { return emoOf(mood); },
+    emoNext: function (id, prefer) { return emoNext(id, prefer); },
+    emoLog: function () { return EMO_LOG.slice(-60); },
     /* 41차 — 배틀 소리 순차 재생(내 포켓몬 → 상대 포켓몬, 0.6~0.8초 간격) */
     seq: function (list, opts) { if (!soundOn()) return 'muted'; return seqPlay(list, opts); },
     seqStop: seqStop,
@@ -9441,7 +9490,7 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
         curTime: a ? +(+a.currentTime || 0).toFixed(2) : 0,
         dur: a && isFinite(a.duration) ? +a.duration.toFixed(2) : 0,
         paused: a ? !!a.paused : null, rate: a ? a.playbackRate : 0, vol: a ? a.volume : 0,
-        moods: Object.keys(AU.moods).length, moodHits: AU.moodHits,
+        moods: Object.keys(AU.moods).length, moodHits: AU.moodHits, emo: AU.emo || null,
         decoded: AU.decoded || 0, latMs: AU.latMs == null ? null : AU.latMs,
         abus: (function () { try { return ABUS.length; } catch (e) { return -1; } })(),
         acState: AC ? AC.state : null, lastBuf: AU.lastBuf || null,
@@ -20703,7 +20752,8 @@ window.HERO3D = (function () {
   function startWild(m) {
     if (!PS.mon) return;
     /* 37차 — 야생과 마주치면 그 포켓몬이 놀란 목소리로 운다(포코피아와 같은 울음 모듈) */
-    try { if (window.CRY) CRY.play(m.id, { mood: 'warn', variant: (m.lv || 0) % 7 }); } catch (e) { }
+    /* 64차 — 야생과 마주치면 그 포켓몬이 '분노(위협)' 감정으로 운다 */
+    try { if (window.CRY) CRY.play(m.id, { mood: 'appear', variant: (m.lv || 0) % 7 }); } catch (e) { }
     const sp = spOf(m.id) || spOf(m.no) || {};
     const f = m.form || (m.obj ? regionAt(m.obj.position.x, m.obj.position.z) : null);
     /* 머리 위 이름표에 보이는 레벨과 배틀 레벨을 똑같이 — 스폰 때 정한 m.lv 를 그대로 쓴다.
@@ -21287,7 +21337,12 @@ window.HERO3D = (function () {
     if (kind === 'bag') return renderBattleMenu('bag');
     if (kind === 'swap') return renderBattleMenu('swap');
     if (kind === 'run') {
-      if (battle.enemy.trainer) { BMSG().textContent = '배틀에서 도망칠 수 없어요!'; return; }
+      if (battle.enemy.trainer) {
+        BMSG().textContent = '배틀에서 도망칠 수 없어요!';
+        /* 64차 — 도망 실패는 당황한 울음 */
+        try { if (window.CRY && PS.mon) CRY.play(PS.mon.id, { mood: 'flustered' }); } catch (e) { }
+        return;
+      }
       BMSG().textContent = '무사히 도망쳤다!';
       setTimeout(endBattle, 700);
     }
@@ -22429,6 +22484,8 @@ window.HERO3D = (function () {
       }
       const inf = tryInflict('mine', mv, mt, false, eff);
       if (inf) {
+        /* 64차 — 상태이상에 걸린 포켓몬은 당황한 울음 */
+        try { if (window.CRY) CRY.play(m.id, { mood: 'flustered' }); } catch (e) { }
         setTimeout(function () {
           BMSG().textContent = inf.msg;
           setTimeout(endOfTurn, 900);
@@ -22469,6 +22526,8 @@ window.HERO3D = (function () {
       return;
     }
     BMSG().textContent = e.name + '을(를) 이겼다!';
+    /* 64차 — 이겼을 때 내 포켓몬은 기쁨 */
+    try { if (window.CRY && PS.mon) CRY.play(PS.mon.id, { mood: 'joy' }); } catch (err) { }
     const exp = 12 + e.lv * 4;
     gainExp(exp);
     if (e.wild) {
@@ -22849,6 +22908,8 @@ window.HERO3D = (function () {
             setTimeout(endBattle, 1200);
           } else {
             BMSG().textContent = '아… 아깝다! 볼에서 나와 버렸다!';
+            /* 64차 — 볼에서 나온 포켓몬은 당황한 울음 */
+            try { if (window.CRY) CRY.play(battle.enemy.id, { mood: 'flustered' }); } catch (e) { }
             setTimeout(enemyTurn, 700);
           }
         }
@@ -23752,8 +23813,8 @@ window.HERO3D = (function () {
         if (!mon) { const dex = window.CRY.dexOf(String(title || '').replace(/<[^>]*>/g, '').replace(/^[^가-힣A-Za-z]+/, '').trim()); if (dex) mon = dex; }
         if (mon) {
           const txt = String(bodyHtml || '');
-          const moods = /\?/.test(txt) ? ['ask', 'calm', 'ask'] : /!/.test(txt) ? ['happy', 'warn', 'happy'] : ['happy', 'calm'];
-          CRY.talk(mon, 1, { moods: moods });
+          const want = /\?/.test(txt) ? 'flustered' : 'joy';
+          CRY.talk(mon, 1, { emo: emoNext(mon, want) });
         }
       }
     } catch (e) { }
@@ -36960,12 +37021,13 @@ window.GLBCHAR = (function () {
         const mon = w ? w.p.i : (n.mon || (n.kind === 'poke' ? n.id : 0));
         if (!mon) return;
         if (idx === 0 && CRY.talk) {
-          CRY.talk(mon, 1, { moods: ['greet'] });
+          CRY.talk(mon, 1, { emo: emoNext(mon) });
           return;
         }
         const txt = String(lines[idx] || '');
-        const mood = /\?/.test(txt) ? 'curious' : /!/.test(txt) ? 'happy' : /아프|슬퍼|걱정|무서/.test(txt) ? 'sad' : 'calm';
-        CRY.play(mon, { variant: idx, mood: mood });
+        /* 64차 — 마디마다 다른 감정으로(직전 감정 제외). 물음표 마디는 당황, 슬픈 말은 슬픔 우선. */
+        const want = /아프|슬퍼|걱정|무서/.test(txt) ? 'sad' : /\?/.test(txt) ? 'flustered' : 'joy';
+        CRY.play(mon, { variant: idx, mood: emoNext(mon, want) });
       } catch (e) { }
     };
     const draw = function () {
@@ -52554,7 +52616,7 @@ window.GLBCHAR = (function () {
     dittoState();
     var p = w.p;
     /* 22차 — 야생 포켓몬 고유 울음소리(개체마다 조금씩 다르게) */
-    try { if (window.CRY && p.i) CRY.play(p.i, { variant: hashStr(String(w.id || p.i)) % 9, mood: 'happy' }); } catch (e) { }
+    try { if (window.CRY && p.i) CRY.play(p.i, { variant: hashStr(String(w.id || p.i)) % 9, mood: emoNext(p.i, 'joy') }); } catch (e) { }
     var bond = (PS.bond && PS.bond[p.i]) || 0;
     var teachList = skillsForMon(p.i);
     var acts = [];
