@@ -124,8 +124,9 @@
      재민이 저장은 예전 키 그대로 — 기존 진행 보존. 클라우드도 jaemin-main / master-main 으로 나뉜다.
    65차 — 초기화도 코드별로: 초기화하면 그 저장 공간의 클라우드 슬롯도 함께 비우고(초기화 표식),
      다른 기기에 예전 저장본이 남아 있어도 그 저장 공간만 새 게임으로 맞춘다. */
-  /* 69차 — 박물관 전시물 그림·설명 팝업 (70차 뒤에 들어가 화면 표기는 v71) */
-  var V = 'v71';
+  /* 69차 — 박물관 전시물 그림·설명 팝업 (70차 뒤에 들어가 화면 표기는 v71)
+     72차 — 전시물 그림을 3D 스냅샷·캔버스 드로잉에서 2D 도감 일러스트(assets/museum)로 전면 교체 */
+  var V = 'v72';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -3128,10 +3129,11 @@ body.home-left .v3pic-head { padding-left: 104px; }
 .pk-ex-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 12px 6px; }
 .pk-ex-pic {
   position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden;
-  background: radial-gradient(circle at 50% 30%, #2B466B, #0D1626 72%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.10);
+  background: #FFFDF7; box-shadow: inset 0 0 0 1px rgba(176,140,62,.30), 0 1px 0 rgba(255,255,255,.7);
 }
 .pk-ex-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.pk-ex-pic .em { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 84px; }
+.pk-ex-pic .em { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 84px; }
+.pk-ex-pic.noart .em { display: flex; }
 .pk-ex-top { display: flex; align-items: center; gap: 6px; margin: 10px 2px 0; font-size: 10.5px; font-weight: 900; }
 .pk-ex-hall { background: #F3E3BC; color: #8A6A2A; border-radius: 99px; padding: 3px 9px; }
 .pk-ex-hall.empty { background: #E8E8EE; color: #6A6A7A; }
@@ -48230,8 +48232,7 @@ window.GLBCHAR = (function () {
      69차 — 전시물 앞에서 「전시 둘러보기」를 누르면 그 전시물의 그림·이름·설명 팝업이 뜨게 했다.
      · 관마다 전시대 자리 3곳(MUSEUM_SPOTS)을 데이터로 들고 있다가, 플레이어와 가장 가까운 자리를
        찾아 그 전시물(아직이면 '빈 전시대') 안내를 띄운다.
-     · 그림은 곤충·해양생물이면 게임에 나오는 3D 모형을 그대로 한 장 찍어(캔버스 스냅샷) 쓰고,
-       식물은 꽃·잎 그림을 그려 넣고, 화석·유물은 전시함 연출 그림에 유물 그림을 얹는다. */
+     · 그림(72차)은 웹·백과사전 도감 화풍의 2D 일러스트(assets/museum/*.webp)를 그대로 띄운다. */
   var MUSEUM_SHOWN = 0;
   var MUSEUM_SPOTS = {
     '곤충관': [{ x: -4.8, z: -2.9, y: 1.18 }, { x: -3.6, z: -3.5, y: 1.18 }, { x: -4.7, z: -0.5, y: 1.10 }],
@@ -48341,302 +48342,56 @@ window.GLBCHAR = (function () {
     }
     return byName;
   }
-  function museumHex(c) {
-    let s = String(c || '#8AC85A').replace('#', '');
-    if (s.length === 3) s = s.split('').map(function (x) { return x + x; }).join('');
-    const n = parseInt(s, 16) || 0;
-    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  /* ══════════ 72차 — 전시물 그림: 2D 도감 일러스트(assets/museum/*.webp) ══════════
+     69차에 쓰던 3D 모형 스냅샷·캔버스 도형을 모두 걷어내고, 웹·백과사전 도감에 쓰이는 그림 화풍의
+     2D 일러스트로 전시물 전체를 통일했다. 그림은 정사각 600×600 WebP(카드지색 배경)이고,
+     이름→파일 id 는 아래 표에 있다. 곤충 91 · 식물 80 · 해양생물 74 · 화석 24 · 유물 15 = 284장.
+     '북방호랑나비'처럼 앞에 지역 이름이 붙은 변종은 같은 종의 기본 그림을 쓴다. */
+  var MUSEUM_PIC = {'호랑나비':'ins001','제비나비':'ins002','배추흰나비':'ins003','노랑나비':'ins004','네발나비':'ins005','표범나비':'ins006','왕나비':'ins007','붉은점모시나비':'ins008','청띠제비나비':'ins009','암끝검은표범나비':'ins010','큰멋쟁이나비':'ins011','작은멋쟁이나비':'ins012','호랑나비붙이':'ins013','꼬리명주나비':'ins014','애기세줄나비':'ins015','매미':'ins016','참매미':'ins017','유지매미':'ins018','쓰름매미':'ins019','애매미':'ins020','말매미':'ins021','깽깽매미':'ins022','늦털매미':'ins023','소요산매미':'ins024','반딧불이':'ins025','늦반딧불이':'ins026','애반딧불이':'ins027','사슴벌레':'ins028','톱사슴벌레':'ins029','넓적사슴벌레':'ins030','애사슴벌레':'ins031','장수풍뎅이':'ins032','외뿔장수풍뎅이':'ins033','풍이':'ins034','다색풍뎅이':'ins035','왕잠자리':'ins036','된장잠자리':'ins037','고추잠자리':'ins038','밀잠자리':'ins039','실잠자리':'ins040','물잠자리':'ins041','노란잠자리':'ins042','방아깨비':'ins043','섬서구메뚜기':'ins044','콩중이':'ins045','팥중이':'ins046','귀뚜라미':'ins047','왕귀뚜라미':'ins048','쌍별귀뚜라미':'ins049','방울벌레':'ins050','무당벌레':'ins051','칠성무당벌레':'ins052','이십팔점박이무당벌레':'ins053','남생이무당벌레':'ins054','사마귀':'ins055','왕사마귀':'ins056','좀사마귀':'ins057','항라사마귀':'ins058','꿀벌':'ins059','서양종꿀벌':'ins060','뒤영벌':'ins061','호박벌':'ins062','말벌':'ins063','장수말벌':'ins064','쌍살벌':'ins065','왕바다리':'ins066','개미':'ins067','홍가슴개미':'ins068','곰개미':'ins069','불개미':'ins070','거미':'ins071','무당거미':'ins072','늑대거미':'ins073','깡충거미':'ins074','지네':'ins075','왕지네':'ins076','그리마':'ins077','달팽이':'ins078','민달팽이':'ins079','명주달팽이':'ins080','물방개':'ins081','게아재비':'ins082','소금쟁이':'ins083','물매암이':'ins084','각다귀':'ins085','모기':'ins086','파리':'ins087','쉬파리':'ins088','하루살이':'ins089','강도래':'ins090','날도래':'ins091','북방호랑나비':'ins001','울릉제비나비':'ins002','월악배추흰나비':'ins003','덕유노랑나비':'ins004','만덕네발나비':'ins005','제주표범나비':'ins006','설악왕나비':'ins007','치악붉은점모시나비':'ins008','조계청띠제비나비':'ins009','산암끝검은표범나비':'ins010','소백큰멋쟁이나비':'ins011','무등작은멋쟁이나비':'ins012','백운호랑나비붙이':'ins013','남방꼬리명주나비':'ins014','대관령애기세줄나비':'ins015','속리매미':'ins016','가야참매미':'ins017','모악유지매미':'ins018','한라쓰름매미':'ins019','오대애매미':'ins020','금강말매미':'ins021','천성깽깽매미':'ins022','들늦털매미':'ins023','지리소요산매미':'ins024','내장반딧불이':'ins025','두륜늦반딧불이':'ins026','섬애반딧불이':'ins027','태백사슴벌레':'ins028','계룡톱사슴벌레':'ins029','청계넓적사슴벌레':'ins030','북방애사슴벌레':'ins031','울릉장수풍뎅이':'ins032','월악외뿔장수풍뎅이':'ins033','덕유풍이':'ins034','만덕다색풍뎅이':'ins035','제주왕잠자리':'ins036','설악된장잠자리':'ins037','치악고추잠자리':'ins038','조계밀잠자리':'ins039','산실잠자리':'ins040','소백물잠자리':'ins041','무등노란잠자리':'ins042','백운방아깨비':'ins043','남방섬서구메뚜기':'ins044','대관령콩중이':'ins045','속리팥중이':'ins046','가야귀뚜라미':'ins047','모악왕귀뚜라미':'ins048','한라쌍별귀뚜라미':'ins049','오대방울벌레':'ins050','금강무당벌레':'ins051','천성칠성무당벌레':'ins052','들이십팔점박이무당벌레':'ins053','지리남생이무당벌레':'ins054','내장사마귀':'ins055','두륜왕사마귀':'ins056','섬좀사마귀':'ins057','태백항라사마귀':'ins058','계룡꿀벌':'ins059','청계서양종꿀벌':'ins060','북방뒤영벌':'ins061','울릉호박벌':'ins062','월악말벌':'ins063','덕유장수말벌':'ins064','만덕쌍살벌':'ins065','제주왕바다리':'ins066','설악개미':'ins067','치악홍가슴개미':'ins068','조계곰개미':'ins069','산불개미':'ins070','소백거미':'ins071','무등무당거미':'ins072','백운늑대거미':'ins073','남방깡충거미':'ins074','대관령지네':'ins075','속리왕지네':'ins076','가야그리마':'ins077','모악달팽이':'ins078','한라민달팽이':'ins079','오대명주달팽이':'ins080','금강물방개':'ins081','천성게아재비':'ins082','들소금쟁이':'ins083','지리물매암이':'ins084','내장각다귀':'ins085','두륜모기':'ins086','섬파리':'ins087','태백쉬파리':'ins088','계룡하루살이':'ins089','청계강도래':'ins090','북방날도래':'ins091','대관령호랑나비':'ins001','속리제비나비':'ins002','가야배추흰나비':'ins003','모악노랑나비':'ins004','한라네발나비':'ins005','오대표범나비':'ins006','금강왕나비':'ins007','천성붉은점모시나비':'ins008','들청띠제비나비':'ins009','지리암끝검은표범나비':'ins010','내장큰멋쟁이나비':'ins011','두륜작은멋쟁이나비':'ins012','섬호랑나비붙이':'ins013','태백꼬리명주나비':'ins014','계룡애기세줄나비':'ins015','청계매미':'ins016','북방참매미':'ins017','울릉유지매미':'ins018','장미':'pl001','튤립':'pl002','수선화':'pl003','벚꽃':'pl004','진달래':'pl005','개나리':'pl006','목련':'pl007','라일락':'pl008','국화':'pl009','코스모스':'pl010','해바라기':'pl011','백일홍':'pl012','팬지':'pl013','제비꽃':'pl014','민들레':'pl015','채송화':'pl016','맨드라미':'pl017','봉선화':'pl018','나팔꽃':'pl019','수국':'pl020','히아신스':'pl021','아네모네':'pl022','프리지아':'pl023','카네이션':'pl024','안개꽃':'pl025','아이리스':'pl026','붓꽃':'pl027','연꽃':'pl028','수련':'pl029','창포':'pl030','부들':'pl031','개구리밥':'pl032','물옥잠':'pl033','토마토':'pl034','오이':'pl035','호박':'pl036','고추':'pl037','가지':'pl038','상추':'pl039','배추':'pl040','무':'pl041','당근':'pl042','양파':'pl043','감자':'pl044','고구마':'pl045','옥수수':'pl046','콩':'pl047','보리':'pl048','밀':'pl049','벼':'pl050','딸기':'pl051','수박':'pl052','참외':'pl053','포도':'pl054','사과':'pl055','배':'pl056','감':'pl057','귤':'pl058','허브':'pl059','로즈마리':'pl060','바질':'pl061','민트':'pl062','라벤더':'pl063','타임':'pl064','세이지':'pl065','오레가노':'pl066','선인장':'pl067','알로에':'pl068','다육이':'pl069','꽃기린':'pl070','스투키':'pl071','산세베리아':'pl072','단풍나무 묘목':'pl073','은행나무 묘목':'pl074','소나무 묘목':'pl075','클로버':'pl076','민트풀':'pl077','억새':'pl078','갈대':'pl079','이끼':'pl080','북방장미':'pl001','제주튤립':'pl002','소백수선화':'pl003','속리벚꽃':'pl004','금강진달래':'pl005','두륜개나리':'pl006','북방목련':'pl007','제주라일락':'pl008','소백국화':'pl009','속리코스모스':'pl010','금강해바라기':'pl011','두륜백일홍':'pl012','북방팬지':'pl013','제주제비꽃':'pl014','소백민들레':'pl015','속리채송화':'pl016','금강맨드라미':'pl017','두륜봉선화':'pl018','북방나팔꽃':'pl019','제주수국':'pl020','소백히아신스':'pl021','속리아네모네':'pl022','금강프리지아':'pl023','두륜카네이션':'pl024','북방안개꽃':'pl025','제주아이리스':'pl026','소백붓꽃':'pl027','속리연꽃':'pl028','금강수련':'pl029','두륜창포':'pl030','북방부들':'pl031','제주개구리밥':'pl032','소백물옥잠':'pl033','속리토마토':'pl034','금강오이':'pl035','두륜호박':'pl036','북방고추':'pl037','제주가지':'pl038','소백상추':'pl039','속리배추':'pl040','금강무':'pl041','두륜당근':'pl042','북방양파':'pl043','제주감자':'pl044','소백고구마':'pl045','속리옥수수':'pl046','금강콩':'pl047','두륜보리':'pl048','북방밀':'pl049','제주벼':'pl050','소백딸기':'pl051','속리수박':'pl052','금강참외':'pl053','두륜포도':'pl054','북방사과':'pl055','제주배':'pl056','소백감':'pl057','속리귤':'pl058','금강허브':'pl059','두륜로즈마리':'pl060','북방바질':'pl061','제주민트':'pl062','소백라벤더':'pl063','속리타임':'pl064','금강세이지':'pl065','두륜오레가노':'pl066','북방선인장':'pl067','제주알로에':'pl068','소백다육이':'pl069','속리꽃기린':'pl070','금강스투키':'pl071','두륜산세베리아':'pl072','북방단풍나무 묘목':'pl073','제주은행나무 묘목':'pl074','소백소나무 묘목':'pl075','속리클로버':'pl076','금강민트풀':'pl077','두륜억새':'pl078','북방갈대':'pl079','제주이끼':'pl080','지리장미':'pl001','계룡튤립':'pl002','덕유수선화':'pl003','조계벚꽃':'pl004','남방진달래':'pl005','한라개나리':'pl006','지리목련':'pl007','계룡라일락':'pl008','덕유국화':'pl009','조계코스모스':'pl010','남방해바라기':'pl011','한라백일홍':'pl012','지리팬지':'pl013','계룡제비꽃':'pl014','덕유민들레':'pl015','조계채송화':'pl016','남방맨드라미':'pl017','한라봉선화':'pl018','지리나팔꽃':'pl019','계룡수국':'pl020','덕유히아신스':'pl021','조계아네모네':'pl022','남방프리지아':'pl023','한라카네이션':'pl024','지리안개꽃':'pl025','계룡아이리스':'pl026','덕유붓꽃':'pl027','조계연꽃':'pl028','남방수련':'pl029','한라창포':'pl030','지리부들':'pl031','계룡개구리밥':'pl032','덕유물옥잠':'pl033','조계토마토':'pl034','남방오이':'pl035','한라호박':'pl036','지리고추':'pl037','계룡가지':'pl038','덕유상추':'pl039','조계배추':'pl040','광어':'sea001','도다리':'sea002','넙치':'sea003','농어':'sea004','우럭':'sea005','돔':'sea006','감성돔':'sea007','참돔':'sea008','전어':'sea009','숭어':'sea010','멸치':'sea011','정어리':'sea012','고등어':'sea013','참치':'sea014','황새치':'sea015','청새치':'sea016','상어':'sea017','흰상어':'sea018','귀상어':'sea019','가오리':'sea020','홍어':'sea021','전기가오리':'sea022','복어':'sea023','쥐치':'sea024','해마':'sea025','실고기':'sea026','아귀':'sea027','심해아귀':'sea028','문어':'sea029','낙지':'sea030','주꾸미':'sea031','오징어':'sea032','갑오징어':'sea033','한치':'sea034','전복':'sea035','소라':'sea036','고둥':'sea037','대합':'sea038','바지락':'sea039','굴':'sea040','홍합':'sea041','가리비':'sea042','키조개':'sea043','게':'sea044','꽃게':'sea045','대게':'sea046','킹크랩':'sea047','새우':'sea048','보리새우':'sea049','왕새우':'sea050','딱총새우':'sea051','청소새우':'sea052','불가사리':'sea053','해삼':'sea054','성게':'sea055','말미잘':'sea056','해파리':'sea057','보름달물해파리':'sea058','산호':'sea059','뿔산호':'sea060','미역':'sea061','다시마':'sea062','김':'sea063','파래':'sea064','톳':'sea065','우뭇가사리':'sea066','거북':'sea067','바다뱀':'sea068','펭귄':'sea069','돌고래':'sea070','범고래':'sea071','고래':'sea072','해달':'sea073','물개':'sea074','북방광어':'sea001','산도다리':'sea002','한라넙치':'sea003','태백농어':'sea004','설악우럭':'sea005','속리돔':'sea006','내장감성돔':'sea007','덕유참돔':'sea008','백운전어':'sea009','천성숭어':'sea010','북방멸치':'sea011','산정어리':'sea012','한라고등어':'sea013','태백참치':'sea014','설악황새치':'sea015','속리청새치':'sea016','내장상어':'sea017','덕유흰상어':'sea018','백운귀상어':'sea019','천성가오리':'sea020','북방홍어':'sea021','산전기가오리':'sea022','한라복어':'sea023','태백쥐치':'sea024','설악해마':'sea025','속리실고기':'sea026','내장아귀':'sea027','덕유심해아귀':'sea028','백운문어':'sea029','천성낙지':'sea030','북방주꾸미':'sea031','산오징어':'sea032','한라갑오징어':'sea033','태백한치':'sea034','설악전복':'sea035','속리소라':'sea036','내장고둥':'sea037','덕유대합':'sea038','백운바지락':'sea039','천성굴':'sea040','북방홍합':'sea041','산가리비':'sea042','한라키조개':'sea043','태백게':'sea044','설악꽃게':'sea045','속리대게':'sea046','내장킹크랩':'sea047','덕유새우':'sea048','백운보리새우':'sea049','천성왕새우':'sea050','북방딱총새우':'sea051','산청소새우':'sea052','한라불가사리':'sea053','태백해삼':'sea054','설악성게':'sea055','속리말미잘':'sea056','내장해파리':'sea057','덕유보름달물해파리':'sea058','백운산호':'sea059','천성뿔산호':'sea060','북방미역':'sea061','산다시마':'sea062','한라김':'sea063','태백파래':'sea064','설악톳':'sea065','속리우뭇가사리':'sea066','내장거북':'sea067','덕유바다뱀':'sea068','백운펭귄':'sea069','천성돌고래':'sea070','북방범고래':'sea071','산고래':'sea072','한라해달':'sea073','태백물개':'sea074','오대광어':'sea001','계룡도다리':'sea002','치악넙치':'sea003','가야농어':'sea004','두륜우럭':'sea005','만덕돔':'sea006','남방감성돔':'sea007','들참돔':'sea008','울릉전어':'sea009','소백숭어':'sea010','오대멸치':'sea011','계룡정어리':'sea012','치악고등어':'sea013','가야참치':'sea014','두륜황새치':'sea015','만덕청새치':'sea016','남방상어':'sea017','들흰상어':'sea018','울릉귀상어':'sea019','소백가오리':'sea020','오대홍어':'sea021','계룡전기가오리':'sea022','치악복어':'sea023','가야쥐치':'sea024','두륜해마':'sea025','만덕실고기':'sea026','남방아귀':'sea027','들심해아귀':'sea028','울릉문어':'sea029','소백낙지':'sea030','오대주꾸미':'sea031','계룡오징어':'sea032','치악갑오징어':'sea033','가야한치':'sea034','두륜전복':'sea035','만덕소라':'sea036','남방고둥':'sea037','들대합':'sea038','울릉바지락':'sea039','소백굴':'sea040','오대홍합':'sea041','계룡가리비':'sea042','치악키조개':'sea043','가야게':'sea044','두륜꽃게':'sea045','만덕대게':'sea046','남방킹크랩':'sea047','들새우':'sea048','울릉보리새우':'sea049','소백왕새우':'sea050','오대딱총새우':'sea051','계룡청소새우':'sea052','티라노사우루스 두개골':'fos01','티라노사우루스 몸통':'fos02','티라노사우루스 꼬리':'fos03','트리케라톱스 두개골':'fos04','트리케라톱스 몸통':'fos05','트리케라톱스 꼬리':'fos06','브라키오사우루스 두개골':'fos07','브라키오사우루스 가슴':'fos08','브라키오사우루스 엉덩이':'fos09','브라키오사우루스 꼬리':'fos10','스테고사우루스 두개골':'fos11','스테고사우루스 몸통':'fos12','스테고사우루스 꼬리':'fos13','프테라노돈 왼날개':'fos14','프테라노돈 오른날개':'fos15','프테라노돈 몸통':'fos16','암모나이트 화석':'fos17','삼엽충 화석':'fos18','호박 화석':'fos19','상어 이빨 화석':'fos20','공룡 알 화석':'fos21','나무 화석':'fos22','디메트로돈 두개골':'fos23','익티오사우루스 몸통':'fos24','고대 토용':'rel01','부서진 석판':'rel02','고대 토기':'rel03','청동 거울':'rel04','청동 방울':'rel05','옥 구슬':'rel06','고대 동전':'rel07','돌도끼':'rel08','석상 조각':'rel09','금빛 장신구':'rel10','고대 항아리':'rel11','점토 인형':'rel12','청동 검':'rel13','제사용 그릇':'rel14','고대 북':'rel15'};
+  /* 이름 → 그림 파일 id. 표에 없으면 앞의 지역 이름(1~3글자)을 떼고 다시 찾는다. */
+  function museumPicId(it) {
+    const nm = String((it && it.name) || '');
+    let id = MUSEUM_PIC[nm];
+    if (!id) for (let k = 1; k <= 3 && !id; k++) id = MUSEUM_PIC[nm.slice(k)] || '';
+    return id || '';
   }
-  function museumShade(c, k) {
-    const o = museumHex(c);
-    const f = function (v) { return Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)))); };
-    return 'rgb(' + f(o.r) + ',' + f(o.g) + ',' + f(o.b) + ')';
-  }
-  /* 박물관 전시함 느낌의 배경(밤빛 벽 + 스포트라이트 + 둥근 받침) */
-  function museumBackdrop(g, S, kind) {
-    const grd = g.createLinearGradient(0, 0, 0, S);
-    if (kind === 'plant') { grd.addColorStop(0, '#21384A'); grd.addColorStop(.58, '#173B33'); grd.addColorStop(1, '#0A1917'); }
-    else { grd.addColorStop(0, '#26405F'); grd.addColorStop(.55, '#16233A'); grd.addColorStop(1, '#0A1120'); }
-    g.fillStyle = grd; g.fillRect(0, 0, S, S);
-    const spot = g.createRadialGradient(S * 0.5, S * 0.28, S * 0.04, S * 0.5, S * 0.36, S * 0.64);
-    spot.addColorStop(0, 'rgba(255,246,214,0.40)');
-    spot.addColorStop(0.55, 'rgba(255,246,214,0.09)');
-    spot.addColorStop(1, 'rgba(255,246,214,0)');
-    g.fillStyle = spot; g.fillRect(0, 0, S, S);
-    const fl = g.createRadialGradient(S * 0.5, S * 0.80, S * 0.02, S * 0.5, S * 0.80, S * 0.34);
-    fl.addColorStop(0, 'rgba(240,246,255,0.50)');
-    fl.addColorStop(0.6, 'rgba(190,208,232,0.18)');
-    fl.addColorStop(1, 'rgba(160,180,210,0)');
-    g.fillStyle = fl;
-    g.beginPath(); g.ellipse(S * 0.5, S * 0.80, S * 0.32, S * 0.10, 0, 0, Math.PI * 2); g.fill();
-  }
-  function museumGlass(g, S) {
-    g.save();
-    g.globalAlpha = 0.085; g.fillStyle = '#FFFFFF';
-    [[0.08, 0.26], [0.46, 0.55]].forEach(function (p) {
-      g.beginPath();
-      g.moveTo(S * p[0], 0); g.lineTo(S * (p[0] + 0.09), 0);
-      g.lineTo(S * (p[1] - 0.14), S); g.lineTo(S * (p[1] - 0.22), S);
-      g.closePath(); g.fill();
-    });
-    g.restore();
-    const vg = g.createRadialGradient(S * 0.5, S * 0.46, S * 0.26, S * 0.5, S * 0.5, S * 0.82);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-    g.fillStyle = vg; g.fillRect(0, 0, S, S);
-    g.save();
-    g.strokeStyle = 'rgba(227,194,118,.55)'; g.lineWidth = Math.max(3, S * 0.007);
-    g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, S - g.lineWidth, S - g.lineWidth);
-    g.globalAlpha = 0.75; g.fillStyle = '#E8CE8E';
-    g.font = '800 ' + Math.round(S * 0.025) + 'px system-ui,-apple-system,"Malgun Gothic",sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.fillText('P O K O P I A   M U S E U M', S / 2, S * 0.962);
-    g.restore();
-  }
-  /* 박물관 인장 — 그림 왼쪽 아래에 그 전시물의 그림문자를 작게 찍는다 */
-  function museumSeal(g, S, emoji) {
-    if (!emoji) return;
-    const x = S * 0.118, y = S * 0.838, r = S * 0.074;
-    g.save();
-    const rg = g.createRadialGradient(x, y - r * 0.35, r * 0.1, x, y, r);
-    rg.addColorStop(0, 'rgba(255,253,244,.97)');
-    rg.addColorStop(1, 'rgba(240,226,190,.94)');
-    g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-    g.lineWidth = Math.max(2, S * 0.006); g.strokeStyle = 'rgba(206,174,108,.95)'; g.stroke();
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = Math.round(r * 1.2) + 'px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",serif';
-    g.fillText(String(emoji), x, y + r * 0.05);
-    g.restore();
-  }
-  function museumEmojiOn(g, S, emoji, px, cy) {
-    g.save();
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = Math.round(px) + 'px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",serif';
-    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = S * 0.05; g.shadowOffsetY = S * 0.014;
-    g.fillText(String(emoji || '🪶'), S / 2, cy);
-    g.restore();
-  }
-  /* 게임의 3D 모형을 그대로 한 장 찍는다(투명 배경) — 전시물 그림의 바탕 */
-  function museumShot(build, size, view) {
-    let renderer = null, host = null;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-      renderer.setPixelRatio(1);
-      renderer.setSize(size, size, false);
-      try { renderer.outputColorSpace = THREE.SRGBColorSpace; } catch (e) { }
-      try { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.22; } catch (e) { }
-      host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-9999px;top:0;width:' + size + 'px;height:' + size + 'px;pointer-events:none;';
-      host.appendChild(renderer.domElement);
-      document.body.appendChild(host);
-      const scene = new THREE.Scene();
-      scene.add(new THREE.AmbientLight(0xffffff, 1.05));
-      const k1 = new THREE.DirectionalLight(0xfff4dc, 2.1); k1.position.set(2.6, 3.8, 3.4); scene.add(k1);
-      const f1 = new THREE.DirectionalLight(0xcfe4ff, 0.95); f1.position.set(-3.2, 1.4, -2.2); scene.add(f1);
-      const r1 = new THREE.DirectionalLight(0xffffff, 0.85); r1.position.set(0, 0.8, -3.6); scene.add(r1);
-      const obj = build();
-      const inner = new THREE.Group();
-      inner.add(obj);
-      inner.rotation.y = 0.42;
-      const outer = new THREE.Group();
-      outer.add(inner);
-      scene.add(outer);
-      outer.updateMatrixWorld(true);
-      /* 보이는 모양(회전 포함)을 기준으로 가운데·크기를 재서 화면 가운데에 맞춰 놓는다 */
-      const box = new THREE.Box3().setFromObject(outer);
-      const c = box.getCenter(new THREE.Vector3());
-      const sz = box.getSize(new THREE.Vector3());
-      outer.position.set(-c.x, -c.y, -c.z);
-      const maxd = Math.max(sz.x, sz.y, sz.z) || 0.4;
-      const fov = 30, dist = (maxd * 0.5) / Math.tan(fov * Math.PI / 360) * (view === 'top' ? 1.95 : 1.8);
-      /* 곤충은 위에서 내려다보는 각도(날개·등딱지가 넓게 보이게), 물고기·해양생물은 옆에서 */
-      const ang = (view === 'top' ? 54 : 15) * Math.PI / 180;
-      const cam = new THREE.PerspectiveCamera(fov, 1, Math.max(0.01, dist * 0.05), dist * 8);
-      cam.position.set(0, dist * Math.sin(ang), dist * Math.cos(ang));
-      cam.lookAt(0, 0, 0);
-      renderer.render(scene, cam);
-      const cv = document.createElement('canvas');
-      cv.width = size; cv.height = size;
-      cv.getContext('2d').drawImage(renderer.domElement, 0, 0);
-      return { canvas: cv, dispose: function () {
-        try { renderer.dispose(); } catch (e) { }
-        try { renderer.forceContextLoss(); } catch (e) { }
-        try { if (host && host.parentNode) host.parentNode.removeChild(host); } catch (e) { }
-      } };
-    } catch (e) {
-      try { if (renderer) { renderer.dispose(); renderer.forceContextLoss(); } } catch (e2) { }
-      try { if (host && host.parentNode) host.parentNode.removeChild(host); } catch (e2) { }
-      return null;
-    }
-  }
-  /* 식물 그림 — 무리(꽃·작물·수생·허브·다육·나무/풀)마다 다른 모양으로 그린다 */
-  function museumPlantDraw(g, S, sp) {
-    const h = hashStr(String(sp.id || '') + '|' + String(sp.name || ''));
-    const rnd = function (n) { return ((h >>> (n % 24)) % 1000) / 1000; };
-    const col = sp.color || '#F28AA8';
-    const cx = S * 0.5, baseY = S * 0.80, topY = S * 0.30;
-    const grp = sp.group || '꽃';
-    const leafC = '#4E8A46', leafD = '#3A6E36';
-    g.save();
-    g.lineCap = 'round';
-    /* 그림자 */
-    g.fillStyle = 'rgba(0,0,0,.28)';
-    g.beginPath(); g.ellipse(cx, baseY + S * 0.012, S * 0.14, S * 0.028, 0, 0, Math.PI * 2); g.fill();
-    if (grp === '수생식물') {
-      g.fillStyle = 'rgba(90,170,216,.35)';
-      g.fillRect(0, baseY - S * 0.02, S, S * 0.24);
-      g.strokeStyle = 'rgba(200,240,255,.45)'; g.lineWidth = S * 0.006;
-      g.beginPath(); g.moveTo(0, baseY - S * 0.02); g.lineTo(S, baseY - S * 0.02); g.stroke();
-    }
-    if (grp === '나무' || grp === '풀') {
-      g.fillStyle = '#6B4A2E'; g.fillRect(cx - S * 0.018, baseY - S * 0.20, S * 0.036, S * 0.20);
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2 + rnd(i) * 0.5;
-        const rr = S * (0.10 + rnd(i + 3) * 0.07);
-        g.fillStyle = i % 3 === 0 ? leafD : (i % 3 === 1 ? leafC : museumShade(col, -0.1));
-        g.beginPath(); g.ellipse(cx + Math.cos(a) * rr, baseY - S * 0.26 + Math.sin(a) * rr * 0.8, S * 0.055, S * 0.045, a, 0, Math.PI * 2); g.fill();
-      }
-    } else {
-      /* 줄기 */
-      g.strokeStyle = leafC; g.lineWidth = S * 0.013;
-      g.beginPath();
-      g.moveTo(cx + (rnd(1) - 0.5) * S * 0.05, baseY);
-      g.quadraticCurveTo(cx - (rnd(2) - 0.5) * S * 0.10, S * 0.55, cx, grp === '작물' ? topY + S * 0.02 : topY + S * 0.10);
-      g.stroke();
-      /* 잎 */
-      const leaves = grp === '허브' ? 5 : 3;
-      for (let i = 0; i < leaves; i++) {
-        const t = 0.22 + i * (0.5 / leaves);
-        const y = baseY - (baseY - topY) * t;
-        const dir = i % 2 ? 1 : -1;
-        g.fillStyle = i % 2 ? leafC : leafD;
-        g.beginPath();
-        g.ellipse(cx + dir * S * 0.045, y, S * 0.072, S * 0.030, dir * (0.5 + rnd(i + 5) * 0.4), 0, Math.PI * 2);
-        g.fill();
-      }
-      if (grp === '작물') {
-        /* 이삭 */
-        g.fillStyle = '#E8C24A';
-        for (let i = 0; i < 7; i++) {
-          const y = topY + S * 0.02 - i * S * 0.026;
-          [-1, 1].forEach(function (d) {
-            g.beginPath(); g.ellipse(cx + d * S * 0.016, y, S * 0.017, S * 0.026, d * 0.5, 0, Math.PI * 2); g.fill();
-          });
-        }
-        g.strokeStyle = '#C89A2A'; g.lineWidth = S * 0.008;
-        g.beginPath(); g.moveTo(cx, topY + S * 0.03); g.lineTo(cx, topY - S * 0.16); g.stroke();
-      } else if (grp === '다육식물') {
-        for (let i = 0; i < 7; i++) {
-          const a = (i / 7) * Math.PI * 2;
-          g.fillStyle = i % 2 ? museumShade(col, 0.05) : museumShade(col, -0.18);
-          g.beginPath();
-          g.ellipse(cx + Math.cos(a) * S * 0.06, topY + S * 0.10 + Math.sin(a) * S * 0.045, S * 0.05, S * 0.028, a, 0, Math.PI * 2);
-          g.fill();
-        }
-      } else {
-        /* 꽃잎 */
-        const petals = 6 + Math.round(rnd(7) * 3);
-        const fr = S * 0.105;
-        const cxf = cx, cyf = topY + S * 0.03;
-        for (let i = 0; i < petals; i++) {
-          const a = (i / petals) * Math.PI * 2 - Math.PI / 2;
-          const grad = g.createLinearGradient(cxf, cyf - fr, cxf, cyf + fr);
-          grad.addColorStop(0, museumShade(col, 0.30));
-          grad.addColorStop(1, museumShade(col, -0.12));
-          g.fillStyle = grad;
-          g.beginPath();
-          g.ellipse(cxf + Math.cos(a) * fr * 0.62, cyf + Math.sin(a) * fr * 0.62, fr * 0.46, fr * 0.30, a, 0, Math.PI * 2);
-          g.fill();
-        }
-        g.fillStyle = '#F6D75A';
-        g.beginPath(); g.arc(cxf, cyf, fr * 0.34, 0, Math.PI * 2); g.fill();
-        g.fillStyle = 'rgba(180,120,20,.85)';
-        for (let i = 0; i < 7; i++) {
-          const a = (i / 7) * Math.PI * 2;
-          g.beginPath(); g.arc(cxf + Math.cos(a) * fr * 0.18, cyf + Math.sin(a) * fr * 0.18, fr * 0.045, 0, Math.PI * 2); g.fill();
-        }
-      }
-    }
-    g.restore();
-  }
-  /* 화석·유물 — 유리 전시함 안에 놓인 모습 */
-  function museumRelicDraw(g, S, it) {
-    g.save();
-    g.strokeStyle = 'rgba(210,228,255,.30)'; g.lineWidth = S * 0.008;
-    g.beginPath();
-    if (g.roundRect) g.roundRect(S * 0.15, S * 0.13, S * 0.70, S * 0.58, S * 0.04);
-    else g.rect(S * 0.15, S * 0.13, S * 0.70, S * 0.58);
-    g.stroke();
-    g.restore();
-    museumEmojiOn(g, S, it && it.icon, S * 0.36, S * 0.44);
-    const y = S * 0.76;
-    g.save();
-    g.fillStyle = 'rgba(255,250,236,.94)';
-    g.fillRect(S * 0.22, y - S * 0.042, S * 0.56, S * 0.084);
-    g.strokeStyle = 'rgba(180,150,90,.6)'; g.lineWidth = S * 0.004; g.strokeRect(S * 0.22, y - S * 0.042, S * 0.56, S * 0.084);
-    g.fillStyle = '#4A3A22';
-    g.font = '900 ' + Math.round(S * 0.038) + 'px system-ui,-apple-system,"Malgun Gothic",sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String((it && it.name) || '전시물').slice(0, 14), S * 0.5, y + S * 0.004);
-    g.restore();
-  }
-  function museumArt(inIt) {
-    const it = inIt || {};
+  /* 전시물 그림 파일 경로 — 같은 전시물은 한 번만 계산한다 */
+  function museumArt(it) {
     const k = museumArtKey(it);
-    if (MUSEUM_ART[k]) return MUSEUM_ART[k];
-    const S = 640;
-    let url = '';
-    try {
-      const cv = document.createElement('canvas'); cv.width = cv.height = S;
-      const g = cv.getContext('2d');
-      const sp = museumCatEntry(it);
-      if (sp && (sp.kind === '곤충' || sp.kind === '해양생물')) {
-        museumBackdrop(g, S);
-        let shot = null;
-        try { shot = museumShot(function () { return sp.kind === '곤충' ? bugMesh(sp) : seaMesh(sp); }, 600, sp.kind === '곤충' ? 'top' : 'side'); } catch (e) { shot = null; }
-        if (shot) { try { g.drawImage(shot.canvas, (S - 600) / 2, (S - 600) / 2); } finally { shot.dispose(); } }
-        else museumEmojiOn(g, S, it.icon, S * 0.34, S * 0.48);
-        museumSeal(g, S, it.icon);
-        museumGlass(g, S);
-      } else if (sp && sp.kind === '식물') {
-        museumBackdrop(g, S, 'plant');
-        museumPlantDraw(g, S, sp);
-        museumGlass(g, S);
-      } else {
-        museumBackdrop(g, S, 'relic');
-        museumRelicDraw(g, S, it);
-        museumGlass(g, S);
-      }
-      url = cv.toDataURL('image/jpeg', 0.9);
-    } catch (e) { url = ''; }
+    if (MUSEUM_ART[k] != null) return MUSEUM_ART[k];
+    const id = museumPicId(it);
+    const url = id ? ('assets/museum/' + id + '.webp') : '';
     MUSEUM_ART[k] = url;
     return url;
   }
-  /* 빈 전시대 그림 — 점선 유리함과 물음표 */
+  /* 빈 전시대 그림 — 전시물 그림과 같은 카드지 바탕에 점선 유리함과 물음표 */
   function museumEmptyArt(hall) {
-    const S = 520, cv = document.createElement('canvas');
+    const S = 600, cv = document.createElement('canvas');
     cv.width = cv.height = S;
     const g = cv.getContext('2d');
     try {
-      museumBackdrop(g, S);
+      g.fillStyle = '#FFFDF7'; g.fillRect(0, 0, S, S);
+      const sp = g.createRadialGradient(S * 0.5, S * 0.34, S * 0.04, S * 0.5, S * 0.5, S * 0.72);
+      sp.addColorStop(0, 'rgba(255,246,214,0.55)'); sp.addColorStop(1, 'rgba(255,246,214,0)');
+      g.fillStyle = sp; g.fillRect(0, 0, S, S);
       g.save();
       g.setLineDash([S * 0.026, S * 0.022]);
-      g.strokeStyle = 'rgba(226,240,255,.55)'; g.lineWidth = S * 0.008;
+      g.strokeStyle = 'rgba(176,140,62,.55)'; g.lineWidth = S * 0.008;
       g.beginPath();
       if (g.roundRect) g.roundRect(S * 0.20, S * 0.20, S * 0.60, S * 0.50, S * 0.05);
       else g.rect(S * 0.20, S * 0.20, S * 0.60, S * 0.50);
       g.stroke();
       g.restore();
       g.save();
-      g.fillStyle = 'rgba(232,206,142,.75)';
+      g.fillStyle = 'rgba(176,140,62,.60)';
       g.font = '900 ' + Math.round(S * 0.20) + 'px system-ui,-apple-system,sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('?', S * 0.5, S * 0.45);
-      g.font = '900 ' + Math.round(S * 0.052) + 'px system-ui,-apple-system,"Malgun Gothic",sans-serif';
-      g.fillStyle = 'rgba(230,240,255,.75)';
-      g.fillText(String(hall || ''), S * 0.5, S * 0.62);
+      g.fillText('?', S * 0.5, S * 0.44);
+      g.font = '900 ' + Math.round(S * 0.055) + 'px system-ui,-apple-system,"Malgun Gothic",sans-serif';
+      g.fillStyle = 'rgba(120,102,70,.80)';
+      g.fillText(String(hall || ''), S * 0.5, S * 0.61);
       g.restore();
-      museumGlass(g, S);
-      return cv.toDataURL('image/jpeg', 0.88);
+      return cv.toDataURL('image/jpeg', 0.90);
     } catch (e) { return ''; }
   }
 
@@ -48685,6 +48440,13 @@ window.GLBCHAR = (function () {
     const it = stand.item;
     const filled = MUSEUM_STANDS.filter(function (s) { return !!s.item; });
     const idx = it ? filled.indexOf(stand) : -1;
+    /* 이전·다음 전시물 그림을 미리 받아 두어 넘길 때 바로 뜨게 한다 */
+    if (it && filled.length > 1) {
+      [idx - 1, idx + 1].forEach(function (j) {
+        const s2 = filled[(j % filled.length + filled.length) % filled.length];
+        try { const u = s2 && museumArt(s2.item); if (u) { const pre = new Image(); pre.src = u; } } catch (e) { }
+      });
+    }
     const wrap = document.createElement('div');
     wrap.className = 'pk-ex';
     const card = document.createElement('div');
@@ -48694,9 +48456,11 @@ window.GLBCHAR = (function () {
     if (it) {
       let img = '';
       try { img = museumArt(it) || ''; } catch (e) { img = ''; }
-      picHtml = img
-        ? '<div class="pk-ex-pic"><img class="pk-ex-img" src="' + img + '" alt="' + esc(it.name || '') + ' 전시물 그림"></div>'
-        : '<div class="pk-ex-pic"><div class="em">' + esc(it.icon || '🪶') + '</div></div>';
+      /* 72차 — 2D 도감 일러스트. 파일을 못 받으면 그림문자로 대신한다. */
+      picHtml = '<div class="pk-ex-pic' + (img ? '' : ' noart') + '" data-em="' + esc(it.icon || '🪶') + '">' +
+        (img ? '<img class="pk-ex-img" src="' + img + '" alt="' + esc(it.name || '') + ' 전시물 그림" ' +
+          'decoding="async" onerror="this.parentNode.classList.add(\'noart\');this.remove()">' : '') +
+        '<div class="em">' + esc(it.icon || '🪶') + '</div></div>';
       const sp = museumCatEntry(it);
       const tags = ['<span>' + esc(it.cat || (sp && sp.kind) || '전시물') + '</span>'];
       if (sp && sp.group) tags.push('<span>' + esc(sp.group) + '</span>');
