@@ -8,6 +8,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>마리오 &amp; 루이지: 별빛 왕국 대모험 (2D RPG)</title>
 <script>
+/* 71차 — 10종 멀티 엔딩 + 엔딩 도감 (마리오 · 루이지 2D RPG)
+   · 12구역을 모두 클리어하면 이번 모험의 기록(과목별 정답·최대 콤보·강타·위기 역전·보물·대화)으로
+     우선순위에 따라 10종 중 한 엔딩을 고른다. 엔딩마다 배경·소품·캐릭터 배치·대사가 다르다.
+   · 타이틀 「📖 엔딩 도감 (N/10)」에서 해금한 엔딩과 미해금 힌트를 보고, 해금한 엔딩은 다시 재생.
+   · 해금 상태는 모험 저장과 함께 재민이/마스터 저장 공간별로 따로 남는다(새 모험에서도 유지).
 /* 65차 — 재민이 저장 · 마스터 저장 공간 완전 분리 (마리오 · 루이지 2D RPG)
    · 마스터 코드(MNR1004)로 전환한 탭은 모든 저장 키에 'master:' 를 붙여 따로 저장한다.
      (모험 저장 · 학년/난이도 설정 · 오늘 사용 시간 · 입장코드 설정까지)
@@ -884,7 +889,223 @@ function normalizeParty() {
   S.badges = S.badges || [];
   S.equipped = S.equipped || [];
   S.cleared = S.cleared || [];
+  ensureStats();
 }
+/* ═══════════════════════════════════════════════════════════════
+   10종 멀티 엔딩 — 모험 기록 · 엔딩 판정
+   · 문제·전투·보물·친구 기록은 저장 공간(재민이 / 마스터)별로 따로 쌓인다.
+   · 12구역을 모두 클리어한 순간, 우선순위에서 '아직 못 본' 가장 높은 엔딩을 고른다.
+   ═══════════════════════════════════════════════════════════════ */
+function newStats() {
+  return { q: 0, right: 0, sub: {}, bestCombo: 0, crit: 0, guard: 0, bros: 0, crisis: 0, wipes: 0, falls: 0 };
+}
+function ensureStats() {
+  if (!S.stats || typeof S.stats !== 'object') S.stats = newStats();
+  const d = newStats();
+  for (const k in d) if (k !== 'sub' && typeof S.stats[k] !== 'number') S.stats[k] = d[k];
+  if (!S.stats.sub || typeof S.stats.sub !== 'object') S.stats.sub = {};
+  if (!Array.isArray(S.treasure)) S.treasure = [];
+  if (!Array.isArray(S.talked)) S.talked = [];
+  if (!Array.isArray(S.endings)) S.endings = [];
+  return S.stats;
+}
+const SUBJ_CORE = ['kor', 'eng', 'math', 'soc', 'sci'];
+const diffName = (id) => (DIFFS.find((d) => d.id === id) || DIFFS[1]).name;
+/* 모험 기록을 한 줄씩 남기는 도우미 */
+const Journey = {
+  quiz(subject, ok) {
+    const st = ensureStats();
+    st.q++; if (ok) st.right++;
+    if (SUBJ[subject]) {
+      const m = st.sub[subject] || (st.sub[subject] = { q: 0, right: 0 });
+      m.q++; if (ok) m.right++;
+    }
+  },
+  combo(n) { const st = ensureStats(); if (n > st.bestCombo) st.bestCombo = n; },
+  crit() { ensureStats().crit++; },
+  guard() { ensureStats().guard++; },
+  brosAttack() { ensureStats().bros++; },
+  crisisWin() { ensureStats().crisis++; },
+  wipe() { ensureStats().wipes++; },
+  fall() { ensureStats().falls++; },
+  chest(id) { ensureStats(); if (S.treasure.indexOf(id) < 0) S.treasure.push(id); },
+  talk(id) { ensureStats(); if (S.talked.indexOf(id) < 0) S.talked.push(id); },
+  unlocked() { ensureStats(); return S.endings.slice(); },
+};
+/* 구역마다 숨은 보물 이름 — 상자를 열면 이 이름이 나온다 */
+const TREASURES = {
+  1: ['말랑버섯 왕관', '새싹 별가루', '굼바의 낡은 왕관'],
+  2: ['수정 숫자 7', '광부의 은 수첩', '킹부끄의 촛불'],
+  3: ['조개 속 알파벳', '여왕벌의 꿀단지', '파도빛 유리구슬'],
+  4: ['꺼지지 않는 별', '청동 망원경 렌즈', '별자리 지도 조각'],
+  5: ['봉인의 황금 열쇠', '벽화의 별 문양', '드라이 보운의 뼛조각'],
+  6: ['쿠파의 낡은 왕관', '여섯 별의 보석함', '선전포고문 두루마리'],
+  7: ['구름 솜사탕', '미스트의 수정 구슬', '무지개 실타래'],
+  8: ['얼음 속 영문자', '프로스트의 눈꽃', '영원한 얼음 조각'],
+  9: ['저절로 켜지는 촛대', '유령의 초상화', '보운의 사슬 고리'],
+  10: ['별을 담은 유리병', '성역의 별자리 나침반', '아스트로의 은하수'],
+  11: ['용암 결정', '고대 용의 비늘', '마그마 쿠파의 뿔 조각'],
+  12: ['검은 별의 파편', '봉인의 마지막 열쇠', '다크 쿠파의 망토 끈'],
+};
+/* 구역별 보물상자 자리 (Field.build 와 보물 개수 계산이 같은 규칙을 쓴다) */
+function zoneChestSpots(zoneId) {
+  const ww = 3560 + zoneId * 60;
+  return [[760, 478], [2380, 478], [3150, 478]].filter(([cx]) => cx < ww - 520);
+}
+function chestTotal() {
+  let n = 0;
+  for (let z = 1; z <= ZONES.length; z++) n += zoneChestSpots(z).length;
+  return n;
+}
+function npcTotal() {
+  let n = 0;
+  for (let i = 0; i < ZONES.length; i++) n += (ZONES[i].npcs || []).length;
+  return n;
+}
+function journeySummary() {
+  const st = ensureStats();
+  const acc = st.q ? (st.right / st.q) * 100 : 0;
+  const per = {};
+  SUBJ_CORE.forEach((s) => {
+    const m = st.sub[s] || { q: 0, right: 0 };
+    per[s] = { q: m.q, right: m.right, acc: m.q ? (m.right / m.q) * 100 : 0 };
+  });
+  let weakest = SUBJ_CORE[0];
+  SUBJ_CORE.forEach((s) => { if (per[s].right < per[weakest].right) weakest = s; });
+  return {
+    st, acc, per, weakest,
+    treasure: S.treasure.length, treasureAll: chestTotal(),
+    talked: S.talked.length, talkedAll: npcTotal(),
+    diff: prefs.diff, cleared: (S.cleared || []).length, zones: ZONES.length,
+  };
+}
+/* ── 엔딩 10종 (no = 엔딩 도감에 보이는 번호) ───────────────── */
+const ENDINGS = [
+  {
+    no: 1, id: 'peace', name: '별빛 왕국 해방', tier: '노멀 엔딩', icon: '⭐', accent: '#ffe066',
+    epigraph: '열두 구역을 모두 지나 · 다크 쿠파를 물리쳤습니다',
+    hint: '12구역을 모두 클리어 — 누구나 볼 수 있는 엔딩',
+    cond: () => true,
+    prog: (s) => s.cleared + '/' + s.zones + ' 구역 클리어',
+    lines: [
+      { who: '별 요정 루마', text: '별빛 왕국에 다시 평화가 찾아왔어! 정말 고마워, 마리오와 루이지!' },
+      { who: '피치 공주', text: '온 왕국이 두 형제 덕분에 웃고 있어요. 오늘 밤 별은 유난히 밝네요.' },
+    ],
+  },
+  {
+    no: 2, id: 'legend', name: '전설의 별빛 영웅', tier: '트루 엔딩', icon: '🏅', accent: '#fff3b0',
+    epigraph: '정답률 85% 이상 · 왕국이 두 형제를 전설로 기억합니다',
+    hint: '정답률 85% 이상 (40문제 이상)으로 12구역 클리어',
+    cond: (s) => s.acc >= 85 && s.st.q >= 40,
+    prog: (s) => '정답률 ' + Math.round(s.acc) + '% / 85%' + (s.st.q < 40 ? ' · 문제 ' + s.st.q + '/40' : ''),
+    lines: [
+      { who: '별 요정 루마', text: '정답률 85%를 넘긴 모험은 왕국의 기록에 길이 남을 거야!' },
+      { who: '피치 공주', text: '당신들은 이제 전설이에요. 별빛 왕국의 영웅, 마리오와 루이지!' },
+    ],
+  },
+  {
+    no: 3, id: 'grandmaster', name: '퍼펙트 그랜드 마스터', tier: '최고 등급', icon: '👑', accent: '#ffd34d',
+    epigraph: '어려움 난이도 · 정답률 90% 이상 · 전 구역 완벽 클리어',
+    hint: '어려움 난이도에서 정답률 90% 이상',
+    cond: (s) => s.diff === 'hard' && s.st.q >= 50 && s.acc >= 90,
+    prog: (s) => '난이도 ' + diffName(s.diff) + ' · 정답률 ' + Math.round(s.acc) + '% / 90%' + (s.st.q < 50 ? ' · 문제 ' + s.st.q + '/50' : ''),
+    lines: [
+      { who: '별 요정 루마', text: '어려움 난이도에서 정답률 90%! 이런 모험은 처음 봐!' },
+      { who: '피치 공주', text: '퍼펙트 그랜드 마스터 — 별빛 왕국 최고의 칭호를 드립니다.' },
+    ],
+  },
+  {
+    no: 4, id: 'sage', name: '지혜의 대현자', tier: '지혜 엔딩', icon: '📚', accent: '#9fe6ff',
+    epigraph: '누적 정답 150개 · 루마가 두 형제를 대현자로 부릅니다',
+    hint: '이번 모험에서 누적 정답 150개',
+    cond: (s) => s.st.right >= 150,
+    prog: (s) => '누적 정답 ' + s.st.right + ' / 150',
+    lines: [
+      { who: '별 요정 루마', text: '누적 정답 150개… 너희는 이제 지혜의 대현자야.' },
+      { who: '별 요정 루마', text: '별의 책에 이름을 새겼어. 어려운 문제도 이제 무섭지 않지?' },
+    ],
+  },
+  {
+    no: 5, id: 'allrounder', name: '만능 올라운더', tier: '균형 엔딩', icon: '🌈', accent: '#8ff4c4',
+    epigraph: '국어 · 영어 · 수학 · 사회 · 과학 다섯 과목이 고르게 빛났습니다',
+    hint: '다섯 과목 모두 정답 15개 이상 · 정답률 75% 이상',
+    cond: (s) => SUBJ_CORE.every((k) => s.per[k].right >= 15 && s.per[k].acc >= 75),
+    prog: (s) => '가장 약한 과목 ' + SUBJ[s.weakest] + ' ' + s.per[s.weakest].right + '/15',
+    lines: [
+      { who: '별 요정 루마', text: '국어·영어·수학·사회·과학, 다섯 과목이 모두 반짝여!' },
+      { who: '피치 공주', text: '한쪽으로 치우치지 않은 진짜 실력이에요. 만능 올라운더!' },
+    ],
+  },
+  {
+    no: 6, id: 'combo', name: '콤보 브라더스', tier: '액션 엔딩', icon: '🔥', accent: '#ffb066',
+    epigraph: '연속 정답 콤보 · 강타 · 브라더스 어택의 완벽한 호흡',
+    hint: '최대 10콤보 + 강타 8회 + 브라더스 어택 5회',
+    cond: (s) => s.st.bestCombo >= 10 && s.st.crit >= 8 && s.st.bros >= 5,
+    prog: (s) => '최대 콤보 ' + s.st.bestCombo + '/10 · 강타 ' + s.st.crit + '/8 · 어택 ' + s.st.bros + '/5',
+    lines: [
+      { who: '루이지', text: '형! 우리 콤보… 진짜 엄청났어!' },
+      { who: '마리오', text: '브라더스 어택까지 완벽! 우린 최고의 콤보 브라더스야!' },
+    ],
+  },
+  {
+    no: 7, id: 'reversal', name: '불굴의 역전 용사', tier: '투지 엔딩', icon: '💪', accent: '#ff8a8a',
+    epigraph: '체력이 바닥이어도 포기하지 않았습니다 · 위기를 딛고 일어난 승리',
+    hint: 'HP 30% 이하에서 승리 2회, 또는 패배 후 다시 일어나 클리어',
+    cond: (s) => s.st.crisis >= 2 || (s.st.wipes >= 1 && s.st.falls >= 5),
+    prog: (s) => '위기 승리 ' + s.st.crisis + '/2 · 패배 ' + s.st.wipes + '회 · 낙하 ' + s.st.falls + '회',
+    lines: [
+      { who: '별 요정 루마', text: '체력이 바닥이었는데도 포기하지 않았어!' },
+      { who: '마리오', text: '한 번 넘어져도 다시 일어나면 돼! 그게 우리니까!' },
+    ],
+  },
+  {
+    no: 8, id: 'treasure', name: '보물 사냥꾼', tier: '탐험 엔딩', icon: '🎁', accent: '#ffd97a',
+    epigraph: '왕국 곳곳에 숨은 보물상자를 이만큼이나 찾아냈습니다',
+    hint: '보물상자 27개 이상 발견',
+    cond: (s) => s.treasure >= Math.ceil(s.treasureAll * 0.75),
+    prog: (s) => '보물 ' + s.treasure + '/' + s.treasureAll + ' (필요 ' + Math.ceil(s.treasureAll * 0.75) + ')',
+    lines: [
+      { who: '키노피오', text: '와! 상자도 이렇게 많이 찾다니!' },
+      { who: '별 요정 루마', text: '왕국 곳곳에 숨은 보물을 이만큼! 진짜 보물 사냥꾼이야!' },
+    ],
+  },
+  {
+    no: 9, id: 'guardian', name: '왕국의 수호자', tier: '친화 엔딩', icon: '🤝', accent: '#8fd4ff',
+    epigraph: '스물다섯 명 모두와 이야기를 나눴습니다 · 왕국이 두 형제를 기억합니다',
+    hint: '모든 구역의 NPC 25명과 대화',
+    cond: (s) => s.talked >= s.talkedAll && s.talkedAll > 0,
+    prog: (s) => '대화 ' + s.talked + '/' + s.talkedAll,
+    lines: [
+      { who: '키노피오', text: '마을 사람 모두가 너희 이야기를 하고 있어!' },
+      { who: '피치 공주', text: '스물다섯 명 모두와 이야기를 나눈 건 정말 대단해요. 왕국의 수호자님!' },
+    ],
+  },
+  {
+    no: 10, id: 'surrender', name: '쿠파의 유쾌한 항복', tier: '히든 엔딩', icon: '🐢', accent: '#ff9f5a',
+    epigraph: '모든 보물과 모든 친구를 만난 두 형제 앞에서 · 쿠파가 결국 웃으며 항복했다',
+    hint: '모든 보물(35개) + 모든 대화(25명). 그러면 쿠파가…?',
+    cond: (s) => s.treasure >= s.treasureAll && s.talked >= s.talkedAll,
+    prog: (s) => '보물 ' + s.treasure + '/' + s.treasureAll + ' · 대화 ' + s.talked + '/' + s.talkedAll,
+    lines: [
+      { who: '쿠파', text: '크흠… 크크흠! 내가 진 게 아니라, 축제가 열려서 온 거다!' },
+      { who: '쿠파 주니어', text: '아빠가 꽃다발 들고 왔어! 크크크!' },
+      { who: '별 요정 루마', text: '보물도 친구도 전부 찾은 너희라서… 쿠파가 결국 웃으며 항복했어!' },
+    ],
+  },
+];
+const END_BY_ID = {};
+ENDINGS.forEach((e) => { END_BY_ID[e.id] = e; });
+/* 여러 조건을 동시에 만족할 때는 이 순서(우선순위)로 하나만 고른다 */
+const END_PRIORITY = ['grandmaster', 'surrender', 'legend', 'sage', 'allrounder', 'combo', 'treasure', 'guardian', 'reversal', 'peace'];
+function judgeEnding() {
+  const s = journeySummary();
+  const met = END_PRIORITY.map((id) => END_BY_ID[id]).filter((e) => e && (() => { try { return e.cond(s); } catch (err) { return false; } })());
+  if (!met.length) met.push(END_BY_ID.peace);
+  const fresh = met.filter((e) => S.endings.indexOf(e.id) < 0);
+  return { def: fresh[0] || met[0], fresh: fresh.length > 0, met: met, s };
+}
+function unlockedEndings() { ensureStats(); return S.endings.filter((id) => !!END_BY_ID[id]); }
+
 const expNeed = (lv) => Math.round(16 + lv * lv * 6.5);
 const totalStats = (p) => {
   let atk = p.atk, def = p.def;
@@ -4482,15 +4703,14 @@ const Field = {
     if (this.coins.length > 90) this.coins.length = 90;
 
     /* 상자 */
-    const chestSpots = [[760, 478], [2380, 478], [3150, 478]];
-    chestSpots.forEach(([cx, cy], i) => {
-      if (cx < this.worldW - 520) this.chests.push({ x: cx, y: cy, open: false, quiz: i === 1, t: 0, id: 'c' + zoneId + i });
+    zoneChestSpots(zoneId).forEach(([cx, cy], i) => {
+      this.chests.push({ x: cx, y: cy, open: false, quiz: i === 1, t: 0, id: 'c' + zoneId + '_' + i });
     });
 
     /* NPC */
     Z.npcs.forEach((n, i) => {
       const baseY = (n.kind === 'star') ? 430 : 478;
-      this.npcs.push({ x: n.x, y: baseY, kind: n.kind, name: n.name, lines: n.lines.slice(), quiz: !!n.quiz, done: false, t: i });
+      this.npcs.push({ x: n.x, y: baseY, id: 'n' + zoneId + '_' + i, kind: n.kind, name: n.name, lines: n.lines.slice(), quiz: !!n.quiz, done: false, t: i });
     });
 
     /* 적 */
@@ -4800,6 +5020,7 @@ const Field = {
     P.x = this.checkpoint.x; P.y = this.checkpoint.y - 60; P.vx = 0; P.vy = 0;
     P.inv = 1.4;
     this.fallCount++;
+    Journey.fall();
     const p0 = S.party[0]; p0.hp = Math.max(1, p0.hp - 3);
     FX.flash('#ff5a5a', 0.2);
     Snd.sfx('wrong');
@@ -4816,6 +5037,7 @@ const Field = {
     else if (n.kind === 'portal') Game.toWorldMap();
   },
   talkNpc(n) {
+    Journey.talk(n.id);
     if (n.quiz) { this.npcQuiz(n); return; }
     const lines = n.lines.map((t) => ({ who: n.name, text: t, kind: n.kind }));
     this.dialogStart(lines, () => { n.done = true; });
@@ -4863,6 +5085,7 @@ const Field = {
       }
     }
     ch.open = true; ch.t = 0;
+    Journey.chest(ch.id);
     Snd.sfx('chest');
     const coins = 14 + this.zone * 4;
     S.coins += coins;
@@ -4871,7 +5094,8 @@ const Field = {
     this.addExp(6 + this.zone * 2);
     FX.burst(ch.x, ch.y - 30, 22, { col: ['#ffe066', '#ffd34d', '#fff8c0'], life: 0.9, speed: 200, grav: 300, up: 60 });
     for (let i = 0; i < 6; i++) FX.list.push({ x: ch.x, y: ch.y - 26, vx: (Math.random() - 0.5) * 160, vy: -220 - Math.random() * 120, life: 0, max: 1, size: 5, col: '#ffd34d', grav: 800, type: 'coin', rot: 0, spin: 9 });
-    UI.toast('🎁 코인 ' + coins + '개와 ' + (drop === 'mushroom' ? '버섯' : '시럽') + '을 얻었다!');
+    const tname = (TREASURES[this.zone] || [])[(parseInt(String(ch.id).split('_')[1], 10) || 0)];
+    UI.toast('🎁 보물 「' + (tname || '별의 조각') + '」 · 코인 ' + coins + '개와 ' + (drop === 'mushroom' ? '버섯' : '시럽') + '! (보물 ' + S.treasure.length + '/' + chestTotal() + ')', 2800);
     this.state = 'play';
   },
   doSave() {
@@ -5594,8 +5818,8 @@ const Battle = {
     let dmg = Math.max(1, Math.round((st.atk + 1 + Math.random() * 3) * 1.35 - bt.enemy.def * 0.7));
     dmg = Math.round(dmg * 1.15);            /* 문제를 맞히고 나간 공격 보너스 */
     let tag = null;
-    if (quality === 'perfect') { dmg = Math.round(dmg * 1.7); bt.combo++; tag = 'EXCELLENT!!'; }
-    else if (quality === 'good') { dmg = Math.round(dmg * 1.25); bt.combo++; tag = 'GREAT!'; }
+    if (quality === 'perfect') { dmg = Math.round(dmg * 1.7); bt.combo++; Journey.crit(); Journey.combo(bt.combo); tag = 'EXCELLENT!!'; }
+    else if (quality === 'good') { dmg = Math.round(dmg * 1.25); bt.combo++; Journey.combo(bt.combo); tag = 'GREAT!'; }
     else if (quality === 'miss') tag = null;
     else tag = 'NICE!';
     if (quality !== 'miss' && bt.combo === 0 && !tag) tag = 'NICE!';
@@ -5623,6 +5847,7 @@ const Battle = {
     const q = S.party[1 - i];
     if (p.bp < 3 || q.hp <= 0) { UI.toast('BP가 부족해요 (3 필요)'); return; }
     p.bp -= 3;
+    Journey.brosAttack();
     bt.phase = 'bros';
     bt.atkKind = 'bros';
     const EL = [
@@ -5679,6 +5904,7 @@ const Battle = {
         if (k < 2) await sleep(0.12);
       }
       bt.combo++;
+      Journey.combo(bt.combo);
       Snd.sfx('crit');
       FX.confetti(700, 300, 18);
       FX.flash('rgba(255,255,255,.85)', 0.09);
@@ -5879,7 +6105,7 @@ const Battle = {
     const st = totalStats(target);
     let dmg = Math.max(1, Math.round((bt.enemy.atk + Math.random() * 3) * 1.5 - st.def * 0.85));
     if (special) dmg = Math.round(dmg * 1.35);
-    if (gres === 'perfect') dmg = Math.max(1, Math.round(dmg * 0.15));
+    if (gres === 'perfect') { Journey.guard(); dmg = Math.max(1, Math.round(dmg * 0.15)); }
     else if (gres === 'good' || target.guard) dmg = Math.max(1, Math.round(dmg * 0.35));
     target.guard = false;
     /* 적의 공격 이펙트 — 개체 특성별 */
@@ -5945,6 +6171,8 @@ const Battle = {
     if (bt.finished) return;
     bt.finished = true;
     bt.phase = 'victory';
+    /* 위기(HP 30% 이하)에서 이긴 순간 — 불굴의 역전 용사 엔딩 조건 */
+    if (S.party.some((p) => p.hp > 0 && p.hp <= Math.max(1, Math.round(p.hpMax * 0.3)))) Journey.crisisWin();
     Snd.stop();
     Snd.sfx('level');
     bt.enemyDead = true;
@@ -5984,6 +6212,7 @@ const Battle = {
     const bt = this.bt;
     if (bt.finished) return;
     bt.finished = true; bt.phase = 'defeat';
+    Journey.wipe();
     Snd.stop(); Snd.sfx('wrong');
     this.say('두 형제가 쓰러졌다…');
     await sleep(1.2);
@@ -6846,7 +7075,7 @@ const Quiz = {
     const ok = i === q.a;
     this.answered = true;
     this.mark(i, ok);
-    S.stats.q++; if (ok) S.stats.right++;
+    Journey.quiz(this.subject, ok);
     if (ok) Snd.sfx('correct'); else Snd.sfx('wrong');
     const expl = q.w ? q.w : '';
     $('qFoot').innerHTML = (ok ? '<span class="ans">정답!</span> ' : '<span class="no">아쉬워요.</span> 정답은 <b>' +
@@ -6859,7 +7088,7 @@ const Quiz = {
     if (!this.active || this.answered) return;
     this.answered = true;
     this.mark(-1, false);
-    S.stats.q++;
+    Journey.quiz(this.subject, false);
     Snd.sfx('wrong');
     $('qFoot').innerHTML = '<span class="no">시간 초과!</span> 정답은 <b>' + (this.q.o[this.q.a] || '') + '</b>' +
       (this.q.w ? '<br>' + this.q.w : '') + '<br><span style="color:#8fa0cf">A 또는 잠시 후 계속…</span>';
@@ -6997,8 +7226,10 @@ const Settings = {
         mine + ' 새로 시작');
       if (!ok) { Settings.open(); return; }
       UI.closeModal();
-      S = newSave(); S.stats = { q: S.stats.q, right: S.stats.right };
+      const keepStats = S.stats, keepEnd = unlockedEndings();
+      S = newSave(); S.stats = keepStats; S.endings = keepEnd;
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+      writeSave();
       Field.build(1);
       Game.scene = 'field'; Game.toastNew = true;
       UI.toast(mine + '만 새 모험을 시작합니다!');
@@ -7042,8 +7273,9 @@ const Title = {
     this.items = [
       { id: 'start', label: '모험 시작', icon: '🚩', desc: '1구역 버섯 초원부터 — 새 모험' },
       { id: 'continue', label: '이어하기', icon: '💾', desc: hasSave() ? (S.zone + '구역부터 이어서') : '저장된 모험이 없어요', disabled: !hasSave() },
+      { id: 'codex', label: '엔딩 도감 (' + unlockedEndings().length + '/' + ENDINGS.length + ')', icon: '📖', desc: '해금한 엔딩 보기 · 다시 보기' },
       { id: 'settings', label: '설정', icon: '⚙️', desc: '학년 · 난이도 · 소리 · 저장' },
-      { id: 'about', label: '만든 이야기', icon: '📖', desc: '이 게임에 담긴 것들' },
+      { id: 'about', label: '만든 이야기', icon: '📜', desc: '이 게임에 담긴 것들' },
     ];
     this.codeMode = !!prefs.entry && !MNG.master();
     this.code = '';
@@ -7102,9 +7334,13 @@ const Title = {
     if (it.disabled) { Snd.sfx('cancel'); UI.toast(it.desc); return; }
     Snd.sfx('select');
     if (it.id === 'start') {
-      S = newSave();
+      const keepEnd = unlockedEndings();
+      S = newSave(); S.endings = keepEnd;
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+      writeSave();     /* 엔딩 도감 해금은 새 모험에서도 남긴다 */
       Game.startIntro();
+    } else if (it.id === 'codex') {
+      Game.toCodex(false);
     } else if (it.id === 'continue') {
       if (!readSave()) { UI.toast('불러오지 못했어요'); return; }
       Field.build(S.zone || 1);
@@ -7210,7 +7446,7 @@ const Title = {
     if (!this.about && !this.codeMode) {
       this.hits = [];
       this.items.forEach((it, i) => {
-        const w = 300, h = 44, x = 96, y = 268 + i * 52;
+        const w = 300, h = 40, x = 96, y = 250 + i * 46;
         const on = i === this.idx;
         c.save();
         if (on) { c.shadowColor = 'rgba(255,200,60,.7)'; c.shadowBlur = 18; }
@@ -7228,18 +7464,18 @@ const Title = {
         this.hits.push({ x, y, w, h, i });
       });
       c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(11.5, 800); c.textAlign = 'left';
-      c.fillText('↑↓ 선택 · A 확인', 96, 500);
+      c.fillText('↑↓ 선택 · A 확인', 96, 496);
       c.fillStyle = 'rgba(160,185,255,.9)'; c.font = font(11.5, 800);
-      c.fillText('🎓 ' + GRADE_FULL[prefs.grade] + ' · ⚔️ ' + (DIFFS.find((d) => d.id === prefs.diff) || DIFFS[1]).name, 96, 518);
-      c.fillText('📚 문제은행 52,556문항 · 12개 구역 · 보스 12종 · 구역별 전담 과목', 96, 536);
+      c.fillText('🎓 ' + GRADE_FULL[prefs.grade] + ' · ⚔️ ' + (DIFFS.find((d) => d.id === prefs.diff) || DIFFS[1]).name, 96, 514);
+      c.fillText('📚 문제은행 52,556문항 · 12개 구역 · 보스 12종 · 엔딩 10종', 96, 532);
       if (hasSave()) {
         c.fillStyle = 'rgba(255,211,77,.9)'; c.font = font(11.5, 800); c.textAlign = 'right';
-        c.fillText('저장된 모험: ' + S.zone + '구역 · Lv.' + S.party[0].lv + ' · ★' + (S.cleared || []).length + '/' + ZONES.length, W - 26, 536);
+        c.fillText('저장된 모험: ' + S.zone + '구역 · Lv.' + S.party[0].lv + ' · ★' + (S.cleared || []).length + '/' + ZONES.length, W - 26, 532);
       }
       /* 65차 — 마스터 저장으로 접속 중임을 첫 화면에도 표시 */
       if (MNG.master()) {
         c.fillStyle = 'rgba(255,211,77,.95)'; c.font = font(12, 900); c.textAlign = 'right';
-        c.fillText('🔑 마스터 저장', W - 26, hasSave() ? 518 : 536);
+        c.fillText('🔑 마스터 저장', W - 26, hasSave() ? 514 : 532);
       }
     }
     if (this.codeMode) this.drawCode(c);
@@ -7335,6 +7571,7 @@ const Title = {
       '· 같은 문제는 14일(2주) 안에 다시 나오지 않습니다 (저장 공간별로 따로 기록)',
       '· 문제 풀이 제한시간은 이전 판의 2배입니다',
       '· 스토리 진행과 NPC 대화, 퀘스트, 경험치·레벨업, 배지·장비 시스템, 구역 보스 12종',
+      '· 10종 멀티 엔딩 — 정답률·콤보·보물·대화·위기 역전 등 모험 기록으로 엔딩이 달라지고, 「📖 엔딩 도감」에서 해금한 엔딩을 다시 볼 수 있습니다',
       '· 턴제 배틀: 점프 타이밍 공격 · 브라더스 어택(문제) · 방어 반격(문제) · 아이템 · 도망',
       '· 미니게임 학습 2종: 정답 블록 점프 · 제한시간 퀴즈 콤보',
       '· 문제은행 52,556문항(e1~h3 · 국어·영어·수학·과학·사회)을 그대로 불러오고, 네트워크가 없으면 내장 문제로 폴백',
@@ -7800,52 +8037,714 @@ const Intro = {
   },
 };
 
-/* ── 엔딩 ──────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════
+   엔딩 연출 · 엔딩 도감
+   · 엔딩마다 배경 색감 · 소품 · 캐릭터 배치 · 불꽃/별빛/루마/쿠파 연출이 다르다.
+   · 판정은 judgeEnding() 이 정하고, 해금은 저장 공간(재민이/마스터)별 S.endings 에 남는다.
+   ═══════════════════════════════════════════════════════════════ */
+const EZ = {
+  sky(c, bg) {
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, bg[0]); g.addColorStop(0.55, bg[1]); g.addColorStop(1, bg[2]);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  },
+  glow(c, x, y, r, col) {
+    const g = c.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+  },
+  stars(c, t, n, seed, col, maxY) {
+    const rnd = mulberry(seed);
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * W, y = rnd() * (maxY || 380);
+      c.globalAlpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.7));
+      c.fillStyle = col; circle(c, x, y, 0.6 + rnd() * 1.5); c.fill();
+    }
+    c.globalAlpha = 1;
+  },
+  groundBand(c, y, top, bot) {
+    const g = c.createLinearGradient(0, y, 0, H);
+    g.addColorStop(0, top); g.addColorStop(1, bot);
+    c.fillStyle = g; c.fillRect(0, y, W, H - y);
+    c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(0, y, W, 2);
+  },
+  rays(c, cx, cy, t, n, col, r0, r1) {
+    c.save(); c.fillStyle = col;
+    for (let i = 0; i < n; i++) {
+      const a = t * 0.12 + (i / n) * TAU, w = (TAU / n) * 0.34;
+      c.beginPath();
+      c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      c.lineTo(cx + Math.cos(a - w) * r1, cy + Math.sin(a - w) * r1);
+      c.lineTo(cx + Math.cos(a + w) * r1, cy + Math.sin(a + w) * r1);
+      c.closePath(); c.fill();
+    }
+    c.restore();
+  },
+  firework(c, x, y, t, col, seed) {
+    const k = (t % 2.4) / 2.4;
+    if (k > 0.86) return;
+    const p = easeOut(Math.min(1, k / 0.72));
+    c.save();
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * TAU + (seed || 0);
+      const r = p * (54 + (i % 5) * 10);
+      c.globalAlpha = (1 - k) * 0.95;
+      c.fillStyle = i % 3 === 0 ? '#fff' : col;
+      circle(c, x + Math.cos(a) * r, y + Math.sin(a) * r + p * p * 16, Math.max(0.7, 2.7 - k * 1.5)); c.fill();
+      c.globalAlpha = (1 - k) * 0.3;
+      circle(c, x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, 1.3); c.fill();
+    }
+    c.restore();
+  },
+  confetti(c, t, n, cols, seed, speed) {
+    const rnd = mulberry(seed || 4);
+    for (let i = 0; i < n; i++) {
+      const x0 = rnd() * W, sp = (speed || 62) * (0.6 + rnd());
+      const y = ((t * sp + rnd() * 620) % 560) - 12;
+      const x = x0 + Math.sin(t * 1.5 + i) * 16;
+      c.save(); c.translate(x, y); c.rotate(t * 2 + i);
+      c.fillStyle = cols[i % cols.length]; c.fillRect(-3, -5, 6, 10);
+      c.restore();
+    }
+  },
+  coins(c, t, n, seed) {
+    const rnd = mulberry(seed || 9);
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * W, y = ((t * 74 * (0.6 + rnd()) + rnd() * 620) % 560) - 8;
+      ART.coin(c, x, y, 8, t * 3 + i, t);
+    }
+  },
+  hearts(c, t, n, seed, col) {
+    const rnd = mulberry(seed || 3);
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * W, y = 438 - ((t * 42 * (0.6 + rnd()) + rnd() * 320) % 330);
+      c.globalAlpha = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2 + i));
+      ART.heart(c, x, y, 5 + (i % 3) * 2.2, true);
+      c.globalAlpha = 1;
+    }
+  },
+  glyphs(c, t, n, col) {
+    const CH = ['가', 'A', '7', '★', '?', '문', 'x', '1', '과', 'β', '+', '별'];
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < n; i++) {
+      const y = 448 - ((t * 26 * (1 + (i % 3) * 0.35) + i * 61) % 340);
+      const x = 80 + (i * 137) % 810 + Math.sin(t + i) * 9;
+      c.globalAlpha = 0.14 + 0.32 * (0.5 + 0.5 * Math.sin(t * 1.7 + i));
+      c.fillStyle = col; c.font = font(15 + (i % 4) * 6, 900);
+      c.fillText(CH[i % CH.length], x, y);
+    }
+    c.globalAlpha = 1; c.font = font(12, 800); c.textAlign = 'left';
+  },
+  castle(c, x, baseY, s, t, col, win) {
+    c.save(); c.translate(x, baseY); c.scale(s, s);
+    c.fillStyle = col;
+    c.fillRect(-62, -66, 124, 66);
+    [[-74, 66, 26], [-10, 96, 34], [56, 72, 28]].forEach(([bx, h, w], i) => {
+      c.fillStyle = col;
+      c.fillRect(bx, -h, w, h + 66);
+      c.beginPath(); c.moveTo(bx - 8, -h); c.lineTo(bx + w / 2, -h - 30); c.lineTo(bx + w + 8, -h); c.closePath(); c.fill();
+      for (let k = 0; k < 2; k++) {
+        c.globalAlpha = 0.5 + 0.4 * Math.sin(t * 2 + i + k);
+        c.fillStyle = win; c.fillRect(bx + w / 2 - 4, -h + 20 + k * 26, 8, 12);
+        c.globalAlpha = 1;
+      }
+    });
+    c.restore();
+  },
+  crown(c, x, y, s, t, col) {
+    c.save(); c.translate(x, y + Math.sin(t * 2) * 3); c.scale(s, s);
+    c.fillStyle = col || '#ffd34d'; c.strokeStyle = '#8a5a00'; c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-18, 6); c.lineTo(-14, -12); c.lineTo(-6, -2); c.lineTo(0, -17);
+    c.lineTo(6, -2); c.lineTo(14, -12); c.lineTo(18, 6); c.closePath();
+    c.fill(); c.stroke();
+    c.fillStyle = '#ff5a5a'; circle(c, 0, 1, 2.6); c.fill();
+    c.restore();
+  },
+  bunting(c, colA, colB) {
+    for (let row = 0; row < 2; row++) {
+      const y0 = 26 + row * 26;
+      c.strokeStyle = 'rgba(255,255,255,.32)'; c.lineWidth = 2;
+      c.beginPath();
+      for (let x = 0; x <= W; x += 20) c.lineTo(x, y0 + Math.sin(x / 90 + row) * 10);
+      c.stroke();
+      for (let i = 0; i < 24; i++) {
+        const x = 20 + i * 40, y = y0 + Math.sin(x / 90 + row) * 10;
+        c.fillStyle = i % 2 ? colA : colB;
+        c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x + 9, y); c.lineTo(x, y + 18); c.closePath(); c.fill();
+      }
+    }
+  },
+  rainbow(c, cx, cy, r, a) {
+    const cols = ['#ff6b6b', '#ffb266', '#ffe066', '#8ce88c', '#7fc4ff', '#b48cff'];
+    c.save(); c.lineCap = 'butt';
+    cols.forEach((col, i) => {
+      c.strokeStyle = col; c.globalAlpha = a; c.lineWidth = 13;
+      c.beginPath(); c.arc(cx, cy, r - i * 13, Math.PI * 1.06, Math.PI * 1.94); c.stroke();
+    });
+    c.restore();
+  },
+  bolts(c, t, seed, col) {
+    const rnd = mulberry(seed || 21);
+    for (let i = 0; i < 3; i++) {
+      const k = ((t * 1.4 + i * 0.7) % 1);
+      if (k > 0.34) continue;
+      c.save();
+      c.globalAlpha = (1 - k / 0.34) * 0.9;
+      c.strokeStyle = col; c.lineWidth = 2.4 + (i % 2);
+      const x0 = 140 + rnd() * 680;
+      c.beginPath(); c.moveTo(x0, 0);
+      let x = x0, y = 0;
+      while (y < 250) { x += (rnd() - 0.5) * 44; y += 20 + rnd() * 26; c.lineTo(x, y); }
+      c.stroke();
+      c.restore();
+    }
+    c.globalAlpha = 1;
+  },
+  book(c, x, y, s, t) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    const flap = Math.sin(t * 1.2) * 0.05;
+    c.fillStyle = 'rgba(10,20,30,.2)'; c.beginPath(); c.ellipse(0, 2, 96, 12, 0, 0, TAU); c.fill();
+    c.fillStyle = '#3a2a4e'; roundRect(c, -96, -8, 192, 14, 4); c.fill();
+    [-1, 1].forEach((d) => {
+      c.save(); c.scale(d, 1);
+      c.rotate(flap * d);
+      const g = c.createLinearGradient(0, -70, 0, 6);
+      g.addColorStop(0, '#fdf4d8'); g.addColorStop(1, '#e8d8ac');
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(2, 4); c.quadraticCurveTo(44, -24, 90, -8); c.lineTo(90, -4); c.quadraticCurveTo(44, -14, 2, 4); c.closePath();
+      c.fill();
+      c.beginPath(); c.moveTo(2, 4); c.quadraticCurveTo(48, -92, 92, -66); c.lineTo(90, -8); c.quadraticCurveTo(44, -26, 2, 4); c.closePath();
+      c.fill();
+      c.strokeStyle = 'rgba(120,96,50,.45)'; c.lineWidth = 1.4;
+      for (let i = 0; i < 5; i++) {
+        c.beginPath(); c.moveTo(14, -8 - i * 11); c.quadraticCurveTo(48, -30 - i * 10, 80, -22 - i * 9); c.stroke();
+      }
+      c.restore();
+    });
+    c.restore();
+  },
+};
+
+/* ── 엔딩별 장면 ───────────────────────────────────────────── */
+function scenePeace(c, t) {
+  EZ.sky(c, ['#050818', '#1d2a5c', '#4b3a72']);
+  EZ.stars(c, t, 96, 7, '#fff6c8', 360);
+  EZ.glow(c, 480, 330, 300, 'rgba(255,216,150,.22)');
+  const mg = c.createRadialGradient(820, 96, 8, 820, 96, 150);
+  mg.addColorStop(0, 'rgba(255,248,210,.5)'); mg.addColorStop(1, 'rgba(255,240,190,0)');
+  c.fillStyle = mg; c.fillRect(660, -60, 320, 320);
+  c.fillStyle = '#fff8dc'; circle(c, 820, 96, 42); c.fill();
+  EZ.castle(c, 800, 330, 0.95, t, '#0c1030', 'rgba(255,190,90,.6)');
+  for (let i = 0; i < 5; i++) {
+    const k = (t * 0.26 + i * 0.37) % 1;
+    c.globalAlpha = 1 - k; c.strokeStyle = '#fff6c8'; c.lineWidth = 2;
+    const x = 110 + i * 150 + k * 140, y = 120 + (i % 3) * 46 + k * 110;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x - 42, y - 26); c.stroke(); c.globalAlpha = 1;
+  }
+  EZ.firework(c, 190, 196, t, '#ffd34d', 0);
+  EZ.firework(c, 772, 172, t + 1.2, '#8fd4ff', 0.7);
+  EZ.groundBand(c, 432, '#2a3860', '#111629');
+  ART.plumber(c, 386, 432, 1.9, { who: 'mario', face: 1, pose: 'victory', t });
+  ART.plumber(c, 496, 436, 1.8, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
+  ART.peach(c, 600, 434, 1.75, { face: -1, pose: 'idle', t });
+  ART.toad(c, 666, 434, 1.25, { face: -1, t });
+  ART.starKid(c, 470, 268, 1.05, { t });
+}
+function sceneLegend(c, t) {
+  EZ.sky(c, ['#2b1603', '#8f4c10', '#ffd98a']);
+  EZ.rays(c, 480, 232, t, 18, 'rgba(255,238,178,.15)', 80, 780);
+  EZ.glow(c, 480, 232, 270, 'rgba(255,240,180,.55)');
+  c.save(); c.translate(480, 232); const hs = 1 + Math.sin(t * 1.6) * 0.05; c.scale(hs, hs);
+  const g = c.createRadialGradient(0, 0, 10, 0, 0, 130);
+  g.addColorStop(0, '#fffbe6'); g.addColorStop(0.5, 'rgba(255,214,80,.8)'); g.addColorStop(1, 'rgba(255,190,60,0)');
+  c.fillStyle = g; circle(c, 0, 0, 130); c.fill();
+  c.fillStyle = '#fff6c0'; ART.starShape(c, 0, 0, 52, 5, 0.45); c.fill();
+  c.strokeStyle = '#ffd34d'; c.lineWidth = 3; c.stroke();
+  c.restore();
+  EZ.confetti(c, t, 40, ['#fff3c0', '#ffd34d', '#fff'], 11, 46);
+  EZ.firework(c, 660, 168, t, '#fff3c0', 1.1);
+  EZ.firework(c, 250, 190, t + 1.4, '#ffd34d', 0.4);
+  EZ.groundBand(c, 434, '#8a5a22', '#3f2410');
+  ART.starKid(c, 620, 356, 1.15, { t });
+  ART.plumber(c, 342, 434, 2.0, { who: 'mario', face: 1, pose: 'victory', t });
+  ART.plumber(c, 452, 438, 1.9, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
+  ART.peach(c, 552, 434, 1.8, { face: -1, pose: 'idle', t });
+  ART.toad(c, 700, 436, 1.2, { t });
+  ART.toad(c, 748, 440, 1.1, { face: -1, t: t + 2 });
+}
+function sceneGrand(c, t) {
+  EZ.sky(c, ['#07060c', '#241b06', '#0a0a12']);
+  EZ.rays(c, 480, 258, -t, 14, 'rgba(255,214,80,.10)', 60, 760);
+  EZ.glow(c, 480, 300, 330, 'rgba(255,214,80,.28)');
+  for (let i = 0; i < 12; i++) {
+    const a = t * 0.55 + (i / 12) * TAU;
+    const x = 480 + Math.cos(a) * 320, y = 258 + Math.sin(a) * 118;
+    c.globalAlpha = 0.5 + 0.5 * Math.sin(a * 2 + t);
+    c.fillStyle = i % 4 === 0 ? '#fff8d0' : '#ffd34d';
+    ART.starShape(c, x, y, 7 + (i % 3) * 2.5, 5); c.fill();
+    c.globalAlpha = 1;
+  }
+  for (let i = 0; i < 30; i++) {
+    const a = t * 1.1 + i * 1.9;
+    const rr = 120 + ((i * 37 + t * 60) % 260);
+    c.globalAlpha = 0.25 + 0.5 * (0.5 + 0.5 * Math.sin(t * 3 + i));
+    c.fillStyle = '#fff3c0';
+    ART.starShape(c, 480 + Math.cos(a) * rr, 268 + Math.sin(a * 1.3) * rr * 0.55, 3 + (i % 3), 5); c.fill();
+    c.globalAlpha = 1;
+  }
+  EZ.confetti(c, t, 46, ['#ffd34d', '#fff8d0', '#c9a24a'], 17, 60);
+  EZ.groundBand(c, 432, '#2a2206', '#0a0a10');
+  c.fillStyle = 'rgba(255,211,77,.35)'; c.fillRect(0, 432, W, 3);
+  ART.plumber(c, 404, 436, 2.05, { who: 'mario', face: 1, pose: 'victory', t });
+  EZ.crown(c, 404, 296, 1.6, t, '#ffd34d');
+  ART.plumber(c, 520, 438, 1.9, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
+  ART.peach(c, 612, 434, 1.7, { face: -1, pose: 'idle', t });
+  ART.toad(c, 672, 434, 1.15, { face: -1, t });
+}
+function sceneSage(c, t) {
+  EZ.sky(c, ['#07101c', '#123a4a', '#2b7a6a']);
+  EZ.glyphs(c, t, 22, '#bff6e4');
+  EZ.glow(c, 480, 250, 280, 'rgba(160,245,220,.35)');
+  for (let i = 0; i < 26; i++) {
+    const k = ((t * 0.5 + i * 0.23) % 1);
+    c.globalAlpha = (1 - k) * 0.6;
+    c.fillStyle = '#c8fff0';
+    circle(c, 120 + ((i * 149) % 720) + Math.sin(t + i) * 20, 420 - k * 260, 1.6); c.fill();
+    c.globalAlpha = 1;
+  }
+  EZ.book(c, 480, 424, 1.55, t);
+  ART.starKid(c, 480, 300, 1.9, { t });
+  c.save(); c.globalAlpha = 0.5; c.strokeStyle = '#bff6e4'; c.lineWidth = 2;
+  circle(c, 480, 262, 54 + Math.sin(t * 2) * 4); c.stroke();
+  c.globalAlpha = 0.28; circle(c, 480, 262, 78 + Math.sin(t * 1.6) * 6); c.stroke();
+  c.restore();
+  ART.plumber(c, 356, 430, 1.7, { who: 'mario', face: 1, pose: 'sit', t });
+  ART.plumber(c, 604, 430, 1.65, { who: 'luigi', face: -1, pose: 'sit', t: t + 1 });
+  ART.toad(c, 690, 432, 1.1, { face: -1, t });
+  ART.toad(c, 262, 432, 1.05, { t });
+}
+function sceneAllround(c, t) {
+  EZ.sky(c, ['#2a3f6b', '#8fb4e8', '#ffe9c4']);
+  EZ.rainbow(c, 480, 470, 300, 0.5);
+  EZ.glow(c, 480, 300, 300, 'rgba(255,255,255,.25)');
+  const marks = [['국', '#ff9f9f'], ['영', '#ffd27a'], ['수', '#9fe6ff'], ['사', '#a8f0b8'], ['과', '#c9b0ff']];
+  marks.forEach(([ch, col], i) => {
+    const a = Math.PI * (1.08 + i * 0.21);
+    const x = 480 + Math.cos(a) * 250, y = 352 + Math.sin(a) * 138;
+    const bob = Math.sin(t * 2 + i) * 4;
+    EZ.glow(c, x, y + bob, 46, rgba(col, 0.5));
+    c.fillStyle = 'rgba(12,20,40,.55)'; circle(c, x, y + bob, 24); c.fill();
+    c.strokeStyle = col; c.lineWidth = 2.4; c.stroke();
+    c.fillStyle = '#fff'; c.font = font(20, 900); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(ch, x, y + bob + 1);
+  });
+  c.textAlign = 'left';
+  EZ.confetti(c, t, 30, ['#ffd6e0', '#cfeaff', '#fff3c0'], 23, 50);
+  EZ.groundBand(c, 436, '#6f9fc0', '#2c4a63');
+  ART.plumber(c, 404, 436, 1.85, { who: 'mario', face: 1, pose: 'victory', t });
+  ART.plumber(c, 512, 438, 1.8, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
+  ART.peach(c, 600, 434, 1.7, { face: -1, pose: 'idle', t });
+  ART.toad(c, 660, 434, 1.18, { face: -1, t });
+  ART.starKid(c, 812, 322, 1.0, { t });
+}
+function sceneCombo(c, t) {
+  EZ.sky(c, ['#170309', '#5e1408', '#ff8a3d']);
+  const cx = 480, cy = 300;
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * TAU + t * 0.4;
+    c.globalAlpha = 0.1 + 0.16 * (0.5 + 0.5 * Math.sin(t * 6 + i));
+    c.strokeStyle = '#ffd34d'; c.lineWidth = 2 + (i % 3);
+    c.beginPath(); c.moveTo(cx + Math.cos(a) * 150, cy + Math.sin(a) * 110); c.lineTo(cx + Math.cos(a) * 520, cy + Math.sin(a) * 400); c.stroke();
+  }
+  c.globalAlpha = 1;
+  EZ.glow(c, cx, cy - 40, 280, 'rgba(255,180,90,.4)');
+  const best = ensureStats().bestCombo || 10;
+  const pulse = 1 + Math.sin(t * 7) * 0.06;
+  c.save(); c.translate(cx, 206); c.scale(pulse, pulse);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = font(15, 900); c.fillStyle = '#ffd9a0';
+  c.fillText('BROTHERS COMBO', 0, -38);
+  const g = c.createLinearGradient(0, -34, 0, 34);
+  g.addColorStop(0, '#fff6c0'); g.addColorStop(0.5, '#ffb347'); g.addColorStop(1, '#ff6a3d');
+  c.font = font(58, 900); c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = 'rgba(40,6,0,.85)';
+  c.strokeText('COMBO x' + best, 0, 0);
+  c.fillStyle = g; c.fillText('COMBO x' + best, 0, 0);
+  c.restore();
+  c.strokeStyle = 'rgba(255,211,77,.75)'; c.lineWidth = 3;
+  for (let i = 0; i < 14; i++) {
+    const a = t * 2 + i * 0.45, r0 = 150 + (i % 4) * 22;
+    c.globalAlpha = 0.35 + 0.4 * Math.sin(t * 3 + i);
+    c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, 330 + Math.sin(a) * r0 * 0.5);
+    c.lineTo(cx + Math.cos(a) * (r0 + 34), 330 + Math.sin(a) * (r0 + 34) * 0.5); c.stroke();
+  }
+  c.globalAlpha = 1;
+  EZ.groundBand(c, 434, '#5e2410', '#1a0704');
+  ART.plumber(c, 352, 434, 1.95, { who: 'mario', face: 1, pose: 'attack', t });
+  ART.plumber(c, 608, 436, 1.9, { who: 'luigi', face: -1, pose: 'attack', t: t + 0.4 });
+  c.save();
+  const bg = c.createRadialGradient(480, 352, 4, 480, 352, 110);
+  bg.addColorStop(0, 'rgba(255,255,255,.95)'); bg.addColorStop(0.4, 'rgba(255,211,77,.55)'); bg.addColorStop(1, 'rgba(255,140,60,0)');
+  c.fillStyle = bg; circle(c, 480, 352, 110); c.fill();
+  for (let i = 0; i < 12; i++) {
+    const a = t * 3 + i * 0.52;
+    c.fillStyle = i % 2 ? '#ffd34d' : '#fff';
+    ART.starShape(c, 480 + Math.cos(a) * (38 + (i % 4) * 16), 352 + Math.sin(a) * (30 + (i % 3) * 14), 4 + (i % 3), 5); c.fill();
+  }
+  c.restore();
+  ART.peach(c, 690, 434, 1.6, { face: -1, pose: 'idle', t });
+}
+function sceneTreasure(c, t) {
+  EZ.sky(c, ['#1a1206', '#5c3d10', '#c99a3a']);
+  EZ.glow(c, 480, 380, 320, 'rgba(255,210,110,.35)');
+  for (let i = 0; i < 26; i++) {
+    const x = (i * 149) % W, y = 420 - ((t * 30 + i * 47) % 260);
+    c.globalAlpha = 0.25 + 0.5 * Math.sin(t * 3 + i);
+    c.fillStyle = '#fff3c0'; ART.starShape(c, x, y, 2.6, 4); c.fill();
+    c.globalAlpha = 1;
+  }
+  EZ.coins(c, t, 22, 13);
+  EZ.groundBand(c, 432, '#6b4a12', '#241503');
+  ART.chest(c, 300, 434, 1.15, true, t);
+  ART.chest(c, 356, 442, 0.95, true, t + 1);
+  ART.chest(c, 700, 436, 1.1, true, t + 2);
+  ART.chest(c, 754, 442, 0.9, false, t);
+  ART.plumber(c, 470, 436, 2.0, { who: 'mario', face: 1, pose: 'victory', t });
+  ART.plumber(c, 566, 438, 1.85, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
+  ART.toad(c, 636, 434, 1.2, { face: -1, t });
+  ART.starKid(c, 480, 254, 1.0, { t });
+}
+function sceneGuardian(c, t) {
+  EZ.sky(c, ['#4fa8e8', '#bfe4ff', '#ffeecd']);
+  EZ.glow(c, 480, 380, 340, 'rgba(255,255,255,.35)');
+  c.fillStyle = 'rgba(120,150,190,.35)';
+  [[70, 300, 90], [150, 320, 70], [740, 296, 110], [850, 316, 80]].forEach(([bx, by, bw]) => {
+    c.fillRect(bx, by, bw, 140);
+    c.beginPath(); c.moveTo(bx - 8, by); c.lineTo(bx + bw / 2, by - 34); c.lineTo(bx + bw + 8, by); c.closePath(); c.fill();
+  });
+  EZ.rainbow(c, 480, 470, 330, 0.35);
+  EZ.groundBand(c, 434, '#6cbb5a', '#2c5a2c');
+  /* 마을 사람들 — 양쪽에서 손을 흔든다 */
+  [[120, 1.15], [176, 1.05], [232, 1.15], [790, 1.15], [846, 1.05], [898, 1.1]].forEach(([x, s], i) => {
+    if (i % 2) ART.villager(c, x, 436, s, { face: x < 480 ? 1 : -1, t: t + i });
+    else ART.toad(c, x, 436, s, { face: x < 480 ? 1 : -1, t: t + i });
+  });
+  ART.plumber(c, 424, 436, 1.9, { who: 'mario', face: 1, pose: 'victory', t });
+  ART.plumber(c, 528, 438, 1.82, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
+  ART.peach(c, 612, 434, 1.7, { face: -1, pose: 'idle', t });
+  EZ.hearts(c, t, 16, 31, '#ff8fbf');
+}
+function sceneReversal(c, t) {
+  const dawn = clamp((t - 1.6) / 2.2, 0, 1);
+  EZ.sky(c, [dawn > 0.3 ? '#3a2a20' : '#0a1020', dawn > 0.3 ? '#8a5a30' : '#26365e', '#ffc98a']);
+  EZ.stars(c, t, 40, 5, '#dfe8ff', 300);
+  EZ.bolts(c, t, 21, '#cfe0ff');
+  EZ.rays(c, 480, 300, t * 0.6, 12, 'rgba(255,214,140,' + (0.06 + dawn * 0.12) + ')', 70, 760);
+  EZ.glow(c, 480, 320, 300, 'rgba(255,200,120,' + (0.1 + dawn * 0.35) + ')');
+  EZ.groundBand(c, 434, dawn > 0.4 ? '#6b5230' : '#20283f', '#120c08');
+  /* HP 게이지 — 바닥에서 버틴 흔적 */
+  const up = t > 1.9;
+  ART.plumber(c, 420, up ? 434 : 440, 1.95, { who: 'mario', face: 1, pose: up ? 'victory' : 'hurt', t });
+  ART.plumber(c, 536, 436, 1.85, { who: 'luigi', face: -1, pose: up ? 'victory' : 'hurt', t: t + 1 });
+  c.save();
+  roundRect(c, 74, 286, 168, 14, 7);
+  c.fillStyle = 'rgba(8,12,24,.78)'; c.fill();
+  c.strokeStyle = '#ff6a6a'; c.lineWidth = 2; c.stroke();
+  c.fillStyle = '#ff4d4d'; roundRect(c, 77, 289, 16, 8, 4); c.fill();
+  c.fillStyle = '#ffd0d0'; c.font = font(11.5, 900); c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillText('HP 1', 252, 293);
+  c.font = font(10.5, 800); c.fillStyle = 'rgba(255,220,220,.7)';
+  c.fillText('포기하지 않았다', 74, 312);
+  c.restore();
+  if (up) EZ.confetti(c, t, 22, ['#ffd34d', '#fff', '#ff9f9f'], 41, 54);
+}
+function sceneSurrender(c, t) {
+  EZ.sky(c, ['#3a0f18', '#c0442a', '#ffd36b']);
+  EZ.glow(c, 480, 360, 340, 'rgba(255,214,120,.4)');
+  EZ.bunting(c, '#ffd34d', '#ff7a7a');
+  EZ.confetti(c, t, 54, ['#fff3c0', '#ffd34d', '#8fd4ff', '#ff9f9f'], 19, 64);
+  EZ.groundBand(c, 434, '#8a4a24', '#2a0f08');
+  /* 쿠파 — 꽃다발을 들고 어색하게 서 있다 */
+  ART.boss(c, 'bowser', 636, 440, 1.35, { t, face: -1 });
+  ART.boss(c, 'bowserJr', 726, 436, 0.9, { t: t + 1, face: -1 });
+  c.save();
+  for (let i = 0; i < 5; i++) {
+    const a = -0.5 + i * 0.26;
+    const x = 588 + Math.cos(a) * 26, y = 356 + Math.sin(a) * 22;
+    c.strokeStyle = '#3f7a3a'; c.lineWidth = 2.4;
+    c.beginPath(); c.moveTo(584, 392); c.lineTo(x, y + 6); c.stroke();
+    c.fillStyle = ['#ff8fb0', '#ffd34d', '#ff9f5a', '#c9a4ff', '#fff'][i];
+    circle(c, x, y, 6.5); c.fill();
+  }
+  c.restore();
+  ART.plumber(c, 340, 434, 1.85, { who: 'luigi', face: 1, pose: 'victory', t: t + 1 });
+  ART.plumber(c, 430, 434, 1.9, { who: 'mario', face: 1, pose: 'victory', t });
+  ART.peach(c, 258, 434, 1.65, { face: 1, pose: 'idle', t });
+  ART.toad(c, 196, 436, 1.15, { t });
+  ART.toad(c, 806, 436, 1.15, { face: -1, t: t + 1 });
+  ART.starKid(c, 480, 256, 1.05, { t });
+  EZ.firework(c, 160, 190, t, '#ffd34d', 0.6);
+  EZ.firework(c, 820, 176, t + 1.1, '#8fd4ff', 1.4);
+}
+const END_SCENE = {
+  peace: scenePeace, legend: sceneLegend, grandmaster: sceneGrand, sage: sceneSage,
+  allrounder: sceneAllround, combo: sceneCombo, treasure: sceneTreasure, guardian: sceneGuardian,
+  reversal: sceneReversal, surrender: sceneSurrender,
+};
+
+/* ── 엔딩 화면 ─────────────────────────────────────────────── */
 const Ending = {
-  t: 0, phase: 0,
-  enter() { this.t = 0; this.phase = 0; Snd.play('ending'); FX.confetti(W / 2, 300, 40); FX.flash('rgba(255,248,210,1)', 0.2); },
+  t: 0, cur: null, fresh: false, replay: false, back: 'title', s: null,
+  enter(id, replay) {
+    this.t = 0; this.replay = !!replay; this.back = replay ? 'codex' : 'title';
+    this.fresh = false;
+    if (replay && id && END_BY_ID[id]) {
+      this.cur = END_BY_ID[id]; this.s = journeySummary();
+    } else {
+      const r = judgeEnding();
+      this.cur = r.def; this.s = r.s;
+      if (S.endings.indexOf(r.def.id) < 0) {
+        S.endings.push(r.def.id); this.fresh = true;
+        try { writeSave(); } catch (e) { }
+      }
+    }
+    FX.list.length = 0;
+    FX.flash('rgba(255,248,210,1)', 0.22);
+    Snd.play('ending');
+  },
   update(dt) {
     this.t += dt;
-    if (this.phase === 1 && (Input.e.a || Input.click)) { Game.toTitle(); }
+    if (this.t > 0.9 && (Input.e.a || Input.e.b || Input.e.menu || Input.click)) this.exit();
+  },
+  exit() {
+    Snd.sfx('cancel');
+    if (this.back === 'codex') Game.toCodex(true);
+    else Game.toTitle();
+  },
+  draw(c) {
+    const def = this.cur || ENDINGS[0], t = this.t;
+    const fn = END_SCENE[def.id] || scenePeace;
+    fn(c, t);
+    this.drawTitle(c, def, t);
+    this.drawBar(c, def, t);
+    FX.draw(c);
+    if (t < 0.55) {
+      c.globalAlpha = 1 - t / 0.55;
+      c.fillStyle = '#04070f'; c.fillRect(0, 0, W, H);
+      c.globalAlpha = 1;
+    }
+  },
+  drawTitle(c, def, t) {
+    const k = clamp((t - 0.15) / 0.7, 0, 1);
+    if (k <= 0) return;
+    const sc = 0.84 + 0.16 * easeOutBack(k);
+    c.save();
+    c.globalAlpha = k;
+    c.translate(W / 2, 92);
+    c.scale(sc, sc);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = font(12.5, 900);
+    c.fillStyle = def.accent;
+    c.fillText('第 ' + def.no + '  ·  ' + def.tier, 0, -42);
+    c.font = font(42, 900);
+    const tw = c.measureText(def.name).width;
+    c.lineJoin = 'round';
+    c.lineWidth = 13; c.strokeStyle = 'rgba(24,10,6,.85)';
+    c.strokeText(def.name, 0, 0);
+    const g = c.createLinearGradient(0, -26, 0, 28);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, def.accent); g.addColorStop(1, def.accent);
+    c.fillStyle = g; c.fillText(def.name, 0, 0);
+    /* 전용 배지 */
+    const bx = -tw / 2 - 40;
+    c.save();
+    c.translate(bx, 0);
+    c.fillStyle = 'rgba(10,14,30,.72)'; circle(c, 0, 0, 24); c.fill();
+    c.strokeStyle = def.accent; c.lineWidth = 3;
+    circle(c, 0, 0, 24 + Math.sin(t * 3) * 1.6); c.stroke();
+    c.font = font(23, 900); c.fillStyle = '#fff'; c.textBaseline = 'middle';
+    c.fillText(def.icon, 0, 1);
+    c.restore();
+    c.restore();
+    /* 부제 */
+    c.save();
+    c.globalAlpha = clamp((t - 0.5) / 0.6, 0, 1);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = font(14, 800);
+    c.lineWidth = 6; c.strokeStyle = 'rgba(10,8,14,.7)';
+    c.strokeText(def.epigraph, W / 2, 142);
+    c.fillStyle = '#f2f6ff'; c.fillText(def.epigraph, W / 2, 142);
+    if (this.fresh) {
+      const pulse = 1 + Math.sin(t * 5) * 0.05;
+      c.save(); c.translate(118, 50); c.scale(pulse, pulse);
+      roundRect(c, -84, -14, 168, 28, 14);
+      c.fillStyle = 'rgba(255,211,77,.95)'; c.fill();
+      c.fillStyle = '#3a2500'; c.font = font(13.5, 900);
+      c.fillText('🎉 새 엔딩 해금!', 0, 1);
+      c.restore();
+    } else if (this.replay) {
+      roundRect(c, 34, 36, 168, 28, 14);
+      c.fillStyle = 'rgba(10,14,30,.6)'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.4; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.8)'; c.font = font(12, 800);
+      c.fillText('📖 도감에서 다시 보는 중', 118, 50);
+    }
+    c.restore();
+  },
+  drawBar(c, def, t) {
+    const k = clamp((t - 0.7) / 0.7, 0, 1);
+    if (k <= 0) return;
+    c.save();
+    c.globalAlpha = k;
+    const y = 436, h = 104;
+    roundRect(c, 40, y, W - 80, h, 16);
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, 'rgba(8,12,28,.9)'); g.addColorStop(1, 'rgba(4,7,18,.94)');
+    c.fillStyle = g; c.fill();
+    c.strokeStyle = rgba(def.accent, 0.55); c.lineWidth = 2; c.stroke();
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    const lines = def.lines || [];
+    const dgap = lines.length >= 3 ? 15 : 16;
+    const dtop = lines.length >= 3 ? 450 : 454;
+    lines.forEach((ln, i) => {
+      const ly = dtop + i * dgap;
+      c.font = font(12, 900); c.fillStyle = def.accent;
+      c.fillText('● ' + ln.who, 62, ly);
+      const nw = c.measureText('● ' + ln.who).width;
+      c.font = font(12.5, 700); c.fillStyle = '#e8efff';
+      c.fillText(ln.text, 62 + nw + 10, ly);
+    });
+    c.font = font(11.5, 800); c.fillStyle = '#9fb4e8';
+    c.fillText('마리오 Lv.' + S.party[0].lv + ' · 루이지 Lv.' + S.party[1].lv + ' · ★' + (S.cleared || []).length + '/' + ZONES.length
+      + ' · 🪙 ' + S.coins + ' · 푼 문제 ' + S.stats.q + ' · 정답률 ' + (S.stats.q ? Math.round(S.stats.right / S.stats.q * 100) : 0) + '%'
+      + ' · 보물 ' + Math.min(S.treasure.length, chestTotal()) + '/' + chestTotal() + ' · 대화 ' + Math.min(S.talked.length, npcTotal()) + '/' + npcTotal(), 62, 502);
+    const un = unlockedEndings();
+    c.fillStyle = 'rgba(255,233,163,.9)'; c.font = font(11, 800);
+    const names = un.map((id) => END_BY_ID[id].name).join(' · ');
+    const listTxt = '📖 해금 ' + un.length + '/' + ENDINGS.length + (names ? ' — ' + names : ' — 아직 없음');
+    let lt = listTxt;
+    if (c.measureText(lt).width > 760) { while (lt.length > 8 && c.measureText(lt + '…').width > 760) lt = lt.slice(0, -1); lt += '…'; }
+    c.fillText(lt, 62, 520);
+    c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.5)'; c.font = font(11, 800);
+    c.fillText('A · 화면을 누르면 ' + (this.back === 'codex' ? '엔딩 도감' : '타이틀') + '로 돌아갑니다', W / 2, 532);
+    c.restore();
+  },
+};
+
+/* ── 엔딩 도감 ─────────────────────────────────────────────── */
+const Codex = {
+  t: 0, idx: 0, hits: [],
+  enter(keep) {
+    this.t = 0;
+    ensureStats();
+    if (!keep) {
+      const un = unlockedEndings();
+      const fi = ENDINGS.findIndex((e) => e.id === (un[un.length - 1] || ''));
+      this.idx = fi >= 0 ? fi : 0;
+    }
+    Snd.play('title');
+  },
+  update(dt) {
+    this.t += dt;
+    if (Input.e.b || Input.e.menu) { Game.toTitle(); return; }
+    if (Input.e.left && this.idx >= 5) { this.idx -= 5; Snd.sfx('select'); }
+    if (Input.e.right && this.idx < 5) { this.idx += 5; Snd.sfx('select'); }
+    if (Input.e.up) { const row = this.idx % 5, base = this.idx - row; this.idx = base + (row + 4) % 5; Snd.sfx('select'); }
+    if (Input.e.down) { const row = this.idx % 5, base = this.idx - row; this.idx = base + (row + 1) % 5; Snd.sfx('select'); }
+    if (Input.e.a) this.play();
+    if (Input.click) {
+      for (const h of this.hits) {
+        if (Input.click.x >= h.x && Input.click.x <= h.x + h.w && Input.click.y >= h.y && Input.click.y <= h.y + h.h) {
+          this.idx = h.i >= 0 ? h.i : this.idx;
+          this.play(); break;
+        }
+      }
+    }
+  },
+  play() {
+    const def = ENDINGS[this.idx];
+    if (!def) return;
+    if (S.endings.indexOf(def.id) < 0) {
+      Snd.sfx('wrong');
+      UI.toast('🔒 아직 잠긴 엔딩이에요 — ' + def.hint);
+      return;
+    }
+    Snd.sfx('select');
+    Game.scene = 'ending'; Game.fade = 0.9;
+    Ending.enter(def.id, true);
   },
   draw(c) {
     const t = this.t;
     const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#050818'); g.addColorStop(0.55, '#1d2a5c'); g.addColorStop(1, '#4b3a72');
+    g.addColorStop(0, '#060a1e'); g.addColorStop(0.55, '#141c40'); g.addColorStop(1, '#2a1f4a');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    /* 별 쏟아짐 */
-    for (let i = 0; i < 70; i++) {
-      const a = (i * 137.5) % 360;
-      const sp = 30 + (i % 7) * 12;
-      const x = W / 2 + Math.cos(a * Math.PI / 180) * sp * (t % 6);
-      const y = 240 + Math.sin(a * Math.PI / 180) * sp * (t % 6) * 0.6;
-      const al = 1 - (t % 6) / 6;
-      c.globalAlpha = al * 0.8;
-      c.fillStyle = i % 3 ? '#ffe066' : '#fff';
-      ART.starShape(c, x, y, 3 + (i % 3), 5); c.fill();
+    EZ.stars(c, t, 80, 15, '#fff6c8', 300);
+    EZ.glow(c, 480, 40, 320, 'rgba(255,211,77,.14)');
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffe9a3'; c.font = font(25, 900);
+    c.fillText('📖 엔딩 도감', 44, 50);
+    const un = unlockedEndings();
+    c.textAlign = 'right';
+    c.fillStyle = un.length ? '#ffd34d' : '#8fa0cf'; c.font = font(18, 900);
+    c.fillText(un.length + ' / ' + ENDINGS.length, W - 44, 50);
+    c.textAlign = 'left';
+    c.fillStyle = '#9fb4e8'; c.font = font(11.5, 700);
+    c.fillText('해금한 엔딩은 눌러서 다시 볼 수 있어요 · ↑↓←→ 선택 · A 재생 · B 나가기', 44, 80);
+    c.fillStyle = 'rgba(255,255,255,.09)'; c.fillRect(44, 94, W - 88, 1);
+    this.hits = [];
+    ENDINGS.forEach((e, i) => {
+      const col = i < 5 ? 0 : 1, row = i % 5;
+      const x = 40 + col * 448, y = 104 + row * 82, w = 432, h = 74;
+      const on = i === this.idx, unlocked = S.endings.indexOf(e.id) >= 0;
+      roundRect(c, x, y, w, h, 13);
+      const bg = c.createLinearGradient(0, y, 0, y + h);
+      if (unlocked) { bg.addColorStop(0, rgba(e.accent, on ? 0.34 : 0.2)); bg.addColorStop(1, 'rgba(10,16,36,.9)'); }
+      else { bg.addColorStop(0, 'rgba(20,28,54,.9)'); bg.addColorStop(1, 'rgba(10,14,30,.9)'); }
+      c.fillStyle = bg; c.fill();
+      c.strokeStyle = on ? '#fff3c0' : (unlocked ? rgba(e.accent, 0.5) : 'rgba(110,130,190,.32)');
+      c.lineWidth = on ? 3 : 1.6; c.stroke();
+      c.fillStyle = unlocked ? rgba(e.accent, 0.28) : 'rgba(60,70,110,.45)';
+      circle(c, x + 34, y + h / 2, 20); c.fill();
+      c.strokeStyle = unlocked ? rgba(e.accent, 0.8) : 'rgba(110,130,190,.4)'; c.lineWidth = 1.6; c.stroke();
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = font(19, 900); c.fillStyle = '#fff';
+      c.fillText(unlocked ? e.icon : '🔒', x + 34, y + h / 2 + 1);
+      c.textAlign = 'left';
+      c.font = font(15, 900); c.fillStyle = unlocked ? '#f4f8ff' : 'rgba(200,212,240,.5)';
+      c.fillText((e.no + '. ') + (unlocked ? e.name : '？？？'), x + 64, y + 24);
+      c.font = font(10.3, 700); c.fillStyle = unlocked ? rgba(e.accent, 0.95) : '#8698c8';
+      let hint = (unlocked ? e.tier + ' · ' : '힌트 · ') + e.hint;
+      while (c.measureText(hint).width > w - 84 && hint.length > 6) hint = hint.slice(0, -2);
+      c.fillText(hint, x + 64, y + 50);
+      c.textAlign = 'right'; c.font = font(10.5, 900);
+      c.fillStyle = unlocked ? rgba(e.accent, 0.95) : 'rgba(150,164,200,.6)';
+      c.fillText(unlocked ? '✔ 해금' : '미해금', x + w - 14, y + 24);
+      c.textAlign = 'left';
+      this.hits.push({ x, y, w, h, i });
+    });
+    /* 아래 안내 */
+    const sel = ENDINGS[this.idx];
+    const s = journeySummary();
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillStyle = '#9fb4e8'; c.font = font(11.2, 800);
+    const locked = S.endings.indexOf(sel.id) < 0;
+    const prog = locked ? ('🔎 지금 기록 — ' + sel.prog(s)) : ('✔ 해금 완료 · 조건 — ' + sel.hint);
+    c.fillText(prog, 44, 526);
+    if (!locked) {
+      const bx = W - 44 - 176, by = 512, bw = 176, bh = 28;
+      const on = true;
+      roundRect(c, bx, by, bw, bh, 9);
+      const bg = c.createLinearGradient(0, by, 0, by + bh);
+      bg.addColorStop(0, 'rgba(255,224,122,.95)'); bg.addColorStop(1, 'rgba(240,169,21,.95)');
+      c.fillStyle = bg; c.fill();
+      c.strokeStyle = '#fff3c0'; c.lineWidth = 1.6; c.stroke();
+      c.textAlign = 'center'; c.fillStyle = '#3a2500'; c.font = font(12.5, 900);
+      c.fillText('▶ 이 엔딩 다시 보기', bx + bw / 2, by + bh / 2 + 1);
+      this.hits.push({ x: bx, y: by, w: bw, h: bh, i: -1 });
     }
-    c.globalAlpha = 1;
-    ART.plumber(c, 380, 470, 1.9, { who: 'mario', face: 1, pose: 'victory', t });
-    ART.plumber(c, 510, 474, 1.8, { who: 'luigi', face: -1, pose: 'victory', t: t + 1 });
-    ART.peach(c, 632, 476, 1.75, { face: -1, pose: 'idle', t });
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = font(46, 900); c.lineJoin = 'round';
-    c.lineWidth = 12; c.strokeStyle = 'rgba(30,10,10,.8)';
-    c.strokeText('별빛 왕국에 평화가!', W / 2, 130);
-    const lg = c.createLinearGradient(0, 108, 0, 156);
-    lg.addColorStop(0, '#fff6c0'); lg.addColorStop(1, '#ffb800');
-    c.fillStyle = lg; c.fillText('별빛 왕국에 평화가!', W / 2, 130);
-    c.font = font(16, 800); c.fillStyle = '#dfe8ff';
-    c.fillText('열두 구역을 모두 지나 · 다크 쿠파를 물리쳤습니다', W / 2, 180);
-    c.font = font(14, 800); c.fillStyle = '#ffe9a3';
-    c.fillText('마리오 Lv.' + S.party[0].lv + ' · 루이지 Lv.' + S.party[1].lv + ' · ★' + (S.cleared || []).length + '/' + ZONES.length + ' · 🪙 ' + S.coins, W / 2, 212);
-    c.fillStyle = '#b8c8ee'; c.font = font(13, 700);
-    c.fillText('푼 문제 ' + S.stats.q + '개 · 정답률 ' + (S.stats.q ? Math.round(S.stats.right / S.stats.q * 100) : 0) + '%', W / 2, 238);
-    c.fillStyle = 'rgba(255,255,255,.6)'; c.font = font(12, 800);
-    c.fillText('A 를 누르면 타이틀로 돌아갑니다', W / 2, 512);
     FX.draw(c);
   },
 };
+
 /* ═══════════════════════════════════════════════════════════════
    MAIN — 장면 관리 · 게임 루프 · 부팅
    ═══════════════════════════════════════════════════════════════ */
@@ -7917,6 +8816,7 @@ const Game = {
     else if (this.scene === 'battle') Battle.update(dt);
     else if (this.scene === 'mini') Mini.update(dt);
     else if (this.scene === 'ending') Ending.update(dt);
+    else if (this.scene === 'codex') Codex.update(dt);
     FX.update(dt);
     SPR.updateGhosts(dt);
     if (this.toastList) this.toastList.forEach((tt) => { tt.t -= dt; });
@@ -7946,6 +8846,7 @@ const Game = {
     else if (this.scene === 'battle') Battle.draw(c);
     else if (this.scene === 'mini') Mini.draw(c);
     else if (this.scene === 'ending') Ending.draw(c);
+    else if (this.scene === 'codex') Codex.draw(c);
     c.restore();
     if (this.paused) Pause.draw(c);
     FX.drawOverlay(c);
@@ -8051,6 +8952,11 @@ const Game = {
   startEnding() {
     this.scene = 'ending'; this.fade = 1.5; Ending.enter(); this.paused = false;
   },
+  toCodex(keep) {
+    this.paused = false;
+    UI.closeModal();
+    this.scene = 'codex'; this.fade = 1; Codex.enter(keep);
+  },
   pause() {
     if (this.modalOpen) return;
     this.paused = true; Pause.enter(); Snd.sfx('select');
@@ -8086,6 +8992,8 @@ window.addEventListener('error', (e) => { console.warn('[mario] error', e.messag
 /* 디버그·검증용 */
 window.MARIO = {
   Game: Game, Field: Field, Battle: Battle, Mini: Mini, Title: Title, WorldMap: WorldMap,
+  Ending: Ending, Codex: Codex, ENDINGS: ENDINGS, judgeEnding: judgeEnding, journey: journeySummary,
+  journeyNote: Journey, chestTotal: chestTotal, npcTotal: npcTotal,
   Quiz: Quiz, Settings: Settings, QB: QB, Pause: Pause, Toast: null, ZONES: ZONES, S: () => S, prefs: prefs, view: View, snd: Snd, ui: UI,
   fx: FX, art: ART, spr: SPR, rig: SPRP, paper: PAPR, play: (n) => Snd.play(n), sfx: (n) => Snd.sfx(n),
   goto: (scene) => { Game.scene = scene; if (scene === 'field') Field.build(S.zone); },
