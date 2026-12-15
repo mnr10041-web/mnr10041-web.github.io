@@ -14,7 +14,7 @@
    · 이 페이지도 sw.js 를 직접 등록하고, 새 워커가 활성화되면 한 번만 새로고침한다.
    · 게임을 하는 중(게임 화면)이면 끊지 않고, 게임 선택 화면으로 돌아왔을 때 적용한다. */
 (function () {
-  var V = 'v62';
+  var V = 'v63';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -31196,6 +31196,42 @@ window.GLBCHAR = (function () {
     WF_TEXBASE[bright] = tex;
     return tex;
   }
+  /* 63차 — 개울 물길 띠 전용 텍스처: 좌우 가장자리 알파가 0 이라 물가에 자연스럽게 번지고
+     '종이 오려붙인' 직선 테두리가 사라진다. */
+  let WF_STREAM_TEX = null;
+  function wfStreamTexture() {
+    if (WF_STREAM_TEX) return WF_STREAM_TEX;
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256;
+    const g = cv.getContext('2d');
+    g.fillStyle = 'rgba(214,242,255,0.97)'; g.fillRect(0, 0, 128, 256);
+    /* 세로 물결 줄기 */
+    for (let i = 0; i < 90; i++) {
+      const x = Math.random() * 128, w = 1 + Math.random() * 6, h = 40 + Math.random() * 200, y = Math.random() * 256;
+      g.fillStyle = 'rgba(255,255,255,' + (0.06 + Math.random() * 0.20) + ')';
+      g.fillRect(x, y, w, h); g.fillRect(x, y - 256, w, h);
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * 128, w = 2 + Math.random() * 9, h = 60 + Math.random() * 160, y = Math.random() * 256;
+      g.fillStyle = 'rgba(150,215,250,' + (0.05 + Math.random() * 0.10) + ')';
+      g.fillRect(x, y, w, h); g.fillRect(x, y - 256, w, h);
+    }
+    /* 좌우 알파 페이드 */
+    const img = g.getImageData(0, 0, 128, 256), d = img.data;
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 128; x++) {
+        const t = x / 127;
+        const a = Math.min(1, Math.max(0, Math.min(t / 0.16, (1 - t) / 0.16)));
+        const i = (y * 128 + x) * 4 + 3;
+        d[i] = Math.min(255, d[i] * a + 255 * (1 - a) * 0.0);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    WF_STREAM_TEX = tex;
+    return tex;
+  }
   function wfSoftTexture() {
     if (WF_SOFT) return WF_SOFT;
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
@@ -31210,12 +31246,16 @@ window.GLBCHAR = (function () {
     return WF_SOFT;
   }
   const WFB = {};
-  function wfBatch(k) { return WFB[k] || (WFB[k] = { p: [], u: [], i: [] }); }
-  function wfPush(k, pos, uv, idx) {
+  function wfBatch(k) { return WFB[k] || (WFB[k] = { p: [], u: [], i: [], c: [] }); }
+  /* 63차 — 정점 색을 함께 넣어 물색을 구간마다 이어 준다(호수→개울→물막→바다).
+     col 이 없으면 흰색(1,1,1) = 재질 고유색 그대로 — 기존과 같은 결과. */
+  function wfPush(k, pos, uv, idx, col) {
     const b = wfBatch(k), o = b.p.length / 3;
     for (let i = 0; i < pos.length; i++) b.p.push(pos[i]);
     for (let i = 0; i < uv.length; i++) b.u.push(uv[i]);
     for (let i = 0; i < idx.length; i++) b.i.push(idx[i] + o);
+    if (col && col.length === pos.length) { for (let i = 0; i < col.length; i++) b.c.push(col[i]); }
+    else { for (let i = 0; i < pos.length; i++) b.c.push(1); }
   }
   /* 59차 — 개울 수면을 지형에 붙인다: 계획한 높이가 지형보다 높으면 물이 뜨고,
      지형이 더 높으면 물이 묻힌다. 지형면+6cm 를 넘지 않게 하되 아래로만 내려가게 하고,
@@ -31233,6 +31273,169 @@ window.GLBCHAR = (function () {
       p.y = cur;
     }
     return pts;
+  }
+
+  /* ══════════ 63차 — 물색 이어붙이기 · 물가 페이드 · 바닥 맞춤 ══════════
+     사용자(2026-12-15): "폭포가 시작하는 연못·호수, 마지막에 닿는 바다·연못과의 연결도
+     색이 다르거나 종이 오려붙인 듯하게 부자연스러운 곳이 많아 … 물거품·색 그라데이션으로".
+     · 물색은 재질 고유색 × 정점색(배수)으로 구간마다 이어 준다(재질은 그대로 둔다).
+     · 합류부는 알파가 0으로 사라지는 'fade' 리본 + 물거품으로 경계선을 지운다.
+     · 개울 바닥은 수면에 맞춰 다듬어(wfBed) 물이 뜨거나 묻히지 않게 한다. */
+  let WF_FADE = null, WF_BED_N = 0;
+  const WF_C = { pond: 0x7CCBEF, sheet: 0x9FDBF8, sea: 0x2F8FD0, white: 0xFFFFFF };
+  function wfLin(hex) { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
+  function wfMulC(tgt, base) {
+    const T = wfLin(tgt), B = wfLin(base);
+    return [B[0] > 1e-4 ? T[0] / B[0] : 1, B[1] > 1e-4 ? T[1] / B[1] : 1, B[2] > 1e-4 ? T[2] / B[2] : 1];
+  }
+  function wfMixC(a, b, t) {
+    t = Math.max(0, Math.min(1, t));
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  }
+  const WF_T = {
+    one: [1, 1, 1],
+    pondOnPond: [1, 1, 1],
+    sheetOnPond: wfMulC(WF_C.sheet, WF_C.pond),
+    pondOnSheet: wfMulC(WF_C.pond, WF_C.sheet),
+    seaOnPond: wfMulC(WF_C.sea, WF_C.pond),
+    seaOnSheet: wfMulC(WF_C.sea, WF_C.sheet),
+    whiteOnSheet: wfMulC(WF_C.white, WF_C.sheet),
+    whiteOnPond: wfMulC(WF_C.white, WF_C.pond)
+  };
+  /* 물가 페이드 — 길이 방향으로 알파가 1 → 0 으로 사라지는 텍스처 */
+  function wfFadeTexture() {
+    if (WF_FADE) return WF_FADE;
+    const cv = document.createElement('canvas'); cv.width = 2; cv.height = 64;
+    const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0.00, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(0.80, 'rgba(255,255,255,0.92)');
+    gr.addColorStop(1.00, 'rgba(255,255,255,1)');
+    g.fillStyle = gr; g.fillRect(0, 0, 2, 64);
+    WF_FADE = new THREE.CanvasTexture(cv);
+    WF_FADE.colorSpace = THREE.SRGBColorSpace;
+    WF_FADE.wrapS = THREE.ClampToEdgeWrapping; WF_FADE.wrapT = THREE.ClampToEdgeWrapping;
+    return WF_FADE;
+  }
+  let WF_FADE_IN = null;
+  function wfFadeTextureIn() {
+    if (WF_FADE_IN) return WF_FADE_IN;
+    const cv = document.createElement('canvas'); cv.width = 2; cv.height = 64;
+    const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0.00, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(1.00, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 2, 64);
+    WF_FADE_IN = new THREE.CanvasTexture(cv);
+    WF_FADE_IN.colorSpace = THREE.SRGBColorSpace;
+    WF_FADE_IN.wrapS = THREE.ClampToEdgeWrapping; WF_FADE_IN.wrapT = THREE.ClampToEdgeWrapping;
+    return WF_FADE_IN;
+  }
+  /* 개울 바닥 맞춤 — 물이 뜨는 곳은 흙을 채우고, 흙이 솟은 곳은 살짝 깎는다.
+     (VH 는 buildVH() 로 다시 계산하고, 이미 만든 지형 청크는 wfBedFlush 에서 다시 만든다) */
+  function wfBed(pts, halfW, opt) {
+    if (!pts || pts.length < 2) return 0;
+    const depth = (opt && opt.depth != null) ? opt.depth : 0.26;
+    const pad = (opt && opt.pad != null) ? opt.pad : 0.42;
+    const noDrop = (opt && opt.noDrop != null) ? opt.noDrop : 0;
+    const band = halfW + pad;
+    const tailSkip = (opt && opt.tailSkip != null) ? opt.tailSkip : 0;
+    const steps = Math.max(2, Math.ceil(band * 2 / 0.45));
+    const nP = pts.length;
+    const distEnd = new Array(nP).fill(0);
+    for (let i = nP - 2; i >= 0; i--) distEnd[i] = distEnd[i + 1] + Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+    let n = 0, acc = 0;
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k];
+      if (k) acc += Math.hypot(p.x - pts[k - 1].x, p.z - pts[k - 1].z);
+      if (acc < noDrop) continue;
+      const nearLip = (distEnd[k] < tailSkip);
+      const y = (p.y != null) ? p.y : surfaceY(p.x, p.z);
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
+      let tx = b.x - a.x, tz = b.z - a.z;
+      const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+      for (let si = 0; si <= steps; si++) {
+        const lat = -band + (2 * band * si / steps);
+        const x = p.x - tz * lat, z = p.z + tx * lat;
+        const ix = Math.floor(x), iz = Math.floor(z), ii = W.at(ix, iz);
+        if (ii < 0) continue;
+        if (W.isWater(x, z)) continue;
+        const ty = W.type[ii];
+        if (ty === T.PATH || ty === T.PLAZA || ty === T.FARM) continue;
+        const al = Math.abs(lat);
+        const h = W.h[ii];
+        if (al <= halfW * 0.92) {
+          /* 물길 바닥 — 수면 아래 depth 로 고르게 */
+          if (nearLip) { if (h > y - 0.07) { W.h[ii] = y - depth; n++; } }
+          else if (Math.abs(h - (y - depth)) > 0.05) { W.h[ii] = y - depth; n++; }
+        } else if (!nearLip) {
+          /* 물가 둑 — 물이 둑 위로 솟거나 둑이 물줄기를 자르지 않게 수면 높이에 맞춘다
+             (절벽 끝 tailSkip 안쪽은 절벽면이라 건드리지 않는다) */
+          if (h > y + 0.02) { W.h[ii] = y + 0.02; n++; }
+          else if (h < y - 0.10) { W.h[ii] = y - 0.06; n++; }
+        }
+      }
+    }
+    if (n) WF_BED_N += n;
+    return n;
+  }
+  function wfBedFlush() {
+    if (!WF_BED_N) return 0;
+    const n = WF_BED_N; WF_BED_N = 0;
+    try { buildVH(); } catch (e) { }
+    try {
+      const keys = []; TCH.forEach(function (m, k) { keys.push(k); });
+      keys.forEach(function (k) {
+        const m = TCH.get(k); TCH.delete(k);
+        try { if (m && m.parent) m.parent.remove(m); } catch (e) { }
+        try { if (m && m.geometry) m.geometry.dispose(); } catch (e) { }
+      });
+      keys.forEach(function (k) { const p2 = k.split(','); try { makeTerrainChunk(+p2[0], +p2[1]); } catch (e) { } });
+    } catch (e) { }
+    return n;
+  }
+  /* 합류부 물거품 — 물이 물에 닿는 자리에 옅은 거품 판 + 물결 고리 */
+  function wfMouthFoam(x, z, y, R, dir2) {
+    const dirx = dir2 ? dir2.x : 0, dirz = dir2 ? dir2.z : 1;
+    [[R * 0.62, 'foam2', 0.010, 0.38], [R * 0.30, 'foam', 0.014, 0.55]].forEach(function (o) {
+      const rad = o[0], key = o[1], yoff = o[2], sc = o[3];
+      const pos = [x, y + yoff, z], uv = [0.5, 0.5], idx = [];
+      const NRF = 22;
+      for (let k = 0; k < NRF; k++) {
+        const a = k / NRF * Math.PI * 2;
+        const rr = rad * (1 + 0.18 * Math.cos(a * 3 + 1.1));
+        pos.push(x + Math.cos(a) * rr * 1.25, y + yoff, z + Math.sin(a) * rr * (1.0 + 0.1 * dirz));
+        uv.push(0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a));
+      }
+      for (let k = 0; k < NRF; k++) idx.push(0, 1 + (k + 1) % NRF, 1 + k);
+      wfPush(key, pos, uv, idx);
+    });
+    /* 흐름 쪽으로 퍼지는 옅은 거품 — 얇은 판 대신 작은 원판 두 개 */
+    for (let q = 0; q < 2; q++) {
+      const d0 = R * (0.85 + q * 0.75), rad = R * (0.42 - q * 0.12);
+      const cx = x + dirx * d0, cz = z + dirz * d0;
+      const pos = [cx, y + 0.008, cz], uv = [0.5, 0.5], idx = [];
+      const NRF = 14;
+      for (let k = 0; k < NRF; k++) {
+        const a = k / NRF * Math.PI * 2;
+        pos.push(cx + Math.cos(a) * rad * 1.15, y + 0.008, cz + Math.sin(a) * rad);
+        uv.push(0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a));
+      }
+      for (let k = 0; k < NRF; k++) idx.push(0, 1 + (k + 1) % NRF, 1 + k);
+      wfPush('foam2', pos, uv, idx);
+    }
+  }
+  /* 합류부 알파 페이드 — 물이 바다·연못으로 사라지며 색이 바뀌는 판 */
+  function wfMouthFade(x, z, y, w0, w1, len, tgtMul, dir2) {
+    const dx = dir2 ? dir2.x : 0, dz = dir2 ? dir2.z : 1;
+    const pts = [], n = 7;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      pts.push({ x: x + dx * t * len, z: z + dz * t * len, y: y - 0.004 * k });
+    }
+    wfRibbon('fade', pts, w0, w1, 0.012, len, null, false, function (t) { return wfMixC([1, 1, 1], tgtMul, Math.min(1, t * 1.25)); });
   }
 
   /* ══════════ 61차 — 물길 중심선 도구 ══════════
@@ -31283,22 +31486,28 @@ window.GLBCHAR = (function () {
   }
   /* 수면 높이 — 아래로만 흐르고, 지형에 묻히지 않게 위로만 살짝 올린다.
      마지막 tail 구간은 끝 높이(yEnd)로 매끄럽게 모아 물막 첫 줄과 정확히 만난다. */
-  function wfStreamY(pts, yEnd, tail, rise) {
+  function wfStreamY(pts, yEnd, tail, rise, noDrop) {
     const n = pts.length; if (!n) return pts;
     /* 끝에서 tail 미터 안쪽은 지형 따라가기를 하지 않는다 — 절벽 끝에서 물이 꺼지지 않게 */
     const distEnd = new Array(n).fill(0);
     for (let i = n - 2; i >= 0; i--) distEnd[i] = distEnd[i + 1] + Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+    /* 63차 — 시작 noDrop 미터(연못 물속)는 지형 따라가기를 하지 않는다.
+       예전엔 연못 바닥까지 내려가 물이 연못 수면 밑으로 잠겼다가 툭 튀어나와 '끊긴' 것처럼 보였다. */
+    const distStart = new Array(n).fill(0);
+    for (let i = 1; i < n; i++) distStart[i] = distStart[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     const prot = (tail == null ? 0 : tail);
-    const maxRise = (rise == null ? 0.075 : rise);
+    const maxRise = (rise == null ? 0.06 : rise);
+    const nd = (noDrop == null ? 0 : noDrop);
     let cur = (pts[0].y != null) ? pts[0].y : 1e9;
     for (let i = 0; i < n; i++) {
       const p = pts[i];
       let want = (p.y != null) ? Math.min(p.y, cur) : cur;
-      if (distEnd[i] > prot) {
+      if (distEnd[i] > prot && distStart[i] > nd) {
         const s = surfaceY(p.x, p.z);
-        const hug = s + 0.06;
-        if (want > hug) want = hug;                       /* 지형 아래로는 내려간다(물이 뜨지 않게) */
-        else if (hug - want > maxRise) want = want + maxRise;  /* 지형이 솟으면 천천히만 올린다 */
+        const hug = s + 0.05;
+        /* 63차 — 지형이 솟아도 물을 띄우지 않는다(예전엔 천천히 올려 물가 둑 위로 물이 떠 보였다).
+           솟은 흙은 wfBed 가 깎아 물길을 낸다. 깊이 잠기는 것만 0.2m 로 막는다. */
+        if (want - hug > 0.20) want = hug + 0.20;
       }
       p.y = want; cur = want;
     }
@@ -31358,7 +31567,7 @@ window.GLBCHAR = (function () {
   /* 물길 띠 — 점마다 정해진 수면 높이(p.y)로, 끊김 없이 매끈하게.
      61차 — 폭을 함수로 받고, 이웃과 겹친 점(길이 0)에서 법선이 0이 되어
      폭이 찌부러지던(물줄기가 끊겨 보이던) 문제를 없앴다. */
-  function wfRibbon(k, pts, w0, w1, lift, uvScale, wFn, hugEdge) {
+  function wfRibbon(k, pts, w0, w1, lift, uvScale, wFn, hugEdge, tint) {
     if (!pts || pts.length < 2) return;
     const clean = [];
     for (let i = 0; i < pts.length; i++) {
@@ -31368,7 +31577,7 @@ window.GLBCHAR = (function () {
     }
     const n = clean.length;
     if (n < 2) return;
-    const pos = [], uv = [], idx = [];
+    const pos = [], uv = [], idx = [], col = [];
     let acc = 0, lastTx = 0, lastTz = 1;
     for (let i = 0; i < n; i++) {
       const p = clean[i];
@@ -31398,9 +31607,10 @@ window.GLBCHAR = (function () {
       if (i) acc += Math.hypot(p.x - clean[i - 1].x, p.z - clean[i - 1].z);
       const v = acc / (uvScale || 2.4);
       uv.push(0, v); uv.push(1, v);
+      if (tint) { const c2 = tint(t, i, n) || [1, 1, 1]; col.push(c2[0], c2[1], c2[2], c2[0], c2[1], c2[2]); }
       if (i) { const q = i * 2; idx.push(q - 2, q, q - 1, q - 1, q, q + 1); }
     }
-    wfPush(k, pos, uv, idx);
+    wfPush(k, pos, uv, idx, tint ? col : null);
   }
   /* 절벽 물막 — 높이마다 지형에 닿는 거리와 중력 낙하 중 바깥 쪽을 따라간다
      58차 — 사용자: "물이 꺾어져서 떨어지는 절벽의 경계가 아직도 물이 끊어진 느낌이 나
@@ -31434,7 +31644,7 @@ window.GLBCHAR = (function () {
     const collarR = Math.min(0.38, Math.max(0.20, dropH * 0.075));
     const v0 = 0.55;
     const maxS = Math.max(3.0, Math.min(12.0, bA + 3.0));
-    const pos = [], uv = [], idx = [];
+    const pos = [], uv = [], idx = [], col = [];
     let sPrev = 0;
     /* 바다·호수로 떨어지는 폭포 — 마지막 줄이 실제 물속에 닿도록 한 번 더 민다 */
     let sWet = 0;
@@ -31446,6 +31656,20 @@ window.GLBCHAR = (function () {
       }
       if (g < 100 && sp < maxS + 6) sWet = sp + 0.30;
     }
+    /* 63차 — 물가가 자유낙하 끝보다 훨씬 멀면, 물막을 물가까지 늘여 '미끄럼판'을 만들지 않고
+       낙하 끝에서 지면에 닿게 한 뒤, 남은 물은 아래 물가로 흐르는 짧은 물길(w._skirt)로 잇는다. */
+    let skirt = null, yBot2 = yBot;
+    {
+      const sFreeEnd = collarR + v0 * Math.sqrt(2 * Math.max(0, dropH - collarR) / 9.8);
+      if (sWet > sFreeEnd + 0.8) {
+        const fx = EL.x + dir.x * sFreeEnd, fz = EL.z + dir.z * sFreeEnd;
+        const gy = surfaceY(fx, fz);
+        yBot2 = Math.min(gy - 0.06, yBot);
+        skirt = { x: fx, z: fz, y: yBot2, sFree: sFreeEnd };
+        sWet = 0;
+      }
+    }
+    w._skirt = skirt;
     /* ① 줄마다 필요한 앞거리를 먼저 재고 */
     const sReq = new Array(rows + 1).fill(0);
     const wRow = new Array(rows + 1).fill(0);
@@ -31460,15 +31684,18 @@ window.GLBCHAR = (function () {
       let sFree = 0;
       if (d > collarR) sFree = collarR + v0 * Math.sqrt(2 * (d - collarR) / 9.8);
       const wNow = width * (1 - 0.10 * u) * (1 + 0.07 * Math.max(0, u - 0.80) / 0.20);
+      const latRow = bL * u * u;   /* 63차 — 첫 줄은 개울 끝과 같은 자리(어긋남 0), 아래로 갈수록 아래 물가로 */
       let sRow = Math.max(sCollar, sFree, sPrev2);
       if (r > 0) {
-        for (let c = 0; c <= cols; c += 2) {
-          const latC = ((c / cols) - 0.5) * wNow;
+        /* 63차 — 칸을 하나도 빠뜨리지 않고(예전엔 한 칸씩 건너뜀) 수면이 지형보다
+           최소 4cm 위인 앞거리를 찾는다. 줄 전체가 같은 거리라 물막이 비스듬히 벌어지지 않는다. */
+        for (let c = 0; c <= cols; c++) {
+          const latC = latRow + ((c / cols) - 0.5) * wNow;
           let sTest = sRow;
           while (sTest < maxS) {
             const tx = EL.x + dir.x * sTest + side.x * latC, tz = EL.z + dir.z * sTest + side.z * latC;
-            if (surfaceY(tx, tz) <= y + lift - 0.02) break;
-            sTest += 0.07;
+            if (surfaceY(tx, tz) <= y + lift - 0.04) break;
+            sTest += 0.05;
           }
           if (sTest > sRow) sRow = sTest;
         }
@@ -31478,35 +31705,61 @@ window.GLBCHAR = (function () {
       if (sRow > maxS + 6) sRow = maxS + 6;
       sReq[r] = sRow; sPrev2 = sRow; wRow[r] = wNow; yRow[r] = y;
     }
-    /* ② 앞거리가 한 줄에서 갑자기 크게 늘면 물판이 되므로 여러 줄에 걸쳐 완만하게 편다 */
+    /* ② 앞거리가 한 줄에서 갑자기 크게 늘면 물판이 되므로 여러 줄에 걸쳐 완만하게 편다.
+       63차 — 편 뒤에도 '필요한 거리' 밑으로 내려가지 않게 다시 잠근다(예전엔 평균을 내며
+       지형 속으로 들어가 물막 윗부분이 흙에 1m 넘게 묻혔다). */
+    for (let r = rows - 1; r >= 1; r--) if (sReq[r] < sReq[r + 1] - 0.22) sReq[r] = sReq[r + 1] - 0.22;
     let sArr = sReq.slice();
     for (let it = 0; it < 3; it++) {
       const nx = sArr.slice();
       for (let r = 2; r < rows; r++) nx[r] = (sArr[r - 1] + 2 * sArr[r] + sArr[r + 1]) / 4;
       sArr = nx;
     }
-    for (let r = 1; r <= rows; r++) if (sArr[r] < sArr[r - 1]) sArr[r] = sArr[r - 1];
+    for (let r = 1; r <= rows; r++) {
+      if (sArr[r] < sReq[r]) sArr[r] = sReq[r];
+      if (sArr[r] < sArr[r - 1]) sArr[r] = sArr[r - 1];
+    }
     sArr[0] = 0;
     if (sWet > 0 && sArr[rows] < sWet) sArr[rows] = sWet;
+    /* ③ 최종 앞거리로 다시 전 칸을 확인 — 그래도 지형을 뚫는 칸이 있으면 그 줄만 더 민다 */
+    for (let r = 1; r <= rows; r++) {
+      const y = yRow[r], wNow = wRow[r], latRow = bL * (r / rows) * (r / rows);
+      let need = sArr[r];
+      for (let c = 0; c <= cols; c++) {
+        const latC = latRow + ((c / cols) - 0.5) * wNow;
+        let sTest = need;
+        while (sTest < maxS + 6) {
+          const tx = EL.x + dir.x * sTest + side.x * latC, tz = EL.z + dir.z * sTest + side.z * latC;
+          if (surfaceY(tx, tz) <= y + lift - 0.04) break;
+          sTest += 0.05;
+        }
+        if (sTest > need) need = sTest;
+      }
+      if (need > sArr[r]) sArr[r] = need;
+      if (r > 1 && sArr[r] < sArr[r - 1]) sArr[r] = sArr[r - 1];
+    }
     for (let r = 0; r <= rows; r++) {
       const u = r / rows;
       const y = yRow[r];
       const wNow = wRow[r];
       const sRow = sArr[r];
-      const vy = ((r === rows) ? yBot : y) + lift;
+      const vy = ((r === rows) ? yBot2 : y) + lift;
+      const cTint = (opt && opt.tint) ? (opt.tint(u) || [1, 1, 1]) : null;
+      const latRowDraw = bL * u * u;
       for (let c = 0; c <= cols; c++) {
-        const latC = bL + ((c / cols) - 0.5) * wNow;
+        const latC = latRowDraw + ((c / cols) - 0.5) * wNow;
         const px = EL.x + dir.x * sRow + side.x * latC, pz = EL.z + dir.z * sRow + side.z * latC;
         if (r === rows && c === (cols >> 1)) { foot.x = px; foot.z = pz; foot.s = sRow; foot.y = vy; }
         pos.push(px, vy, pz);
         uv.push((c / cols) * 1.6, u * 2.8);
+        if (cTint) col.push(cTint[0], cTint[1], cTint[2]);
       }
     }
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const a = r * (cols + 1) + c, b = a + 1, d2 = a + (cols + 1), e = d2 + 1;
       idx.push(a, d2, b, b, d2, e);
     }
-    wfPush(k, pos, uv, idx);
+    wfPush(k, pos, uv, idx, (opt && opt.tint) ? col : null);
     if (!w[footKey_]) w[footKey_] = foot;
     if (!w._footY) w._footY = foot.y;
   }
@@ -31558,8 +31811,11 @@ window.GLBCHAR = (function () {
     if (inner) ringMesh('deep', [0.58, 0.30], 0.006);
     /* 물가의 얇은 흰 거품 띠 */
     if (water) {
+      /* 63차 — 물이 나가는 쪽(개울 출구)은 거품 띠를 끊는다. 예전엔 흰 테두리가
+         개울을 가로질러 '종이 오려붙인' 선처럼 보였다. */
       const pos2 = [], uv2 = [], idx2 = [];
-      const r0 = 1.015, r1 = 0.935;
+      const r0 = 1.020, r1 = 0.972;
+      const skipA = (p.outA != null) ? p.outA : null;
       for (let k = 0; k < N; k++) {
         const q = pts[k];
         pos2.push(p.x + (q.x - p.x) * r0, cy + 0.012, p.z + (q.z - p.z) * r0);
@@ -31567,10 +31823,36 @@ window.GLBCHAR = (function () {
         uv2.push(0, 0); uv2.push(1, 0);
       }
       for (let k = 0; k < N; k++) {
+        if (skipA != null) {
+          const q0 = pts[k], q1 = pts[(k + 1) % N];
+          const am = Math.atan2((q0.z + q1.z) / 2 - p.z, (q0.x + q1.x) / 2 - p.x);
+          let dd = Math.abs(((am - skipA + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+          if (dd < 0.42) continue;
+        }
         const a = k * 2, b = ((k + 1) % N) * 2;
         idx2.push(a, b, a + 1, a + 1, b, b + 1);
       }
-      wfPush('foam', pos2, uv2, idx2);
+      wfPush('foam2', pos2, uv2, idx2);
+    }
+    /* 63차 — 물가 번짐: 물색이 둑으로 살짝 사라지는 링(경계선을 지운다) */
+    if (water) {
+      const pos3 = [], uv3 = [], idx3 = [];
+      const ra = 0.985, rb = 1.085;
+      for (let k = 0; k < N; k++) {
+        const q = pts[k];
+        pos3.push(p.x + (q.x - p.x) * ra, cy + 0.004, p.z + (q.z - p.z) * ra);
+        pos3.push(p.x + (q.x - p.x) * rb, cy - 0.012, p.z + (q.z - p.z) * rb);
+        const dl0 = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+        const ux0 = (q.x - p.x) / dl0, uz0 = (q.z - p.z) / dl0;
+        const ua = 0.5 + ux0 * 0.30, va = 0.5 + uz0 * 0.30;
+        const ub = 0.5 + ux0 * 0.50, vb = 0.5 + uz0 * 0.50;
+        uv3.push(ua, va); uv3.push(ub, vb);
+      }
+      for (let k = 0; k < N; k++) {
+        const a = k * 2, b = ((k + 1) % N) * 2;
+        idx3.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+      wfPush('haze', pos3, uv3, idx3);
     }
   }
 
@@ -31617,8 +31899,14 @@ window.GLBCHAR = (function () {
       const bL = -dir.z * (w.x - EL.x) + dir.x * (w.z - EL.z);
       const topW = Math.max(0.95, Wd * 0.60);        /* 물막 첫 줄 = 개울 끝 폭 */
       w._topW = topW;
-      /* ① 위쪽 웅덩이 */
-      if (w.pond) wfPondMesh(w.pond, true, true);
+      /* ① 위쪽 웅덩이 — 개울이 나가는 쪽은 거품 띠를 끊어 물이 이어져 보이게 */
+      if (w.pond) {
+        try {
+          const up0 = (w.up && w.up.length) ? w.up[0] : null;
+          w.pond.outA = up0 ? Math.atan2(up0.z - w.pond.z, up0.x - w.pond.x) : null;
+        } catch (e) { }
+        wfPondMesh(w.pond, true, true);
+      }
       /* ② 웅덩이 → 턱 개울 — 61차: 같은 간격으로 다시 찍고 방향을 부드럽게,
          턱으로는 곧게 모아 폭이 줄거나 끝에서 옆으로 튀어나오는 조각이 없게 한다. */
       if (w.up && w.up.length > 1) {
@@ -31674,12 +31962,27 @@ window.GLBCHAR = (function () {
           }
           w._slopeMode = 1;
         }
-        wfStreamY(pts, slopeMode ? baseWater + 0.01 : ELY + 0.012, slopeMode ? Math.max(1.0, bA2 * 0.95) : 0.62);
+        /* 63차 — 연못 물속 1.6m 는 지형 따라 내려가지 않는다(수면 아래로 잠겨 '끊긴' 물 방지) */
+        wfStreamY(pts, slopeMode ? baseWater + 0.01 : ELY + 0.012, slopeMode ? Math.max(1.0, bA2 * 0.95) : 0.62, null, 1.6);
         /* 폭: 웅덩이 출구에서 조금 넓고 턱에서 topW — 12% 안쪽으로만 완만하게 */
         const wA = Math.max(topW * 1.16, Math.min(Wd * 0.78, 1.42));
         const upA = (WFB.pond ? WFB.pond.p.length / 3 : 0);
-        wfRibbon('pond', pts, wA, topW, 0.03, 2.2,
-          function (t) { return wfWidth(Math.min(1, t / 0.26), wA, topW); }, true);
+        /* 연못색 → 턱 앞에서 물막 색으로 (한 줄기로 보이게) */
+        const upTint = function (t) { return wfMixC(WF_T.one, WF_T.sheetOnPond, Math.max(0, Math.min(1, (t - 0.60) / 0.40))); };
+        wfRibbon('stream', pts, wA, topW, 0.03, 2.2,
+          function (t) { return wfWidth(Math.min(1, t / 0.26), wA, topW); }, true, upTint);
+        /* 연못에서 나오는 첫 1.3m — 물색이 0 → 1 로 나타나 연못과 이어져 보이게 */
+        if (w.pond && pts.length > 3) {
+          let kS = 1, accS = 0;
+          while (kS < pts.length - 2 && accS < 1.3) { accS += Math.hypot(pts[kS].x - pts[kS - 1].x, pts[kS].z - pts[kS - 1].z); kS++; }
+          const sp = pts.slice(0, kS + 1);
+          const sl = Math.max(0.5, Math.hypot(sp[sp.length - 1].x - sp[0].x, sp[sp.length - 1].z - sp[0].z));
+          const wEnd = wfWidth(Math.min(1, (kS / pts.length) / 0.26), wA, topW);
+          wfRibbon('fadein', sp, wA * 1.02, wEnd * 1.02, 0.032, sl,
+            function (t) { return wfWidth(t, wA * 1.02, wEnd * 1.02); }, true,
+            function () { return WF_T.one; });
+        }
+        wfBed(pts, topW * 0.5, { depth: 0.26, pad: 0.52, noDrop: 1.2, tailSkip: 2.2 });
         wfRibbon('white', pts, Math.min(Wd * 0.20, 0.34), topW * 0.30, 0.055, 2.9,
           function (t) { return wfWidth(t, Math.min(Wd * 0.20, 0.34), topW * 0.30); });
         const endP = pts[pts.length - 1];
@@ -31693,11 +31996,40 @@ window.GLBCHAR = (function () {
         }
       }
       /* ③ 절벽 물막 — 턱에서 아래 물가까지 한 줄기 */
-      const sheetOpt = { yBot: baseWater - 0.10, bAlong: Math.max(0.34, bA), bLat: bL };
+      /* 63차 — 아래끝을 수면 0.42m 아래까지 넣어 물위에서 '칼로 자른' 밑단이 안 보이게 */
+      const joinMul = wetBase ? WF_T.seaOnSheet : WF_T.pondOnSheet;
+      const sheetOpt = { yBot: baseWater - 0.14, bAlong: Math.max(0.34, bA), bLat: bL, wetBase: wetBase,
+        tint: function (u) {
+          const c0 = wfMixC(WF_T.pondOnSheet, WF_T.one, Math.min(1, u / 0.14));
+          const c1 = wfMixC(c0, WF_T.whiteOnSheet, 0.55 * Math.max(0, Math.min(1, (u - 0.55) / 0.30)));
+          return wfMixC(c1, joinMul, Math.max(0, Math.min(1, (u - 0.86) / 0.14)));
+        } };
       if (!w._slopeMode) {
         const wv0 = (WFB.water ? WFB.water.p.length / 3 : 0);
         wfFallSheet('water', w, topW, 0.03, 26, 10, sheetOpt);
-        wfFallSheet('white', w, topW * 0.52, 0.055, 22, 6, sheetOpt);
+        wfFallSheet('white', w, topW * 0.46, 0.055, 22, 6, sheetOpt);
+        /* 63차 — 낙하 끝 ~ 물가 사이의 짧은 물길 (물이 지면에 닿아 바다로 흐른다) */
+        if (w._skirt) {
+          try {
+            const sk = w._skirt;
+            let sW = sk.sFree + 0.6;
+            for (let s2 = sk.sFree; s2 <= sk.sFree + 7; s2 += 0.10) {
+              if (W.isWater(EL.x + dir.x * s2, EL.z + dir.z * s2)) { sW = s2 + 0.40; break; }
+            }
+            const sp2 = [];
+            for (let q = 0; q <= 8; q++) {
+              const f = q / 8, s2 = sk.sFree + (sW - sk.sFree) * f;
+              const px = EL.x + dir.x * s2, pz = EL.z + dir.z * s2;
+              sp2.push({ x: px, z: pz, y: Math.min(SEA - 0.02, surfaceY(px, pz) + 0.04) });
+            }
+            for (let q = 1; q < sp2.length; q++) if (sp2[q].y > sp2[q - 1].y) sp2[q].y = sp2[q - 1].y;
+            const skTint = function (t) { return wfMixC(WF_T.whiteOnPond, WF_T.seaOnPond, Math.min(1, t * 1.2)); };
+            wfRibbon('stream', sp2, topW * 0.60, topW * 0.50, 0.03, 2.2, null, true, skTint);
+            wfBed(sp2, topW * 0.30, { depth: 0.16, pad: 0.34 });
+            const se = sp2[sp2.length - 1];
+            wfMouthFoam(se.x, se.z, SEA - 0.045, topW * 0.34, dir);
+          } catch (e) { }
+        }
         w._geoWater = { rows: 27, cols: 11, a: wv0, b: (WFB.water ? WFB.water.p.length / 3 : 0) };
       }
       /* ④ 아래 물길 — 61차: 물보라 자리(아래끝)에서 곧장 흘러나가 바다·호수로.
@@ -31729,9 +32061,36 @@ window.GLBCHAR = (function () {
             pts.push({ x: e0.x + ex * k * 0.32, z: e0.z + ez * k * 0.32, y: e0.y - 0.015 });
           }
         }
-        wfRibbon('pond', pts, topW * 0.86, topW * 0.60, 0.03, 2.5,
-          function (t) { return wfWidth(t, topW * 0.86, topW * 0.60); }, true);
-        wfRibbon('white', pts, topW * 0.14, topW * 0.09, 0.05, 3.0);
+        const loTint = function (t) {
+          const c0 = wfMixC(WF_T.whiteOnPond, WF_T.one, Math.min(1, t / 0.22));
+          return wfMixC(c0, WF_T.seaOnPond, Math.max(0, Math.min(1, (t - 0.70) / 0.30)));
+        };
+        /* 합류부 — 마지막 1.3m 는 물색이 바다·호수 색으로 녹아들며 알파가 0 이 되는 리본.
+           (예전엔 밝은 물띠가 바다 위에서 칼로 자른 듯 끝났다) */
+        const eEnd = pts[pts.length - 1];
+        const inWater = W.isWater(eEnd.x, eEnd.z);
+        let kCut = pts.length;
+        if (inWater) {
+          let acc2 = 0;
+          for (let k = pts.length - 1; k > 1; k--) {
+            acc2 += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z);
+            kCut = k;
+            if (acc2 >= 1.35) break;
+          }
+        }
+        const ptsMain = pts.slice(0, Math.max(2, kCut));
+        wfRibbon('stream', ptsMain, topW * 0.86, topW * 0.66, 0.03, 2.5,
+          function (t) { return wfWidth(t, topW * 0.86, topW * 0.66); }, true, loTint);
+        wfRibbon('white', ptsMain, topW * 0.14, topW * 0.10, 0.05, 3.0);
+        if (inWater && pts.length - kCut >= 2) {
+          const fp = pts.slice(kCut - 1);
+          const fl = Math.max(0.6, Math.hypot(fp[fp.length - 1].x - fp[0].x, fp[fp.length - 1].z - fp[0].z));
+          const tEnd = (w.baseY <= SEA + 0.25) ? WF_T.seaOnPond : WF_T.pondOnPond;
+          wfRibbon('fade', fp, topW * 0.80, topW * 0.62, 0.034, fl, null, true,
+            function (t) { return wfMixC(WF_T.one, tEnd, Math.min(1, t * 1.15)); });
+          wfMouthFoam(eEnd.x, eEnd.z, SEA - 0.045, topW * 0.50, dir);
+        }
+        wfBed(pts, topW * 0.43, { depth: 0.20, pad: 0.42 });
         w._geoLo = { n: pts.length };
         w._loDraw = pts;
       }
@@ -31761,22 +32120,28 @@ window.GLBCHAR = (function () {
       }
       if (!ft) ft = { x: w.x, z: w.z };
       const fx0 = ft.x + dir.x * 0.12, fz0 = ft.z + dir.z * 0.12;
-      /* 부드러운 원판 — 가운데가 밝고 가장자리로 사라진다(도넛처럼 보이지 않게) */
-      [[ww * 0.42, 'foam', 0.010], [ww * 0.88, 'spray', 0.006]].forEach(function (dz) {
+      /* 63차 — 큰 흰 원판(종이 오려붙인 느낌) 대신 작은 거품 + 물색으로 사라지는 페이드 */
+      [[ww * 0.28, 'foam', 0.012], [ww * 0.40, 'spray', 0.008]].forEach(function (dz) {
         const R = dz[0], pos2 = [fx0, dz[2] + ly - 0.006, fz0], uv2 = [0.5, 0.5], idx2 = [];
         const NRF = 20;
         for (let k = 0; k < NRF; k++) {
           const a = k / NRF * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-          pos2.push(fx0 + ca * R, ly + dz[2] - 0.006, fz0 + sa * R);
+          const rr = R * (1 + 0.16 * Math.cos(a * 3));
+          pos2.push(fx0 + ca * rr * 1.2, ly + dz[2] - 0.006, fz0 + sa * rr);
           uv2.push(0.5 + 0.5 * ca, 0.5 + 0.5 * sa);
         }
         for (let k = 0; k < NRF; k++) idx2.push(0, 1 + (k + 1) % NRF, 1 + k);
         wfPush(dz[1], pos2, uv2, idx2);
       });
+      /* 물에 닿는 자리 — 물거품만(물막은 수면 아래로 들어가 있어 경계선이 없다) */
+      try {
+        const yJoin = wetBase ? (SEA - 0.045) : ((w.poolPond) ? (w.poolPond.y + 0.02) : null);
+        if (yJoin != null && ft) wfMouthFoam(fx0 + dir.x * 0.10, fz0 + dir.z * 0.10, yJoin, topW * 0.44, dir);
+      } catch (e) { }
       /* 물보라 벽 — 흐름과 직각 */
       (function () {
         const posf = [], uvf = [], idxf = [0, 1, 2, 0, 2, 3];
-        const hw = ww * 0.60, hh = Math.min(0.80, 0.32 + (ELY - w.baseY) * 0.10);
+        const hw = ww * 0.48, hh = Math.min(0.60, 0.26 + (ELY - w.baseY) * 0.08);
         const bx = ft.x + dir.x * 0.24, bz = ft.z + dir.z * 0.24;
         posf.push(bx - perpX * hw, ly + 0.01, bz - perpZ * hw);
         posf.push(bx + perpX * hw, ly + 0.01, bz + perpZ * hw);
@@ -31785,20 +32150,11 @@ window.GLBCHAR = (function () {
         uvf.push(0, 0, 1, 0, 1, 1, 0, 1);
         wfPush('spray', posf, uvf, idxf);
       })();
-      /* 물보라 김 — 흐름과 직각인 두 장 */
-      [0, 1].forEach(function (q) {
-        const qpos = [], quv = [], qidx = [0, 1, 2, 0, 2, 3];
-        const hw2 = ww * (0.78 + q * 0.30), hh2 = 0.80 + q * 0.45;
-        const cx2 = ft.x + dir.x * (0.16 + q * 0.26), cz2 = ft.z + dir.z * (0.16 + q * 0.26);
-        const yb = ly + 0.12;
-        qpos.push(cx2 - perpX * hw2, yb, cz2 - perpZ * hw2);
-        qpos.push(cx2 + perpX * hw2, yb, cz2 + perpZ * hw2);
-        qpos.push(cx2 + perpX * hw2, yb + hh2, cz2 + perpZ * hw2);
-        qpos.push(cx2 - perpX * hw2, yb + hh2, cz2 - perpZ * hw2);
-        quv.push(0, 0, 1, 0, 1, 1, 0, 1);
-        wfPush('mist', qpos, quv, qidx);
-      });
+      /* 63차 — 세로로 큰 '김' 판은 가까이서 보면 커다란 반투명 판(오려붙인 느낌)이 되어 뺐다.
+         대신 물보라 벽(작은 것)과 거품 원판만 쓴다. */
     });
+    /* 63차 — 개울·물길 바닥 맞춤(wfBed) 결과를 지형에 반영 */
+    try { wfBedFlush(); } catch (e) { }
     /* 재질 4종 */
     const mk = function (k, map, color, opacity, speed) {
       const b = WFB[k];
@@ -31806,12 +32162,14 @@ window.GLBCHAR = (function () {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.p), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(b.u), 2));
+      const useVC = (b.c.length >= b.p.length);
+      if (useVC) geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.c), 3));
       geo.setIndex(new THREE.Uint32BufferAttribute(new Uint32Array(b.i), 1));
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
       const mat = new THREE.MeshBasicMaterial({
         map: map, color: color, transparent: true, opacity: opacity,
-        side: THREE.DoubleSide, depthWrite: false
+        side: THREE.DoubleSide, depthWrite: false, vertexColors: useVC
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.renderOrder = k === 'mist' ? 4 : (k === 'foam' || k === 'spray' ? 3 : 2);
@@ -31819,12 +32177,17 @@ window.GLBCHAR = (function () {
       WF_ROOT.add(mesh);
       if (map && speed) WF_MATS.push({ tex: map, speed: speed, mat: mat });
     };
-    mk('water', waterfallTexture(false), 0xB8E6FA, 0.90, 1.55);
-    mk('pond', waterfallTexture(false), 0x8FD8F5, 0.90, 1.35);
+    mk('water', waterfallTexture(false), 0x9FDBF8, 0.90, 1.55);
+    mk('pond', waterfallTexture(false), 0x7CCBEF, 0.90, 1.35);
     mk('deep', waterfallTexture(false), 0x4FA8D8, 0.46, 1.20);
     mk('white', waterfallTexture(true), 0xFFFFFF, 0.42, 2.05);
+    mk('stream', wfStreamTexture(), 0x7CCBEF, 0.92, 1.35);
+    mk('fade', wfFadeTexture(), 0x7CCBEF, 0.95, 0);
+    mk('fadein', wfFadeTextureIn(), 0x7CCBEF, 0.95, 0);
     mk('foam', wfSoftTexture(), 0xFFFFFF, 0.82, 0);
-    mk('mist', wfSoftTexture(), 0xFFFFFF, 0.16, 0);
+    mk('foam2', wfSoftTexture(), 0xEDF9FF, 0.34, 0);
+    mk('haze', wfSoftTexture(), 0x7CCBEF, 0.50, 0);
+    mk('mist', wfSoftTexture(), 0xFFFFFF, 0.09, 0);
     mk('spray', wfSoftTexture(), 0xFFFFFF, 0.36, 0);
     /* 물가 바위 — 웅덩이 둘레·폭포 아래·개울가에 인스턴스 하나로 */
     try {
@@ -53078,6 +53441,169 @@ window.GLBCHAR = (function () {
         }
       },
       /* ══════════ 61차 검증용 — 물길 기하 진단 ══════════ */
+      /* ══════════ 63차 검증용 — 폭포 20곳 360도 · 이음매 · 색 연결 ══════════ */
+      d63: {
+        spots: function () {
+          return { sea: SEA, list: (W.waterfalls || []).map(function (w, i) {
+            const EL = w._lip || w.lip, ELY = (w._lipY != null) ? w._lipY : w.topY;
+            const lo = w._loDraw || [], up = w._upDraw || [];
+            return { i: i, island: w.island || null, hill: !!w.hill,
+              x: +w.x.toFixed(2), z: +w.z.toFixed(2), topY: +w.topY.toFixed(2), baseY: +w.baseY.toFixed(2),
+              lipY: +ELY.toFixed(2), lip: { x: +EL.x.toFixed(2), z: +EL.z.toFixed(2) },
+              dir: { x: +w.dir.x.toFixed(3), z: +w.dir.z.toFixed(3) },
+              width: +(w.width || 0).toFixed(2), run: +w.fallRun.toFixed(2),
+              slopeMode: !!w._slopeMode, wetBase: (w.baseY <= SEA + 0.25),
+              foot: w._foot ? { x: +w._foot.x.toFixed(2), z: +w._foot.z.toFixed(2), y: +(w._foot.y || 0).toFixed(2),
+                surf: +surfaceY(w._foot.x, w._foot.z).toFixed(2), wet: !!W.isWater(w._foot.x, w._foot.z) } : null,
+              pond: w.pond ? { x: +w.pond.x.toFixed(2), z: +w.pond.z.toFixed(2), r: +w.pond.r.toFixed(2), y: +w.pond.y.toFixed(2) } : null,
+              pool: w.poolPond ? { x: +w.poolPond.x.toFixed(2), z: +w.poolPond.z.toFixed(2), r: +w.poolPond.r.toFixed(2) } : null,
+              upN: up.length, loN: lo.length,
+              upStart: up.length ? { x: +up[0].x.toFixed(2), z: +up[0].z.toFixed(2), y: +up[0].y.toFixed(2) } : null,
+              loEnd: lo.length ? { x: +lo[lo.length - 1].x.toFixed(2), z: +lo[lo.length - 1].z.toFixed(2), y: +lo[lo.length - 1].y.toFixed(2) } : null,
+              mouthWet: lo.length ? !!W.isWater(lo[lo.length - 1].x, lo[lo.length - 1].z) : null };
+          }) };
+        },
+        /* 정점 전수: 물면과 지형의 차이(묻힘/뜸) + 좌우 가장자리까지 */
+        gap: function () {
+          const S = function (x, z) { try { return surfaceY(x, z); } catch (e) { return null; } };
+          const out = [];
+          (W.waterfalls || []).forEach(function (w, i) {
+            const r = { i: i, parts: {} };
+            function scan(name, pts) {
+              if (!pts || pts.length < 2) return;
+              let bur = 0, flo = 0, mb = 0, mf = 0, worst = null;
+              for (let k = 0; k < pts.length; k++) {
+                for (let s = -1; s <= 1; s++) {
+                  const p = pts[k];
+                  const ax = (pts[Math.min(pts.length - 1, k + 1)] || p), bq = (pts[Math.max(0, k - 1)] || p);
+                  let tx = ax.x - bq.x, tz = ax.z - bq.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+                  const half = (p.w != null ? p.w : 1.0) * 0.5;
+                  const x = p.x + (-tz) * half * s, z = p.z + tx * half * s;
+                  const g = S(x, z); if (g == null) continue;
+                  const d = (p.y != null ? p.y : g) - g;
+                  if (d < -0.05) { bur++; if (-d > mb) { mb = -d; worst = { x: +x.toFixed(1), z: +z.toFixed(1), d: +d.toFixed(2) }; } }
+                  if (d > 0.62) { flo++; if (d > mf) { mf = d; worst = { x: +x.toFixed(1), z: +z.toFixed(1), d: +d.toFixed(2) }; } }
+                }
+              }
+              r.parts[name] = { n: pts.length, buried: bur, float: flo, maxBuried: +mb.toFixed(2), maxFloat: +mf.toFixed(2), worst: worst };
+            }
+            scan('up', w._upDraw);
+            scan('lo', w._loDraw);
+            out.push(r);
+          });
+          return out;
+        },
+        /* 이음매: 웅덩이→개울→턱→물막→아래물길→바다/연못 의 좌표·높이·폭 차이 */
+        seams: function () {
+          const out = [];
+          (W.waterfalls || []).forEach(function (w, i) {
+            const EL = w._lip || w.lip, ELY = (w._lipY != null) ? w._lipY : w.topY;
+            const up = w._upDraw || [], lo = w._loDraw || [];
+            const r = { i: i };
+            if (up.length && w.pond) {
+              r.pondOut = { d: +Math.hypot(up[0].x - w.pond.x, up[0].z - w.pond.z).toFixed(2),
+                pondR: +w.pond.r.toFixed(2), pondY: +w.pond.y.toFixed(2), upY: +up[0].y.toFixed(2),
+                dy: +(up[0].y - (w.pond.y + 0.022)).toFixed(3) };
+            }
+            let sheet0 = null, sheetN = null;
+            const gw = w._geoWater;
+            if (gw) {
+              let mesh = null;
+              (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) { if (m.name === 'wf-water' && !mesh) mesh = m; });
+              if (mesh) {
+                const a = mesh.geometry.attributes.position.array, C = gw.cols;
+                const o0 = gw.a * 3, oL = (gw.a + (gw.rows - 1) * C) * 3;
+                const mid0 = (gw.a + Math.floor(C / 2)) * 3, midL = (gw.a + (gw.rows - 1) * C + Math.floor(C / 2)) * 3;
+                sheet0 = { x: a[mid0], y: a[mid0 + 1], z: a[mid0 + 2],
+                  w: Math.hypot(a[o0 + (C - 1) * 3] - a[o0], a[o0 + (C - 1) * 3 + 2] - a[o0 + 2]) };
+                sheetN = { x: a[midL], y: a[midL + 1], z: a[midL + 2],
+                  w: Math.hypot(a[oL + (C - 1) * 3] - a[oL], a[oL + (C - 1) * 3 + 2] - a[oL + 2]) };
+              }
+            }
+            const upEnd = up.length ? up[up.length - 1] : null;
+            if (upEnd) {
+              r.lipSeam = { up: { x: +upEnd.x.toFixed(2), z: +upEnd.z.toFixed(2), y: +upEnd.y.toFixed(2) },
+                lip: { x: +EL.x.toFixed(2), z: +EL.z.toFixed(2), y: +ELY.toFixed(2) },
+                dLip: +Math.hypot(upEnd.x - EL.x, upEnd.z - EL.z).toFixed(2), dY: +(upEnd.y - ELY).toFixed(3) };
+              if (sheet0) r.lipSeam.sheet0 = { x: +sheet0.x.toFixed(2), y: +sheet0.y.toFixed(2), z: +sheet0.z.toFixed(2),
+                d: +Math.hypot(sheet0.x - upEnd.x, sheet0.z - upEnd.z).toFixed(2), dY: +(sheet0.y - upEnd.y).toFixed(3) };
+            }
+            if (sheetN && w._foot) {
+              r.footSeam = { sheetEnd: { x: +sheetN.x.toFixed(2), y: +sheetN.y.toFixed(2), z: +sheetN.z.toFixed(2) },
+                foot: { x: +w._foot.x.toFixed(2), z: +w._foot.z.toFixed(2), y: +w._foot.y.toFixed(2) },
+                d: +Math.hypot(sheetN.x - w._foot.x, sheetN.z - w._foot.z).toFixed(2),
+                dY: +(sheetN.y - (w._foot.y || 0)).toFixed(3) };
+            }
+            if (lo.length) {
+              const e = lo[lo.length - 1];
+              r.mouth = { x: +e.x.toFixed(2), z: +e.z.toFixed(2), y: +e.y.toFixed(2),
+                wet: !!W.isWater(e.x, e.z), seaY: +(SEA - 0.05).toFixed(2), surf: +surfaceY(e.x, e.z).toFixed(2),
+                dSea: +(e.y - (SEA - 0.05)).toFixed(2) };
+            }
+            out.push(r);
+          });
+          return out;
+        },
+        /* 물 재질·색·투명도와 합류부 색 차이 */
+        color: function () {
+          const mats = [];
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) {
+            if (!m.material || !m.geometry) return;
+            mats.push({ name: m.name, hex: '#' + m.material.color.getHexString(), op: +m.material.opacity.toFixed(2),
+              vc: !!m.material.vertexColors, verts: m.geometry.attributes.position.count });
+          });
+          let seaCol = null;
+          try { seaCol = waterMesh ? '#' + waterMesh.material.color.getHexString() : null; } catch (e) { }
+          return { mats: mats, sea: seaCol, seaOp: (function () { try { return +waterMesh.material.opacity.toFixed(2); } catch (e) { return null; } })() };
+        },
+        tp: function (x, z) {
+          try { placePlayerAt(x, z); } catch (e) { }
+          try { buildTerrainNow(x, z); } catch (e) { }
+          try { if (typeof queuePropChunk === 'function') { for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) queuePropChunk(Math.floor(x / 25) + dx + ',' + (Math.floor(z / 25) + dz)); } } catch (e) { }
+          return { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), chunks: TCH.size };
+        },
+        /* 물막 줄별로 '지형을 뚫는' 정도(물속에 잠긴 줄은 제외) */
+        sheetScan: function (i) {
+          const w = (W.waterfalls || [])[i]; if (!w || !w._geoWater) return null;
+          let mesh = null;
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) { if (m.name === 'wf-water' && !mesh) mesh = m; });
+          if (!mesh) return null;
+          const a = mesh.geometry.attributes.position.array, gw = w._geoWater, out = [];
+          const baseW = (w.baseY <= SEA + 0.25) ? SEA : (w.baseY + 0.02);
+          for (let r = 0; r < gw.rows; r++) {
+            let worst = null;
+            for (let c = 0; c < gw.cols; c++) {
+              const o = (gw.a + r * gw.cols + c) * 3, x = a[o], y = a[o + 1], z = a[o + 2];
+              if (y < baseW - 0.02) continue;
+              const d = y - surfaceY(x, z);
+              if (!worst || d < worst.d) worst = { c: c, d: +d.toFixed(2), x: +x.toFixed(1), z: +z.toFixed(1) };
+            }
+            const oc = (gw.a + r * gw.cols + (gw.cols >> 1)) * 3;
+            out.push({ r: r, y: +a[oc + 1].toFixed(2), s: undefined, gap: worst });
+          }
+          return { rows: gw.rows, cols: gw.cols, baseW: +baseW.toFixed(2), rowsData: out };
+        },
+        /* 위 개울 줄별 좌우 가장자리·가운데와 지형의 차이 */
+        upScan: function (i) {
+          const w = (W.waterfalls || [])[i]; if (!w || !w._geoUp) return null;
+          let mesh = null;
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) { if (m.name === 'wf-pond' && !mesh) mesh = m; });
+          if (!mesh) return null;
+          const a = mesh.geometry.attributes.position.array, gu = w._geoUp, out = [];
+          for (let k = 0; k < gu.n; k++) {
+            const o = (gu.a + k * 2) * 3;
+            const lx = a[o], ly = a[o + 1], lz = a[o + 2], rx = a[o + 3], ry = a[o + 4], rz = a[o + 5];
+            const cx = (lx + rx) / 2, cz = (lz + rz) / 2, cy = (ly + ry) / 2;
+            out.push({ k: k, w: +Math.hypot(rx - lx, rz - lz).toFixed(2),
+              dl: +(ly - surfaceY(lx, lz)).toFixed(2), dr: +(ry - surfaceY(rx, rz)).toFixed(2),
+              dc: +(cy - surfaceY(cx, cz)).toFixed(2) });
+          }
+          return out;
+        },
+        skirts: function () { return (W.waterfalls || []).map(function (w, i) { return { i: i, skirt: w._skirt ? { x: +w._skirt.x.toFixed(2), z: +w._skirt.z.toFixed(2), y: +w._skirt.y.toFixed(2), sFree: +w._skirt.sFree.toFixed(2) } : null, slope: !!w._slopeMode }; }); },
+        surf: function (x, z) { return +surfaceY(x, z).toFixed(2); },
+        tile: function (x, z) { const i = W.at(Math.floor(x), Math.floor(z)); return i < 0 ? null : { t: W.type[i], h: +W.h[i].toFixed(2), water: W.isWater(x, z) }; }
+      },
       d61: {
         /* 폭포 20곳의 실제 정점을 읽어 겹침·돌출·폭변화·뜬조각·끊김을 수치로 */
         geom: function () {
