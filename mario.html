@@ -58,7 +58,15 @@
     ok: function (code) { return String(code == null ? '' : code).replace(/[\s\-]/g, '').toUpperCase() === MASTER_CODE; },
     /* 저장 공간 전환 — 섞이지 않게 새로고침하며 깨끗하게 갈아 끼운다 */
     switchTo: function (on) {
-      try { if (on) sessionStorage.setItem(K, '1'); else sessionStorage.removeItem(K); } catch (e) { }
+      /* 70차 — 표시를 남기지 못하면(시크릿·저장 막힘) 새로고침하지 않는다 */
+      try {
+        if (on) sessionStorage.setItem(K, '1'); else sessionStorage.removeItem(K);
+        if ((sessionStorage.getItem(K) === '1') !== !!on) throw new Error('session');
+        try { sessionStorage.setItem('pk.postSwitch', on ? 'master' : 'jaemin'); } catch (e0) { }
+      } catch (e) {
+        try { if (window.toast) toast('이 브라우저에서는 저장 공간을 바꿀 수 없어요 — 일반 창에서 다시 해 주세요'); } catch (x) { }
+        return false;
+      }
       try {
         var d = document.createElement('div');
         d.id = 'nsSwitchOverlay';

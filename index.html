@@ -283,11 +283,12 @@
     }).catch(function(){});
 
     document.addEventListener('visibilitychange', function(){
-      // 화면을 닫아 둔 사이 새 버전이 왔다면, 다시 열었을 때 조용히 새로고침해 최신으로 맞춥니다.
+      // 화면을 닫아 둔 사이 새 버전이 왔다면, 다시 열었을 때도 '알림(칩)'만 보여 준다.
+      // 70차 — 예전에는 여기서 조용히 location.reload() 를 걸었는데, 앱을 열었다 닫았다 할 때마다
+      //   허브 페이지가 다시 뜨는 원인이 되어 자동 새로고침을 없앴다(칩을 누르면 새로고침).
       if (document.visibilityState === 'hidden' && reg) { reg.update().catch(function(){}); }
       if (document.visibilityState === 'visible' && reg) {
         reg.update().catch(function(){});
-        if (announced) { location.reload(); }
       }
     });
   }
