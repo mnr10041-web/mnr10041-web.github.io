@@ -15456,6 +15456,47 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     oS += T(TQ[3][0] - 6, (TQ[3][1] + TQ[0][1]) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'end' });
     return oS + '</svg>';
   }
+  /* 여러 변으로 그린 다각형 — ㄱ자·ㄷ자·계단형, 마름모·평행사변형·사다리꼴의 둘레
+     f.pts=[[x,y],…](cm) 를 주면 변마다 길이를 자동으로 적는다(그림에 답을 찍지 않는다).
+     f.unk=변 번호 → 그 변만 '?'.  f.edge=[…] → 변마다 적을 글자('' 이면 생략).
+     f.tick=1 → 모든 변에 같은 길이 눈금.  f.right=false → 직각 기호를 그리지 않는다. */
+  if (sh === 'poly') {
+    var vp = [];
+    (f.pts || []).forEach(function (p) { if (p && p.length >= 2) vp.push([nn(p[0], 0), nn(p[1], 0)]); });
+    if (vp.length < 3) return oS + '</svg>';
+    var Fv = FIT(vp, { x: 44, y: 24, x1: 236, y1: 130 });
+    var VP = vp.map(function (p) { return Fv.P(p); });
+    oS += PG(VP, { f: FILL, c: LN });
+    var gx = 0, gy = 0, vi;
+    for (vi = 0; vi < VP.length; vi++) { gx += VP[vi][0]; gy += VP[vi][1]; }
+    gx /= VP.length; gy /= VP.length;
+    var tickN = f.tick ? (typeof f.tick === 'number' ? f.tick : 1) : 0;
+    for (vi = 0; vi < VP.length; vi++) {
+      var Ap = VP[vi], Bp = VP[(vi + 1) % VP.length];
+      var dxv = Bp[0] - Ap[0], dyv = Bp[1] - Ap[1];
+      var Lv = Math.sqrt(dxv * dxv + dyv * dyv) || 1;
+      var uxv = dxv / Lv, uyv = dyv / Lv;
+      if (tickN) oS += TICK(Ap[0], Ap[1], Bp[0], Bp[1], tickN);
+      /* 꼭짓점이 직각이면 직각 기호 */
+      var Pp = VP[(vi + VP.length - 1) % VP.length];
+      var dpvx = Pp[0] - Ap[0], dpvy = Pp[1] - Ap[1];
+      var Lpv = Math.sqrt(dpvx * dpvx + dpvy * dpvy) || 1;
+      if (f.right !== false && Math.abs((dpvx / Lpv) * uxv + (dpvy / Lpv) * uyv) < 0.02) {
+        oS += RA(Ap[0], Ap[1], dpvx / Lpv, dpvy / Lpv, uxv, uyv, 7);
+      }
+      /* 변 길이 — 도형 바깥쪽에 적는다 */
+      var mxv = (Ap[0] + Bp[0]) / 2, myv = (Ap[1] + Bp[1]) / 2;
+      var nxv = -uyv, nyv = uxv;
+      if ((mxv - gx) * nxv + (myv - gy) * nyv < 0) { nxv = -nxv; nyv = -nyv; }
+      var cmLen = Math.sqrt(Math.pow(vp[(vi + 1) % vp.length][0] - vp[vi][0], 2) + Math.pow(vp[(vi + 1) % vp.length][1] - vp[vi][1], 2));
+      var lab = (f.edge && f.edge[vi] != null) ? String(f.edge[vi]) : (Math.round(cmLen * 10) / 10) + ucm;
+      if (lab === '') continue;
+      var hid = (String(unk) === String(vi) && unk !== '');
+      var anc = Math.abs(nxv) < 0.3 ? 'middle' : (nxv > 0 ? 'start' : 'end');
+      oS += T(mxv + nxv * 13, myv + nyv * 13 + 3.4, hid ? '?' : lab, { fs: 9.5, c: hid ? WARM : INK, a: anc, b: hid });
+    }
+    return oS + '</svg>';
+  }
   /* 정다각형(오각형·육각형 등) */
   if (sh === 'pentagon' || sh === 'hexagon' || sh === 'polygon') {
     var pn = sh === 'pentagon' ? 5 : (sh === 'hexagon' ? 6 : Math.max(3, nn(f.n, 5)));
@@ -55179,6 +55220,76 @@ window.GLBCHAR = (function () {
             } catch (e) { out.push({ name: nm, err: String(e) }); }
           });
           return out;
+        }
+      },
+      /* ══════════ 78차 검증용 — 인테리어 물품 실측 크기·비례·외형 ══════════ */
+      d78: {
+        hero: function () {
+          var out = { gh: (typeof GLBH !== 'undefined' && GLBH) ? GLBH.height : null };
+          try { var b = heroBodyBox(); if (b) { out.h = +(b.max.y - b.min.y).toFixed(3); out.w = +(b.max.x - b.min.x).toFixed(3); out.d = +(b.max.z - b.min.z).toFixed(3); } } catch (e) { out.err = '' + e; }
+          return out;
+        },
+        /* 이름 목록 → 실제로 그려진 메시의 가로·높이·깊이(회전 0 기준) */
+        measure: function (names, cat) {
+          var out = [];
+          (names || []).forEach(function (nm) {
+            try {
+              var g = itemShape(nm, cat || '가구');
+              g.updateMatrixWorld(true);
+              var b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3());
+              var m = 0, v = 0;
+              g.traverse(function (o) { if (o.isMesh) { m++; if (o.geometry && o.geometry.attributes && o.geometry.attributes.position) v += o.geometry.attributes.position.count; } });
+              out.push({ name: nm, w: +s.x.toFixed(3), h: +s.y.toFixed(3), d: +s.z.toFixed(3), minY: +b.min.y.toFixed(3), meshes: m, verts: v,
+                cw: Math.max(1, Math.round(s.x / 0.5)), cd: Math.max(1, Math.round(s.z / 0.5)) });
+            } catch (e) { out.push({ name: nm, err: '' + e }); }
+          });
+          return out;
+        },
+        /* 물품 n개를 방 가운데 줄로 세우고, 주인공을 그 옆에 세운다(기본 가구는 숨김) */
+        stage: function (names, opt) {
+          opt = opt || {};
+          var id0 = opt.room || 'home';
+          /* 이전 무대 물품을 먼저 지우고 방을 새로 세운다(안 그러면 옛 메시가 남는다) */
+          try {
+            PS.interiors = PS.interiors || {};
+            PS.interiors[id0] = (PS.interiors[id0] || []).filter(function (it) { return !(it && it._t78); });
+          } catch (e5) { }
+          try { if (INT.open) leaveInterior(true); } catch (e0) { }
+          enterInterior(id0);
+          if (opt.hideBuiltin !== false) (INT.builtin || []).forEach(function (b) { try { if (b._obj) b._obj.visible = false; } catch (e1) { } });
+          var id = INT.id;
+          PS.interiors = PS.interiors || {};
+          PS.interiors[id] = PS.interiors[id] || [];
+          var gap = opt.gap || 2.3, z = opt.z != null ? opt.z : -0.7;
+          var out = [];
+          (names || []).forEach(function (nm, i) {
+            var x = (i - (names.length - 1) / 2) * gap;
+            var g = itemShape(nm, opt.cat || '가구');
+            g.position.set(x, 0, z);
+            g.updateMatrixWorld(true);
+            var b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3());
+            var it = { name: nm, icon: '🪑', cat: opt.cat || '가구', x: x, z: z, rot: 0, _t78: 1, _obj: g };
+            try { g.userData.decor = it; } catch (e2) { }
+            INT.root.add(g);
+            PS.interiors[id].push(it);
+            out.push({ name: nm, x: +x.toFixed(2), w: +s.x.toFixed(2), h: +s.y.toFixed(2), d: +s.z.toFixed(2) });
+          });
+          var hx = opt.px != null ? opt.px : ((names.length ? (0 - (names.length - 1) / 2) * gap : 0) + (opt.hdx != null ? opt.hdx : 0.95));
+          P.pos.x = hx; P.pos.z = opt.pz != null ? opt.pz : (z + 0.45); P.y = 0; P.dir = { x: 0, z: 1 };
+          try { playerObj.position.set(P.pos.x, P.y, P.pos.z); playerObj.rotation.y = 0; playerObj.updateMatrixWorld(true); } catch (e3) { }
+          try { updateCamera(0, true); } catch (e4) { }
+          return { room: id, items: out, hero: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2) }, hideBuiltin: opt.hideBuiltin !== false };
+        },
+        hideBuiltin: function (v) { (INT.builtin || []).forEach(function (b) { try { if (b._obj) b._obj.visible = v === false ? true : false; } catch (e) { } }); return true; },
+        /* 방 안에서 주인공 키와 물품 높이를 함께 재서 비율(주인공 키 = 1)로 보여 준다 */
+        ratio: function (names, cat) {
+          var hh = null;
+          try { var b = heroBodyBox(); if (b) hh = b.max.y - b.min.y; } catch (e) { hh = null; }
+          if (!hh) hh = (typeof GLBH !== 'undefined' && GLBH.height) || 1.46;
+          return { heroH: +hh.toFixed(3), items: this.measure(names, cat).map(function (m) { return { name: m.name, h: m.h, w: m.w, d: m.d, hOverHero: m.h ? +(m.h / hh).toFixed(2) : null, cw: m.cw, cd: m.cd }; }) };
+        },
+        cells: function (names, cat) {
+          return this.measure(names, cat).map(function (m) { return { name: m.name, w: m.w, d: m.d, cw: m.cw, cd: m.cd, cells: m.cw * m.cd }; });
         }
       },
       /* ══════════ 57차 검증용 — 폭포 후보 지형 조사 ══════════ */

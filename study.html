@@ -4717,6 +4717,47 @@ function bankFigSvg(f) {
     oS += T(TQ[3][0] - 6, (TQ[3][1] + TQ[0][1]) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'end' });
     return oS + '</svg>';
   }
+  /* 여러 변으로 그린 다각형 — ㄱ자·ㄷ자·계단형, 마름모·평행사변형·사다리꼴의 둘레
+     f.pts=[[x,y],…](cm) 를 주면 변마다 길이를 자동으로 적는다(그림에 답을 찍지 않는다).
+     f.unk=변 번호 → 그 변만 '?'.  f.edge=[…] → 변마다 적을 글자('' 이면 생략).
+     f.tick=1 → 모든 변에 같은 길이 눈금.  f.right=false → 직각 기호를 그리지 않는다. */
+  if (sh === 'poly') {
+    var vp = [];
+    (f.pts || []).forEach(function (p) { if (p && p.length >= 2) vp.push([nn(p[0], 0), nn(p[1], 0)]); });
+    if (vp.length < 3) return oS + '</svg>';
+    var Fv = FIT(vp, { x: 44, y: 24, x1: 236, y1: 130 });
+    var VP = vp.map(function (p) { return Fv.P(p); });
+    oS += PG(VP, { f: FILL, c: LN });
+    var gx = 0, gy = 0, vi;
+    for (vi = 0; vi < VP.length; vi++) { gx += VP[vi][0]; gy += VP[vi][1]; }
+    gx /= VP.length; gy /= VP.length;
+    var tickN = f.tick ? (typeof f.tick === 'number' ? f.tick : 1) : 0;
+    for (vi = 0; vi < VP.length; vi++) {
+      var Ap = VP[vi], Bp = VP[(vi + 1) % VP.length];
+      var dxv = Bp[0] - Ap[0], dyv = Bp[1] - Ap[1];
+      var Lv = Math.sqrt(dxv * dxv + dyv * dyv) || 1;
+      var uxv = dxv / Lv, uyv = dyv / Lv;
+      if (tickN) oS += TICK(Ap[0], Ap[1], Bp[0], Bp[1], tickN);
+      /* 꼭짓점이 직각이면 직각 기호 */
+      var Pp = VP[(vi + VP.length - 1) % VP.length];
+      var dpvx = Pp[0] - Ap[0], dpvy = Pp[1] - Ap[1];
+      var Lpv = Math.sqrt(dpvx * dpvx + dpvy * dpvy) || 1;
+      if (f.right !== false && Math.abs((dpvx / Lpv) * uxv + (dpvy / Lpv) * uyv) < 0.02) {
+        oS += RA(Ap[0], Ap[1], dpvx / Lpv, dpvy / Lpv, uxv, uyv, 7);
+      }
+      /* 변 길이 — 도형 바깥쪽에 적는다 */
+      var mxv = (Ap[0] + Bp[0]) / 2, myv = (Ap[1] + Bp[1]) / 2;
+      var nxv = -uyv, nyv = uxv;
+      if ((mxv - gx) * nxv + (myv - gy) * nyv < 0) { nxv = -nxv; nyv = -nyv; }
+      var cmLen = Math.sqrt(Math.pow(vp[(vi + 1) % vp.length][0] - vp[vi][0], 2) + Math.pow(vp[(vi + 1) % vp.length][1] - vp[vi][1], 2));
+      var lab = (f.edge && f.edge[vi] != null) ? String(f.edge[vi]) : (Math.round(cmLen * 10) / 10) + ucm;
+      if (lab === '') continue;
+      var hid = (String(unk) === String(vi) && unk !== '');
+      var anc = Math.abs(nxv) < 0.3 ? 'middle' : (nxv > 0 ? 'start' : 'end');
+      oS += T(mxv + nxv * 13, myv + nyv * 13 + 3.4, hid ? '?' : lab, { fs: 9.5, c: hid ? WARM : INK, a: anc, b: hid });
+    }
+    return oS + '</svg>';
+  }
   /* 정다각형(오각형·육각형 등) */
   if (sh === 'pentagon' || sh === 'hexagon' || sh === 'polygon') {
     var pn = sh === 'pentagon' ? 5 : (sh === 'hexagon' ? 6 : Math.max(3, nn(f.n, 5)));

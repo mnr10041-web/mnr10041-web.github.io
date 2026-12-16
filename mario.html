@@ -208,6 +208,9 @@
   .qstem th,.qstem td{border:1px solid #46598f;padding:5px 9px;text-align:center}
   .qstem th{background:#1d2a56;color:#ffe9a3}
   .qopts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .qopts .qopt:last-child:nth-child(odd){grid-column:1 / -1}
+  .qpassage{font-size:13px;line-height:1.6;background:#0e1734;border-left:3px solid #7d8fff;border-radius:10px;
+    padding:9px 11px;margin-bottom:9px;color:#dbe4ff;white-space:pre-wrap;word-break:normal;text-align:left}
   .qopt{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:13px 14px;border-radius:14px;
     border:2px solid #3d4f8b;background:linear-gradient(180deg,#182349,#111a38);color:#f1f5ff;
     font-family:var(--font);font-size:15px;font-weight:700;line-height:1.4;cursor:pointer;transition:.12s;min-height:56px}
@@ -4731,7 +4734,7 @@ const ENEMY_STATS = {
 };
 
 const Field = {
-  zone: 1, Z: ZONES[0], worldW: 3800, plats: [], coins: [], blocks: [], chests: [], npcs: [], enemies: [], signs: [],
+  zone: 1, Z: ZONES[0], worldW: 3800, plats: [], coins: [], blocks: [], pipes: [], pits: [], chests: [], npcs: [], enemies: [], signs: [],
   itemsDrop: [], camX: 0, t: 0, state: 'play', dialog: null, near: null, nearBoss: false,
   player: null, lu: null, luTrail: [], checkpoint: { x: 120, y: 478 },
   clearFlash: 0, portal: null, saveStar: null, miniGate: null, bossGate: null, bossDead: false,
@@ -4742,7 +4745,7 @@ const Field = {
     const Z = ZONES[zoneId - 1];
     this.zone = zoneId; this.Z = Z;
     this.t = 0; this.state = 'play'; this.dialog = null; this.near = null;
-    this.coins = []; this.blocks = []; this.chests = []; this.npcs = []; this.enemies = []; this.signs = [];
+    this.coins = []; this.blocks = []; this.pipes = []; this.chests = []; this.npcs = []; this.enemies = []; this.signs = [];
     this.bossDead = (S.cleared || []).indexOf(zoneId) >= 0;
     this.portal = null; this.clearFlash = 0;
     const rnd = mulberry(zoneId * 137 + 11);
@@ -4756,6 +4759,7 @@ const Field = {
     const pitSpec = [[0.148, 130], [0.336, 150], [0.505, 130], [0.700, 330], [0.858, 140]];
     const myPits = pitSpec.map(([f, w]) => [Math.round(WW * f), w]);
     this.bridgePit = myPits[3];
+    this.pits = myPits;
     this.plats = [];
     let x = -40;
     myPits.forEach(([px, pw]) => {
@@ -4776,36 +4780,151 @@ const Field = {
     /* 봉인 다리 앞 '스위치 광장' — 발판을 놓지 않는 빈터 (아래에서 점프해 스위치를 맞힌다) */
     const swBand = [this.bridgePit[0] - 780, this.bridgePit[0] - 230];
 
-    /* 구역별 발판 — 4가지 지구 모양 */
+    /* ── 구역별 지구(6곳) — 9가지 지구 모양을 구역마다 다른 순서로 ────────────────
+       · 계단 · 다층 타워 · 발판 점프 · 공중 다리 · 아치 · 섬 · 언덕 + 이동 발판(승강·왕복)
+       · 어떤 발판이든 구덩이·봉인 스위치 광장·다른 발판과 겹치면 놓지 않는다.        */
     const biome = (PAL[zoneId] || PAL[1]).biome;
     const ledgeType = (biome === 'beach' ? 'sand'
       : biome === 'observatory' || biome === 'cloud' ? 'cloud'
         : biome === 'cave' || biome === 'ice' || biome === 'space' ? 'crystal'
           : biome === 'castle' || biome === 'lava' || biome === 'void' ? 'lavaRock' : 'grass');
-    const variants = [
-      /* 계단 오르내리기 */
-      [[0.05, 394, 160], [0.17, 344, 120], [0.30, 300, 120], [0.44, 334, 130], [0.58, 386, 150], [0.72, 330, 120], [0.84, 300, 110]],
-      /* 다층 갈림길 */
-      [[0.04, 402, 150], [0.14, 348, 110], [0.25, 292, 110], [0.37, 244, 140], [0.51, 300, 120], [0.63, 354, 120], [0.76, 400, 150]],
-      /* 발판 사이 점프 */
-      [[0.05, 392, 110], [0.16, 354, 100], [0.27, 318, 100], [0.38, 286, 100], [0.49, 318, 100], [0.60, 354, 100], [0.71, 388, 120], [0.84, 330, 110]],
-      /* 긴 공중 다리 */
-      [[0.07, 326, 190], [0.26, 322, 170], [0.45, 300, 180], [0.65, 342, 170], [0.82, 392, 150]],
-    ];
+    const rectHits = (a, b, m) => a.x - m < b.x + b.w && a.x + a.w + m > b.x && a.y - m < b.y + b.h && a.y + a.h + m > b.y;
+    /* 이동 발판은 움직이는 끝점까지 모두 포함한 범위로 검사한다 */
+    const platSpan = (p) => {
+      let x0 = p.x, x1 = p.x + p.w, y0 = p.y, y1 = p.y + p.h;
+      if (p.mv) {
+        if (p.mv.x0 != null) { x0 = Math.min(x0, p.mv.x0, p.mv.x1); x1 = Math.max(x1, p.mv.x0 + p.w, p.mv.x1 + p.w); }
+        if (p.mv.y0 != null) { y0 = Math.min(y0, p.mv.y0, p.mv.y1); y1 = Math.max(y1, p.mv.y0 + p.h, p.mv.y1 + p.h); }
+      }
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    };
+    const spotFree = (rect, m) => !this.plats.some((p) => p.type !== 'ground' && rectHits(rect, platSpan(p), m == null ? 6 : m));
+    const addLedge = (px, py, lw, mv) => {
+      const p = { x: Math.round(px), y: Math.round(py), w: Math.round(lw), h: 20, type: ledgeType };
+      if (mv) p.mv = mv;
+      if (p.x < 140 || p.x + p.w > WW - 470) return false;
+      if (inPit(p.x, p.w)) return false;
+      if (p.x + p.w > swBand[0] - 40 && p.x < swBand[1] + 40) return false;
+      if (!spotFree(p, 6)) return false;
+      this.plats.push(p);
+      return true;
+    };
+    const AREA = {
+      /* 계단 — 오르막 5단 + 내리막 4단 */
+      stairs: (b, L) => {
+        for (let i = 0; i < 5; i++) addLedge(b + 30 + i * 74, 436 - i * 30, 96);
+        for (let i = 0; i < 4; i++) addLedge(b + L * 0.54 + i * 80, 300 + i * 34, 104);
+      },
+      /* 다층 타워 — 층마다 높이를 달리한 큰 발판 */
+      towers: (b, L) => {
+        addLedge(b + 30, 406, 156);
+        addLedge(b + 232, 332, 132);
+        addLedge(b + 410, 258, 124);
+        addLedge(b + L * 0.66, 340, 150);
+        addLedge(b + L * 0.66 + 26, 250, 108);
+      },
+      /* 발판 사이 점프 — 작은 발판이 물결처럼 */
+      hops: (b, L) => {
+        [406, 352, 306, 352, 406, 328].forEach((y, i) => addLedge(b + 24 + i * 98, y, 80));
+      },
+      /* 공중 다리 — 긴 다리 세 토막 + 높은 발판 */
+      bridge: (b, L) => {
+        addLedge(b + 16, 342, 200);
+        addLedge(b + 300, 332, 190);
+        addLedge(b + 566, 344, 176);
+        addLedge(b + L * 0.86, 296, 112);
+      },
+      /* 아치 — 올라갔다 내려오는 대칭 */
+      arches: (b, L) => {
+        [410, 356, 314, 296, 314, 356, 410].forEach((y, i) => addLedge(b + 18 + i * 86, y, 84));
+      },
+      /* 섬 — 뭉쳐 있는 발판 두 무리 */
+      islands: (b, L) => {
+        addLedge(b + 28, 422, 122);
+        addLedge(b + 106, 360, 106);
+        addLedge(b + 212, 300, 118);
+        addLedge(b + L * 0.58, 414, 130);
+        addLedge(b + L * 0.58 + 106, 348, 112);
+      },
+      /* 언덕 — 완만한 오르내리막 */
+      hill: (b, L) => {
+        [438, 398, 354, 318, 354, 398, 438].forEach((y, i) => addLedge(b + 14 + i * 80, y, 98));
+      },
+      /* 승강 이동 발판 — 위아래로 오가는 발판 */
+      lift: (b, L) => {
+        addLedge(b + 18, 358, 122);
+        addLedge(b + L * 0.32, 298, 128, { y0: 298, y1: 400, sp: 0.85, ph: 0.4 });
+        addLedge(b + L * 0.62, 342, 132);
+        addLedge(b + L * 0.84, 290, 106);
+      },
+      /* 왕복 이동 발판 — 좌우로 오가는 발판 */
+      sweep: (b, L) => {
+        addLedge(b + 14, 344, 112);
+        addLedge(b + L * 0.30, 330, 118, { x0: b + L * 0.30, x1: b + L * 0.60, sp: 0.55, ph: 0 });
+        addLedge(b + L * 0.78, 338, 128);
+      },
+    };
+    /* 구역별 6지구 구성 — 같은 순서가 다시 나오지 않게 12가지로 나눴다 */
+    const AREA_PLANS = {
+      1: ['stairs', 'hops', 'towers', 'bridge', 'hill', 'islands'],
+      2: ['towers', 'stairs', 'lift', 'hops', 'arches', 'bridge'],
+      3: ['hops', 'arches', 'islands', 'sweep', 'stairs', 'bridge'],
+      4: ['arches', 'towers', 'hops', 'lift', 'islands', 'hill'],
+      5: ['stairs', 'hill', 'arches', 'towers', 'bridge', 'sweep'],
+      6: ['towers', 'bridge', 'stairs', 'arches', 'lift', 'hops'],
+      7: ['islands', 'hops', 'sweep', 'arches', 'towers', 'hill'],
+      8: ['arches', 'stairs', 'lift', 'islands', 'hops', 'bridge'],
+      9: ['towers', 'islands', 'arches', 'sweep', 'stairs', 'hops'],
+      10: ['bridge', 'arches', 'towers', 'hill', 'lift', 'islands'],
+      11: ['stairs', 'towers', 'bridge', 'hops', 'sweep', 'arches'],
+      12: ['towers', 'arches', 'islands', 'stairs', 'lift', 'bridge'],
+    };
     const segStart = 760, segLen = (WW - segStart - 560) / 6;
+    const areaPlan = AREA_PLANS[zoneId] || AREA_PLANS[1];
     for (let s = 0; s < 6; s++) {
       const base = segStart + s * segLen;
-      variants[(zoneId + s) % 4].forEach(([fx, ly, lw]) => {
-        const px = Math.round(base + segLen * fx);
-        if (px + lw > WW - 470) return;
-        if (px + lw > swBand[0] - 30 && px < swBand[1] + 30) return;
-        if (inPit(px, lw)) return;
-        if (this.plats.some((p) => p.type !== 'ground' && Math.abs(p.y - ly) < 26 && px < p.x + p.w + 20 && px + lw > p.x - 20)) return;
-        this.plats.push({ x: px, y: ly, w: lw, h: 20, type: ledgeType });
-      });
+      (AREA[areaPlan[s]] || AREA.stairs)(base, segLen);
     }
     /* 보스 앞 발판 */
     this.plats.push({ x: WW - 520, y: 400, w: 150, h: 22, type: 'grass' });
+
+    /* ── 파이프 — 스테이지마다 정확히 3개, 초반·중반·후반에 하나씩 ─────────────────
+       · 1번째 보너스 파이프(문제를 풀면 코인·회복) · 2번째 이동 파이프(앞으로 워프)
+       · 3번째 코인 파이프(꼭대기에 서면 코인) — 모두 밟고 올라설 수 있는 발판이다. */
+    this.pipes = [];
+    const PIPE_W = 72, PIPE_H = 66, PIPE_TOP = G - PIPE_H;
+    const PIPE_KINDS = ['bonus', 'warp', 'coin'];
+    const PIPE_FR = [0.225, 0.43, 0.79];
+    const pipeSpanRect = (cx) => ({ x: cx - PIPE_W / 2, y: PIPE_TOP, w: PIPE_W, h: PIPE_H });
+    /* 저장 별·NPC·미니게임 문·보스 문·깃발·상자 자리와 겹치지 않게 */
+    const facility = [265, Math.round(WW * 0.05), Math.round(WW * 0.31), Math.round(WW * 0.60), Math.round(WW * 0.58), WW - 330,
+      Math.round(WW * 0.26), Math.round(WW * 0.505), Math.round(WW * 0.75)]
+      .concat(zoneChestSpots(zoneId).map(([cx]) => Math.round(cx)));
+    const pipeOK = (cx) => {
+      const r = pipeSpanRect(cx);
+      if (cx < 620 || cx > WW - 900) return false;
+      if (inPit(r.x, r.w)) return false;
+      if (r.x + r.w > swBand[0] - 70 && r.x < swBand[1] + 70) return false;
+      if (facility.some((fx) => Math.abs(fx - cx) < 150)) return false;
+      return spotFree(r, 12);
+    };
+    const findPipeSpot = (cx) => {
+      if (pipeOK(cx)) return cx;
+      for (let d = 26; d <= 460; d += 26) {
+        if (pipeOK(cx - d)) return cx - d;
+        if (pipeOK(cx + d)) return cx + d;
+      }
+      return null;
+    };
+    PIPE_FR.forEach((f, i) => {
+      const cx = findPipeSpot(Math.round(WW * f));
+      if (cx == null) return;
+      const pipe = { x: cx, y: G, top: PIPE_TOP, kind: PIPE_KINDS[i], used: false, t: rnd() * 6, flash: 0 };
+      this.pipes.push(pipe);
+      this.plats.push({ x: cx - PIPE_W / 2, y: PIPE_TOP, w: PIPE_W, h: PIPE_H, type: 'pipe', pipe: pipe });
+      /* 꼭대기 위 코인 3개 — 파이프에 올라서면 바로 받을 수 있는 높아 */
+      for (let k = 0; k < 3; k++) this.coins.push({ x: cx - 30 + k * 30, y: PIPE_TOP - 54, taken: false, ph: rnd() * TAU });
+    });
 
     /* 코인 */
     const coinArc = (cx, cy, n, spread, up) => {
@@ -4820,20 +4939,54 @@ const Field = {
     }
     myPits.forEach(([px, pw]) => coinArc(px + pw / 2, 392, 5, pw * 0.8, 58));
     this.plats.forEach((p) => {
-      if (p.type === 'ground') return;
+      if (p.type === 'ground' || p.type === 'pipe' || p.mv) return;   /* 파이프·이동 발판 위 코인은 따로 */
       for (let k = 0; k < 3; k++) this.coins.push({ x: p.x + p.w / 2 - 34 + k * 34, y: p.y - 44, taken: false, ph: rnd() * TAU });
     });
     coinArc(WW - 640, 330, 4, 150, 40);
 
-    /* ? 블록 (전부 아래에서 맞힐 수 있게 발판도 함께 만든다) */
-    const blockFr = [0.06, 0.13, 0.19, 0.26, 0.33, 0.39, 0.45, 0.52, 0.58, 0.67, 0.74, 0.80, 0.87, 0.93];
-    const blockYs = [340, 316, 330, 344, 300, 336, 320, 340, 318, 330, 322, 340, 316, 334];
+    /* ── ? 블록 — 어디서든 아래에서 머리로 칠 수 있고 위가 트인 자리에만 ───────────
+       · 다른 발판·파이프와 겹치지 않음 · 머리 위 여유 · 아래 접근 통로 · 점프 높이
+       · 자리가 막혔으면 좌우·위아래로 밀어 보고, 그래도 안 되면 그 블록만 건너뛴다. */
+    const blockFr = [0.065, 0.13, 0.195, 0.26, 0.325, 0.39, 0.455, 0.52, 0.585, 0.65, 0.715, 0.78, 0.845, 0.91];
+    const blockYs = [336, 318, 344, 300, 330, 316, 340, 306, 334, 322, 338, 312, 330, 320];
+    /* 블록 아래에서 가장 높은 발판(설 수 있는 바닥) */
+    const floorUnder = (r) => {
+      let best = G;
+      this.plats.forEach((p) => {
+        if (p.type === 'ground') return;
+        const pr = platSpan(p);
+        if (pr.x + pr.w <= r.x + 4 || pr.x >= r.x + r.w - 4) return;
+        if (pr.y >= r.y + r.h - 2 && pr.y < best) best = pr.y;
+      });
+      return best;
+    };
+    const blockOK = (bx, by) => {
+      const r = { x: bx, y: by, w: 32, h: 30 };
+      if (bx < 380 || bx > WW - 560) return false;
+      if (inPit(bx - 8, 48)) return false;
+      if (bx + 48 > swBand[0] && bx < swBand[1]) return false;
+      if (!spotFree(r, 8)) return false;                                  /* 겹침 */
+      if (!spotFree({ x: r.x - 8, y: r.y - 70, w: r.w + 16, h: 64 }, 0)) return false;  /* 천장 밀착 */
+      const floor = floorUnder(r);
+      const gap = floor - (r.y + r.h);
+      if (gap < 56 || gap > 204) return false;                            /* 설 틈 · 점프로 닿는 높이 */
+      if (!spotFree({ x: r.x + 2, y: r.y + r.h + 2, w: r.w - 4, h: gap - 4 }, 0)) return false;
+      if (this.blocks.some((b2) => Math.abs(b2.x - bx) < 60 && Math.abs(b2.y - by) < 76)) return false;
+      return true;
+    };
     blockFr.forEach((f, i) => {
-      const bx = Math.round(WW * f), by = blockYs[i];
-      if (bx > WW - 560 || inPit(bx, 40)) return;
-      if (bx + 40 > swBand[0] && bx < swBand[1]) return;
-      this.blocks.push({ x: bx, y: by, w: 32, h: 30, used: false, hitT: 0, bonus: i % 3 === 0 });
-      this.plats.push({ x: bx, y: by, w: 32, h: 30, type: 'block' });
+      const want = Math.round(WW * f);
+      let spot = null;
+      for (let dy = 0; dy <= 40 && !spot; dy += 10) {
+        for (const d of [0, -40, 40, -84, 84, -130, 130, -190, 190, -260, 260]) {
+          const bx = want + d, by = blockYs[i] - dy;
+          if (by < 296) continue;
+          if (blockOK(bx, by)) { spot = { x: bx, y: by }; break; }
+        }
+      }
+      if (!spot) return;
+      this.blocks.push({ x: spot.x, y: spot.y, w: 32, h: 30, used: false, hitT: 0, bonus: i % 3 === 0 });
+      this.plats.push({ x: spot.x, y: spot.y, w: 32, h: 30, type: 'block' });
     });
 
     /* 상자 */
@@ -4880,13 +5033,21 @@ const Field = {
           else if (sx2 > qx + qw) mn = Math.max(mn, qx + qw + 26);
         }
       });
+      /* 파이프를 넘어가지 못하게 폭을 줄인다 */
+      this.pipes.forEach((pp) => {
+        const l0 = pp.x - PIPE_W / 2 - 22, r0 = pp.x + PIPE_W / 2 + 22;
+        if (mx > l0 && mn < r0) {
+          if (sx2 < pp.x) mx = Math.min(mx, l0);
+          else mn = Math.max(mn, r0);
+        }
+      });
       if (mx - mn < 46) { mn = sx2 - 40; mx = sx2 + 40; }
       this.enemies.push({ x: sx2, y: 478, dir: rnd() < 0.5 ? -1 : 1, min: mn, max: mx, type: ty, alive: true, t: rnd() * 10, respawn: 0 });
     }
 
-    /* 상자·NPC가 서로 겹치지 않게 간격 확보 */
+    /* 상자·NPC·파이프가 서로 겹치지 않게 간격 확보 */
     {
-      const taken = this.npcs.map((n) => n.x).concat([265]);
+      const taken = this.npcs.map((n) => n.x).concat([265], this.pipes.map((p) => p.x));
       this.chests.forEach((ch) => {
         let guard = 0;
         while (taken.some((t) => Math.abs(t - ch.x) < 120) && guard++ < 20) ch.x = safeX(ch.x + 150);
@@ -4903,7 +5064,7 @@ const Field = {
     this.mst = mst;
     /* 숨은 별 조각 3개 — 높은 발판 위(없으면 지면) */
     const hiLedges = this.plats
-      .filter((p) => p.type !== 'ground' && p.type !== 'block' && p.y >= 286 && p.y <= 400 && p.x > 900 && p.x < WW - 600)
+      .filter((p) => p.type !== 'ground' && p.type !== 'block' && p.type !== 'pipe' && !p.mv && p.y >= 286 && p.y <= 400 && p.x > 900 && p.x < WW - 600)
       .sort((a, b) => a.y - b.y);
     const picked = [];
     [0.28, 0.55, 0.80].forEach((f) => {
@@ -4974,8 +5135,14 @@ const Field = {
   buildProps(rnd) {
     this.props = [];
     const P = PAL[this.zone];
-    for (let i = 0; i < 26; i++) {
-      this.props.push({ x: 200 + rnd() * (this.worldW - 300), y: 478, s: 0.8 + rnd() * 0.8, kind: P.biome, seed: rnd() * 100 | 0 });
+    const pits = this.pits || [];
+    const bad = (x) => pits.some(([qx, qw]) => x > qx - 34 && x < qx + qw + 34)
+      || (this.pipes || []).some((pp) => Math.abs(pp.x - x) < 64);
+    for (let i = 0; i < 34; i++) {
+      let x = 200 + rnd() * (this.worldW - 300), guard = 0;
+      while (bad(x) && guard++ < 24) x = 200 + rnd() * (this.worldW - 300);
+      if (bad(x)) continue;                    /* 구덩이·파이프 위에 뜬 나무가 생기지 않게 */
+      this.props.push({ x: x, y: 478, s: 0.8 + rnd() * 0.8, kind: P.biome, seed: rnd() * 100 | 0 });
     }
     this.props.sort((a, b) => a.x - b.x);
     this.amb = [];
@@ -5138,6 +5305,23 @@ const Field = {
     }
     if (!Input.v.a && P.vy < -600) P.vy = -600;
 
+    /* 이동 발판 — 위아래·좌우로 오가고, 위에 서 있으면 같이 태워 간다 */
+    this.plats.forEach((pl) => {
+      const mv = pl.mv;
+      if (!mv) return;
+      mv.t = (mv.t || 0) + dt * (mv.sp || 0.8);
+      const k = Math.sin(mv.t + (mv.ph || 0)) * 0.5 + 0.5;
+      const nx = mv.x0 != null ? mv.x0 + (mv.x1 - mv.x0) * k : pl.x;
+      const ny = mv.y0 != null ? mv.y0 + (mv.y1 - mv.y0) * k : pl.y;
+      const dx = nx - pl.x, dy = ny - pl.y;
+      if (!dx && !dy) return;
+      const rideY = pl.y, rideX = pl.x;
+      pl.x = nx; pl.y = ny;
+      if (P.onGround && Math.abs(P.y - rideY) < 6 && P.x > rideX - 22 && P.x < rideX + pl.w + 22) {
+        P.x += dx; P.y += dy;
+      }
+    });
+
     const wasGround = P.onGround;
     this.moveBody(P, dt);
     if (!wasGround && P.onGround && P.vy === 0) {
@@ -5198,6 +5382,11 @@ const Field = {
         c.taken = true; S.coins++; Snd.sfx('coin');
         FX.burst(c.x, c.y, 7, { col: ['#fff3b0', '#ffd34d'], life: 0.45, speed: 120, grav: 200, type: 'star' });
       }
+    });
+    /* 코인 파이프 — 꼭대기에 처음 올라서면 코인 */
+    (this.pipes || []).forEach((pp) => {
+      if (pp.kind !== 'coin' || pp.used) return;
+      if (P.onGround && Math.abs(P.y - pp.top) < 6 && Math.abs(P.x - pp.x) < 42) this.pipeCoins(pp);
     });
     /* 숨은 별 조각 (미션) */
     (this.starItems || []).forEach((s) => {
@@ -5262,6 +5451,13 @@ const Field = {
     if (this.miniGate) consider(this.miniGate, 'mini', 'B 미니게임', { y: this.miniGate.y });
     if (this.bossGate) consider(this.bossGate, 'boss', this.bossDead ? 'B 월드맵으로' : 'B 보스 도전', { y: this.bossGate.y });
     if (this.portal) consider(this.portal, 'portal', 'B 월드맵으로', { y: this.portal.y });
+    /* 파이프 — 꼭대기에 올라섰을 때만 B 안내 (코인 파이프는 밟으면 바로 열린다) */
+    (this.pipes || []).forEach((pp) => {
+      if (pp.kind === 'coin' || pp.used) return;
+      if (Math.abs(P.y - pp.top) < 8 && Math.abs(P.x - pp.x) < 42) {
+        consider({ x: pp.x, y: pp.top + 10 }, 'pipe', pp.kind === 'warp' ? 'B 이동 파이프 (앞으로)' : 'B 보너스 파이프', { pipe: pp });
+      }
+    });
 
     if (Input.e.b) this.interact();
     if (Input.e.menu) Game.pause();
@@ -5291,6 +5487,67 @@ const Field = {
     else if (n.kind === 'mini') this.openMini();
     else if (n.kind === 'boss') this.bossAction();
     else if (n.kind === 'portal') Game.toWorldMap();
+    else if (n.kind === 'pipe') this.usePipe(n.pipe);
+  },
+  /* ── 파이프 ──────────────────────────────────────────────── */
+  usePipe(p) {
+    if (!p) return;
+    if (p.kind === 'warp') this.pipeWarp(p);
+    else if (p.kind === 'bonus') this.openPipeQuiz(p);
+    else if (p.kind === 'coin') this.pipeCoins(p);
+  },
+  pipeLandingX(x) {
+    let r = clamp(x, 640, Math.max(700, this.worldW - 780));
+    for (let guard = 0; guard < 14; guard++) {
+      const hp = (this.pits || []).find(([qx, qw]) => r > qx - 80 && r < qx + qw + 80);
+      if (!hp) break;
+      r = hp[0] + hp[1] + 110;
+      if (r > this.worldW - 780) { r = this.worldW - 780; break; }
+    }
+    (this.pipes || []).forEach((pp) => { if (Math.abs(pp.x - r) < 80) r += 130; });
+    (this.switches || []).forEach((sw) => { if (Math.abs(sw.x - r) < 70) r += 110; });
+    return clamp(r, 220, this.worldW - 140);
+  },
+  pipeWarp(p) {
+    const P = this.player;
+    const tx = this.pipeLandingX(p.x + (p.x + 1100 < this.worldW - 780 ? 820 : -820));
+    Snd.play('warp');
+    FX.flash('rgba(180,240,255,.4)', 0.2);
+    FX.waves(p.x, p.top, { n: 3, col: ['#9fe6ff', '#fff', 'rgba(160,240,255,.4)'], size: 120, r0: 6, flat: 0.7, life: 0.5, gap: 0.06, w: 5 });
+    P.x = tx; P.y = 470; P.vy = 0; P.vx = 0; P.inv = Math.max(P.inv, 1.2);
+    this.camX = clamp(tx - W * 0.42, 0, Math.max(0, this.worldW - W));
+    this.luTrail = []; this.lu.x = tx - 46; this.lu.y = 470;
+    FX.burst(tx, 430, 26, { col: ['#9fe6ff', '#fff', '#ffd34d'], life: 0.9, speed: 200, grav: 120 });
+    UI.toast('🪠 이동 파이프! 앞쪽으로 한 번에 이동했어요', 1900);
+  },
+  pipeCoins(p) {
+    if (p.used) return;
+    p.used = true;
+    const n = 10 + this.zone * 2;
+    S.coins += n;
+    Snd.sfx('coin');
+    for (let i = 0; i < 8; i++) FX.list.push({ x: p.x, y: p.top - 20, vx: (Math.random() - 0.5) * 200, vy: -260 - Math.random() * 140, life: 0, max: 0.9, size: 5, col: '#ffd34d', grav: 900, type: 'coin', rot: 0, spin: 9 });
+    FX.burst(p.x, p.top - 30, 16, { col: ['#fff3b0', '#ffd34d', '#fff'], life: 0.7, speed: 180, grav: 200, type: 'star' });
+    UI.toast('🪠 코인 파이프! 코인 ' + n + '개', 1700);
+  },
+  async openPipeQuiz(p) {
+    if (p.used || this.state !== 'play') return;
+    this.state = 'busy';
+    const subject = this.pickSubject();
+    await QB.ensure(subject);
+    const QA = QB.pick(subject, prefs.diff);
+    const ok = await Quiz.ask(QA.q, subject, { title: '🪠 보너스 파이프', time: 14, src: QA.src });
+    if (ok) {
+      p.used = true;
+      const n = 12 + this.zone * 2;
+      S.coins += n; this.healParty(6); this.addExp(8);
+      Snd.sfx('star');
+      FX.burst(p.x, p.top - 30, 26, { col: ['#7dffb0', '#fff', '#ffd34d'], life: 0.9, speed: 220, grav: 200, type: 'star' });
+      UI.toast('🪠 보너스 파이프! 코인 ' + n + '개 · 체력 +6', 2000);
+    } else {
+      UI.toast('파이프 안이 조용해졌어요. 다음에 다시 도전!', 1700);
+    }
+    this.state = 'play';
   },
   talkNpc(n) {
     Journey.talk(n.id);
@@ -5496,6 +5753,8 @@ const Field = {
     c.restore();
     /* 봉인 다리 (열렸을 때만) */
     if (this.bridge && this.bridge.open) this.drawBridge(c, this.bridge, t);
+    /* 파이프 (발판 그리기 뒤 · 캐릭터 앞) */
+    (this.pipes || []).forEach((pp) => { if (pp.x > cam - 140 && pp.x < cam + W + 140) this.drawPipe(c, pp, t); });
     /* 저장 별 */
     if (this.saveStar) this.drawSaveStar(c, this.saveStar, t);
     /* 중간 체크포인트 깃발 */
@@ -5584,7 +5843,7 @@ const Field = {
     if (this.dialog) this.drawDialog(c, t);
   },
   drawPlat(c, p, t) {
-    if (p.type === 'block' || p.type === 'bridge' || p.type === 'switch') return; /* 블록·다리·스위치는 전용 그리기 */
+    if (p.type === 'block' || p.type === 'bridge' || p.type === 'switch' || p.type === 'pipe') return; /* 블록·다리·스위치·파이프는 전용 그리기 */
     const P = PAL[this.zone];
     if (p.type === 'ground') {
       const h = 130;
@@ -5733,6 +5992,37 @@ const Field = {
         for (let i = 0; i < p.w / 120; i++) ART.flower(c, p.x + 20 + rnd3() * (p.w - 40), p.y - 8, 0.8, rnd3() < 0.5 ? '#fff1f4' : '#ffe066');
       }
     }
+  },
+  /* 파이프 — ① 보너스(문제) ② 이동(앞으로) ③ 코인 파이프. 셋 다 밟고 올라설 수 있다. */
+  drawPipe(c, p, t) {
+    const bob = Math.sin(t * 3 + p.t) * 2;
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,.22)';
+    c.beginPath(); c.ellipse(p.x, 480, 42, 8, 0, 0, TAU); c.fill();
+    ART.pipe(c, p.x, 482, 1.2, this.zone);
+    /* 종류 표시 — 어떤 배경에서도 보이도록 작은 어두운 바지 위에 */
+    const iy = p.top - 76 + bob;
+    c.fillStyle = 'rgba(8,13,30,.55)';
+    circle(c, p.x, iy, 16); c.fill();
+    c.strokeStyle = 'rgba(255,233,163,.55)'; c.lineWidth = 1.6; c.stroke();
+    if (p.kind === 'bonus') {
+      c.globalAlpha = p.used ? 0.5 : 1;
+      c.fillStyle = '#ffe066'; ART.starShape(c, p.x, iy, 9, 5); c.fill();
+      c.globalAlpha = 1;
+    } else if (p.kind === 'warp') {
+      c.globalAlpha = p.used ? 0.5 : 0.7 + 0.3 * Math.sin(t * 5 + p.t);
+      c.fillStyle = '#9fe6ff';
+      c.beginPath(); c.moveTo(p.x - 9, iy - 4); c.lineTo(p.x + 9, iy - 4); c.lineTo(p.x, iy + 8); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      c.fillRect(p.x - 2, iy - 8, 4, 8);
+      c.globalAlpha = 1;
+    } else {
+      c.globalAlpha = p.used ? 0.45 : 1;
+      ART.coin(c, p.x, iy, 9, t * 4 + p.t, t);
+      c.globalAlpha = 1;
+    }
+    if (p.used) { c.fillStyle = 'rgba(10,16,36,.42)'; roundRect(c, p.x - 36, p.top, 72, 66, 4); c.fill(); }
+    c.restore();
   },
   drawSaveStar(c, s, t) {
     const bob = Math.sin(t * 2.4) * 4;
@@ -7093,6 +7383,7 @@ const Mini = {
       const q = A.q;
       if (!q || !q.o) continue;
       if (q.o.length !== 4) continue;
+      if (q.p) continue;                   /* 지문이 있는 문항은 문제 팝업에서만 낸다 */
       if (q.s.length > 130) continue;
       if (q.o.some((o) => String(o).length > 30)) continue;
       return A;
@@ -7328,7 +7619,7 @@ const Mini = {
     this.items = [];
     this.openQuiz(8);
     const xs = [W * 0.18, W * 0.39, W * 0.61, W * 0.82];
-    this.qCoins = this.mq.opts.map((o, i) => ({ x: xs[i], y: 206 + i * 30, vy: 112, i: i }));
+    this.qCoins = this.mq.opts.map((o, i) => ({ x: xs[i], y: 206 + i * 30, vy: 64, i: i }));
     Snd.sfx('star');
     FX.flash('rgba(255,225,130,.2)', 0.25);
   },
@@ -7374,15 +7665,16 @@ const Mini = {
     }
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
-      this.spawnT = Math.max(0.17, 0.34 - this.t * 0.004);
+      /* 코인 러시 — 아이가 보고 움직일 수 있게 코인은 천천히, 간격은 넉넉히 내려온다 */
+      this.spawnT = Math.max(0.30, 0.60 - this.t * 0.004);
       const star = Math.random() < 0.12;
-      this.items.push({ x: 60 + Math.random() * (W - 120), y: -22, vy: 150 + Math.random() * 120, star: star, bomb: false, got: false, ph: Math.random() * 6 });
+      this.items.push({ x: 60 + Math.random() * (W - 120), y: -22, vy: 88 + Math.random() * 64, star: star, bomb: false, got: false, ph: Math.random() * 6 });
       this.totalGoal++;
     }
     const fm = this.fever > 0 ? 2 : 1;
     this.items.forEach((it) => {
       if (it.got) return;
-      it.y += it.vy * dt; it.vy += 55 * dt;
+      it.y += it.vy * dt; it.vy += 26 * dt;
       if (Math.abs(it.x - P.x) < 36 && it.y > P.y - 74 && it.y < P.y + 8) {
         it.got = true;
         this.right++;
@@ -7451,13 +7743,13 @@ const Mini = {
     }
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
-      this.spawnT = Math.max(0.26, 0.74 - this.t * 0.012);
+      this.spawnT = Math.max(0.34, 0.88 - this.t * 0.012);
       const bomb = Math.random() < 0.66;
-      const it = { x: 50 + Math.random() * (W - 100), y: -26, vy: 180 + Math.random() * 90 + this.t * 5, bomb: bomb, star: false, got: false, ph: Math.random() * 6 };
+      const it = { x: 50 + Math.random() * (W - 100), y: -26, vy: 126 + Math.random() * 62 + this.t * 3, bomb: bomb, star: false, got: false, ph: Math.random() * 6 };
       this.items.push(it);
       if (!bomb) this.totalGoal++;
       if (Math.random() < 0.18) {
-        this.items.push({ x: 50 + Math.random() * (W - 100), y: -26, vy: 170 + Math.random() * 80, bomb: false, star: true, got: false, ph: Math.random() * 6 });
+        this.items.push({ x: 50 + Math.random() * (W - 100), y: -26, vy: 118 + Math.random() * 58, bomb: false, star: true, got: false, ph: Math.random() * 6 });
         this.totalGoal++;
       }
     }
@@ -8200,6 +8492,12 @@ const Quiz = {
       + (zNo && zSub === subject ? ' · ' + zNo + '구역 전담' : '')
       + (opt.src === '문제은행' ? ' · 문제은행 ' + bankN.toLocaleString() + '문항' : ' · 내장');
     $('qStem').innerHTML = '';
+    if (q.p) {
+      const pv = document.createElement('div');
+      pv.className = 'qpassage';
+      pv.textContent = q.p;
+      $('qStem').appendChild(pv);
+    }
     const stem = document.createElement('div');
     stem.textContent = q.s;
     $('qStem').appendChild(stem);
@@ -8212,7 +8510,7 @@ const Quiz = {
     const optsEl = $('qOpts');
     optsEl.innerHTML = '';
     const letters = ['①', '②', '③', '④', '⑤'];
-    q.o.slice(0, 4).forEach((o, i) => {
+    q.o.slice(0, 5).forEach((o, i) => {
       const b = document.createElement('button');
       b.className = 'qopt'; b.type = 'button';
       b.innerHTML = '<span class="num">' + (i + 1) + '</span><span>' + String(o) + '</span>';
@@ -8244,6 +8542,7 @@ const Quiz = {
       if (ev.code === 'Digit2' || ev.code === 'Numpad2') this.pick(1);
       if (ev.code === 'Digit3' || ev.code === 'Numpad3') this.pick(2);
       if (ev.code === 'Digit4' || ev.code === 'Numpad4') this.pick(3);
+      if (ev.code === 'Digit5' || ev.code === 'Numpad5') this.pick(4);
       if (this.answered && (ev.code === 'Space' || ev.code === 'KeyZ' || ev.code === 'Enter')) this.close();
     };
     window.addEventListener('keydown', this._key);
@@ -10163,6 +10462,76 @@ const Game = {
   },
 };
 
+/* ════════════════════════════════════════════════════════════════════════
+   맵 검수 — 12구역 전수로 '? 블록을 다 쓸 수 있는지' · '파이프 3개 배치'를 확인한다
+   · 블록 : 발판·파이프와 겹침 0 · 머리 위 여유 · 아래 통로 · 점프 높이(바닥에서 210px 이내)
+   · 파이프 : 구역마다 정확히 3개 · 초반/중반/후반 · 발판·블록·시설·구덩이와 겹침 0
+   ════════════════════════════════════════════════════════════════════════ */
+function auditZoneMap(zoneId, F0) {
+  const F = F0 || Field.build(zoneId);
+  const WW = F.worldW, G = 478;
+  const out = { zone: zoneId, worldW: WW, blocks: (F.blocks || []).length, pipes: (F.pipes || []).length, issues: [] };
+  const hit = (a, b, m) => a.x - m < b.x + b.w && a.x + a.w + m > b.x && a.y - m < b.y + b.h && a.y + a.h + m > b.y;
+  const span = (p) => {
+    let x0 = p.x, x1 = p.x + p.w, y0 = p.y, y1 = p.y + p.h;
+    if (p.mv) {
+      if (p.mv.x0 != null) { x0 = Math.min(x0, p.mv.x0); x1 = Math.max(x1, p.mv.x1 + p.w); }
+      if (p.mv.y0 != null) { y0 = Math.min(y0, p.mv.y0); y1 = Math.max(y1, p.mv.y1 + p.h); }
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+  const plats = F.plats.filter((p) => p.type !== 'ground');
+  const others = (r) => plats.filter((p) => hit(span(p), r, 0));
+  /* ? 블록 */
+  (F.blocks || []).forEach((b, i) => {
+    const r = { x: b.x, y: b.y, w: b.w, h: b.h };
+    const self = (p) => p.type === 'block' && Math.abs(p.x - b.x) < 2 && Math.abs(p.y - b.y) < 2;
+    const over = others(r).filter((p) => !self(p));
+    if (over.length) out.issues.push('블록#' + (i + 1) + '(' + b.x + ') 다른 발판과 겹침 ' + over.length);
+    const above = others({ x: r.x - 8, y: r.y - 70, w: r.w + 16, h: 64 }).filter((p) => p.type !== 'block');
+    if (above.length) out.issues.push('블록#' + (i + 1) + '(' + b.x + ') 머리 위가 가려짐 ' + above.length);
+    let floor = G;
+    plats.forEach((p) => {
+      if (self(p)) return;
+      const sp = span(p);
+      if (sp.x + sp.w <= r.x + 4 || sp.x >= r.x + r.w - 4) return;
+      if (sp.y >= r.y + r.h - 2 && sp.y < floor) floor = sp.y;
+    });
+    const gap = floor - (r.y + r.h);
+    if (gap < 56) out.issues.push('블록#' + (i + 1) + '(' + b.x + ') 설 틈이 없음 ' + gap + 'px');
+    if (gap > 210) out.issues.push('블록#' + (i + 1) + '(' + b.x + ') 점프로 닿지 않음 ' + gap + 'px');
+    const below = others({ x: r.x + 2, y: r.y + r.h + 2, w: r.w - 4, h: Math.max(2, gap - 4) }).filter((p) => p.type !== 'block');
+    if (below.length) out.issues.push('블록#' + (i + 1) + '(' + b.x + ') 아래 통로에 발판 ' + below.length);
+  });
+  /* 파이프 */
+  const pipes = F.pipes || [];
+  if (pipes.length !== 3) out.issues.push('파이프가 ' + pipes.length + '개 (3개여야 함)');
+  const fac = [265, F.miniGate && F.miniGate.x, F.bossGate && F.bossGate.x]
+    .concat(F.npcs.map((n) => n.x), F.chests.map((c) => c.x), (F.flags || []).map((f) => f.x), (F.switches || []).map((s) => s.x))
+    .filter((v) => v != null);
+  pipes.forEach((pp, i) => {
+    const r = { x: pp.x - 36, y: pp.top, w: 72, h: 66 };
+    const over = others(r).filter((p) => p.type !== 'pipe');
+    if (over.length) out.issues.push('파이프#' + (i + 1) + '(' + pp.x + ') 발판·블록과 겹침 ' + over.length);
+    if ((F.pits || []).some(([qx, qw]) => r.x < qx + qw && r.x + r.w > qx)) out.issues.push('파이프#' + (i + 1) + '(' + pp.x + ') 구덩이 위');
+    fac.forEach((fx) => { if (Math.abs(fx - pp.x) < 100) out.issues.push('파이프#' + (i + 1) + '(' + pp.x + ') 시설(' + Math.round(fx) + ')과 붙음'); });
+  });
+  if (pipes.length === 3) {
+    const fr = pipes.map((p) => p.x / WW);
+    if (!(fr[0] < 0.34 && fr[1] > 0.32 && fr[1] < 0.68 && fr[2] > 0.66)) out.issues.push('파이프가 초·중·후반으로 나뉘지 않음 ' + fr.map((v) => v.toFixed(2)).join(' / '));
+  }
+  out.blockIssues = out.issues.filter((s) => s.indexOf('블록') === 0).length;
+  out.pipeIssues = out.issues.filter((s) => s.indexOf('파이프') === 0).length;
+  return out;
+}
+function auditAllMaps() {
+  const keep = Field.zone || 1;
+  const res = [];
+  for (let z = 1; z <= ZONES.length; z++) res.push(auditZoneMap(z));
+  try { Field.build(keep); } catch (e) { }
+  return { zones: res, totalIssues: res.reduce((n, r) => n + r.issues.length, 0) };
+}
+
 /* ── 부팅 ─────────────────────────────────────────────────── */
 window.addEventListener('error', (e) => { console.warn('[mario] error', e.message); });
 (function boot() {
@@ -10187,6 +10556,7 @@ window.MARIO = {
   missionList: missionList, missionCount: missionCount, zoneMission: zoneMission,
   missionTotalDone: missionTotalDone, missionTotalClear: missionTotalClear,
   zoneWidth: zoneWidth, ZONE_MINI: ZONE_MINI, MINI_INFO: MINI_INFO, ZONE_HUNT: ZONE_HUNT,
+  mapAudit: auditAllMaps, auditZone: auditZoneMap,
   Quiz: Quiz, Settings: Settings, QB: QB, Pause: Pause, Toast: null, ZONES: ZONES, S: () => S, prefs: prefs, view: View, snd: Snd, ui: UI,
   fx: FX, art: ART, spr: SPR, rig: SPRP, paper: PAPR, play: (n) => Snd.play(n), sfx: (n) => Snd.sfx(n),
   goto: (scene) => { Game.scene = scene; if (scene === 'field') Field.build(S.zone); },
