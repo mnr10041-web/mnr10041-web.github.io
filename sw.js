@@ -186,7 +186,16 @@
  *   (4) 은(은광석) — 바위 채굴 11%·구리광석 2개 가공·물물교환·풍선·상점으로 얻을 수 있고,
  *       은 낚싯대·잠자리채·새총을 실제로 만들 수 있다(실도 천으로 만든다).
  */
-const VERSION = 'v-20261216-1530';
+/*
+ * 박물관 보완(2026-12-16, 게임 화면 v75) — (1) 박물관에서 나갈 수 없던 문제: 문 앞(남쪽 통로)에 서면
+ *   전시대가 더 가까워 '전시 둘러보기'가 먼저 떠 '나가기'가 나오지 않았다 → 문 앞이면 '나가기'를 가장 먼저 준다.
+ *   화석·광물관 가운데 전시대도 문 앞 통로를 비켜 방 안쪽으로 옮겼다.
+ *   (2) 꽃을 기증할 수 없던 문제: 가방의 꽃은 cat '꽃' 으로 들어오는데 기증 필터가 '식물'만 봐서 전부 빠졌다
+ *   → 꽃·수생식물·작물·허브·다육식물·풀까지 식물관으로 기증된다.
+ *   (3) 전갈·돌고기 그림이 허접했던 문제: 그림이 아예 없어(민물고기 23·전갈·벌·타란튤라 3종 누락) 옛 대체 그림이 떴다
+ *   → assets/museum 에 fis001~023·stg001~003 26장을 추가(누적 310장, 누락 0).
+ */
+const VERSION = 'v-20261216-1700';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
@@ -359,6 +368,32 @@ const PRECACHE = [
 /* 72차 — 박물관 전시물 2D 도감 일러스트 284장(약 8MB).
    앱 화면이 먼저 준비되도록 위 목록을 받은 뒤 이어서 담는다. */
 const PRECACHE_MUSEUM = [
+  './assets/museum/fis001.webp',
+  './assets/museum/fis002.webp',
+  './assets/museum/fis003.webp',
+  './assets/museum/fis004.webp',
+  './assets/museum/fis005.webp',
+  './assets/museum/fis006.webp',
+  './assets/museum/fis007.webp',
+  './assets/museum/fis008.webp',
+  './assets/museum/fis009.webp',
+  './assets/museum/fis010.webp',
+  './assets/museum/fis011.webp',
+  './assets/museum/fis012.webp',
+  './assets/museum/fis013.webp',
+  './assets/museum/fis014.webp',
+  './assets/museum/fis015.webp',
+  './assets/museum/fis016.webp',
+  './assets/museum/fis017.webp',
+  './assets/museum/fis018.webp',
+  './assets/museum/fis019.webp',
+  './assets/museum/fis020.webp',
+  './assets/museum/fis021.webp',
+  './assets/museum/fis022.webp',
+  './assets/museum/fis023.webp',
+  './assets/museum/stg001.webp',
+  './assets/museum/stg002.webp',
+  './assets/museum/stg003.webp',
   './assets/museum/fos01.webp',
   './assets/museum/fos02.webp',
   './assets/museum/fos03.webp',
