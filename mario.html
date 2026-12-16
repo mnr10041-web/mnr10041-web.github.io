@@ -7087,12 +7087,12 @@ const Mini = {
     return { total: 1, right: this.right, unit: '성공' };
   },
   shortPool(subject) {
-    /* 보기 길이가 짧은 문제만 뽑아 블록에 넣는다 */
-    for (let i = 0; i < 40; i++) {
+    /* 보기 길이가 짧은 4지선다 문제만 뽑아 블록·코인·종·과녁에 넣는다 */
+    for (let i = 0; i < 60; i++) {
       const A = QB.pick(subject, prefs.diff);
       const q = A.q;
       if (!q || !q.o) continue;
-      if (q.o.length < 3 || q.o.length > 4) continue;
+      if (q.o.length !== 4) continue;
       if (q.s.length > 130) continue;
       if (q.o.some((o) => String(o).length > 30)) continue;
       return A;
@@ -7138,6 +7138,7 @@ const Mini = {
     const ok = q.q.a === i || String(q.opts[i]) === String(q.q.o[q.q.a]);
     this.selIdx = i;
     const ans = String(q.q.o[q.q.a] || '');
+    Journey.quiz(q.subject, !!ok);
     if (ok) {
       this.mqRight++; this.combo++;
       if (this.combo > this.bestCombo) this.bestCombo = this.combo;
@@ -7160,6 +7161,7 @@ const Mini = {
     const q = this.mq;
     this.selIdx = -2;
     this.combo = 0;
+    Journey.quiz(q.subject, false);
     Snd.sfx('wrong');
     this.feedback = { ok: false, text: '시간 초과! 정답은 「' + String(q.q.o[q.q.a] || '') + '」' };
     this.feedbackT = 2.2;
