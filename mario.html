@@ -7924,12 +7924,14 @@ const Mini = {
       c.fill();
       c.strokeStyle = right ? '#d8ffe6' : wrong ? '#ffd0c8' : 'rgba(120,150,220,.55)';
       c.lineWidth = right || wrong ? 3 : 2; c.stroke();
-      c.textAlign = 'left'; c.textBaseline = 'top';
-      c.fillStyle = '#ffe9a3'; c.font = font(16, 900);
-      c.fillText(String.fromCharCode(9312 + i), x0 + 14, y0 + 12);
-      c.fillStyle = '#eef3ff'; c.font = font(14, 700);
-      const ls = wrapLines(c, String(o), bw - 52);
-      drawLines(c, ls.slice(0, 3), x0 + 42, y0 + 12, 19);
+      const ls = wrapLines(c, String(o), bw - 56);
+      const lh = 21, ty = y0 + bh / 2 - ((Math.min(3, ls.length) - 1) * lh) / 2;
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillStyle = '#ffe9a3'; c.font = font(18, 900);
+      c.fillText(String.fromCharCode(9312 + i), x0 + 16, ty);
+      c.fillStyle = '#eef3ff'; c.font = font(14.5, 700);
+      c.textBaseline = 'top';
+      drawLines(c, ls.slice(0, 3), x0 + 46, ty - 9, lh);
       this.mqHits.push({ x: x0, y: y0, w: bw, h: bh, i: i });
     });
   },
@@ -8052,7 +8054,8 @@ const Mini = {
         c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.95)';
         c.font = font(13.5, 900); c.textBaseline = 'top'; c.textAlign = 'center';
         const ls = wrapLines(c, p.opt, p.w - 24);
-        drawLines(c, ls.slice(0, 3), p.x + p.w / 2, p.y + 26, 19, 'center');
+        const n = Math.min(3, ls.length);
+        drawLines(c, ls.slice(0, 3), p.x + p.w / 2, p.y + p.h / 2 - 14 - (n - 1) * 10, 19, 'center');
       } else {
         c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.92)'; c.font = font(30, 900);
         c.textBaseline = 'middle'; c.textAlign = 'center';
