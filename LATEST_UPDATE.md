@@ -7,7 +7,7 @@
 
 | 파일 | SHA-256 (공개·비공개 동일) |
 |---|---|
-| `assets/questions/index.json` | `8ac3e6ba276397c42be52ed03e335b6da6a9a6df08281175fdd62224457444ef` (5,636B, **53,637문항**) |
+| `assets/questions/index.json` | `020a4a3a6b7f0c8120a357f0e6900260388cf3b2b6ade6bcc0dc4f412aad4b20` (5,636B, **53,637문항**) |
 | `study.html` | `5530873bfe8ed41314f9da8ada2e1cf9c5cff823ce10a3b2c3ec012a44f155b2` (4,008,283B) |
 | `sw.js` | `073989e3e2324f2b40bb6cc15d248926d556277ca28caf29f4280772f64b3603` (51,003B) |
 
