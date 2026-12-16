@@ -197,7 +197,7 @@
  * 마리오 미니게임 4종 학습문제(2026-12-16, mario.html) — 코인 러시·순서 기억·폭탄 피하기·과녁 맞히기에
  *   보너스 학습문제를 게임 규칙으로 넣었다(피버 타임·단계 열기·폭탄 제거 실드·문제 과녁). mario.html 만 바뀌었다.
  */
-const VERSION = 'v-20261216-1830';
+const VERSION = 'v-20261216-1900';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
