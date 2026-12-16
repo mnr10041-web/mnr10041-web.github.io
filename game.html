@@ -35368,9 +35368,8 @@ window.GLBCHAR = (function () {
     const asp = G.camera.aspect || 1;
     const fovD = G.camera.fov || 52;
     const pitch = Math.max(0.5, Math.min(1.2, LOOK.pitch || 0.8));
-    /* 74차 — 1층 방(윙)이 붙으면 방 전체가 화면에 조금 더 들어오게 55%만 반영 */
-    const rw = INT.bounds ? (ROOM.w + (INT.bounds.x1 - INT.bounds.x0 - ROOM.w) * 0.55) : ROOM.w;
-    const rd = INT.bounds ? (ROOM.d + (INT.bounds.z1 - INT.bounds.z0 - ROOM.d) * 0.55) : ROOM.d;
+    /* 74차 — 방(윙)이 붙어도 카메라 거리는 '방 하나' 기준. 대신 카메라가 플레이어를 따라간다(아래 updateCamera) */
+    const rw = ROOM.w, rd = ROOM.d;
     if (INT_CAM.dist && INT_CAM.aspect === asp && INT_CAM.fov === fovD && INT_CAM.w === rw && INT_CAM.d === rd && INT_CAM.pitch === pitch) return INT_CAM.dist;
     const fov = fovD * Math.PI / 180;
     const tanH = Math.tan(fov / 2) * asp;
@@ -35397,12 +35396,25 @@ window.GLBCHAR = (function () {
         const Di = intCamDist();
         const pitchI = Math.max(0.5, Math.min(1.2, LOOK.pitch || 0.8));
         const horizI = Math.max(Math.cos(pitchI), 0.035);
-        const cxi = Math.sin(LOOK.yaw) * horizI * Di;
-        const cyi = Math.sin(pitchI) * Di + 0.4;
-        const czi = Math.cos(LOOK.yaw) * horizI * Di;
+        /* 74차 — 1층 좌·우·뒤 방(윙)이 붙은 집은 방이 본채 밖에 따로 있어서,
+           카메라가 방 중앙(0,0)에 고정되면 방에 들어가도 화면에 안 보인다.
+           그래서 방 경계(INT.bounds)가 있으면 플레이어를 따라가되, 벽 밖으로는 나가지 않게 잡아 준다. */
+        let fx = 0, fz = 0, Di2 = Di, pitch2 = pitchI;
+        if (INT.bounds) {
+          const b = INT.bounds;
+          fx = Math.max(b.x0 + 2.8, Math.min(b.x1 - 2.8, camTarget.x));
+          fz = Math.max(b.z0 + 2.4, Math.min(b.z1 - 2.4, camTarget.z));
+          /* 방(윙) 안에 있으면 그 방에 맞게 더 가까이·더 위에서 본다(본채 벽에 가리지 않게) */
+          if (fz < -ROOM.d / 2 + 0.6) { Di2 = Di * 0.44; pitch2 = Math.max(pitchI, 1.32); }
+          else if (fx < -ROOM.w / 2 + 0.6 || fx > ROOM.w / 2 - 0.6) { Di2 = Di * 0.50; pitch2 = Math.max(pitchI, 1.25); }
+        }
+        const horiz2 = Math.max(Math.cos(pitch2), 0.035);
+        const cxi = fx + Math.sin(LOOK.yaw) * horiz2 * Di2;
+        const cyi = Math.sin(pitch2) * Di2 + 0.4;
+        const czi = fz + Math.cos(LOOK.yaw) * horiz2 * Di2;
         G.camera.position.set(cxi, cyi, czi);
         /* 60차 — 모눈 방꾸미기에서는 아래 조작 시트에 가리지 않게 방을 화면 위쪽에 모은다 */
-        G.camera.lookAt(0, 0.75 + (DC.on ? (DC.lookDY || 0) : 0), DC.on ? (DC.lookDZ || 0) : 0);
+        G.camera.lookAt(fx, 0.75 + (DC.on ? (DC.lookDY || 0) : 0), fz + (DC.on ? (DC.lookDZ || 0) : 0));
         if (G.sun) { G.sun.position.set(camTarget.x - 18, 34, camTarget.z + 12); G.sun.target.position.set(camTarget.x, 0, camTarget.z); G.sun.target.updateMatrixWorld(); }
         return;
       }
