@@ -186,7 +186,7 @@
  *   (4) 은(은광석) — 바위 채굴 11%·구리광석 2개 가공·물물교환·풍선·상점으로 얻을 수 있고,
  *       은 낚싯대·잠자리채·새총을 실제로 만들 수 있다(실도 천으로 만든다).
  */
-const VERSION = 'v-20261216-1500';
+const VERSION = 'v-20261216-1530';
 const CACHE_NAME = 'jms-space-' + VERSION;
 
 const PRECACHE = [
