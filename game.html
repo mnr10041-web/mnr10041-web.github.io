@@ -126,8 +126,9 @@
      다른 기기에 예전 저장본이 남아 있어도 그 저장 공간만 새 게임으로 맞춘다. */
   /* 69차 — 박물관 전시물 그림·설명 팝업 (70차 뒤에 들어가 화면 표기는 v71)
      74차 — 박물관 나가기(문 앞 '나가기' 우선)·꽃 기증(식물 계열 전부) 수정 + 민물고기 23·전갈·벌·타란튤라 그림 추가(72차 2D 일러스트 284 + 26 = 310장)
-     74차 — 집 1층 좌·우·뒤 방 → 2층 / 안내소 임무 조건 충족 시 문제→즉시 확장·건설 / 피크닉 차례 울기·자리 분리 / 은 획득 */
-  var V = 'v75';
+     74차 — 집 1층 좌·우·뒤 방 → 2층 / 안내소 임무 조건 충족 시 문제→즉시 확장·건설 / 피크닉 차례 울기·자리 분리 / 은 획득
+     75차 — 서브섬 20곳 자연 배경·생태계 전면 개편(섬 모양·해안선·구릉·오솔길·개울·바닥결·색조, 섬별 꽃·나무·작물·바위·버섯·산호·광석·소품·대표 포켓몬) */
+  var V = 'v76';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -11037,7 +11038,9 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
      모든 지형이 공유하므로 모바일 메모리·드로우콜 부담이 사실상 없다. */
   const ATLAS_N = 8;                       /* 8×8 = 64칸 */
   const CELLS = ['grass', 'deepgrass', 'meadow', 'flower', 'sand', 'desert', 'snow', 'rock',
-    'mountain', 'path', 'town', 'plaza', 'water', 'shore', 'farm', 'forest', 'cliff', 'dirt'];
+    'mountain', 'path', 'town', 'plaza', 'water', 'shore', 'farm', 'forest', 'cliff', 'dirt',
+    /* 74차 — 서브섬 지면 결: 이끼·꽃잎·산호모래·서리·사구·죽은풀 */
+    'moss', 'petal', 'coral', 'frost', 'dune', 'drygrass'];
   let ATLAS = null, ATLAS_CELL = {};
   function arng(seed) {
     let a = seed >>> 0;
@@ -11050,7 +11053,11 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
     g.beginPath(); g.rect(0, 0, S, S); g.clip();
     /* 밝기 결 — 흰 바탕에 어두운/밝은 알갱이 */
     const base = { grass: 250, deepgrass: 240, meadow: 252, flower: 250, sand: 252, desert: 250, snow: 255,
-      rock: 242, mountain: 238, path: 246, town: 248, plaza: 250, water: 246, shore: 240, farm: 240, forest: 236, cliff: 240, dirt: 244 }[name] || 246;
+      rock: 242, mountain: 238, path: 246, town: 248, plaza: 250, water: 246, shore: 240, farm: 240, forest: 236, cliff: 240, dirt: 244,
+      moss: 236, petal: 251, coral: 250, frost: 253, dune: 250, drygrass: 242 }[name] || 246;
+    /* 74차 — 새 결은 이미 있는 결 그리기를 그대로 쓰고 밝기만 다르게 한다 */
+    const CELL_ALIAS = { moss: 'deepgrass', petal: 'flower', coral: 'sand', frost: 'snow', dune: 'desert', drygrass: 'grass' };
+    if (CELL_ALIAS[name]) name = CELL_ALIAS[name];
     g.fillStyle = 'rgb(' + base + ',' + base + ',' + base + ')';
     g.fillRect(0, 0, S, S);
     const r = arng(name.length * 7919 + name.charCodeAt(0) * 131);
@@ -30293,12 +30300,14 @@ window.GLBCHAR = (function () {
   const T = { DEEP: 0, SEA: 1, SHORE: 2, SAND: 3, GRASS: 4, MEADOW: 5, FLOWER: 6, FOREST: 7, ROCK: 8, PATH: 9, PLAZA: 10, FARM: 11, SNOW: 12, RIVER: 13, LAKE: 14, CLIFF: 15 };
   const TYPE_COLOR = {
     0: 0x14456e, 1: 0x2a7fb8, 2: 0x64bcdc, 3: 0xf0dda6, 4: 0x77c256, 5: 0x8ad06a, 6: 0x9ad86e,
-    7: 0x4e9a48, 8: 0x9a9488, 9: 0xd8c49a, 10: 0xe6dfd0, 11: 0x4A2A12, 12: 0xeef4f8, 13: 0x3f9ad0, 14: 0x4aa8d8, 15: 0x8a8478
+    7: 0x4e9a48, 8: 0x9a9488, 9: 0xd8c49a, 10: 0xe6dfd0, 11: 0x9a7048, 12: 0xeef4f8, 13: 0x3f9ad0, 14: 0x4aa8d8, 15: 0x8a8478
   };
   const W = {
     type: new Uint8Array(SIZE * SIZE), h: new Float32Array(SIZE * SIZE),
     ramp: new Uint8Array(SIZE * SIZE), block: new Uint8Array(SIZE * SIZE),
-    buildings: [], trees: [], rocks: [], flowers: [], farmPlots: []
+    buildings: [], trees: [], rocks: [], flowers: [], farmPlots: [],
+    /* 74차 — 섬 주제별 자연물(청크 InstancedMesh 로만 그린다) */
+    palms: [], mush: [], corals: [], reeds: [], crops: [], crystals: [], tufts: [], deco: [], bushes: []
   };
   W.at = function (x, y) { return (x >= 0 && y >= 0 && x < SIZE && y < SIZE) ? y * SIZE + x : -1; };
   W.typeAt = function (x, y) { const i = W.at(x | 0, y | 0); return i < 0 ? T.DEEP : W.type[i]; };
@@ -32797,7 +32806,7 @@ window.GLBCHAR = (function () {
 
   /* 물길이 지나가는 자리의 나무·바위·꽃을 치운다 */
   function wfClearProps(x, z, r) {
-    ['trees', 'rocks', 'flowers'].forEach(function (k) {
+    ['trees', 'rocks', 'flowers', 'palms', 'mush', 'corals', 'reeds', 'crops', 'crystals', 'tufts', 'deco'].forEach(function (k) {
       if (!Array.isArray(W[k])) return;
       W[k] = W[k].filter(function (p) {
         if (Math.hypot(p.x - x, p.y - z) > r) return true;
@@ -32871,27 +32880,150 @@ window.GLBCHAR = (function () {
   const ISL_SPOTS = [];
   /* 섬별 생태계 — core/edge 지형, 나무·꽃·바위 밀도, 절벽 유무, 서식 포켓몬 타입,
      곤충 무리(bug), 식물 갈래(plant)가 모두 다르다. */
+  /* 섬별 생태계 — 74차: 지형 높이·봉우리·해변 폭·바닥 텍스처·색조·자연물 종류·서식 포켓몬까지.
+     core/edge/acc 지형, 나무·꽃·바위 밀도, 절벽 유무, 서식 포켓몬 타입,
+     곤충 무리(bug), 식물 갈래(plant)가 모두 다르다. */
   const ISL_BIOME = [
-    /* 0 별똥별섬 */ { theme: '별빛 밤섬', acc: T.FOREST, climate: '서늘한 밤', core: T.GRASS, edge: T.SAND, trees: 7, treeKind: 1, flowers: 24, rocks: 16, cliff: 1, hill: 1.5, types: ['고스트', '에스퍼', '얼음'], bug: ['반딧불', '나비', '거미'], plant: ['꽃'] },
-    /* 1 타란튤라섬 */ { theme: '안개 숲섬', acc: T.FLOWER, climate: '안개·습함', core: T.FOREST, edge: T.GRASS, trees: 22, treeKind: 0, flowers: 6, rocks: 5, cliff: 0, hill: 0, types: ['벌레', '독', '풀'], bug: ['거미', '지네', '사마귀'], plant: ['꽃'] },
-    /* 2 전갈섬 */ { theme: '붉은 사막섬', acc: T.ROCK, climate: '건조·더움', core: T.SAND, edge: T.SAND, trees: 2, treeKind: 1, flowers: 3, rocks: 14, cliff: 1, hill: 1.2, types: ['땅', '바위', '독'], bug: ['개미', '거미', '메뚜기'], plant: ['작물'] },
-    /* 3 물고기섬 */ { theme: '잔잔한 물결섬', acc: T.FLOWER, climate: '온화·습함', core: T.MEADOW, edge: T.SAND, trees: 6, treeKind: 0, flowers: 14, rocks: 4, cliff: 0, hill: 0, types: ['물', '비행'], bug: ['잠자리', '하루살이', '수서곤충'], plant: ['수생식물'] },
-    /* 4 과일섬 */ { theme: '달콤한 과수원섬', acc: T.FOREST, climate: '따뜻', core: T.MEADOW, edge: T.GRASS, trees: 20, treeKind: 1, flowers: 18, rocks: 3, cliff: 0, hill: 0, types: ['풀', '페어리'], bug: ['나비', '벌', '무당벌레'], plant: ['작물', '꽃'] },
-    /* 5 바위섬 */ { theme: '바위·동굴섬', acc: T.CLIFF, climate: '건조·서늘', core: T.ROCK, edge: T.ROCK, trees: 1, treeKind: 0, flowers: 1, rocks: 46, cliff: 1, hill: 1.9, types: ['바위', '강철', '땅'], bug: ['개미', '지네'], plant: ['작물'] },
-    /* 6 꽃섬 */ { theme: '사계절 꽃섬', acc: T.FOREST, climate: '온화', core: T.FLOWER, edge: T.MEADOW, trees: 8, treeKind: 1, flowers: 40, rocks: 2, cliff: 0, hill: 0, types: ['풀', '페어리'], bug: ['나비', '벌', '무당벌레'], plant: ['꽃'] },
-    /* 7 작물섬 */ { theme: '풍요로운 농장섬', acc: T.FARM, climate: '따뜻', core: T.MEADOW, edge: T.GRASS, trees: 8, treeKind: 1, flowers: 12, rocks: 4, cliff: 0, hill: 0, types: ['풀', '땅'], bug: ['메뚜기', '귀뚜라미', '벌'], plant: ['작물'] },
-    /* 8 곤충섬 */ { theme: '곤충 소리 숲섬', acc: T.FLOWER, climate: '습함', core: T.FOREST, edge: T.MEADOW, trees: 24, treeKind: 0, flowers: 20, rocks: 4, cliff: 0, hill: 0, types: ['벌레', '비행'], bug: ['매미', '사슴벌레', '풍뎅이'], plant: ['꽃'] },
-    /* 9 바다생물섬 */ { theme: '산호초 섬', acc: T.MEADOW, climate: '따뜻한 바닷바람', core: T.SAND, edge: T.SAND, trees: 4, treeKind: 1, flowers: 6, rocks: 10, cliff: 0, hill: 0, types: ['물', '얼음'], bug: ['수서곤충', '잠자리', '달팽이'], plant: ['수생식물'] },
-    /* 10 벚꽃섬 */ { theme: '꽃비 내리는 벚꽃섬', acc: T.FOREST, climate: '봄·꽃비', core: T.FLOWER, edge: T.MEADOW, trees: 12, treeKind: 1, flowers: 44, rocks: 1, cliff: 0, hill: 0, petal: 1, types: ['페어리', '풀', '노말'], bug: ['나비', '벌', '무당벌레'], plant: ['꽃'] },
-    /* 11 두르보섬 */ { theme: '뜨개 공방섬', acc: T.FLOWER, climate: '서늘', core: T.MEADOW, edge: T.GRASS, trees: 12, treeKind: 0, flowers: 16, rocks: 3, cliff: 0, hill: 0, types: ['벌레', '페어리'], bug: ['나방', '나비', '벌'], plant: ['꽃'] },
-    /* 12 나옹섬 */ { theme: '보물섬', acc: T.ROCK, climate: '건조한 바닷바람', core: T.SAND, edge: T.SAND, trees: 5, treeKind: 1, flowers: 8, rocks: 12, cliff: 1, hill: 1.0, types: ['노말', '고스트'], bug: ['개미', '거미'], plant: ['작물'] },
-    /* 13 모으령섬 */ { theme: '동전 언덕섬', acc: T.ROCK, climate: '서늘', core: T.GRASS, edge: T.SAND, trees: 6, treeKind: 0, flowers: 10, rocks: 16, cliff: 1, hill: 1.3, types: ['고스트', '강철'], bug: ['개미', '지네'], plant: ['꽃'] },
-    /* 14 피카츄섬 */ { theme: '번개 노을섬', acc: T.GRASS, climate: '폭풍·습함', core: T.MEADOW, edge: T.SAND, trees: 7, treeKind: 1, flowers: 14, rocks: 12, cliff: 1, hill: 1.1, types: ['전기', '비행'], bug: ['매미', '벌'], plant: ['꽃', '작물'] },
-    /* 15 이브이섬 */ { theme: '다정한 숲섬', acc: T.FLOWER, climate: '온화', core: T.GRASS, edge: T.MEADOW, trees: 14, treeKind: 0, flowers: 18, rocks: 5, cliff: 0, hill: 0, types: ['노말', '페어리', '풀'], bug: ['나비', '다람쥐', '무당벌레'], plant: ['꽃'] },
-    /* 16 라프라스섬 */ { theme: '노래하는 해변섬', acc: T.MEADOW, climate: '시원', core: T.SAND, edge: T.SAND, trees: 5, treeKind: 1, flowers: 6, rocks: 6, cliff: 0, hill: 0, types: ['물', '얼음', '비행'], bug: ['잠자리', '하루살이'], plant: ['수생식물'] },
-    /* 17 설섬 */ { theme: '하얀 눈의 설섬', acc: T.SNOW, climate: '춥고 눈', core: T.SNOW, edge: T.SNOW, trees: 4, treeKind: 0, flowers: 1, rocks: 6, cliff: 1, hill: 1.1, types: ['얼음', '물', '노말'], bug: ['개미', '나방'], plant: ['작물'] },
-    /* 18 나무섬 */ { theme: '나무만 가득한 나무섬', acc: T.FOREST, climate: '습함', core: T.FOREST, edge: T.GRASS, trees: 52, treeKind: 0, flowers: 2, rocks: 2, cliff: 0, hill: 0.4, types: ['풀', '벌레', '비행'], bug: ['사슴벌레', '풍뎅이', '매미'], plant: ['나무', '꽃'] },
-    /* 19 야자나무섬 */ { theme: '야자나무 열대섬', acc: T.SAND, climate: '덥고 바람', core: T.SAND, edge: T.SAND, trees: 16, treeKind: 1, flowers: 3, rocks: 3, cliff: 0, hill: 0, types: ['물', '비행', '악'], bug: ['거미', '말벌', '달팽이'], plant: ['수생식물'] }
+    /* 0 별똥별섬 — 별빛 밤섬 */
+    { theme: '별빛 밤섬', acc: T.ROCK, climate: '서늘한 밤', core: T.GRASS, edge: T.MEADOW, trees: 34, treeKind: 0, flowers: 10, rocks: 18, cliff: 1, hill: 1.5,
+      types: ['고스트', '에스퍼', '얼음'], bug: ['반딧불', '나비', '거미'], plant: ['꽃'],
+      raise: 1.15, pk: 2, pkH: 2.3, beach: 1.0, patch: T.FLOWER, tint: [0.86, 0.90, 1.06], snowcap: 0, rockcap: 1,
+      cell: { grass: 'moss', meadow: 'grass', forest: 'moss', sand: 'sand', rock: 'cliff', acc: 'cliff' },
+      trees2: 40, flowers2: 60, bush: 70, tuft: 90, mush: 6, reeds: 14, crystal: 26, deco: 'star', decoN: 46,
+      species: ['코스모그', '코스모움', '루나톤', '별가사리', '삐삐', '픽시', '네오비트', '고오스'] },
+    /* 1 타란튤라섬 — 안개 숲섬 */
+    { theme: '안개 숲섬', acc: T.FLOWER, climate: '안개·습함', core: T.FOREST, edge: T.GRASS, trees: 22, treeKind: 0, flowers: 6, rocks: 5, cliff: 0, hill: 0,
+      types: ['벌레', '독', '풀'], bug: ['거미', '지네', '사마귀'], plant: ['꽃', '허브'],
+      raise: 1.35, pk: 2, pkH: 1.7, beach: 1.0, patch: T.FOREST, tint: [0.88, 1.00, 0.92],
+      cell: { grass: 'deepgrass', meadow: 'grass', forest: 'forest', sand: 'shore', acc: 'flower' },
+      round: 1, trees2: 150, flowers2: 80, bush: 130, tuft: 220, mush: 60, reeds: 26, crystal: 0, deco: 'mush',
+      species: ['물거미', '깨비물거미', '버섯꼬', '버섯모', '포푸니', '덩쿠림보'] },
+    /* 2 전갈섬 — 붉은 사막섬 */
+    { theme: '붉은 사막섬', acc: T.ROCK, climate: '건조·더움', core: T.SAND, edge: T.SAND, trees: 2, treeKind: 1, flowers: 3, rocks: 22, cliff: 1, hill: 1.2,
+      types: ['땅', '바위', '독'], bug: ['개미', '거미', '메뚜기'], plant: ['다육식물'],
+      raise: 1.05, pk: 2, pkH: 1.5, beach: 1.6, tint: [1.06, 0.95, 0.86],
+      cell: { grass: 'desert', meadow: 'dune', forest: 'desert', sand: 'dune', rock: 'rock', acc: 'rock' },
+      trees2: 6, flowers2: 10, bush: 20, tuft: 120, mush: 0, reeds: 10, crystal: 44, deco: 'cactus', decoN: 64,
+      species: ['스콜피', '드래피온', '모래두지', '고지', '롱스톤', '꼬마돌'] },
+    /* 3 물고기섬 — 잔잔한 물결섬 */
+    { theme: '잔잔한 물결섬', acc: T.FLOWER, climate: '온화·습함', core: T.MEADOW, edge: T.SAND, trees: 12, treeKind: 0, flowers: 14, rocks: 4, cliff: 0, hill: 0,
+      types: ['물', '비행'], bug: ['잠자리', '하루살이', '수서곤충'], plant: ['수생식물', '꽃'],
+      raise: 0.95, pk: 1, pkH: 1.1, beach: 1.2, patch: T.FLOWER, tint: [0.98, 1.03, 1.05],
+      cell: { grass: 'grass', meadow: 'meadow', forest: 'grass', sand: 'shore', acc: 'flower' },
+      trees2: 42, flowers2: 150, bush: 90, tuft: 150, mush: 4, reeds: 90, crystal: 0, deco: 'reed', decoN: 40, ponds: 3,
+      species: ['잉어킹', '고라파덕', '발챙이', '콘치', '왕눈해', '물짱이'] },
+    /* 4 과일섬 — 달콤한 과수원섬 */
+    { theme: '달콤한 과수원섬', acc: T.FLOWER, climate: '따뜻', core: T.MEADOW, edge: T.GRASS, trees: 20, treeKind: 1, flowers: 18, rocks: 3, cliff: 0, hill: 0,
+      types: ['풀', '페어리'], bug: ['나비', '벌', '무당벌레'], plant: ['작물', '꽃'],
+      raise: 1.15, pk: 1, pkH: 1.2, beach: 1.0, patch: T.FLOWER, tint: [1.03, 1.00, 0.94],
+      cell: { grass: 'grass', meadow: 'meadow', forest: 'grass', sand: 'sand', acc: 'flower' },
+      round: 1, trees2: 96, flowers2: 160, bush: 80, tuft: 120, mush: 4, reeds: 16, crop: 120, crystal: 0, deco: 'fruit',
+      species: ['이상해씨', '이상해풀', '치코리타', '베이리프', '체리버', '체리꼬', '버터플'] },
+    /* 5 바위섬 — 바위·동굴섬 */
+    { theme: '바위·동굴섬', acc: T.CLIFF, climate: '건조·서늘', core: T.ROCK, edge: T.ROCK, trees: 1, treeKind: 0, flowers: 1, rocks: 46, cliff: 1, hill: 1.9,
+      types: ['바위', '강철', '땅'], bug: ['개미', '지네'], plant: ['다육식물'],
+      raise: 1.55, pk: 3, pkH: 2.9, beach: 1.1, patch: T.GRASS, tint: [0.95, 0.95, 0.98], rockcap: 1,
+      cell: { grass: 'rock', meadow: 'rock', forest: 'rock', sand: 'shore', rock: 'cliff', acc: 'cliff' },
+      trees2: 16, flowers2: 18, bush: 34, tuft: 130, mush: 3, reeds: 8, crystal: 64, deco: 'ore', decoN: 44,
+      species: ['롱스톤', '꼬마돌', '데구리', '딱구리', '단굴', '동탁군'] },
+    /* 6 꽃섬 — 사계절 꽃섬 */
+    { theme: '사계절 꽃섬', acc: T.FOREST, climate: '온화', core: T.FLOWER, edge: T.MEADOW, trees: 8, treeKind: 1, flowers: 40, rocks: 2, cliff: 0, hill: 0,
+      types: ['풀', '페어리'], bug: ['나비', '벌', '무당벌레'], plant: ['꽃'],
+      raise: 1.05, pk: 1, pkH: 1.0, beach: 1.0, patch: T.FLOWER, tint: [1.02, 1.01, 0.97],
+      cell: { grass: 'flower', meadow: 'petal', forest: 'grass', sand: 'sand', acc: 'flower' },
+      round: 1, trees2: 40, flowers2: 320, bush: 70, tuft: 120, mush: 2, reeds: 14, crystal: 0, deco: 'petal', decoN: 40,
+      species: ['뚜벅쵸', '냄새꼬', '로젤리아', '삐삐', '픽시', '체리버'] },
+    /* 7 작물섬 — 풍요로운 농장섬 */
+    { theme: '풍요로운 농장섬', acc: T.FLOWER, climate: '따뜻', core: T.MEADOW, edge: T.GRASS, trees: 8, treeKind: 1, flowers: 12, rocks: 4, cliff: 0, hill: 0,
+      types: ['풀', '땅'], bug: ['메뚜기', '귀뚜라미', '벌'], plant: ['작물'],
+      raise: 1.05, pk: 1, pkH: 0.9, beach: 1.1, patch: T.FLOWER, tint: [1.04, 1.01, 0.92],
+      cell: { grass: 'grass', meadow: 'meadow', forest: 'grass', sand: 'sand', acc: 'farm' },
+      round: 1, trees2: 36, flowers2: 90, bush: 60, tuft: 140, mush: 2, reeds: 12, crop: 240, crystal: 0, deco: 'hay', decoN: 26,
+      species: ['밀탱크', '메리프', '꼬렛', '피죤', '캐터피'] },
+    /* 8 곤충섬 — 곤충 소리 숲섬 */
+    { theme: '곤충 소리 숲섬', acc: T.FLOWER, climate: '습함', core: T.FOREST, edge: T.MEADOW, trees: 24, treeKind: 0, flowers: 20, rocks: 4, cliff: 0, hill: 0,
+      types: ['벌레', '비행'], bug: ['매미', '사슴벌레', '풍뎅이'], plant: ['꽃', '풀'],
+      raise: 1.25, pk: 2, pkH: 1.5, beach: 1.0, patch: T.FOREST, tint: [0.97, 1.04, 0.90],
+      cell: { grass: 'deepgrass', meadow: 'grass', forest: 'forest', sand: 'sand', acc: 'flower' },
+      round: 1, trees2: 150, flowers2: 140, bush: 140, tuft: 320, mush: 44, reeds: 24, crystal: 0, deco: 'leaf',
+      species: ['캐터피', '버터플', '스라크', '헤라크로스', '쁘사이저', '파라섹트'] },
+    /* 9 바다생물섬 — 산호초 섬 */
+    { theme: '산호초 섬', acc: T.MEADOW, climate: '따뜻한 바닷바람', core: T.SAND, edge: T.SAND, trees: 4, treeKind: 1, flowers: 6, rocks: 10, cliff: 0, hill: 0,
+      types: ['물', '얼음'], bug: ['수서곤충', '잠자리', '달팽이'], plant: ['수생식물'],
+      raise: 0.85, pk: 1, pkH: 1.2, beach: 1.8, tint: [1.02, 1.02, 1.0], shallow: 5,
+      cell: { grass: 'sand', meadow: 'coral', forest: 'sand', sand: 'coral', acc: 'meadow' },
+      trees2: 22, flowers2: 50, bush: 40, tuft: 90, mush: 0, reeds: 40, coral: 120, palm: 1, palmN: 34, crystal: 0, deco: 'shell', decoN: 50,
+      species: ['콘치', '왕눈해', '쏘드라', '독파리', '만타인', '총어'] },
+    /* 10 벚꽃섬 — 꽃비 내리는 벚꽃섬 */
+    { theme: '꽃비 내리는 벚꽃섬', acc: T.FOREST, climate: '봄·꽃비', core: T.FLOWER, edge: T.MEADOW, trees: 12, treeKind: 1, flowers: 44, rocks: 1, cliff: 0, hill: 0, petal: 1,
+      types: ['페어리', '풀', '노말'], bug: ['나비', '벌', '무당벌레'], plant: ['꽃'],
+      raise: 1.1, pk: 1, pkH: 1.2, beach: 1.0, patch: T.FLOWER, tint: [1.06, 0.98, 1.02],
+      cell: { grass: 'flower', meadow: 'petal', forest: 'grass', sand: 'sand', acc: 'flower' },
+      round: 1, trees2: 78, cherry: 1, flowers2: 260, bush: 70, tuft: 110, mush: 2, reeds: 10, crystal: 0, deco: 'petal', decoN: 60,
+      species: ['체리버', '체리꼬', '냄새꼬', '로젤리아', '삐삐', '뚜벅쵸'] },
+    /* 11 두르보섬 — 뜨개 공방섬 */
+    { theme: '뜨개 공방섬', acc: T.FLOWER, climate: '서늘', core: T.MEADOW, edge: T.GRASS, trees: 12, treeKind: 0, flowers: 16, rocks: 3, cliff: 0, hill: 0,
+      types: ['벌레', '페어리'], bug: ['나비', '벌', '반딧불'], plant: ['꽃', '풀'],
+      raise: 1.1, pk: 2, pkH: 1.3, beach: 1.0, patch: T.FLOWER, tint: [1.02, 1.0, 1.04],
+      cell: { grass: 'grass', meadow: 'meadow', forest: 'grass', sand: 'sand', acc: 'flower' },
+      round: 1, trees2: 54, flowers2: 140, bush: 120, tuft: 130, mush: 10, reeds: 12, crystal: 0, deco: 'yarn', decoN: 44,
+      species: ['두르보', '두르쿤', '메리프', '이브이', '삐삐', '치코리타'] },
+    /* 12 나옹섬 — 보물섬 */
+    { theme: '보물섬', acc: T.ROCK, climate: '건조한 바닷바람', core: T.SAND, edge: T.SAND, trees: 5, treeKind: 1, flowers: 8, rocks: 12, cliff: 1, hill: 1.0,
+      types: ['노말', '고스트'], bug: ['개미', '거미'], plant: ['작물'],
+      raise: 1.1, pk: 2, pkH: 1.9, beach: 1.5, tint: [1.04, 1.0, 0.92], rockcap: 1,
+      cell: { grass: 'sand', meadow: 'grass', forest: 'sand', sand: 'dune', rock: 'cliff', acc: 'rock' },
+      trees2: 34, flowers2: 50, bush: 60, tuft: 140, mush: 0, reeds: 16, crystal: 34, palm: 1, palmN: 34, decoN: 90, deco: 'coin', decoN: 54,
+      species: ['나옹', '나옹마', '페르시온', '고오스', '팬텀', '캐이시'] },
+    /* 13 모으령섬 — 동전 언덕섬 */
+    { theme: '동전 언덕섬', acc: T.ROCK, climate: '서늘', core: T.GRASS, edge: T.SAND, trees: 6, treeKind: 0, flowers: 10, rocks: 16, cliff: 1, hill: 1.3,
+      types: ['고스트', '강철'], bug: ['개미', '지네'], plant: ['꽃'],
+      raise: 1.3, pk: 3, pkH: 1.5, beach: 1.0, patch: T.GRASS, tint: [1.02, 0.99, 0.90], rockcap: 1,
+      cell: { grass: 'grass', meadow: 'meadow', forest: 'grass', sand: 'sand', rock: 'cliff', acc: 'cliff' },
+      trees2: 30, flowers2: 70, bush: 60, tuft: 110, mush: 2, reeds: 10, crystal: 34, deco: 'coin', decoN: 70,
+      species: ['모으령', '동탁군', '롱스톤', '꼬마돌', '고오스', '코일'] },
+    /* 14 피카츄섬 — 번개 노을섬 */
+    { theme: '번개 노을섬', acc: T.GRASS, climate: '폭풍·습함', core: T.MEADOW, edge: T.SAND, trees: 7, treeKind: 1, flowers: 14, rocks: 12, cliff: 1, hill: 1.1,
+      types: ['전기', '비행'], bug: ['매미', '벌'], plant: ['꽃', '작물'],
+      raise: 1.2, pk: 2, pkH: 2.1, beach: 1.2, patch: T.MEADOW, tint: [1.05, 1.0, 0.86], rockcap: 1,
+      cell: { grass: 'meadow', meadow: 'grass', forest: 'grass', sand: 'sand', rock: 'cliff', acc: 'meadow' },
+      trees2: 44, flowers2: 110, bush: 70, tuft: 120, mush: 2, reeds: 10, crystal: 30, deco: 'spark',
+      species: ['피카츄', '라이츄', '피츄', '에레브', '코일', '레어코일', '쥬피썬더'] },
+    /* 15 이브이섬 — 다정한 숲섬 */
+    { theme: '다정한 숲섬', acc: T.FLOWER, climate: '온화', core: T.GRASS, edge: T.MEADOW, trees: 14, treeKind: 0, flowers: 18, rocks: 5, cliff: 0, hill: 0,
+      types: ['노말', '페어리', '풀'], bug: ['나비', '무당벌레', '벌'], plant: ['꽃', '풀'],
+      raise: 1.15, pk: 2, pkH: 1.3, beach: 1.0, patch: T.FLOWER, tint: [1.01, 1.02, 0.98],
+      cell: { grass: 'grass', meadow: 'meadow', forest: 'forest', sand: 'sand', acc: 'flower' },
+      round: 1, trees2: 84, flowers2: 170, bush: 110, tuft: 160, mush: 12, reeds: 14, crystal: 0, deco: 'paw',
+      species: ['이브이', '샤미드', '쥬피썬더', '부스터', '에브이', '블래키', '리피아', '글레이시아', '님피아'] },
+    /* 16 라프라스섬 — 노래하는 해변섬 */
+    { theme: '노래하는 해변섬', acc: T.MEADOW, climate: '시원', core: T.SAND, edge: T.SAND, trees: 5, treeKind: 1, flowers: 6, rocks: 6, cliff: 0, hill: 0,
+      types: ['물', '얼음', '비행'], bug: ['잠자리', '하루살이'], plant: ['수생식물'],
+      raise: 0.9, pk: 1, pkH: 1.0, beach: 2.2, tint: [1.0, 1.02, 1.04], shallow: 4,
+      cell: { grass: 'sand', meadow: 'meadow', forest: 'sand', sand: 'shore', acc: 'meadow' },
+      trees2: 26, flowers2: 40, bush: 40, tuft: 90, mush: 0, reeds: 60, coral: 60, palm: 1, palmN: 30, crystal: 0, deco: 'shell', decoN: 40,
+      species: ['라프라스', '왕눈해', '콘치', '총어', '물짱이', '만타인'] },
+    /* 17 설섬 — 하얀 눈의 설섬 */
+    { theme: '하얀 눈의 설섬', acc: T.ROCK, climate: '춥고 눈', core: T.SNOW, edge: T.SNOW, trees: 4, treeKind: 0, flowers: 1, rocks: 6, cliff: 1, hill: 1.1,
+      types: ['얼음', '물', '노말'], bug: ['개미', '파리'], plant: ['나무'],
+      raise: 1.75, pk: 3, pkH: 3.0, beach: 1.0, tint: [0.97, 1.01, 1.07], snowcap: 1,
+      cell: { grass: 'snow', meadow: 'snow', forest: 'snow', sand: 'frost', rock: 'cliff', acc: 'cliff', snow: 'snow' },
+      trees2: 70, snowy: 1, flowers2: 10, bush: 40, tuft: 40, mush: 0, reeds: 6, crystal: 40, deco: 'ice', decoN: 44,
+      species: ['눈쓰개', '얼음귀신', '꾸꾸리', '메꾸리', '맘모꾸리', '프리지오'] },
+    /* 18 나무섬 — 나무만 가득한 나무섬 */
+    { theme: '나무만 가득한 나무섬', acc: T.FOREST, climate: '습함', core: T.FOREST, edge: T.GRASS, trees: 52, treeKind: 0, flowers: 2, rocks: 2, cliff: 0, hill: 0.4,
+      types: ['풀', '벌레', '비행'], bug: ['사슴벌레', '풍뎅이', '매미'], plant: ['나무', '꽃'],
+      raise: 1.3, pk: 2, pkH: 1.4, beach: 0.9, patch: T.FOREST, tint: [0.94, 1.03, 0.90],
+      cell: { grass: 'deepgrass', meadow: 'grass', forest: 'forest', sand: 'sand', acc: 'forest' },
+      round: 1, trees2: 220, flowers2: 40, bush: 150, tuft: 260, mush: 40, reeds: 14, crystal: 0, deco: 'leaf',
+      species: ['치코리타', '베이리프', '메가니움', '모크나이퍼', '캐터피', '파라섹트'] },
+    /* 19 야자나무섬 — 야자나무 열대섬 */
+    { theme: '야자나무 열대섬', acc: T.SAND, climate: '덥고 바람', core: T.SAND, edge: T.SAND, trees: 16, treeKind: 1, flowers: 3, rocks: 3, cliff: 0, hill: 0,
+      types: ['물', '비행', '악'], bug: ['거미', '벌', '달팽이'], plant: ['수생식물', '다육식물'],
+      raise: 0.9, pk: 1, pkH: 1.3, beach: 2.0, tint: [1.05, 1.02, 0.92], shallow: 5, palm: 1,
+      cell: { grass: 'dune', meadow: 'coral', forest: 'sand', sand: 'sand', acc: 'meadow' },
+      trees2: 30, palm: 1, palmN: 44, flowers2: 30, bush: 40, tuft: 100, mush: 0, reeds: 20, coral: 40, crystal: 0, deco: 'coco', decoN: 30,
+      species: ['야돈', '야도란', '왕눈해', '콘치', '물짱이', '만타인'] }
   ];
   function biomeOf(islId) {
     const spot = ISL_SPOTS.find(function (x) { return x.id === islId; });
@@ -32914,7 +33046,231 @@ window.GLBCHAR = (function () {
     12: { kind: 'wallshop', name: '바위 벽지 상점', color: '#E6E8EC', roof: '#6A7480', icon: '🧱' },
     15: { kind: 'cookshop', name: '숲 요리 레시피 상점', color: '#EAF6DC', roof: '#5A9A48', icon: '🍳' }
   };
+  /* ══════════ 74차 — 섬별 자연물: 나무·꽃·덤불·풀숲·버섯·갈대·산호·작물·광석·소품 ══════════
+     · 섬 이름/특징에 맞는 종류와 밀도로 채운다(안개숲=버섯·이끼, 사막=선인장·광석,
+       꽃섬=꽃밭, 농장섬=밭이랑, 산호초=산호·조개, 설섬=눈나무·얼음, 야자섬=야자수).
+     · 오솔길·선착장·제작대·기능 건물·웅덩이 앞은 비워 두어 걸어 다니는 길을 막지 않는다.
+     · 모두 지금 쓰는 청크 InstancedMesh 목록에만 더한다(청크당 새 메시 몇 개). */
+  const ISL_DECOR_KEYS = ['palms', 'mush', 'corals', 'reeds', 'crops', 'crystals', 'tufts', 'deco', 'bushes'];
+  const LEAF_SET = {
+    green: [0x3f8a3a, 0x2f7a4a, 0x6aa83a, 0x4f9450],
+    deep: [0x2f7a3a, 0x266b34, 0x3f8a46, 0x356f2e],
+    warm: [0x6aa03a, 0x8ab03a, 0x5a9a3a, 0x9ab83c],
+    snow: [0xdfeef2, 0xc9e2ee, 0xe8f4f8, 0xd4e8ee],
+    pink: [0xf6a8c8, 0xf58fb8, 0xf8c0d8, 0xee7fae],
+    dry: [0x8a9a4a, 0x9aa04a, 0x7a8a3a, 0xb0a85a],
+    night: [0x2f6a4a, 0x355f52, 0x2a5a44, 0x3a6a50]
+  };
+  function seedIslandNature(idx, cx2, cy2, r, bio, shapeR, topH) {
+    const R = mulberry32(9500 + idx * 733);
+    const pts = [];                     /* 이미 놓은 큰 자연물 — 최소 간격 검사 */
+    const farEnough = function (x, z, d) {
+      for (let k = 0; k < pts.length; k++) {
+        const p = pts[k];
+        if (Math.hypot(p.x - x, p.y - z) < d) return false;
+      }
+      return true;
+    };
+    /* ── 후보 타일 모으기 ── */
+    const land = [], grassy = [], flowery = [], rocky = [], beachT = [], highT = [], wetEdge = [];
+    const lim = Math.ceil(r * 1.45) + 4;
+    for (let dz = -lim; dz <= lim; dz++) {
+      for (let dx = -lim; dx <= lim; dx++) {
+        const i = W.at(cx2 + dx, cy2 + dz);
+        if (i < 0 || ISL_MASK[i] !== idx + 1) continue;
+        const t = W.type[i], h = W.h[i];
+        const x = cx2 + dx + 0.5, z = cy2 + dz + 0.5;
+        if (t === T.LAKE || t === T.RIVER || t === T.PATH || t === T.FARM) continue;
+        if (W.block[i]) continue;
+        if (Math.hypot(x - cx2, z - cy2) < 3.2) continue;            /* 제작대 자리 */
+        const rec = { x: x, z: z, t: t, h: h };
+        land.push(rec);
+        if (t === T.GRASS || t === T.MEADOW || t === T.FOREST || t === T.SNOW) grassy.push(rec);
+        if (t === T.FLOWER || t === T.MEADOW) flowery.push(rec);
+        if (t === T.ROCK || t === T.CLIFF) rocky.push(rec);
+        if (t === T.SAND) beachT.push(rec);
+        if (h > topH + 0.65) highT.push(rec);
+        let wet = false;
+        for (let oz = -2; oz <= 2 && !wet; oz++) for (let ox = -2; ox <= 2; ox++) {
+          const tt = W.typeAt(x + ox, z + oz);
+          if (tt === T.LAKE || tt === T.RIVER || tt === T.SEA || tt === T.DEEP) { wet = true; break; }
+        }
+        if (wet) wetEdge.push(rec);
+      }
+    }
+    if (!land.length) return;
+    const greenable = grassy.length ? grassy : land;      /* 모래·바위섬도 풀·꽃이 조금은 자란다 */
+    const pick = function (arr) { return (!arr || !arr.length) ? null : arr[Math.floor(R() * arr.length)]; };
+    const nearPath = function (x, z) {
+      for (let oz = -1; oz <= 1; oz++) for (let ox = -1; ox <= 1; ox++) {
+        if (W.typeAt(x + ox, z + oz) === T.PATH) return true;
+      }
+      return false;
+    };
+    const okSpot = function (x, z, d, skipPath) {
+      if (W.isWater(x, z) || blockedStep(x, z)) return false;
+      if (skipPath !== false && nearPath(x, z)) return false;
+      return farEnough(x, z, d);
+    };
+    const leafSet = bio.night ? LEAF_SET.night : bio.snowcap ? LEAF_SET.snow
+      : bio.cherry ? LEAF_SET.pink : bio.dry ? LEAF_SET.dry : bio.leaf ? (LEAF_SET[bio.leaf] || LEAF_SET.green) : LEAF_SET.green;
+    const leaf = function () { return leafSet[Math.floor(R() * leafSet.length)]; };
+    /* ── 나무(섬 주제 색) ── */
+    const nTree = bio.trees2 == null ? Math.round(bio.trees * 2.5) : bio.trees2;
+    for (let k = 0, tries = 0; k < nTree && tries < nTree * 16 && grassy.length; tries++) {
+      const c = pick(grassy); if (!c) break;
+      const x = c.x + (R() - 0.5) * 0.7, z = c.z + (R() - 0.5) * 0.7;
+      if (!okSpot(x, z, 1.5)) continue;
+      pts.push({ x: x, y: z }); k++;
+      const kk = bio.round && R() < 0.78 ? 2 : ((bio.treeKind && R() < 0.6) ? 1 : 0);
+      W.trees.push({ x: x, y: z, kind: kk, c: leaf(), sc: kk === 2 ? 0.9 + R() * 0.45 : 1 });
+    }
+    /* ── 야자수 ── */
+    const nPalm = bio.palmN || (bio.palm ? 30 : 0);
+    for (let k = 0, tries = 0; k < nPalm && tries < nPalm * 20; tries++) {
+      const c = pick(R() < 0.75 ? beachT : greenable); if (!c) continue;
+      const x = c.x + (R() - 0.5) * 0.7, z = c.z + (R() - 0.5) * 0.7;
+      if (!okSpot(x, z, 1.7)) continue;
+      pts.push({ x: x, y: z }); k++;
+      W.palms.push({ x: x, y: z, tilt: (R() - 0.5) * 0.5, sc: 0.85 + R() * 0.5 });
+    }
+    /* ── 꽃: 무더기로 피운다 ── */
+    const nFl = bio.flowers2 == null ? Math.round(bio.flowers * 4) : bio.flowers2;
+    const flCols = bio.night ? [0xffffff, 0xbfe0ff, 0xd8d0ff, 0xa8e8ff]
+      : bio.snowcap ? [0xffffff, 0xe8f4ff, 0xcfe6f5]
+        : bio.cherry ? [0xffc0d8, 0xffffff, 0xf7a8c8, 0xffd8e8]
+          : bio.dry ? [0xf2d35c, 0xf2a05c, 0xe4573d, 0xffffff] : null;
+    const flPool = flowery.length ? flowery : greenable;
+    for (let k = 0, n = 0, tries = 0; n < nFl && tries < nFl * 4; tries++) {
+      const c = pick(flPool); if (!c) break;
+      const cx3 = c.x, cz3 = c.z, clump = 3 + Math.floor(R() * 4);
+      for (let q = 0; q < clump && n < nFl; q++) {
+        const x = cx3 + (R() - 0.5) * 1.7, z = cz3 + (R() - 0.5) * 1.7;
+        if (W.isWater(x, z) || blockedStep(x, z)) continue;
+        if (nearPath(x, z) && R() < 0.6) continue;
+        W.flowers.push({ x: x, y: z, c: R(), col: flCols ? flCols[Math.floor(R() * flCols.length)] : null });
+        n++;
+      }
+    }
+    /* ── 작은 것들: 덤불·풀더미·버섯·갈대·산호·광물·소품 ── */
+    const spec = function (arr, n, pool, fn, d) {
+      if (!pool || !pool.length) return;
+      for (let k = 0, tries = 0; k < n && tries < n * 14; tries++) {
+        const c = pick(pool); if (!c) break;
+        const x = c.x + (R() - 0.5) * 0.9, z = c.z + (R() - 0.5) * 0.9;
+        if (W.isWater(x, z) || blockedStep(x, z)) continue;
+        if (nearPath(x, z) && R() < 0.8) continue;
+        if (d && !farEnough(x, z, d)) continue;
+        if (d) pts.push({ x: x, y: z });
+        arr.push(fn(x, z));
+        k++;
+      }
+    };
+    spec(W.bushes, bio.bush || 60, greenable, function (x, z) {
+      return { x: x, y: z, c: R(), col: [0x3f8a3a, 0x5a9a3a, 0x2f7a52, 0x77a83f, 0x6aa84a][Math.floor(R() * 5)] };
+    }, 0.9);
+    spec(W.tufts, bio.tuft || 80, greenable, function (x, z) {
+      return { x: x, y: z, s: 0.7 + R() * 0.8, c: [0x3f8a3a, 0x4f9450, 0x6aa83a, 0x8aa84a][Math.floor(R() * 4)] };
+    }, 0);
+    spec(W.mush, bio.mush || 0, bio.snowcap ? null : greenable, function (x, z) {
+      return { x: x, y: z, s: 0.8 + R() * 0.8, sq: 0.55, c: [0xe4614a, 0xf2b04a, 0xe8e0d0, 0xb07ab0][Math.floor(R() * 4)] };
+    }, 0.5);
+    spec(W.reeds, bio.reeds || 0, wetEdge, function (x, z) {
+      return { x: x, y: z, s: 0.9 + R() * 0.9, c: [0x8aa04a, 0xa8b05a, 0x6a8a3a][Math.floor(R() * 3)] };
+    }, 0);
+    spec(W.corals, bio.coral || 0, wetEdge, function (x, z) {
+      return { x: x, y: z, s: 0.9 + R() * 0.9, c: [0xf27a9a, 0xf2a05c, 0xb07ad8, 0xf2d35c][Math.floor(R() * 4)] };
+    }, 0.5);
+    spec(W.crystals, bio.crystal || 0, rocky.length ? rocky : (highT.length ? highT : greenable), function (x, z) {
+      return { x: x, y: z, s: 0.6 + R() * 0.9, c: [0x8ae8ff, 0xbfe8ff, 0xffe061, 0xb0f0c0][Math.floor(R() * 4)] };
+    }, 0.5);
+    /* 작물 밭: 평평한 땅에 이랑을 만들고 줄줄이 심는다 */
+    const nCrop = bio.crop || 0;
+    if (nCrop) {
+      let planted = 0;
+      for (let plot = 0; plot < 14 && planted < nCrop; plot++) {
+        const c = pick(greenable); if (!c) break;
+        const pw = 5 + Math.floor(R() * 3), ph = 3 + Math.floor(R() * 3);
+        const x0 = Math.floor(c.x) - 1, z0 = Math.floor(c.z) - 1;
+        const h0 = W.hAt(x0, z0);
+        let usable = 0;
+        for (let oz = 0; oz < ph; oz++) for (let ox = 0; ox < pw; ox++) {
+          const ii = W.at(x0 + ox, z0 + oz); if (ii < 0) continue;
+          const tt = W.type[ii];
+          if (tt === T.PATH || tt === T.LAKE || tt === T.RIVER || tt === T.SEA || W.isWater(x0 + ox, z0 + oz)) continue;
+          if (W.block[ii] || ISL_MASK[ii] !== idx + 1) continue;
+          if (Math.abs(W.h[ii] - h0) > 1.6) continue;
+          W.type[ii] = T.FARM; W.block[ii] = 0;
+          usable++;
+          if (oz % 2 === 0 && ox % 2 === 0 && planted < nCrop) {
+            W.crops.push({ x: x0 + ox + 0.5, y: z0 + oz + 0.5, s: 0.75 + R() * 0.5,
+              c: [0x7ac05a, 0x9ad06a, 0xd8c85a, 0x8ab03a][Math.floor(R() * 4)] });
+            planted++;
+          }
+        }
+        if (usable < 4) continue;
+      }
+    }
+    /* ── 주제별 소품(별조각·동전·털실·얼음·조개·열매…) ── */
+    const kind = bio.deco, nDeco = bio.decoN || (kind ? 32 : 0);
+    const DECO_COL = {
+      star: [0xbfe8ff, 0xffffff, 0xa8d8ff, 0xfff0a0], coin: [0xf2c542, 0xe8a92c, 0xffd75a],
+      yarn: [0xf28aa8, 0x8ac8f2, 0xf2d35c, 0xa8f2b8, 0xf2a05c], ice: [0xbfe8ff, 0xe0f4ff, 0x8ad0f2],
+      shell: [0xffe0d0, 0xf8c8b8, 0xffffff, 0xffd8a8], fruit: [0xe4614a, 0xf2a05c, 0xd83a3a, 0xf2d35c],
+      hay: [0xe8c86a, 0xd8b85a, 0xf2d88a], paw: [0xf2d8b8, 0xe8c8a8], leaf: [0x8ab03a, 0xd8a03a, 0x6a9a3a],
+      spark: [0xfff07a, 0xffd84a, 0xbfe8ff], cactus: [0x4f9450, 0x3f8a3a], ore: [0x9aa8b8, 0x8a94a4],
+      mush: [0xe4614a, 0xf2b04a], reed: [0x8aa04a], petal: [0xffc0d8, 0xf7a8c8, 0xffffff], coco: [0x8a6a42, 0xa87a4a]
+    };
+    const cols = DECO_COL[kind] || [0xffffff];
+    let pool = greenable;
+    if (kind === 'shell' || kind === 'coco') pool = beachT.length ? beachT : greenable;
+    else if (kind === 'ice') pool = highT.length ? highT : greenable;
+    spec(W.deco, nDeco, pool, function (x, z) {
+      return { x: x, y: z, s: 0.55 + R() * 0.9, c: cols[Math.floor(R() * cols.length)] };
+    }, 0.45);
+    /* ── 바위(통행 막힘은 buildOuterIslands 끝에서 한 번에) ── */
+    const nRock = Math.round((bio.rocks || 4) * 1.6);
+    for (let k = 0, tries = 0; k < nRock && tries < nRock * 16; tries++) {
+      const c = pick(rocky.length ? rocky : greenable); if (!c) continue;
+      const x = c.x + (R() - 0.5) * 0.7, z = c.z + (R() - 0.5) * 0.7;
+      if (!okSpot(x, z, 1.3)) continue;
+      pts.push({ x: x, y: z }); k++;
+      W.rocks.push({ x: x, y: z, s: 0.5 + R() * 0.9, c: bio.rockcap || bio.snowcap ? 0x9aa0a8 : 0x8f8a80 });
+    }
+  }
+  /* ══════════ 74차 — 서브섬 지형: 섬마다 다른 해안선 · 해변 · 구릉 · 오솔길 · 개울 ══════════
+     사용자: "서브섬들의 자연 배경이 너무 삭막해 그냥 색만 다르게 칠해놓고 휑해서…
+              섬의 모양,색부터 섬에 스폰되는 포켓몬, 꽃,나무,작물,바위,곤충 등
+              각 섬의 이름과 특징에 맞게 다양하고 다채롭게 너무 비어보이지 않게 채워줘"
+     · 74차 이전: 반지름 14~18짜리 원판 평지(높이 4.0)에 타일 색만 다르게 칠한 '판'.
+     · 지금: 섬마다 다른 해안선 파형·길쭉함, 모래 해변 경사, 구릉과 봉우리,
+             선착장→중앙 오솔길, 웅덩이와 바다로 흐르는 개울, 섬별 바닥 텍스처·색조.
+     · 폭포(56~73차)는 이 지형이 만들어진 뒤 그 위에서 다시 계산되므로
+       10곳 폭포의 물길·웅덩이·턱 좌표 로직은 그대로 살아 있다. */
+  const ISL_MASK = new Uint8Array(SIZE * SIZE);   /* 0 = 바깥 바다, n = n번째 서브섬 */
+  const ISL_TINT = [];                            /* 섬별 지면 색조 배율 [r,g,b] */
+  const ISL_CELLS = [];                           /* 섬별 바닥 텍스처 이름표 */
+  function islSmooth(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+  /* 타일 하나의 바닥 텍스처 — 서브섬이면 그 섬의 결로 바꾼다 */
+  function cellForTile(i) {
+    const t = W.type[i];
+    const m = ISL_MASK[i];
+    if (m) {
+      const c = ISL_CELLS[m - 1];
+      if (c) {
+        const k = t === T.GRASS ? 'grass' : t === T.MEADOW ? 'meadow' : t === T.FLOWER ? 'flower'
+          : t === T.FOREST ? 'forest' : t === T.SAND ? 'sand' : t === T.ROCK ? 'rock'
+          : t === T.PATH ? 'path' : t === T.SNOW ? 'snow' : t === T.FARM ? 'farm'
+          : t === T.CLIFF ? 'cliff' : t === T.SHORE ? 'shore' : null;
+        if (k && c[k]) return c[k];
+      }
+    }
+    return CELL_OF[t] || 'grass';
+  }
+
   function buildOuterIslands() {
+    ISL_MASK.fill(0);
+    ISL_TINT.length = 0; ISL_CELLS.length = 0;
     CAT.islands.forEach(function (isl, idx) {
       const bio = ISL_BIOME[idx % ISL_BIOME.length];
       const a = idx / CAT.islands.length * Math.PI * 2 + 0.35;
@@ -32923,56 +33279,138 @@ window.GLBCHAR = (function () {
       const cx2 = Math.round(CX + Math.cos(a) * rad), cy2 = Math.round(CY + Math.sin(a) * rad);
       /* 10배 확장 — 반지름 14·16·18 (예전 4~6) */
       const r = 14 + (idx % 3) * 2;
-      const baseH = 4.0, hill = bio.hill || 0;
-      /* 비탈길 방향(남쪽) — 절벽섬도 걸어 올라갈 길은 하나 둔다 */
-      const rampDir = Math.PI / 2;
-      for (let y = -r - 4; y <= r + 4; y++) for (let x = -r - 4; x <= r + 4; x++) {
-        const d = Math.hypot(x, y);
-        const angS = Math.atan2(y, x);
-        /* 20차 15번 — 섬마다 실루엣이 다르게: 물결 모양 반지름(3·5갈래) + 길쭉한 섬 */
-        const wob = 1 + 0.16 * Math.sin(3 * angS + idx * 1.7) + 0.09 * Math.sin(5 * angS - idx * 0.9);
-        const stretch = 1 + (idx % 3 === 1 ? 0.22 : idx % 3 === 2 ? -0.12 : 0);
-        const rw = r * wob * (Math.abs(Math.cos(angS)) * stretch + Math.abs(Math.sin(angS)) * 1);
-        if (d > rw + 2) continue;
-        const i = W.at(cx2 + x, cy2 + y); if (i < 0) continue;
-        if (d <= rw) {
-          const ang = Math.atan2(y, x);
-          const onRamp = Math.abs(((ang - rampDir + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.18 && d < rw - 1;
+      const RR = mulberry32(7401 + idx * 811);
+      const outA = Math.atan2(cy2 - CY, cx2 - CX);          /* 섬 → 바다(바깥) 방향 */
+      const topH = SEA + 1.55 + (bio.raise || 0);           /* 섬 안쪽 땅 높이 */
+      const beachW = Math.max(2.4, (topH - SEA) / 0.62);    /* 걸어 올라갈 수 있는 해변 경사 */
+      /* ── 해안선: 섬마다 다른 4개 파형 + 길쭉함 (원판이 아니라 제각각 실루엣) ── */
+      const harm = [], NH = 3 + (idx % 3);
+      for (let k = 0; k < NH; k++) harm.push({ k: 2 + k, amp: 0.045 + RR() * 0.075, ph: RR() * 6.2832 });
+      const stretch = 0.10 + RR() * 0.22, stretchA = RR() * Math.PI;
+      function shapeR(th) {
+        let s = 1;
+        for (let k = 0; k < harm.length; k++) s += harm[k].amp * Math.sin(harm[k].k * th + harm[k].ph);
+        const cs = Math.cos(th - stretchA);
+        return r * s * (1 + stretch * (cs * cs - 0.5));
+      }
+      /* ── 봉우리: 세계 중심 쪽(폭포가 놓이는 바깥 해안의 반대)에 세운다 ── */
+      const peaks = [];
+      const nPk = bio.pk || 0;
+      for (let k = 0; k < nPk; k++) {
+        const ang = outA + Math.PI + (nPk > 1 ? (k - (nPk - 1) / 2) * (0.9 + RR() * 0.5) : (RR() - 0.5) * 0.7);
+        const dist = r * (0.16 + RR() * 0.30);
+        const pr2 = 3.4 + RR() * 2.4;
+        peaks.push({ x: cx2 + Math.cos(ang) * dist, y: cy2 + Math.sin(ang) * dist, r: pr2,
+          h: Math.min((bio.pkH || 1.4) * (0.72 + RR() * 0.5), pr2 * 0.55) });
+      }
+      const rollPh = RR() * 6.283, rollPh2 = RR() * 6.283;
+      function baseHeight(rwx, dx, dz) {
+        const d = Math.hypot(dx, dz), edge = rwx - d;
+        if (edge <= 0) return SEA - 0.45;
+        let h;
+        if (edge <= beachW) h = SEA + 0.10 + (topH - SEA - 0.10) * (edge / beachW);
+        else {
+          h = topH;
+          const w = Math.min(1, (edge - beachW) / 1.6);
+          h += w * (Math.sin(dx * 0.31 + rollPh) * 0.20 + Math.cos(dz * 0.27 + rollPh2) * 0.17
+            + fbm(cx2 + dx * 1.0, cy2 + dz * 1.0, 2) * 0.22);
+        }
+        for (let k = 0; k < peaks.length; k++) {
+          const p = peaks[k];
+          const dd = Math.hypot(dx - (p.x - cx2), dz - (p.y - cy2));
+          if (dd < p.r) h += p.h * islSmooth(1 - dd / p.r);
+        }
+        return h;
+      }
+      /* ── 1) 땅·바다 깔기 ── */
+      const lim = Math.ceil(r * 1.4) + 6;
+      for (let dz = -lim; dz <= lim; dz++) {
+        for (let dx = -lim; dx <= lim; dx++) {
+          const d = Math.hypot(dx, dz);
+          if (d > r * 1.5 + 6) continue;
+          const i = W.at(cx2 + dx, cy2 + dz); if (i < 0) continue;
+          const th = Math.atan2(dz, dx), rw = shapeR(th);
+          /* 해변 폭도 각도마다 달라진다 — 넓은 백사장과 좁은 물가가 번갈아 이어진다 */
+          const bw = beachW * (0.70 + 0.52 * (0.5 + 0.5 * Math.sin(3 * th + harm[0].ph)));
+          if (d <= rw) {
+            W.h[i] = baseHeight(rw, dx, dz);
+            ISL_MASK[i] = idx + 1;
+          } else if (d <= rw + 3.4) {
+            /* 얕은 바다 → 깊은 바다로 이어지는 물빛 띠 */
+            const t = (d - rw) / 3.4;
+            W.type[i] = T.SEA; W.h[i] = SEA - 0.45 - t * 1.55;
+          } else if (d <= rw + 8.0) {
+            W.type[i] = T.DEEP; W.h[i] = SEA - 2.4;
+          }
+        }
+      }
+      /* ── 2) 지형 종류: 해변 → 가장자리 → 안쪽(core) + 얼룩(acc) ── */
+      for (let dz = -lim; dz <= lim; dz++) {
+        for (let dx = -lim; dx <= lim; dx++) {
+          const i = W.at(cx2 + dx, cy2 + dz); if (i < 0 || !ISL_MASK[i]) continue;
+          const d = Math.hypot(dx, dz), th = Math.atan2(dz, dx), rw = shapeR(th);
+          const edge = rw - d, h = W.h[i];
+          const bw = beachW * (0.70 + 0.52 * (0.5 + 0.5 * Math.sin(3 * th + harm[0].ph)));
           let t;
-          if (d > rw - 1.6) t = T.SAND;
-          else if (d > rw * 0.62) t = bio.edge;
+          const nv = fbm((cx2 + dx) * 0.055 + idx * 7.3, (cy2 + dz) * 0.055 - idx * 3.1, 3);
+          const nv2 = fbm((cx2 + dx) * 0.24 - idx * 11.7, (cy2 + dz) * 0.24 + idx * 5.9, 2);
+          /* 모래는 물가 얇은 띠에만 — 그 위 비탈은 풀·숲이 덮는다(섬이 모래판으로 보이지 않게) */
+          if (edge <= Math.min(1.6, bw * 0.62)) t = T.SAND;
+          else if (edge <= bw + 0.7) t = bio.edge;
+          else if (nv < -0.06) t = bio.acc;
+          else if (bio.patch && nv2 > 0.22) t = bio.patch;
           else t = bio.core;
-          /* 테마 색 패치 — 같은 섬 안에서도 지형이 넓게 얼룩져 섬마다 다른 풍경이 된다 */
-          if (bio.acc != null && d < rw * 0.9 && (((x * 7 + y * 13 + idx * 5) % 29) < 8)) t = bio.acc;
-          if (onRamp) t = T.PATH;
+          /* 봉우리 위: 눈·바위 */
+          if (bio.snowcap && h > topH + 1.15) t = T.SNOW;
+          else if (bio.rockcap && h > topH + 1.35) t = T.ROCK;
           W.type[i] = t;
-          /* 절벽 테마: 가운데가 1.4~1.8 높은 대지, 비탈길은 계단식 */
-          let h = baseH;
-          if (hill && d < rw * 0.78) h = baseH + hill;
-          if (onRamp) h = baseH + hill * Math.max(0, (1 - d / (rw - 1)));
-          W.h[i] = h + (t === T.PATH ? 0 : (d < rw - 2 ? 0.05 : 0));
-        } else if (W.type[i] !== T.DEEP) { W.type[i] = T.SEA; W.h[i] = SEA - 0.5; }
+        }
       }
-      /* 기본 제작대 자리(가운데) */
-      const bi = W.at(cx2, cy2);
-      if (bi >= 0) { W.type[bi] = T.PATH; W.h[bi] = baseH + (hill ? hill : 0); W.block[bi] = 0; }
-      /* 20차 18번 — 모든 서브섬에 웅덩이(시냇물) 하나를 기본으로 둔다 */
-      const pondX = Math.round(cx2 + Math.cos(idx * 2.1) * r * 0.42), pondY = Math.round(cy2 + Math.sin(idx * 2.1) * r * 0.42);
-      const pondR = 2.2;
-      for (let py = -Math.ceil(pondR); py <= Math.ceil(pondR); py++) for (let px = -Math.ceil(pondR); px <= Math.ceil(pondR); px++) {
-        if (px * px + py * py > pondR * pondR) continue;
-        const ii = W.at(pondX + px, pondY + py); if (ii < 0) continue;
-        W.type[ii] = T.LAKE; W.h[ii] = SEA - 0.3 - (1 - Math.sqrt(px * px + py * py) / pondR) * 0.5;
+      /* ── 3) 오솔길: 남쪽 선착장 → 중앙 제작대 → 기능 건물 ── */
+      function carvePath(x0, z0, x1, z1, h0, h1, wig) {
+        const L = Math.hypot(x1 - x0, z1 - z0);
+        const N = Math.max(2, Math.ceil(L / 0.5));
+        const slope = Math.abs(h1 - h0) / Math.max(1, L);
+        for (let s = 0; s <= N; s++) {
+          const t = s / N;
+          const px = x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * (wig || 0) * Math.sin(t * 6.1 + idx);
+          const pz = z0 + (z1 - z0) * t;
+          const hh = h0 + (h1 - h0) * t;
+          const i = W.at(Math.floor(px), Math.floor(pz)); if (i < 0 || !ISL_MASK[i]) continue;
+          W.type[i] = T.PATH; W.h[i] = hh; W.block[i] = 0;
+          /* 오르막이 가파른 곳만 '비탈길'(밝은 흙색)로 표시 — 걷기 높이 제한도 함께 완화된다 */
+          W.ramp[i] = slope > 0.55 ? 1 : 0;
+        }
       }
-      /* 20차 16번 — 서브섬에도 기능이 다른 건물을 하나씩 세운다(스튜디오·벽지·요리·제작 상점) */
+      /* 선착장 자리 — 남쪽으로 걸어가 처음 만나는 바다 */
+      let dockZ = cy2;
+      for (let dd = 0; dd <= r * 1.7 + 12; dd += 0.5) {
+        const zz = cy2 + dd;
+        if (W.isWater(cx2, zz)) break;
+        dockZ = zz;
+      }
+      const dockZ0 = Math.round(dockZ);
+      /* 기능 건물 자리 */
       const feat = ISL_FEATURE[idx];
+      let fx = 0, fy = 0;
       if (feat) {
-        const fx = Math.round(cx2 + r * 0.30), fy = Math.round(cy2 - r * 0.30);
-        const fh = baseH + (hill ? hill : 0);
+        const fAng = -2.2 + (idx % 3) * 0.5;          /* 북서~북동 사이 */
+        const fd = Math.min(r * 0.55, shapeR(fAng) * 0.72);
+        fx = Math.round(cx2 + Math.cos(fAng) * fd); fy = Math.round(cy2 + Math.sin(fAng) * fd);
+      }
+      /* 중앙 제작대 자리 평탄화 */
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const i = W.at(cx2 + dx, cy2 + dz); if (i < 0) continue;
+        W.type[i] = T.PATH; W.h[i] = topH; W.ramp[i] = 0; W.block[i] = 0;
+      }
+      carvePath(cx2 + 0.5, cy2 + 0.5, cx2 + 0.5, dockZ0 + 0.4, topH, Math.max(W.hAt(cx2, dockZ0), SEA + 0.12), 1.6);
+      if (feat) {
+        const fh = topH;
         for (let yy = -1; yy <= 3; yy++) for (let xx = -1; xx <= 3; xx++) {
           const ii = W.at(fx + xx, fy + yy); if (ii < 0) continue;
-          W.type[ii] = T.PATH; W.h[ii] = fh;
+          W.type[ii] = T.PATH; W.h[ii] = fh; W.ramp[ii] = 1; W.block[ii] = 0;
         }
+        carvePath(cx2 + 0.5, cy2 + 0.5, fx + 1.5, fy + 1.5, topH, fh, 2.2);
         const bw = 3, bh = 3;
         for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
           const ii = W.at(fx + xx, fy + yy); if (ii >= 0) W.block[ii] = 1;
@@ -32981,41 +33419,112 @@ window.GLBCHAR = (function () {
           tx: fx, ty: fy, w: bw * 2.4, h: bh * 2.4, cx: fx + bw / 2, cy: fy + bh / 2,
           color: feat.color, roof: feat.roof, icon: feat.icon });
       }
-      /* 나무·바위·꽃 — 섬마다 다른 구성 */
-      const rr = mulberry32(9000 + idx * 77);
-      const put = function (list, n, fn) {
-        for (let k = 0; k < n; k++) {
-          const ang2 = rr() * Math.PI * 2, dd = 1.5 + rr() * (r - 3);
-          const x = cx2 + Math.cos(ang2) * dd, y = cy2 + Math.sin(ang2) * dd;
-          const tt = W.typeAt(x, y);
-          if (tt === T.SEA || tt === T.DEEP || tt === T.SAND && rr() < 0.5) continue;
-          list.push(fn(x, y));
+      /* ── 4) 웅덩이(1~3곳) + 바다로 흐르는 개울 ── */
+      const pondN = bio.ponds || 1;
+      let pond0 = null;
+      const pathPts = [];
+      for (let s = 0; s < 26; s++) { pathPts.push({ x: cx2 + 0.5, z: cz0Of(cx2, dockZ0, s) }); }
+      function cz0Of(x, z1, s) { return cy2 + 0.5 + (z1 - cy2) * (s / 25); }
+      function pathDist(x, z) {
+        let m = 1e9;
+        for (let s = 0; s <= 25; s++) {
+          const zz = cy2 + 0.5 + (dockZ0 - cy2) * (s / 25);
+          const dd = Math.hypot(x - (cx2 + 0.5 + Math.sin((s / 25) * Math.PI) * 1.6 * Math.sin((s / 25) * 6.1 + idx)), z - zz);
+          if (dd < m) m = dd;
         }
-      };
-      /* 넓어진 섬(면적 약 10배)에 맞춰 자연물도 넉넉히 — 청크 인스턴스라 시야 밖은 그리지 않는다 */
-      put(W.trees, Math.round(bio.trees * 2.5), function (x, y) { return { x: x, y: y, kind: bio.treeKind }; });
-      put(W.rocks, Math.round(bio.rocks * 1.5), function (x, y) { return { x: x, y: y, s: 0.5 + rr() * 0.8 }; });
-      put(W.flowers, Math.round(bio.flowers * 4), function (x, y) { return { x: x, y: y, c: rr() }; });
-      /* 바위는 통행 막힘 */
-      W.rocks.forEach(function (rk) { const ii = W.at(rk.x, rk.y); if (ii >= 0) W.block[ii] = 1; });
-      /* 22차 — 남쪽 해안의 선착장 자리. 라프라스 선장이 이 자리에서 기다린다.
-         (섬 모양이 물결형이라 반지름으로 계산하지 않고 실제 해안선까지 걸어가 찾는다) */
-      let dockZ = cy2;
-      for (let dd = 0; dd <= r * 1.6 + 12; dd += 0.5) {
-        const zz = cy2 + dd;
-        if (W.isWater(cx2, zz)) break;
-        dockZ = zz;
+        return m;
       }
-      for (let yy = -2; yy <= 1; yy++) for (let xx = -2; xx <= 2; xx++) {
-        const ii2 = W.at(Math.round(cx2) + xx, Math.round(dockZ) + yy);
+      const ponds = [];
+      for (let k = 0; k < pondN; k++) {
+        let px = 0, pz = 0, pr2 = 2.2, okP = false;
+        for (let s = 0; s < 40 && !okP; s++) {
+          const ang = (k * 2.1 + s * 0.53 + RR() * 0.4) % 6.2832;
+          const dd = r * (0.26 + RR() * 0.34);
+          px = cx2 + Math.cos(ang) * dd; pz = cy2 + Math.sin(ang) * dd;
+          pr2 = 1.6 + RR() * (bio.ponds > 1 ? 0.6 : 1.1);
+          if (!ISL_MASK[W.at(px, pz)]) continue;
+          if (W.typeAt(px, pz) === T.SAND) continue;
+          if (pathDist(px, pz) < pr2 + 2.6) continue;
+          if (feat && Math.hypot(px - (fx + 1.5), pz - (fy + 1.5)) < 5.5) continue;
+          if (Math.hypot(px - cx2, pz - cy2) < 3.6 + pr2) continue;
+          if (ponds.some(function (q) { return Math.hypot(px - q.x, pz - q.y) < pr2 + q.r + 1.6; })) continue;
+          if (pz > cy2 + (dockZ0 - cy2) * 0.72) continue;      /* 선착장 쪽은 비운다 */
+          okP = true;
+        }
+        if (!okP) continue;
+        for (let oz = -Math.ceil(pr2); oz <= Math.ceil(pr2); oz++) for (let ox = -Math.ceil(pr2); ox <= Math.ceil(pr2); ox++) {
+          if (ox * ox + oz * oz > pr2 * pr2) continue;
+          const ii = W.at(Math.floor(px) + ox, Math.floor(pz) + oz); if (ii < 0) continue;
+          const t2 = 1 - Math.sqrt(ox * ox + oz * oz) / pr2;
+          W.type[ii] = T.LAKE; W.h[ii] = SEA - 0.22 - t2 * 0.5; W.ramp[ii] = 0;
+        }
+        ponds.push({ x: px, y: pz, r: pr2 });
+        if (!pond0) pond0 = ponds[0];
+      }
+      /* 개울: 웅덩이에서 바다로 — 오솔길과 만나지 않는 방향을 고른다 */
+      let stream = null;
+      if (pond0) {
+        let best = null;
+        for (let s = 0; s < 24; s++) {
+          const ang = outA + (s % 2 ? 1 : -1) * Math.ceil(s / 2) * 0.26;
+          let len = 0, bad = false;
+          const dxs = Math.cos(ang), dzs = Math.sin(ang);
+          for (len = 1.2; len < r * 2.2; len += 0.6) {
+            const x = pond0.x + dxs * len, z = pond0.y + dzs * len;
+            if (x < 2 || z < 2 || x > SIZE - 3 || z > SIZE - 3) { bad = true; break; }
+            if (pathDist(x, z) < 1.9 && len > pond0.r + 0.8) { bad = true; break; }
+            if (!W.isWater(x, z) && !ISL_MASK[W.at(x, z)]) { bad = true; break; }
+            if (W.isWater(x, z) && len > pond0.r + 2.0) break;
+          }
+          if (bad || len >= r * 2.2) continue;
+          if (!best || len < best.len) best = { ang: ang, len: len };
+        }
+        if (best) {
+          const dxs = Math.cos(best.ang), dzs = Math.sin(best.ang);
+          for (let t2 = 0; t2 <= best.len; t2 += 0.4) {
+            const x = pond0.x + dxs * t2, z = pond0.y + dzs * t2;
+            for (let oz = -1; oz <= 1; oz++) for (let ox = -1; ox <= 1; ox++) {
+              if (Math.abs(ox) + Math.abs(oz) > 1) continue;
+              const ii = W.at(Math.floor(x) + ox, Math.floor(z) + oz); if (ii < 0) continue;
+              if (!ISL_MASK[ii] && W.type[ii] !== T.SEA) continue;
+              W.type[ii] = T.RIVER; W.h[ii] = SEA - 0.30; W.ramp[ii] = 0; W.block[ii] = 0;
+            }
+          }
+          stream = { x: pond0.x, z: pond0.y, ang: best.ang, len: best.len };
+        }
+      }
+      /* ── 5) 선착장 앞 정리(+ 개울이 선착장을 막지 않게) ── */
+      for (let yy = -2; yy <= 1; yy++) for (let xx = -3; xx <= 3; xx++) {
+        const ii2 = W.at(cx2 + xx, dockZ0 + yy);
         if (ii2 >= 0) { W.block[ii2] = 0; if (W.type[ii2] === T.LAKE) W.type[ii2] = T.SAND; }
       }
+      /* ── 6) 바깥 바위섬(작은 섬) 몇 개 — 섬마다 다른 실루엣 ── */
+      const islets = bio.islets != null ? bio.islets : (idx % 2);
+      for (let k = 0; k < islets; k++) {
+        const ang = outA + (RR() - 0.5) * 2.4;
+        const dd = r * (0.92 + RR() * 0.16);
+        const ix = cx2 + Math.cos(ang) * dd, iz = cy2 + Math.sin(ang) * dd;
+        const ir = 1.2 + RR() * 1.6;
+        for (let oz = -3; oz <= 3; oz++) for (let ox = -3; ox <= 3; ox++) {
+          const rr2 = Math.hypot(ox, oz);
+          if (rr2 > ir + 0.7) continue;
+          const ii = W.at(Math.floor(ix) + ox, Math.floor(iz) + oz); if (ii < 0) continue;
+          if (rr2 <= ir) { W.type[ii] = rr2 > ir - 0.9 ? T.SAND : (bio.rockcap ? T.ROCK : T.GRASS); W.h[ii] = SEA + 0.55 + (ir - rr2) * 0.35; }
+          else { W.type[ii] = T.SEA; W.h[ii] = SEA - 0.28; }
+        }
+      }
+      ISL_TINT.push((bio.tint || [1, 1, 1]).map(function (v) { return 1 + (v - 1) * 1.7; }));
+      ISL_CELLS.push(bio.cell || null);
       ISL_SPOTS.push({ id: isl.id, x: cx2, y: cy2, r: r, biome: bio, feature: ISL_FEATURE[idx] || null,
-        bench: { x: cx2, y: cy2 }, pond: { x: pondX, y: pondY },
-        dock: { x: cx2, z: Math.round(dockZ) } });
+        bench: { x: cx2, y: cy2 }, pond: pond0 ? { x: pond0.x, y: pond0.y } : { x: cx2, y: cy2 },
+        ponds: ponds, stream: stream, peaks: peaks, topH: topH,
+        dock: { x: cx2, z: dockZ0 } });
+      /* 섬 하나가 끝날 때마다 자연물을 채운다(청크 인스턴스라 시야 밖은 그리지 않는다) */
+      try { seedIslandNature(idx, cx2, cy2, r, bio, shapeR, topH); } catch (e) { try { console.warn('island nature', e); } catch (e2) { } }
     });
+    /* 바위는 통행 막힘(섬 전체 한 번에) */
+    W.rocks.forEach(function (rk) { const ii = W.at(rk.x, rk.y); if (ii >= 0) W.block[ii] = 1; });
   }
-
   function mulberry32(a) {
     return function () {
       a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -33538,7 +34047,7 @@ window.GLBCHAR = (function () {
     const idx = new Uint16Array(nT * 6);
     let vi = 0, ii = 0;
     function cornerColor(vx, vy, out) {
-      let r = 0, g = 0, b = 0, n = 0;
+      let r = 0, g = 0, b = 0, n = 0, tr = 0, tg = 0, tb = 0;
       for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
         const x = vx + dx, y = vy + dy;
         if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) continue;
@@ -33546,17 +34055,21 @@ window.GLBCHAR = (function () {
         const h = ((Math.imul(i, 2654435761) >>> 0) / 4294967296) - 0.5;
         if (W.ramp[i]) { r += PAL_RAMP[0] + h * 0.05; g += PAL_RAMP[1] + h * 0.05; b += PAL_RAMP[2] + h * 0.045; }
         else { r += PAL[t * 3] + h * 0.05; g += PAL[t * 3 + 1] + h * 0.045; b += PAL[t * 3 + 2] + h * 0.04; }
+        /* 74차 — 서브섬은 섬마다 다른 색조(별빛 밤섬은 푸르게, 사막은 붉게, 설섬은 차갑게) */
+        const mk = ISL_MASK[i];
+        if (mk) { const t3 = ISL_TINT[mk - 1]; tr += t3[0]; tg += t3[1]; tb += t3[2]; }
+        else { tr += 1; tg += 1; tb += 1; }
         n++;
       }
       if (!n) { out[0] = 0.46; out[1] = 0.75; out[2] = 0.31; return out; }
-      out[0] = r / n; out[1] = g / n; out[2] = b / n;
+      out[0] = (r / n) * (tr / n); out[1] = (g / n) * (tg / n); out[2] = (b / n) * (tb / n);
       return out;
     }
     const c4 = [0, 0, 0];
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const i = y * SIZE + x;
-        const uvq = E3D.tileUV(CELL_OF[W.type[i]] || 'grass', (i * 2654435761) >> 5);
+        const uvq = E3D.tileUV(cellForTile(i), (i * 2654435761) >> 5);
         cornerColor(x, y, c4); pos[vi * 3] = x; pos[vi * 3 + 1] = vh(x, y); pos[vi * 3 + 2] = y; col[vi * 3] = c4[0]; col[vi * 3 + 1] = c4[1]; col[vi * 3 + 2] = c4[2]; uv[vi * 2] = uvq[0]; uv[vi * 2 + 1] = uvq[1]; vi++;
         cornerColor(x + 1, y, c4); pos[vi * 3] = x + 1; pos[vi * 3 + 1] = vh(x + 1, y); pos[vi * 3 + 2] = y; col[vi * 3] = c4[0]; col[vi * 3 + 1] = c4[1]; col[vi * 3 + 2] = c4[2]; uv[vi * 2] = uvq[2]; uv[vi * 2 + 1] = uvq[3]; vi++;
         cornerColor(x + 1, y + 1, c4); pos[vi * 3] = x + 1; pos[vi * 3 + 1] = vh(x + 1, y + 1); pos[vi * 3 + 2] = y + 1; col[vi * 3] = c4[0]; col[vi * 3 + 1] = c4[1]; col[vi * 3 + 2] = c4[2]; uv[vi * 2] = uvq[4]; uv[vi * 2 + 1] = uvq[5]; vi++;
@@ -33617,7 +34130,7 @@ window.GLBCHAR = (function () {
       if (TCH.has(key)) { tqIdx++; continue; }
       makeTerrainChunk(q[0], q[1]); made++; tqIdx++;
     }
-    if (tqIdx > 64) { T_QUEUE = T_QUEUE.slice(tqIdx); tqIdx = 0; }
+    if (tqIdx > 64) { T_QUEUE.splice(0, tqIdx); tqIdx = 0; }
     /* 멀어진 청크 해제 */
     TCH.forEach(function (mesh, key) {
       const p = key.split(',');
@@ -33678,9 +34191,11 @@ window.GLBCHAR = (function () {
     const sl = p.sl;
     if (sl == null) return;
     if (kind === 't') {
-      const mm = [ch.trunk, ch.leaves, ch.leaves2];
+      /* 74차 — 둥근 활엽수는 별도 메시를 쓴다 */
+      const rnd = p.kind === 2 && ch.rTrunk;
+      const mm = rnd ? [ch.rTrunk, ch.rLeaf, ch.rLeaf2] : [ch.trunk, ch.leaves, ch.leaves2];
       const base = [p.m1, p.m2, p.m3];
-      for (let k = 0; k < 3; k++) { mm[k].setMatrixAt(sl, hidden ? ZERO_M : base[k]); mm[k].instanceMatrix.needsUpdate = true; }
+      for (let k = 0; k < 3; k++) { if (!mm[k]) continue; mm[k].setMatrixAt(sl, hidden ? ZERO_M : base[k]); mm[k].instanceMatrix.needsUpdate = true; }
     } else {
       const mm = kind === 'r' ? ch.rocks : kind === 'f' ? ch.flowers : ch.bushes;
       mm.setMatrixAt(sl, hidden ? ZERO_M : p.m); mm.instanceMatrix.needsUpdate = true;
@@ -33720,6 +34235,7 @@ window.GLBCHAR = (function () {
     const ch = PCHUNKS.get(key);
     if (!ch) return;
     if (ch.group && propRoot) propRoot.remove(ch.group);
+    if (ch.group) ch.group.children.slice().forEach(function (mm) { try { if (mm.dispose) mm.dispose(); } catch (e3) { } });
     ['trunk', 'leaves', 'leaves2', 'rocks', 'flowers', 'bushes'].forEach(function (k) {
       if (ch[k] && ch[k].dispose) ch[k].dispose();
     });
@@ -33883,7 +34399,9 @@ window.GLBCHAR = (function () {
   }
 
   function buildProps() {
-    /* 1) 청크별 색인 — 나무·바위·꽃·풀숲 */
+    /* 1) 청크별 색인 — 나무·바위·꽃·풀숲
+       74차 — 서브섬 덤불은 섬별 자연물에서 채웠으니 지우지 않고, 본섬 덤불만 새로 찾는다 */
+    const keepB = (W.bushes || []).slice();
     W.bushes = [];
     const rb = mulberry32(9182);
     for (let y = 2; y < SIZE - 2; y += 2) {
@@ -33895,9 +34413,11 @@ window.GLBCHAR = (function () {
         /* 29차 — 건물 입구 앞에는 풀숲을 두지 않는다(문·푯말 가림 방지) */
         if (W.inEntry && W.inEntry(bx, bz)) continue;
         if (W.nearDoor && W.nearDoor(bx, bz)) continue;
+        if (ISL_MASK[i]) continue;                 /* 서브섬은 섬별 자연물이 채운다 */
         if (rb() < 0.055) W.bushes.push({ x: bx, y: bz });
       }
     }
+    W.bushes = keepB.concat(W.bushes);
     PROP_BUSH_LIST = W.bushes;
     /* 58차 — 높은 2·3단 평탄 지대에도 평지처럼 나무·바위·꽃·풀덤불(같은 InstancedMesh 에 더한다) */
     try { decorateHighlands(); PROP_BUSH_LIST = W.bushes; } catch (e) { try { console.warn('highland props', e); } catch (e2) { } }
@@ -33911,6 +34431,22 @@ window.GLBCHAR = (function () {
       }
     }
     indexOf('t'); indexOf('r'); indexOf('f'); indexOf('b');
+    /* 74차 — 새 자연물도 청크별로 모은다(캐기·사라짐은 없는 장식) */
+    (function () {
+      const SPEC = [['l', 'palms'], ['w', 'tufts'], ['w', 'reeds'], ['w', 'corals'],
+        ['o', 'crystals'], ['b2', 'crops'], ['b2', 'deco'], ['b2', 'mush'], ['ms', 'mush']];
+      SPEC.forEach(function (sp) {
+        const arr = W[sp[1]] || [];
+        for (let i2 = 0; i2 < arr.length; i2++) {
+          const p2 = arr[i2];
+          const k2 = pkey(p2.x, p2.y);
+          p2.ck = k2; p2.sl = null;
+          const rec = PRE[k2] || (PRE[k2] = { t: [], r: [], f: [], b: [], w: [], o: [], b2: [], ms: [], l: [] });
+          if (!rec[sp[0]]) rec[sp[0]] = [];
+          rec[sp[0]].push({ m: sp[1], i: i2 });
+        }
+      });
+    })();
     /* 바깥섬 제작대·선착장 (청크와 무관하게 항상) */
     ISL_SPOTS.forEach(function (sp) {
       const h = W.hAt(sp.x + 1, sp.y);
@@ -33940,7 +34476,9 @@ window.GLBCHAR = (function () {
     });
   }
 
-  /* 나무·바위·꽃·풀숲 지오메트리/머티리얼 (한 번만 만든다) */
+  /* 나무·바위·꽃·풀숲 지오메트리/머티리얼 (한 번만 만든다)
+     74차 — 재질 색을 흰색으로 두고 인스턴스 색으로 칠한다(섬마다 다른 나무·꽃 색).
+     기존 모양은 그대로: 예전 재질색을 인스턴스 색에 곱해 같은 빛깔이 나온다. */
   let PG = null;
   function propGeo() {
     if (PG) return PG;
@@ -33953,14 +34491,32 @@ window.GLBCHAR = (function () {
       trunk: new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6),
       leaf: new THREE.ConeGeometry(0.7, 1.6, 7),
       leaf2: new THREE.ConeGeometry(0.5, 1.2, 7),
+      canopy: new THREE.SphereGeometry(0.95, 8, 6),
+      canopy2: new THREE.SphereGeometry(0.62, 7, 5),
       trunkMat: new THREE.MeshToonMaterial({ color: 0x7a5436 }),
-      leafMat: new THREE.MeshToonMaterial({ color: leafCol }),
+      leafMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
+      leafMul: new THREE.Color(leafCol),
       rock: new THREE.DodecahedronGeometry(0.45, 0),
-      rockMat: new THREE.MeshToonMaterial({ color: 0x8f8a80 }),
+      rockMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
+      rockMul: new THREE.Color(0x8f8a80),
       flower: new THREE.SphereGeometry(0.09, 6, 5),
       flowerMat: new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: false }),
       bush: new THREE.SphereGeometry(0.42, 7, 6),
-      bushMat: new THREE.MeshToonMaterial({ color: 0x3f8a3a })
+      bushMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
+      bushMul: new THREE.Color(0x3f8a3a),
+      /* 74차 신규 — 풀더미·갈대·산호(원뿔), 광물(팔면체), 작물·열매·버섯갓(구), 야자수(기둥+잎) */
+      plant: new THREE.ConeGeometry(0.5, 1, 5),
+      plantMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
+      shard: new THREE.OctahedronGeometry(0.5, 0),
+      shardMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
+      berry: new THREE.SphereGeometry(0.5, 6, 5),
+      berryMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
+      pTrunk: new THREE.CylinderGeometry(0.10, 0.17, 1, 6),
+      crown: new THREE.ConeGeometry(1.0, 0.5, 7),
+      palmMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
+      palmTrunkMat: new THREE.MeshToonMaterial({ color: 0x9a7a4a }),
+      stem: new THREE.CylinderGeometry(0.08, 0.10, 1, 5),
+      stemMat: new THREE.MeshToonMaterial({ color: 0xf4ecdc })
     };
     return PG;
   }
@@ -33968,6 +34524,7 @@ window.GLBCHAR = (function () {
   /* 나무·풀숲도 종류별 색으로 구분한다(같은 지오메트리를 색만 바꿔 재사용 — 용량 그대로) */
   const LEAFCOL = [0x3f8a3a, 0x2f7a4a, 0x6aa83a, 0x4f9450, 0x7fae3a];
   const BUSHCOL = [0x3f8a3a, 0x5a9a3a, 0x2f7a52, 0x77a83f];
+  let PROP_ROOT_Y = 0;
   function makePropChunk(key) {
     if (PCHUNKS.has(key)) return;
     const pre = PRE[key];
@@ -33977,34 +34534,74 @@ window.GLBCHAR = (function () {
     const dummy = new THREE.Object3D();
     const col = new THREE.Color();
     const slots = {};
-    /* 나무 3겹 */
+    const surf = function (x, z) { return surfaceY(x, z); };
+    /* 나무 — 뾰족한 침엽수(kind 0·1)와 둥근 활엽수(kind 2)를 따로 묶는다 */
     const nT = pre.t.length;
     if (nT) {
-      const trunk = new THREE.InstancedMesh(g.trunk, g.trunkMat, nT);
-      const leaves = new THREE.InstancedMesh(g.leaf, g.leafMat, nT);
-      const leaves2 = new THREE.InstancedMesh(g.leaf2, g.leafMat, nT);
+      const conif = [], round = [];
+      pre.t.forEach(function (gi) { (W.trees[gi] && W.trees[gi].kind === 2 ? round : conif).push(gi); });
+      const trunk = new THREE.InstancedMesh(g.trunk, g.trunkMat, Math.max(1, conif.length));
+      const leaves = new THREE.InstancedMesh(g.leaf, g.leafMat, Math.max(1, conif.length));
+      const leaves2 = new THREE.InstancedMesh(g.leaf2, g.leafMat, Math.max(1, conif.length));
       trunk.matrixAutoUpdate = leaves.matrixAutoUpdate = leaves2.matrixAutoUpdate = false;
+      trunk.count = leaves.count = leaves2.count = conif.length;
+      pre.t = conif.concat(round);
       pre.t.forEach(function (gi, si) {
         const t = W.trees[gi];
-        const h = surfaceY(t.x, t.y);
-        const sc = t.kind ? 1.35 : 1;
+        const h = surf(t.x, t.y);
+        const sc = (t.kind ? 1.35 : 1) * (t.sc || 1);
         t.sl = si;
         dummy.rotation.set(0, gi * 1.7, 0);
         dummy.scale.set(sc, sc, sc);
+        if (t.c != null) col.setHex(t.c).multiplyScalar(0.96);
+        else col.setHex(LEAFCOL[gi % LEAFCOL.length]).multiply(g.leafMul);
         dummy.position.set(t.x, h + 0.6 * sc - 0.04, t.y); dummy.updateMatrix();
         const gone = isGone('t', gi);
         trunk.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); t.m1 = dummy.matrix.clone();
         dummy.position.set(t.x, h + 1.5 * sc - 0.04, t.y); dummy.updateMatrix();
         leaves.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); t.m2 = dummy.matrix.clone();
-        col.setHex(LEAFCOL[gi % LEAFCOL.length]); leaves.setColorAt(si, col);
+        leaves.setColorAt(si, col);
         dummy.position.set(t.x, h + 2.2 * sc - 0.04, t.y); dummy.updateMatrix();
         leaves2.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); t.m3 = dummy.matrix.clone();
         leaves2.setColorAt(si, col);
       });
+      /* 둥근 활엽수 — 기둥 + 둥근 잎 두 겹(과일나무·벚꽃·숲) */
+      let rTrunk = null, rLeaf = null, rLeaf2 = null;
+      if (round.length) {
+        rTrunk = new THREE.InstancedMesh(g.trunk, g.trunkMat, round.length);
+        rLeaf = new THREE.InstancedMesh(g.canopy, g.leafMat, round.length);
+        rLeaf2 = new THREE.InstancedMesh(g.canopy2, g.leafMat, round.length);
+        rTrunk.matrixAutoUpdate = rLeaf.matrixAutoUpdate = rLeaf2.matrixAutoUpdate = false;
+        round.forEach(function (gi, si) {
+          const t = W.trees[gi];
+          const h = surf(t.x, t.y);
+          const sc = (t.sc || 1) * 1.15;
+          t.sl = si;
+          if (t.c != null) col.setHex(t.c).multiplyScalar(0.98);
+          else col.setHex(LEAFCOL[gi % LEAFCOL.length]).multiply(g.leafMul);
+          dummy.rotation.set(0, gi * 1.7, 0);
+          dummy.scale.set(sc, sc * 1.15, sc);
+          dummy.position.set(t.x, h + 0.7 * sc, t.y); dummy.updateMatrix();
+          const gone2 = isGone('t', gi);
+          rTrunk.setMatrixAt(si, gone2 ? ZERO_M : dummy.matrix); t.m1 = dummy.matrix.clone();
+          dummy.position.set(t.x, h + 1.75 * sc, t.y); dummy.updateMatrix();
+          rLeaf.setMatrixAt(si, gone2 ? ZERO_M : dummy.matrix); t.m2 = dummy.matrix.clone();
+          rLeaf.setColorAt(si, col);
+          dummy.scale.set(sc * 0.8, sc * 0.8, sc * 0.8);
+          dummy.position.set(t.x + 0.25 * sc, h + 2.35 * sc, t.y - 0.15 * sc); dummy.updateMatrix();
+          rLeaf2.setMatrixAt(si, gone2 ? ZERO_M : dummy.matrix); t.m3 = dummy.matrix.clone();
+          rLeaf2.setColorAt(si, col);
+        });
+        if (rLeaf.instanceColor) rLeaf.instanceColor.needsUpdate = true;
+        if (rLeaf2.instanceColor) rLeaf2.instanceColor.needsUpdate = true;
+        grp.add(rTrunk); grp.add(rLeaf); grp.add(rLeaf2);
+      }
       if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
       if (leaves2.instanceColor) leaves2.instanceColor.needsUpdate = true;
       grp.add(trunk); grp.add(leaves); grp.add(leaves2);
       slots.trunk = trunk; slots.leaves = leaves; slots.leaves2 = leaves2;
+      slots.rTrunk = rTrunk; slots.rLeaf = rLeaf; slots.rLeaf2 = rLeaf2;
+      slots.roundSet = round.length;
       grp.userData.trees = true;
     }
     const nR = pre.r.length;
@@ -34015,12 +34612,16 @@ window.GLBCHAR = (function () {
       pre.r.forEach(function (gi, si) {
         const r = W.rocks[gi];
         r.sl = si;
-        dummy.position.set(r.x, surfaceY(r.x, r.y) + r.s * 0.22, r.y);
+        dummy.position.set(r.x, surf(r.x, r.y) + r.s * 0.22, r.y);
         dummy.scale.set(r.s, r.s * 0.8, r.s); dummy.rotation.set(gi, gi * 2, gi * 0.5);
         dummy.updateMatrix();
         const gone = isGone('r', gi);
         rocks.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); r.m = dummy.matrix.clone();
+        if (r.c != null) col.setHex(r.c);
+        else col.setHex(0x8f8a80).multiply(g.rockMul);
+        rocks.setColorAt(si, col);
       });
+      if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
       grp.add(rocks); slots.rocks = rocks;
     }
     const nF = pre.f.length;
@@ -34031,11 +34632,11 @@ window.GLBCHAR = (function () {
       pre.f.forEach(function (gi, si) {
         const f = W.flowers[gi];
         f.sl = si;
-        dummy.position.set(f.x, surfaceY(f.x, f.y) + 0.1, f.y);
+        dummy.position.set(f.x, surf(f.x, f.y) + 0.1, f.y);
         dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
         const gone = isGone('f', gi);
         flowers.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); f.m = dummy.matrix.clone();
-        col.setHex(FCOL[gi % 5]);
+        col.setHex(f.col != null ? f.col : FCOL[gi % 5]);
         flowers.setColorAt(si, col);
       });
       if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
@@ -34049,17 +34650,118 @@ window.GLBCHAR = (function () {
       pre.b.forEach(function (gi, si) {
         const b = W.bushes[gi];
         b.sl = si;
-        dummy.position.set(b.x, surfaceY(b.x, b.y) + 0.2, b.y);
+        dummy.position.set(b.x, surf(b.x, b.y) + 0.2, b.y);
         dummy.scale.set(1, 0.7 + (si % 3) * 0.15, 1); dummy.rotation.set(0, si, 0); dummy.updateMatrix();
         const gone = isGone('p', gi);
         bushes.setMatrixAt(si, gone ? ZERO_M : dummy.matrix); b.m = dummy.matrix.clone();
-        col.setHex(BUSHCOL[si % BUSHCOL.length]); bushes.setColorAt(si, col);
+        if (b.col != null) col.setHex(b.col);
+        else col.setHex(BUSHCOL[si % BUSHCOL.length]).multiply(g.bushMul);
+        bushes.setColorAt(si, col);
       });
       if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true;
       grp.add(bushes); slots.bushes = bushes;
     }
+    /* ── 74차: 풀더미·갈대·산호(원뿔 한 메시) ── */
+    const pw = pre.w || [];
+    if (pw.length) {
+      const inst = new THREE.InstancedMesh(g.plant, g.plantMat, pw.length);
+      inst.matrixAutoUpdate = false;
+      pw.forEach(function (e, si) {
+        const it = (W[e.m] || [])[e.i]; if (!it) return;
+        const wid = it.w != null ? it.w : (e.m === 'reeds' ? 0.34 : e.m === 'corals' ? 1.5 : 1.0);
+        const s = (it.s || 1) * (e.m === 'reeds' ? 1.35 : 1);
+        dummy.position.set(it.x, surf(it.x, it.y) + (e.m === 'corals' ? 0.12 : 0.34) * s, it.y);
+        dummy.scale.set(0.30 * wid * (e.m === 'corals' ? 1 : 1), s * (e.m === 'corals' ? 0.55 : 0.72), 0.30 * wid);
+        dummy.rotation.set(0, si * 1.3, e.m === 'corals' ? 0 : (si % 5 - 2) * 0.06);
+        dummy.updateMatrix();
+        inst.setMatrixAt(si, dummy.matrix);
+        col.setHex(it.c != null ? it.c : 0x4f9450);
+        inst.setColorAt(si, col);
+      });
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      grp.add(inst); slots.plants = inst;
+    }
+    /* ── 광물(팔면체) ── */
+    const po = pre.o || [];
+    if (po.length) {
+      const inst = new THREE.InstancedMesh(g.shard, g.shardMat, po.length);
+      inst.matrixAutoUpdate = false;
+      po.forEach(function (e, si) {
+        const it = (W[e.m] || [])[e.i]; if (!it) return;
+        const s = it.s || 1;
+        dummy.position.set(it.x, surf(it.x, it.y) + 0.34 * s, it.y);
+        dummy.scale.set(0.34 * s, 0.55 * s, 0.34 * s);
+        dummy.rotation.set(0, si * 0.9, 0.12);
+        dummy.updateMatrix();
+        inst.setMatrixAt(si, dummy.matrix);
+        col.setHex(it.c != null ? it.c : 0xbfe8ff);
+        inst.setColorAt(si, col);
+      });
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      grp.add(inst); slots.shards = inst;
+    }
+    /* ── 작물·열매·소품(구) ── */
+    const pb = pre.b2 || [];
+    if (pb.length) {
+      const inst = new THREE.InstancedMesh(g.berry, g.berryMat, pb.length);
+      inst.matrixAutoUpdate = false;
+      pb.forEach(function (e, si) {
+        const it = (W[e.m] || [])[e.i]; if (!it) return;
+        const s = it.s || 1;
+        const sq = it.sq != null ? it.sq : 1;
+        dummy.position.set(it.x, surf(it.x, it.y) + 0.22 * s * sq, it.y);
+        dummy.scale.set(0.34 * s, 0.34 * s * sq, 0.34 * s);
+        dummy.rotation.set(0, si * 0.7, 0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(si, dummy.matrix);
+        col.setHex(it.c != null ? it.c : 0x8ad06a);
+        inst.setColorAt(si, col);
+      });
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      grp.add(inst); slots.berries = inst;
+    }
+    /* ── 버섯 기둥 ── */
+    const pms = pre.ms || [];
+    if (pms.length) {
+      const inst = new THREE.InstancedMesh(g.stem, g.stemMat, pms.length);
+      inst.matrixAutoUpdate = false;
+      pms.forEach(function (e, si) {
+        const it = (W[e.m] || [])[e.i]; if (!it) return;
+        const s = it.s || 1;
+        dummy.position.set(it.x, surf(it.x, it.y) + 0.16 * s, it.y);
+        dummy.scale.set(1, 0.34 * s, 1);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(si, dummy.matrix);
+      });
+      grp.add(inst);
+    }
+    /* ── 야자수(기둥 + 잎 우산) ── */
+    const pl = pre.l || [];
+    if (pl.length) {
+      const trunk = new THREE.InstancedMesh(g.pTrunk, g.palmTrunkMat, pl.length);
+      const crown = new THREE.InstancedMesh(g.crown, g.palmMat, pl.length);
+      trunk.matrixAutoUpdate = crown.matrixAutoUpdate = false;
+      pl.forEach(function (e, si) {
+        const it = (W.palms || [])[e.i]; if (!it) return;
+        const h = surf(it.x, it.y);
+        const sc = (it.sc || 1);
+        dummy.rotation.set(it.tilt || 0, si * 1.7, (it.tilt || 0) * 0.6);
+        dummy.scale.set(sc, sc, sc);
+        dummy.position.set(it.x, h + 1.25 * sc, it.y); dummy.updateMatrix();
+        trunk.setMatrixAt(si, dummy.matrix);
+        dummy.position.set(it.x + (it.tilt || 0) * 1.6, h + 2.45 * sc, it.y + (it.tilt || 0) * 0.8); dummy.updateMatrix();
+        crown.setMatrixAt(si, dummy.matrix);
+        col.setHex(0x4fa03a);
+        crown.setColorAt(si, col);
+      });
+      if (crown.instanceColor) crown.instanceColor.needsUpdate = true;
+      grp.add(trunk); grp.add(crown);
+    }
     propRoot.add(grp);
-    PCHUNKS.set(key, { group: grp, trunk: slots.trunk, leaves: slots.leaves, leaves2: slots.leaves2, rocks: rocks, flowers: flowers, bushes: bushes });
+    PCHUNKS.set(key, { group: grp, trunk: slots.trunk, leaves: slots.leaves, leaves2: slots.leaves2,
+      rTrunk: slots.rTrunk, rLeaf: slots.rLeaf, rLeaf2: slots.rLeaf2, roundSet: slots.roundSet || 0,
+      rocks: rocks, flowers: flowers, bushes: bushes });
   }
   function isGone(kind, i) {
     const G2 = PS.gone && PS.gone[kind];
@@ -34095,10 +34797,10 @@ window.GLBCHAR = (function () {
       if (d > PROP_VIEW + 1) {
         if (ch.group) {
           propRoot.remove(ch.group);
-          if (ch.trunk) { ch.trunk.dispose && ch.trunk.dispose(); }
-          if (ch.rocks) ch.rocks.dispose && ch.rocks.dispose();
-          if (ch.flowers) ch.flowers.dispose && ch.flowers.dispose();
-          if (ch.bushes) ch.bushes.dispose && ch.bushes.dispose();
+          /* 74차 — 나무·바위·꽃·덤불뿐 아니라 섬별 새 자연물(야자·버섯·산호·작물·광물·풀더미)까지
+             인스턴스 버퍼를 모두 해제한다(섬을 오래 돌아다녀도 GPU 메모리가 쌓이지 않게) */
+          ch.group.children.slice().forEach(function (mm) { try { if (mm.dispose) mm.dispose(); } catch (e3) { } });
+          if (ch.group.clear) ch.group.clear();
         }
         /* 자연물이 없는 빈 청크({group:null})도 함께 지운다 —
            예전에는 빈 청크를 남겨 두어 섬을 오래 돌아다니면 PCHUNKS 가 끝없이 커졌다 */
@@ -47218,9 +47920,24 @@ window.GLBCHAR = (function () {
       updateCamera(0, true); saveState(); updateHUD();
       const bio = target.spot.biome || biomeOf(target.id);
       const isl = CAT.islands.find(function (x) { return x.id === target.id; }) || { name: target.name || '바깥섬', mats: [] };
+      /* 74차 — 섬마다 달라진 자연(꽃밭·야자수·작물·버섯·산호·광석·개울)과 대표 포켓몬을 함께 알려 준다 */
+      const sp0 = target.spot || null;
+      const nat = [];
+      if (bio.palm) nat.push('야자수');
+      if (bio.cherry) nat.push('벚꽃나무');
+      if ((bio.flowers2 || 0) > 120) nat.push('꽃밭');
+      if (bio.crop) nat.push('작물 밭');
+      if ((bio.mush || 0) > 20) nat.push('버섯');
+      if (bio.coral) nat.push('산호초');
+      if (bio.crystal) nat.push('광석');
+      if (sp0 && sp0.stream) nat.push('섬을 가로지르는 개울');
+      if (sp0 && (sp0.peaks || []).length) nat.push('구릉');
+      const spc = (bio.species || []).slice(0, 3).join('·');
       showDialog('⛵ ' + esc(isl.name),
         '라프라스가 신나는 노래와 함께 ' + esc(isl.name) + '에 도착했어요!<br>' +
         '이 섬은 <b>' + esc(bio.theme) + '</b> (기후 ' + esc(bio.climate || '온화') + ') — ' + esc((bio.types || []).join('·')) + ' 타입 포켓몬과 ' + esc((bio.bug || []).slice(0, 2).join('·')) + ' 곤충이 살아요.<br>' +
+        (spc ? '이 섬에서 자주 보이는 포켓몬: <b>' + esc(spc) + '</b><br>' : '') +
+        (nat.length ? '섬을 채운 자연: ' + esc(nat.join('·')) + '<br>' : '') +
         '기본 제작대에서 ' + (isl.mats || []).join('·') + '을(를) 모아 보세요.<br><br><i>(돌아가려면 남쪽 선착장의 라프라스 선장에게 말을 걸어요)</i>',
         [{ label: esc(isl.name) + ' 둘러보기', run: closeDialog }]);
       toast('⛵ ' + isl.name + '에 도착했어요!');
@@ -51470,6 +52187,7 @@ window.GLBCHAR = (function () {
     try {
       W.buildings.length = 0; W.trees.length = 0; W.rocks.length = 0; W.flowers.length = 0;
       if (W.farmPlots) W.farmPlots.length = 0;
+      ISL_DECOR_KEYS.forEach(function (k2) { if (W[k2]) W[k2].length = 0; });
       ISL_SPOTS.length = 0;
       W.type.fill(0); W.h.fill(0); W.block.fill(0); W.ramp.fill(0);
       W.ready = false;
@@ -53238,7 +53956,13 @@ window.GLBCHAR = (function () {
       if (!fresh.length) return;
       pool = fresh;
     }
-    if (bio && bio.types && bio.types.length) {
+    /* 74차 — 섬 이름에 맞는 대표 포켓몬(피카츄의 섬=피카츄·라이츄…)이 먼저 찾아온다 */
+    var namedHit = 0;
+    if (bio && bio.species && bio.species.length) {
+      var named = pool.filter(function (p) { return bio.species.indexOf(p.k) >= 0; });
+      if (named.length >= 2) { pool = named; namedHit = named.length; }
+    }
+    if (!namedHit && bio && bio.types && bio.types.length) {
       var typed = pool.filter(function (p) {
         return (p.t || []).some(function (t) { return bio.types.indexOf(t) >= 0; });
       });
@@ -53806,6 +54530,7 @@ window.GLBCHAR = (function () {
       PS = defaultState(); PS.charCreated = false; DIRTY = false;
       try {
         W.buildings.length = 0; W.trees.length = 0; W.rocks.length = 0; W.flowers.length = 0; W.farmPlots.length = 0;
+        ISL_DECOR_KEYS.forEach(function (k2) { if (W[k2]) W[k2].length = 0; });
         ISL_SPOTS.length = 0;
         W.type.fill(0); W.h.fill(0); W.block.fill(0); W.ramp.fill(0);
         W.ready = false;
@@ -56001,8 +56726,106 @@ window.GLBCHAR = (function () {
         return ISL_SPOTS.map(function (sp) {
           return { id: sp.id, x: sp.x, z: sp.y, r: sp.r, area: Math.round(Math.PI * sp.r * sp.r),
             theme: sp.biome.theme, climate: sp.biome.climate, types: sp.biome.types, bug: sp.biome.bug, plant: sp.biome.plant,
-            trees: sp.biome.trees, flowers: sp.biome.flowers, rocks: sp.biome.rocks };
+            trees: sp.biome.trees, flowers: sp.biome.flowers, rocks: sp.biome.rocks,
+            topH: sp.topH, peaks: (sp.peaks || []).length, ponds: (sp.ponds || []).length, stream: !!sp.stream,
+            cell: sp.biome.cell || null, tint: sp.biome.tint || null };
         });
+      },
+      /* 74차 검증용 — 섬마다 실제로 놓인 자연물 수(반경 안) + 서식 종 */
+      d74: {
+        counts: function () {
+          return ISL_SPOTS.map(function (sp) {
+            const c = { id: sp.id, theme: sp.biome.theme };
+            W.trees.forEach(function (p) { if (Math.hypot(p.x - sp.x, p.y - sp.y) < sp.r + 2) c.trees = (c.trees || 0) + 1; });
+            W.rocks.forEach(function (p) { if (Math.hypot(p.x - sp.x, p.y - sp.y) < sp.r + 2) c.rocks = (c.rocks || 0) + 1; });
+            W.flowers.forEach(function (p) { if (Math.hypot(p.x - sp.x, p.y - sp.y) < sp.r + 2) c.flowers = (c.flowers || 0) + 1; });
+            W.bushes.forEach(function (p) { if (Math.hypot(p.x - sp.x, p.y - sp.y) < sp.r + 2) c.bushes = (c.bushes || 0) + 1; });
+            ['palms', 'mush', 'corals', 'reeds', 'crops', 'crystals', 'tufts', 'deco'].forEach(function (k) {
+              (W[k] || []).forEach(function (p) { if (Math.hypot(p.x - sp.x, p.y - sp.y) < sp.r + 3) c[k] = (c[k] || 0) + 1; });
+            });
+            return c;
+          });
+        },
+        species: function () {
+          return ISL_SPOTS.map(function (sp) {
+            const want = (sp.biome.species || []);
+            const hit = (window.POKOPIA || []).filter(function (p) { return want.indexOf(p.k) >= 0; });
+            return { id: sp.id, want: want.length, hit: hit.length, names: hit.map(function (p) { return p.k; }) };
+          });
+        },
+        cells: function () { return ISL_CELLS.map(function (c, i) { return { id: i + 1, cell: c, tint: ISL_TINT[i] }; }); },
+        types: function () {
+          return ISL_SPOTS.map(function (sp) {
+            const o = {};
+            for (let z = Math.floor(sp.y - sp.r); z <= sp.y + sp.r; z++) for (let x = Math.floor(sp.x - sp.r); x <= sp.x + sp.r; x++) {
+              const i = W.at(x, z); if (i < 0) continue;
+              o[W.type[i]] = (o[W.type[i]] || 0) + 1;
+            }
+            return { id: sp.id, t: o };
+          });
+        },
+        chunkDump: function (id) {
+          const sp = ISL_SPOTS.find(function (x) { return x.id === id; }) || { x: P.pos.x, z: P.pos.z };
+          const cx = Math.floor(sp.x / PCH), cy = Math.floor(sp.y / PCH);
+          const out = [];
+          for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+            const k = (cx + dx) + ',' + (cy + dz);
+            const ch = PCHUNKS.get(k);
+            const pre = PRE[k];
+            out.push({ k: k, built: !!ch, empty: ch ? !!ch.empty : null,
+              kids: ch && ch.group ? ch.group.children.map(function (m) { return (m.isInstancedMesh ? 'I' : 'M') + (m.count != null ? m.count : 1); }) : null,
+              pre: pre ? pre.t.length + '/' + pre.r.length + '/' + pre.f.length + '/' + pre.b.length + '/' + (pre.w || []).length : null });
+          }
+          return { center: [cx, cy], chunks: out };
+        },
+        mem: function () {
+          try {
+            const i = G.renderer.info;
+            return { geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs ? i.programs.length : null,
+              calls: i.render.calls, tris: i.render.triangles, pchunks: PCHUNKS.size, tchunks: TCH.size };
+          } catch (e) { return '' + e; }
+        },
+        treeIndex: function () {
+          let sum = 0, nk = 0;
+          Object.keys(PRE).forEach(function (k) { sum += PRE[k].t.length; nk++; });
+          return { trees: W.trees.length, indexed: sum, chunks: nk, built: PCHUNKS.size, preKeys: Object.keys(PRE).length };
+        },
+        chunkiness: function (id) {
+          const sp = ISL_SPOTS.find(function (x) { return x.id === id; }); if (!sp) return null;
+          const near = [];
+          W.trees.forEach(function (t) { if (Math.hypot(t.x - sp.x, t.y - sp.y) < 16) near.push([+t.x.toFixed(1), +t.y.toFixed(1), t.kind]); });
+          const keys = [], pk = [];
+          for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+            const k = (Math.floor(sp.x / PCH) + dx) + ',' + (Math.floor(sp.y / PCH) + dz);
+            keys.push({ key: k, pre: PRE[k] ? { t: PRE[k].t.length, r: PRE[k].r.length, f: PRE[k].f.length, b: PRE[k].b.length, w: (PRE[k].w || []).length, l: (PRE[k].l || []).length } : null, built: PCHUNKS.has(k) });
+          }
+          return { id: id, treesNear: near.length, sample: near.slice(0, 6), keys: keys };
+        },
+        sampleH: function (id) {
+          const sp = ISL_SPOTS.find(function (x) { return x.id === id; }); if (!sp) return null;
+          const out = [];
+          for (let dz = -6; dz <= 6; dz += 2) {
+            const row = [];
+            for (let dx = -6; dx <= 6; dx += 2) row.push([W.typeAt(sp.x + dx, sp.y + dz), +W.hAt(sp.x + dx, sp.y + dz).toFixed(2)]);
+            out.push(row);
+          }
+          return out;
+        },
+        water: function () {
+          const out = {};
+          ISL_SPOTS.forEach(function (sp) {
+            const o = { lake: 0, river: 0, sand: 0, land: 0, path: 0, farm: 0, farmCrops: 0 };
+            for (let z = Math.floor(sp.y - sp.r - 2); z <= sp.y + sp.r + 2; z++) for (let x = Math.floor(sp.x - sp.r - 2); x <= sp.x + sp.r + 2; x++) {
+              const i = W.at(x, z); if (i < 0) continue;
+              const t = W.type[i];
+              if (t === T.LAKE) o.lake++; else if (t === T.RIVER) o.river++; else if (t === T.SAND) o.sand++;
+              else if (t === T.PATH) o.path++; else if (t === T.FARM) o.farm++;
+              else if (!W.isWater(x, z)) o.land++;
+            }
+            out[sp.id] = o;
+          });
+          return out;
+        }
       },
       gotoIsland: function (id) {
         var sp = ISL_SPOTS.find(function (x) { return x.id === id; });
