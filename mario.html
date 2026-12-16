@@ -5071,6 +5071,8 @@ const Field = {
     sw.on = true; sw.hitT = 1;
     Snd.sfx('block');
     S.coins += 8;
+    const sm = zoneMission(this.zone);
+    if (sm.sw.indexOf(sw.i) < 0) sm.sw.push(sw.i);
     FX.burst(sw.x + sw.w / 2, sw.y, 20, { col: ['#ffe066', '#9fe6ff', '#fff'], life: 0.6, speed: 210, grav: 200 });
     const on = this.switches.filter((s) => s.on).length;
     UI.toast('🔧 봉인 스위치 ' + on + '/2 켜짐 · 코인 8', 1600);
@@ -7059,7 +7061,7 @@ const Mini = {
       this.memStart();
     } else if (kind === 'target') {
       this.shots = 8; this.shotsLeft = 8; this.totalGoal = 8; this.bull = 0;
-      this.tgt = { x: W / 2, dir: 1, speed: 210 };
+      this.tgt = { x: W / 2 + (Math.random() < 0.5 ? -1 : 1) * (150 + Math.random() * 130), dir: Math.random() < 0.5 ? -1 : 1, speed: 210 };
     }
     Snd.play('minigame');
   },
