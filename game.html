@@ -127,8 +127,9 @@
   /* 69차 — 박물관 전시물 그림·설명 팝업 (70차 뒤에 들어가 화면 표기는 v71)
      74차 — 박물관 나가기(문 앞 '나가기' 우선)·꽃 기증(식물 계열 전부) 수정 + 민물고기 23·전갈·벌·타란튤라 그림 추가(72차 2D 일러스트 284 + 26 = 310장)
      74차 — 집 1층 좌·우·뒤 방 → 2층 / 안내소 임무 조건 충족 시 문제→즉시 확장·건설 / 피크닉 차례 울기·자리 분리 / 은 획득
-     75차 — 서브섬 20곳 자연 배경·생태계 전면 개편(섬 모양·해안선·구릉·오솔길·개울·바닥결·색조, 섬별 꽃·나무·작물·바위·버섯·산호·광석·소품·대표 포켓몬) */
-  var V = 'v76';
+     75차 — 서브섬 20곳 자연 배경·생태계 전면 개편(섬 모양·해안선·구릉·오솔길·개울·바닥결·색조, 섬별 꽃·나무·작물·바위·버섯·산호·광석·소품·대표 포켓몬)
+     77차 — 집 확장 방 크기(확장 전 집과 같은 11×9)·벽지·바닥만 있는 빈 방·집 밖 외관은 원래 모양 그대로 조금만 커지게 */
+  var V = 'v77';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -20494,6 +20495,14 @@ window.HERO3D = (function () {
   }
 
   function inRoomV(nx, nz) {
+    /* 77차 — 확장 방도 걸을 수 있다(실제 이동 판정 inRoom 과 같은 범위) */
+    if (INT.walkRects && INT.walkRects.length) {
+      for (let i = 0; i < INT.walkRects.length; i++) {
+        const r = INT.walkRects[i];
+        if (nx > r.x0 && nx < r.x1 && nz > r.z0 && nz < r.z1) return true;
+      }
+      return false;
+    }
     return nx > -ROOM.w / 2 + 0.45 && nx < ROOM.w / 2 - 0.45 && nz > -ROOM.d / 2 + 0.45 && nz < ROOM.d / 2 - 0.3;
   }
   function interiorAction() {
@@ -35376,38 +35385,16 @@ window.GLBCHAR = (function () {
           const lbl = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.30, 0.05), new THREE.MeshToonMaterial({ color: 0x6A5A4A }));
           lbl.position.set(w * 0.42, 0.16, d / 2 + 0.10); g.add(lbl);
         }
-        /* ── 74차 — 1층 좌·우·뒤 방(현관 쪽은 그대로) ──
-           레벨이 오를 때마다 방이 하나씩 붙고, 세 방이 다 붙어야 2층이 올라간다. */
+        /* ── 77차 — 집 밖 외관: 원래 집 모양 그대로, 증축한 만큼만 '조금' 커진다 ──
+           사용자: "집밖에서 볼때는 원래 집의 형태는 그대로이면서 크기만 조금 커진걸로 보이게"
+           · 74차처럼 옆에 별채(작은 상자+뿔지붕)를 붙이지 않는다.
+           · 지붕·벽·창문·문·현관의 비율은 그대로 두고 전체만 살짝 키운다
+             (방 1개마다 +4%, 층이 늘 때마다 +3%, 최대 1.18배).
+           · 현관 앞 좌표(b.entryZ)도 키운 만큼 같이 잡아 문 앞 진입 판정이 어그나지 않게 한다. */
         (function () {
-          const wings = houseWingsActive();
-          const bodyMat2 = new THREE.MeshToonMaterial({ color: new THREE.Color(b.color || '#F2D9B0') });
-          const bandMat2 = new THREE.MeshToonMaterial({ color: 0xFBF3E2 });
-          const roofMat2 = new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol), flatShading: true });
-          const glassMat2 = new THREE.MeshBasicMaterial({ color: 0xCFEFFF });
-          const addSide = function (sd, bw, bd, px, pz) {
-            const wg = new THREE.Group();
-            wg.position.set(px, 0, pz);
-            const box = new THREE.Mesh(new THREE.BoxGeometry(bw, 2.2, bd), bodyMat2);
-            box.position.y = 1.3; box.castShadow = true; box.receiveShadow = true; wg.add(box);
-            const band = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.05, 0.10, bd + 0.05), bandMat2);
-            band.position.y = 2.34; wg.add(band);
-            const rf = new THREE.Mesh(new THREE.ConeGeometry(Math.max(bw, bd) * 0.74, 1.2, 4), roofMat2);
-            rf.position.y = 3.02; rf.rotation.y = Math.PI / 4; rf.castShadow = true; wg.add(rf);
-            /* 방 창문 — 밖에서도 '방'이 붙은 게 보이게 */
-            const win = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.54), glassMat2);
-            if (sd === 'w') { win.position.set(-bw / 2 - 0.012, 1.42, 0); win.rotation.y = -Math.PI / 2; }
-            else if (sd === 'e') { win.position.set(bw / 2 + 0.012, 1.42, 0); win.rotation.y = Math.PI / 2; }
-            else { win.position.set(0, 1.42, -bd / 2 - 0.012); win.rotation.y = Math.PI; }
-            wg.add(win);
-            /* 본채와 잇는 낮은 연결부 — 두 벽 사이가 벌어져 보이지 않게 */
-            const link = new THREE.Mesh(new THREE.BoxGeometry(sd === 'n' ? 1.5 : 1.15, 1.95, sd === 'n' ? 1.15 : 1.5), bandMat2);
-            link.position.set(sd === 'w' ? bw / 2 : sd === 'e' ? -bw / 2 : 0, 1.15, sd === 'n' ? bd / 2 : 0);
-            wg.add(link);
-            g.add(wg);
-          };
-          if (wings.w) addSide('w', 2.0, Math.max(2.4, d * 0.72), -(w / 2 + 1.0 - 0.12), 0);
-          if (wings.e) addSide('e', 2.0, Math.max(2.4, d * 0.72), (w / 2 + 1.0 - 0.12), 0);
-          if (wings.n) addSide('n', Math.max(2.4, w * 0.56), 2.0, 0, -(d / 2 + 1.0 - 0.12));
+          const k = houseScale();
+          if (Math.abs(k - 1) > 0.0005) g.scale.setScalar(k);
+          b.entryZ = en.face * k;
         })();
       } else if (b.kind === 'info') {
         /* 안내소 — 3층 시계탑 */
@@ -35580,13 +35567,16 @@ window.GLBCHAR = (function () {
   function homeDoorPos() {
     const b = homeBuilding();
     if (!b) return { x: CX, z: CY + 6 };
-    return { x: b.cx, z: b.ty + b.h + 1.2 };
+    /* 77차 — 집이 커진 만큼 현관 앞으로 더 나와 선다(건물에 끼지 않게) */
+    const front = (b.entryZ != null ? b.entryZ : (b.h * 0.86) / 2);
+    return { x: b.cx, z: b.cy + Math.max(b.h / 2 + 1.2, front + PLAYER_R + 0.42) };
   }
   function buildMailbox() {
     if (!G || G.fallback || !buildingRoot) return;
     const b = homeBuilding(); if (!b) return;
     if (mailboxObj && mailboxObj.parent) mailboxObj.parent.remove(mailboxObj);
-    const p = { x: b.cx - 1.7, z: b.ty + b.h + 0.9 };
+    const front = (b.entryZ != null ? b.entryZ : (b.h * 0.86) / 2);
+    const p = { x: b.cx - 1.7, z: b.cy + Math.max(b.h / 2 + 0.9, front + 0.5) };
     W.mailbox = p;
     const g = new THREE.Group();
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.0, 6), new THREE.MeshToonMaterial({ color: 0x8A6A4A }));
@@ -36083,6 +36073,25 @@ window.GLBCHAR = (function () {
     INT_CAM.dist = Math.max(6.5, Math.min(46, Math.max(dh, dv) * INT_CAM_K));
     return INT_CAM.dist;
   }
+  /* 77차 — 실내 벽 감추기.
+     벽마다 '방 안쪽을 보는 면'을 적어 두고, 주인공은 그 면 안쪽에 있는데 카메라만 바깥으로
+     넘어간 벽은 잠깐 감춘다. 방이 여러 개(좌·우·뒤)로 나뉜 집에서도 방 안이 벽에 가리지 않는다. */
+  function intHideWalls(cx, cz) {
+    const L = INT.walls;
+    if (!L || !L.length) return;
+    const px = P.pos.x, pz = P.pos.z;
+    for (let i = 0; i < L.length; i++) {
+      const w = L[i], s = w.sides || [];
+      let hide = false;
+      for (let k = 0; k < s.length; k++) {
+        const pc = (px - w.x) * s[k][0] + (pz - w.z) * s[k][1];
+        if (pc <= 0.05) continue;                      /* 주인공이 이 벽 안쪽에 없다 */
+        const cc = (cx - w.x) * s[k][0] + (cz - w.z) * s[k][1];
+        if (cc < -0.05) { hide = true; break; }        /* 카메라만 벽 밖 */
+      }
+      w.m.visible = !hide;
+    }
+  }
   function updateCamera(dt, snap) {
     /* 검증용 카메라 고정(24차) — fitView가 3초마다 거리를 되돌리는 것을 막는다 */
     if (CAMLOCK.on) { LOOK.dist = CAMLOCK.d; LOOK.pitch = CAMLOCK.p; if (CAMLOCK.yaw != null) LOOK.yaw = CAMLOCK.yaw; }
@@ -36100,21 +36109,23 @@ window.GLBCHAR = (function () {
         const horizI = Math.max(Math.cos(pitchI), 0.035);
         /* 74차 — 1층 좌·우·뒤 방(윙)이 붙은 집은 방이 본채 밖에 따로 있어서,
            카메라가 방 중앙(0,0)에 고정되면 방에 들어가도 화면에 안 보인다.
-           그래서 방 경계(INT.bounds)가 있으면 플레이어를 따라가되, 벽 밖으로는 나가지 않게 잡아 준다. */
-        let fx = 0, fz = 0, Di2 = Di, pitch2 = pitchI;
+           그래서 방 경계(INT.bounds)가 있으면 플레이어를 따라간다.
+           77차 — 확장 방 하나가 본채와 같은 크기가 돼서 방마다 거리·시선을 줄이지 않고 그대로 본다.
+           대신 카메라가 벽 뒤로 넘어가면 그 벽만 잠깐 감춘다(intHideWalls). */
+        let fx = 0, fz = 0;
         if (INT.bounds) {
           const b = INT.bounds;
-          fx = Math.max(b.x0 + 2.8, Math.min(b.x1 - 2.8, camTarget.x));
-          fz = Math.max(b.z0 + 2.4, Math.min(b.z1 - 2.4, camTarget.z));
-          /* 방(윙) 안에 있으면 그 방에 맞게 더 가까이·더 위에서 본다(본채 벽에 가리지 않게) */
-          if (fz < -ROOM.d / 2 + 0.6) { Di2 = Di * 0.44; pitch2 = Math.max(pitchI, 1.32); }
-          else if (fx < -ROOM.w / 2 + 0.6 || fx > ROOM.w / 2 - 0.6) { Di2 = Di * 0.50; pitch2 = Math.max(pitchI, 1.25); }
+          fx = Math.max(b.x0 + 0.6, Math.min(b.x1 - 0.6, camTarget.x));
+          fz = Math.max(b.z0 + 0.6, Math.min(b.z1 - 0.6, camTarget.z));
         }
-        const horiz2 = Math.max(Math.cos(pitch2), 0.035);
-        const cxi = fx + Math.sin(LOOK.yaw) * horiz2 * Di2;
-        const cyi = Math.sin(pitch2) * Di2 + 0.4;
-        const czi = fz + Math.cos(LOOK.yaw) * horiz2 * Di2;
+        /* 77차 — 모눈 방꾸미기 중에는 꾸미는 방을 화면 가운데에 둔다 */
+        if (DC.on) { fx = DC.cx || 0; fz = DC.cz || 0; }
+        const horiz2 = Math.max(Math.cos(pitchI), 0.035);
+        const cxi = fx + Math.sin(LOOK.yaw) * horiz2 * Di;
+        const cyi = Math.sin(pitchI) * Di + 0.4;
+        const czi = fz + Math.cos(LOOK.yaw) * horiz2 * Di;
         G.camera.position.set(cxi, cyi, czi);
+        intHideWalls(cxi, czi);
         /* 60차 — 모눈 방꾸미기에서는 아래 조작 시트에 가리지 않게 방을 화면 위쪽에 모은다 */
         G.camera.lookAt(fx, 0.75 + (DC.on ? (DC.lookDY || 0) : 0), fz + (DC.on ? (DC.lookDZ || 0) : 0));
         if (G.sun) { G.sun.position.set(camTarget.x - 18, 34, camTarget.z + 12); G.sun.target.position.set(camTarget.x, 0, camTarget.z); G.sun.target.updateMatrixWorld(); }
@@ -37224,7 +37235,9 @@ window.GLBCHAR = (function () {
   function nearBuilding() {
     for (let i = 0; i < W.buildings.length; i++) {
       const b = W.buildings[i];
-      if (P.pos.x > b.tx - 1.2 && P.pos.x < b.tx + b.w + 1.2 && P.pos.z > b.ty - 1.2 && P.pos.z < b.ty + b.h + 1.6) return b;
+      /* 77차 — 집은 증축 단계만큼 커지므로 현관 앞 여유를 그만큼 늘린다 */
+      const padF = b.kind === 'home' ? 1.6 + ((b.entryZ || 0) - (b.h * 0.86) / 2) * 0.9 : 1.6;
+      if (P.pos.x > b.tx - 1.2 && P.pos.x < b.tx + b.w + 1.2 && P.pos.z > b.ty - 1.2 && P.pos.z < b.ty + b.h + padF) return b;
     }
     return null;
   }
@@ -46330,11 +46343,17 @@ window.GLBCHAR = (function () {
        맞히면 그 자리에서 즉시 방/층이 지어진다(기다리는 공사 시간 없음). */
   const HOUSE_WING_ORDER = ['w', 'e', 'n'];
   const HOUSE_WING_INFO = {
-    w: { name: '왼쪽 방', icon: '🛋️', floor: 0xEAD8BE, props: ['sofa:-0.4:-2.2', 'table:0.2:0.6', 'lamp:2.0:2.0', 'shelf:2.0:-2.2'] },
-    e: { name: '오른쪽 방', icon: '🛏️', floor: 0xE6DCC8, props: ['bed:-0.8:-1.9', 'table:1.6:1.2', 'plant:2.0:2.2', 'shelf:2.0:-2.2'] },
-    n: { name: '뒤쪽 방', icon: '📚', floor: 0xE4D6C4, props: ['bookshelf:0:-2.2', 'table:0:0.9', 'chair:0:2.1', 'artframe:2.2:-2.35'] }
+    w: { name: '왼쪽 방', icon: '🛋️' },
+    e: { name: '오른쪽 방', icon: '🛏️' },
+    n: { name: '뒤쪽 방', icon: '📚' }
   };
   function houseWingCount() { return Math.max(0, Math.min(3, (PS && PS.houseWings) | 0)); }
+  /* 77차 — 집 밖에서 보이는 '조금 커진' 정도. 방 1개 +4%, 층 1개 +3% (최대 1.18배) */
+  function houseScale() {
+    const w = houseWingCount();
+    const f = Math.max(1, Math.min(3, PS.houseFloors || 1));
+    return Math.round((1 + 0.04 * w + 0.03 * (f - 1)) * 1000) / 1000;
+  }
   function houseWingsActive() {
     const n = houseWingCount();
     return { w: n >= 1, e: n >= 2, n: n >= 3 };
@@ -46458,7 +46477,8 @@ window.GLBCHAR = (function () {
       '재료: ' + matTxt + '<br>비용: 🪙 ' + fmt(up.coin) + '<br><br>' +
       (miss.length ? '아직 모자란 것: <b>' + miss.join(' · ') + '</b><br><br>'
         : '✅ <b>조건을 다 채웠어요 — 문제를 맞히면 바로 지어져요.</b><br><br>') +
-      '1층은 현관(앞)을 빼고 <b>왼쪽 → 오른쪽 → 뒤쪽</b> 방을 차례로 붙이고, 세 방이 다 붙어야 2층으로 올라가요.',
+      '1층은 현관(앞)을 빼고 <b>왼쪽 → 오른쪽 → 뒤쪽</b> 방을 차례로 붙이고, 세 방이 다 붙어야 2층으로 올라가요.<br>' +
+      '<small>방 하나는 확장 전 집과 <b>같은 크기(11×9m)</b>이고, <b>기본 벽지·바닥만 깔린 빈 방</b>으로 열려요 — 가구는 🎨 모눈 방꾸미기로 직접 놓아요. 집 밖에서는 원래 집 모양 그대로 조금만 커져 보여요.</small>',
       [{ label: miss.length ? '조건 부족' : '📖 학습문제 풀고 증축하기', run: function () { closeDialog(); doHouseUpgrade(); } },
        { label: '닫기', run: closeDialog }]);
   }
@@ -48470,9 +48490,11 @@ window.GLBCHAR = (function () {
            방꾸미기 「기본 배치 가구」 목록에만 유령처럼 잡혔다(사용자 지적).
            집에는 조리대를 두지 않고, 실제로 그려지는 가구만 목록에 올린다. */
         1: { name: '재민이의 집 1층', ft: 'homeOak', wt: 'homeCream', props: ['rug:0:0.6', 'bed:-3.4:-2.6', 'table:1.6:-1.0', 'chair:1.6:0.2', 'plant:-4.4:2.6', 'shelf:4.2:-2.8'] },
-        2: { name: '재민이의 집 2층 (침실)', floor: 0xE8D0F0, light: 0xffe8ff, ft: 'homeSkyWood', wt: 'homeSky', props: ['rug:0:1.0', 'bed:-3.2:-2.4', 'bed:0.6:-2.4', 'table:3.6:-0.6', 'chair:3.6:0.6', 'shelf:-4.6:-2.6', 'plant:4.4:2.8'] },
-        3: { name: '재민이의 집 3층 (다락방)', floor: 0xDCC8A8, light: 0xffe0b0, ft: 'homeAttic', wt: 'homeStar', props: ['rug:0:0', 'table:0:-1.6', 'chair:0:-0.2', 'shelf:-4.2:-2.6', 'shelf:4.2:-2.6', 'plant:-4.4:2.6'] },
-        '-1': { name: '재민이의 집 지하 창고', floor: 0x8A8A96, wall: 0xA8A8B4, light: 0xc8d8ff, ft: 'homeStone', wt: 'homeStoneW', props: ['shelf:-4.2:-2.8', 'shelf:-2.6:-2.8', 'shelf:2.6:-2.8', 'shelf:4.2:-2.8', 'table:0:0.4', 'lamp:4.4:2.6'] }
+        /* 77차 — 증축으로 새로 열리는 공간(2층·3층·지하)은 기본 벽지와 바닥만 깔린 빈 방이다.
+           기본 가구는 넣지 않는다(가방에서 골라 모눈 방꾸미기로 직접 놓는다). */
+        2: { name: '재민이의 집 2층 (침실)', floor: 0xE8D0F0, light: 0xffe8ff, ft: 'homeSkyWood', wt: 'homeSky', props: [] },
+        3: { name: '재민이의 집 3층 (다락방)', floor: 0xDCC8A8, light: 0xffe0b0, ft: 'homeAttic', wt: 'homeStar', props: [] },
+        '-1': { name: '재민이의 집 지하 창고', floor: 0x8A8A96, wall: 0xA8A8B4, light: 0xc8d8ff, ft: 'homeStone', wt: 'homeStoneW', props: [] }
       }
     },
     museum: {
@@ -48669,6 +48691,7 @@ window.GLBCHAR = (function () {
     try { decoSyncHudBtn(); } catch (e1) { }
     INT.open = false; INT.id = null; INT.npcs = [];
     INT.bounds = null; INT.walkRects = null;     /* 74차 — 실내를 나가면 방 경계를 풀어 야외 이동에 영향이 없게 */
+    INT.walls = null; INT.rooms = null;          /* 77차 — 벽 감추기·방 사각형도 함께 정리 */
     if (INT.root && G) G.scene.remove(INT.root);
     INT.root = null;
     if (worldRoot) worldRoot.visible = true;
@@ -49611,14 +49634,19 @@ window.GLBCHAR = (function () {
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.22; outer.receiveShadow = true; root.add(outer);
     /* 바닥 — 건물·층마다 다른 무늬(나무 판자·대리석·테라조·타일·돌…) */
     const ftab = intStyle(INT_FLOOR, fs.ft);
-    let floor;
+    let floor, fside = null, fmat = null;
     if (ftab) {
       const tile = ftab.tile || 1.8;
-      const fside = E3D.toon(fs.floor);
-      const fmat = intMatFor(ftab, Math.max(1, ROOM.w / tile), Math.max(1, ROOM.d / tile));
+      fside = E3D.toon(fs.floor);
+      fmat = intMatFor(ftab, Math.max(1, ROOM.w / tile), Math.max(1, ROOM.d / tile));
       floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, 0.3, ROOM.d), [fside, fside, fmat, fside, fside, fside]);
     } else {
       floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, 0.3, ROOM.d), E3D.toon(fs.floor));
+    }
+    /* 77차 — 확장 방 바닥도 본채와 똑같은 바닥재로 깐다(벽지·바닥만 기본) */
+    function floorPad(w, d) {
+      return fmat ? new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), [fside, fside, fmat, fside, fside, fside])
+        : new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), E3D.toon(fs.floor));
     }
     floor.position.y = -0.15; floor.receiveShadow = true; root.add(floor);
     INT.floorMesh = floor;                 /* 60차 — 모눈 모드에서 바닥 진단·탭 판정에 쓴다 */
@@ -49627,6 +49655,15 @@ window.GLBCHAR = (function () {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wmat);
       m.position.set(x, y, z); root.add(m); return m;
     }
+    /* 77차 — 벽 한 장마다 '방 안쪽을 보는 면(sides)'을 적어 둔다.
+       카메라가 그 벽 뒤로 넘어가면 그 벽만 잠깐 감춰 방 안이 가리지 않게 한다(동숲식 단면). */
+    INT.walls = [];
+    function wallR(w, h, d, x, y, z, sides) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wmat);
+      m.position.set(x, y, z); root.add(m);
+      INT.walls.push({ m: m, x: x, z: z, sides: sides || [] });
+      return m;
+    }
     /* 39차 — 벽을 4.4m로 높여 위에서 내려다봐도 벽이 화면 위쪽을 채운다(층이 꽉 차 보이게) */
     const WH = 8;
     /* ══════════ 74차 — 우리 집 1층 좌·우·뒤 방(윙) ══════════
@@ -49634,74 +49671,119 @@ window.GLBCHAR = (function () {
        · 본채와 방 사이 벽에는 폭 2.2m 문을 하나 내고 나머지는 벽으로 막는다(방처럼 보이게).
        · 방 바닥색을 조금씩 다르게 하고 조명·가구를 둔다(꾸미기로 옮기고 치울 수 있다). */
     const WING_ON = (id === 'home' && (INT.floor || 1) === 1) ? houseWingsActive() : { w: false, e: false, n: false };
-    const WW = 5.0, WD = 4.4;
+    /* 77차 — 확장 방 1개의 크기 = 확장 전 집(기본 방)의 크기와 똑같이(WW × WD = ROOM.w × ROOM.d) */
+    const WW = ROOM.w, WD = ROOM.d;
     const DOOR_W = 2.2, HEAD_Y = 2.45;
     const anyWing = WING_ON.w || WING_ON.e || WING_ON.n;
+    /* 방마다 실제 사각형 — 꾸미기 모눈·이동 범위가 이 사각형을 그대로 쓴다 */
+    const RWR = {
+      w: { x0: -ROOM.w / 2 - WW, x1: -ROOM.w / 2, z0: -ROOM.d / 2, z1: ROOM.d / 2 },
+      e: { x0: ROOM.w / 2, x1: ROOM.w / 2 + WW, z0: -ROOM.d / 2, z1: ROOM.d / 2 },
+      n: { x0: -ROOM.w / 2, x1: ROOM.w / 2, z0: -ROOM.d / 2 - WD, z1: -ROOM.d / 2 }
+    };
+    INT.rooms = [{ k: 'main', x0: -ROOM.w / 2, x1: ROOM.w / 2, z0: -ROOM.d / 2, z1: ROOM.d / 2 }];
+    ['w', 'e', 'n'].forEach(function (sd) {
+      if (!WING_ON[sd]) return;
+      const r = RWR[sd];
+      INT.rooms.push({ k: sd, x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 });
+    });
     INT.bounds = anyWing
-      ? { x0: -ROOM.w / 2 - (WING_ON.w ? WW : 0), x1: ROOM.w / 2 + (WING_ON.e ? WW : 0), z0: -ROOM.d / 2 - (WING_ON.n ? WD : 0), z1: ROOM.d / 2 }
+      ? { x0: WING_ON.w ? RWR.w.x0 : -ROOM.w / 2, x1: WING_ON.e ? RWR.e.x1 : ROOM.w / 2,
+          z0: WING_ON.n ? RWR.n.z0 : -ROOM.d / 2, z1: ROOM.d / 2 }
       : null;
     INT.walkRects = null;
     if (anyWing) {
       const R0 = { x0: -ROOM.w / 2 + 0.45, x1: ROOM.w / 2 - 0.45, z0: -ROOM.d / 2 + 0.45, z1: ROOM.d / 2 - 0.3 };
       INT.walkRects = [R0];
-      if (WING_ON.w) INT.walkRects.push({ x0: INT.bounds.x0 + 0.45, x1: -ROOM.w / 2 + 0.45, z0: R0.z0, z1: R0.z1 });
-      if (WING_ON.e) INT.walkRects.push({ x0: ROOM.w / 2 - 0.45, x1: INT.bounds.x1 - 0.45, z0: R0.z0, z1: R0.z1 });
-      if (WING_ON.n) INT.walkRects.push({ x0: R0.x0, x1: R0.x1, z0: INT.bounds.z0 + 0.45, z1: -ROOM.d / 2 + 0.45 });
+      if (WING_ON.w) INT.walkRects.push({ x0: RWR.w.x0 + 0.45, x1: -ROOM.w / 2 + 0.45, z0: R0.z0, z1: R0.z1 });
+      if (WING_ON.e) INT.walkRects.push({ x0: ROOM.w / 2 - 0.45, x1: RWR.e.x1 - 0.45, z0: R0.z0, z1: R0.z1 });
+      if (WING_ON.n) INT.walkRects.push({ x0: R0.x0, x1: R0.x1, z0: RWR.n.z0 + 0.45, z1: -ROOM.d / 2 + 0.45 });
     }
     /* 뒤(N) 벽 — 뒤쪽 방이 있으면 가운데 문만 뚫는다 */
+    const SIDES_N = WING_ON.n ? [[0, 1], [0, -1]] : [[0, 1]];
+    const SIDES_W = WING_ON.w ? [[1, 0], [-1, 0]] : [[1, 0]];
+    const SIDES_E = WING_ON.e ? [[-1, 0], [1, 0]] : [[-1, 0]];
     if (WING_ON.n) {
       const sw = (ROOM.w - DOOR_W) / 2;
-      wall(sw, WH, 0.2, -(DOOR_W / 2 + sw / 2), WH / 2, -ROOM.d / 2);
-      wall(sw, WH, 0.2, (DOOR_W / 2 + sw / 2), WH / 2, -ROOM.d / 2);
-      wall(DOOR_W, WH - HEAD_Y, 0.2, 0, HEAD_Y + (WH - HEAD_Y) / 2, -ROOM.d / 2);
+      wallR(sw, WH, 0.2, -(DOOR_W / 2 + sw / 2), WH / 2, -ROOM.d / 2, SIDES_N);
+      wallR(sw, WH, 0.2, (DOOR_W / 2 + sw / 2), WH / 2, -ROOM.d / 2, SIDES_N);
+      wallR(DOOR_W, WH - HEAD_Y, 0.2, 0, HEAD_Y + (WH - HEAD_Y) / 2, -ROOM.d / 2, SIDES_N);
       intAddCollider('walln', -(DOOR_W / 2 + sw / 2), -ROOM.d / 2, sw / 2, 0.12);
       intAddCollider('walln', (DOOR_W / 2 + sw / 2), -ROOM.d / 2, sw / 2, 0.12);
-    } else wall(ROOM.w, WH, 0.2, 0, WH / 2, -ROOM.d / 2);
+    } else wallR(ROOM.w, WH, 0.2, 0, WH / 2, -ROOM.d / 2, SIDES_N);
     /* 왼(W) 벽 */
     if (WING_ON.w) {
       const sd2 = (ROOM.d - DOOR_W) / 2;
-      wall(0.2, WH, sd2, -ROOM.w / 2, WH / 2, -(DOOR_W / 2 + sd2 / 2));
-      wall(0.2, WH, sd2, -ROOM.w / 2, WH / 2, (DOOR_W / 2 + sd2 / 2));
-      wall(0.2, WH - HEAD_Y, DOOR_W, -ROOM.w / 2, HEAD_Y + (WH - HEAD_Y) / 2, 0);
+      wallR(0.2, WH, sd2, -ROOM.w / 2, WH / 2, -(DOOR_W / 2 + sd2 / 2), SIDES_W);
+      wallR(0.2, WH, sd2, -ROOM.w / 2, WH / 2, (DOOR_W / 2 + sd2 / 2), SIDES_W);
+      wallR(0.2, WH - HEAD_Y, DOOR_W, -ROOM.w / 2, HEAD_Y + (WH - HEAD_Y) / 2, 0, SIDES_W);
       intAddCollider('wallw', -ROOM.w / 2, -(DOOR_W / 2 + sd2 / 2), 0.12, sd2 / 2);
       intAddCollider('wallw', -ROOM.w / 2, (DOOR_W / 2 + sd2 / 2), 0.12, sd2 / 2);
-    } else wall(0.2, WH, ROOM.d, -ROOM.w / 2, WH / 2, 0);
+    } else wallR(0.2, WH, ROOM.d, -ROOM.w / 2, WH / 2, 0, SIDES_W);
     /* 오른(E) 벽 */
     if (WING_ON.e) {
       const sd3 = (ROOM.d - DOOR_W) / 2;
-      wall(0.2, WH, sd3, ROOM.w / 2, WH / 2, -(DOOR_W / 2 + sd3 / 2));
-      wall(0.2, WH, sd3, ROOM.w / 2, WH / 2, (DOOR_W / 2 + sd3 / 2));
-      wall(0.2, WH - HEAD_Y, DOOR_W, ROOM.w / 2, HEAD_Y + (WH - HEAD_Y) / 2, 0);
+      wallR(0.2, WH, sd3, ROOM.w / 2, WH / 2, -(DOOR_W / 2 + sd3 / 2), SIDES_E);
+      wallR(0.2, WH, sd3, ROOM.w / 2, WH / 2, (DOOR_W / 2 + sd3 / 2), SIDES_E);
+      wallR(0.2, WH - HEAD_Y, DOOR_W, ROOM.w / 2, HEAD_Y + (WH - HEAD_Y) / 2, 0, SIDES_E);
       intAddCollider('walle', ROOM.w / 2, -(DOOR_W / 2 + sd3 / 2), 0.12, sd3 / 2);
       intAddCollider('walle', ROOM.w / 2, (DOOR_W / 2 + sd3 / 2), 0.12, sd3 / 2);
-    } else wall(0.2, WH, ROOM.d, ROOM.w / 2, WH / 2, 0);
-    /* 방 바닥·바깥벽·조명 */
+    } else wallR(0.2, WH, ROOM.d, ROOM.w / 2, WH / 2, 0, SIDES_E);
+    /* 방 바닥·바깥벽·조명 — 확장 방 하나가 기본 방과 같은 11 × 9가 된다 */
     if (anyWing) {
       ['w', 'e', 'n'].forEach(function (sd) {
         if (!WING_ON[sd]) return;
-        const fw = sd === 'n' ? ROOM.w : WW;
-        const fd = sd === 'n' ? WD : ROOM.d;
-        const fx = sd === 'w' ? (-ROOM.w / 2 - fw / 2) : sd === 'e' ? (ROOM.w / 2 + fw / 2) : 0;
-        const fz = sd === 'n' ? (-ROOM.d / 2 - fd / 2) : 0;
-        const wfloor = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.3, fd),
-          E3D.toon((HOUSE_WING_INFO[sd] && HOUSE_WING_INFO[sd].floor) || fs.floor));
-        wfloor.position.set(fx, -0.15, fz); wfloor.receiveShadow = true; root.add(wfloor);
+        const r = RWR[sd];
+        const cw = r.x1 - r.x0, cd = r.z1 - r.z0;          /* = ROOM.w × ROOM.d */
+        const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        const wfloor = floorPad(cw, cd);
+        wfloor.position.set(cx, -0.15, cz); wfloor.receiveShadow = true; root.add(wfloor);
+        /* 바깥 벽 — 문이 난 쪽(본채와 맞닿은 벽)은 본채 벽과 문틀을 그대로 쓴다 */
         if (sd === 'w') {
-          wall(0.2, WH, fd, fx - fw / 2, WH / 2, fz);
-          wall(fw, WH, 0.2, fx, WH / 2, fz - fd / 2);
-          wall(fw, WH, 0.2, fx, WH / 2, fz + fd / 2);
+          wallR(0.2, WH, cd, r.x0, WH / 2, cz, [[1, 0]]);
+          wallR(cw, WH, 0.2, cx, WH / 2, r.z0, [[0, 1]]);
+          wall(cw, 0.9, 0.2, cx, 0.45, r.z1);            /* 현관 쪽처럼 낮은 앞벽 */
+          intAddCollider('wingw', r.x0, cz, 0.12, cd / 2);
+          intAddCollider('wingw', cx, r.z0, cw / 2, 0.12);
         } else if (sd === 'e') {
-          wall(0.2, WH, fd, fx + fw / 2, WH / 2, fz);
-          wall(fw, WH, 0.2, fx, WH / 2, fz - fd / 2);
-          wall(fw, WH, 0.2, fx, WH / 2, fz + fd / 2);
+          wallR(0.2, WH, cd, r.x1, WH / 2, cz, [[-1, 0]]);
+          wallR(cw, WH, 0.2, cx, WH / 2, r.z0, [[0, 1]]);
+          wall(cw, 0.9, 0.2, cx, 0.45, r.z1);
+          intAddCollider('winge', r.x1, cz, 0.12, cd / 2);
+          intAddCollider('winge', cx, r.z0, cw / 2, 0.12);
         } else {
-          wall(fw, WH, 0.2, 0, WH / 2, fz - fd / 2);
-          wall(0.2, WH, fd, -fw / 2, WH / 2, fz);
-          wall(0.2, WH, fd, fw / 2, WH / 2, fz);
+          wallR(cw, WH, 0.2, cx, WH / 2, r.z0, [[0, 1]]);
+          wallR(0.2, WH, cd, r.x0, WH / 2, cz, [[1, 0]]);
+          wallR(0.2, WH, cd, r.x1, WH / 2, cz, [[-1, 0]]);
+          intAddCollider('wingn', cx, r.z0, cw / 2, 0.12);
+          intAddCollider('wingn', r.x0, cz, 0.12, cd / 2);
+          intAddCollider('wingn', r.x1, cz, 0.12, cd / 2);
         }
-        const wl = new THREE.PointLight(fs.light || spec.light || 0xfff2d0, 0.85, 20);
-        wl.position.set(fx, 2.6, fz + 0.4); root.add(wl);
+        const wl = new THREE.PointLight(fs.light || spec.light || 0xfff2d0, 0.9, 22);
+        wl.position.set(cx, 2.6, cz + 0.4); root.add(wl);
       });
+      /* 방으로 통하는 문틀 — 문이 난 자리가 한눈에 보이게 */
+      const dFrame = function (x, z, alongZ) {
+        const cream = E3D.toon(0xF7EEDC);
+        if (alongZ) {
+          [-(DOOR_W / 2 + 0.07), (DOOR_W / 2 + 0.07)].forEach(function (dz) {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, HEAD_Y, 0.14), cream);
+            p.position.set(x, HEAD_Y / 2, z + dz); root.add(p);
+          });
+          const lin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, DOOR_W + 0.28), cream);
+          lin.position.set(x, HEAD_Y + 0.08, z); root.add(lin);
+        } else {
+          [-(DOOR_W / 2 + 0.07), (DOOR_W / 2 + 0.07)].forEach(function (dx) {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, HEAD_Y, 0.26), cream);
+            p.position.set(x + dx, HEAD_Y / 2, z); root.add(p);
+          });
+          const lin = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W + 0.28, 0.16, 0.28), cream);
+          lin.position.set(x, HEAD_Y + 0.08, z); root.add(lin);
+        }
+      };
+      if (WING_ON.w) dFrame(-ROOM.w / 2, 0, true);
+      if (WING_ON.e) dFrame(ROOM.w / 2, 0, true);
+      if (WING_ON.n) dFrame(0, -ROOM.d / 2, false);
     }
     wall(ROOM.w / 2 - 0.7, 0.9, 0.2, -ROOM.w / 4 - 0.35, 0.45, ROOM.d / 2);
     wall(ROOM.w / 2 - 0.7, 0.9, 0.2, ROOM.w / 4 + 0.35, 0.45, ROOM.d / 2);
@@ -49733,6 +49815,37 @@ window.GLBCHAR = (function () {
       } else paper(ROOM.w - 0.24, WH, 0, WH / 2, -pz, 0, wtab);
       paper(ROOM.w / 2 - 0.72, 0.88, -ROOM.w / 4 - 0.35, 0.44, pz, Math.PI, wtLow);
       paper(ROOM.w / 2 - 0.72, 0.88, ROOM.w / 4 + 0.35, 0.44, pz, Math.PI, wtLow);
+      /* 77차 — 확장 방(좌·우·뒤) 안쪽에도 기본 벽지를 바른다(문 자리는 비워 둔다) */
+      if (anyWing) {
+        ['w', 'e', 'n'].forEach(function (sd) {
+          if (!WING_ON[sd]) return;
+          const r = RWR[sd];
+          const cw = r.x1 - r.x0, cd = r.z1 - r.z0;
+          const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+          if (sd === 'w') {
+            paper(cd - 0.24, WH, r.x0 + 0.106, WH / 2, cz, Math.PI / 2, wtab);        /* 바깥(서) 벽 */
+            paper(cw - 0.24, WH, cx, WH / 2, r.z0 + 0.106, 0, wtab);                 /* 뒤(북) 벽 */
+            paper(cw - 0.30, 0.88, cx, 0.44, r.z1 - 0.106, Math.PI, wtLow);           /* 낮은 앞벽 */
+            const pcs = (ROOM.d - DOOR_W) / 2;                                        /* 본채와 맞닿은 벽의 방 쪽 */
+            paper(pcs - 0.12, WH, -ROOM.w / 2 - 0.106, WH / 2, -(DOOR_W / 2 + pcs / 2), -Math.PI / 2, wtab);
+            paper(pcs - 0.12, WH, -ROOM.w / 2 - 0.106, WH / 2, (DOOR_W / 2 + pcs / 2), -Math.PI / 2, wtab);
+          } else if (sd === 'e') {
+            paper(cd - 0.24, WH, r.x1 - 0.106, WH / 2, cz, -Math.PI / 2, wtab);
+            paper(cw - 0.24, WH, cx, WH / 2, r.z0 + 0.106, 0, wtab);
+            paper(cw - 0.30, 0.88, cx, 0.44, r.z1 - 0.106, Math.PI, wtLow);
+            const pcs2 = (ROOM.d - DOOR_W) / 2;
+            paper(pcs2 - 0.12, WH, ROOM.w / 2 + 0.106, WH / 2, -(DOOR_W / 2 + pcs2 / 2), Math.PI / 2, wtab);
+            paper(pcs2 - 0.12, WH, ROOM.w / 2 + 0.106, WH / 2, (DOOR_W / 2 + pcs2 / 2), Math.PI / 2, wtab);
+          } else {
+            paper(cw - 0.24, WH, cx, WH / 2, r.z0 + 0.106, 0, wtab);                 /* 뒤(북) 벽 */
+            paper(cd - 0.24, WH, r.x0 + 0.106, WH / 2, cz, Math.PI / 2, wtab);        /* 왼벽 */
+            paper(cd - 0.24, WH, r.x1 - 0.106, WH / 2, cz, -Math.PI / 2, wtab);       /* 오른벽 */
+            const pcs3 = (ROOM.w - DOOR_W) / 2;
+            paper(pcs3 - 0.12, WH, -(DOOR_W / 2 + pcs3 / 2), WH / 2, -ROOM.d / 2 - 0.106, Math.PI, wtab);
+            paper(pcs3 - 0.12, WH, (DOOR_W / 2 + pcs3 / 2), WH / 2, -ROOM.d / 2 - 0.106, Math.PI, wtab);
+          }
+        });
+      }
     }
     const doorTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.10, 0.34), E3D.toon(0x8A6A4A));
     doorTop.position.set(0, 1.24, ROOM.d / 2); root.add(doorTop);
@@ -49750,23 +49863,9 @@ window.GLBCHAR = (function () {
       addFurniture(root, a[0], adj ? adj.x : (+a[1] || 0), adj ? adj.z : (+a[2] || 0), id,
         { key: key, rot: adj ? (adj.rot || 0) : 0, homeX: +a[1] || 0, homeZ: +a[2] || 0 });
     });
-    /* 74차 — 1층 좌·우·뒤 방의 기본 가구(방마다 다른 살림). 꾸미기에서 옮기고 치울 수 있다. */
-    if (anyWing) {
-      const wbase = { w: { x: -ROOM.w / 2 - WW / 2, z: 0 }, e: { x: ROOM.w / 2 + WW / 2, z: 0 }, n: { x: 0, z: -ROOM.d / 2 - WD / 2 } };
-      ['w', 'e', 'n'].forEach(function (sd) {
-        if (!WING_ON[sd]) return;
-        const bi = wbase[sd];
-        (HOUSE_WING_INFO[sd].props || []).forEach(function (p, pi) {
-          const a = String(p).split(':');
-          const hx = bi.x + (+a[1] || 0), hz = bi.z + (+a[2] || 0);
-          const key = 'f1#w' + sd + '#' + pi + '#' + a[0];
-          const adj = furnAdjOf(id)[key];
-          if (adj && adj.removed) return;
-          addFurniture(root, a[0], adj ? adj.x : hx, adj ? adj.z : hz, id,
-            { key: key, rot: adj ? (adj.rot || 0) : 0, homeX: hx, homeZ: hz });
-        });
-      });
-    }
+    /* 77차 — 확장 방은 기본 벽지·바닥만 깔린 '빈 방'이다.
+       예전(74차)처럼 자동으로 들어가던 기본 가구(소파·침대·책장…)는 모두 뺐다.
+       가구는 가방에서 골라 모눈 방꾸미기로 직접 놓는다. */
     /* ══════════ 51차 — 계단은 '실제로 오를 층'이 있을 때만 ══════════
        사용자: "1층만 있는 단층 건물 내부에는 계단이 아예 렌더링되지 않도록 제거,
                 지하층이 있거나 2층 이상인 건물에서만 계단이 생성되게."
@@ -50902,7 +51001,9 @@ window.GLBCHAR = (function () {
         showDialog('🪜 계단 — ' + houseFloorText(), '어디로 갈까요?', acts);
       } };
     }
-    if (P.pos.z > ROOM.d / 2 - 1.5) return { label: '나가기', icon: '🚪', run: function () { leaveInterior(); } };
+    /* 77차 — 나가기 문은 본채 앞(현관)에만 있다. 확장 방 안에서 "나가기"가 뜨지 않게 */
+    const inMainRoom = !INT.bounds || (Math.abs(P.pos.x) <= ROOM.w / 2 - 0.2 && P.pos.z >= -ROOM.d / 2 - 0.2);
+    if (inMainRoom && P.pos.z > ROOM.d / 2 - 1.5) return { label: '나가기', icon: '🚪', run: function () { leaveInterior(); } };
     if (id === 'shop') return { label: '상점 물건 보기', icon: '🏪', run: function () { openPanel('shop'); } };
     if (id === 'boutique') return { label: '옷 구경하기', icon: '👗', run: function () { openPanel('boutique'); } };
     if (id === 'info') return { label: '안내소 업무 보기', icon: '🏛️', run: function () { openPanel('info'); } };
@@ -50944,8 +51045,9 @@ window.GLBCHAR = (function () {
       b.innerHTML = '<span class="ic">' + s.icon + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '');
       b.addEventListener('click', function () {
         const placeFloor = function () {
-          const x = clamp(P.pos.x, -ROOM.w / 2 + 0.6, ROOM.w / 2 - 0.6);
-          const z = clamp(P.pos.z, -ROOM.d / 2 + 0.8, ROOM.d / 2 - 0.6);
+          const _rr = decoRoomRect();
+          const x = clamp(P.pos.x, _rr.x0 + 0.6, _rr.x1 - 0.6);
+          const z = clamp(P.pos.z, _rr.z0 + 0.6, _rr.z1 - 0.6);
           const it = { name: s.name, icon: s.icon, cat: s.cat, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
           PS.interiors[id].push(it);
           if (INT.root) addDecorMesh(INT.root, it, id);
@@ -51047,11 +51149,26 @@ window.GLBCHAR = (function () {
      · '방꾸미기 종료'를 누르면 모눈·조작 UI가 사라지고 배치한 그대로 저장된다.
      ══════════════════════════════════════════════════════════════════════════ */
   const DC = {
-    on: false, G: 0.5, nx: 22, nz: 18, ox: -5.5, oz: -4.5,
+    on: false, G: 0.5, nx: 22, nz: 18, ox: -5.5, oz: -4.5, cx: 0, cz: 0,
     grid: null, feet: null, hi: null, topGrid: null,
     sel: null, top: null, ui: null, camSave: null, hint: '',
     lookDY: 0, lookDZ: 0
   };
+  /* 77차 — 꾸미는 방은 '지금 주인공이 서 있는 방'. 확장 방도 기본 방과 같은 모눈(0.5m)을 쓴다 */
+  function decoRoomRect() {
+    const rs = INT.rooms;
+    if (!rs || !rs.length) return { k: 'main', x0: -ROOM.w / 2, x1: ROOM.w / 2, z0: -ROOM.d / 2, z1: ROOM.d / 2 };
+    const px = P.pos.x, pz = P.pos.z;
+    for (let i = 0; i < rs.length; i++) {
+      const r = rs[i];
+      if (px >= r.x0 - 0.3 && px <= r.x1 + 0.3 && pz >= r.z0 - 0.3 && pz <= r.z1 + 0.3) return r;
+    }
+    return rs[0];
+  }
+  function decoRoomBox() {
+    const r = decoRoomRect();
+    return { x0: r.x0 + 0.45, x1: r.x1 - 0.45, z0: r.z0 + 0.45, z1: r.z1 - 0.3 };
+  }
   /* 가구 레코드 → {mw, md, cw, cd} (회전 전 실측 크기·칸수) 캐시 */
   const DC_SIZE = new Map();
   const DECO_GUESS = [
@@ -51068,10 +51185,13 @@ window.GLBCHAR = (function () {
   }
   function decoGridInit() {
     DC.G = 0.5;
-    DC.nx = Math.max(4, Math.round(ROOM.w / DC.G));
-    DC.nz = Math.max(4, Math.round(ROOM.d / DC.G));
-    DC.ox = -(DC.nx * DC.G) / 2;
-    DC.oz = -(DC.nz * DC.G) / 2;
+    const r = decoRoomRect();
+    DC.nx = Math.max(4, Math.round((r.x1 - r.x0) / DC.G));
+    DC.nz = Math.max(4, Math.round((r.z1 - r.z0) / DC.G));
+    DC.ox = r.x0;
+    DC.oz = r.z0;
+    DC.cx = (r.x0 + r.x1) / 2;
+    DC.cz = (r.z0 + r.z1) / 2;
   }
   function decoCellX(i) { return DC.ox + (i + 0.5) * DC.G; }
   function decoCellZ(j) { return DC.oz + (j + 0.5) * DC.G; }
@@ -51129,7 +51249,7 @@ window.GLBCHAR = (function () {
   function decoOccMap(skip) {
     const nx = DC.nx, nz = DC.nz;
     const map = new Uint8Array(nx * nz);
-    const b = intRoomBox();
+    const b = decoRoomBox();
     for (let j = 0; j < nz; j++) {
       for (let i = 0; i < nx; i++) {
         const x = decoCellX(i), z = decoCellZ(j);
@@ -51229,7 +51349,7 @@ window.GLBCHAR = (function () {
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(DC.nx * DC.G, DC.nz * DC.G),
       new THREE.MeshBasicMaterial({ map: decoGridTexture(), transparent: true, opacity: 0.95, depthWrite: false }));
     sheet.rotation.x = -Math.PI / 2;
-    sheet.position.set(0, 0.06, 0);
+    sheet.position.set(DC.cx, 0.06, DC.cz);
     sheet.renderOrder = 3;
     g.add(sheet);
     INT.root.add(g);
@@ -51837,19 +51957,20 @@ window.GLBCHAR = (function () {
     const sheetTop = sheet ? (r.top + r.height - sheet.offsetHeight) : (r.top + r.height * 0.68);
     const want = sheetTop - 10;
     const projZ = function (z) {
-      const v = new THREE.Vector3(0, 0, z); v.project(G.camera);
+      const v = new THREE.Vector3(DC.cx || 0, 0, z); v.project(G.camera);
       return r.top + (1 - v.y) / 2 * r.height;
     };
     DC.lookDY = 0;
     updateCamera(0, true);
-    let nearY = projZ(ROOM.d / 2), farY = projZ(-ROOM.d / 2);
+    const rzN = DC.cz + (DC.nz * DC.G) / 2, rzF = DC.cz - (DC.nz * DC.G) / 2;
+    let nearY = projZ(rzN), farY = projZ(rzF);
     const worldPerPx = (2 * Math.tan((G.camera.fov || 52) * Math.PI / 360) * intCamDist()) / Math.max(1, r.height);
     for (let i = 0; i < 5; i++) {
       const diff = nearY - want;
       if (Math.abs(diff) < 6) break;
       DC.lookDY -= diff * worldPerPx;          /* 시선을 내리면 방이 위로 올라온다 */
       updateCamera(0, true);
-      nearY = projZ(ROOM.d / 2); farY = projZ(-ROOM.d / 2);
+      nearY = projZ(rzN); farY = projZ(rzF);
     }
     return { nearY: Math.round(nearY), farY: Math.round(farY), sheetTop: Math.round(sheetTop), dy: +DC.lookDY.toFixed(2) };
   }
@@ -56626,12 +56747,29 @@ window.GLBCHAR = (function () {
       house: function () {
         const up = houseUpgrade();
         return { wings: houseWingCount(), wingsActive: houseWingsActive, floors: PS.houseFloors || 1,
-          basement: !!PS.houseBasement, floorText: houseFloorText(),
+          basement: !!PS.houseBasement, floorText: houseFloorText(), scale: houseScale(),
           next: up ? { label: up.label, to: up.to, wing: up.wing || null, lv: up.lv, coin: up.coin, mats: up.mats,
             ready: houseUpgradeReady(up), missing: houseUpgradeLeft(up) } : null,
           bounds: INT.bounds, walkRects: INT.walkRects ? INT.walkRects.length : 0,
+          rooms: (INT.rooms || []).map(function (r) { return { k: r.k, w: +(r.x1 - r.x0).toFixed(2), d: +(r.z1 - r.z0).toFixed(2) }; }),
+          walls: (INT.walls || []).length, wallsHidden: (INT.walls || []).filter(function (w) { return !w.m.visible; }).length,
           wingFurn: (INT.furn || []).filter(function (f) { return String(f.key || '').indexOf('#w') > 0; }).length,
+          furn: (INT.furn || []).length, builtin: (INT.builtin || []).length,
           interior: INT.open ? INT.id + '/' + INT.floor : null };
+      },
+      /* 77차 검증용 — 집 밖 외관 실측(모델 바운딩 박스) + 현관 앞 좌표 */
+      houseBBox: function () {
+        try {
+          const b = (W.buildings || []).find(function (x) { return x.kind === 'home'; });
+          if (!b || !b.obj) return null;
+          b.obj.updateMatrixWorld(true);
+          const bb = new THREE.Box3().setFromObject(b.obj);
+          return { x0: +bb.min.x.toFixed(2), x1: +bb.max.x.toFixed(2), z0: +bb.min.z.toFixed(2), z1: +bb.max.z.toFixed(2),
+            y0: +bb.min.y.toFixed(2), y1: +bb.max.y.toFixed(2),
+            w: +(bb.max.x - bb.min.x).toFixed(2), d: +(bb.max.z - bb.min.z).toFixed(2), h: +(bb.max.y - bb.min.y).toFixed(2),
+            scale: +(b.obj.scale.x || 1).toFixed(3), entryZ: b.entryZ == null ? null : +b.entryZ.toFixed(2),
+            cx: +b.cx.toFixed(1), cy: +b.cy.toFixed(1), doorPos: homeDoorPos() };
+        } catch (e) { return { err: String(e) }; }
       },
       houseSet: function (wings, floors, basement) {
         PS.houseWings = Math.max(0, Math.min(3, wings | 0));
@@ -56700,8 +56838,60 @@ window.GLBCHAR = (function () {
         const t = document.getElementById('p3-toast');
         return { r: rr, silver: countItem('은') - b0, total: countItem('은'), toast: t ? t.textContent : '' };
       },
+      /* 77차 검증용 — 실내 메시·조명 덤프(특정 구역) */
+      d77: {
+        meshes: function (x0, x1, z0, z1) {
+          const out = [];
+          if (!INT.root) return out;
+          INT.root.traverse(function (o) {
+            if (!o.isMesh) return;
+            const b = new THREE.Box3().setFromObject(o);
+            if (b.max.x < x0 || b.min.x > x1 || b.max.z < z0 || b.min.z > z1) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            out.push({ geo: o.geometry.type, vis: o.visible, recv: o.receiveShadow,
+              y0: +b.min.y.toFixed(2), y1: +b.max.y.toFixed(2),
+              x0: +b.min.x.toFixed(1), x1: +b.max.x.toFixed(1), z0: +b.min.z.toFixed(1), z1: +b.max.z.toFixed(1),
+              mats: mats.map(function (m) { return { t: m.type, c: m.color ? m.color.getHexString() : null, map: !!m.map, op: m.opacity }; }) });
+          });
+          return out;
+        },
+        lights: function () {
+          const out = [];
+          if (!INT.root) return out;
+          INT.root.traverse(function (o) { if (o.isLight) out.push({ t: o.type, i: o.intensity, d: o.distance, x: +o.position.x.toFixed(1), y: +o.position.y.toFixed(1), z: +o.position.z.toFixed(1) }); });
+          return out;
+        },
+        cam: function () {
+          const c = G.camera;
+          return { x: +c.position.x.toFixed(2), y: +c.position.y.toFixed(2), z: +c.position.z.toFixed(2), fov: c.fov, near: c.near, far: c.far };
+        },
+        colliders: function () {
+          return { n: (INT.colliders || []).length, list: (INT.colliders || []).map(function (c) { return { t: c.type, x: +c.x.toFixed(2), z: +c.z.toFixed(2), hw: c.hw, hd: c.hd }; }), reach: INT.reach || null };
+        },
+        probe: function (x, z) {
+          return { open: INT.open, id: INT.id || null, inRoom: inRoom(x, z),
+            hit: !!intHit(x, z), canWalkSelf: canWalk(x, z, x, z),
+            canTo: canWalk(x, z, x + 0.16, z) };
+        },
+        /* 방 안에 놓인 '가구 수' — 기본 가구(INT.builtin)와 직접 놓은 물품(PS.interiors) */
+        furnIn: function (x0, x1, z0, z1) {
+          const hit = function (o) { return o && o.x >= x0 && o.x <= x1 && o.z >= z0 && o.z <= z1; };
+          return {
+            builtin: (INT.builtin || []).filter(hit).map(function (o) { return o.name; }),
+            placed: (((PS.interiors || {})[INT.id]) || []).filter(hit).map(function (o) { return o.name; }),
+            npcs: (INT.npcs || []).filter(hit).map(function (o) { return o.name; })
+          };
+        },
+        player: function () { return { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), y: +P.y.toFixed(2), floor: INT.floor, rooms: INT.rooms }; },
+        poke: function (x, z) { P.pos.x = x; P.pos.z = z; camTarget.x = x; camTarget.z = z; updateCamera(0, true); return this.player(); }
+      },
       houseOpen: function () { enterInterior('home'); return { floor: INT.floor, bounds: INT.bounds }; },
-      houseFloor: function (fl) { if (INT.open && INT.id === 'home') { leaveInterior(true); enterInterior('home'); INT.floor = fl | 0; return { floor: INT.floor, floors: homeFloorList() }; } return null; },
+      houseFloor: function (fl) {
+        INT.wantFloor = fl | 0;
+        if (INT.open && INT.id === 'home') { leaveInterior(true); enterInterior('home'); }
+        else enterInterior('home');
+        return { floor: INT.floor, floors: homeFloorList() };
+      },
       picnic: function () { picnic(); return window.picnicCryState ? window.picnicCryState() : null; },
       picnicState: function () { return window.picnicCryState ? window.picnicCryState() : null; },
       bridges: function () { return (PS.bridges || []).map(function (b, i) { return { x: b.x, z: b.z, dir: +b.dir.toFixed(2), len: b.len, mesh: !!BUILD_OBJ.b[i] }; }); },
