@@ -8,6 +8,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>마리오 &amp; 루이지: 별빛 왕국 대모험 (2D RPG)</title>
 <script>
+/* 2026-12-16 — 구역 장편 맵(약 2.1배) · 구역별 서브 미션 5종 · 미니게임 6종 (마리오 · 루이지 2D RPG)
+   · 12구역 각각의 필드를 7,760~9,520px로 늘리고 6개 지구·구덩이 5곳·체크포인트 깃발 3개를 넣었다.
+   · 미션: 숨은 별 조각 3 · 봉인 스위치 2(다리 열기) · 몬스터 3마리 · NPC 퀴즈 · 미니게임(보상: 코인·BP·회복).
+   · 미니게임: 블록 점프 · 퀴즈 콤보 · 코인 러시 · 순서 기억 · 폭탄 피하기 · 과녁 맞히기(구역마다 3종).
+   · 보물상자 35·NPC 25의 id와 멀티 엔딩 조건, 학습문제 출제 규칙(전담 과목·14일 비중복·2배 시간)은 그대로. */
 /* 71차 — 10종 멀티 엔딩 + 엔딩 도감 (마리오 · 루이지 2D RPG)
    · 12구역을 모두 클리어하면 이번 모험의 기록(과목별 정답·최대 콤보·강타·위기 역전·보물·대화)으로
      우선순위에 따라 10종 중 한 엔딩을 고른다. 엔딩마다 배경·소품·캐릭터 배치·대사가 다르다.
@@ -889,6 +894,7 @@ function normalizeParty() {
   S.badges = S.badges || [];
   S.equipped = S.equipped || [];
   S.cleared = S.cleared || [];
+  if (!S.mission || typeof S.mission !== 'object') S.mission = {};
   ensureStats();
 }
 /* ═══════════════════════════════════════════════════════════════
@@ -947,11 +953,119 @@ const TREASURES = {
   11: ['용암 결정', '고대 용의 비늘', '마그마 쿠파의 뿔 조각'],
   12: ['검은 별의 파편', '봉인의 마지막 열쇠', '다크 쿠파의 망토 끈'],
 };
-/* 구역별 보물상자 자리 (Field.build 와 보물 개수 계산이 같은 규칙을 쓴다) */
+/* 구역 폭 — 12구역 장편 맵(구역마다 이전 판의 약 2.1배) */
+function zoneWidth(zoneId) { return 7600 + zoneId * 160; }
 function zoneChestSpots(zoneId) {
-  const ww = 3560 + zoneId * 60;
-  return [[760, 478], [2380, 478], [3150, 478]].filter(([cx]) => cx < ww - 520);
+  /* 보물상자는 구역 1만 2개, 나머지는 3개 — 합계 35개와 id(c1_0 …)는 그대로 */
+  const ww = zoneWidth(zoneId);
+  const fr = zoneId === 1 ? [0.21, 0.63] : [0.17, 0.52, 0.84];
+  return fr.map((f) => [Math.round(ww * f), 478]);
 }
+/* 구역별 「몬스터 처치」 미션 대상 */
+const ZONE_HUNT = {
+  1: { type: 'goomba', name: '굼바', n: 3 },
+  2: { type: 'beetle', name: '딱정벌레', n: 3 },
+  3: { type: 'koopa', name: '엉금엉금', n: 3 },
+  4: { type: 'boo', name: '부끄부끄', n: 3 },
+  5: { type: 'spiny', name: '가시돌이', n: 3 },
+  6: { type: 'hammerbro', name: '해머브로스', n: 3 },
+  7: { type: 'koopa', name: '엉금엉금', n: 3 },
+  8: { type: 'beetle', name: '딱정벌레', n: 3 },
+  9: { type: 'boo', name: '부끄부끄', n: 3 },
+  10: { type: 'spiny', name: '가시돌이', n: 3 },
+  11: { type: 'hammerbro', name: '해머브로스', n: 3 },
+  12: { type: 'piranha', name: '뻐끔플라워', n: 3 },
+};
+/* 미니게임 6종 정보 */
+const MINI_INFO = {
+  blockjump: { id: 'blockjump', icon: '🧱', name: '정답 블록 점프', desc: '문제의 정답 블록을 점프로 아래에서 맞히기 · 5문제' },
+  quizrush: { id: 'quizrush', icon: '⚡', name: '제한시간 퀴즈 콤보', desc: '정해진 시간 동안 연속 정답으로 콤보 쌓기' },
+  coincatch: { id: 'coincatch', icon: '🪙', name: '코인 러시', desc: '타이밍 점프로 떨어지는 코인·별코인을 받아 내기' },
+  memory: { id: 'memory', icon: '🔔', name: '순서 기억', desc: '빛나는 순서를 기억해 그대로 따라 누르기' },
+  dodge: { id: 'dodge', icon: '💣', name: '폭탄 피하기', desc: '쏟아지는 폭탄을 피하며 코인 모으기' },
+  target: { id: 'target', icon: '🎯', name: '과녁 맞히기', desc: '움직이는 과녁의 한가운데를 노려 쏘기' },
+};
+/* 구역별 미니게임 3종 — 여섯 가지를 구역마다 번갈아 배치 */
+const ZONE_MINI = {
+  1: ['blockjump', 'coincatch', 'memory'],
+  2: ['quizrush', 'target', 'dodge'],
+  3: ['blockjump', 'coincatch', 'dodge'],
+  4: ['quizrush', 'memory', 'target'],
+  5: ['blockjump', 'dodge', 'coincatch'],
+  6: ['quizrush', 'target', 'memory'],
+  7: ['blockjump', 'memory', 'dodge'],
+  8: ['quizrush', 'coincatch', 'target'],
+  9: ['blockjump', 'target', 'memory'],
+  10: ['quizrush', 'dodge', 'coincatch'],
+  11: ['blockjump', 'memory', 'target'],
+  12: ['quizrush', 'coincatch', 'dodge'],
+};
+/* ═══════════════════════════════════════════════════════════════
+   구역 미션 — 별 조각 3 · 봉인 스위치 2 · 몬스터 3 · NPC 퀴즈 · 미니게임
+   진행은 모험 저장(S.mission)에 구역별로 남는다.
+   ═══════════════════════════════════════════════════════════════ */
+function zoneMission(zoneId) {
+  if (!S.mission || typeof S.mission !== 'object') S.mission = {};
+  const k = String(zoneId);
+  let m = S.mission[k];
+  if (!m || typeof m !== 'object') m = S.mission[k] = {};
+  if (!Array.isArray(m.star)) m.star = [];
+  if (!Array.isArray(m.sw)) m.sw = [];
+  ['hunt', 'quiz', 'mini', 'done'].forEach((f) => { if (typeof m[f] !== 'number') m[f] = 0; });
+  if (!m.rw || typeof m.rw !== 'object') m.rw = {};
+  return m;
+}
+function zoneHuntInfo(zoneId) { return ZONE_HUNT[zoneId] || ZONE_HUNT[1]; }
+function missionList(zoneId) {
+  const m = zoneMission(zoneId), h = zoneHuntInfo(zoneId);
+  const hn = Math.min(m.hunt, h.n);
+  return [
+    { id: 'star', icon: '⭐', n: m.star.length, max: 3, text: '숨은 별 조각 ' + Math.min(m.star.length, 3) + '/3' },
+    { id: 'switch', icon: '🔧', n: m.sw.length, max: 2, text: '봉인 스위치 ' + Math.min(m.sw.length, 2) + '/2' },
+    { id: 'hunt', icon: '⚔️', n: hn, max: h.n, text: h.name + ' 처치 ' + hn + '/' + h.n },
+    { id: 'quiz', icon: '🧩', n: m.quiz ? 1 : 0, max: 1, text: 'NPC 퀴즈 돕기 ' + (m.quiz ? '완료' : '0/1') },
+    { id: 'mini', icon: '🎮', n: m.mini ? 1 : 0, max: 1, text: '미니게임 클리어 ' + (m.mini ? '완료' : '0/1') },
+  ];
+}
+function missionCount(zoneId) {
+  const rows = missionList(zoneId);
+  return { done: rows.filter((r) => r.n >= r.max).length, all: rows.length, cleared: !!zoneMission(zoneId).done };
+}
+function missionTotalDone() {
+  let n = 0;
+  for (let z = 1; z <= ZONES.length; z++) n += missionCount(z).done;
+  return n;
+}
+function missionTotalClear() {
+  let n = 0;
+  for (let z = 1; z <= ZONES.length; z++) if (missionCount(z).cleared) n++;
+  return n;
+}
+/* 미션 보상 — 한 번만 지급 */
+const MissionFx = {
+  grant(zoneId) {
+    const m = zoneMission(zoneId), h = zoneHuntInfo(zoneId);
+    const rows = missionList(zoneId);
+    rows.forEach((r) => {
+      if (r.n < r.max || m.rw[r.id]) return;
+      m.rw[r.id] = 1;
+      if (r.id === 'star') { S.coins += 15; Field.grantBp(1); UI.toast('⭐ 숨은 별 조각 3개 완성! +1 BP · 코인 15', 2600); }
+      else if (r.id === 'switch') { S.coins += 20; Field.addExp(20); UI.toast('🔧 봉인 스위치를 모두 켰다! 코인 20 · 경험치 20', 2600); }
+      else if (r.id === 'hunt') { Field.grantBp(1); Field.healParty(10); UI.toast('⚔️ ' + h.name + ' ' + h.n + '마리 처치 완료! +1 BP · 체력 회복', 2600); }
+      else if (r.id === 'quiz') { S.coins += 15; UI.toast('🧩 NPC 퀴즈 도움 완료! 코인 15', 2400); }
+      else if (r.id === 'mini') { S.coins += 12; Field.addExp(10); UI.toast('🎮 미니게임 클리어! 코인 12 · 경험치 10', 2400); }
+      Snd.sfx('correct');
+    });
+    const doneN = rows.filter((r) => r.n >= r.max).length;
+    if (doneN >= rows.length && !m.done) {
+      m.done = 1;
+      Field.grantBp(2); Field.healParty(99); S.coins += 50; Field.addExp(30);
+      UI.toast('🏅 ' + zoneId + '구역 미션 완전 정복! +2 BP · 코인 50 · 체력 가득', 3400);
+      Snd.play('victory');
+    }
+    writeSave();
+  },
+};
 function chestTotal() {
   let n = 0;
   for (let z = 1; z <= ZONES.length; z++) n += zoneChestSpots(z).length;
@@ -4620,6 +4734,7 @@ const Field = {
   player: null, lu: null, luTrail: [], checkpoint: { x: 120, y: 478 },
   clearFlash: 0, portal: null, saveStar: null, miniGate: null, bossGate: null, bossDead: false,
   introT: 0, bossHint: 0, hpHealT: 0,
+  starItems: [], switches: [], bridge: null, bridgePit: null, flags: [], mst: null, missionFlash: 0,
 
   build(zoneId) {
     const Z = ZONES[zoneId - 1];
@@ -4630,49 +4745,65 @@ const Field = {
     this.portal = null; this.clearFlash = 0;
     const rnd = mulberry(zoneId * 137 + 11);
     const G = 478;
-    const pits = [[1450, 110], [2650, 96], [1250, 120], [2050, 140], [3000, 110], [1350, 130], [2500, 160], [3200, 120], [1500, 120], [2400, 110], [1400, 100], [2200, 130], [3100, 100], [1300, 140], [2100, 150], [2900, 160]];
-    const pitSets = [[[1450, 110], [2680, 96]], [[1250, 120], [2100, 140], [3050, 110]], [[1380, 130], [2520, 150], [3260, 120]],
-      [[1520, 120], [2460, 110]], [[1420, 100], [2260, 130], [3120, 100]], [[1320, 140], [2140, 160], [2980, 150]],
-      [[1560, 120], [2480, 140], [3400, 110]], [[1300, 130], [2200, 120], [3100, 140]],
-      [[1400, 120], [2350, 150], [3300, 100]], [[1250, 140], [2150, 110], [3050, 140], [3650, 100]],
-      [[1500, 130], [2450, 120], [3350, 150]], [[1350, 140], [2300, 130], [3250, 120], [3750, 100]]];
-    const myPits = pitSets[(zoneId - 1) % pitSets.length];
-    this.worldW = 3560 + zoneId * 60;
-    const G2 = G;
+    /* ── 12구역 장편 맵 — 구역마다 이전 판의 약 2.1배 길이(7,760~9,520px) ──────
+       · 앞에서 뒤로 6개 지구(계단·다층·점프 발판·공중 다리)를 구역마다 다른 순서로
+       · 구덩이 5곳 — 70% 지점의 폭 330px 구덩이는 「봉인 다리」(스위치 2개로 열린다)
+       · 중간 체크포인트 깃발 3개(떨어져도 그 자리에서 다시 시작)                        */
+    this.worldW = zoneWidth(zoneId);
+    const WW = this.worldW;
+    const pitSpec = [[0.148, 130], [0.336, 150], [0.505, 130], [0.700, 330], [0.858, 140]];
+    const myPits = pitSpec.map(([f, w]) => [Math.round(WW * f), w]);
+    this.bridgePit = myPits[3];
     this.plats = [];
     let x = -40;
     myPits.forEach(([px, pw]) => {
-      this.plats.push({ x, y: G2, w: px - x, h: 340, type: 'ground' });
+      this.plats.push({ x, y: G, w: px - x, h: 340, type: 'ground' });
       x = px + pw;
     });
-    this.plats.push({ x, y: G2, w: this.worldW + 80 - x, h: 340, type: 'ground' });
+    this.plats.push({ x, y: G, w: WW + 80 - x, h: 340, type: 'ground' });
+    const inPit = (px, w) => myPits.some(([qx, qw]) => px < qx + qw + 60 && px + w > qx - 60);
+    const safeX = (px) => {
+      let r = px;
+      for (let guard = 0; guard < 14; guard++) {
+        const hp = myPits.find(([qx, qw]) => r > qx - 90 && r < qx + qw + 90);
+        if (!hp) break;
+        r = hp[0] + hp[1] + 100;
+      }
+      return Math.min(r, WW - 430);
+    };
+    /* 봉인 다리 앞 '스위치 광장' — 발판을 놓지 않는 빈터 (아래에서 점프해 스위치를 맞힌다) */
+    const swBand = [this.bridgePit[0] - 780, this.bridgePit[0] - 230];
 
-    /* 구역별 발판 */
-    const ledgeSets = [
-      [[520, 392, 170], [790, 336, 130], [1010, 392, 150], [1760, 388, 180], [1990, 330, 130], [2300, 392, 160], [2920, 386, 150], [3170, 326, 120]],
-      [[520, 402, 140], [760, 350, 120], [980, 402, 150], [1620, 360, 140], [1820, 300, 110], [2280, 396, 130], [2560, 340, 140], [2860, 400, 120], [3230, 360, 130]],
-      [[540, 396, 160], [800, 340, 120], [1030, 396, 150], [1760, 386, 170], [2000, 330, 120], [2320, 396, 160], [2600, 340, 120], [2950, 380, 150], [3290, 340, 120]],
-      [[560, 394, 150], [820, 338, 120], [1050, 394, 140], [1700, 386, 170], [1940, 322, 120], [2260, 394, 150], [2700, 360, 140], [3000, 320, 120], [3300, 386, 140]],
-      [[520, 400, 160], [790, 344, 130], [1040, 400, 150], [1700, 390, 160], [1960, 330, 130], [2300, 390, 160], [2600, 336, 120], [2950, 388, 150], [3260, 330, 130]],
-      [[540, 398, 150], [800, 342, 130], [1030, 398, 150], [1740, 388, 170], [1980, 328, 130], [2320, 392, 150], [2760, 350, 130], [3060, 398, 150], [3350, 340, 120]],
-      [[520, 390, 150], [780, 336, 130], [1020, 392, 150], [1700, 386, 170], [1950, 326, 120], [2280, 392, 150], [2700, 350, 130], [3000, 392, 150], [3320, 330, 120]],
-      [[540, 398, 140], [800, 344, 120], [1040, 398, 150], [1680, 388, 160], [1930, 330, 130], [2260, 394, 150], [2680, 356, 140], [2980, 326, 120], [3300, 392, 140]],
-      [[560, 392, 150], [820, 340, 120], [1060, 392, 140], [1720, 386, 170], [1970, 326, 120], [2300, 392, 160], [2720, 352, 130], [3040, 392, 150], [3360, 336, 120]],
-      [[520, 396, 160], [790, 342, 130], [1030, 396, 150], [1690, 390, 160], [1940, 332, 130], [2280, 392, 160], [2700, 358, 130], [3020, 330, 120], [3340, 392, 140], [3660, 344, 120]],
-      [[540, 394, 150], [800, 338, 130], [1040, 394, 150], [1700, 388, 160], [1950, 328, 130], [2290, 394, 150], [2730, 352, 140], [3060, 394, 150], [3380, 332, 120]],
-      [[560, 398, 150], [820, 344, 130], [1060, 398, 150], [1720, 390, 170], [1980, 330, 130], [2320, 394, 150], [2740, 356, 130], [3070, 392, 150], [3400, 336, 120], [3700, 392, 140]],
-    ];
-    const myLedges = ledgeSets[(zoneId - 1) % ledgeSets.length];
+    /* 구역별 발판 — 4가지 지구 모양 */
     const biome = (PAL[zoneId] || PAL[1]).biome;
     const ledgeType = (biome === 'beach' ? 'sand'
       : biome === 'observatory' || biome === 'cloud' ? 'cloud'
         : biome === 'cave' || biome === 'ice' || biome === 'space' ? 'crystal'
           : biome === 'castle' || biome === 'lava' || biome === 'void' ? 'lavaRock' : 'grass');
-    myLedges.forEach(([lx, ly, lw], i) => {
-      this.plats.push({ x: lx, y: ly, w: lw, h: 22, type: ledgeType });
-    });
+    const variants = [
+      /* 계단 오르내리기 */
+      [[0.05, 394, 160], [0.17, 344, 120], [0.30, 300, 120], [0.44, 334, 130], [0.58, 386, 150], [0.72, 330, 120], [0.84, 300, 110]],
+      /* 다층 갈림길 */
+      [[0.04, 402, 150], [0.14, 348, 110], [0.25, 292, 110], [0.37, 244, 140], [0.51, 300, 120], [0.63, 354, 120], [0.76, 400, 150]],
+      /* 발판 사이 점프 */
+      [[0.05, 392, 110], [0.16, 354, 100], [0.27, 318, 100], [0.38, 286, 100], [0.49, 318, 100], [0.60, 354, 100], [0.71, 388, 120], [0.84, 330, 110]],
+      /* 긴 공중 다리 */
+      [[0.07, 326, 190], [0.26, 322, 170], [0.45, 300, 180], [0.65, 342, 170], [0.82, 392, 150]],
+    ];
+    const segStart = 760, segLen = (WW - segStart - 560) / 6;
+    for (let s = 0; s < 6; s++) {
+      const base = segStart + s * segLen;
+      variants[(zoneId + s) % 4].forEach(([fx, ly, lw]) => {
+        const px = Math.round(base + segLen * fx);
+        if (px + lw > WW - 470) return;
+        if (px + lw > swBand[0] - 30 && px < swBand[1] + 30) return;
+        if (inPit(px, lw)) return;
+        if (this.plats.some((p) => p.type !== 'ground' && Math.abs(p.y - ly) < 26 && px < p.x + p.w + 20 && px + lw > p.x - 20)) return;
+        this.plats.push({ x: px, y: ly, w: lw, h: 20, type: ledgeType });
+      });
+    }
     /* 보스 앞 발판 */
-    this.plats.push({ x: this.worldW - 520, y: 400, w: 150, h: 22, type: 'grass' });
+    this.plats.push({ x: WW - 520, y: 400, w: 150, h: 22, type: 'grass' });
 
     /* 코인 */
     const coinArc = (cx, cy, n, spread, up) => {
@@ -4681,39 +4812,45 @@ const Field = {
         this.coins.push({ x: cx - spread / 2 + spread * p, y: cy - Math.sin(p * Math.PI) * up, taken: false, ph: rnd() * TAU });
       }
     };
-    /* 지면 위 코인 줄 */
-    for (let i = 0; i < 12; i++) {
-      const cx = 430 + i * 270;
-      if (myPits.some(([px, pw]) => cx > px - 60 && cx < px + pw + 60)) continue;
+    for (let cx = 420; cx < WW - 420; cx += 330) {
+      if (inPit(cx, 210)) continue;
       for (let k = 0; k < 3; k++) this.coins.push({ x: cx + k * 34, y: 432, taken: false, ph: rnd() * TAU });
     }
     myPits.forEach(([px, pw]) => coinArc(px + pw / 2, 392, 5, pw * 0.8, 58));
-    myLedges.forEach(([lx, ly, lw]) => {
-      for (let k = 0; k < 3; k++) this.coins.push({ x: lx + lw / 2 - 34 + k * 34, y: ly - 44, taken: false, ph: rnd() * TAU });
+    this.plats.forEach((p) => {
+      if (p.type === 'ground') return;
+      for (let k = 0; k < 3; k++) this.coins.push({ x: p.x + p.w / 2 - 34 + k * 34, y: p.y - 44, taken: false, ph: rnd() * TAU });
     });
-    coinArc(this.worldW - 640, 330, 4, 150, 40);
+    coinArc(WW - 640, 330, 4, 150, 40);
 
-    /* ? 블록 */
-    const blockSpots = [[420, 340], [900, 316], [1270, 330], [1540, 344], [1960, 300], [2210, 336], [2480, 340], [2790, 320], [3090, 340], [3330, 318]];
-    blockSpots.forEach(([bx, by], i) => {
-      if (bx < this.worldW - 560) this.blocks.push({ x: bx, y: by, w: 32, h: 30, used: false, hitT: 0, bonus: i % 3 === 0 });
-      if (by > 320) this.plats.push({ x: bx, y: by, w: 32, h: 30, type: 'block' });
+    /* ? 블록 (전부 아래에서 맞힐 수 있게 발판도 함께 만든다) */
+    const blockFr = [0.06, 0.13, 0.19, 0.26, 0.33, 0.39, 0.45, 0.52, 0.58, 0.67, 0.74, 0.80, 0.87, 0.93];
+    const blockYs = [340, 316, 330, 344, 300, 336, 320, 340, 318, 330, 322, 340, 316, 334];
+    blockFr.forEach((f, i) => {
+      const bx = Math.round(WW * f), by = blockYs[i];
+      if (bx > WW - 560 || inPit(bx, 40)) return;
+      if (bx + 40 > swBand[0] && bx < swBand[1]) return;
+      this.blocks.push({ x: bx, y: by, w: 32, h: 30, used: false, hitT: 0, bonus: i % 3 === 0 });
+      this.plats.push({ x: bx, y: by, w: 32, h: 30, type: 'block' });
     });
-    /* 발판 위 코인 */
-    if (this.coins.length > 90) this.coins.length = 90;
 
     /* 상자 */
     zoneChestSpots(zoneId).forEach(([cx, cy], i) => {
-      this.chests.push({ x: cx, y: cy, open: false, quiz: i === 1, t: 0, id: 'c' + zoneId + '_' + i });
+      this.chests.push({ x: safeX(cx), y: cy, open: false, quiz: i === 1, t: 0, id: 'c' + zoneId + '_' + i });
     });
 
-    /* NPC */
+    /* NPC — id(n1_0 …)와 순서는 그대로, 자리만 긴 맵에 맞춰 옮긴다 */
+    const NPC_FX = [0.05, 0.31, 0.60];
     Z.npcs.forEach((n, i) => {
       const baseY = (n.kind === 'star') ? 430 : 478;
-      this.npcs.push({ x: n.x, y: baseY, id: 'n' + zoneId + '_' + i, kind: n.kind, name: n.name, lines: n.lines.slice(), quiz: !!n.quiz, done: false, t: i });
+      this.npcs.push({
+        x: safeX(Math.round(WW * (NPC_FX[i] != null ? NPC_FX[i] : 0.70))), y: baseY,
+        id: 'n' + zoneId + '_' + i, kind: n.kind, name: n.name, lines: n.lines.slice(), quiz: !!n.quiz, done: false, t: i,
+      });
     });
 
-    /* 적 */
+    /* 적 — 미션 대상 3마리를 먼저 배치 */
+    const huntInfo = zoneHuntInfo(zoneId);
     const eTypes = [
       ['goomba', 'goomba', 'koopa', 'hammerbro'],
       ['beetle', 'boo', 'beetle', 'koopa'],
@@ -4728,43 +4865,93 @@ const Field = {
       ['hammerbro', 'spiny', 'hammerbro', 'boo'],
       ['hammerbro', 'spiny', 'boo', 'piranha'],
     ][zoneId - 1];
-    for (let i = 0; i < 7; i++) {
-      const ex = 700 + i * 330 + (rnd() * 90 - 45);
-      if (ex > this.worldW - 560) continue;
-      const ty = eTypes[i % eTypes.length];
-      let safeX = ex;
-      for (const [px, pw] of myPits) { if (safeX > px - 40 && safeX < px + pw + 40) safeX = px + pw + 90; }
-      if (safeX > this.worldW - 560) continue;
-      this.enemies.push({ x: safeX, y: 478, dir: rnd() < 0.5 ? -1 : 1, min: Math.min(safeX, ex) - 90, max: safeX + 90, type: ty, alive: true, t: rnd() * 10, respawn: 0 });
+    for (let i = 0; i < 10; i++) {
+      const ex = Math.round(760 + i * ((WW - 1400) / 9) + (rnd() * 90 - 45));
+      if (ex > WW - 620) continue;
+      const ty = i < 3 ? huntInfo.type : eTypes[i % eTypes.length];
+      const sx2 = safeX(ex);
+      if (sx2 > WW - 620) continue;
+      let mn = sx2 - 96, mx = sx2 + 96;
+      myPits.forEach(([qx, qw]) => {
+        if (mx > qx - 20 && mn < qx + qw + 20) {
+          if (sx2 < qx) mx = Math.min(mx, qx - 26);
+          else if (sx2 > qx + qw) mn = Math.max(mn, qx + qw + 26);
+        }
+      });
+      if (mx - mn < 46) { mn = sx2 - 40; mx = sx2 + 40; }
+      this.enemies.push({ x: sx2, y: 478, dir: rnd() < 0.5 ? -1 : 1, min: mn, max: mx, type: ty, alive: true, t: rnd() * 10, respawn: 0 });
     }
 
-    /* 상자·NPC·문이 겹치지 않게 간격 확보 */
+    /* 상자·NPC가 서로 겹치지 않게 간격 확보 */
     {
       const taken = this.npcs.map((n) => n.x).concat([265]);
       this.chests.forEach((ch) => {
         let guard = 0;
-        while (taken.some((t) => Math.abs(t - ch.x) < 120) && guard++ < 20) ch.x += 150;
+        while (taken.some((t) => Math.abs(t - ch.x) < 120) && guard++ < 20) ch.x = safeX(ch.x + 150);
         taken.push(ch.x);
       });
     }
     /* 저장 별 */
     this.saveStar = { x: 265, y: 446, t: 0, glow: 0 };
+    /* 중간 체크포인트 깃발 3개 */
+    this.flags = [0.26, 0.505, 0.75].map((f, i) => ({ x: safeX(Math.round(WW * f)), y: 478, on: false, id: 'f' + zoneId + '_' + i }));
+
+    /* ── 구역 미션 배치 ─────────────────────────────────────────── */
+    const mst = zoneMission(zoneId);
+    this.mst = mst;
+    /* 숨은 별 조각 3개 — 높은 발판 위(없으면 지면) */
+    const hiLedges = this.plats
+      .filter((p) => p.type !== 'ground' && p.type !== 'block' && p.y >= 286 && p.y <= 400 && p.x > 900 && p.x < WW - 600)
+      .sort((a, b) => a.y - b.y);
+    const picked = [];
+    [0.28, 0.55, 0.80].forEach((f) => {
+      const want = WW * f;
+      let best = null, bd = 1e9;
+      hiLedges.forEach((p) => {
+        if (picked.indexOf(p) >= 0) return;
+        const d = Math.abs(p.x + p.w / 2 - want);
+        if (d < bd) { bd = d; best = p; }
+      });
+      if (best && bd < 1400) picked.push(best);
+    });
+    this.starItems = picked.map((p, i) => {
+      const sx3 = Math.round(p.x + p.w / 2);
+      return { x: sx3, y: p.y - 52, i, taken: mst.star.indexOf(i) >= 0, ph: rnd() * TAU, onLedge: true };
+    });
+    while (this.starItems.length < 3) {
+      const i = this.starItems.length;
+      this.starItems.push({ x: safeX(Math.round(WW * [0.34, 0.6, 0.83][i])), y: 424, i, taken: mst.star.indexOf(i) >= 0, ph: rnd() * TAU, onLedge: false });
+    }
+    /* 봉인 스위치 2개 — 봉인 다리 바로 앞, 머리 위가 트인 자리(아래에서 점프해 맞힌다) */
+    const bpit = this.bridgePit;
+    const mgX = safeX(Math.floor(WW * 0.58));
+    this.switches = [0, 1].map((i) => {
+      const px2 = Math.round(swBand[0] + 150 + i * 230);
+      return { x: Math.max(60, px2), y: 330, w: 38, h: 32, i, on: mst.sw.indexOf(i) >= 0, hitT: 0 };
+    });
+    this.switches.forEach((sw) => { this.plats.push({ x: sw.x, y: sw.y, w: sw.w, h: sw.h, type: 'switch', sw }); });
+    /* 봉인 다리 */
+    this.bridge = { x: bpit[0], y: G, w: bpit[1], h: 14, type: 'bridge', open: this.switches.every((s) => s.on) };
+    if (this.bridge.open) this.plats.push(this.bridge);
     /* 미니게임 문 */
-    this.miniGate = { x: Math.floor(this.worldW * 0.58), y: 478, t: 0, done: false };
+    this.miniGate = { x: mgX, y: 478, t: 0, done: false };
     /* 보스 문 */
-    this.bossGate = { x: this.worldW - 330, y: 478, t: 0, open: this.bossDead };
+    this.bossGate = { x: WW - 330, y: 478, t: 0, open: this.bossDead };
     /* 적과 시설이 겹치지 않게 */
     {
-      const spots = [265, this.miniGate.x, this.bossGate.x].concat(this.npcs.map((n) => n.x)).concat(this.chests.map((c) => c.x));
+      const spots = [265, this.miniGate.x, this.bossGate.x]
+        .concat(this.npcs.map((n) => n.x), this.chests.map((c) => c.x), this.starItems.map((s) => s.x),
+          this.switches.map((s) => s.x + 19), this.flags.map((f) => f.x));
       this.enemies.forEach((e) => {
         spots.forEach((sp) => {
           if (Math.abs(e.x - sp) < 150) {
-            e.x = Math.min(this.worldW - 620, Math.max(820, sp + 210));
-            e.min = Math.max(760, e.x - 80); e.max = e.x + 80;
+            e.x = Math.min(WW - 640, Math.max(820, sp + 220));
+            e.min = Math.max(760, e.x - 80); e.max = Math.min(WW - 620, e.x + 80);
           }
         });
       });
     }
+    this.missionFlash = 0;
 
     /* 플레이어 */
     this.player = { x: 205, y: 478, vx: 0, vy: 0, w: 26, h: 46, onGround: true, face: 1, anim: 0, phase: 0, coyote: 0, jbuf: 0, inv: 0, hurtT: 0, dead: false };
@@ -4818,7 +5005,10 @@ const Field = {
       if (p.w < 4) continue;
       if (this.rectHit(p, b.x - b.w / 2, b.y - b.h, b.w, b.h)) {
         if (b.vy >= 0) {
-          if (prevBottom <= p.y + 6) { b.y = p.y; b.vy = 0; ground = true; }
+          if (prevBottom <= p.y + 6) {
+            b.y = p.y; b.vy = 0; ground = true;
+            if (p.type === 'switch' && b === this.player) this.activateSwitch(p.sw);
+          }
         } else {
           /* 아래에서 블록 치기 */
           if (b === this.player && prevBottom - b.h >= p.y + p.h - 8) this.hitBlockFromBelow(p);
@@ -4831,6 +5021,7 @@ const Field = {
     if (b.x > this.worldW - 20) { b.x = this.worldW - 20; b.vx = 0; }
   },
   hitBlockFromBelow(p) {
+    if (p.type === 'switch') { this.activateSwitch(p.sw); return; }
     if (p.type !== 'block') return;
     const blk = this.blocks.find((b) => Math.abs(b.x - p.x) < 2 && Math.abs(b.y - p.y) < 2);
     if (blk && !blk.used) {
@@ -4871,6 +5062,41 @@ const Field = {
   },
   aliveParty() { return S.party.filter((p) => p.hp > 0); },
   addExp(n) { return gainExp(n); },
+  grantBp(n) {
+    S.party.forEach((p) => { p.bpMax += n; p.bp = Math.min(p.bpMax, p.bp + n); });
+    FX.burst(this.player.x, this.player.y - 70, 16, { col: ['#ffd34d', '#fff'], life: 0.8, speed: 150, grav: -80, type: 'star' });
+  },
+  activateSwitch(sw) {
+    if (!sw || sw.on) return;
+    sw.on = true; sw.hitT = 1;
+    Snd.sfx('block');
+    S.coins += 8;
+    FX.burst(sw.x + sw.w / 2, sw.y, 20, { col: ['#ffe066', '#9fe6ff', '#fff'], life: 0.6, speed: 210, grav: 200 });
+    const on = this.switches.filter((s) => s.on).length;
+    UI.toast('🔧 봉인 스위치 ' + on + '/2 켜짐 · 코인 8', 1600);
+    this.onMissionEvent('switch', sw.i);
+    if (this.switches.every((s) => s.on)) this.openBridge();
+  },
+  openBridge() {
+    if (!this.bridge || this.bridge.open) return;
+    this.bridge.open = true;
+    this.plats.push(this.bridge);
+    Snd.play('victory');
+    FX.flash('rgba(255,240,180,.45)', 0.3);
+    UI.toast('🌉 봉인 다리가 열렸다! 건너서 보스에게 가자!', 3000);
+  },
+  onMissionEvent(kind, data) {
+    const m = zoneMission(this.zone);
+    const h = zoneHuntInfo(this.zone);
+    if (kind === 'hunt' && data === h.type) {
+      m.hunt++;
+      const n = Math.min(m.hunt, h.n);
+      if (n < h.n) UI.toast('⚔️ ' + h.name + ' 처치 ' + n + '/' + h.n, 1500);
+    } else if (kind === 'quiz') { m.quiz = 1; }
+    else if (kind === 'mini') { m.mini = 1; }
+    this.missionFlash = 1.6;
+    MissionFx.grant(this.zone);
+  },
 
   /* ── 업데이트 ── */
   update(dt) {
@@ -4969,8 +5195,34 @@ const Field = {
         FX.burst(c.x, c.y, 7, { col: ['#fff3b0', '#ffd34d'], life: 0.45, speed: 120, grav: 200, type: 'star' });
       }
     });
+    /* 숨은 별 조각 (미션) */
+    (this.starItems || []).forEach((s) => {
+      if (s.taken) return;
+      if (Math.abs(s.x - P.x) < 36 && Math.abs(s.y - (P.y - 24)) < 52) {
+        s.taken = true;
+        const m = zoneMission(this.zone);
+        if (m.star.indexOf(s.i) < 0) m.star.push(s.i);
+        S.coins += 4; this.addExp(6); Snd.sfx('star');
+        FX.burst(s.x, s.y, 22, { col: ['#fff3b0', '#ffd34d', '#fff'], life: 0.85, speed: 190, grav: 120, type: 'star' });
+        UI.toast('⭐ 숨은 별 조각 ' + m.star.length + '/3 · 코인 4', 1800);
+        this.onMissionEvent('star', s.i);
+      }
+    });
+    /* 중간 체크포인트 깃발 */
+    (this.flags || []).forEach((f) => {
+      if (f.on) return;
+      if (Math.abs(f.x - P.x) < 46 && Math.abs(f.y - P.y) < 90) {
+        f.on = true;
+        this.checkpoint = { x: f.x, y: 478 };
+        this.healParty(6);
+        Snd.sfx('star');
+        FX.burst(f.x, f.y - 70, 18, { col: ['#7dffb0', '#fff'], life: 0.7, speed: 130, grav: -40, type: 'star' });
+        UI.toast('🚩 체크포인트! 이제 여기서 다시 시작해요 (체력 +6)', 2100);
+      }
+    });
     /* 블록 애니 */
     this.blocks.forEach((b) => { b.hitT = Math.max(0, b.hitT - dt); });
+    (this.switches || []).forEach((s) => { s.hitT = Math.max(0, (s.hitT || 0) - dt); });
     /* 적 이동 */
     this.enemies.forEach((e) => {
       if (!e.alive) { e.respawn -= dt; if (e.respawn <= 0) { e.alive = true; e.t = 0; } return; }
@@ -5065,6 +5317,7 @@ const Field = {
         }
       }
       n.done = true;
+      this.onMissionEvent('quiz', n.id);
       this.dialogStart([{ who: n.name, text: '고마워! 이 코인과 배지를 받아!', kind: n.kind }], () => { });
     } else {
       this.dialogStart([{ who: n.name, text: '괜찮아, 다음에 다시 도전해 봐!', kind: n.kind }], () => { });
@@ -5109,7 +5362,11 @@ const Field = {
   },
   openMini() {
     this.state = 'busy';
-    Game.startMini(this.zone, () => { this.state = 'play'; });
+    Game.startMini(this.zone, () => {
+      this.state = 'play';
+      const res = Mini.result;
+      if (res && res.cleared) this.onMissionEvent('mini', res.kind);
+    });
   },
   async bossAction() {
     if (this.bossDead) { Game.toWorldMap(); return; }
@@ -5141,7 +5398,7 @@ const Field = {
       hp: st.hp + (this.zone - 1) * 8, maxHp: st.hp + (this.zone - 1) * 8,
       atk: st.atk + (this.zone - 1), def: st.def, exp: st.exp + (this.zone - 1) * 3, coins: st.coins,
       subject: this.pickSubject(), zone: this.zone,
-      onWin: () => { e.alive = false; e.respawn = 26; this.state = 'play'; },
+      onWin: () => { e.alive = false; e.respawn = 26; this.state = 'play'; this.onMissionEvent('hunt', e.type); },
       onFlee: () => { this.state = 'play'; this.player.inv = 2; },
     });
   },
@@ -5233,8 +5490,16 @@ const Field = {
       }
     });
     c.restore();
+    /* 봉인 다리 (열렸을 때만) */
+    if (this.bridge && this.bridge.open) this.drawBridge(c, this.bridge, t);
     /* 저장 별 */
     if (this.saveStar) this.drawSaveStar(c, this.saveStar, t);
+    /* 중간 체크포인트 깃발 */
+    (this.flags || []).forEach((f) => { if (f.x > cam - 80 && f.x < cam + W + 80) this.drawFlag(c, f, t); });
+    /* 숨은 별 조각 */
+    (this.starItems || []).forEach((s) => { if (!s.taken && s.x > cam - 60 && s.x < cam + W + 60) this.drawStarPiece(c, s, t); });
+    /* 봉인 스위치 */
+    (this.switches || []).forEach((s) => { if (s.x > cam - 80 && s.x < cam + W + 80) this.drawSwitch(c, s, t); });
     /* 미니게임 문 */
     if (this.miniGate) this.drawMiniGate(c, this.miniGate, t);
     /* 보스 문 */
@@ -5315,7 +5580,7 @@ const Field = {
     if (this.dialog) this.drawDialog(c, t);
   },
   drawPlat(c, p, t) {
-    if (p.type === 'block') return; /* 블록은 ART.block으로 그림 */
+    if (p.type === 'block' || p.type === 'bridge' || p.type === 'switch') return; /* 블록·다리·스위치는 전용 그리기 */
     const P = PAL[this.zone];
     if (p.type === 'ground') {
       const h = 130;
@@ -5493,6 +5758,59 @@ const Field = {
       c.globalAlpha = 1;
     }
   },
+  drawBridge(c, b, t) {
+    const n = Math.ceil(b.w / 34);
+    for (let i = 0; i < n; i++) {
+      const bx = b.x + i * 34;
+      c.fillStyle = i % 2 ? '#a87340' : '#bd8853';
+      roundRect(c, bx + 1, b.y - 13, Math.min(32, b.x + b.w - bx - 2), 17, 3); c.fill();
+      c.strokeStyle = 'rgba(60,30,10,.5)'; c.lineWidth = 1.4; c.stroke();
+    }
+    c.strokeStyle = '#7d4f28'; c.lineWidth = 3; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(b.x, b.y - 18); c.lineTo(b.x + b.w, b.y - 18); c.stroke();
+    for (let i = 0; i <= n; i++) {
+      const bx = Math.min(b.x + b.w - 1, b.x + i * 34);
+      c.beginPath(); c.moveTo(bx, b.y - 18); c.lineTo(bx, b.y); c.stroke();
+    }
+    c.fillStyle = 'rgba(255,240,160,' + (0.16 + 0.08 * Math.sin(t * 3)) + ')';
+    c.fillRect(b.x, b.y - 22, b.w, 26);
+  },
+  drawFlag(c, f, t) {
+    const bob = Math.sin(t * 3 + f.x * 0.01) * 2;
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(f.x, f.y + 2, 16, 5, 0, 0, TAU); c.fill();
+    c.fillStyle = '#d8d2c0'; roundRect(c, f.x - 2.5, f.y - 96, 5, 96, 2); c.fill();
+    c.fillStyle = f.on ? '#7dffb0' : 'rgba(255,255,255,.55)';
+    c.beginPath(); c.moveTo(f.x + 2, f.y - 94 + bob);
+    c.lineTo(f.x + 42, f.y - 82 + bob); c.lineTo(f.x + 2, f.y - 68 + bob); c.closePath(); c.fill();
+    c.strokeStyle = f.on ? '#2f9e5c' : 'rgba(120,140,180,.85)'; c.lineWidth = 1.6; c.stroke();
+    if (f.on) { c.fillStyle = '#ffe066'; ART.starShape(c, f.x + 15, f.y - 81 + bob, 6, 5); c.fill(); }
+  },
+  drawStarPiece(c, s, t) {
+    const bob = Math.sin(t * 2.8 + s.ph) * 4;
+    const glow = c.createRadialGradient(s.x, s.y + bob, 2, s.x, s.y + bob, 36);
+    glow.addColorStop(0, 'rgba(255,240,150,.55)'); glow.addColorStop(1, 'rgba(255,240,150,0)');
+    c.fillStyle = glow; c.fillRect(s.x - 36, s.y + bob - 36, 72, 72);
+    ART.starItem(c, s.x, s.y + bob, 0.74, t);
+    c.fillStyle = 'rgba(255,233,163,.9)'; c.font = font(9.5, 900); c.textAlign = 'center';
+    c.fillText('별 조각', s.x, s.y + bob + 30);
+  },
+  drawSwitch(c, sw, t) {
+    const bob = sw.on ? 0 : Math.sin(t * 2.6 + sw.i) * 2;
+    c.save();
+    c.translate(sw.x + sw.w / 2, sw.y + sw.h / 2 + bob);
+    if (!sw.on) { c.shadowColor = 'rgba(255,211,77,.85)'; c.shadowBlur = 16; }
+    const g = c.createLinearGradient(0, -sw.h / 2, 0, sw.h / 2);
+    g.addColorStop(0, sw.on ? '#8bf2b0' : '#ffe07a'); g.addColorStop(1, sw.on ? '#2f9e5c' : '#c98a12');
+    c.fillStyle = g; roundRect(c, -sw.w / 2, -sw.h / 2, sw.w, sw.h, 8); c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = sw.on ? '#d8ffe6' : '#fff0b8'; c.lineWidth = 2.6; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.28)'; roundRect(c, -sw.w / 2 + 5, -sw.h / 2 + 4, sw.w - 10, 4, 2); c.fill();
+    c.fillStyle = sw.on ? '#08210f' : '#4a2a00'; c.font = font(17, 900); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(sw.on ? '✔' : '!', 0, 1);
+    c.restore();
+    c.fillStyle = sw.on ? '#9dffc4' : 'rgba(255,233,163,.92)'; c.font = font(9.5, 900); c.textAlign = 'center';
+    c.fillText(sw.on ? 'ON' : '봉인 스위치', sw.x + sw.w / 2, sw.y + sw.h + 15);
+  },
   drawBossGate(c, g, t) {
     const open = g.open;
     c.fillStyle = '#2a1020';
@@ -5587,12 +5905,41 @@ const Field = {
       c.fillText('⏳ 오늘 남은 모험 시간 ' + fmtTime(left), W - 140, 113);
       c.restore();
     }
+    /* 구역 미션 진행 */
+    this.drawMissionHud(c, t);
     /* 조작 힌트 */
-    if (this.zone === 1 && this.player.x < 900) {
-      c.fillStyle = 'rgba(8,13,30,.72)'; roundRect(c, 16, 104, 258, 30, 10); c.fill();
-      c.fillStyle = '#c8d6ff'; c.font = font(11, 800); c.textAlign = 'left'; c.textBaseline = 'middle';
-      c.fillText('←→ 이동 · A 점프 · B 말걸기 · ⚙ 설정', 28, 119);
+    if (this.zone === 1 && this.player.x < 1500) {
+      c.fillStyle = 'rgba(8,13,30,.72)'; roundRect(c, W / 2 - 158, H - 36, 316, 24, 10); c.fill();
+      c.fillStyle = '#c8d6ff'; c.font = font(11, 800); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('←→ 이동 · A 점프 · B 말걸기 · ⚙ 설정', W / 2, H - 24);
     }
+  },
+  drawMissionHud(c, t) {
+    const rows = missionList(this.zone);
+    const m = zoneMission(this.zone);
+    const doneN = rows.filter((r) => r.n >= r.max).length;
+    const allDone = doneN >= rows.length;
+    const x = 16, y = 104, w = 306, h = 32 + rows.length * 15;
+    const pulse = this.missionFlash > 0 ? 0.35 + 0.35 * Math.sin(t * 9) : 0;
+    c.save();
+    roundRect(c, x, y, w, h, 12);
+    c.fillStyle = 'rgba(10,16,36,.8)'; c.fill();
+    c.strokeStyle = allDone ? 'rgba(125,255,176,.8)' : this.missionFlash > 0 ? 'rgba(255,233,163,' + (0.55 + pulse) + ')' : 'rgba(140,175,255,.38)';
+    c.lineWidth = 1.8; c.stroke();
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillStyle = allDone ? '#9dffc4' : '#ffe9a3'; c.font = font(12, 900);
+    c.fillText('🎯 ' + this.zone + '구역 미션  ' + doneN + '/' + rows.length + (m.done ? '  🏅' : ''), x + 12, y + 16);
+    rows.forEach((r, i) => {
+      const ok = r.n >= r.max;
+      const yy = y + 34 + i * 15;
+      c.fillStyle = ok ? 'rgba(125,255,176,.95)' : 'rgba(160,185,230,.5)';
+      c.font = font(10.5, 900);
+      c.fillText(ok ? '✔' : '◻', x + 14, yy);
+      c.fillStyle = ok ? '#d8ffe6' : '#c8d6f5';
+      c.font = font(11, 800);
+      c.fillText(r.icon + ' ' + r.text, x + 30, yy);
+    });
+    c.restore();
   },
   drawDialog(c, t) {
     const d = this.dialog;
@@ -6644,27 +6991,86 @@ const Battle = {
    MINIGAME — 정답 블록 점프 · 제한시간 퀴즈 콤보
    ═══════════════════════════════════════════════════════════════ */
 const Mini = {
-  kind: null, zone: 1, t: 0, state: 'play', onEnd: null,
+  kind: null, zone: 1, t: 0, state: 'play', onEnd: null, mode: 'play',
   q: null, qn: 0, questions: 0, right: 0, hearts: 3, score: 0, combo: 0, bestCombo: 0,
   timeLeft: 90, resultT: 0, feedback: null, feedbackT: 0,
   mario: null, blocks: [], shakeT: 0, ended: false, pool: [], round: 0,
+  picks: [], pickIdx: 0, pickHits: [], result: null, timed: false,
+  items: [], spawnT: 0, totalGoal: 0, shots: 0, shotsLeft: 0, tgt: null, targetCool: 0,
+  memSeq: [], memIdx: 0, memRound: 0, memPhase: 'show', memT: 0, memShowIdx: -1, memFlash: 0, memFlashPad: -1, memFlashT: 0, memPads: [],
+  /* ── 고르기 화면 ────────────────────────────────────────────── */
+  pick(zone, onEnd) {
+    this.zone = zone; this.kind = null; this.mode = 'pick'; this.state = 'play';
+    this.onEnd = onEnd; this.pickIdx = 0; this.pickHits = []; this.t = 0; this.ended = false;
+    this.result = null;
+    this.picks = (ZONE_MINI[zone] || ZONE_MINI[1]).map((k) => MINI_INFO[k]).filter(Boolean);
+    Snd.play('minigame');
+  },
+  updatePick(dt) {
+    const n = this.picks.length;
+    if (!n) return;
+    if (Input.e.left) { this.pickIdx = (this.pickIdx + n - 1) % n; Snd.sfx('select'); }
+    if (Input.e.right) { this.pickIdx = (this.pickIdx + 1) % n; Snd.sfx('select'); }
+    let pickNow = -1;
+    (Input.pressedNums || []).forEach((d) => { if (d >= 1 && d <= n) pickNow = d - 1; });
+    if (Input.click) {
+      for (const b of this.pickHits) {
+        if (Input.click.x >= b.x && Input.click.x <= b.x + b.w && Input.click.y >= b.y && Input.click.y <= b.y + b.h) { pickNow = b.i; break; }
+      }
+    }
+    if (Input.e.a && pickNow < 0) pickNow = this.pickIdx;
+    if (pickNow >= 0) { this.pickIdx = pickNow; this.choose(); return; }
+    if (Input.e.b || Input.e.menu) {
+      Snd.sfx('cancel');
+      const cb = this.onEnd;
+      this.mode = 'play'; this.kind = null; this.onEnd = null;
+      if (cb) cb();
+    }
+  },
+  choose() {
+    const p = this.picks[this.pickIdx];
+    if (!p) return;
+    Snd.sfx('select');
+    this.start(p.id, this.zone, this.onEnd);
+  },
   start(kind, zone, onEnd) {
     this.kind = kind; this.zone = zone; this.onEnd = onEnd;
-    this.t = 0; this.state = 'play'; this.ended = false; this.resultT = 0;
+    this.mode = 'play';
+    this.t = 0; this.state = 'play'; this.ended = false; this.resultT = 0; this.result = null;
     this.right = 0; this.hearts = 3; this.score = 0; this.combo = 0; this.bestCombo = 0;
     this.feedback = null; this.feedbackT = 0; this.round = 0;
-    this.timeLeft = kind === 'blockjump' ? 190 : 64;   /* 문제 풀이 시간 2배(95→190, 32→64) */
+    this.items = []; this.spawnT = 0.4; this.totalGoal = 0; this.shots = 0; this.targetCool = 0;
+    this.memSeq = []; this.memIdx = 0; this.memRound = 0; this.memPhase = 'show'; this.memT = 0; this.memShowIdx = -1;
     this.pool = [];
+    /* 시간제 게임만 시계가 흐른다 (문제 풀이 시간은 이전 판의 2배 유지) */
+    this.timed = (kind === 'blockjump' || kind === 'quizrush' || kind === 'coincatch' || kind === 'dodge');
+    this.timeLeft = kind === 'blockjump' ? 190 : kind === 'quizrush' ? 64 : kind === 'coincatch' ? 40 : kind === 'dodge' ? 36 : 0;
+    this.mario = { x: 120, y: 470, vx: 0, vy: 0, onGround: true, face: 1, phase: 0, anim: 'idle' };
     if (kind === 'blockjump') {
       this.questions = 5;
       this.session = (this.session || 0) + 1;
-    this.mario = { x: 120, y: 470, vx: 0, vy: 0, onGround: true, face: 1, phase: 0, anim: 'idle' };
       this.makeBlockQuestion();
-    } else {
+    } else if (kind === 'quizrush') {
       this.questions = 30;
       this.nextRushQuestion();
+    } else if (kind === 'coincatch' || kind === 'dodge') {
+      this.mario.x = W / 2;
+    } else if (kind === 'memory') {
+      this.memStart();
+    } else if (kind === 'target') {
+      this.shots = 8; this.shotsLeft = 8; this.totalGoal = 8; this.bull = 0;
+      this.tgt = { x: W / 2, dir: 1, speed: 210 };
     }
     Snd.play('minigame');
+  },
+  stat() {
+    if (this.kind === 'blockjump') return { total: this.questions, right: this.right, unit: '맞힌 문제' };
+    if (this.kind === 'quizrush') return { total: Math.max(1, this.round), right: this.right, unit: '맞힌 문제' };
+    if (this.kind === 'coincatch') return { total: Math.max(1, this.totalGoal), right: this.right, unit: '받은 코인' };
+    if (this.kind === 'dodge') return { total: Math.max(1, this.totalGoal), right: this.right, unit: '받은 코인' };
+    if (this.kind === 'memory') return { total: Math.max(1, this.memRound), right: this.right, unit: '맞춘 단계' };
+    if (this.kind === 'target') return { total: Math.max(1, this.totalGoal), right: this.right, unit: '명중' };
+    return { total: 1, right: this.right, unit: '성공' };
   },
   shortPool(subject) {
     /* 보기 길이가 짧은 문제만 뽑아 블록에 넣는다 */
@@ -6761,13 +7167,19 @@ const Mini = {
   },
   finish() {
     if (this.ended) return;
-    this.ended = true; this.state = 'result';
-    const total = this.kind === 'blockjump' ? this.questions : Math.max(1, this.round);
+    this.ended = true; this.state = 'result'; this.resultAt = this.t;
+    const st = this.stat();
+    const total = st.total;
     this.score += this.right * (this.kind === 'blockjump' ? 10 : 0);
-    const bonus = this.right === total ? 30 : 0;
+    const bonus = st.right === total ? 30 : 0;
     this.score += bonus;
     this.coins = Math.round(this.score / 3) + 5;
     this.exp = Math.round(this.right * (this.kind === 'blockjump' ? 6 : 3) + (bonus ? 10 : 0));
+    let cleared;
+    if (this.kind === 'blockjump') cleared = st.right >= 3;
+    else if (this.kind === 'quizrush') cleared = st.right >= 5;
+    else cleared = st.right >= Math.max(1, Math.ceil(st.total * 0.35));
+    this.result = { kind: this.kind, right: st.right, total: st.total, unit: st.unit, cleared: cleared, coins: this.coins, exp: this.exp };
     S.coins += this.coins;
     gainExp(this.exp);
     Snd.play('victory');
@@ -6780,8 +7192,11 @@ const Mini = {
   },
   update(dt) {
     this.t += dt;
-    if (this.state === 'play' || this.state === 'between') this.timeLeft -= dt;
-    if (this.timeLeft <= 0 && this.state !== 'result') this.finish();
+    if (this.mode === 'pick') { this.updatePick(dt); FX.update(dt); return; }
+    if (this.timed && (this.state === 'play' || this.state === 'between')) {
+      this.timeLeft -= dt;
+      if (this.timeLeft <= 0 && this.state !== 'result') this.finish();
+    }
     if (this.feedbackT > 0) { this.feedbackT -= dt; if (this.feedback && this.feedback.ok && this.feedbackT < 0.5) this.feedback.ok = true; }
     FX.update(dt);
 
@@ -6825,7 +7240,195 @@ const Mini = {
         if (d >= 1 && d <= this.q.q.o.length) this.rushAnswer(d - 1);
       });
     }
-    if (this.state === 'result' && (Input.e.a || Input.e.b || Input.click)) this.end();
+    if (this.kind === 'coincatch' && this.state === 'play') this.updateCoincatch(dt);
+    if (this.kind === 'dodge' && this.state === 'play') this.updateDodge(dt);
+    if (this.kind === 'memory' && this.state !== 'result') this.updateMemory(dt);
+    if (this.kind === 'target' && this.state === 'play') this.updateTarget(dt);
+    if (this.state === 'result' && (Input.e.a || Input.e.b || Input.click || Input.e.menu) && (this.t - (this.resultAt || 0)) > 0.7) this.end();
+  },
+  /* ── 코인 러시 : 타이밍 점프로 떨어지는 코인 받기 ─────────────── */
+  updateCoincatch(dt) {
+    const P = this.mario;
+    const ax = Input.axis ? Input.axis.x : 0;
+    if (Math.abs(ax) > 0.06) { P.vx += (ax * 330 - P.vx) * Math.min(1, dt * 14); P.face = ax > 0 ? 1 : -1; }
+    else P.vx *= Math.pow(0.001, dt);
+    P.vy += 2100 * dt; P.x += P.vx * dt; P.y += P.vy * dt;
+    if (P.y >= 470) { P.y = 470; P.vy = 0; P.onGround = true; } else P.onGround = false;
+    if (P.x < 44) P.x = 44;
+    if (P.x > W - 44) P.x = W - 44;
+    if (P.onGround && Math.abs(P.vx) > 20) { P.phase = (P.phase + dt * 2.4) % 1; P.anim = 'walk'; }
+    else if (!P.onGround) P.anim = P.vy < 0 ? 'jump' : 'fall';
+    else { P.anim = 'idle'; P.phase = 0; }
+    if (Input.e.a && P.onGround) { P.vy = -780; P.onGround = false; Snd.sfx('jump'); }
+    if (!Input.v.a && P.vy < -580) P.vy = -580;
+    this.spawnT -= dt;
+    if (this.spawnT <= 0) {
+      this.spawnT = Math.max(0.17, 0.34 - this.t * 0.004);
+      const star = Math.random() < 0.12;
+      this.items.push({ x: 60 + Math.random() * (W - 120), y: -22, vy: 150 + Math.random() * 120, star: star, bomb: false, got: false, ph: Math.random() * 6 });
+      this.totalGoal++;
+    }
+    this.items.forEach((it) => {
+      if (it.got) return;
+      it.y += it.vy * dt; it.vy += 55 * dt;
+      if (Math.abs(it.x - P.x) < 36 && it.y > P.y - 74 && it.y < P.y + 8) {
+        it.got = true;
+        this.right++;
+        this.combo++;
+        if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+        if (it.star) {
+          this.score += 80;
+          Snd.sfx('star');
+          FX.burst(it.x, it.y, 22, { col: ['#fff3b0', '#ffd34d', '#fff'], life: 0.8, speed: 210, grav: 120, type: 'star' });
+        } else {
+          this.score += 20 + Math.min(20, this.combo * 2);
+          Snd.sfx('coin');
+          FX.burst(it.x, it.y, 8, { col: ['#fff3b0', '#ffd34d'], life: 0.4, speed: 120, grav: 200, type: 'star' });
+        }
+      } else if (it.y > 560) it.got = true;
+    });
+    if (this.items.length > 70) this.items = this.items.filter((i) => !i.got);
+  },
+  /* ── 폭탄 피하기 : 쏟아지는 폭탄을 피하며 코인 모으기 ─────────── */
+  updateDodge(dt) {
+    const P = this.mario;
+    const ax = Input.axis ? Input.axis.x : 0;
+    if (Math.abs(ax) > 0.06) { P.vx += (ax * 330 - P.vx) * Math.min(1, dt * 14); P.face = ax > 0 ? 1 : -1; }
+    else P.vx *= Math.pow(0.001, dt);
+    P.vy += 2100 * dt; P.x += P.vx * dt; P.y += P.vy * dt;
+    if (P.y >= 470) { P.y = 470; P.vy = 0; P.onGround = true; } else P.onGround = false;
+    if (P.x < 44) P.x = 44;
+    if (P.x > W - 44) P.x = W - 44;
+    if (P.onGround && Math.abs(P.vx) > 20) { P.phase = (P.phase + dt * 2.4) % 1; P.anim = 'walk'; }
+    else if (!P.onGround) P.anim = P.vy < 0 ? 'jump' : 'fall';
+    else { P.anim = 'idle'; P.phase = 0; }
+    if (Input.e.a && P.onGround) { P.vy = -780; P.onGround = false; Snd.sfx('jump'); }
+    if (!Input.v.a && P.vy < -580) P.vy = -580;
+    this.spawnT -= dt;
+    if (this.spawnT <= 0) {
+      this.spawnT = Math.max(0.26, 0.74 - this.t * 0.012);
+      const bomb = Math.random() < 0.66;
+      const it = { x: 50 + Math.random() * (W - 100), y: -26, vy: 180 + Math.random() * 90 + this.t * 5, bomb: bomb, star: false, got: false, ph: Math.random() * 6 };
+      this.items.push(it);
+      if (!bomb) this.totalGoal++;
+      if (Math.random() < 0.18) {
+        this.items.push({ x: 50 + Math.random() * (W - 100), y: -26, vy: 170 + Math.random() * 80, bomb: false, star: true, got: false, ph: Math.random() * 6 });
+        this.totalGoal++;
+      }
+    }
+    let dead = false;
+    this.items.forEach((it) => {
+      if (it.got || dead) return;
+      it.y += it.vy * dt;
+      if (Math.abs(it.x - P.x) < 34 && it.y > P.y - 72 && it.y < P.y + 8) {
+        it.got = true;
+        if (it.bomb) {
+          this.hearts--; this.combo = 0;
+          Snd.sfx('wrong');
+          FX.shake(10, 0.3);
+          FX.burst(it.x, it.y, 20, { col: ['#ff9b4a', '#ffd34d', '#8a2a2a'], life: 0.7, speed: 230, grav: 320 });
+          if (this.hearts <= 0) dead = true;
+        } else {
+          this.right++; this.combo++;
+          if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+          this.score += it.star ? 80 : 20;
+          Snd.sfx(it.star ? 'star' : 'coin');
+          FX.burst(it.x, it.y, 10, { col: ['#fff3b0', '#ffd34d', '#fff'], life: 0.5, speed: 140, grav: 200, type: 'star' });
+        }
+      } else if (it.y > 560) it.got = true;
+    });
+    if (this.items.length > 80) this.items = this.items.filter((i) => !i.got);
+    if (dead) this.finish();
+  },
+  /* ── 순서 기억 : 빛나는 순서를 그대로 따라 누르기 ─────────────── */
+  memStart() {
+    this.memPads = [
+      { x: 130, y: 236, w: 150, h: 138, col: '#ff6b6b', dark: '#8a2a2a', label: '도' },
+      { x: 300, y: 236, w: 150, h: 138, col: '#4fa8ff', dark: '#1d4f8a', label: '레' },
+      { x: 470, y: 236, w: 150, h: 138, col: '#5ed07a', dark: '#246b38', label: '미' },
+      { x: 640, y: 236, w: 150, h: 138, col: '#ffc94d', dark: '#8a6412', label: '파' },
+    ];
+    this.memSeq = []; this.memRound = 0; this.memIdx = 0;
+    this.memNext();
+  },
+  memNext() {
+    if (this.ended) return;
+    this.memRound++;
+    this.memSeq.push((Math.random() * 4) | 0);
+    this.memPhase = 'show'; this.memT = 0; this.memShowIdx = -1; this.memIdx = 0; this.memFlash = 0;
+  },
+  updateMemory(dt) {
+    this.memFlashT = Math.max(0, (this.memFlashT || 0) - dt);
+    this.memT += dt;
+    const beat = 0.56;
+    if (this.memPhase === 'show') {
+      const idx = Math.floor(this.memT / beat) - 1;
+      if (idx >= 0 && idx < this.memSeq.length) {
+        if (this.memShowIdx !== idx) { this.memShowIdx = idx; this.memFlash = 1; Snd.sfx('select'); }
+      }
+      if (this.memT > (this.memSeq.length + 1) * beat) {
+        this.memPhase = 'input'; this.memT = 0; this.memShowIdx = -1; this.memFlash = 0;
+      }
+      return;
+    }
+    if (this.memPhase === 'wait') return;
+    /* 입력 차례 */
+    let pressed = -1;
+    (Input.pressedNums || []).forEach((d) => { if (d >= 1 && d <= 4) pressed = d - 1; });
+    if (Input.click) {
+      this.memPads.forEach((p, i) => {
+        if (Input.click.x >= p.x && Input.click.x <= p.x + p.w && Input.click.y >= p.y && Input.click.y <= p.y + p.h) pressed = i;
+      });
+    }
+    if (pressed < 0) return;
+    this.memFlashPad = pressed; this.memFlashT = 0.18;
+    if (pressed === this.memSeq[this.memIdx]) {
+      this.memIdx++;
+      Snd.sfx('correct');
+      if (this.memIdx >= this.memSeq.length) {
+        this.right++; this.combo++;
+        if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+        this.score += 40 + this.memRound * 15;
+        this.feedback = { ok: true, text: '정답! ' + this.memRound + '단계 통과' };
+        this.feedbackT = 1.1;
+        this.memPhase = 'wait';
+        FX.burst(W / 2, 196, 18, { col: ['#7dffb0', '#fff'], life: 0.6, speed: 180, grav: 120, type: 'star' });
+        setTimeout(() => { if (!this.ended) this.memNext(); }, 900);
+      }
+    } else {
+      this.hearts--; this.combo = 0;
+      Snd.sfx('wrong');
+      FX.shake(8, 0.25);
+      this.feedback = { ok: false, text: '순서가 달라요! ' + (this.hearts > 0 ? '같은 순서를 다시 보여 줄게요' : '') };
+      this.feedbackT = 1.5;
+      if (this.hearts <= 0) { this.finish(); return; }
+      this.memPhase = 'show'; this.memT = -0.35; this.memShowIdx = -1; this.memIdx = 0;
+    }
+  },
+  /* ── 과녁 맞히기 : 움직이는 과녁 한가운데 노리기 ──────────────── */
+  updateTarget(dt) {
+    const T = this.tgt;
+    T.x += T.dir * T.speed * dt;
+    if (T.x > W - 100) { T.x = W - 100; T.dir = -1; }
+    if (T.x < 100) { T.x = 100; T.dir = 1; }
+    this.targetCool = Math.max(0, this.targetCool - dt);
+    if (this.targetCool > 0) return;
+    let fire = Input.e.a || Input.e.b;
+    if (Input.click) fire = true;
+    if (!fire) return;
+    this.targetCool = 0.36;
+    this.shotsLeft--;
+    this.shots++;
+    const d = Math.abs(T.x - W / 2);
+    let hit = 0;
+    if (d < 24) hit = 2; else if (d < 58) hit = 1;
+    if (hit === 2) { this.right++; this.bull++; this.combo++; this.score += 60 + Math.min(60, this.combo * 10); Snd.sfx('correct'); this.feedback = { ok: true, text: '한가운데 명중! +' + (60 + Math.min(60, this.combo * 10)) + '점' }; }
+    else if (hit === 1) { this.right++; this.combo = 0; this.score += 25; Snd.sfx('coin'); this.feedback = { ok: true, text: '맞았다! +25점 (한가운데는 60점)' }; }
+    else { this.combo = 0; this.score += 6; Snd.sfx('wrong'); this.feedback = { ok: false, text: '빗나갔다! 조준선이 가운데일 때 눌러야 해요' }; }
+    if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+    this.feedbackT = 0.9;
+    FX.burst(T.x, 300, hit === 2 ? 22 : 12, { col: hit === 2 ? ['#fff3b0', '#ffd34d', '#7dffb0'] : ['#fff3b0', '#ffd34d'], life: 0.6, speed: 220, grav: 200, type: 'star' });
+    if (this.shotsLeft <= 0) this.finish();
   },
   draw(c) {
     const t = this.t, zone = this.zone;
@@ -6852,10 +7455,16 @@ const Mini = {
     sg2.addColorStop(0, 'rgba(0,0,0,0)'); sg2.addColorStop(1, 'rgba(0,0,0,.25)');
     c.fillStyle = sg2; c.fillRect(0, 430, W, 40);
 
+    if (this.mode === 'pick') { this.drawPick(c, t); FX.draw(c); return; }
     if (this.state === 'result') { this.drawResult(c, t); FX.draw(c); return; }
     if (this.kind === 'blockjump') this.drawBlockJump(c, t);
-    else this.drawRush(c, t);
+    else if (this.kind === 'quizrush') this.drawRush(c, t);
+    else if (this.kind === 'coincatch') this.drawCoincatch(c, t);
+    else if (this.kind === 'dodge') this.drawDodge(c, t);
+    else if (this.kind === 'memory') this.drawMemory(c, t);
+    else if (this.kind === 'target') this.drawTarget(c, t);
     /* 상단 시간 */
+    if (!this.timed) { FX.draw(c); return; }
     c.save();
     roundRect(c, W / 2 - 78, 10, 156, 30, 12);
     c.fillStyle = 'rgba(8,14,32,.72)'; c.fill();
@@ -6962,6 +7571,158 @@ const Mini = {
     c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(11.5, 800); c.textAlign = 'center';
     c.fillText('보기를 탭하거나 숫자 1~4 · 정답 +2.2초, 오답 −3초', W / 2, H - 14);
   },
+  drawPick(c, t) {
+    const picks = this.picks || [];
+    c.save();
+    c.fillStyle = 'rgba(4,8,20,.5)'; c.fillRect(0, 0, W, H);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffe9a3'; c.font = font(25, 900);
+    c.fillText('⭐ ' + this.zone + '구역 학습 미니게임', W / 2, 66);
+    c.fillStyle = '#a8b8e8'; c.font = font(12, 800);
+    c.fillText('하고 싶은 미니게임을 골라 주세요 · 숫자 1~' + picks.length + ' · 화면을 눌러도 돼요', W / 2, 94);
+    this.pickHits = [];
+    const w = 236, gap = 18, ch = 158;
+    const totalW = picks.length * w + (picks.length - 1) * gap;
+    picks.forEach((p, i) => {
+      const x = W / 2 - totalW / 2 + i * (w + gap), y = 124;
+      const on = i === this.pickIdx;
+      roundRect(c, x, y, w, ch, 16);
+      const g = c.createLinearGradient(0, y, 0, y + ch);
+      if (on) { g.addColorStop(0, 'rgba(255,224,122,.97)'); g.addColorStop(1, 'rgba(240,169,21,.97)'); }
+      else { g.addColorStop(0, 'rgba(28,40,80,.94)'); g.addColorStop(1, 'rgba(14,20,44,.94)'); }
+      c.fillStyle = g; c.fill();
+      c.strokeStyle = on ? '#fff3c0' : 'rgba(120,150,220,.45)'; c.lineWidth = on ? 3 : 2; c.stroke();
+      c.fillStyle = on ? '#3a2500' : '#ffe9a3'; c.font = font(30, 900);
+      c.fillText(p.icon, x + w / 2, y + 40);
+      c.fillStyle = on ? '#2a1a00' : '#ffefc4'; c.font = font(15, 900);
+      c.fillText(p.name, x + w / 2, y + 80);
+      c.fillStyle = on ? 'rgba(58,37,0,.88)' : '#b8c8ee'; c.font = font(11, 700);
+      const ls = wrapLines(c, p.desc, w - 30);
+      drawLines(c, ls.slice(0, 3), x + w / 2, y + 104, 17, 'center');
+      c.fillStyle = on ? '#2a1a00' : 'rgba(200,215,255,.55)'; c.font = font(12, 900);
+      c.fillText(String(i + 1), x + w / 2, y + ch - 18);
+      this.pickHits.push({ x: x, y: y, w: w, h: ch, i: i });
+    });
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(11.5, 800);
+    c.fillText('←→ 고르기 · A 시작 · B 나가기', W / 2, H - 24);
+    c.restore();
+  },
+  drawMiniHud(c, t, scoreLabel) {
+    c.save();
+    roundRect(c, 16, 10, 186, 50, 12); c.fillStyle = 'rgba(8,14,32,.75)'; c.fill();
+    c.strokeStyle = 'rgba(255,211,77,.45)'; c.lineWidth = 1.8; c.stroke();
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillStyle = '#ffe9a3'; c.font = font(14.5, 900);
+    c.fillText(scoreLabel + ' ' + this.score, 30, 32);
+    c.fillStyle = this.combo > 0 ? '#9fe6ff' : 'rgba(160,190,230,.65)'; c.font = font(12, 900);
+    c.fillText('콤보 x' + this.combo, 30, 50);
+    roundRect(c, W - 126, 12, 110, 34, 12); c.fillStyle = 'rgba(8,14,32,.72)'; c.fill();
+    c.strokeStyle = 'rgba(255,150,140,.4)'; c.lineWidth = 1.6; c.stroke();
+    for (let i = 0; i < 3; i++) ART.heart(c, W - 104 + i * 30, 29, 12, i < this.hearts);
+    c.restore();
+  },
+  drawCoincatch(c, t) {
+    this.drawMiniHud(c, t, '점수');
+    const P = this.mario;
+    this.items.forEach((it) => {
+      if (it.got) return;
+      if (it.star) { ART.starItem(c, it.x, it.y, 0.62, t + it.ph); return; }
+      ART.coin(c, it.x, it.y, 13, t * 5 + it.ph, t);
+    });
+    /* 받침대 그림자 */
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(P.x, 472, 22, 5, 0, 0, TAU); c.fill();
+    ART.plumber(c, P.x, P.y, 1.2, { who: 'mario', face: P.face, pose: P.anim === 'jump' ? 'jump' : P.anim === 'fall' ? 'fall' : P.anim === 'walk' ? 'walk' : 'idle', phase: P.phase, t: t });
+    c.fillStyle = 'rgba(255,255,255,.62)'; c.font = font(12, 800); c.textAlign = 'center';
+    c.fillText('←→ 이동 · A 점프 — 떨어지는 코인을 받아 내세요! (별코인은 큰 점수)', W / 2, H - 16);
+    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c);
+  },
+  drawDodge(c, t) {
+    this.drawMiniHud(c, t, '점수');
+    const P = this.mario;
+    this.items.forEach((it) => {
+      if (it.got) return;
+      if (it.bomb) {
+        c.save();
+        c.translate(it.x, it.y);
+        c.rotate(Math.sin(t * 6 + it.ph) * 0.3);
+        c.fillStyle = '#20242e'; circle(c, 0, 0, 15); c.fill();
+        c.strokeStyle = '#4a5162'; c.lineWidth = 2; c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.35)'; circle(c, -5, -5, 4); c.fill();
+        c.strokeStyle = '#c9a03a'; c.lineWidth = 2.4;
+        c.beginPath(); c.moveTo(0, -14); c.quadraticCurveTo(7, -22, 2, -26); c.stroke();
+        c.fillStyle = '#ffb060'; circle(c, 2, -28, 3.4 + Math.sin(t * 22 + it.ph) * 1.2); c.fill();
+        c.restore();
+      } else if (it.star) ART.starItem(c, it.x, it.y, 0.62, t + it.ph);
+      else ART.coin(c, it.x, it.y, 13, t * 5 + it.ph, t);
+    });
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(P.x, 472, 22, 5, 0, 0, TAU); c.fill();
+    ART.plumber(c, P.x, P.y, 1.2, { who: 'mario', face: P.face, pose: P.anim === 'jump' ? 'jump' : P.anim === 'fall' ? 'fall' : P.anim === 'walk' ? 'walk' : 'idle', phase: P.phase, t: t });
+    c.fillStyle = 'rgba(255,255,255,.62)'; c.font = font(12, 800); c.textAlign = 'center';
+    c.fillText('←→ 이동 · A 점프 — 폭탄을 피하고 코인만 받으세요! (폭탄 3번이면 끝)', W / 2, H - 16);
+    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c);
+  },
+  drawMemory(c, t) {
+    this.drawMiniHud(c, t, '점수');
+    c.save();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffe9a3'; c.font = font(16, 900);
+    const phaseTxt = this.memPhase === 'show' ? '잘 보세요 — 순서를 외우세요!' : this.memPhase === 'input' ? '같은 순서로 눌러 보세요!' : '좋아요! 다음 순서…';
+    c.fillText(phaseTxt, W / 2, 132);
+    c.fillStyle = '#a8b8e8'; c.font = font(12, 900);
+    c.fillText(this.memRound + '단계 · ' + this.memSeq.length + '개 순서', W / 2, 158);
+    this.memPads.forEach((p, i) => {
+      const lit = (this.memPhase === 'show' && this.memShowIdx >= 0 && this.memSeq[this.memShowIdx] === i)
+        || (this.memFlashPad === i && this.memFlashT > 0);
+      roundRect(c, p.x, p.y, p.w, p.h, 16);
+      const g = c.createLinearGradient(0, p.y, 0, p.y + p.h);
+      g.addColorStop(0, lit ? '#ffffff' : p.col);
+      g.addColorStop(1, lit ? p.col : p.dark);
+      c.fillStyle = g; c.fill();
+      c.strokeStyle = lit ? '#fff' : 'rgba(10,16,36,.55)'; c.lineWidth = lit ? 4 : 2.4; c.stroke();
+      c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.92)'; c.font = font(30, 900);
+      c.fillText(p.label, p.x + p.w / 2, p.y + p.h / 2 - 6);
+      c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.6)'; c.font = font(12, 900);
+      c.fillText(String(i + 1), p.x + p.w / 2, p.y + p.h - 20);
+    });
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(11.5, 800);
+    c.fillText('블록을 누르거나 숫자 1~4 — 틀리면 같은 순서를 다시 보여 줘요', W / 2, H - 16);
+    c.restore();
+    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c);
+  },
+  drawTarget(c, t) {
+    this.drawMiniHud(c, t, '점수');
+    c.save();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = 'rgba(10,16,36,.8)'; roundRect(c, W / 2 - 300, 74, 600, 44, 12); c.fill();
+    c.strokeStyle = 'rgba(255,211,77,.55)'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = '#ffe9a3'; c.font = font(15, 900);
+    c.fillText('남은 화살 ' + Math.max(0, this.shotsLeft) + ' / ' + this.totalGoal + '  ·  A(또는 화면)를 눌러 발사', W / 2, 96);
+    /* 과녁 */
+    const cy = 300, cx = W / 2;
+    const rings = [[96, 'rgba(60,80,140,.35)'], [60, 'rgba(255,255,255,.16)'], [24, 'rgba(255,120,120,.32)']];
+    c.fillStyle = 'rgba(8,14,32,.55)'; roundRect(c, 70, cy - 110, W - 140, 220, 18); c.fill();
+    c.strokeStyle = 'rgba(140,175,255,.35)'; c.lineWidth = 2; c.stroke();
+    rings.forEach(([r, col], i) => {
+      c.fillStyle = col; circle(c, cx, cy, r); c.fill();
+      c.strokeStyle = 'rgba(255,240,200,' + (0.25 + i * 0.15) + ')'; c.lineWidth = 2; c.stroke();
+    });
+    c.fillStyle = 'rgba(255,240,180,.8)'; c.font = font(11, 900);
+    c.fillText('60점', cx, cy);
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(10.5, 800);
+    c.fillText('25점', cx, cy - 42);
+    c.fillText('6점', cx, cy - 80);
+    /* 조준선 */
+    const T = this.tgt;
+    c.strokeStyle = '#ff7a7a'; c.lineWidth = 2.6;
+    c.beginPath(); c.moveTo(T.x, 130); c.lineTo(T.x, cy - 96); c.stroke();
+    c.beginPath(); c.moveTo(T.x, cy + 96); c.lineTo(T.x, cy + 112); c.stroke();
+    c.fillStyle = '#ff7a7a';
+    c.beginPath(); c.moveTo(T.x - 9, 130); c.lineTo(T.x + 9, 130); c.lineTo(T.x, 142); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.font = font(11, 800);
+    c.fillText('← 조준선이 한가운데일 때 A', W / 2, H - 16);
+    c.restore();
+    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c);
+  },
   drawFeedback(c) {
     const f = this.feedback;
     const k = 1 - clamp(this.feedbackT / 1.6, 0, 1);
@@ -6977,7 +7738,8 @@ const Mini = {
     c.restore();
   },
   drawResult(c, t) {
-    const total = this.kind === 'blockjump' ? this.questions : Math.max(1, this.round);
+    const st = this.stat();
+    const total = st.total;
     c.save();
     c.fillStyle = 'rgba(4,8,20,.72)'; c.fillRect(0, 0, W, H);
     roundRect(c, W / 2 - 260, 90, 520, 340, 24);
@@ -6989,7 +7751,7 @@ const Mini = {
     c.fillStyle = '#ffe9a3'; c.font = font(28, 900);
     c.fillText(this.right >= total * 0.8 ? '🏆 훌륭해요!' : this.right > 0 ? '👏 잘했어요!' : '💪 다시 도전!', W / 2, 138);
     c.fillStyle = '#dfe8ff'; c.font = font(16, 800);
-    c.fillText('맞힌 문제 ' + this.right + ' / ' + total + '   ·   최고 콤보 x' + this.bestCombo, W / 2, 182);
+    c.fillText(st.unit + ' ' + st.right + ' / ' + total + '   ·   최고 콤보 x' + this.bestCombo, W / 2, 182);
     const rows = [['획득 코인', '🪙 ' + this.coins + '개'], ['획득 경험치', '⭐ ' + this.exp + ' EXP'], ['점수', this.score + '점']];
     rows.forEach(([a, b], i) => {
       c.fillStyle = '#9fb4e8'; c.font = font(14, 700); c.textAlign = 'left';
@@ -7467,7 +8229,7 @@ const Title = {
       c.fillText('↑↓ 선택 · A 확인', 96, 496);
       c.fillStyle = 'rgba(160,185,255,.9)'; c.font = font(11.5, 800);
       c.fillText('🎓 ' + GRADE_FULL[prefs.grade] + ' · ⚔️ ' + (DIFFS.find((d) => d.id === prefs.diff) || DIFFS[1]).name, 96, 514);
-      c.fillText('📚 문제은행 52,556문항 · 12개 구역 · 보스 12종 · 엔딩 10종', 96, 532);
+      c.fillText('📚 문제은행 52,556문항 · 12개 구역 · 구역 미션 60 · 미니게임 6종 · 엔딩 10종', 96, 532);
       if (hasSave()) {
         c.fillStyle = 'rgba(255,211,77,.9)'; c.font = font(11.5, 800); c.textAlign = 'right';
         c.fillText('저장된 모험: ' + S.zone + '구역 · Lv.' + S.party[0].lv + ' · ★' + (S.cleared || []).length + '/' + ZONES.length, W - 26, 532);
@@ -7558,36 +8320,38 @@ const Title = {
   drawAbout(c) {
     c.save();
     c.fillStyle = 'rgba(4,8,20,.88)'; c.fillRect(0, 0, W, H);
-    roundRect(c, W / 2 - 390, 40, 780, 460, 24);
+    roundRect(c, W / 2 - 420, 22, 840, 484, 24);
     c.fillStyle = 'rgba(14,22,48,.98)'; c.fill();
     c.strokeStyle = '#ffd34d'; c.lineWidth = 3; c.stroke();
     c.textAlign = 'left'; c.textBaseline = 'top';
-    c.fillStyle = '#ffe9a3'; c.font = font(24, 900);
-    c.fillText('📖 이 게임에 담긴 것들', 60, 66);
-    c.fillStyle = '#c8d6f5'; c.font = font(13.5, 700);
+    c.fillStyle = '#ffe9a3'; c.font = font(21, 900);
+    c.fillText('📖 이 게임에 담긴 것들', 88, 40);
+    c.fillStyle = '#c8d6f5'; c.font = font(11, 700);
     const lines = [
       '· 12개 구역 — 1 버섯 초원·6 쿠파 마왕성·11 용암 심층(국어) / 2 숫자 동굴·7 구름 하늘 왕국·12 다크 최종 성역(수학) / 3 영어 해변·8 수정 얼음 동굴(영어) / 4 별빛 천문대·9 유령 저택(과학) / 5 고대 유적·10 별빛 우주 성역(사회·역사)',
       '· 구역마다 전담 과목이 정해져 있고, 그 구역에서는 설정한 학년의 그 과목 문제만 나옵니다',
       '· 같은 문제는 14일(2주) 안에 다시 나오지 않습니다 (저장 공간별로 따로 기록)',
       '· 문제 풀이 제한시간은 이전 판의 2배입니다',
       '· 스토리 진행과 NPC 대화, 퀘스트, 경험치·레벨업, 배지·장비 시스템, 구역 보스 12종',
+      '· 구역마다 이전 판의 2배 넘게 긴 맵 — 6개 지구(계단·다층 갈림길·공중 다리)와 중간 체크포인트 깃발 3개',
+      '· 구역 미션 5종 — 숨은 별 조각 3 · 봉인 스위치 2(다리 열기) · 몬스터 처치 3 · NPC 퀴즈 돕기 · 미니게임 클리어 (코인·BP·회복 보상)',
       '· 10종 멀티 엔딩 — 정답률·콤보·보물·대화·위기 역전 등 모험 기록으로 엔딩이 달라지고, 「📖 엔딩 도감」에서 해금한 엔딩을 다시 볼 수 있습니다',
       '· 턴제 배틀: 점프 타이밍 공격 · 브라더스 어택(문제) · 방어 반격(문제) · 아이템 · 도망',
-      '· 미니게임 학습 2종: 정답 블록 점프 · 제한시간 퀴즈 콤보',
+      '· 미니게임 학습 6종: 정답 블록 점프 · 제한시간 퀴즈 콤보 · 코인 러시 · 순서 기억 · 폭탄 피하기 · 과녁 맞히기 (구역마다 3종씩 번갈아)',
       '· 문제은행 52,556문항(e1~h3 · 국어·영어·수학·과학·사회)을 그대로 불러오고, 네트워크가 없으면 내장 문제로 폴백',
       '· 모든 그림은 HTML5 Canvas 2D로 직접 그렸고, 모든 소리는 Web Audio로 만든 오리지널 칩튠입니다',
       '· 학습앱(study.html)의 4단계 잠금과는 연결되지 않은 독립 샘플입니다',
     ];
-    let y = 112;
+    let y = 72;
     lines.forEach((ln) => {
-      const wl = wrapLines(c, ln, 680);
-      drawLines(c, wl, 60, y, 21);
-      y += wl.length * 21 + 10;
+      const wl = wrapLines(c, ln, 716);
+      drawLines(c, wl, 88, y, 15);
+      y += wl.length * 15 + 5;
     });
-    c.fillStyle = '#8fa0cf'; c.font = font(12, 700);
-    c.fillText('별빛 왕국 대모험 · 팬메이드 학습 RPG 샘플 v1.0', 60, 452);
-    c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.6)'; c.font = font(12, 800);
-    c.fillText('A 또는 화면을 누르면 돌아갑니다', W / 2, 484);
+    c.fillStyle = '#8fa0cf'; c.font = font(10.5, 700);
+    c.fillText('별빛 왕국 대모험 · 팬메이드 학습 RPG 샘플 v1.0', 88, 490);
+    c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.6)'; c.font = font(11.5, 800);
+    c.fillText('A 또는 화면을 누르면 돌아갑니다', W / 2, 520);
     c.restore();
   },
 };
@@ -7794,12 +8558,15 @@ const WorldMap = {
     });
     /* 상단 요약 */
     c.save();
-    roundRect(c, 16, 14, 330, 52, 14); c.fillStyle = 'rgba(8,14,32,.72)'; c.fill();
+    roundRect(c, 16, 14, 400, 68, 14); c.fillStyle = 'rgba(8,14,32,.72)'; c.fill();
     c.strokeStyle = 'rgba(140,175,255,.35)'; c.lineWidth = 2; c.stroke();
     c.fillStyle = '#ffe9a3'; c.font = font(14, 900); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.fillText('🗺️ 별빛 왕국 월드맵', 32, 36);
     c.fillStyle = '#a8b8e8'; c.font = font(11.5, 800);
     c.fillText('★ ' + (S.cleared || []).length + '/' + ZONES.length + ' · Lv.' + S.party[0].lv + ' · 🪙 ' + S.coins + ' · ' + GRADE_FULL[prefs.grade], 32, 55);
+    const mt = missionTotalDone(), mc = missionTotalClear();
+    c.fillStyle = mc ? '#9dffc4' : 'rgba(200,215,255,.7)'; c.font = font(11.5, 900);
+    c.fillText('🎯 구역 미션 ' + mt + '/' + (ZONES.length * 5) + '  ·  🏅 완전 정복 ' + mc + '/' + ZONES.length, 32, 72);
     c.restore();
     /* 미리보기 카드 */
     this.drawPreview(c, t);
@@ -7895,6 +8662,9 @@ const WorldMap = {
     c.fillStyle = cleared ? '#7dffb0' : unlocked ? '#ffe066' : '#9fb4e8';
     c.font = font(13, 900);
     c.fillText(cleared ? '✅ 클리어' : unlocked ? '▶ 도전 가능' : '🔒 미리보기', x + w - 170, y + 32);
+    const cm = missionCount(nd.id);
+    c.fillStyle = cm.cleared ? '#9dffc4' : '#c8d6f5'; c.font = font(11, 900);
+    c.fillText('🎯 미션 ' + cm.done + '/' + cm.all + (cm.cleared ? ' 🏅' : ''), x + w - 170, y + 68);
     c.fillStyle = '#8fa0cf'; c.font = font(10.5, 700);
     c.fillText('A 또는 노드를 눌러 입장', x + w - 170, y + 52);
     /* 버튼 */
@@ -8927,15 +9697,16 @@ const Game = {
     S.party.forEach((p) => { if (p.hp <= 0) p.hp = Math.max(1, Math.round(p.hpMax * 0.3)); });
   },
   startMini(zone, onEnd) {
-    const pick = async (k) => {
-      const Z = ZONES[(zone || 1) - 1];
-      await QB.ensure(Z.sub === 'all' ? 'kor' : Z.sub);
-      this.scene = 'mini'; this.fade = 0.7;
-      Mini.start(k, zone, () => { this.scene = 'field'; Field.state = 'play'; this.fade = 0.5; Snd.play('field' + Field.zone); if (onEnd) onEnd(); });
+    const z = zone || 1;
+    const Z = ZONES[z - 1];
+    const cb = () => {
+      this.scene = 'field'; Field.state = 'play'; this.fade = 0.5;
+      Snd.play('field' + Field.zone);
+      if (onEnd) onEnd();
     };
-    UI.confirm('⭐ 학습 미니게임',
-      '원하는 미니게임을 골라 주세요.\n\n· 정답 블록 점프 — 문제의 정답 블록을 점프로 맞히기 (5문제)\n· 제한시간 퀴즈 콤보 — 60초 동안 연속 정답으로 콤보 쌓기',
-      '블록 점프', '퀴즈 콤보').then((ok) => pick(ok ? 'blockjump' : 'quizrush'));
+    this.scene = 'mini'; this.fade = 0.7;
+    Mini.pick(z, cb);
+    QB.ensure(Z.sub === 'all' ? 'kor' : Z.sub).catch(() => { });
   },
   toWorldMap() {
     this.paused = false;
@@ -8994,11 +9765,15 @@ window.MARIO = {
   Game: Game, Field: Field, Battle: Battle, Mini: Mini, Title: Title, WorldMap: WorldMap,
   Ending: Ending, Codex: Codex, ENDINGS: ENDINGS, judgeEnding: judgeEnding, journey: journeySummary,
   journeyNote: Journey, chestTotal: chestTotal, npcTotal: npcTotal,
+  missionList: missionList, missionCount: missionCount, zoneMission: zoneMission,
+  missionTotalDone: missionTotalDone, missionTotalClear: missionTotalClear,
+  zoneWidth: zoneWidth, ZONE_MINI: ZONE_MINI, MINI_INFO: MINI_INFO, ZONE_HUNT: ZONE_HUNT,
   Quiz: Quiz, Settings: Settings, QB: QB, Pause: Pause, Toast: null, ZONES: ZONES, S: () => S, prefs: prefs, view: View, snd: Snd, ui: UI,
   fx: FX, art: ART, spr: SPR, rig: SPRP, paper: PAPR, play: (n) => Snd.play(n), sfx: (n) => Snd.sfx(n),
   goto: (scene) => { Game.scene = scene; if (scene === 'field') Field.build(S.zone); },
   battle: (o) => { Game.enterZone(o.zone || 1); Game.startBattle(Object.assign({ zone: 1, subject: 'kor', name: '굼바', type: 'goomba', hp: 30, maxHp: 30, atk: 6, def: 1, exp: 12, coins: 6, onWin: () => { } }, o)); },
   fps: () => Game.fps,
+  wipe: () => { try { localStorage.removeItem('mariorpg.v1'); } catch (e) { } },
 };
 })();
 </script>
