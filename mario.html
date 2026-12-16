@@ -5873,7 +5873,8 @@ const Field = {
     c.fillStyle = '#cfe0ff'; c.font = font(10.5, 800);
     c.fillText(P.hp + '/' + P.hpMax, 150, 60);
     /* BP */
-    for (let i = 0; i < P.bpMax; i++) { c.fillStyle = i < P.bp ? '#ffd34d' : 'rgba(255,211,77,.22)'; circle(c, 70 + i * 10, 75, 3.2); c.fill(); }
+    const bpGap = Math.min(10, 66 / Math.max(1, P.bpMax));
+    for (let i = 0; i < P.bpMax; i++) { c.fillStyle = i < P.bp ? '#ffd34d' : 'rgba(255,211,77,.22)'; circle(c, 70 + i * bpGap, 75, Math.min(3.2, bpGap * 0.42)); c.fill(); }
     c.fillStyle = '#ffd34d'; c.font = font(11.5, 900);
     c.fillText('🪙 ' + S.coins, 146, 80);
     c.fillStyle = '#ffe066'; c.textAlign = 'right';
