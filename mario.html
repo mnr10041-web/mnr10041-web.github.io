@@ -12,6 +12,8 @@
    · 12구역 각각의 필드를 7,760~9,520px로 늘리고 6개 지구·구덩이 5곳·체크포인트 깃발 3개를 넣었다.
    · 미션: 숨은 별 조각 3 · 봉인 스위치 2(다리 열기) · 몬스터 3마리 · NPC 퀴즈 · 미니게임(보상: 코인·BP·회복).
    · 미니게임: 블록 점프 · 퀴즈 콤보 · 코인 러시 · 순서 기억 · 폭탄 피하기 · 과녁 맞히기(구역마다 3종).
+   · 2026-12-16 보완 — 새 미니게임 4종(코인 러시·순서 기억·폭탄 피하기·과녁 맞히기)에도 학습문제를 게임 규칙으로 넣었다
+     (보너스 문제 3~4개 → 피버 타임 / 단계마다 1문제 → 단계 열림 / 2~3문제 → 폭탄 제거 실드 / 문제 과녁 3 + 정밀 사격 3).
    · 보물상자 35·NPC 25의 id와 멀티 엔딩 조건, 학습문제 출제 규칙(전담 과목·14일 비중복·2배 시간)은 그대로. */
 /* 71차 — 10종 멀티 엔딩 + 엔딩 도감 (마리오 · 루이지 2D RPG)
    · 12구역을 모두 클리어하면 이번 모험의 기록(과목별 정답·최대 콤보·강타·위기 역전·보물·대화)으로
@@ -980,10 +982,10 @@ const ZONE_HUNT = {
 const MINI_INFO = {
   blockjump: { id: 'blockjump', icon: '🧱', name: '정답 블록 점프', desc: '문제의 정답 블록을 점프로 아래에서 맞히기 · 5문제' },
   quizrush: { id: 'quizrush', icon: '⚡', name: '제한시간 퀴즈 콤보', desc: '정해진 시간 동안 연속 정답으로 콤보 쌓기' },
-  coincatch: { id: 'coincatch', icon: '🪙', name: '코인 러시', desc: '타이밍 점프로 떨어지는 코인·별코인을 받아 내기' },
-  memory: { id: 'memory', icon: '🔔', name: '순서 기억', desc: '빛나는 순서를 기억해 그대로 따라 누르기' },
-  dodge: { id: 'dodge', icon: '💣', name: '폭탄 피하기', desc: '쏟아지는 폭탄을 피하며 코인 모으기' },
-  target: { id: 'target', icon: '🎯', name: '과녁 맞히기', desc: '움직이는 과녁의 한가운데를 노려 쏘기' },
+  coincatch: { id: 'coincatch', icon: '🪙', name: '코인 러시', desc: '코인을 받다가 보너스 문제 3~4개 — 정답 코인을 받으면 피버 타임' },
+  memory: { id: 'memory', icon: '🔔', name: '순서 기억', desc: '단계마다 학습문제 1개 — 정답 종을 누르면 그 단계가 열리고 보너스 점수' },
+  dodge: { id: 'dodge', icon: '💣', name: '폭탄 피하기', desc: '폭탄을 피하다 학습문제 2~3개 — 맞히면 폭탄 제거 실드' },
+  target: { id: 'target', icon: '🎯', name: '과녁 맞히기', desc: '문제의 정답 과녁을 노려 쏘기 3문제 + 보너스 정밀 사격 3발' },
 };
 /* 구역별 미니게임 3종 — 여섯 가지를 구역마다 번갈아 배치 */
 const ZONE_MINI = {
@@ -7001,6 +7003,10 @@ const Mini = {
   picks: [], pickIdx: 0, pickHits: [], result: null, timed: false,
   items: [], spawnT: 0, totalGoal: 0, shots: 0, shotsLeft: 0, tgt: null, targetCool: 0,
   memSeq: [], memIdx: 0, memRound: 0, memPhase: 'show', memT: 0, memShowIdx: -1, memFlash: 0, memFlashPad: -1, memFlashT: 0, memPads: [],
+  /* 미니게임 학습문제 — 구역 전담 과목 · 14일 비중복 · 2배 시간 */
+  mq: null, mqN: 0, mqRight: 0, mqActive: false, mqDone: false, mqT: 0, mqLimit: 0, mqCool: 0, mqHits: [], selIdx: -1,
+  nextQuizT: 0, qCoins: [], fever: 0, shield: 0,
+  tqTotal: 3, tqDone: 0, precTotal: 3, precShots: 0, precHits: 0, precPhase: false, aim: 480, tgtList: [],
   /* ── 고르기 화면 ────────────────────────────────────────────── */
   pick(zone, onEnd) {
     this.zone = zone; this.kind = null; this.mode = 'pick'; this.state = 'play';
@@ -7045,6 +7051,12 @@ const Mini = {
     this.items = []; this.spawnT = 0.4; this.totalGoal = 0; this.shots = 0; this.targetCool = 0;
     this.memSeq = []; this.memIdx = 0; this.memRound = 0; this.memPhase = 'show'; this.memT = 0; this.memShowIdx = -1;
     this.pool = [];
+    /* 학습문제 상태 초기화 (미니게임 1회마다 2~4문제) */
+    this.mq = null; this.mqN = 0; this.mqRight = 0; this.mqActive = false; this.mqDone = false;
+    this.mqT = 0; this.mqLimit = 0; this.mqCool = 0; this.mqHits = []; this.selIdx = -1;
+    this.qCoins = []; this.fever = 0; this.shield = 0;
+    this.tgtList = []; this.precPhase = false; this.precShots = 0; this.precHits = 0;
+    this.nextQuizT = kind === 'coincatch' ? 7 : kind === 'dodge' ? 6.5 : 0;
     /* 시간제 게임만 시계가 흐른다 (문제 풀이 시간은 이전 판의 2배 유지) */
     this.timed = (kind === 'blockjump' || kind === 'quizrush' || kind === 'coincatch' || kind === 'dodge');
     this.timeLeft = kind === 'blockjump' ? 190 : kind === 'quizrush' ? 64 : kind === 'coincatch' ? 40 : kind === 'dodge' ? 36 : 0;
@@ -7061,8 +7073,7 @@ const Mini = {
     } else if (kind === 'memory') {
       this.memStart();
     } else if (kind === 'target') {
-      this.shots = 8; this.shotsLeft = 8; this.totalGoal = 8; this.bull = 0;
-      this.tgt = { x: W / 2 + (Math.random() < 0.5 ? -1 : 1) * (150 + Math.random() * 130), dir: Math.random() < 0.5 ? -1 : 1, speed: 210 };
+      this.startTarget();
     }
     Snd.play('minigame');
   },
@@ -7072,7 +7083,7 @@ const Mini = {
     if (this.kind === 'coincatch') return { total: Math.max(1, this.totalGoal), right: this.right, unit: '받은 코인' };
     if (this.kind === 'dodge') return { total: Math.max(1, this.totalGoal), right: this.right, unit: '받은 코인' };
     if (this.kind === 'memory') return { total: Math.max(1, this.memRound), right: this.right, unit: '맞춘 단계' };
-    if (this.kind === 'target') return { total: Math.max(1, this.totalGoal), right: this.right, unit: '명중' };
+    if (this.kind === 'target') return { total: Math.max(1, this.tqTotal + this.precTotal), right: this.mqRight + this.precHits, unit: '명중' };
     return { total: 1, right: this.right, unit: '성공' };
   },
   shortPool(subject) {
@@ -7104,6 +7115,65 @@ const Mini = {
     const Z = ZONES[this.zone - 1];
     if (!Z || Z.sub === 'all') return ['kor', 'math', 'eng', 'sci', 'soc'][(Math.random() * 5) | 0];
     return Z.sub;
+  },
+  /* ── 미니게임 학습문제 (구역 전담 과목 · 14일 비중복 · 2배 시간) ─────────
+     게임 흐름을 끊지 않도록 「보너스 관문」 한 번에 문제 1개씩 낸다.
+     정답이면 그 게임의 보상(피버 타임 · 폭탄 제거 실드 · 대박 점수)이 바로 터진다. */
+  openQuiz(baseSec) {
+    const subject = this.zoneSubject();
+    const A = this.shortPool(subject);
+    this.mq = { q: A.q, src: A.src, subject: subject, opts: A.q.o.slice(0, 4) };
+    this.mqN++;
+    this.mqLimit = (baseSec || 8) * QUIZ_TIME_MULT;   /* 문제 풀이 시간은 이전 판의 2배 */
+    this.mqT = this.mqLimit;
+    this.mqActive = true; this.mqDone = false; this.mqCool = 0; this.selIdx = -1; this.mqHits = [];
+    return this.mq;
+  },
+  closeQuiz() {
+    this.mqActive = false; this.mq = null; this.mqDone = false; this.selIdx = -1; this.mqHits = [];
+  },
+  quizAnswer(i) {
+    if (!this.mq || this.selIdx !== -1) return null;
+    const q = this.mq;
+    const ok = q.q.a === i || String(q.opts[i]) === String(q.q.o[q.q.a]);
+    this.selIdx = i;
+    const ans = String(q.q.o[q.q.a] || '');
+    if (ok) {
+      this.mqRight++; this.combo++;
+      if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+      this.score += 80;
+      Snd.sfx('correct');
+      FX.flash('rgba(120,255,180,.18)', 0.18);
+      this.feedback = { ok: true, text: '정답! ' + String(q.q.w || '') };
+    } else {
+      this.combo = 0;
+      Snd.sfx('wrong');
+      FX.shake(8, 0.24);
+      this.feedback = { ok: false, text: '정답은 「' + ans + '」 ' + String(q.q.w || '') };
+    }
+    if (this.feedback.text.length > 62) this.feedback.text = this.feedback.text.slice(0, 61) + '…';
+    this.feedbackT = ok ? 1.5 : 2.2;
+    return ok;
+  },
+  quizTimeout() {
+    if (!this.mq || this.selIdx !== -1) return;
+    const q = this.mq;
+    this.selIdx = -2;
+    this.combo = 0;
+    Snd.sfx('wrong');
+    this.feedback = { ok: false, text: '시간 초과! 정답은 「' + String(q.q.o[q.q.a] || '') + '」' };
+    this.feedbackT = 2.2;
+  },
+  quizPick() {
+    /* 숫자 1~4 · 보기 버튼 클릭 */
+    let pick = -1;
+    (Input.pressedNums || []).forEach((d) => { if (d >= 1 && d <= 4) pick = d - 1; });
+    if (Input.click) {
+      for (const r of this.mqHits) {
+        if (Input.click.x >= r.x && Input.click.x <= r.x + r.w && Input.click.y >= r.y && Input.click.y <= r.y + r.h) { pick = r.i; break; }
+      }
+    }
+    return pick;
   },
   nextRushQuestion() {
     const subject = this.zoneSubject();
@@ -7177,12 +7247,13 @@ const Mini = {
     const bonus = st.right === total ? 30 : 0;
     this.score += bonus;
     this.coins = Math.round(this.score / 3) + 5;
-    this.exp = Math.round(this.right * (this.kind === 'blockjump' ? 6 : 3) + (bonus ? 10 : 0));
+    this.exp = Math.round(this.right * (this.kind === 'blockjump' ? 6 : 3) + this.mqRight * 4 + (bonus ? 10 : 0));
     let cleared;
     if (this.kind === 'blockjump') cleared = st.right >= 3;
     else if (this.kind === 'quizrush') cleared = st.right >= 5;
+    else if (this.kind === 'target') cleared = st.right >= 3;
     else cleared = st.right >= Math.max(1, Math.ceil(st.total * 0.35));
-    this.result = { kind: this.kind, right: st.right, total: st.total, unit: st.unit, cleared: cleared, coins: this.coins, exp: this.exp };
+    this.result = { kind: this.kind, right: st.right, total: st.total, unit: st.unit, cleared: cleared, coins: this.coins, exp: this.exp, qRight: this.mqRight, qTotal: this.mqN };
     S.coins += this.coins;
     gainExp(this.exp);
     Snd.play('victory');
@@ -7196,7 +7267,7 @@ const Mini = {
   update(dt) {
     this.t += dt;
     if (this.mode === 'pick') { this.updatePick(dt); FX.update(dt); return; }
-    if (this.timed && (this.state === 'play' || this.state === 'between')) {
+    if (this.timed && (this.state === 'play' || this.state === 'between') && !this.mqActive) {
       this.timeLeft -= dt;
       if (this.timeLeft <= 0 && this.state !== 'result') this.finish();
     }
@@ -7249,7 +7320,16 @@ const Mini = {
     if (this.kind === 'target' && this.state === 'play') this.updateTarget(dt);
     if (this.state === 'result' && (Input.e.a || Input.e.b || Input.click || Input.e.menu) && (this.t - (this.resultAt || 0)) > 0.7) this.end();
   },
-  /* ── 코인 러시 : 타이밍 점프로 떨어지는 코인 받기 ─────────────── */
+  /* ── 코인 러시 : 떨어지는 코인 받기 + 보너스 학습문제 ─────────── */
+  startCoinQuiz() {
+    this.items.forEach((it) => FX.burst(it.x, it.y, 4, { col: ['#ffe9a3'], life: 0.3, speed: 80 }));
+    this.items = [];
+    this.openQuiz(8);
+    const xs = [W * 0.18, W * 0.39, W * 0.61, W * 0.82];
+    this.qCoins = this.mq.opts.map((o, i) => ({ x: xs[i], y: 206 + i * 30, vy: 112, i: i }));
+    Snd.sfx('star');
+    FX.flash('rgba(255,225,130,.2)', 0.25);
+  },
   updateCoincatch(dt) {
     const P = this.mario;
     const ax = Input.axis ? Input.axis.x : 0;
@@ -7264,6 +7344,32 @@ const Mini = {
     else { P.anim = 'idle'; P.phase = 0; }
     if (Input.e.a && P.onGround) { P.vy = -780; P.onGround = false; Snd.sfx('jump'); }
     if (!Input.v.a && P.vy < -580) P.vy = -580;
+    if (this.fever > 0) this.fever = Math.max(0, this.fever - dt);
+
+    /* 보너스 학습문제 — 정답 번호 코인을 받으면 피버 타임 */
+    if (this.mqActive) {
+      this.mqT -= dt;
+      this.qCoins.forEach((it) => {
+        it.y += it.vy * dt;
+        if (it.y > 476) it.y = 202 + it.i * 30;
+        if (!this.mqDone && Math.abs(it.x - P.x) < 46 && it.y > P.y - 82 && it.y < P.y + 16) {
+          this.mqDone = true; this.mqCool = 2.0;
+          const ok = this.quizAnswer(it.i);
+          FX.burst(it.x, it.y, ok ? 26 : 14, { col: ok ? ['#7dffb0', '#fff', '#ffd34d'] : ['#ff8a8a', '#ffd34d'], life: 0.8, speed: 220, grav: 220, type: 'star' });
+          if (ok) { this.fever = 7; this.score += 120; Snd.sfx('star'); FX.flash('rgba(255,230,140,.3)', 0.25); }
+        }
+      });
+      if (!this.mqDone && this.mqT <= 0) { this.mqDone = true; this.mqCool = 2.0; this.quizTimeout(); }
+      if (this.mqDone) {
+        this.mqCool -= dt;
+        if (this.mqCool <= 0) { this.closeQuiz(); this.qCoins = []; this.nextQuizT = 9; }
+      }
+      return;
+    }
+    if (this.nextQuizT > 0) {
+      this.nextQuizT -= dt;
+      if (this.nextQuizT <= 0) { this.startCoinQuiz(); return; }
+    }
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = Math.max(0.17, 0.34 - this.t * 0.004);
@@ -7271,6 +7377,7 @@ const Mini = {
       this.items.push({ x: 60 + Math.random() * (W - 120), y: -22, vy: 150 + Math.random() * 120, star: star, bomb: false, got: false, ph: Math.random() * 6 });
       this.totalGoal++;
     }
+    const fm = this.fever > 0 ? 2 : 1;
     this.items.forEach((it) => {
       if (it.got) return;
       it.y += it.vy * dt; it.vy += 55 * dt;
@@ -7280,11 +7387,11 @@ const Mini = {
         this.combo++;
         if (this.combo > this.bestCombo) this.bestCombo = this.combo;
         if (it.star) {
-          this.score += 80;
+          this.score += 80 * fm;
           Snd.sfx('star');
           FX.burst(it.x, it.y, 22, { col: ['#fff3b0', '#ffd34d', '#fff'], life: 0.8, speed: 210, grav: 120, type: 'star' });
         } else {
-          this.score += 20 + Math.min(20, this.combo * 2);
+          this.score += (20 + Math.min(20, this.combo * 2)) * fm;
           Snd.sfx('coin');
           FX.burst(it.x, it.y, 8, { col: ['#fff3b0', '#ffd34d'], life: 0.4, speed: 120, grav: 200, type: 'star' });
         }
@@ -7292,9 +7399,38 @@ const Mini = {
     });
     if (this.items.length > 70) this.items = this.items.filter((i) => !i.got);
   },
-  /* ── 폭탄 피하기 : 쏟아지는 폭탄을 피하며 코인 모으기 ─────────── */
+  /* ── 폭탄 피하기 : 폭탄을 피하며 학습문제로 실드 얻기 ─────────── */
+  startDodgeQuiz() {
+    this.items.forEach((it) => FX.burst(it.x, it.y, 4, { col: ['#ffe9a3'], life: 0.3, speed: 80 }));
+    this.items = [];
+    this.openQuiz(8);
+    this.shieldBonus = true;
+    Snd.sfx('star');
+    FX.flash('rgba(255,225,130,.22)', 0.28);
+  },
   updateDodge(dt) {
     const P = this.mario;
+    /* 문제 관문 — 폭탄이 멈추고 문제를 푼다. 맞히면 폭탄 제거 실드 */
+    if (this.mqActive) {
+      this.mqT -= dt;
+      if (!this.mqDone) {
+        const pick = this.quizPick();
+        if (pick >= 0) {
+          this.mqDone = true; this.mqCool = 2.0;
+          const ok = this.quizAnswer(pick);
+          if (ok) { this.shield = 9; this.score += 100; Snd.sfx('star'); FX.flash('rgba(120,220,255,.3)', 0.3); }
+          FX.burst(P.x, P.y - 60, ok ? 26 : 14, { col: ok ? ['#7dffb0', '#9fe6ff', '#fff'] : ['#ff8a8a', '#ffd34d'], life: 0.8, speed: 230, grav: 200, type: 'star' });
+        } else if (this.mqT <= 0) {
+          this.mqDone = true; this.mqCool = 2.1; this.quizTimeout();
+        }
+      }
+      if (this.mqDone) {
+        this.mqCool -= dt;
+        if (this.mqCool <= 0) { this.closeQuiz(); this.nextQuizT = 9; }
+      }
+      return;
+    }
+    if (this.shield > 0) this.shield = Math.max(0, this.shield - dt);
     const ax = Input.axis ? Input.axis.x : 0;
     if (Math.abs(ax) > 0.06) { P.vx += (ax * 330 - P.vx) * Math.min(1, dt * 14); P.face = ax > 0 ? 1 : -1; }
     else P.vx *= Math.pow(0.001, dt);
@@ -7307,6 +7443,10 @@ const Mini = {
     else { P.anim = 'idle'; P.phase = 0; }
     if (Input.e.a && P.onGround) { P.vy = -780; P.onGround = false; Snd.sfx('jump'); }
     if (!Input.v.a && P.vy < -580) P.vy = -580;
+    if (this.nextQuizT > 0) {
+      this.nextQuizT -= dt;
+      if (this.nextQuizT <= 0) { this.startDodgeQuiz(); return; }
+    }
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = Math.max(0.26, 0.74 - this.t * 0.012);
@@ -7326,6 +7466,13 @@ const Mini = {
       if (Math.abs(it.x - P.x) < 34 && it.y > P.y - 72 && it.y < P.y + 8) {
         it.got = true;
         if (it.bomb) {
+          if (this.shield > 0) {
+            /* 실드 중 — 폭탄이 터지지 않고 사라진다 */
+            this.score += 10;
+            Snd.sfx('block');
+            FX.burst(it.x, it.y, 12, { col: ['#9fe6ff', '#fff'], life: 0.5, speed: 180, grav: 160 });
+            return;
+          }
           this.hearts--; this.combo = 0;
           Snd.sfx('wrong');
           FX.shake(10, 0.3);
@@ -7343,13 +7490,13 @@ const Mini = {
     if (this.items.length > 80) this.items = this.items.filter((i) => !i.got);
     if (dead) this.finish();
   },
-  /* ── 순서 기억 : 빛나는 순서를 그대로 따라 누르기 ─────────────── */
+  /* ── 순서 기억 : 문제로 단계를 열고 빛나는 순서를 따라 누르기 ────── */
   memStart() {
     this.memPads = [
-      { x: 130, y: 236, w: 150, h: 138, col: '#ff6b6b', dark: '#8a2a2a', label: '도' },
-      { x: 300, y: 236, w: 150, h: 138, col: '#4fa8ff', dark: '#1d4f8a', label: '레' },
-      { x: 470, y: 236, w: 150, h: 138, col: '#5ed07a', dark: '#246b38', label: '미' },
-      { x: 640, y: 236, w: 150, h: 138, col: '#ffc94d', dark: '#8a6412', label: '파' },
+      { x: 130, y: 236, w: 150, h: 138, col: '#ff6b6b', dark: '#8a2a2a', label: '도', opt: '' },
+      { x: 300, y: 236, w: 150, h: 138, col: '#4fa8ff', dark: '#1d4f8a', label: '레', opt: '' },
+      { x: 470, y: 236, w: 150, h: 138, col: '#5ed07a', dark: '#246b38', label: '미', opt: '' },
+      { x: 640, y: 236, w: 150, h: 138, col: '#ffc94d', dark: '#8a6412', label: '파', opt: '' },
     ];
     this.memSeq = []; this.memRound = 0; this.memIdx = 0;
     this.memNext();
@@ -7358,11 +7505,48 @@ const Mini = {
     if (this.ended) return;
     this.memRound++;
     this.memSeq.push((Math.random() * 4) | 0);
-    this.memPhase = 'show'; this.memT = 0; this.memShowIdx = -1; this.memIdx = 0; this.memFlash = 0;
+    this.memIdx = 0; this.memFlash = 0; this.memShowIdx = -1;
+    /* 단계마다 학습문제 1개 — 정답 종을 누르면 그 단계가 열린다 */
+    this.memQuiz();
+  },
+  memQuiz() {
+    this.openQuiz(8);
+    this.memPhase = 'quiz'; this.memT = 0;
+    this.memPads.forEach((p, i) => { p.opt = this.mq.opts[i] != null ? String(this.mq.opts[i]) : ''; });
   },
   updateMemory(dt) {
     this.memFlashT = Math.max(0, (this.memFlashT || 0) - dt);
     this.memT += dt;
+    /* ── 문제 관문 ── */
+    if (this.memPhase === 'quiz') {
+      this.mqT -= dt;
+      if (!this.mqDone) {
+        let pick = -1;
+        (Input.pressedNums || []).forEach((d) => { if (d >= 1 && d <= 4) pick = d - 1; });
+        if (Input.click) {
+          this.memPads.forEach((p, i) => {
+            if (Input.click.x >= p.x && Input.click.x <= p.x + p.w && Input.click.y >= p.y && Input.click.y <= p.y + p.h) pick = i;
+          });
+        }
+        if (pick >= 0) {
+          this.mqDone = true; this.mqCool = 1.5;
+          this.memFlashPad = pick; this.memFlashT = 0.2;
+          const ok = this.quizAnswer(pick);
+          if (ok) { this.memFlash = 1; this.score += 40; }
+        } else if (this.mqT <= 0) {
+          this.mqDone = true; this.mqCool = 2.1; this.quizTimeout();
+        }
+      }
+      if (this.mqDone) {
+        this.mqCool -= dt;
+        if (this.mqCool <= 0) {
+          this.closeQuiz();
+          this.memPads.forEach((p) => { p.opt = ''; });
+          this.memPhase = 'show'; this.memT = 0; this.memShowIdx = -1; this.memIdx = 0; this.memFlash = 0;
+        }
+      }
+      return;
+    }
     const beat = 0.56;
     if (this.memPhase === 'show') {
       const idx = Math.floor(this.memT / beat) - 1;
@@ -7408,30 +7592,93 @@ const Mini = {
       this.memPhase = 'show'; this.memT = -0.35; this.memShowIdx = -1; this.memIdx = 0;
     }
   },
-  /* ── 과녁 맞히기 : 움직이는 과녁 한가운데 노리기 ──────────────── */
+  /* ── 과녁 맞히기 : 문제의 정답 과녁을 노려 쏘기 ─────────────────── */
+  startTarget() {
+    this.tqTotal = 3; this.tqDone = 0; this.precTotal = 3; this.precShots = 0; this.precHits = 0;
+    this.precPhase = false; this.aim = W / 2; this.targetCool = 0.2; this.tgtList = [];
+    this.startTargetQuestion();
+  },
+  startTargetQuestion() {
+    this.openQuiz(8);
+    this.targetCool = 0.2;
+    const yl = [212, 272, 332, 392];
+    this.tgtList = this.mq.opts.map((o, i) => ({
+      i: i, y: yl[i], x: 210 + Math.random() * (W - 420), w: 232,
+      dir: Math.random() < 0.5 ? -1 : 1, sp: 88 + Math.random() * 58,
+    }));
+  },
+  startPrecision() {
+    this.precPhase = true; this.precShots = 0; this.tgtList = []; this.targetCool = 0.2;
+    this.tgt = { x: W / 2 + (Math.random() < 0.5 ? -1 : 1) * (150 + Math.random() * 130), dir: Math.random() < 0.5 ? -1 : 1, speed: 210 };
+  },
   updateTarget(dt) {
-    const T = this.tgt;
-    T.x += T.dir * T.speed * dt;
-    if (T.x > W - 100) { T.x = W - 100; T.dir = -1; }
-    if (T.x < 100) { T.x = 100; T.dir = 1; }
     this.targetCool = Math.max(0, this.targetCool - dt);
-    if (this.targetCool > 0) return;
+    const ax = Input.axis ? Input.axis.x : 0;
+    if (ax) this.aim = clamp(this.aim + ax * 460 * dt, 70, W - 70);
+    if (Input.click) this.aim = clamp(Input.click.x, 70, W - 70);
+
+    /* 보너스 정밀 사격 (기존 과녁 한가운데 노리기) */
+    if (this.precPhase) {
+      const T = this.tgt;
+      T.x += T.dir * T.speed * dt;
+      if (T.x > W - 100) { T.x = W - 100; T.dir = -1; }
+      if (T.x < 100) { T.x = 100; T.dir = 1; }
+      if (this.targetCool > 0) return;
+      let fire = Input.e.a || Input.e.b;
+      if (Input.click) fire = true;
+      if (!fire) return;
+      this.targetCool = 0.36;
+      this.precShots++;
+      this.shots++;
+      const d = Math.abs(T.x - W / 2);
+      let hit = 0;
+      if (d < 24) hit = 2; else if (d < 58) hit = 1;
+      if (hit === 2) { this.precHits++; this.combo++; this.score += 60 + Math.min(60, this.combo * 10); Snd.sfx('correct'); this.feedback = { ok: true, text: '한가운데 명중! +' + (60 + Math.min(60, this.combo * 10)) + '점' }; }
+      else if (hit === 1) { this.precHits++; this.combo = 0; this.score += 25; Snd.sfx('coin'); this.feedback = { ok: true, text: '맞았다! +25점 (한가운데는 60점)' }; }
+      else { this.combo = 0; this.score += 6; Snd.sfx('wrong'); this.feedback = { ok: false, text: '빗나갔다! 조준선이 가운데일 때 눌러야 해요' }; }
+      if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+      this.feedbackT = 0.9;
+      FX.burst(T.x, 300, hit === 2 ? 22 : 12, { col: hit === 2 ? ['#fff3b0', '#ffd34d', '#7dffb0'] : ['#fff3b0', '#ffd34d'], life: 0.6, speed: 220, grav: 200, type: 'star' });
+      if (this.precShots >= this.precTotal) this.finish();
+      return;
+    }
+
+    /* 문제 사격 — 정답 과녁을 조준해 쏜다 */
+    this.mqT -= dt;
+    this.tgtList.forEach((tg) => {
+      tg.x += tg.dir * tg.sp * dt;
+      if (tg.x < 130) { tg.x = 130; tg.dir = 1; }
+      if (tg.x > W - 130) { tg.x = W - 130; tg.dir = -1; }
+    });
     let fire = Input.e.a || Input.e.b;
     if (Input.click) fire = true;
-    if (!fire) return;
-    this.targetCool = 0.36;
-    this.shotsLeft--;
-    this.shots++;
-    const d = Math.abs(T.x - W / 2);
-    let hit = 0;
-    if (d < 24) hit = 2; else if (d < 58) hit = 1;
-    if (hit === 2) { this.right++; this.bull++; this.combo++; this.score += 60 + Math.min(60, this.combo * 10); Snd.sfx('correct'); this.feedback = { ok: true, text: '한가운데 명중! +' + (60 + Math.min(60, this.combo * 10)) + '점' }; }
-    else if (hit === 1) { this.right++; this.combo = 0; this.score += 25; Snd.sfx('coin'); this.feedback = { ok: true, text: '맞았다! +25점 (한가운데는 60점)' }; }
-    else { this.combo = 0; this.score += 6; Snd.sfx('wrong'); this.feedback = { ok: false, text: '빗나갔다! 조준선이 가운데일 때 눌러야 해요' }; }
-    if (this.combo > this.bestCombo) this.bestCombo = this.combo;
-    this.feedbackT = 0.9;
-    FX.burst(T.x, 300, hit === 2 ? 22 : 12, { col: hit === 2 ? ['#fff3b0', '#ffd34d', '#7dffb0'] : ['#fff3b0', '#ffd34d'], life: 0.6, speed: 220, grav: 200, type: 'star' });
-    if (this.shotsLeft <= 0) this.finish();
+    if (fire && this.targetCool <= 0 && !this.mqDone) {
+      this.targetCool = 0.32;
+      let best = null, bd = 1e9;
+      this.tgtList.forEach((tg) => { const d = Math.abs(tg.x - this.aim); if (d <= tg.w / 2 + 6 && d < bd) { bd = d; best = tg; } });
+      if (!best) {
+        Snd.sfx('cancel');
+        this.feedback = { ok: false, text: '빗나갔다! 보기 과녁을 조준해서 쏘세요' };
+        this.feedbackT = 0.9;
+      } else {
+        this.mqDone = true; this.mqCool = 1.8;
+        const ok = this.quizAnswer(best.i);
+        const center = bd < 22;
+        if (ok) { this.score += center ? 160 : 90; if (center) Snd.sfx('star'); }
+        FX.burst(best.x, best.y, ok ? 26 : 14, { col: ok ? ['#fff3b0', '#ffd34d', '#7dffb0'] : ['#ff9b8a', '#ffd34d'], life: 0.7, speed: 230, grav: 200, type: 'star' });
+        if (ok && center) FX.waves(best.x, best.y, { n: 2, col: ['#fff3b0', '#ffd34d'], size: 90 });
+      }
+    }
+    if (!this.mqDone && this.mqT <= 0) { this.mqDone = true; this.mqCool = 1.8; this.quizTimeout(); }
+    if (this.mqDone) {
+      this.mqCool -= dt;
+      if (this.mqCool <= 0) {
+        this.closeQuiz();
+        this.tqDone++;
+        if (this.tqDone < this.tqTotal) this.startTargetQuestion();
+        else this.startPrecision();
+      }
+    }
   },
   draw(c) {
     const t = this.t, zone = this.zone;
@@ -7624,20 +7871,110 @@ const Mini = {
     for (let i = 0; i < 3; i++) ART.heart(c, W - 104 + i * 30, 29, 12, i < this.hearts);
     c.restore();
   },
+  /* ── 학습문제 패널 (미니게임 공용) ─────────────────────────────── */
+  drawQuizPanel(c, x, y, w, h, label, withOpts) {
+    const q = this.mq;
+    if (!q) return;
+    c.save();
+    c.font = font(15.5, 800);
+    const qs = wrapLines(c, q.q.s, w - 32);
+    const nq = Math.min(2, qs.length);
+    h = Math.min(h, 34 + nq * 21 + (withOpts === false ? 8 : 46));
+    roundRect(c, x, y, w, h, 14);
+    c.fillStyle = 'rgba(10,16,36,.92)'; c.fill();
+    c.strokeStyle = this.mqDone ? 'rgba(140,255,190,.85)' : 'rgba(255,211,77,.75)';
+    c.lineWidth = 2.2; c.stroke();
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffe9a3'; c.font = font(11.5, 900);
+    c.fillText('📚 ' + SUBJ[q.subject] + ' · ' + GRADE_FULL[prefs.grade] + ' · ' + (label || '학습문제') +
+      ' · ' + this.mqN + '번째   ⏱ ' + Math.max(0, this.mqT).toFixed(1) + 's', x + 16, y + 17);
+    c.fillStyle = '#f4f7ff'; c.font = font(15.5, 800); c.textBaseline = 'top';
+    drawLines(c, qs.slice(0, 2), x + 16, y + 32, 21);
+    if (withOpts !== false) {
+      const oy = y + 32 + Math.min(2, qs.length) * 21 + 2;
+      const colW = (w - 32) / 2;
+      q.opts.forEach((o, i) => {
+        const cx0 = x + 16 + (i % 2) * colW, cy0 = oy + ((i / 2) | 0) * 21;
+        const right = this.mqDone && q.q.a === i;
+        const wrong = this.selIdx === i && q.q.a !== i;
+        c.textAlign = 'left'; c.textBaseline = 'top';
+        c.fillStyle = right ? '#7dffb0' : wrong ? '#ff9b8a' : '#ffe9a3';
+        c.font = font(13, 900);
+        c.fillText(String.fromCharCode(9312 + i), cx0, cy0);
+        c.fillStyle = right ? '#b8ffd4' : wrong ? '#ffd0c8' : '#e6eeff';
+        c.font = font(13, 700);
+        c.fillText(String(o), cx0 + 18, cy0, colW - 28);
+      });
+    }
+    c.restore();
+  },
+  drawQuizButtons(c, by) {
+    const q = this.mq;
+    if (!q) return;
+    const bx = 96, bw = (W - 192 - 18) / 2, bh = 88;
+    this.mqHits = [];
+    q.opts.forEach((o, i) => {
+      const x0 = bx + (i % 2) * (bw + 18), y0 = by + ((i / 2) | 0) * (bh + 14);
+      const right = this.mqDone && q.q.a === i;
+      const wrong = this.selIdx === i && q.q.a !== i;
+      roundRect(c, x0, y0, bw, bh, 12);
+      c.fillStyle = right ? 'rgba(46,150,92,.95)' : wrong ? 'rgba(150,36,44,.95)' : 'rgba(26,38,78,.94)';
+      c.fill();
+      c.strokeStyle = right ? '#d8ffe6' : wrong ? '#ffd0c8' : 'rgba(120,150,220,.55)';
+      c.lineWidth = right || wrong ? 3 : 2; c.stroke();
+      c.textAlign = 'left'; c.textBaseline = 'top';
+      c.fillStyle = '#ffe9a3'; c.font = font(16, 900);
+      c.fillText(String.fromCharCode(9312 + i), x0 + 14, y0 + 12);
+      c.fillStyle = '#eef3ff'; c.font = font(14, 700);
+      const ls = wrapLines(c, String(o), bw - 52);
+      drawLines(c, ls.slice(0, 3), x0 + 42, y0 + 12, 19);
+      this.mqHits.push({ x: x0, y: y0, w: bw, h: bh, i: i });
+    });
+  },
   drawCoincatch(c, t) {
     this.drawMiniHud(c, t, '점수');
     const P = this.mario;
-    this.items.forEach((it) => {
-      if (it.got) return;
-      if (it.star) { ART.starItem(c, it.x, it.y, 0.62, t + it.ph); return; }
-      ART.coin(c, it.x, it.y, 13, t * 5 + it.ph, t);
-    });
-    /* 받침대 그림자 */
+    if (this.fever > 0) {
+      c.save();
+      c.globalAlpha = 0.34 + Math.sin(t * 14) * 0.12;
+      c.strokeStyle = '#ffd34d'; c.lineWidth = 7;
+      c.strokeRect(5, 5, W - 10, H - 10);
+      c.restore();
+      c.save();
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#ffe9a3'; c.font = font(14, 900);
+      c.fillText('🔥 피버 타임! 코인 2배 · ' + this.fever.toFixed(1) + '초', W / 2, 204);
+      c.restore();
+    }
+    if (this.mqActive) {
+      this.qCoins.forEach((it) => {
+        const on = this.selIdx === it.i;
+        c.save();
+        if (on) { c.shadowColor = 'rgba(255,230,140,.95)'; c.shadowBlur = 26; }
+        ART.coin(c, it.x, it.y, 27, t * 5 + it.i * 1.7, t);
+        c.restore();
+        c.save();
+        c.fillStyle = 'rgba(255,252,235,.96)';
+        circle(c, it.x, it.y, 15); c.fill();
+        c.strokeStyle = 'rgba(120,80,0,.5)'; c.lineWidth = 2; c.stroke();
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = '#4a2a00'; c.font = font(19, 900);
+        c.fillText(String.fromCharCode(9312 + it.i), it.x, it.y + 1);
+        c.restore();
+      });
+    } else {
+      this.items.forEach((it) => {
+        if (it.got) return;
+        if (it.star) { ART.starItem(c, it.x, it.y, 0.62, t + it.ph); return; }
+        ART.coin(c, it.x, it.y, 13, t * 5 + it.ph, t);
+      });
+    }
     c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(P.x, 472, 22, 5, 0, 0, TAU); c.fill();
     ART.plumber(c, P.x, P.y, 1.2, { who: 'mario', face: P.face, pose: P.anim === 'jump' ? 'jump' : P.anim === 'fall' ? 'fall' : P.anim === 'walk' ? 'walk' : 'idle', phase: P.phase, t: t });
+    if (this.mqActive) this.drawQuizPanel(c, 24, 64, W - 48, 122, '보너스 문제');
     c.fillStyle = 'rgba(255,255,255,.62)'; c.font = font(12, 800); c.textAlign = 'center';
-    c.fillText('←→ 이동 · A 점프 — 떨어지는 코인을 받아 내세요! (별코인은 큰 점수)', W / 2, H - 16);
-    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c);
+    c.fillText(this.mqActive ? '정답 번호 코인을 점프로 받으면 피버 타임! (보기 ①~④ 중 하나)' : '←→ 이동 · A 점프 — 떨어지는 코인을 받아 내세요! (별코인은 큰 점수)', W / 2, H - 16);
+    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c, this.mqActive ? 300 : 356);
   },
   drawDodge(c, t) {
     this.drawMiniHud(c, t, '점수');
@@ -7659,36 +7996,72 @@ const Mini = {
       else ART.coin(c, it.x, it.y, 13, t * 5 + it.ph, t);
     });
     c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(P.x, 472, 22, 5, 0, 0, TAU); c.fill();
+    if (this.shield > 0) {
+      c.save();
+      c.globalAlpha = 0.5 + Math.sin(t * 9) * 0.18;
+      c.strokeStyle = '#9fe6ff'; c.lineWidth = 3.4;
+      c.beginPath(); c.ellipse(P.x, P.y - 34, 46, 54, 0, 0, TAU); c.stroke();
+      c.globalAlpha = 0.18; c.fillStyle = '#9fe6ff'; c.fill();
+      c.restore();
+      c.save();
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#bfeeff'; c.font = font(13, 900);
+      c.fillText('🛡 폭탄 제거 실드 ' + this.shield.toFixed(1) + '초', P.x, P.y - 98);
+      c.restore();
+    }
     ART.plumber(c, P.x, P.y, 1.2, { who: 'mario', face: P.face, pose: P.anim === 'jump' ? 'jump' : P.anim === 'fall' ? 'fall' : P.anim === 'walk' ? 'walk' : 'idle', phase: P.phase, t: t });
+    if (this.mqActive) {
+      this.drawQuizPanel(c, 24, 64, W - 48, 84, '안전 실드 문제', false);
+      this.drawQuizButtons(c, 160);
+    }
     c.fillStyle = 'rgba(255,255,255,.62)'; c.font = font(12, 800); c.textAlign = 'center';
-    c.fillText('←→ 이동 · A 점프 — 폭탄을 피하고 코인만 받으세요! (폭탄 3번이면 끝)', W / 2, H - 16);
-    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c);
+    c.fillText(this.mqActive ? '보기를 눌러 정답을 고르세요 — 맞히면 폭탄 제거 실드!' : '←→ 이동 · A 점프 — 폭탄을 피하고 코인만 받으세요! (폭탄 3번이면 끝)', W / 2, H - 16);
+    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c, this.mqActive ? 350 : 356);
   },
   drawMemory(c, t) {
     this.drawMiniHud(c, t, '점수');
     c.save();
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = '#ffe9a3'; c.font = font(16, 900);
-    const phaseTxt = this.memPhase === 'show' ? '잘 보세요 — 순서를 외우세요!' : this.memPhase === 'input' ? '같은 순서로 눌러 보세요!' : '좋아요! 다음 순서…';
-    c.fillText(phaseTxt, W / 2, 132);
-    c.fillStyle = '#a8b8e8'; c.font = font(12, 900);
-    c.fillText(this.memRound + '단계 · ' + this.memSeq.length + '개 순서', W / 2, 158);
+    if (this.memPhase === 'quiz') {
+      this.drawQuizPanel(c, 24, 64, W - 48, 84, '학습문제', false);
+      c.fillStyle = 'rgba(8,14,32,.55)'; roundRect(c, W / 2 - 300, 158, 600, 30, 10); c.fill();
+      c.fillStyle = '#cfe2ff'; c.font = font(12.5, 900); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('정답 번호의 종을 누르면 이번 단계가 열려요 — 맞히면 보너스 점수!', W / 2, 173);
+    } else {
+      c.fillStyle = '#ffe9a3'; c.font = font(16, 900);
+      const phaseTxt = this.memPhase === 'show' ? '잘 보세요 — 순서를 외우세요!' : this.memPhase === 'input' ? '같은 순서로 눌러 보세요!' : '좋아요! 다음 순서…';
+      c.fillText(phaseTxt, W / 2, 132);
+      c.fillStyle = '#a8b8e8'; c.font = font(12, 900);
+      c.fillText(this.memRound + '단계 · ' + this.memSeq.length + '개 순서', W / 2, 158);
+    }
     this.memPads.forEach((p, i) => {
       const lit = (this.memPhase === 'show' && this.memShowIdx >= 0 && this.memSeq[this.memShowIdx] === i)
         || (this.memFlashPad === i && this.memFlashT > 0);
+      const isAns = this.memPhase === 'quiz' && this.mqDone && this.mq && this.mq.q.a === i;
+      const isWrong = this.memPhase === 'quiz' && this.selIdx === i && this.mq && this.mq.q.a !== i;
       roundRect(c, p.x, p.y, p.w, p.h, 16);
       const g = c.createLinearGradient(0, p.y, 0, p.y + p.h);
-      g.addColorStop(0, lit ? '#ffffff' : p.col);
-      g.addColorStop(1, lit ? p.col : p.dark);
+      g.addColorStop(0, lit || isAns ? '#ffffff' : p.col);
+      g.addColorStop(1, lit || isAns ? p.col : p.dark);
       c.fillStyle = g; c.fill();
-      c.strokeStyle = lit ? '#fff' : 'rgba(10,16,36,.55)'; c.lineWidth = lit ? 4 : 2.4; c.stroke();
-      c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.92)'; c.font = font(30, 900);
-      c.fillText(p.label, p.x + p.w / 2, p.y + p.h / 2 - 6);
-      c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.6)'; c.font = font(12, 900);
-      c.fillText(String(i + 1), p.x + p.w / 2, p.y + p.h - 20);
+      c.strokeStyle = isAns ? '#7dffb0' : isWrong ? '#ff9b8a' : lit ? '#fff' : 'rgba(10,16,36,.55)';
+      c.lineWidth = lit || isAns ? 4 : 2.4; c.stroke();
+      if (this.memPhase === 'quiz' && p.opt) {
+        c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.95)';
+        c.font = font(13.5, 900); c.textBaseline = 'top'; c.textAlign = 'center';
+        const ls = wrapLines(c, p.opt, p.w - 24);
+        drawLines(c, ls.slice(0, 3), p.x + p.w / 2, p.y + 26, 19, 'center');
+      } else {
+        c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.92)'; c.font = font(30, 900);
+        c.textBaseline = 'middle'; c.textAlign = 'center';
+        c.fillText(p.label, p.x + p.w / 2, p.y + p.h / 2 - 6);
+      }
+      c.fillStyle = lit ? '#3a2500' : 'rgba(255,255,255,.75)'; c.font = font(12, 900);
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(String(i + 1), p.x + p.w / 2, p.y + p.h - 18);
     });
-    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(11.5, 800);
-    c.fillText('블록을 누르거나 숫자 1~4 — 틀리면 같은 순서를 다시 보여 줘요', W / 2, H - 16);
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(11.5, 800); c.textAlign = 'center';
+    c.fillText(this.memPhase === 'quiz' ? '종을 누르거나 숫자 1~4 — ⏱ 안에 골라요' : '블록을 누르거나 숫자 1~4 — 틀리면 같은 순서를 다시 보여 줘요', W / 2, H - 16);
     c.restore();
     if (this.feedback && this.feedbackT > 0) this.drawFeedback(c);
   },
@@ -7696,42 +8069,78 @@ const Mini = {
     this.drawMiniHud(c, t, '점수');
     c.save();
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(10,16,36,.8)'; roundRect(c, W / 2 - 300, 74, 600, 44, 12); c.fill();
-    c.strokeStyle = 'rgba(255,211,77,.55)'; c.lineWidth = 2; c.stroke();
-    c.fillStyle = '#ffe9a3'; c.font = font(15, 900);
-    c.fillText('남은 화살 ' + Math.max(0, this.shotsLeft) + ' / ' + this.totalGoal + '  ·  A(또는 화면)를 눌러 발사', W / 2, 96);
-    /* 과녁 */
-    const cy = 300, cx = W / 2;
-    const rings = [[96, 'rgba(60,80,140,.35)'], [60, 'rgba(255,255,255,.16)'], [24, 'rgba(255,120,120,.32)']];
-    c.fillStyle = 'rgba(8,14,32,.55)'; roundRect(c, 70, cy - 110, W - 140, 220, 18); c.fill();
-    c.strokeStyle = 'rgba(140,175,255,.35)'; c.lineWidth = 2; c.stroke();
-    rings.forEach(([r, col], i) => {
-      c.fillStyle = col; circle(c, cx, cy, r); c.fill();
-      c.strokeStyle = 'rgba(255,240,200,' + (0.25 + i * 0.15) + ')'; c.lineWidth = 2; c.stroke();
-    });
-    c.fillStyle = 'rgba(255,240,180,.8)'; c.font = font(11, 900);
-    c.fillText('60점', cx, cy);
-    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(10.5, 800);
-    c.fillText('25점', cx, cy - 42);
-    c.fillText('6점', cx, cy - 80);
-    /* 조준선 */
-    const T = this.tgt;
-    c.strokeStyle = '#ff7a7a'; c.lineWidth = 2.6;
-    c.beginPath(); c.moveTo(T.x, 130); c.lineTo(T.x, cy - 96); c.stroke();
-    c.beginPath(); c.moveTo(T.x, cy + 96); c.lineTo(T.x, cy + 112); c.stroke();
-    c.fillStyle = '#ff7a7a';
-    c.beginPath(); c.moveTo(T.x - 9, 130); c.lineTo(T.x + 9, 130); c.lineTo(T.x, 142); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.5)'; c.font = font(11, 800);
-    c.fillText('← 조준선이 한가운데일 때 A', W / 2, H - 16);
+    if (this.precPhase) {
+      c.fillStyle = 'rgba(10,16,36,.8)'; roundRect(c, W / 2 - 300, 66, 600, 44, 12); c.fill();
+      c.strokeStyle = 'rgba(255,211,77,.55)'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = '#ffe9a3'; c.font = font(15, 900);
+      c.fillText('🏅 보너스 정밀 사격 ' + Math.min(this.precTotal, this.precShots + 1) + ' / ' + this.precTotal + '  ·  A(또는 화면)를 눌러 발사', W / 2, 88);
+      const cy = 300, cx = W / 2;
+      const rings = [[96, 'rgba(60,80,140,.35)'], [60, 'rgba(255,255,255,.16)'], [24, 'rgba(255,120,120,.32)']];
+      c.fillStyle = 'rgba(8,14,32,.55)'; roundRect(c, 70, cy - 110, W - 140, 220, 18); c.fill();
+      c.strokeStyle = 'rgba(140,175,255,.35)'; c.lineWidth = 2; c.stroke();
+      rings.forEach(([r, col], i) => {
+        c.fillStyle = col; circle(c, cx, cy, r); c.fill();
+        c.strokeStyle = 'rgba(255,240,200,' + (0.25 + i * 0.15) + ')'; c.lineWidth = 2; c.stroke();
+      });
+      c.fillStyle = 'rgba(255,240,180,.8)'; c.font = font(11, 900);
+      c.fillText('60점', cx, cy);
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(10.5, 800);
+      c.fillText('25점', cx, cy - 42);
+      c.fillText('6점', cx, cy - 80);
+      const T = this.tgt;
+      c.strokeStyle = '#ff7a7a'; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(T.x, 130); c.lineTo(T.x, cy - 96); c.stroke();
+      c.beginPath(); c.moveTo(T.x, cy + 96); c.lineTo(T.x, cy + 112); c.stroke();
+      c.fillStyle = '#ff7a7a';
+      c.beginPath(); c.moveTo(T.x - 9, 130); c.lineTo(T.x + 9, 130); c.lineTo(T.x, 142); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.5)'; c.font = font(11, 800);
+      c.fillText('← 조준선이 한가운데일 때 A', W / 2, H - 16);
+    } else {
+      this.drawQuizPanel(c, 24, 64, W - 48, 122, '문제 과녁');
+      /* 보기 과녁 4개 — 정답 과녁을 쏘면 대박 점수 */
+      this.tgtList.forEach((tg) => {
+        const right = this.mqDone && this.mq && this.mq.q.a === tg.i;
+        const wrong = this.selIdx === tg.i && this.mq && this.mq.q.a !== tg.i;
+        roundRect(c, tg.x - tg.w / 2, tg.y - 28, tg.w, 56, 14);
+        const g = c.createLinearGradient(0, tg.y - 28, 0, tg.y + 28);
+        if (right) { g.addColorStop(0, 'rgba(120,240,170,.98)'); g.addColorStop(1, 'rgba(40,150,90,.98)'); }
+        else if (wrong) { g.addColorStop(0, 'rgba(255,140,120,.98)'); g.addColorStop(1, 'rgba(150,36,44,.98)'); }
+        else { g.addColorStop(0, 'rgba(40,58,110,.96)'); g.addColorStop(1, 'rgba(18,26,54,.96)'); }
+        c.fillStyle = g; c.fill();
+        c.strokeStyle = right ? '#d8ffe6' : wrong ? '#ffd0c8' : 'rgba(255,240,200,.55)';
+        c.lineWidth = 2.4; c.stroke();
+        /* 과녁 표식 */
+        c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 1.6;
+        c.beginPath(); c.arc(tg.x - tg.w / 2 + 22, tg.y, 12, 0, TAU); c.stroke();
+        c.beginPath(); c.arc(tg.x - tg.w / 2 + 22, tg.y, 6, 0, TAU); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.75)';
+        circle(c, tg.x - tg.w / 2 + 22, tg.y, 2.4); c.fill();
+        c.textAlign = 'left'; c.textBaseline = 'top';
+        c.fillStyle = right ? '#08210f' : '#ffe9a3'; c.font = font(14, 900);
+        c.fillText(String.fromCharCode(9312 + tg.i), tg.x - tg.w / 2 + 38, tg.y - 15);
+        c.fillStyle = right ? '#06240f' : '#e9efff'; c.font = font(10.8, 700);
+        const ols = wrapLines(c, String(this.mq.opts[tg.i] || ''), tg.w - 104);
+        drawLines(c, ols.slice(0, 2), tg.x - tg.w / 2 + 58, tg.y - 16, 13);
+        c.fillStyle = right ? '#0a3018' : 'rgba(200,215,255,.6)'; c.font = font(9.5, 800);
+        c.fillText(right ? '✔ 정답 과녁' : '과녁 ' + (tg.i + 1), tg.x - tg.w / 2 + 58, tg.y + 12);
+      });
+      /* 조준선 */
+      c.strokeStyle = '#ff7a7a'; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(this.aim, 192); c.lineTo(this.aim, 430); c.stroke();
+      c.fillStyle = '#ff7a7a';
+      c.beginPath(); c.moveTo(this.aim - 9, 192); c.lineTo(this.aim + 9, 192); c.lineTo(this.aim, 204); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.font = font(11, 800); c.textAlign = 'center';
+      c.fillText('←→(또는 화면 눌러) 조준 · A 발사 — 정답 과녁 가운데를 쏘면 +160점', W / 2, H - 16);
+    }
     c.restore();
-    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c);
+    if (this.feedback && this.feedbackT > 0) this.drawFeedback(c, this.precPhase ? 440 : 446);
   },
-  drawFeedback(c) {
+  drawFeedback(c, yPos) {
     const f = this.feedback;
     const k = 1 - clamp(this.feedbackT / 1.6, 0, 1);
     c.save();
     c.globalAlpha = Math.min(1, this.feedbackT * 2.2);
-    const yy = 356;
+    const yy = yPos == null ? 356 : yPos;
     roundRect(c, W / 2 - 330, yy, 660, f.ok ? 44 : 52, 12);
     c.fillStyle = f.ok ? 'rgba(20,80,46,.94)' : 'rgba(90,20,28,.94)'; c.fill();
     c.strokeStyle = f.ok ? '#7dffb0' : '#ff9b8a'; c.lineWidth = 2; c.stroke();
@@ -7752,15 +8161,16 @@ const Mini = {
     c.strokeStyle = '#ffd34d'; c.lineWidth = 3; c.stroke();
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = '#ffe9a3'; c.font = font(28, 900);
-    c.fillText(this.right >= total * 0.8 ? '🏆 훌륭해요!' : this.right > 0 ? '👏 잘했어요!' : '💪 다시 도전!', W / 2, 138);
+    c.fillText(st.right >= total * 0.8 ? '🏆 훌륭해요!' : st.right > 0 ? '👏 잘했어요!' : '💪 다시 도전!', W / 2, 138);
     c.fillStyle = '#dfe8ff'; c.font = font(16, 800);
     c.fillText(st.unit + ' ' + st.right + ' / ' + total + '   ·   최고 콤보 x' + this.bestCombo, W / 2, 182);
     const rows = [['획득 코인', '🪙 ' + this.coins + '개'], ['획득 경험치', '⭐ ' + this.exp + ' EXP'], ['점수', this.score + '점']];
+    if (this.mqN > 0) rows.push(['학습문제', '📚 ' + this.mqRight + ' / ' + this.mqN + ' 정답']);
     rows.forEach(([a, b], i) => {
       c.fillStyle = '#9fb4e8'; c.font = font(14, 700); c.textAlign = 'left';
-      c.fillText(a, W / 2 - 150, 232 + i * 34);
+      c.fillText(a, W / 2 - 150, 226 + i * 30);
       c.fillStyle = '#fff'; c.font = font(16, 900); c.textAlign = 'right';
-      c.fillText(b, W / 2 + 150, 232 + i * 34);
+      c.fillText(b, W / 2 + 150, 226 + i * 30);
     });
     c.fillStyle = 'rgba(255,255,255,.65)'; c.font = font(13, 800); c.textAlign = 'center';
     c.fillText('A 를 누르면 계속', W / 2, 396);
@@ -8340,7 +8750,8 @@ const Title = {
       '· 구역 미션 5종 — 숨은 별 조각 3 · 봉인 스위치 2(다리 열기) · 몬스터 처치 3 · NPC 퀴즈 돕기 · 미니게임 클리어 (코인·BP·회복 보상)',
       '· 10종 멀티 엔딩 — 정답률·콤보·보물·대화·위기 역전 등 모험 기록으로 엔딩이 달라지고, 「📖 엔딩 도감」에서 해금한 엔딩을 다시 볼 수 있습니다',
       '· 턴제 배틀: 점프 타이밍 공격 · 브라더스 어택(문제) · 방어 반격(문제) · 아이템 · 도망',
-      '· 미니게임 학습 6종: 정답 블록 점프 · 제한시간 퀴즈 콤보 · 코인 러시 · 순서 기억 · 폭탄 피하기 · 과녁 맞히기 (구역마다 3종씩 번갈아)',
+      '· 미니게임 학습 6종: 정답 블록 점프(5문제) · 제한시간 퀴즈 콤보 · 코인 러시(보너스 문제 3~4개→피버) · 순서 기억(단계마다 1문제) · 폭탄 피하기(2~3문제→폭탄 제거 실드) · 과녁 맞히기(문제 과녁 3 + 정밀 사격 3) — 구역마다 3종씩 번갈아',
+      '· 미니게임 학습문제도 구역 전담 과목 · 14일 비중복 · 2배 시간 규칙 그대로 — 정답이면 그 게임의 보상(피버·실드·대박 점수)이 터집니다',
       '· 문제은행 52,556문항(e1~h3 · 국어·영어·수학·과학·사회)을 그대로 불러오고, 네트워크가 없으면 내장 문제로 폴백',
       '· 모든 그림은 HTML5 Canvas 2D로 직접 그렸고, 모든 소리는 Web Audio로 만든 오리지널 칩튠입니다',
       '· 학습앱(study.html)의 4단계 잠금과는 연결되지 않은 독립 샘플입니다',
