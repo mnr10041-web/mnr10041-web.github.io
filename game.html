@@ -129,8 +129,9 @@
      74차 — 집 1층 좌·우·뒤 방 → 2층 / 안내소 임무 조건 충족 시 문제→즉시 확장·건설 / 피크닉 차례 울기·자리 분리 / 은 획득
      75차 — 서브섬 20곳 자연 배경·생태계 전면 개편(섬 모양·해안선·구릉·오솔길·개울·바닥결·색조, 섬별 꽃·나무·작물·바위·버섯·산호·광석·소품·대표 포켓몬)
      77차 — 집 확장 방 크기(확장 전 집과 같은 11×9)·벽지·바닥만 있는 빈 방·집 밖 외관은 원래 모양 그대로 조금만 커지게
-     78차 — 실내외 배치 물품 실제 치수·고퀄 외형(주인공 1.46m 기준) · 발자국 칸수 실측 · 예전 배치 치유 · 실외 설치가 실제 크기만큼 땅을 차지 */
-  var V = 'v78';
+     78차 — 실내외 배치 물품 실제 치수·고퀄 외형(주인공 1.46m 기준) · 발자국 칸수 실측 · 예전 배치 치유 · 실외 설치가 실제 크기만큼 땅을 차지
+     79차 — 집 층별 가구 배치 분리(1층 home / 2층 home@2 / 3층 home@3 / 지하 home@-1 — 층마다 따로 꾸미고 저장, 1층은 예전 저장 그대로) · 퀴즈 문제창 두 줄 대화 줄바꿈 */
+  var V = 'v79';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -3816,7 +3817,7 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .qz-q {
   background: #F6F1FF; border: 1.5px solid #E2D8F6; border-radius: 12px; padding: 10px;
   font-size: 14px; font-weight: 800; color: #2B2440; line-height: 1.45; margin-bottom: 9px;
-  word-break: keep-all;
+  word-break: keep-all; white-space: pre-line;
 }
 .qz-opts { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 2px; }
 .qz-opt {
@@ -38474,7 +38475,7 @@ window.GLBCHAR = (function () {
       if (d < bd) { bd = d; best = { name: String(name), x: x, z: z, rec: rec || null, where: where || '' }; }
     };
     if (INT.open) {
-      ((PS.interiors && PS.interiors[INT.id]) || []).forEach(function (it) { if (it) take(it.name, it.x, it.z, it, 'int'); });
+      intList().forEach(function (it) { if (it) take(it.name, it.x, it.z, it, 'int'); });
       (INT.furn || []).forEach(function (f) { if (f) take(f.name, f.x, f.z, f, 'int'); });
       return best;
     }
@@ -45154,7 +45155,7 @@ window.GLBCHAR = (function () {
       out.push({ src: 'placed', idx: i, rec: pl, name: pl.name, x: pl.x + 0.5, z: pl.y + 0.5, d: d });
     });
     if (INT.open && INT.id) {
-      ((PS.interiors || {})[INT.id] || []).forEach(function (it, i) {
+      intList().forEach(function (it, i) {
         if (!it) return;
         if (!/테이블|탁자|책상|선반|카운터|식탁|작업대|상판/.test(String(it.name || ''))) return;
         const d = Math.hypot(P.pos.x - it.x, P.pos.z - it.z);
@@ -45244,7 +45245,7 @@ window.GLBCHAR = (function () {
       if (c.d > R) return;
       out.push(c);
     });
-    ((PS.interiors || {})[INT.id] || []).forEach(function (it) {
+    intList().forEach(function (it) {
       if (!it || it.onTop) return;
       if (!TOP_HOST_RE.test(String(it.name || ''))) return;
       const c = intTopSurf(it, 'decor');
@@ -45267,11 +45268,11 @@ window.GLBCHAR = (function () {
     if (!it || !it.onTop) return null;
     let h = null;
     if (it.topKey) h = (INT.builtin || []).find(function (x) { return x.key === it.topKey; }) || null;
-    if (!h && it.topUid) h = ((PS.interiors || {})[INT.id] || []).find(function (x) { return x.uid === it.topUid; }) || null;
+    if (!h && it.topUid) h = intList().find(function (x) { return x.uid === it.topUid; }) || null;
     if (!h && it.topRef) {
       /* 예전(49~51차) 저장분 — 좌표로 받침 가구를 찾아 준다 */
       const near = function (x) { return x && Math.hypot((x.x || 0) - it.topRef.x, (x.z || 0) - it.topRef.z) < 0.35; };
-      h = (INT.builtin || []).find(near) || ((PS.interiors || {})[INT.id] || []).find(function (x) { return x !== it && !x.onTop && near(x); }) || null;
+      h = (INT.builtin || []).find(near) || intList().find(function (x) { return x !== it && !x.onTop && near(x); }) || null;
     }
     return h;
   }
@@ -45295,7 +45296,7 @@ window.GLBCHAR = (function () {
   }
   /* 가구를 옮기거나 돌렸을 때 → 그 위에 올린 물품을 같이 데려간다 */
   function reflowTopItems(host) {
-    const list = ((PS.interiors || {})[INT.id] || []);
+    const list = intList();
     list.forEach(function (it) {
       if (!it || !it.onTop) return;
       const h = decorHostOf(it);
@@ -45316,8 +45317,7 @@ window.GLBCHAR = (function () {
   function decorPlaceOnTop(s, host) {
     if (!s || !host) return;
     const id = INT.id || 'home';
-    PS.interiors = PS.interiors || {};
-    PS.interiors[id] = PS.interiors[id] || [];
+    const _il = intList(id);
     /* 가구 로컬 좌표로 조금 흘어 놓아 여러 개를 올려도 겹치지 않게 */
     const a = Math.random() * Math.PI * 2, rr = 0.10 + Math.random() * 0.13;
     const it = { name: s.name, icon: s.icon, cat: s.cat || '가구', onTop: true,
@@ -45325,7 +45325,7 @@ window.GLBCHAR = (function () {
       topUid: host.src === 'decor' ? host.uid : null,
       topName: host.name, lo: { x: Math.cos(a) * rr, z: Math.sin(a) * rr }, x: 0, z: 0, y: 0 };
     decorSyncTopPos(it);
-    PS.interiors[id].push(it);
+    _il.push(it);
     if (INT.root) addDecorMesh(INT.root, it, id);
     removeItem(s.name, 1); saveState(); renderPanel();
     toast('🪵 ' + s.name + '을(를) ' + host.name + ' 위에 올렸어요 (높이 ' + (it.y || 0).toFixed(2) + ')');
@@ -45363,7 +45363,7 @@ window.GLBCHAR = (function () {
         if (d < bd) { bd = d; best = { kind: f.kind, name: f.name, x: f.x, z: f.z, w: f.w, d: f.d, y: f.y, rot: f.rot || 0, inside: true }; }
       });
       if (best) return best;
-      (PS.interiors && PS.interiors[INT.id] ? PS.interiors[INT.id] : []).forEach(function (it) {
+      intList().forEach(function (it) {
         var k = it && furnKindOf(it.name);
         if (!k) return;
         var d = Math.hypot(P.pos.x - it.x, P.pos.z - it.z);
@@ -45753,8 +45753,8 @@ window.GLBCHAR = (function () {
       const d = Math.hypot(P.pos.x - (p.x + 0.5), P.pos.z - (p.y + 0.5));
       if (d < bd) { bd = d; best = { name: p.name, x: p.x, z: p.y, placed: true }; }
     });
-    if (INT.open && INT.id && PS.interiors && PS.interiors[INT.id]) {
-      (PS.interiors[INT.id] || []).forEach(function (d0) {
+    if (INT.open && INT.id) {
+      intList().forEach(function (d0) {
         if (!d0 || !SEAT_RE.test(String(d0.name || ''))) return;
         const dd = Math.hypot(P.pos.x - d0.x, P.pos.z - d0.z);
         if (dd < bd) { bd = dd; best = { name: d0.name, x: d0.x, z: d0.z, inside: true }; }
@@ -47619,7 +47619,7 @@ window.GLBCHAR = (function () {
       (miss.length ? '아직 모자란 것: <b>' + miss.join(' · ') + '</b><br><br>'
         : '✅ <b>조건을 다 채웠어요 — 문제를 맞히면 바로 지어져요.</b><br><br>') +
       '1층은 현관(앞)을 빼고 <b>왼쪽 → 오른쪽 → 뒤쪽</b> 방을 차례로 붙이고, 세 방이 다 붙어야 2층으로 올라가요.<br>' +
-      '<small>방 하나는 확장 전 집과 <b>같은 크기(11×9m)</b>이고, <b>기본 벽지·바닥만 깔린 빈 방</b>으로 열려요 — 가구는 🎨 모눈 방꾸미기로 직접 놓아요. 집 밖에서는 원래 집 모양 그대로 조금만 커져 보여요.</small>',
+      '<small>방 하나는 확장 전 집과 <b>같은 크기(11×9m)</b>이고, <b>기본 벽지·바닥만 깔린 빈 방</b>으로 열려요 — 가구는 🎨 모눈 방꾸미기로 직접 놓아요. <b>층마다 가구 배치가 따로 저장</b>돼서 1층에 놓은 가구가 2층·3층·지하에 나오지 않아요. 집 밖에서는 원래 집 모양 그대로 조금만 커져 보여요.</small>',
       [{ label: miss.length ? '조건 부족' : '📖 학습문제 풀고 증축하기', run: function () { closeDialog(); doHouseUpgrade(); } },
        { label: '닫기', run: closeDialog }]);
   }
@@ -49620,6 +49620,51 @@ window.GLBCHAR = (function () {
   /* ══════════ 건물 안(실내) ══════════ */
   const ROOM = { w: 11, d: 9 };
   const INT = { open: false, id: null, root: null, npcs: [], outside: null, look: null, door: { x: 0, z: 3.9 }, floor: 1, stair: null, stairZone: null, stairCd: 0, colliders: [], reach: null, furn: [], builtin: [] };
+  /* ══════════ 79차 — 층마다 따로 꾸미고 저장하는 '층별 가구 배치' ══════════
+     사용자: "확장한 집 층별로 가구 배치가 따로따로 되게" — 1층에 놓은 가구가 2층·3층·지하에도
+              그대로 보이던 것을, 층마다 독립된 배치로 나눈다.
+     · 1층(그리고 층이 없는 건물)은 예전과 똑같이 PS.interiors['home'] 키를 쓴다
+       → 예전에 저장해 둔 배치가 그대로 1층 배치로 남는다(기존 저장·클라우드 호환).
+     · 2층·3층·지하는 PS.interiors['home@2'] · ['home@3'] · ['home@-1'] 로 따로 저장한다.
+     · 층을 옮기면 그 층의 목록으로 방을 다시 세우므로 가구·충돌·탁자 위 물품도 층마다 따로다. */
+  function intFloorKey(id, f) {
+    const fl = (f === undefined || f === null) ? INT.floor : f;
+    const s = String(id == null ? (INT.id || '') : id);
+    if (!fl || fl === 1) return s;
+    return s + '@' + fl;
+  }
+  function intList(id, f) {
+    if (!PS) return [];
+    PS.interiors = PS.interiors || {};
+    const k = intFloorKey(id, f);
+    if (!Array.isArray(PS.interiors[k])) PS.interiors[k] = [];
+    return PS.interiors[k];
+  }
+  /* 층 이름(안내·UI 표기용) — 예: '1층' · '2층 (침실)' · '지하 (창고)' */
+  function intFloorLabel(id, f) {
+    const fl = (f === undefined || f === null) ? INT.floor : f;
+    if (!fl) return '';
+    if (fl === 1) return '1층';
+    let nm = '';
+    try {
+      const sp = intSpec(id == null ? INT.id : id) || {};
+      nm = String((sp.floors && sp.floors[fl] && sp.floors[fl].name) || '');
+    } catch (e) { nm = ''; }
+    const m = nm.match(/\((.*?)\)/);
+    if (fl < 0) {
+      const tail = nm.replace(/^.*?지하\s*/, '');
+      const sub = m ? m[1] : tail;
+      return '지하' + (sub ? ' (' + sub + ')' : '');
+    }
+    return fl + '층' + (m ? ' (' + m[1] + ')' : '');
+  }
+  /* 같은 층으로 방만 다시 세운다(층을 잃지 않게) */
+  function reenterSame(id) {
+    const fl = (INT.open && INT.id === id) ? INT.floor : null;
+    if (INT.open) leaveInterior(true);
+    if (fl != null) INT.wantFloor = fl;
+    enterInterior(id);
+  }
   const INT_SPEC = {
     home: {
       name: '재민이의 집', floor: 0xE9CFA6, wall: 0xFFF3DD, deco: true, light: 0xfff1c8,
@@ -50512,7 +50557,7 @@ window.GLBCHAR = (function () {
      이미 가구(긴 의자 등)가 놓인 자리에는 세우지 않는다(가구를 뚫고 솓는 일이 없게). */
   function museumSpotBusy(sp) {
     try {
-      const mine = (PS.interiors || {})[INT.id] || [];
+      const mine = intList();
       const list = (INT.builtin || []).concat(mine);
       for (let i = 0; i < list.length; i++) {
         const b = list[i];
@@ -51019,7 +51064,7 @@ window.GLBCHAR = (function () {
        60차 — 순서를 바꿨습니다: ① 바닥·가구를 먼저 세우고 ② 그 위 물품의 높이·자리를 실측해 다시 잡고
        ③ 올린 물품을 세운다. 예전에는 올린 물품의 받침 가구 메시가 아직 만들어지기 전에 높이를 재서
        실제 윗면을 못 찾고 어림값만 쓰게 되는 경우가 있었습니다. */
-    const placed = (PS.interiors && PS.interiors[id]) || [];
+    const placed = intList(id);
     placed.forEach(function (it) { if (it && !it.onTop) addDecorMesh(root, it, id); });
     try { placed.forEach(function (it) { if (it) decorUid(it); }); reflowTopItems(null); } catch (e0) { }
     placed.forEach(function (it) { if (it && it.onTop) addDecorMesh(root, it, id); });
@@ -51835,7 +51880,7 @@ window.GLBCHAR = (function () {
       if (d < bd) { bd = d; best = it; }
     };
     /* 49차 — 사용자가 놓은 가구 */
-    ((PS.interiors && PS.interiors[INT.id]) || []).forEach(consider);
+    intList().forEach(consider);
     /* 51차 — 집·건물에 기본으로 배치된 붙박이 가구도 같은 대상 */
     (INT.builtin || []).forEach(consider);
     return best;
@@ -51862,7 +51907,7 @@ window.GLBCHAR = (function () {
     if (!interiorEditable(INT.id)) { toast(FURN_LOCK_MSG); return false; }
     /* 52차 — 받침 가구를 치우면 그 위에 올려 둔 물품은 그 자리 바닥으로 내려놓는다 */
     try {
-      ((PS.interiors || {})[INT.id] || []).forEach(function (o) {
+      intList().forEach(function (o) {
         if (!o || !o.onTop) return;
         if (decorHostOf(o) !== it) return;
         o.onTop = false; o.y = 0;
@@ -51879,7 +51924,7 @@ window.GLBCHAR = (function () {
       toast('🧺 ' + it.name + '을(를) 치워 가방에 넣었어요');
       return true;
     }
-    const list = (PS.interiors && PS.interiors[INT.id]) || [];
+    const list = intList();
     const i = list.indexOf(it);
     if (i < 0) return false;
     list.splice(i, 1);
@@ -52171,9 +52216,9 @@ window.GLBCHAR = (function () {
       return;
     }
     if (PS.level < 5) { body.innerHTML = '<div class="p3p-empty">🎨 실내 꾸미기는 <b>Lv.5</b>부터 열려요.<br>지금 Lv.' + PS.level + '</div>'; return; }
-    PS.interiors = PS.interiors || {};
-    PS.interiors[id] = PS.interiors[id] || [];
-    body.appendChild(el('div', 'p3p-info', '🎨 ' + ((intSpec(id) || INT_SPEC[id] || {}).name || '집') + ' 꾸미기 — 가방의 가구를 지금 내 자리에 놓아요'));
+    const IL = intList(id);
+    const _flab = intFloorLabel(id);
+    body.appendChild(el('div', 'p3p-info', '🎨 ' + ((intSpec(id) || INT_SPEC[id] || {}).name || '집') + (_flab ? ' · ' + _flab : '') + ' 꾸미기 — 가방의 가구를 지금 내 자리에 놓아요'));
     /* 60차 — 목록으로 놓는 예전 방식 위에 '모눈 칸' 방꾸미기 입구를 둔다 */
     const dcb = el('button', 'p3p-tab', '🟩 모눈 칸으로 배치하기 (동물의 숲처럼)');
     dcb.style.cssText = 'width:100%;margin:0 0 8px;background:linear-gradient(160deg,#DFF3FF,#BFE2FF);border-color:#8FC0EC;font-weight:900;color:#12406E';
@@ -52191,7 +52236,7 @@ window.GLBCHAR = (function () {
           const x = clamp(P.pos.x, _rr.x0 + 0.6, _rr.x1 - 0.6);
           const z = clamp(P.pos.z, _rr.z0 + 0.6, _rr.z1 - 0.6);
           const it = { name: s.name, icon: s.icon, cat: s.cat, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
-          PS.interiors[id].push(it);
+          IL.push(it);
           if (INT.root) addDecorMesh(INT.root, it, id);
           removeItem(s.name, 1); saveState(); renderPanel(); toast(s.name + '을(를) 놓았어요');
         };
@@ -52227,8 +52272,7 @@ window.GLBCHAR = (function () {
           ((it.rot ? ' · ' + Math.round(it.rot * 180 / Math.PI) + '°' : '')) + '</small></div>' +
           '<button class="p3p-buy" data-mv="1">옮기기</button><button class="p3p-buy" data-rm="1">치우기</button>';
         row.querySelector('[data-mv]').addEventListener('click', function () {
-          try { leaveInterior(true); } catch (e) { }
-          try { enterInterior(id); } catch (e) { }
+          try { reenterSame(id); } catch (e) { }
           P.pos.x = it.x; P.pos.z = it.z + 0.9; P.target = null;
           try { if (playerObj) playerObj.position.set(P.pos.x, P.y, P.pos.z); updateCamera(0, true); } catch (e) { }
           closePanel(true); decorMenu(it);
@@ -52240,32 +52284,35 @@ window.GLBCHAR = (function () {
       const tb0 = el('div', 'p3p-tools');
       const rb0 = el('button', 'p3p-tab', '↩️ 기본 가구 모두 처음 자리로');
       rb0.addEventListener('click', function () {
+        /* 79차 — 지금 층의 기본 가구만 처음 자리로(다른 층 배치는 그대로) */
         PS.furnAdj = PS.furnAdj || {};
-        PS.furnAdj[id] = {};
+        const _adjAll = PS.furnAdj[id] || {};
+        const _pfx = 'f' + INT.floor + '#';
+        Object.keys(_adjAll).forEach(function (k) { if (k.indexOf(_pfx) === 0) delete _adjAll[k]; });
+        PS.furnAdj[id] = _adjAll;
         saveState(); try { commitState(); } catch (e) { }
         reenterInterior();
       });
       tb0.appendChild(rb0);
       body.appendChild(tb0);
     }
-    if (PS.interiors[id].length) {
-      body.appendChild(el('div', 'p3p-sec', '놓은 것 ' + PS.interiors[id].length + '개'));
+    if (IL.length) {
+      body.appendChild(el('div', 'p3p-sec', '놓은 것 ' + IL.length + '개'));
       const lst = el('div', 'p3p-list');
-      PS.interiors[id].slice().forEach(function (it, i) {
+      IL.slice().forEach(function (it, i) {
         const row = el('div', 'p3p-row');
         row.innerHTML = '<span class="ic">' + it.icon + '</span><div class="tx"><b>' + esc(it.name) + '</b><small>(' + it.x + ', ' + it.z + ')</small></div>' +
           '<button class="p3p-buy" data-mv="1">옮기기</button><button class="p3p-buy" data-rm="1">치우기</button>';
         /* 50차 — 기구 앞 행동 버튼이 '🍳 요리하기'가 되어도 자리 옮기기는 여기서 할 수 있게 */
         const mvB = row.querySelector('[data-mv]');
         if (mvB) mvB.addEventListener('click', function () {
-          try { leaveInterior(true); } catch (e) { }
-          try { enterInterior(id); } catch (e) { }
+          try { reenterSame(id); } catch (e) { }
           P.pos.x = it.x; P.pos.z = it.z + 0.9; P.target = null;
           try { if (playerObj) playerObj.position.set(P.pos.x, P.y, P.pos.z); updateCamera(0, true); } catch (e) { }
           closePanel(true); decorMenu(it);
         });
         row.querySelector('[data-rm]').addEventListener('click', function () {
-          PS.interiors[id].splice(i, 1); addItem(it.name, it.icon, 1, { cat: '가구' });
+          IL.splice(i, 1); addItem(it.name, it.icon, 1, { cat: '가구' });
           saveState(); reenterInterior(); toast(it.name + '을(를) 가방에 넣었어요');
         });
         lst.appendChild(row);
@@ -52378,7 +52425,7 @@ window.GLBCHAR = (function () {
      물품이 실제 크기로 커지면서 예전 자리 그대로면 서로 겹칠 수 있다(예: 붙여 놓은 탁자·의자,
      침대 옆 수납장). 겹친 만큼만 밀어내고, 충돌 상자도 새 크기로 다시 맞춘다. */
   function decoHealSizes(id) {
-    const list = ((PS.interiors || {})[id] || []);
+    const list = intList(id);
     const L = list.filter(function (it) { return it && !it.onTop && it.x != null && it.z != null; });
     if (!L.length) return 0;
     DC_SIZE.clear();
@@ -52416,7 +52463,7 @@ window.GLBCHAR = (function () {
   }
   /* 방을 다시 세울 때 — 탁자 위 물품의 높이를 실제 윗면으로 다시 맞춘다 */
   function decoHealPlaced(id) {
-    const list = ((PS.interiors || {})[id] || []);
+    const list = intList(id);
     /* 78차 — ① 벽걸이(액자·시계·거울) 높이를 이름별 기준으로 되돌린다 */
     list.forEach(function (it) {
       if (!it || it.onTop) return;
@@ -52475,7 +52522,7 @@ window.GLBCHAR = (function () {
       const c = decoCells(f);
       markBox(f.x, f.z, c.cw, c.cd);
     });
-    ((PS.interiors || {})[INT.id] || []).forEach(function (it) {
+    intList().forEach(function (it) {
       if (!it || it === skip || it.onTop) return;
       if (FLAT_RE.test(String(it.name || ''))) return;
       const c = decoCells(it);
@@ -52599,7 +52646,7 @@ window.GLBCHAR = (function () {
       g.add(spr);
     };
     (INT.builtin || []).forEach(function (b) { addOne(b, 0x7A5B2E); });
-    ((PS.interiors || {})[INT.id] || []).forEach(function (d) { addOne(d, 0x2F6FC0); });
+    intList().forEach(function (d) { addOne(d, 0x2F6FC0); });
     INT.root.add(g);
     DC.feet = g;
   }
@@ -52730,7 +52777,7 @@ window.GLBCHAR = (function () {
       const h = decoHostInfo(b, 'builtin');
       if (h) out.push(h);
     });
-    ((PS.interiors || {})[INT.id] || []).forEach(function (d) {
+    intList().forEach(function (d) {
       if (!d || d === it || d.onTop) return;
       if (!TOP_HOST_RE.test(String(d.name || ''))) return;
       const h = decoHostInfo(d, 'decor');
@@ -52906,7 +52953,7 @@ window.GLBCHAR = (function () {
       const d = Math.hypot(wx - rec.x, wz - rec.z);
       if (d < bd) { bd = d; best = rec; }
     };
-    ((PS.interiors || {})[INT.id] || []).forEach(test);
+    intList().forEach(test);
     if (!best) (INT.builtin || []).forEach(test);
     return best;
   }
@@ -52946,7 +52993,7 @@ window.GLBCHAR = (function () {
     }
     if (it._new) {
       delete it._new;
-      PS.interiors[INT.id].push(it);
+      intList().push(it);
       removeItem(it.name, 1);
       /* 놓은 자리를 통행에서 막는다 */
       if (!FLAT_RE.test(String(it.name || '')) && !onTop) {
@@ -52971,7 +53018,7 @@ window.GLBCHAR = (function () {
   function decoBuildFeetRefresh() {
     if (DC.feet && DC.feet.parent) { DC.feet.parent.remove(DC.feet); DC.feet = null; }
     DC_SIZE.clear();
-    ((PS.interiors || {})[INT.id] || []).forEach(function (it) { decoCells(it); });
+    intList().forEach(function (it) { decoCells(it); });
     decoBuildFeet();
   }
   /* 선택 해제 — 아무것도 들지 않은 상태(이때 칸을 누르면 그 칸의 가구를 집는다) */
@@ -52996,7 +53043,7 @@ window.GLBCHAR = (function () {
       const o = adj[it.key] || (adj[it.key] = {});
       o.x = it.x; o.z = it.z; o.rot = it.rot || 0; o.removed = 1;
     } else {
-      const list = (PS.interiors || {})[INT.id] || [];
+      const list = intList();
       const i = list.indexOf(it);
       if (i >= 0) list.splice(i, 1);
     }
@@ -53173,8 +53220,7 @@ window.GLBCHAR = (function () {
     if (!INT.open || !INT.id) { toast('방 안에서만 꾸밀 수 있어요'); return false; }
     if (!interiorEditable(INT.id)) { toast(FURN_LOCK_MSG); return false; }
     if (PS.level < 5) { toast('🎨 실내 꾸미기는 Lv.5부터 열려요'); return false; }
-    PS.interiors = PS.interiors || {};
-    PS.interiors[INT.id] = PS.interiors[INT.id] || [];
+    intList();                    /* 79차 — 지금 층의 배치 목록을 준비 */
     try { closePanel(true); } catch (e) { }
     try { closeDialog(true); } catch (e) { }
     decoGridInit();
@@ -53189,7 +53235,7 @@ window.GLBCHAR = (function () {
     decoUI();
     try { decoFitView(); } catch (e0) { }
     decoRefresh();
-    toast('🎨 모눈 방꾸미기 — 칸을 눌러 놓고, 방향 버튼으로 한 칸씩 옮겨요');
+    toast('🎨 ' + (intFloorLabel() || '') + ' 모눈 방꾸미기 — 칸을 눌러 놓고, 방향 버튼으로 한 칸씩 옮겨요');
     return true;
   }
   function decoExit(quiet) {
@@ -53217,7 +53263,7 @@ window.GLBCHAR = (function () {
     w.innerHTML =
       '<div class="dc-hit" id="dc-hit"></div>' +
       '<div class="dc-top">' +
-        '<span class="dc-title">🎨 방꾸미기</span>' +
+        '<span class="dc-title" id="dc-title">🎨 방꾸미기</span>' +
         '<span class="dc-hint" id="dc-hint"></span>' +
         '<button class="dc-exit" id="dc-exit">✅ 방꾸미기 종료</button>' +
       '</div>' +
@@ -53261,6 +53307,11 @@ window.GLBCHAR = (function () {
       window.addEventListener('keydown', DC.onKey, true);
     }
   }
+  /* 79차 — 지금 꾸미는 층을 화면에 표시(층마다 배치가 따로라는 걸 알 수 있게) */
+  function _flTag() {
+    const lb = intFloorLabel();
+    return lb ? '<span class="dc-badge">🏠 ' + esc(lb) + '</span>' : '';
+  }
   function decoUIRefresh() {
     if (!DC.ui) return;
     const it = DC.sel;
@@ -53274,7 +53325,7 @@ window.GLBCHAR = (function () {
     if (it) {
       const c = decoCells(it);
       const chk = (DC.top || it.onTop) ? { ok: true } : decoCheck(it, it.x, it.z);
-      html = '<span class="dc-badge">' + (it.icon || '🪑') + ' ' + esc(it.name) + '</span>' +
+      html = _flTag() + '<span class="dc-badge">' + (it.icon || '🪑') + ' ' + esc(it.name) + '</span>' +
         '<span class="dc-badge">' + c.cw + '×' + c.cd + ' = ' + (c.cw * c.cd) + '칸</span>' +
         (DC.top ? '<span class="dc-badge">🪵 ' + esc(DC.top.host.name) + ' 위 ' + (DC.top.a + 1) + ',' + (DC.top.b + 1) + '칸</span>'
           : it.onTop ? '<span class="dc-badge ok">🪵 ' + esc(it.topName || '가구') + ' 위에 있음</span>'
@@ -53282,7 +53333,7 @@ window.GLBCHAR = (function () {
         '<span class="dc-badge">돌림 ' + Math.round(((it.rot || 0) * 180 / Math.PI) % 360) + '°</span>' +
         (it._new ? '<span class="dc-badge">새로 꺼냄 · ✅ 놓기를 눌러야 저장</span>' : '');
     } else {
-      html = '<span class="dc-badge">놓을 물건을 고르세요 · 방 22×18칸(11×9m)</span>';
+      html = _flTag() + '<span class="dc-badge">놓을 물건을 고르세요 · 방 22×18칸(11×9m)</span>';
     }
     if (sel) sel.innerHTML = html;
     if (topBtn) topBtn.textContent = DC.top ? '⬇️ 바닥으로' : '🪵 위에 올리기';
@@ -53309,8 +53360,7 @@ window.GLBCHAR = (function () {
 
   function reenterInterior() {
     const id = INT.id; if (!id) { renderPanel(); return; }
-    leaveInterior(true);
-    enterInterior(id);
+    reenterSame(id);              /* 79차 — 지금 보던 층을 잃지 않게 */
     renderPanel();
   }
 
@@ -56009,7 +56059,7 @@ window.GLBCHAR = (function () {
             top: DC.top ? { host: DC.top.host.name, cw: DC.top.host.cw, cd: DC.top.host.cd, a: DC.top.a, b: DC.top.b } : null };
         },
         list: function () {
-          return ((PS.interiors || {})[INT.id] || []).map(function (it, i) {
+          return intList().map(function (it, i) {
             const c = decoCells(it);
             return { i: i, name: it.name, x: it.x, z: it.z, y: it.y, rot: +(it.rot || 0).toFixed(3),
               onTop: !!it.onTop, topName: it.topName || null, cw: c.cw, cd: c.cd, lo: it.lo || null, meshY: it._obj ? +it._obj.position.y.toFixed(3) : null };
@@ -56034,7 +56084,7 @@ window.GLBCHAR = (function () {
           return this.sel();
         },
         pickPlaced: function (nm) {
-          const list = ((PS.interiors || {})[INT.id] || []).filter(function (x) { return x && x.name === nm; });
+          const list = intList().filter(function (x) { return x && x.name === nm; });
           if (!list.length) return { err: 'no-item' };
           decoSelectRec(list[list.length - 1]);
           return this.sel();
@@ -56047,8 +56097,8 @@ window.GLBCHAR = (function () {
         },
         step: function (di, dj) { decoStep(di, dj); return this.sel(); },
         rotate: function () { decoRotate(); return this.sel(); },
-        place: function () { decoCommit(); return { sel: this.sel(), n: ((PS.interiors || {})[INT.id] || []).length }; },
-        toBag: function () { decoToBag(); return { n: ((PS.interiors || {})[INT.id] || []).length }; },
+        place: function () { decoCommit(); return { sel: this.sel(), n: intList().length }; },
+        toBag: function () { decoToBag(); return { n: intList().length }; },
         tapCell: function (i, j) { return decoTapCell(i, j); },
         screenOf: function (i, j, y) { return decoScreenOf(i, j, y); },
         rinfo: function () {
@@ -56128,7 +56178,7 @@ window.GLBCHAR = (function () {
         saved: function () {
           try {
             const o = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-            const l = (o.interiors && o.interiors[INT.id]) || [];
+            const l = (o.interiors && o.interiors[intFloorKey()]) || [];
             return { n: l.length, items: l.map(function (it) { return { name: it.name, x: +(+it.x).toFixed(3), z: +(+it.z).toFixed(3), y: it.y, onTop: !!it.onTop, topKey: it.topKey || null, topUid: it.topUid || null, lo: it.lo || null }; }) };
           } catch (e) { return { err: String(e) }; }
         }
@@ -56191,17 +56241,16 @@ window.GLBCHAR = (function () {
         row: function (names, cat, z0) {
           if (!INT.open) enterInterior('home');
           var id = INT.id;
-          PS.interiors = PS.interiors || {};
-          PS.interiors[id] = PS.interiors[id] || [];
+          var IL5 = intList(id);
           var out = [];
           (names || []).forEach(function (nm, i) {
             var x = -4.5 + (i % 8) * 1.2;
             var z = (z0 || -1.6) + Math.floor(i / 8) * 1.7;
-            PS.interiors[id].push({ name: nm, icon: '📦', x: x, z: z, cat: cat || '가구' });
+            IL5.push({ name: nm, icon: '📦', x: x, z: z, cat: cat || '가구' });
             out.push(nm + '@' + x.toFixed(1) + ',' + z.toFixed(1));
           });
           saveState();
-          enterInterior(id);
+          reenterSame(id);
           return { placed: out.length, list: out };
         },
         stairParts: function () {
@@ -56235,7 +56284,7 @@ window.GLBCHAR = (function () {
             return { name: nm, n: p1.m.length, sameMat: same(p1.m, p2.m), sameGeo: same(p1.g, p2.g) };
           } catch (e) { return { err: String(e) }; }
         },
-        clearRow: function () { if (PS.interiors && PS.interiors[INT.id]) { PS.interiors[INT.id] = PS.interiors[INT.id].filter(function (it) { return !(it && it.icon === '📦'); }); saveState(); enterInterior(INT.id); } return (PS.interiors[INT.id] || []).length; },
+        clearRow: function () { const L0 = intList(); for (let i = L0.length - 1; i >= 0; i--) { if (L0[i] && L0[i].icon === '📦') L0.splice(i, 1); } saveState(); reenterSame(INT.id); return intList().length; },
         probe: function () {
           var r = INT.root;
           var cam = (G && G.camera) ? G.camera : null;
@@ -56404,15 +56453,15 @@ window.GLBCHAR = (function () {
           var id0 = opt.room || 'home';
           /* 이전 무대 물품을 먼저 지우고 방을 새로 세운다(안 그러면 옛 메시가 남는다) */
           try {
+            const _k78 = intFloorKey(id0, 1);
             PS.interiors = PS.interiors || {};
-            PS.interiors[id0] = (PS.interiors[id0] || []).filter(function (it) { return !(it && it._t78); });
+            PS.interiors[_k78] = (PS.interiors[_k78] || []).filter(function (it) { return !(it && it._t78); });
           } catch (e5) { }
           try { if (INT.open) leaveInterior(true); } catch (e0) { }
           enterInterior(id0);
           if (opt.hideBuiltin !== false) (INT.builtin || []).forEach(function (b) { try { if (b._obj) b._obj.visible = false; } catch (e1) { } });
           var id = INT.id;
-          PS.interiors = PS.interiors || {};
-          PS.interiors[id] = PS.interiors[id] || [];
+          var IL7 = intList(id);
           var gap = opt.gap || 2.3, z = opt.z != null ? opt.z : -0.7;
           var out = [];
           (names || []).forEach(function (nm, i) {
@@ -56424,7 +56473,7 @@ window.GLBCHAR = (function () {
             var it = { name: nm, icon: '🪑', cat: opt.cat || '가구', x: x, z: z, rot: 0, _t78: 1, _obj: g };
             try { g.userData.decor = it; } catch (e2) { }
             INT.root.add(g);
-            PS.interiors[id].push(it);
+            IL7.push(it);
             out.push({ name: nm, x: +x.toFixed(2), w: +s.x.toFixed(2), h: +s.y.toFixed(2), d: +s.z.toFixed(2) });
           });
           var hx = opt.px != null ? opt.px : ((names.length ? (0 - (names.length - 1) / 2) * gap : 0) + (opt.hdx != null ? opt.hdx : 0.95));
@@ -57257,7 +57306,7 @@ window.GLBCHAR = (function () {
         },
         act: function () { var a = contextAction(); return { label: a.label, icon: a.icon }; },
         clarifyCook: function () { return { stations: (PS.placed || []).map(function (p2) { return p2.name; }).filter(function (n2) { return isCookStation(n2); }),
-          decor: ((PS.interiors && PS.interiors[INT.id]) || []).map(function (it) { return it.name; }).filter(function (n2) { return isCookStation(n2); }) }; },
+          decor: intList().map(function (it) { return it.name; }).filter(function (n2) { return isCookStation(n2); }) }; },
         unlockCook: function (n) { var got = unlockRandomRecipe('cook', n || 6); return { got: got, open: openRecipes().filter(function (id) { return id.indexOf('ck_') === 0; }).length }; },
         firstOpenRecipe: function () {
           var cats = CAT.cookCats, out = null;
@@ -57273,10 +57322,10 @@ window.GLBCHAR = (function () {
         tableCands: function () { return tableTopCandidates(4.2).map(function (t) { return { name: t.name, src: t.src, x: +t.x.toFixed(2), z: +t.z.toFixed(2), topY: +tableTopY(t).toFixed(3) }; }); },
         tablePlace: function (itemName) { var s = PS.bag.find(function (x) { return !itemName || x.name === itemName; }); if (!s) return { err: 'no-item' }; var t = tableTopCandidates(4.2)[0]; if (!t) return { err: 'no-table' }; var ty = tableTopY(t); placeOnTable(s, t); var last = PS.placed[PS.placed.length - 1]; return { item: s.name, table: t.name, onTop: !!last.onTop, y: last.topY, meshTop: +ty.toFixed(3), x: last.x, z: last.z }; },
         closeDlg: function () { try { closeDialog(true); } catch (e) { } return true; },
-        decorList: function () { var l = (PS.interiors && PS.interiors[INT.id]) || []; return l.map(function (it, i) { return { i: i, name: it.name, x: +it.x.toFixed(2), z: +it.z.toFixed(2), rot: +(it.rot || 0).toFixed(2) }; }); },
-        decorPlace: function (name, x, z) { if (!INT.open) enterInterior('home'); PS.interiors = PS.interiors || {}; PS.interiors[INT.id] = PS.interiors[INT.id] || []; PS.interiors[INT.id].push({ name: name || '나무 의자', x: x || 1.5, z: z || 1.0, rot: 0 }); saveState(); var id = INT.id; enterInterior(id); return this.decorList(); },
-        decorMove: function (i, dx, dz, drot) { var l = (PS.interiors && PS.interiors[INT.id]) || []; var it = l[i]; if (!it) return null; var ok = decorMove(it, dx, dz, drot); return { ok: ok, x: +it.x.toFixed(2), z: +it.z.toFixed(2), rot: +(it.rot || 0).toFixed(2) }; },
-        decorMenu: function (i) { var l = (PS.interiors && PS.interiors[INT.id]) || []; decorMenu(l[i]); return { open: !!dlgEl, text: dlgEl ? (dlgEl.textContent || '').replace(/\s+/g, ' ').slice(0, 200) : null }; },
+        decorList: function () { var l = intList(); return l.map(function (it, i) { return { i: i, name: it.name, x: +it.x.toFixed(2), z: +it.z.toFixed(2), rot: +(it.rot || 0).toFixed(2) }; }); },
+        decorPlace: function (name, x, z) { if (!INT.open) enterInterior('home'); intList().push({ name: name || '나무 의자', x: x || 1.5, z: z || 1.0, rot: 0 }); saveState(); var id = INT.id; reenterSame(id); return this.decorList(); },
+        decorMove: function (i, dx, dz, drot) { var l = intList(); var it = l[i]; if (!it) return null; var ok = decorMove(it, dx, dz, drot); return { ok: ok, x: +it.x.toFixed(2), z: +it.z.toFixed(2), rot: +(it.rot || 0).toFixed(2) }; },
+        decorMenu: function (i) { var l = intList(); decorMenu(l[i]); return { open: !!dlgEl, text: dlgEl ? (dlgEl.textContent || '').replace(/\s+/g, ' ').slice(0, 200) : null }; },
         moveTo: function (x, z) { placePlayerAt(x, z); return { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2) }; },
         mailList: function () { ensureMail(); return PS.mail.inbox.map(function (m) { return { from: m.from, read: !!m.read, gift: !!m.gift, taken: !!m.giftTaken }; }); },
         mailAdd: function (from, gift) { ensureMail(); PS.mail.inbox.push({ id: 't' + Date.now() + Math.random(), from: from || '테스트', text: '테스트 편지', read: false, day: dateKey(), gift: gift ? { name: '나무', icon: '🪵', n: 2 } : null }); saveState(); return PS.mail.inbox.length; },
@@ -58058,7 +58107,7 @@ window.GLBCHAR = (function () {
         PS.houseFloors = Math.max(1, Math.min(3, (floors | 0) || 1));
         PS.houseBasement = !!basement;
         rebuildBuildings(); saveState();
-        if (INT.open && INT.id === 'home') { const fl = INT.floor; leaveInterior(true); enterInterior('home'); INT.floor = fl; }
+        if (INT.open && INT.id === 'home') { const fl = INT.floor; leaveInterior(true); INT.wantFloor = fl; enterInterior('home'); }
         return this.house();
       },
       /* 검증용 — 조건(레벨·재료·코인)을 다 채운다 */
@@ -58160,12 +58209,38 @@ window.GLBCHAR = (function () {
           const hit = function (o) { return o && o.x >= x0 && o.x <= x1 && o.z >= z0 && o.z <= z1; };
           return {
             builtin: (INT.builtin || []).filter(hit).map(function (o) { return o.name; }),
-            placed: (((PS.interiors || {})[INT.id]) || []).filter(hit).map(function (o) { return o.name; }),
+            placed: intList().filter(hit).map(function (o) { return o.name; }),
             npcs: (INT.npcs || []).filter(hit).map(function (o) { return o.name; })
           };
         },
         player: function () { return { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), y: +P.y.toFixed(2), floor: INT.floor, rooms: INT.rooms }; },
         poke: function (x, z) { P.pos.x = x; P.pos.z = z; camTarget.x = x; camTarget.z = z; updateCamera(0, true); return this.player(); }
+      },
+      /* ══════════ 79차 검증용 — 층별 가구 배치(집) ══════════ */
+      d79: {
+        keys: function () { return Object.keys(PS.interiors || {}); },
+        floors: function () {
+          const out = {};
+          Object.keys(PS.interiors || {}).forEach(function (k) {
+            out[k] = (PS.interiors[k] || []).map(function (it) { return { name: it.name, x: +(+it.x).toFixed(2), z: +(+it.z).toFixed(2), onTop: !!it.onTop }; });
+          });
+          return out;
+        },
+        where: function (fl) {
+          INT.wantFloor = fl;
+          if (INT.open) leaveInterior(true);
+          enterInterior('home');
+          return { floor: INT.floor, label: intFloorLabel('home'), key: intFloorKey('home'),
+            list: intList().map(function (it) { return it.name; }), builtin: (INT.builtin || []).length,
+            colliders: (INT.colliders || []).length };
+        },
+        panelRows: function () {
+          openPanel('roomdecor');
+          const b = document.getElementById('p3p-body');
+          return { text: b ? (b.textContent || '').replace(/\s+/g, ' ').slice(0, 260) : null,
+            rows: b ? Array.prototype.map.call(b.querySelectorAll('.p3p-row'), function (x) { return (x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 44); }) : [] };
+        },
+        room: function () { return { id: INT.id, floor: INT.floor, label: intFloorLabel(), rooms: (INT.rooms || []).length, builtin: (INT.builtin || []).length, furn: (INT.furn || []).length }; }
       },
       houseOpen: function () { enterInterior('home'); return { floor: INT.floor, bounds: INT.bounds }; },
       houseFloor: function (fl) {
@@ -59499,12 +59574,12 @@ window.GLBCHAR = (function () {
           const s2 = (PS.bag || []).find(function (x) { return x.name === nm; });
           if (!s2) return { err: 'no-item' };
           decorPlaceOnTop(s2, h);
-          const list = (PS.interiors && PS.interiors[INT.id]) || [];
+          const list = intList();
           const it = list[list.length - 1];
           return { host: h.name, item: it.name, x: it.x, z: it.z, y: it.y, onTop: !!it.onTop, topKey: it.topKey || null };
         },
         onTopList: function () {
-          return (((PS.interiors || {})[INT.id]) || []).filter(function (x) { return x && x.onTop; }).map(function (x) {
+          return intList().filter(function (x) { return x && x.onTop; }).map(function (x) {
             const h = decorHostOf(x);
             let top = null;
             try { if (h) { const sf = furnSurfaceInfo({ x: h.x, z: h.z, kind: 'seat', name: h.name, inside: true, rot: h.rot || 0 }); top = sf ? sf.maxY : null; } } catch (e) { }
@@ -59518,7 +59593,7 @@ window.GLBCHAR = (function () {
           return { ok: ok, host: { x: b.x, z: b.z, rot: +(b.rot || 0).toFixed(2) }, items: this.onTopList() };
         },
         moveItem: function (nm, dx, dz) {
-          const list = ((PS.interiors || {})[INT.id] || []).filter(function (x) { return x && x.name === nm; });
+          const list = intList().filter(function (x) { return x && x.name === nm; });
           if (!list.length) return { err: 'no-item' };
           const ok = decorMove(list[list.length - 1], dx, dz, 0);
           return { ok: ok, items: this.onTopList() };
@@ -59558,7 +59633,7 @@ window.GLBCHAR = (function () {
             acts: d ? Array.prototype.map.call(d.querySelectorAll('.dlg-acts button'), function (x) { return x.textContent; }) : [] };
         },
         itemMenu: function (nm) {
-          const list = ((PS.interiors || {})[INT.id] || []).filter(function (x) { return x && x.name === nm; });
+          const list = intList().filter(function (x) { return x && x.name === nm; });
           if (!list.length) return { err: 'no-item' };
           const it = list[list.length - 1];
           decorMenu(it);
