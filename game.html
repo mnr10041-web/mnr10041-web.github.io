@@ -125,8 +125,9 @@
    65차 — 초기화도 코드별로: 초기화하면 그 저장 공간의 클라우드 슬롯도 함께 비우고(초기화 표식),
      다른 기기에 예전 저장본이 남아 있어도 그 저장 공간만 새 게임으로 맞춘다. */
   /* 69차 — 박물관 전시물 그림·설명 팝업 (70차 뒤에 들어가 화면 표기는 v71)
-     72차 — 전시물 그림을 3D 스냅샷·캔버스 드로잉에서 2D 도감 일러스트(assets/museum)로 전면 교체 */
-  var V = 'v73';
+     72차 — 전시물 그림을 3D 스냅샷·캔버스 드로잉에서 2D 도감 일러스트(assets/museum)로 전면 교체
+     74차 — 집 1층 좌·우·뒤 방 → 2층 / 안내소 임무 조건 충족 시 문제→즉시 확장·건설 / 피크닉 차례 울기·자리 분리 / 은 획득 */
+  var V = 'v74';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -3520,23 +3521,31 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .v3picnic .cloud.c2 { left: 55%; top: 17%; transform: scale(.75); animation: picdrift 34s linear infinite; }
 @keyframes picdrift { from { transform: translateX(-30px); } to { transform: translateX(60px); } }
 .v3picnic .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 62%; }
-.v3picnic .blanket { position: absolute; left: 8%; right: 8%; top: 44%; height: 44%; border-radius: 22px;
+.v3picnic .blanket { position: absolute; left: 6%; right: 6%; top: 22%; height: 42%; border-radius: 22px;
   background: repeating-conic-gradient(#F7D0D8 0 25%, #FFF1F4 0 50%) 0 0/44px 44px;
   box-shadow: 0 10px 26px rgba(60,40,40,.18); transform: perspective(420px) rotateX(38deg); }
-.v3picnic .v3pic-hero { position: absolute; left: 45%; top: 52%; display: flex; flex-direction: column; align-items: center; }
+/* 74차 — 주인공·포켓몬 한 줄 배치(서로 겹치지 않게) */
+.v3picnic .cast { position: absolute; left: 0; right: 0; bottom: 30%; display: flex; align-items: flex-end;
+  justify-content: space-evenly; gap: 4px; padding: 0 6px; z-index: 1; pointer-events: none; }
+.v3picnic .v3pic-hero { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; }
 .v3picnic .v3pic-hero .fig { width: 58px; height: 84px; border-radius: 26px 26px 16px 16px;
   background: linear-gradient(160deg, #6B4FA8, #4A3380); box-shadow: 0 6px 14px rgba(40,20,80,.3); }
 .v3picnic .v3pic-hero b { margin-top: 3px; font-size: 11px; background: rgba(255,255,255,.85); border-radius: 8px; padding: 1px 6px; }
 /* 주인공 전신 2D 그림 — 발밑이 땅에 닿게 두고, 그림자로 붙여 준다 */
-.v3picnic .v3pic-hero-art { width: 132px; height: 182px; display: flex; align-items: flex-end; justify-content: center;
+.v3picnic .v3pic-hero-art { width: 92px; height: 128px; display: flex; align-items: flex-end; justify-content: center;
   filter: drop-shadow(0 7px 9px rgba(40, 20, 70, .34)); animation: pichero 3.2s ease-in-out infinite; }
 .v3picnic .v3pic-hero-art img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 @keyframes pichero { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@media (max-height: 700px) { .v3picnic .v3pic-hero-art { width: 104px; height: 144px; } }
-.v3pic-mon { position: absolute; display: flex; flex-direction: column; align-items: center; animation: picbob 2.4s ease-in-out infinite; }
+@media (max-height: 700px) { .v3picnic .v3pic-hero-art { width: 74px; height: 104px; } }
+.v3pic-mon { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; animation: picbob 2.4s ease-in-out infinite; }
+.v3pic-mon .note { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); font-style: normal;
+  font-size: 14px; line-height: 1; color: #C8571E; opacity: 0; transition: opacity .12s; }
+.v3pic-mon.cry .note { opacity: 1; animation: picnote .55s ease-in-out infinite; }
+.v3pic-mon.cry b { background: #FFD44F; }
+@keyframes picnote { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -5px); } }
 .v3pic-mon b { font-size: 10.5px; background: rgba(255,255,255,.86); border-radius: 8px; padding: 0 5px; }
 @keyframes picbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-.v3picnic .basket { position: absolute; right: 10%; bottom: 8%; font-size: 40px; }
+.v3picnic .basket { position: absolute; right: 5%; top: 30%; font-size: 34px; }
 .v3pic-head { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between;
   padding: calc(8px + env(safe-area-inset-top)) 12px 4px; }
 .v3pic-head b { background: rgba(255,255,255,.92); border-radius: 12px; padding: 5px 12px; font-size: 15px; font-weight: 900; color: #2B2B33; }
@@ -24581,22 +24590,62 @@ window.HERO3D = (function () {
     PS.picnics = (PS.picnics || 0) + 1;
     save();
     openPicnic(got);
-    /* 39차 — 피크닉을 열면 데려온 포켓몬들이 들뜨고 신나게 차례로 운다 */
-    try {
-      if (window.CRY) {
-        const list = deckMons().slice(0, 3);
-        list.forEach(function (mm, i) {
-          setTimeout(function () {
-            try { CRY.play(mm.id, { mood: 'excited', variant: 2 + i, tone: { rate: 0.12 + i * 0.03, vol: 1.0, cents: 40 } }); } catch (e) { }
-          }, 260 + i * 520);
-        });
-      }
-    } catch (e) { }
+    /* 74차 — 한 마리씩 차례대로 (앞 소리가 끝난 뒤 0.9초 쉬고 다음) */
+    try { picnicCryQueue(); } catch (e) { }
     return { healed: (PS.party || []).length, buff: true, mats: got };
   }
 
   let PIC = { open: false, tab: 'cook', selMon: '', selDish: '', got: [] };
   function picnicStage() { return document.getElementById('v3pic-stage'); }
+  /* ══════════ 74차 — 피크닉 울음 순차 큐 ══════════
+     사용자: "바이올렛 피크닉할때 한마리씩 차례대로 소리나고"
+     · 예전에는 0.52초 간격으로 예약만 해서 소리 길이(1초 안팎)보다 짧아 서로 겹쳤다.
+     · 이제는 앞 포켓몬 소리가 '끝났다(done)'는 신호를 받은 뒤 PICQ_GAP 만큼 쉬고 다음을 낸다.
+     · 소리마다 그 포켓몬 위에 ♪ 말풍선이 뜬다(누가 우는지 눈으로도 보이게).
+     · done 이 오지 않는 기기(무음·차단)에서도 멈추지 않도록 2.6초 안전장치를 둔다. */
+  let PICQ = { gen: 0, t: null, playing: false, cur: -1, gap: 900, log: [], n: 0 };
+  window.PICQ = PICQ;
+  function picnicCryQueue() {
+    PICQ.gen++;
+    const gen = PICQ.gen;
+    if (PICQ.t) { clearTimeout(PICQ.t); PICQ.t = null; }
+    const list = deckMons().slice(0, 3).concat(miraidonMon() ? [miraidonMon()] : []);
+    PICQ.log = []; PICQ.n = list.length; PICQ.playing = false; PICQ.cur = -1;
+    if (!list.length) return 0;
+    const mark = function (k) {
+      const stage = picnicStage();
+      if (!stage) return;
+      stage.querySelectorAll('.v3pic-mon').forEach(function (e, j) { e.classList.toggle('cry', j === k); });
+    };
+    let i = 0;
+    const step = function () {
+      if (gen !== PICQ.gen) return;
+      if (i >= list.length) { mark(-1); PICQ.playing = false; PICQ.cur = -1; return; }
+      const k = i++, mm = list[k];
+      PICQ.playing = true; PICQ.cur = k;
+      PICQ.log.push({ i: k, name: mm.name, at: Date.now() });
+      mark(k);
+      let went = false;
+      const next = function () {
+        if (went) return; went = true;
+        if (gen !== PICQ.gen) return;
+        if (PICQ.t) { clearTimeout(PICQ.t); PICQ.t = null; }
+        PICQ.t = setTimeout(step, PICQ.gap);
+      };
+      try {
+        const r = window.CRY ? CRY.play(mm.id, { mood: 'excited', variant: 2 + k,
+          tone: { rate: 0.12 + k * 0.03, vol: 1.0, cents: 40 }, done: next }) : null;
+        if (r === 'muted') { next(); return; }
+      } catch (e) { next(); return; }
+      PICQ.t = setTimeout(next, 2600);      /* 안전장치 */
+    };
+    step();
+    return list.length;
+  }
+  window.picnicCryState = function () {
+    return { n: PICQ.n, playing: !!PICQ.playing, cur: PICQ.cur, gap: PICQ.gap,
+      log: PICQ.log.map(function (x) { return { i: x.i, name: x.name, at: x.at }; }) };
+  };
   function openPicnic(got) {
     PIC = { open: true, tab: 'cook', selMon: (deckMons()[0] || PS.mon || {}).uid || '', selDish: '', got: got || [] };
     if (window.NAV) window.NAV.pushView('picnic');
@@ -24614,11 +24663,11 @@ window.HERO3D = (function () {
     const list = deckMons();
     const md = miraidonMon();
     const all = list.concat(md ? [md] : []);
-    const pos = [[10, 64], [28, 55], [48, 60], [66, 53], [84, 62], [56, 75]];
+    /* 74차 — 주인공과 포켓몬이 겹치지 않게: 한 줄(flex)로 나란히, 주인공은 맨 왼쪽.
+       (예전에는 %좌표로 흩뿌려 주인공 전신 그림 위에 포켓몬이 겹쳐 섰다) */
     const mons = all.map(function (m, i) {
-      const p = pos[i % pos.length];
-      return '<div class="v3pic-mon" style="left:' + p[0] + '%;top:' + p[1] + '%;animation-delay:' + (i * 0.22) + 's">' +
-        monImg(m, 58) + '<b>' + esc(m.name) + '</b></div>';
+      return '<div class="v3pic-mon" data-i="' + i + '" id="v3pic-mon-' + i + '" style="animation-delay:' + (i * 0.22) + 's">' +
+        '<i class="note">♪</i>' + monImg(m, 52) + '<b>' + esc(m.name) + '</b></div>';
     }).join('');
     /* 피크닉 주인공 — 얼굴 초상이 아니라 **전신 2D 그림**을 세운다.
        assets/chars/{liko|roy|dot}_full.webp(애니메이션풍 전신) → 없으면 HEROIMG 전신 SVG → 그것도 없으면 초상. */
@@ -24631,7 +24680,7 @@ window.HERO3D = (function () {
       (fallback ? ' onerror="this.onerror=null;this.src=\'' + fallback + '\'"' : '') + '></div>';
     return '<div class="sky"><i class="sun"></i><i class="cloud c1"></i><i class="cloud c2"></i></div>' +
       '<div class="ground"><div class="blanket"></div>' +
-      '<div class="v3pic-hero">' + heroFig + '<b>' + esc(PS.name || protagonistName()) + '</b></div>' + mons +
+      '<div class="cast"><div class="v3pic-hero">' + heroFig + '<b>' + esc(PS.name || protagonistName()) + '</b></div>' + mons + '</div>' +
       '<div class="basket">🧺</div></div>';
   }
   function protagonistName() {
@@ -29975,7 +30024,7 @@ window.GLBCHAR = (function () {
       weather: '', weatherDay: '', sky: 'clear',
       tutorial: 0, settings: { sound: true, shadow: true, difficulty: 'normal' },
       mail: { inbox: [], outbox: [], day: '' },
-      houseFloors: 1, houseBasement: false, holdItem: null, status: null,
+      houseFloors: 1, houseBasement: false, houseWings: 0, holdItem: null, status: null,
       bridges: [], ladders: [], starterKit: false,
       /* 22차 — 라프라스 선장 배: KST 날짜별 메인섬 출항 횟수(하루 2회)와 마지막 노래 */
       lapras: { day: '', n: 0, song: -1 },
@@ -30102,6 +30151,10 @@ window.GLBCHAR = (function () {
         PS.tools = Object.assign(d.tools, o.tools || {});
         PS.campsite = Object.assign(d.campsite, o.campsite || {});
         PS.settings = Object.assign(d.settings, o.settings || {});
+        /* 74차 — 집 확장: 1층 좌·우·뒤 방(houseWings 0~3)을 다 붙인 뒤에 2층으로 올라간다.
+           예전 저장본(이미 2·3층이 있는 집)은 세 방을 지은 것으로 보고 그대로 이어 준다(호환). */
+        if (o.houseWings == null) PS.houseWings = ((o.houseFloors || 1) >= 2) ? 3 : 0;
+        PS.houseWings = Math.max(0, Math.min(3, (PS.houseWings | 0) || 0));
         /* 49차 — 포코피아 주인공의 '체력(HP)'을 기력(⚡ 스태미나)으로 통합했다.
            최대 기력은 200 — 예전 세이브(최대 100)도 200으로 자연스럽게 올려 준다. */
         PS.maxStamina = 200;
@@ -33124,7 +33177,7 @@ window.GLBCHAR = (function () {
   /* 제작 재료는 1칸에 99개까지 — 이름으로 구분한다(나무·열매 같은 1개짜리와 섞이지 않게) */
   const MAT_ITEMS = {
     '금광석': 1, '철광석': 1, '돌': 1, '나뭇가지': 1, '나무': 1, '단단한 나무': 1,
-    '나뭇잎': 1, '풀': 1, '조개껍질': 1, '진흙': 1, '별조각': 1, '구리': 1, '은': 1, '실': 1, '천': 1,
+    '나뭇잎': 1, '풀': 1, '조개껍질': 1, '진흙': 1, '별조각': 1, '구리': 1, '구리광석': 1, '은': 1, '실': 1, '천': 1,
     '철사': 1, '유리': 1, '모래': 1, '점토': 1, '숯': 1, '수정': 1, '화석': 1, '깃털': 1,
     '젖은 점토': 1, '소금': 1, '이끼 낀 돌': 1,
     /* 43차 — 분류한 아이템을 가공해 만드는 건축재료 */
@@ -34621,6 +34674,39 @@ window.GLBCHAR = (function () {
           const lbl = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.30, 0.05), new THREE.MeshToonMaterial({ color: 0x6A5A4A }));
           lbl.position.set(w * 0.42, 0.16, d / 2 + 0.10); g.add(lbl);
         }
+        /* ── 74차 — 1층 좌·우·뒤 방(현관 쪽은 그대로) ──
+           레벨이 오를 때마다 방이 하나씩 붙고, 세 방이 다 붙어야 2층이 올라간다. */
+        (function () {
+          const wings = houseWingsActive();
+          const bodyMat2 = new THREE.MeshToonMaterial({ color: new THREE.Color(b.color || '#F2D9B0') });
+          const bandMat2 = new THREE.MeshToonMaterial({ color: 0xFBF3E2 });
+          const roofMat2 = new THREE.MeshToonMaterial({ color: new THREE.Color(roofCol), flatShading: true });
+          const glassMat2 = new THREE.MeshBasicMaterial({ color: 0xCFEFFF });
+          const addSide = function (sd, bw, bd, px, pz) {
+            const wg = new THREE.Group();
+            wg.position.set(px, 0, pz);
+            const box = new THREE.Mesh(new THREE.BoxGeometry(bw, 2.2, bd), bodyMat2);
+            box.position.y = 1.3; box.castShadow = true; box.receiveShadow = true; wg.add(box);
+            const band = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.05, 0.10, bd + 0.05), bandMat2);
+            band.position.y = 2.34; wg.add(band);
+            const rf = new THREE.Mesh(new THREE.ConeGeometry(Math.max(bw, bd) * 0.74, 1.2, 4), roofMat2);
+            rf.position.y = 3.02; rf.rotation.y = Math.PI / 4; rf.castShadow = true; wg.add(rf);
+            /* 방 창문 — 밖에서도 '방'이 붙은 게 보이게 */
+            const win = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.54), glassMat2);
+            if (sd === 'w') { win.position.set(-bw / 2 - 0.012, 1.42, 0); win.rotation.y = -Math.PI / 2; }
+            else if (sd === 'e') { win.position.set(bw / 2 + 0.012, 1.42, 0); win.rotation.y = Math.PI / 2; }
+            else { win.position.set(0, 1.42, -bd / 2 - 0.012); win.rotation.y = Math.PI; }
+            wg.add(win);
+            /* 본채와 잇는 낮은 연결부 — 두 벽 사이가 벌어져 보이지 않게 */
+            const link = new THREE.Mesh(new THREE.BoxGeometry(sd === 'n' ? 1.5 : 1.15, 1.95, sd === 'n' ? 1.15 : 1.5), bandMat2);
+            link.position.set(sd === 'w' ? bw / 2 : sd === 'e' ? -bw / 2 : 0, 1.15, sd === 'n' ? bd / 2 : 0);
+            wg.add(link);
+            g.add(wg);
+          };
+          if (wings.w) addSide('w', 2.0, Math.max(2.4, d * 0.72), -(w / 2 + 1.0 - 0.12), 0);
+          if (wings.e) addSide('e', 2.0, Math.max(2.4, d * 0.72), (w / 2 + 1.0 - 0.12), 0);
+          if (wings.n) addSide('n', Math.max(2.4, w * 0.56), 2.0, 0, -(d / 2 + 1.0 - 0.12));
+        })();
       } else if (b.kind === 'info') {
         /* 안내소 — 3층 시계탑 */
         const r = boxBuilding(g, b, 3, b.color, { band: '#E6D8B8' });
@@ -35282,13 +35368,16 @@ window.GLBCHAR = (function () {
     const asp = G.camera.aspect || 1;
     const fovD = G.camera.fov || 52;
     const pitch = Math.max(0.5, Math.min(1.2, LOOK.pitch || 0.8));
-    if (INT_CAM.dist && INT_CAM.aspect === asp && INT_CAM.fov === fovD && INT_CAM.w === ROOM.w && INT_CAM.d === ROOM.d && INT_CAM.pitch === pitch) return INT_CAM.dist;
+    /* 74차 — 1층 방(윙)이 붙으면 방 전체가 화면에 조금 더 들어오게 55%만 반영 */
+    const rw = INT.bounds ? (ROOM.w + (INT.bounds.x1 - INT.bounds.x0 - ROOM.w) * 0.55) : ROOM.w;
+    const rd = INT.bounds ? (ROOM.d + (INT.bounds.z1 - INT.bounds.z0 - ROOM.d) * 0.55) : ROOM.d;
+    if (INT_CAM.dist && INT_CAM.aspect === asp && INT_CAM.fov === fovD && INT_CAM.w === rw && INT_CAM.d === rd && INT_CAM.pitch === pitch) return INT_CAM.dist;
     const fov = fovD * Math.PI / 180;
     const tanH = Math.tan(fov / 2) * asp;
     /* 화면 가로에 방 가로(+벽 여유)를 담는 거리 / 화면 세로에 방 깊이(비스듬히 보므로 sin)를 담는 거리 */
-    const dh = (ROOM.w / 2 + 0.7) / Math.max(0.08, tanH);
-    const dv = (ROOM.d / 2 + 0.7) / Math.max(0.08, Math.tan(fov / 2) * Math.max(0.35, Math.sin(pitch)));
-    INT_CAM.aspect = asp; INT_CAM.fov = fovD; INT_CAM.w = ROOM.w; INT_CAM.d = ROOM.d; INT_CAM.pitch = pitch;
+    const dh = (rw / 2 + 0.7) / Math.max(0.08, tanH);
+    const dv = (rd / 2 + 0.7) / Math.max(0.08, Math.tan(fov / 2) * Math.max(0.35, Math.sin(pitch)));
+    INT_CAM.aspect = asp; INT_CAM.fov = fovD; INT_CAM.w = rw; INT_CAM.d = rd; INT_CAM.pitch = pitch;
     /* 둘 중 먼 쪽 — 어느 쪽도 잘리지 않으면서 여백이 최소 */
     INT_CAM.dist = Math.max(6.5, Math.min(46, Math.max(dh, dv) * INT_CAM_K));
     return INT_CAM.dist;
@@ -35891,6 +35980,14 @@ window.GLBCHAR = (function () {
   }
 
   function inRoom(nx, nz) {
+    /* 74차 — 1층 방(윙)이 붙으면 본채 + 방들의 합집합 안을 걸을 수 있다 */
+    if (INT.walkRects && INT.walkRects.length) {
+      for (let i = 0; i < INT.walkRects.length; i++) {
+        const r = INT.walkRects[i];
+        if (nx > r.x0 && nx < r.x1 && nz > r.z0 && nz < r.z1) return true;
+      }
+      return false;
+    }
     return nx > -ROOM.w / 2 + 0.45 && nx < ROOM.w / 2 - 0.45 && nz > -ROOM.d / 2 + 0.45 && nz < ROOM.d / 2 - 0.3;
   }
   /* 같은 안내가 2.6초 안에 반복되지 않게 */
@@ -37020,7 +37117,7 @@ window.GLBCHAR = (function () {
   function talkRoy() {
     try { if (window.SND && SND.speak) SND.speak('로이', '어서 오세요! 접수 담당 로이입니다.'); } catch (e) { }
     const m = PS.missions || {};
-    const done = (m.house >= 2 ? 1 : 0) + (m.bridge >= 1 ? 1 : 0) + (PS.facilities.length >= 1 ? 1 : 0);
+    const done = (houseWingCount() >= 1 ? 1 : 0) + (m.bridge >= 1 ? 1 : 0) + (PS.facilities.length >= 1 ? 1 : 0);
     showDialog('🏛️ 로이 — 안내소 접수', 
       '어서 오세요, ' + esc(PS.playerName) + '님! 저는 안내소 접수 담당 <b>로이</b>예요.<br>' +
       '오늘 안내할 일은 <b>' + done + '/3</b> 진행 중이에요.<br><small>집 확장 · 다리 건설 · 섬 시설 설치를 도와드릴게요.</small>',
@@ -37048,8 +37145,8 @@ window.GLBCHAR = (function () {
         '<br><small>괴력은 <b>폭발·건축·분쇄</b>, 자석은 <b>수납·발전·탐색·리사이클</b>, 액체흡입은 <b>먹보·급수·재배</b> 특기에서도 배울 수 있어요. 타입 조건은 그대로예요.</small><br><small>4 / 12</small>',
       '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 물가에서 「바다에 들어가기」로 물 위를 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. <b>활공</b>·<b>자석</b> 변신 중에는 바다·강·호수 위를 <b>그대로 날아서</b> 건널 수 있어요(물에 빠지지 않아요). <b>도약</b>·<b>활공</b>은 ★단계가 오를수록 <b>더 높은 자연 고지대·고원·절벽</b>을 넘어가고(도약 1.9→6.3m · 활공 2.4→7.2m), 메인섬 10곳·서브섬 10곳, 모두 <b>폭포 20곳</b>이 있어요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
       '<b>⑤ 기술 진화(★)</b><br>기술을 쓸수록 사용 횟수가 쌓이고, 주인공 레벨이 오르면 <b>★2~★5</b>로 진화해요(★2=사용 5회·Lv.3, ★3=15회·Lv.6, ★4=30회·Lv.12, ★5=50회·Lv.20). 조건을 채우면 그 자리에서 바로 진화하고, 단계가 높을수록 효과가 커지는 대신 <b>쿨타임이 한 단계씩 길어져요</b>(★1 6초 → ★5 26초). 쿨타임은 <b>10번 사용할 때매다 1번</b>만 걸려요. 단, <b>이동 기술</b>(수상이동·잠수·활공·구르기·도약·폭포오르기·순간이동)은 ★와 상관없이 <b>쿨타임이 없어요</b>.<br><small>6 / 12</small>',
-      '<b>⑥ 재료 가공</b><br>가공은 <b>그 포켓몬의 집(집 안·집 앞)</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요. 길에서 만난 포켓몬과의 대화로는 가공이 열리지 않아요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯, 빈병=유리블록)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥, 타이어=고무타일, 해진 신발=천, 천=밧줄)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석·재활용 철판, 철광석=철사, 쓰레기봉투=재활용 벽돌)<br>· <b>물</b> → <b>물대포</b> (점토+모래=진흙, 점토=젖은 점토, 모래=소금, 돌+풀=이끼 낀 돌 — 꾸왁스·꼬부기·라프라스 같은 물 타입의 집)<br>· 얼음·독·에스퍼·고스트·페어리 타입은 네 가공과 맞지 않아 집에서 가공을 하지 않아요.<br>· 분류로 모은 깡통·빈병·해진 신발·타이어·쓰레기봉투도 이 가공으로 <b>재활용 철판·유리블록·고무타일·재활용 벽돌·천·밧줄</b>이 되어 건축에 그대로 쓰여요.<br><small>7 / 12</small>',
-      '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 <b>확장</b>해서 계단으로 2·3층과 지하 창고까지 쓸 수 있어요.<br><small>8 / 12</small>',
+      '<b>⑥ 재료 가공</b><br>가공은 <b>그 포켓몬의 집(집 안·집 앞)</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요. 길에서 만난 포켓몬과의 대화로는 가공이 열리지 않아요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯, 빈병=유리블록)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥, 타이어=고무타일, 해진 신발=천, 천=밧줄)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석·재활용 철판, 철광석=철사, 구리광석=은, 쓰레기봉투=재활용 벽돌)<br>· <b>물</b> → <b>물대포</b> (점토+모래=진흙, 점토=젖은 점토, 모래=소금, 돌+풀=이끼 낀 돌 — 꾸왁스·꼬부기·라프라스 같은 물 타입의 집)<br>· 얼음·독·에스퍼·고스트·페어리 타입은 네 가공과 맞지 않아 집에서 가공을 하지 않아요.<br>· 분류로 모은 깡통·빈병·해진 신발·타이어·쓰레기봉투도 이 가공으로 <b>재활용 철판·유리블록·고무타일·재활용 벽돌·천·밧줄</b>이 되어 건축에 그대로 쓰여요.<br><small>7 / 12</small>',
+      '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 1층 <b>왼쪽 → 오른쪽 → 뒤쪽 방</b>을 차례로 붙인 뒤 2·3층과 지하 창고까지 확장해요(조건을 채우면 문제를 풀고 바로 지어져요).<br><small>8 / 12</small>',
       '<b>⑧ 박물관·도감</b><br>잡은 곤충·물고기·화석·아이템을 박물관에 <b>기증</b>하면 전시관이 채워지고 해설을 읽을 수 있어요. 도감(📖)은 곤충 200·식물 200·해양 200·나무 50종이에요.<br><small>9 / 12</small>',
       '<b>⑨ 생활</b><br>밭을 고르고 씨앗을 심어 물을 주면 시간이 지나 수확해요. 요리는 Lv.10부터, 재료로 만든 음식은 <b>기력(⚡) 회복</b>과 버프를 주고, 약을 먹어도 기력이 회복되고 상태이상이 낳아요. 상점은 매주 5종씩 새로 들어와요.<br><small>10 / 12</small>',
       '<b>⑩ 시설·주민</b><br>광장·해변에 시설 300종을 세우고, 캠핑장 손님을 영입해 주민 10명까지 함께 살 수 있어요. 주민에게 부탁을 들어주면 코인과 친밀도가 올라요. 어지르기·분류하기는 <b>지금 섬에 스폰된 그 특기 포켓몬</b>에게 맡겨요.<br><small>11 / 12</small>',
@@ -37473,7 +37570,7 @@ window.GLBCHAR = (function () {
     let body = h.desc;
     const acts = [];
     if (h.type === 'weekly') {
-      const wares = [['별조각', 3, 2200], ['철광석', 5, 900], ['금광석', 2, 1800]][Math.abs(hashStr(h.id + dateKey())) % 3];
+      const wares = [['별조각', 3, 2200], ['철광석', 5, 900], ['금광석', 2, 1800], ['은', 3, 1200]][Math.abs(hashStr(h.id + dateKey())) % 4];
       body += '<br><br>오늘의 특별 상품: <b>' + wares[0] + ' ×' + wares[1] + '</b> — ' + fmt(wares[2]) + ' 코인';
       acts.push({ label: '사기 (' + fmt(wares[2]) + '코인)', run: function () {
         if (PS.coins < wares[2]) return toast('코인이 부족해요');
@@ -37948,7 +38045,9 @@ window.GLBCHAR = (function () {
     const cb = (crLv - 1) * 0.3;
     if (r < 0.46) { addItem('돌', '🪨', 1 + rnd(3) + Math.floor(rnd(3) * cb), {}); toast('돌을 얻었어요' + (crLv > 1 ? ' (★' + crLv + ' 채굴 보너스)' : '')); }
     else if (r < 0.72) { addItem('철광석', '⛏️', 1 + (crLv >= 4 ? 1 : 0), {}); toast('철광석을 얻었어요!' + (crLv >= 4 ? ' (★' + crLv + ' 보너스 +1)' : '')); }
-    else if (r < 0.9) { addItem('구리광석', '🟠', 1, {}); toast('구리광석을 얻었어요!'); }
+    else if (r < 0.85) { addItem('구리광석', '🟠', 1, {}); toast('구리광석을 얻었어요!'); }
+    /* 74차 — 은광석(은): 바위에서 11% 확률. 은 낚싯대·잠자리채·새총의 재료 */
+    else if (r < 0.96) { addItem('은', '🥈', 1 + (crLv >= 3 ? 1 : 0), {}); toast('은을 얻었어요!' + (crLv >= 3 ? ' (★' + crLv + ' 채굴 보너스 +1)' : '') + ' — 은 도구를 만들 수 있어요'); }
     else { addItem('금광석', '🪙', 1, {}); toast('금광석을 얻었어요!!'); }
     if (near && near.i >= 0) {
       const st = nodeUse('r', near.i);
@@ -38788,7 +38887,7 @@ window.GLBCHAR = (function () {
     if (!b) return;
     if (b.obj.parent) b.obj.parent.remove(b.obj);
     balloons = balloons.filter(function (x) { return x !== b; });
-    const prizes = [['별조각', '⭐'], ['과일', '🍑'], ['철광석', '⛏️'], ['꽃', '🌸'], ['금광석', '🪙'], ['약', '💊']];
+    const prizes = [['별조각', '⭐'], ['과일', '🍑'], ['철광석', '⛏️'], ['꽃', '🌸'], ['금광석', '🪙'], ['은', '🥈'], ['약', '💊']];
     /* 22차 — 물품은 풍선이 있던 자리 아래 땅에 떨어진다(다가가서 주워야 한다)
        62차 — 새총 등급: 은·황금은 코인이 늘고, 황금은 물품이 두 개 떨어진다 */
     const sperf = toolPerfOf('sling');
@@ -40630,6 +40729,9 @@ window.GLBCHAR = (function () {
     { id: 'charcoal', out: '숯', icon: '⚫', need: { '나뭇가지': 3 }, skill: 'fire', desc: '나뭇가지 3 + 점화' },
     { id: 'sawdust', out: '톱밥', icon: '🌾', need: { '나뭇가지': 2 }, skill: 'cut', desc: '나뭇가지 2 + 풀베기' },
     { id: 'wire', out: '철사', icon: '🧵', need: { '철광석': 1 }, skill: 'crush', desc: '철광석 1 + 바위깨기' },
+    /* 74차 — 은(은광석)을 구리광석으로 만들고, 실을 천으로 만든다(은 도구 재료가 실제로 모이게) */
+    { id: 'silver', out: '은', icon: '🥈', need: { '구리광석': 2 }, skill: 'crush', desc: '구리광석 2 + 바위깨기' },
+    { id: 'thread', out: '실', icon: '🧶', need: { '천': 1 }, skill: 'cut', n: 2, desc: '천 1 + 풀베기' },
     { id: 'crystal', out: '수정', icon: '💎', need: { '모래': 3, '숯': 1 }, skill: 'fire', desc: '모래 3 + 숯 1 + 점화' },
     /* — 물 타입 전용(물대포) — */
     { id: 'mud', out: '진흙', icon: '🟫', need: { '점토': 1, '모래': 1 }, skill: 'water', n: 2, desc: '점토 1 + 모래 1 + 물대포' },
@@ -40777,14 +40879,17 @@ window.GLBCHAR = (function () {
   }
   function findBuilding(id) { return W.buildings.find(function (b) { return b.id === id; }); }
   function defaultState_edits(id) { if (!PS.edits) PS.edits = {}; return PS.edits[id] || (PS.edits[id] = {}); }
-  function beginBuild(kind, data, title, mats, secs) {
-    if (PS.buildJob) return toast('🏗️ 이미 공사 중이에요 — 완성될 때까지 기다려요 (' + buildJobLeft().left + '초)');
+  function beginBuild(kind, data, title, mats, secs, opts) {
+    /* 66차~ 74차 — opts.instant 면 공사 대기 없이 그 자리에서 바로 완성한다
+       (학습문제를 맞힌 것이 곧 공사이므로, 조건을 채운 사람을 기다리게 하지 않는다). */
+    if (PS.buildJob && !(opts && opts.instant)) return toast('🏗️ 이미 공사 중이에요 — 완성될 때까지 기다려요 (' + buildJobLeft().left + '초)');
     if (!Object.keys(mats || {}).every(function (k) { return countItem(k) >= mats[k]; })) {
       return toast('재료가 부족해요 — ' + Object.keys(mats || {}).map(function (k) { return k + ' ' + mats[k]; }).join(' · '));
     }
     Object.keys(mats).forEach(function (k) { removeItem(k, mats[k]); });
-    PS.buildJob = { kind: kind, data: data, title: title, startAt: Date.now(), endAt: Date.now() + secs * 1000 };
+    PS.buildJob = { kind: kind, data: data, title: title, startAt: Date.now(), endAt: Date.now() + (secs || 0) * 1000 };
     saveState();
+    if (opts && opts.instant) { try { applyBuildJob(); } catch (e) { } return; }
     /* 화면 루프가 느려지거나 탭이 잠깐 가려져도 제때 완성되도록 타이머도 함께 건다 */
     clearTimeout(beginBuild.tm);
     beginBuild.tm = setTimeout(function () { try { applyBuildJob(); } catch (e) { } }, secs * 1000 + 80);
@@ -40932,8 +41037,12 @@ window.GLBCHAR = (function () {
             /* 26차 28번 — 건축 기술 ★단계가 높으면 공사가 빨라진다 */
             const bMul = 1 - (skillLv('build') - 1) * 0.08;
             const secs = Math.max(8, Math.round(st.secs * scale * bMul));
-            beginBuild('new', data, st.name + ' 신축', mats, secs);
-            draw();
+            /* 74차 — 재료가 다 모였으면 바로 학습문제 → 맞히면 즉시 짓는다(공사 대기 없음) */
+            askQuiz(function (ok) {
+              if (!ok) return toast('문제를 틀렸어요 — 재료는 그대로예요. 다시 도전!');
+              beginBuild('new', data, st.name + ' 신축', mats, secs, { instant: true });
+              draw();
+            }, '🏗️ ' + st.name + ' 신축');
           });
           g0.appendChild(row);
         });
@@ -40950,8 +41059,11 @@ window.GLBCHAR = (function () {
           const lvOK = (PS.level || 1) >= 3;
           const ex = el('button', 'p3p-tab', '➕ 증축 (+1칸)');
           ex.onclick = function () {
-            beginBuild('expand', { id: b.id }, b.name + ' 증축', { '목재': 10, '석재': 6, '나무': 8 }, 60 + Math.round((b.w + b.h) * 2));
-            draw();
+            askQuiz(function (ok) {
+              if (!ok) return toast('문제를 틀렸어요 — 재료는 그대로예요. 다시 도전!');
+              beginBuild('expand', { id: b.id }, b.name + ' 증축', { '목재': 10, '석재': 6, '나무': 8 }, 0, { instant: true });
+              draw();
+            }, '🏗️ ' + b.name + ' 증축');
           };
           g1.appendChild(ex);
           BUILD_STYLES.forEach(function (st) {
@@ -44501,9 +44613,9 @@ window.GLBCHAR = (function () {
   /* 31차 — 가격표가 없는 재료도 희귀도에 따라 값이 다르게 */
   var MAT_RARITY = {
     '나뭇가지': 1, '돌': 1, '나무': 1, '풀': 1, '꽃잎': 1, '진흙': 1, '모래': 1, '점토': 1, '깡통': 1, '물': 1,
-    '나뭇잎': 2, '철광석': 2, '구리': 2, '철사': 2, '유리': 2, '숯': 2, '석재': 2, '목재': 2, '벽돌': 2, '톱밥': 2, '단단한 나무': 2, '단단한 목재': 2,
+    '나뭇잎': 2, '철광석': 2, '구리': 2, '구리광석': 2, '철사': 2, '유리': 2, '숯': 2, '석재': 2, '목재': 2, '벽돌': 2, '톱밥': 2, '단단한 나무': 2, '단단한 목재': 2,
     '젖은 점토': 2, '소금': 2, '이끼 낀 돌': 2,
-    '은': 3, '조개껍질': 3, '산호': 3, '털실': 3, '옷감': 3,
+    '은': 3, '조개껍질': 3, '산호': 3, '털실': 3, '옷감': 3, '실': 3, '천': 2,
     '금광석': 4, '수정': 4, '보석': 4,
     '별조각': 5, '화석': 5, '다이아': 5, '금화': 5
   };
@@ -44724,7 +44836,7 @@ window.GLBCHAR = (function () {
     }).filter(Boolean).concat([{ label: '닫기', run: closeDialog }]));
   }
   function barterMenu() {
-    const opts = [['나뭇가지 5개 → 돌 3개', '나뭇가지', 5, '돌', 3], ['돌 5개 → 철광석 1개', '돌', 5, '철광석', 1], ['철광석 3개 → 금광석 1개', '철광석', 3, '금광석', 1]];
+    const opts = [['나뭇가지 5개 → 돌 3개', '나뭇가지', 5, '돌', 3], ['돌 5개 → 철광석 1개', '돌', 5, '철광석', 1], ['철광석 3개 → 금광석 1개', '철광석', 3, '금광석', 1], ['구리광석 3개 → 은 1개', '구리광석', 3, '은', 1]];
     showDialog('물물교환', '재료를 다른 재료로 바꿔요.', opts.map(function (o) {
       return { label: o[0], run: function () {
         if (countItem(o[1]) < o[2]) return toast(o[1] + '이(가) 부족해요');
@@ -44993,7 +45105,7 @@ window.GLBCHAR = (function () {
     let cat = CATS[0];
     const draw = function () {
       body.innerHTML = '';
-      body.appendChild(el('div', 'p3p-info', '🔨 제작대에서 한 번에 하나씩 · 재료: 나뭇가지·돌·철광석·금광석·별조각 · 숨은 레시피는 2% 확률로 발견'));
+      body.appendChild(el('div', 'p3p-info', '🔨 제작대에서 한 번에 하나씩 · 재료: 나뭇가지·돌·철광석·구리광석·은·금광석·별조각 · 숨은 레시피는 2% 확률로 발견'));
       /* 26차: 제작대 앞에서만 제작 — 멀면 목록만 보이고 버튼이 잠긴다 */
       if (!bench) body.appendChild(el('div', 'p3p-note', '⚠️ 제작은 <b>제작대 앞에서만</b> 할 수 있어요 — 우리 집 옆 기본 제작대(또는 서브섬 제작대)로 가세요'));
       else body.appendChild(el('div', 'p3p-note', '🔨 제작대 앞이에요 — 망치와 톱으로 뚝딱거리면 완성돼요'));
@@ -45387,9 +45499,19 @@ window.GLBCHAR = (function () {
     });
     body.appendChild(shortcuts);
     const guide = el('div', 'p3p-quests');
+    /* 74차 — 조건(재료·레벨·코인)을 다 채우면 곧바로 「학습문제 풀고 확장/건설하기」로 바뀐다.
+       예전에는 버튼이 재료만 먹이고 집·다리는 그대로였다(가짜 임무) — 이제 실제로 지어진다. */
+    const _up = houseUpgrade();
+    const _upReady = houseUpgradeReady(_up);
+    const _upTxt = !_up ? '완료! (' + houseFloorText() + ')'
+      : (_upReady ? '✅ 조건 완료 — ' + houseNextText(_up) + ' 문제만 풀면 바로 지어져요'
+        : houseNextText(_up) + ' · ' + Object.keys(_up.mats).map(function (k) {
+          return k + ' ' + Math.min(countItem(k), _up.mats[k]) + '/' + _up.mats[k];
+        }).join(' · ') + ' · Lv.' + _up.lv + ' · 🪙' + fmt(_up.coin));
+    const _brReady = countItem('나무') >= 5;
     guide.innerHTML =
-      '<div class="p3p-quest"><b>🏠 집 확장 임무</b><span>' + (m.house >= 2 ? '완료!' : '나뭇가지 10 · 돌 5 모으기 (' + Math.min(10, countItem('나뭇가지')) + '/10)') + '</span><button data-q="house">진행</button></div>' +
-      '<div class="p3p-quest"><b>🌉 다리 건설 임무</b><span>' + (m.bridge >= 1 ? '완료!' : '나무 5 · 돌 10 모으기') + '</span><button data-q="bridge">진행</button></div>' +
+      '<div class="p3p-quest"><b>🏠 집 확장 임무</b><span>' + _upTxt + '</span><button data-q="house">' + (_up ? (_upReady ? '📖 문제 풀고 바로 확장' : '진행') : '완료') + '</button></div>' +
+      '<div class="p3p-quest"><b>🌉 다리 건설 임무</b><span>' + (m.bridge >= 1 ? '완료!' : (_brReady ? '✅ 나무 ' + countItem('나무') + '/5 — 강·개울가에서 문제만 풀면 바로 놓여요' : '나무 5 모으기 (' + Math.min(5, countItem('나무')) + '/5) · 강·개울가에서 진행')) + '</span><button data-q="bridge">' + (m.bridge >= 1 ? '완료' : '진행') + '</button></div>' +
       '<div class="p3p-quest"><b>🎪 시설 설치</b><span>설치 ' + PS.facilities.length + '개</span><button data-q="fac">구입</button></div>' +
       '<div class="p3p-quest"><b>🏕️ 캠핑장 주민 모시기</b><span>주민 ' + PS.villagers.length + ' / 10</span><button data-q="villager">보기</button></div>';
     body.appendChild(guide);
@@ -45397,15 +45519,19 @@ window.GLBCHAR = (function () {
       b.addEventListener('click', function () {
         const q = b.dataset.q;
         if (q === 'house') {
-          if (m.house >= 2) return toast('이미 완료했어요');
-          if (countItem('나뭇가지') < 10 || countItem('돌') < 5) return toast('재료가 부족해요');
-          removeItem('나뭇가지', 10); removeItem('돌', 5);
-          m.house++; PS.coins += 800; addExp(30); saveState(); renderPanel(); toast('집 확장 완료! +800 코인');
+          if (!houseUpgrade()) return toast('집은 이미 모든 증축을 마쳤어요!');
+          doHouseUpgrade();                       /* 조건 확인 → 학습문제 → 즉시 증축 */
         } else if (q === 'bridge') {
           if (m.bridge >= 1) return toast('이미 완료했어요');
-          if (countItem('나무') < 5 || countItem('돌') < 10) return toast('재료가 부족해요');
-          removeItem('나무', 5); removeItem('돌', 10);
-          m.bridge++; PS.coins += 1000; addExp(35); saveState(); renderPanel(); toast('다리 완성!');
+          if (countItem('나무') < 5) return toast('나무가 부족해요 (' + countItem('나무') + '/5)');
+          askQuiz(function (ok) {
+            if (!ok) return toast('문제를 틀렸어요 — 재료는 그대로예요. 다시 도전!');
+            const bb = buildBridge();             /* 강·개울가가 아니면 여기서 안내만 하고 재료도 그대로 */
+            if (!bb) return;
+            m.bridge = 1; PS.coins += 1000; addExp(35); saveState(); renderPanel();
+            toast('🌉 다리 건설 완료! +1,000 코인');
+            SND.fanfare && SND.fanfare();
+          }, '🌉 다리 건설');
         } else if (q === 'fac') {
           openPanel('facility');
         } else if (q === 'villager') {
@@ -45465,40 +45591,94 @@ window.GLBCHAR = (function () {
   }
 
   /* ── 집 (재민이의 집 · 증축) ── */
+  /* ── 집 (재민이의 집 · 증축) ──
+     ══ 74차 — 1층 3방향 방 → 그다음 2층 ══
+     사용자: "포코피아 주인공의 집 확장은 1층 입구 쪽을 제외한 3방향에 레벨별로 각각 방이 추가된 후에
+              2층으로 확장될 수 있도록 변경해줘"
+     · 1층 현관(남쪽)은 그대로 두고 왼쪽 → 오른쪽 → 뒤쪽 방을 하나씩 붙인다.
+     · 세 방이 다 붙어야 2층 → 3층 → 지하로 올라간다.
+     · 조건(레벨·재료·코인)을 채우면 「학습문제 풀고 증축하기」로 바로 문제를 풀고,
+       맞히면 그 자리에서 즉시 방/층이 지어진다(기다리는 공사 시간 없음). */
+  const HOUSE_WING_ORDER = ['w', 'e', 'n'];
+  const HOUSE_WING_INFO = {
+    w: { name: '왼쪽 방', icon: '🛋️', floor: 0xEAD8BE, props: ['sofa:-0.4:-2.2', 'table:0.2:0.6', 'lamp:2.0:2.0', 'shelf:2.0:-2.2'] },
+    e: { name: '오른쪽 방', icon: '🛏️', floor: 0xE6DCC8, props: ['bed:-0.8:-1.9', 'table:1.6:1.2', 'plant:2.0:2.2', 'shelf:2.0:-2.2'] },
+    n: { name: '뒤쪽 방', icon: '📚', floor: 0xE4D6C4, props: ['bookshelf:0:-2.2', 'table:0:0.9', 'chair:0:2.1', 'artframe:2.2:-2.35'] }
+  };
+  function houseWingCount() { return Math.max(0, Math.min(3, (PS && PS.houseWings) | 0)); }
+  function houseWingsActive() {
+    const n = houseWingCount();
+    return { w: n >= 1, e: n >= 2, n: n >= 3 };
+  }
   const HOUSE_UP = {
-    2: { to: 2, lv: 15, mats: { '나뭇가지': 15, '돌': 10, '나무': 5 }, coin: 1500, label: '2층 증축' },
-    3: { to: 3, lv: 35, mats: { '나무': 10, '철광석': 5, '금광석': 1 }, coin: 4000, label: '3층 증축' },
-    basement: { to: 'basement', lv: 50, mats: { '돌': 20, '철광석': 8 }, coin: 5000, label: '지하층 공사' }
+    1: { to: 'wing', wing: 'w', lv: 1, mats: { '나뭇가지': 10, '돌': 5 }, coin: 300, label: '1층 왼쪽 방 증축' },
+    2: { to: 'wing', wing: 'e', lv: 3, mats: { '나뭇가지': 15, '돌': 10 }, coin: 600, label: '1층 오른쪽 방 증축' },
+    3: { to: 'wing', wing: 'n', lv: 6, mats: { '나무': 10, '돌': 12 }, coin: 1200, label: '1층 뒤쪽 방 증축' },
+    4: { to: 2, lv: 15, mats: { '나뭇가지': 15, '돌': 10, '나무': 5 }, coin: 1500, label: '2층 증축' },
+    5: { to: 3, lv: 35, mats: { '나무': 10, '철광석': 5, '금광석': 1 }, coin: 4000, label: '3층 증축' },
+    6: { to: 'basement', lv: 50, mats: { '돌': 20, '철광석': 8 }, coin: 5000, label: '지하층 공사' }
   };
   function houseUpgrade() {
-    if (PS.houseFloors < 2) return HOUSE_UP[2];
-    if (PS.houseFloors < 3) return HOUSE_UP[3];
-    if (!PS.houseBasement) return HOUSE_UP.basement;
+    const w = houseWingCount();
+    if (w < 3) return HOUSE_UP[w + 1];
+    if ((PS.houseFloors || 1) < 2) return HOUSE_UP[4];
+    if ((PS.houseFloors || 1) < 3) return HOUSE_UP[5];
+    if (!PS.houseBasement) return HOUSE_UP[6];
     return null;
   }
+  function houseNextText(up) {
+    if (!up) return '완성';
+    if (up.to === 'wing') return '1층 ' + HOUSE_WING_INFO[up.wing].name;
+    if (up.to === 'basement') return '지하 1층';
+    return '지상 ' + up.to + '층';
+  }
+  /* 아직 모자란 조건(없으면 빈 배열) */
+  function houseUpgradeLeft(up) {
+    if (!up) return ['모든 증축 완료'];
+    const miss = [];
+    if ((PS.level || 1) < up.lv) miss.push('Lv.' + up.lv + ' (지금 Lv.' + (PS.level || 1) + ')');
+    Object.keys(up.mats).forEach(function (k) {
+      if (countItem(k) < up.mats[k]) miss.push(k + ' ' + up.mats[k] + '개 (지금 ' + countItem(k) + ')');
+    });
+    if (PS.coins < up.coin) miss.push('🪙 ' + fmt(up.coin) + ' (지금 ' + fmt(PS.coins) + ')');
+    return miss;
+  }
+  function houseUpgradeReady(up) { return !!up && houseUpgradeLeft(up).length === 0; }
   function doHouseUpgrade() {
     const up = houseUpgrade();
-    if (!up) return toast('집은 이미 지하층 포함 최대 3층까지 완성됐어요!');
-    if (PS.level < up.lv) return toast('Lv.' + up.lv + '부터 ' + up.label + '을 할 수 있어요 (지금 Lv.' + PS.level + ')');
-    const miss = Object.keys(up.mats).filter(function (k) { return countItem(k) < up.mats[k]; });
-    if (miss.length) return toast('재료가 부족해요: ' + miss.map(function (k) { return k + ' ' + countItem(k) + '/' + up.mats[k]; }).join(', '));
-    if (PS.coins < up.coin) return toast('코인이 부족해요 (' + fmt(up.coin) + ' 필요)');
+    if (!up) return toast('집은 이미 지하층 포함 최대 크기까지 완성됐어요!');
+    const miss = houseUpgradeLeft(up);
+    if (miss.length) return toast('조건이 아직이에요 — ' + miss.join(' · '));
+    /* 조건을 다 채웠으면 곧바로 학습문제 → 맞히면 즉시 증축 */
+    askQuiz(function (ok) {
+      if (!ok) return toast('문제를 틀렸어요 — 재료는 그대로예요. 다시 도전!');
+      applyHouseUpgrade(up);
+    }, '🏠 ' + up.label);
+  }
+  function applyHouseUpgrade(up) {
+    up = up || houseUpgrade();
+    if (!up) return false;
+    if (houseUpgradeLeft(up).length) { toast('조건이 아직이에요'); return false; }
     Object.keys(up.mats).forEach(function (k) { removeItem(k, up.mats[k]); });
     PS.coins -= up.coin;
-    if (up.to === 'basement') PS.houseBasement = true; else PS.houseFloors = up.to;
-    PS.missions.house = Math.max(PS.missions.house || 0, PS.houseFloors - 1);
+    if (up.to === 'wing') PS.houseWings = Math.min(3, houseWingCount() + 1);
+    else if (up.to === 'basement') PS.houseBasement = true;
+    else PS.houseFloors = up.to;
+    PS.missions.house = Math.max(PS.missions.house || 0, houseWingCount());
     rebuildBuildings();
     saveState(); renderPanel();
     toast('🏠 ' + up.label + ' 완료! 이제 ' + houseFloorText() + '예요');
     SND.fanfare && SND.fanfare();
     if (playerChar) { P.pose = 'proud'; P.poseT = 1.6; }
+    return true;
   }
   function houseFloorText() {
+    const w = houseWingCount();
     let s = '지상 ' + (PS.houseFloors || 1) + '층';
+    if (w) s += ' · 1층 방 ' + w + '개(' + HOUSE_WING_ORDER.slice(0, w).map(function (k) { return HOUSE_WING_INFO[k].name; }).join('·') + ')';
     if (PS.houseBasement) s += ' + 지하 1층';
     return s;
-  }
-  function rebuildBuildings() {
+  }  function rebuildBuildings() {
     (W.buildings || []).forEach(function (b) { b._occBox = null; });
     if (!G || G.fallback) return;
     buildBuildings();
@@ -45536,16 +45716,22 @@ window.GLBCHAR = (function () {
   }
   function panelHouseUpgrade() {
     const up = houseUpgrade();
-    if (!up) { showDialog('🏠 ' + homeName(), '이미 <b>' + houseFloorText() + '</b>까지 완성됐어요!<br>지하 창고·2층 침실·3층 다락방을 모두 쓸 수 있어요.', [{ label: '닫기', run: closeDialog }]); return; }
+    if (!up) {
+      showDialog('🏠 ' + homeName(), '이미 <b>' + houseFloorText() + '</b>까지 완성됐어요!<br>1층 세 방 + 2층 침실 + 3층 다락방 + 지하 창고를 모두 쓸 수 있어요.',
+        [{ label: '닫기', run: closeDialog }]); return;
+    }
     const matTxt = Object.keys(up.mats).map(function (k) {
       return k + ' ' + Math.min(countItem(k), up.mats[k]) + '/' + up.mats[k];
     }).join(' · ');
-    showDialog('🏠 ' + up.label, '지금 <b>' + houseFloorText() + '</b> → <b>' +
-      (up.to === 'basement' ? '지하 1층 추가' : '지상 ' + up.to + '층') + '</b><br><br>' +
+    const miss = houseUpgradeLeft(up);
+    showDialog('🏠 ' + up.label, '지금 <b>' + houseFloorText() + '</b> → <b>' + houseNextText(up) + '</b><br><br>' +
       '조건: <b>Lv.' + up.lv + '</b> (지금 Lv.' + PS.level + ')<br>' +
       '재료: ' + matTxt + '<br>비용: 🪙 ' + fmt(up.coin) + '<br><br>' +
-      '증축하면 계단으로 올라가 쓸 수 있는 새 방이 생겨요.',
-      [{ label: '증축하기', run: function () { closeDialog(); doHouseUpgrade(); } }, { label: '닫기', run: closeDialog }]);
+      (miss.length ? '아직 모자란 것: <b>' + miss.join(' · ') + '</b><br><br>'
+        : '✅ <b>조건을 다 채웠어요 — 문제를 맞히면 바로 지어져요.</b><br><br>') +
+      '1층은 현관(앞)을 빼고 <b>왼쪽 → 오른쪽 → 뒤쪽</b> 방을 차례로 붙이고, 세 방이 다 붙어야 2층으로 올라가요.',
+      [{ label: miss.length ? '조건 부족' : '📖 학습문제 풀고 증축하기', run: function () { closeDialog(); doHouseUpgrade(); } },
+       { label: '닫기', run: closeDialog }]);
   }
 
   /* ── 수납장 ── */
@@ -47389,7 +47575,7 @@ window.GLBCHAR = (function () {
         '가공은 <b>포켓몬의 집 안</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 할 수 있어요.<br>' +
         '· 불꽃·전기·드래곤 → <b>점화</b> : 점토⇒벽돌, 모래⇒유리, 나뭇가지⇒숯<br>' +
         '· 풀·벌레·노말·악·비행 → <b>풀베기</b> : 나무⇒목재, 나뭇가지⇒톱밥<br>' +
-        '· 바위·땅·격투·강철 → <b>바위깨기</b> : 돌⇒석재, 깡통⇒철광석, 철광석⇒철사<br>' +
+        '· 바위·땅·격투·강철 → <b>바위깨기</b> : 돌⇒석재, 깡통⇒철광석, 철광석⇒철사, 구리광석⇒은<br>' +
         '· 물 → <b>물대포</b> : 점토+모래⇒진흙, 점토⇒젖은 점토, 모래⇒소금, 돌+풀⇒이끼 낀 돌<br>' +
         '· 얼음·독·에스퍼·고스트·페어리 타입 집에서는 가공을 하지 않아요.<br><br>' +
         '<b>제작대(🔨 제작)</b><br>' +
@@ -47738,6 +47924,7 @@ window.GLBCHAR = (function () {
     try { if (DC.on) decoExit(true); } catch (e0) { }
     try { decoSyncHudBtn(); } catch (e1) { }
     INT.open = false; INT.id = null; INT.npcs = [];
+    INT.bounds = null; INT.walkRects = null;     /* 74차 — 실내를 나가면 방 경계를 풀어 야외 이동에 영향이 없게 */
     if (INT.root && G) G.scene.remove(INT.root);
     INT.root = null;
     if (worldRoot) worldRoot.visible = true;
@@ -48169,6 +48356,7 @@ window.GLBCHAR = (function () {
   /* ══════════ 통행 점검 — 문·계단·NPC 자리까지 막히지 않는지 확인하고, 막히면 그 가구를 뺀다 ══════════ */
   const INT_CELL = 0.2;
   function intRoomBox() {
+    if (INT.bounds) return { x0: INT.bounds.x0 + 0.45, x1: INT.bounds.x1 - 0.45, z0: INT.bounds.z0 + 0.45, z1: INT.bounds.z1 - 0.3 };
     return { x0: -ROOM.w / 2 + 0.45, x1: ROOM.w / 2 - 0.45, z0: -ROOM.d / 2 + 0.45, z1: ROOM.d / 2 - 0.3 };
   }
   function intFree(x, z) { return inRoom(x, z) && !intHit(x, z); }
@@ -48665,6 +48853,7 @@ window.GLBCHAR = (function () {
     const fs = (spec.floors && spec.floors[INT.floor]) ? Object.assign({}, spec, spec.floors[INT.floor]) : spec;
     INT.stair = null;
     INT.colliders = [];
+    INT.bounds = null; INT.walkRects = null;     /* 74차 — 아래에서 방(윙)이 있으면 다시 채운다 */
     INT.furn = [];
     INT.builtin = [];
     INT.styleSig = (typeof fs.ft === 'string' ? fs.ft : (fs.ft && fs.ft.k) || '-') + '|' +
@@ -48694,9 +48883,80 @@ window.GLBCHAR = (function () {
     }
     /* 39차 — 벽을 4.4m로 높여 위에서 내려다봐도 벽이 화면 위쪽을 채운다(층이 꽉 차 보이게) */
     const WH = 8;
-    wall(ROOM.w, WH, 0.2, 0, WH / 2, -ROOM.d / 2);
-    wall(0.2, WH, ROOM.d, -ROOM.w / 2, WH / 2, 0);
-    wall(0.2, WH, ROOM.d, ROOM.w / 2, WH / 2, 0);
+    /* ══════════ 74차 — 우리 집 1층 좌·우·뒤 방(윙) ══════════
+       · 현관(남쪽 +Z)은 그대로, 왼쪽(W)·오른쪽(E)·뒤쪽(N) 방을 차례로 붙인다.
+       · 본채와 방 사이 벽에는 폭 2.2m 문을 하나 내고 나머지는 벽으로 막는다(방처럼 보이게).
+       · 방 바닥색을 조금씩 다르게 하고 조명·가구를 둔다(꾸미기로 옮기고 치울 수 있다). */
+    const WING_ON = (id === 'home' && (INT.floor || 1) === 1) ? houseWingsActive() : { w: false, e: false, n: false };
+    const WW = 5.0, WD = 4.4;
+    const DOOR_W = 2.2, HEAD_Y = 2.45;
+    const anyWing = WING_ON.w || WING_ON.e || WING_ON.n;
+    INT.bounds = anyWing
+      ? { x0: -ROOM.w / 2 - (WING_ON.w ? WW : 0), x1: ROOM.w / 2 + (WING_ON.e ? WW : 0), z0: -ROOM.d / 2 - (WING_ON.n ? WD : 0), z1: ROOM.d / 2 }
+      : null;
+    INT.walkRects = null;
+    if (anyWing) {
+      const R0 = { x0: -ROOM.w / 2 + 0.45, x1: ROOM.w / 2 - 0.45, z0: -ROOM.d / 2 + 0.45, z1: ROOM.d / 2 - 0.3 };
+      INT.walkRects = [R0];
+      if (WING_ON.w) INT.walkRects.push({ x0: INT.bounds.x0 + 0.45, x1: -ROOM.w / 2 + 0.45, z0: R0.z0, z1: R0.z1 });
+      if (WING_ON.e) INT.walkRects.push({ x0: ROOM.w / 2 - 0.45, x1: INT.bounds.x1 - 0.45, z0: R0.z0, z1: R0.z1 });
+      if (WING_ON.n) INT.walkRects.push({ x0: R0.x0, x1: R0.x1, z0: INT.bounds.z0 + 0.45, z1: -ROOM.d / 2 + 0.45 });
+    }
+    /* 뒤(N) 벽 — 뒤쪽 방이 있으면 가운데 문만 뚫는다 */
+    if (WING_ON.n) {
+      const sw = (ROOM.w - DOOR_W) / 2;
+      wall(sw, WH, 0.2, -(DOOR_W / 2 + sw / 2), WH / 2, -ROOM.d / 2);
+      wall(sw, WH, 0.2, (DOOR_W / 2 + sw / 2), WH / 2, -ROOM.d / 2);
+      wall(DOOR_W, WH - HEAD_Y, 0.2, 0, HEAD_Y + (WH - HEAD_Y) / 2, -ROOM.d / 2);
+      intAddCollider('walln', -(DOOR_W / 2 + sw / 2), -ROOM.d / 2, sw / 2, 0.12);
+      intAddCollider('walln', (DOOR_W / 2 + sw / 2), -ROOM.d / 2, sw / 2, 0.12);
+    } else wall(ROOM.w, WH, 0.2, 0, WH / 2, -ROOM.d / 2);
+    /* 왼(W) 벽 */
+    if (WING_ON.w) {
+      const sd2 = (ROOM.d - DOOR_W) / 2;
+      wall(0.2, WH, sd2, -ROOM.w / 2, WH / 2, -(DOOR_W / 2 + sd2 / 2));
+      wall(0.2, WH, sd2, -ROOM.w / 2, WH / 2, (DOOR_W / 2 + sd2 / 2));
+      wall(0.2, WH - HEAD_Y, DOOR_W, -ROOM.w / 2, HEAD_Y + (WH - HEAD_Y) / 2, 0);
+      intAddCollider('wallw', -ROOM.w / 2, -(DOOR_W / 2 + sd2 / 2), 0.12, sd2 / 2);
+      intAddCollider('wallw', -ROOM.w / 2, (DOOR_W / 2 + sd2 / 2), 0.12, sd2 / 2);
+    } else wall(0.2, WH, ROOM.d, -ROOM.w / 2, WH / 2, 0);
+    /* 오른(E) 벽 */
+    if (WING_ON.e) {
+      const sd3 = (ROOM.d - DOOR_W) / 2;
+      wall(0.2, WH, sd3, ROOM.w / 2, WH / 2, -(DOOR_W / 2 + sd3 / 2));
+      wall(0.2, WH, sd3, ROOM.w / 2, WH / 2, (DOOR_W / 2 + sd3 / 2));
+      wall(0.2, WH - HEAD_Y, DOOR_W, ROOM.w / 2, HEAD_Y + (WH - HEAD_Y) / 2, 0);
+      intAddCollider('walle', ROOM.w / 2, -(DOOR_W / 2 + sd3 / 2), 0.12, sd3 / 2);
+      intAddCollider('walle', ROOM.w / 2, (DOOR_W / 2 + sd3 / 2), 0.12, sd3 / 2);
+    } else wall(0.2, WH, ROOM.d, ROOM.w / 2, WH / 2, 0);
+    /* 방 바닥·바깥벽·조명 */
+    if (anyWing) {
+      ['w', 'e', 'n'].forEach(function (sd) {
+        if (!WING_ON[sd]) return;
+        const fw = sd === 'n' ? ROOM.w : WW;
+        const fd = sd === 'n' ? WD : ROOM.d;
+        const fx = sd === 'w' ? (-ROOM.w / 2 - fw / 2) : sd === 'e' ? (ROOM.w / 2 + fw / 2) : 0;
+        const fz = sd === 'n' ? (-ROOM.d / 2 - fd / 2) : 0;
+        const wfloor = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.3, fd),
+          E3D.toon((HOUSE_WING_INFO[sd] && HOUSE_WING_INFO[sd].floor) || fs.floor));
+        wfloor.position.set(fx, -0.15, fz); wfloor.receiveShadow = true; root.add(wfloor);
+        if (sd === 'w') {
+          wall(0.2, WH, fd, fx - fw / 2, WH / 2, fz);
+          wall(fw, WH, 0.2, fx, WH / 2, fz - fd / 2);
+          wall(fw, WH, 0.2, fx, WH / 2, fz + fd / 2);
+        } else if (sd === 'e') {
+          wall(0.2, WH, fd, fx + fw / 2, WH / 2, fz);
+          wall(fw, WH, 0.2, fx, WH / 2, fz - fd / 2);
+          wall(fw, WH, 0.2, fx, WH / 2, fz + fd / 2);
+        } else {
+          wall(fw, WH, 0.2, 0, WH / 2, fz - fd / 2);
+          wall(0.2, WH, fd, -fw / 2, WH / 2, fz);
+          wall(0.2, WH, fd, fw / 2, WH / 2, fz);
+        }
+        const wl = new THREE.PointLight(fs.light || spec.light || 0xfff2d0, 0.85, 20);
+        wl.position.set(fx, 2.6, fz + 0.4); root.add(wl);
+      });
+    }
     wall(ROOM.w / 2 - 0.7, 0.9, 0.2, -ROOM.w / 4 - 0.35, 0.45, ROOM.d / 2);
     wall(ROOM.w / 2 - 0.7, 0.9, 0.2, ROOM.w / 4 + 0.35, 0.45, ROOM.d / 2);
     /* 벽지 — 벽 안쪽 면에 무늬를 입힌다(줄무늬·판넬·다마스크·별…) */
@@ -48709,9 +48969,22 @@ window.GLBCHAR = (function () {
         m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; root.add(m);
       };
       const pz = (ROOM.d / 2 - 0.106), px = (ROOM.w / 2 - 0.106);
-      paper(ROOM.d - 0.24, WH, -px, WH / 2, 0, Math.PI / 2, wtab);
-      paper(ROOM.d - 0.24, WH, px, WH / 2, 0, -Math.PI / 2, wtab);
-      paper(ROOM.w - 0.24, WH, 0, WH / 2, -pz, 0, wtab);
+      /* 74차 — 방으로 통하는 문 자리에는 벽지를 바르지 않는다(문이 벽지에 가려지지 않게) */
+      if (WING_ON.w) {
+        const pcs = (ROOM.d - DOOR_W) / 2;
+        paper(pcs - 0.12, WH, -px, WH / 2, -(DOOR_W / 2 + pcs / 2), Math.PI / 2, wtab);
+        paper(pcs - 0.12, WH, -px, WH / 2, (DOOR_W / 2 + pcs / 2), Math.PI / 2, wtab);
+      } else paper(ROOM.d - 0.24, WH, -px, WH / 2, 0, Math.PI / 2, wtab);
+      if (WING_ON.e) {
+        const pcs2 = (ROOM.d - DOOR_W) / 2;
+        paper(pcs2 - 0.12, WH, px, WH / 2, -(DOOR_W / 2 + pcs2 / 2), -Math.PI / 2, wtab);
+        paper(pcs2 - 0.12, WH, px, WH / 2, (DOOR_W / 2 + pcs2 / 2), -Math.PI / 2, wtab);
+      } else paper(ROOM.d - 0.24, WH, px, WH / 2, 0, -Math.PI / 2, wtab);
+      if (WING_ON.n) {
+        const pcs3 = (ROOM.w - DOOR_W) / 2;
+        paper(pcs3 - 0.12, WH, -(DOOR_W / 2 + pcs3 / 2), WH / 2, -pz, 0, wtab);
+        paper(pcs3 - 0.12, WH, (DOOR_W / 2 + pcs3 / 2), WH / 2, -pz, 0, wtab);
+      } else paper(ROOM.w - 0.24, WH, 0, WH / 2, -pz, 0, wtab);
       paper(ROOM.w / 2 - 0.72, 0.88, -ROOM.w / 4 - 0.35, 0.44, pz, Math.PI, wtLow);
       paper(ROOM.w / 2 - 0.72, 0.88, ROOM.w / 4 + 0.35, 0.44, pz, Math.PI, wtLow);
     }
@@ -48731,6 +49004,23 @@ window.GLBCHAR = (function () {
       addFurniture(root, a[0], adj ? adj.x : (+a[1] || 0), adj ? adj.z : (+a[2] || 0), id,
         { key: key, rot: adj ? (adj.rot || 0) : 0, homeX: +a[1] || 0, homeZ: +a[2] || 0 });
     });
+    /* 74차 — 1층 좌·우·뒤 방의 기본 가구(방마다 다른 살림). 꾸미기에서 옮기고 치울 수 있다. */
+    if (anyWing) {
+      const wbase = { w: { x: -ROOM.w / 2 - WW / 2, z: 0 }, e: { x: ROOM.w / 2 + WW / 2, z: 0 }, n: { x: 0, z: -ROOM.d / 2 - WD / 2 } };
+      ['w', 'e', 'n'].forEach(function (sd) {
+        if (!WING_ON[sd]) return;
+        const bi = wbase[sd];
+        (HOUSE_WING_INFO[sd].props || []).forEach(function (p, pi) {
+          const a = String(p).split(':');
+          const hx = bi.x + (+a[1] || 0), hz = bi.z + (+a[2] || 0);
+          const key = 'f1#w' + sd + '#' + pi + '#' + a[0];
+          const adj = furnAdjOf(id)[key];
+          if (adj && adj.removed) return;
+          addFurniture(root, a[0], adj ? adj.x : hx, adj ? adj.z : hz, id,
+            { key: key, rot: adj ? (adj.rot || 0) : 0, homeX: hx, homeZ: hz });
+        });
+      });
+    }
     /* ══════════ 51차 — 계단은 '실제로 오를 층'이 있을 때만 ══════════
        사용자: "1층만 있는 단층 건물 내부에는 계단이 아예 렌더링되지 않도록 제거,
                 지하층이 있거나 2층 이상인 건물에서만 계단이 생성되게."
@@ -55574,6 +55864,88 @@ window.GLBCHAR = (function () {
       activeSkill: activeSkill,
       placeLadder: placeLadder,
       placeBridge: buildBridge,
+      /* 74차 — 집 확장 상태·검증용 */
+      house: function () {
+        const up = houseUpgrade();
+        return { wings: houseWingCount(), wingsActive: houseWingsActive, floors: PS.houseFloors || 1,
+          basement: !!PS.houseBasement, floorText: houseFloorText(),
+          next: up ? { label: up.label, to: up.to, wing: up.wing || null, lv: up.lv, coin: up.coin, mats: up.mats,
+            ready: houseUpgradeReady(up), missing: houseUpgradeLeft(up) } : null,
+          bounds: INT.bounds, walkRects: INT.walkRects ? INT.walkRects.length : 0,
+          wingFurn: (INT.furn || []).filter(function (f) { return String(f.key || '').indexOf('#w') > 0; }).length,
+          interior: INT.open ? INT.id + '/' + INT.floor : null };
+      },
+      houseSet: function (wings, floors, basement) {
+        PS.houseWings = Math.max(0, Math.min(3, wings | 0));
+        PS.houseFloors = Math.max(1, Math.min(3, (floors | 0) || 1));
+        PS.houseBasement = !!basement;
+        rebuildBuildings(); saveState();
+        if (INT.open && INT.id === 'home') { const fl = INT.floor; leaveInterior(true); enterInterior('home'); INT.floor = fl; }
+        return this.house();
+      },
+      /* 검증용 — 조건(레벨·재료·코인)을 다 채운다 */
+      houseGrant: function () {
+        PS.level = Math.max(PS.level || 1, 60); PS.coins = Math.max(PS.coins || 0, 99999);
+        ['나뭇가지', '돌', '나무', '철광석', '금광석'].forEach(function (k) {
+          const need = 80 - countItem(k); if (need > 0) addItem(k, '🪵', need, {});
+        });
+        saveState(); renderPanel();
+        return this.house();
+      },
+      /* 검증용 — 조건이 찼을 때 문제 없이 바로 적용(문제 흐름은 UI로 따로 확인) */
+      houseUpgradeNow: function () {
+        const up = houseUpgrade(); if (!up) return { ok: false, why: 'max' };
+        const miss = houseUpgradeLeft(up); if (miss.length) return { ok: false, why: miss.join(',') };
+        const ok2 = applyHouseUpgrade(up);
+        return { ok: ok2, label: up.label, state: this.house() };
+      },
+      houseAsk: doHouseUpgrade,
+      panel: function (id) { try { openPanel(id); } catch (e) { return 'ERR ' + e; } return curPanel || null; },
+      benchPos: function () { return W.homeBench ? { x: W.homeBench.x, z: W.homeBench.z } : null; },
+      homePos: function () {
+        const b = (W.buildings || []).find(function (x) { return x.kind === 'home'; });
+        return b ? { x: b.cx, z: b.cy, w: b.w, h: b.h } : null;
+      },
+      /* 74차 검증용 — 강(바다·호수 아님)을 사이에 두고 육지-물-육지가 이어지는 자리 */
+      riverSpot: function () {
+        for (let y = 4; y < SIZE - 4; y++) {
+          for (let x = 4; x < SIZE - 4; x++) {
+            if (W.typeAt(x, y) !== T.RIVER) continue;
+            const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+            for (let di = 0; di < dirs.length; di++) {
+              const dx = dirs[di][0], dz = dirs[di][1];
+              let land = null, k;
+              for (k = 1; k <= 12; k++) {
+                const nx = x - dx * k, nz = y - dz * k;
+                if (W.typeAt(nx, nz) === T.RIVER) continue;
+                if (!W.isWater(nx, nz) && W.at(nx, nz) >= 0) { land = { x: nx, z: nz }; }
+                break;
+              }
+              if (!land) continue;
+              let wet = 0, ok = false;
+              for (k = 1; k <= 12; k++) {
+                const nx = x + dx * k, nz = y + dz * k;
+                if (W.typeAt(nx, nz) === T.RIVER) { wet++; continue; }
+                if (!W.isWater(nx, nz) && W.at(nx, nz) >= 0) ok = true;
+                break;
+              }
+              if (ok) return { x: land.x, z: land.z, river: { x: x, z: y }, wet: wet, dir: dirs[di] };
+            }
+          }
+        }
+        return null;
+      },
+      mineTest: function (rr) {
+        const old = Math.random, b0 = countItem('은');
+        try { Math.random = function () { return rr; }; mineRock(nearRock() || undefined); }
+        catch (e) { } finally { Math.random = old; }
+        const t = document.getElementById('p3-toast');
+        return { r: rr, silver: countItem('은') - b0, total: countItem('은'), toast: t ? t.textContent : '' };
+      },
+      houseOpen: function () { enterInterior('home'); return { floor: INT.floor, bounds: INT.bounds }; },
+      houseFloor: function (fl) { if (INT.open && INT.id === 'home') { leaveInterior(true); enterInterior('home'); INT.floor = fl | 0; return { floor: INT.floor, floors: homeFloorList() }; } return null; },
+      picnic: function () { picnic(); return window.picnicCryState ? window.picnicCryState() : null; },
+      picnicState: function () { return window.picnicCryState ? window.picnicCryState() : null; },
       bridges: function () { return (PS.bridges || []).map(function (b, i) { return { x: b.x, z: b.z, dir: +b.dir.toFixed(2), len: b.len, mesh: !!BUILD_OBJ.b[i] }; }); },
       ladders: function () { return (PS.ladders || []).map(function (l, i) { return { x: +l.x.toFixed(1), z: +l.z.toFixed(1), h0: +l.h0.toFixed(2), h1: +l.h1.toFixed(2), mesh: !!BUILD_OBJ.l[i] }; }); },
       starter: function () { return { kit: !!PS.starterKit, bench: !!PS.benchKit, recipes: Object.keys(PS.recipes || {}) }; },
