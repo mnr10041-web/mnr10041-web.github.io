@@ -30,7 +30,7 @@
    · 타이틀 「📖 엔딩 도감 (N/10)」에서 해금한 엔딩과 미해금 힌트를 보고, 해금한 엔딩은 다시 재생.
    · 해금 상태는 모험 저장과 함께 재민이/마스터 저장 공간별로 따로 남는다(새 모험에서도 유지).
 /* 65차 — 재민이 저장 · 마스터 저장 공간 완전 분리 (마리오 · 루이지 2D RPG)
-   · 마스터 코드(MNR1004)로 전환한 탭은 모든 저장 키에 'master:' 를 붙여 따로 저장한다.
+   · 마스터 코드(입장 게이트에서 입력)로 전환한 탭은 모든 저장 키에 'master:' 를 붙여 따로 저장한다.
      (모험 저장 · 학년/난이도 설정 · 오늘 사용 시간 · 입장코드 설정까지)
    · 재민이(4자리 입장 코드)는 지금까지 쓰던 키를 그대로 쓴다 — 기존 진행이 1바이트도 바뀌지 않는다.
    · 마스터 여부는 sessionStorage 에만 남긴다: 새로고침해도 유지, 탭·앱을 닫으면 재민이 저장으로.
@@ -156,6 +156,28 @@
   #overlays{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
     background:rgba(3,6,16,.74);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:16px}
   #overlays.show{display:flex}
+  /* ── 시작 전 입장 코드 게이트 ── */
+  #gate{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:18px;
+    background:radial-gradient(circle at 50% 38%,#1a2450 0%,#070a18 62%,#03050c 100%)}
+  #gate.show{display:flex}
+  #gate .gcard{width:min(430px,94vw);border-radius:22px;padding:26px 22px 20px;text-align:center;
+    background:linear-gradient(180deg,#1b2750,#0e1531 60%,#0a1028);border:3px solid var(--gold);
+    box-shadow:0 30px 80px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.16)}
+  #gate .gico{font-size:42px;line-height:1}
+  #gate h2{margin:8px 0 6px;font-size:22px;font-weight:900;color:#ffe9a3;letter-spacing:-.4px}
+  #gate p{margin:0 0 15px;font-size:12.8px;line-height:1.55;color:var(--dim)}
+  #gate p b{color:#dfe8ff}
+  #gate .grow{display:flex;gap:8px}
+  #gate .grow input{flex:1;min-width:0;height:46px;border-radius:12px;border:2px solid #4b62a8;background:#0a0f24;
+    color:#fff;font:900 17px/1 var(--font);letter-spacing:2px;text-align:center;padding:0 10px;outline:none}
+  #gate .grow input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,211,77,.18)}
+  #gate .grow button{flex:0 0 auto;height:46px;padding:0 20px;border-radius:12px;border:0;cursor:pointer;
+    background:linear-gradient(180deg,#ffe07a,#f0a915);color:#3a2500;font:900 15px var(--font)}
+  #gate .gerr{min-height:18px;margin-top:9px;font-size:12.5px;font-weight:800;color:#ff9b8a;line-height:1.4}
+  #gate .gfoot{margin-top:4px;font-size:11.5px;line-height:1.6;color:#8fa0cf;word-break:keep-all;line-break:strict}
+  #gate .gfoot b{color:#bfd0ff}
+  #gate .gshake{animation:gshake .42s}
+  @keyframes gshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
   .card{position:relative;width:min(760px,96vw);max-height:94vh;overflow:auto;border-radius:22px;
     background:linear-gradient(180deg,#1b2750,#0e1531 60%,#0a1028);
     border:3px solid #6b7fc4;box-shadow:0 30px 80px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.16);
@@ -166,6 +188,7 @@
   .sect{margin:12px 0 0;padding-top:10px;border-top:1px dashed rgba(120,146,214,.35)}
   .sect:first-of-type{border-top:0;padding-top:0}
   .lbl{font-size:13px;font-weight:800;color:#bfd0ff;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+  .sgrid .mini{word-break:keep-all}
   .lbl .hint{font-weight:600;color:#7f8fbd;font-size:11px}
   .chips{display:flex;flex-wrap:wrap;gap:7px}
   .chip{padding:8px 13px;border-radius:12px;border:2px solid #3d4f8b;background:#111a38;color:#cfd9f7;
@@ -194,6 +217,9 @@
   .btn.danger{background:#3a1522;border-color:#a34a5f;color:#ffc9d4}
   .btn.wide{flex:1}
   .mfoot{display:flex;gap:10px;margin-top:20px}
+  /* 82차 — 작은 화면에서 설정이 길어도 닫기 버튼이 항상 보이게 */
+  #settingsCard .mfoot{position:sticky;bottom:-20px;margin:14px -24px -20px;padding:12px 24px 18px;
+    background:linear-gradient(180deg,rgba(12,20,48,0),#0c1330 38%)}
   .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}
   .stat{background:#0d1636;border:2px solid #2f3f74;border-radius:14px;padding:10px 12px}
   .stat b{display:block;font-size:19px;color:var(--gold)}
@@ -333,8 +359,9 @@
       </div>
       <div class="scol">
         <div class="sect">
-          <div class="lbl">🔑 입장코드 <span class="hint">원할 때만 켜두세요</span></div>
-          <div class="row"><div><div class="t">입장코드 사용</div><div class="d">켜면 첫 화면에서 4자리 코드를 넣어야 시작합니다</div></div>
+          <div class="lbl">🔑 입장코드 <span class="hint">시작할 때 묻습니다</span></div>
+          <div class="mini" style="margin-bottom:7px">게임을 시작할 때는 <b>오늘의 학습 코드</b>(공부 스케줄러) 또는 <b>마스터 코드</b>가 필요해요. 아래 4자리 코드를 켜 두면 보호자가 정한 숫자로도 들어올 수 있어요.</div>
+          <div class="row"><div><div class="t">4자리 보호자 코드 사용</div><div class="d">켜면 보호자가 정한 4자리 숫자로도 시작할 수 있어요</div></div>
             <div class="switch" id="swEntry"></div></div>
           <div class="fieldline" id="entryRow" style="margin-top:6px">
             <span class="mini">코드</span>
@@ -353,9 +380,11 @@
           <div class="mini" id="nsNow" style="margin-bottom:6px">지금 저장 공간: 재민이 저장</div>
           <div class="fieldline" id="nsMasterRow" style="margin-top:2px">
             <span class="mini">마스터 코드</span>
-            <input class="txt" id="masterCode" maxlength="12" placeholder="MNR1004" autocomplete="off">
+            <input class="txt" id="masterCode" type="password" maxlength="12" placeholder="마스터 코드" autocomplete="new-password"
+              autocapitalize="characters" spellcheck="false">
             <button class="btn" id="btnMasterOn">전환</button>
           </div>
+          <div class="mini" style="margin-top:4px">입력한 코드는 화면에 보이지 않게 가려집니다.</div>
           <div class="fieldline" id="nsBackRow" style="margin-top:2px;display:none">
             <button class="btn" id="btnMasterOff">재민이 저장으로</button>
             <button class="btn" id="btnCopyFromJaemin">재민이 진행 가져오기</button>
@@ -406,6 +435,22 @@
 <div id="loading"><div class="spin"></div><div class="lt">문제은행을 불러오는 중…</div><div class="ls">잠시만 기다려 주세요</div></div>
 <div id="toast"></div>
 <div id="rot">📱 가로로 돌리면 더 넓게 보여요</div>
+
+<!-- 시작 전 입장 코드 게이트 — 마스터 코드면 마스터 저장, 그날의 학습 코드(또는 보호자 4자리)면 재민이 저장 -->
+<div id="gate">
+  <div class="gcard">
+    <div class="gico">🔒</div>
+    <h2>입장 코드</h2>
+    <p>보호자에게 받은 <b>입장 코드</b>를 넣어 주세요.</p>
+    <div class="grow">
+      <input id="gateInput" type="password" autocomplete="new-password" autocapitalize="characters"
+        spellcheck="false" enterkeyhint="go" maxlength="24" placeholder="입장 코드">
+      <button id="gateOk">입장</button>
+    </div>
+    <div class="gerr" id="gateErr"></div>
+    <div class="gfoot">오늘의 학습 코드는 <b>공부 스케줄러</b>에서 오늘의 미션을 모두 마치면 나와요.</div>
+  </div>
+</div>
 
 <script>
 (function(){
@@ -519,7 +564,7 @@ const Input = {
   v: { left: 0, right: 0, up: 0, down: 0, a: 0, b: 0, menu: 0 },
   e: { left: 0, right: 0, up: 0, down: 0, a: 0, b: 0, menu: 0 },
   keys: {}, stick: { x: 0, y: 0, active: false }, touch: {},
-  click: null, anyKey: false, pointerDown: false, pressQ: [], nums: [], pressedNums: [],
+  click: null, anyKey: false, pointerDown: false, pressQ: [], nums: [], pressedNums: [], quietUntil: 0,
   actOf(code) {
     if (code === 'ArrowLeft' || code === 'KeyA') return 'left';
     if (code === 'ArrowRight' || code === 'KeyD') return 'right';
@@ -623,6 +668,11 @@ const Input = {
     this.nums.length = 0;
     this.pressQ.length = 0;
     this.axis = { x: nx || ax, y: ny || ay };
+    /* 82차 — 방금 닫은 모달의 손가락(닫기 버튼 탭)이 아래 메뉴를 그대로 누르지 않게 0.32초 입력을 쉰다 */
+    if (performance.now() < this.quietUntil) {
+      for (const key2 in this.e) this.e[key2] = 0;
+      this.click = null; this.pressedNums = [];
+    }
   },
   endFrame() { this.click = null; },
 };
@@ -1531,12 +1581,23 @@ const UI = {
     const map = { settings: 'settingsCard', quiz: 'quizCard', confirm: 'confirmCard' };
     for (const k in map) { const el = $(map[k]); if (el) el.style.display = k === name ? 'block' : 'none'; }
     $('overlays').classList.add('show');
-    if (typeof Game !== 'undefined') Game.modalOpen = name;
+    if (typeof Game !== 'undefined') {
+      /* 82차 — 설정을 열어 둔 화면(필드·월드맵·일시정지·타이틀)을 기억해 두었다가 닫을 때 그대로 돌려준다 */
+      if (name === 'settings') Game.modalReturn = { scene: Game.scene, paused: !!Game.paused };
+      Game.modalOpen = name;
+    }
   },
   closeModal() {
     for (const id of ['settingsCard', 'quizCard', 'confirmCard']) { const el = $(id); if (el) el.style.display = 'none'; }
     $('overlays').classList.remove('show');
-    if (typeof Game !== 'undefined') Game.modalOpen = null;
+    if (typeof Game !== 'undefined') {
+      Game.modalOpen = null;
+      const r = Game.modalReturn;
+      Game.modalReturn = null;
+      /* 닫으면 보던 화면 그대로 — 일시정지에서 열었으면 일시정지로, 필드에서 열었으면 필드로 (타이틀로 튀지 않는다) */
+      if (r && r.scene === Game.scene) Game.paused = !!r.paused;
+    }
+    Input.quietUntil = performance.now() + 320;
   },
   confirm(title, body, okText, noText) {
     return new Promise((res) => {
@@ -5670,6 +5731,13 @@ const Field = {
     if (this.flight) { this.updateFlight(dt); return; }
     if (this.state === 'transition') return;
     if (this.state !== 'play') { return; }
+    /* 82차 — HUD 설정 ⚙ (필드 위 오른쪽) — 눌러도 설정 모달만 열린다 */
+    if (Input.click && this.gearHit) {
+      const gh = this.gearHit;
+      if (Input.click.x >= gh.x && Input.click.x <= gh.x + gh.w && Input.click.y >= gh.y && Input.click.y <= gh.y + gh.h) {
+        Input.click = null; Settings.open(); return;
+      }
+    }
     const P = this.player;
     const ax = Input.axis ? Input.axis.x : 0;
     /* 피버 중에는 달리기 · 루이지는 살짝 느리지만 점프가 높다 */
@@ -7507,6 +7575,16 @@ const Field = {
       c.fillText('⏳ 오늘 남은 모험 시간 ' + fmtTime(left), W - 140, 113);
       c.restore();
     }
+    /* 82차 — 설정 ⚙ : 게임 중에도 설정만 열리고, 닫으면 이 필드 화면 그대로 돌아온다 */
+    const gy = prefs.limit > 0 ? 132 : 102;
+    c.save();
+    roundRect(c, W - 46, gy, 30, 30, 9);
+    c.fillStyle = 'rgba(8,13,30,.82)'; c.fill();
+    c.strokeStyle = 'rgba(255,211,77,.55)'; c.lineWidth = 1.8; c.stroke();
+    c.fillStyle = '#ffe9a3'; c.font = font(15, 900); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('⚙', W - 31, gy + 16);
+    c.restore();
+    this.gearHit = { x: W - 50, y: gy - 4, w: 38, h: 38 };
     /* 구역 미션 진행 */
     this.drawMissionHud(c, t);
     /* 재미·학습 기믹 HUD */
@@ -8294,6 +8372,8 @@ const Battle = {
     this.t += dt;
     const bt = this.bt;
     if (!bt) return;
+    /* 82차 — 전투 중에도 Esc · ⚙ 로 일시정지(설정)를 열 수 있다. 닫으면 전투로 그대로 돌아온다 */
+    if (Input.e.menu && !Game.modalOpen) { Game.pause(); return; }
     bt.enemy.hurt = Math.max(0, bt.enemy.hurt - dt);
     bt.enemy.shake = Math.max(0, bt.enemy.shake - dt);
     bt.enemy.flash = Math.max(0, (bt.enemy.flash || 0) - dt);
@@ -10055,13 +10135,15 @@ const Settings = {
     $('entryRow').style.opacity = prefs.entry ? '1' : '.45';
     $('entryCode').value = prefs.code || '';
     $('entryCode').disabled = !prefs.entry;
-    $('entryNote').textContent = prefs.entry ? '켜짐 · 첫 화면에서 물어봅니다' : '꺼짐';
+    $('entryNote').textContent = prefs.entry ? '켜짐 · 4자리 숫자로도 시작' : '꺼짐';
     /* 65차 — 마스터 저장에서는 입장코드를 묻지 않는다(부모 모드) — 그 사실을 화면에도 적는다 */
     if (MNG.master()) {
       $('entryRow').style.opacity = '.45';
       $('entryCode').disabled = true;
-      $('entryNote').textContent = '마스터 저장에서는 묻지 않아요';
+      $('entryNote').textContent = '마스터 저장에서는 4자리 코드를 묻지 않아요';
     }
+    /* 82차 — 마스터 코드는 화면에 납기지 않는다(입력한 값도 바로 지운다) */
+    if ($('masterCode')) $('masterCode').value = '';
     /* 65차 — 지금 어느 저장 공간(재민이 / 마스터)인지 분명하게 */
     const nsNow = $('nsNow');
     if (nsNow) nsNow.innerHTML = '지금 저장 공간: <b>' + MNG.label() + '</b>' +
@@ -10147,8 +10229,11 @@ const Settings = {
     /* 65차 — 마스터 코드로 전환 / 재민이 저장으로 복귀 / 재민이 진행 가져오기 */
     if ($('btnMasterOn')) $('btnMasterOn').onclick = () => {
       const v = ($('masterCode').value || '').trim();
-      if (!MNG.ok(v)) { Snd.sfx('wrong'); UI.toast('마스터 코드가 맞지 않아요'); return; }
-      Snd.sfx('correct'); MNG.switchTo(true);
+      if (!MNG.ok(v)) { Snd.sfx('wrong'); if ($('masterCode')) $('masterCode').value = ''; UI.toast('마스터 코드가 맞지 않아요'); return; }
+      Snd.sfx('correct');
+      Gate.mark('master');      /* 82차 — 새로고침 뒤 입장 코드를 다시 묻지 않는다 */
+      if ($('masterCode')) $('masterCode').value = '';
+      MNG.switchTo(true);
     };
     if ($('masterCode')) $('masterCode').onkeydown = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); if ($('btnMasterOn')) $('btnMasterOn').click(); }
@@ -10175,6 +10260,96 @@ function fmtTime(ms) {
   return m + ':' + String(ss).padStart(2, '0');
 }
 
+/* ── 시작 전 입장 코드 게이트 ───────────────────────────────────
+   82차 — 게임을 시작하기 전에 반드시 입장 코드를 받는다.
+   · 마스터 코드  → 마스터 전용 저장 공간('master:' 이름공간 · master-main 게열)
+   · 그날의 학습 입장 코드(포코피아 game.html과 같은 JM-MMDD-XXXX) 또는 보호자 4자리 코드
+                  → 재민이 전용 저장 공간('jaemin-main' 게열 · 지금까지 쓰던 키 그대로)
+   · 저장 공간은 스크립트 맨 앞(MNG)에서 정해지므로, 넣은 코드가 지금 모드와 다르면 새로고침해 갈아 끼운다.
+   · 통과 표시는 sessionStorage 에만(그 날짜·그 저장 공간) 남겨 새로고침해도 다시 묻지 않는다.
+   · 화면에는 어떤 코드도 적지 않고, 입력란도 type="password" 로 가려 입력 중에도 보이지 않는다. */
+const Gate = {
+  key: 'pk.gate.v1', open: false, el: null, input: null, err: null, card: null,
+  today() { return todayStr(); },
+  load() { try { return JSON.parse(sessionStorage.getItem(this.key) || '{}') || {}; } catch (e) { return {}; } },
+  save(o) { try { sessionStorage.setItem(this.key, JSON.stringify(o)); } catch (e) { } },
+  /* 지금 저장 공간으로 들어와도 되는가 — 마스터 코드로 들어온 날은 재민이 저장도 열어 준다 */
+  passed() {
+    const o = this.load();
+    if (o.date !== this.today()) return false;
+    if (MNG.master()) return !!o.master;
+    return !!(o.master || o.jaemin);
+  },
+  mark(ns) {
+    const o = this.load();
+    if (o.date !== this.today()) { o.date = this.today(); o.master = false; o.jaemin = false; }
+    o[ns] = true; this.save(o);
+  },
+  /* 포코피아(game.html)와 토씨 하나 틀리지 않는 그날의 학습 코드 → 같은 코드가 두 게임 모두에서 통한다 */
+  dailyCode(dateStr) {
+    const s = 'JAEMIN_POKE_2026:' + dateStr;
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return 'JM-' + dateStr.slice(5, 7) + dateStr.slice(8, 10) + '-' + ('0000' + (h % 10000)).slice(-4);
+  },
+  norm(v) { return String(v == null ? '' : v).replace(/[\s\-_]/g, '').toUpperCase(); },
+  isDaily(v) { return this.norm(v) === this.norm(this.dailyCode(this.today())); },
+  isPin(v) { return !!prefs.entry && !!prefs.code && String(v || '').replace(/\D/g, '') === String(prefs.code); },
+  boot() {
+    this.el = $('gate'); this.input = $('gateInput'); this.err = $('gateErr');
+    this.card = this.el && this.el.querySelector('.gcard');
+    if ($('gateOk')) $('gateOk').onclick = () => this.submit();
+    if (this.input) {
+      this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.submit(); } });
+      this.input.addEventListener('input', () => { if (this.err) this.err.textContent = ''; });
+    }
+    if (!this.passed()) this.show();
+  },
+  show() {
+    this.open = true;
+    if (this.el) this.el.classList.add('show');
+    setTimeout(() => { try { if (this.input && !this.input.value) this.input.focus(); } catch (e) { } }, 300);
+  },
+  hide() {
+    this.open = false;
+    if (this.el) this.el.classList.remove('show');
+    if (this.input) this.input.value = '';
+    if (this.err) this.err.textContent = '';
+  },
+  fail(msg) {
+    if (this.err) this.err.textContent = msg;
+    if (this.input) this.input.value = '';
+    if (this.card) { this.card.classList.remove('gshake'); void this.card.offsetWidth; this.card.classList.add('gshake'); }
+    try { Snd.sfx('wrong'); } catch (e) { }
+  },
+  submit() {
+    const v = this.input ? this.input.value : '';
+    /* ① 마스터 코드 → 마스터 저장 공간 */
+    if (MNG.ok(v)) {
+      this.mark('master');
+      if (!MNG.master()) {
+        if (!MNG.switchTo(true)) this.fail('이 브라우저에서는 저장 공간을 바꿀 수 없어요 — 일반 창에서 다시 열어 주세요');
+        return;
+      }
+      this.hide(); try { Snd.sfx('correct'); } catch (e) { }
+      UI.toast('마스터 저장으로 들어왔어요 — 재민이 진행은 그대로예요');
+      return;
+    }
+    /* ② 그날의 학습 코드 / 보호자 4자리 코드 → 재민이 저장 공간 */
+    if (this.isDaily(v) || this.isPin(v)) {
+      this.mark('jaemin');
+      if (MNG.master()) {
+        if (!MNG.switchTo(false)) this.fail('이 브라우저에서는 저장 공간을 바꿀 수 없어요 — 일반 창에서 다시 열어 주세요');
+        return;
+      }
+      this.hide(); try { Snd.sfx('correct'); } catch (e) { }
+      UI.toast('어서 와요! 오늘의 모험을 시작해요');
+      return;
+    }
+    this.fail('입장 코드가 맞지 않아요. 보호자에게 다시 확인해 주세요.');
+  },
+};
+
 /* ── 타이틀 ─────────────────────────────────────────────────── */
 const Title = {
   idx: 0, t: 0, items: null, code: '', codeMode: false, codeT: 0, about: false, startT: 0,
@@ -10188,7 +10363,8 @@ const Title = {
       { id: 'settings', label: '설정', icon: '⚙️', desc: '학년 · 난이도 · 소리 · 저장' },
       { id: 'about', label: '만든 이야기', icon: '📜', desc: '이 게임에 담긴 것들' },
     ];
-    this.codeMode = !!prefs.entry && !MNG.master();
+    /* 82차 — 4자리 코드는 시작 전 입장 코드 게이트(Gate)가 받는다. 타이틀에서는 다시 묻지 않는다 */
+    this.codeMode = false;
     this.code = '';
     Snd.play('title');
   },
@@ -10557,6 +10733,13 @@ const WorldMap = {
     if (Input.e.a) this.go();
     if (Input.e.b) { Game.toTitle(); Snd.sfx('cancel'); }
     if (Input.e.menu) { Game.pause(); }
+    /* 82차 — 월드맵 설정 ⚙ — 눌러도 설정 모달만 열리고, 닫으면 이 월드맵 그대로 */
+    if (Input.click && this.gearHit) {
+      const gh = this.gearHit;
+      if (Input.click.x >= gh.x && Input.click.x <= gh.x + gh.w && Input.click.y >= gh.y && Input.click.y <= gh.y + gh.h) {
+        Input.click = null; Settings.open(); return;
+      }
+    }
     if (Input.click) {
       const h = this.hits || [];
       for (const b of h) {
@@ -10726,6 +10909,16 @@ const WorldMap = {
     c.fillText('🗺️ 별빛 왕국 월드맵', 32, 36);
     c.fillStyle = '#a8b8e8'; c.font = font(11.5, 800);
     c.fillText('★ ' + (S.cleared || []).length + '/' + ZONES.length + ' · Lv.' + S.party[0].lv + ' · 🪙 ' + S.coins + ' · 🌟 ' + starCoinCount() + '/' + STAR_COIN_TOTAL() + ' · ' + GRADE_FULL[prefs.grade], 32, 55);
+    /* 82차 — 설정 ⚙ (월드맵 오른쪽 위) */
+    c.save();
+    roundRect(c, W - 48, 18, 32, 32, 10);
+    c.fillStyle = 'rgba(8,14,32,.78)'; c.fill();
+    c.strokeStyle = 'rgba(255,211,77,.5)'; c.lineWidth = 1.8; c.stroke();
+    c.fillStyle = '#ffe9a3'; c.font = font(15, 900); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('⚙', W - 32, 34);
+    c.restore();
+    this.gearHit = { x: W - 52, y: 14, w: 40, h: 40 };
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const mt = missionTotalDone(), mc = missionTotalClear();
     c.fillStyle = mc ? '#9dffc4' : 'rgba(200,215,255,.7)'; c.font = font(11.5, 900);
     c.fillText('🎯 구역 미션 ' + mt + '/' + (ZONES.length * 5) + '  ·  🏅 완전 정복 ' + mc + '/' + ZONES.length, 32, 72);
@@ -10941,13 +11134,22 @@ const Pause = {
       UI.toast(writeSave() ? '💾 저장했어요!' : '저장 실패');
       Snd.sfx('star');
     } else if (it.id === 'map') { Game.toWorldMap(); }
-    else { Game.toTitle(); }
+    else if (it.id === 'title') { this.askTitle(); }
+  },
+  /* 82차 — 잘못 눌러도 바로 나가지 않게 한 번 물어본다 */
+  async askTitle() {
+    if (Field.zone) S.zone = Field.zone;
+    writeSave();
+    const ok = await UI.confirm('🏠 타이틀로', '지금까지의 모험은 저장했어요. 타이틀 화면으로 돌아갈까요?', '타이틀로');
+    if (!ok) { Snd.sfx('cancel'); return; }
+    Game.toTitle();
   },
   draw(c) {
     c.save();
     c.fillStyle = 'rgba(4,8,20,.72)'; c.fillRect(0, 0, W, H);
-    roundRect(c, W / 2 - 200, 92, 400, 360, 22);
-    const g = c.createLinearGradient(0, 92, 0, 452);
+    /* 82차 — 메뉴 6개가 카드 밖으로 삐져나와 '타이틀로'가 안내문 위에 겹치던 것 수정 */
+    roundRect(c, W / 2 - 200, 84, 400, 428, 22);
+    const g = c.createLinearGradient(0, 84, 0, 512);
     g.addColorStop(0, '#1a2650'); g.addColorStop(1, '#0a1028');
     c.fillStyle = g; c.fill();
     c.strokeStyle = '#ffd34d'; c.lineWidth = 3; c.stroke();
@@ -10971,7 +11173,7 @@ const Pause = {
       this.hits.push({ x, y, w, h, i });
     });
     c.fillStyle = 'rgba(255,255,255,.45)'; c.font = font(11, 700);
-    c.fillText('B · Esc 로 돌아가기', W / 2, 432);
+    c.fillText('B · Esc 로 돌아가기', W / 2, 494);
     c.restore();
   },
 };
@@ -11760,6 +11962,7 @@ const Game = {
     Snd.setBgm(prefs.bgm); Snd.setSfx(prefs.sfx);
     this.scene = 'title';
     Title.enter();
+    Gate.boot();          /* 82차 — 시작 전 입장 코드(마스터 / 그날의 학습 코드) 게이트 */
     this.isTouch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0 || /[?&]touch=1/.test(location.search);
     if (this.isTouch) $('touch').classList.add('on');
     const rotCheck = () => {
@@ -11792,6 +11995,7 @@ const Game = {
     requestAnimationFrame((t2) => this.loop(t2));
   },
   update(dt) {
+    if (Gate.open) { this.fade = Math.max(0, this.fade - dt * this.fadeSpeed); return; }   /* 82차 — 코드를 넣기 전에는 시작하지 않는다 */
     if (this.modalOpen) { this.fade = Math.max(0, this.fade - dt * this.fadeSpeed); return; }
     if (this.paused) { Pause.update(dt); return; }
     /* 히트스톱 — 타격 순간 게임 진행을 잠깐 멈춰 타격감을 준다 */
@@ -11855,7 +12059,7 @@ const Game = {
     }
     /* 토스트 */
     const spinOn = !!(typeof Field !== 'undefined' && Field && Field.finishPole && Field.finishPole.spin && !Field.finishPole.spin.done);
-    if (this.toastList && this.toastList.length && !HelpPanel.open && !spinOn && !(this.scene === 'mini' && Mini.state === 'result')) {
+    if (this.toastList && this.toastList.length && !HelpPanel.open && !spinOn && !this.paused && !this.modalOpen && !(this.scene === 'mini' && Mini.state === 'result')) {
       const c2 = c;
       c2.save();
       c2.textAlign = 'center'; c2.textBaseline = 'middle';
