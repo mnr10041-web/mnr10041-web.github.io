@@ -136,7 +136,7 @@
      + 집 안 문짝 열림·닫힘 모션 + 로사 공략·바이올렛 공략·설정 안내 반영 */
   /* 82차 — 가방·수납장 순서 바꾸기(포코피아 가방·수납장, 바이올렛 가방·재료 — 저장 유지)
      + 도구(잠자리채·낚싯대·새총)를 쓰고 다시 가방에 넣으면 원래 있던 칸으로 복귀 */
-  var V = 'v82';
+  var V = 'v83';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -31343,6 +31343,8 @@ window.GLBCHAR = (function () {
       friends: [], sortKind: '쓰레기', album: [], town: [], edits: {}, terra: [], buildJob: null,
       /* 38차 — 어지르기/분류하기 실제 동작 상태(분류 작업·모인 더미·자동 어지르기) */
       sortJob: null, sortJobs: [], sortPiles: [], scatterAuto: true,   /* 42차 — 기본 ON(스스로 어지르기), 사용자가 멈추면 false 로 저장 */ litterKind: '깡통', litterDest: 'home', litterMon: null,
+      /* 83차 — 친구가 지은 특기별 작업장·기숙사와 그 보관함 */
+      workshops: [], dorms: [], stock: {}, roomLights: {}, goneN: {},
       /* 26차 28번 — 기술별 숙련도(사용 횟수)와 진화 단계(★1~★5) */
       skillBook: {},
       /* 49차 — 덩쿠림보 박사의 '재건 기록' (무엇을 몇 일차에 지었는지) */
@@ -31790,6 +31792,24 @@ window.GLBCHAR = (function () {
         id: t.id || ('town' + ti), name: t.name || '내가 지은 집', kind: 'custom', x: t.x, y: t.y,
         w: bw, h: bh, color: t.color, roof: t.roof, icon: t.icon || '🏠', shape: t.shape || 'box',
         tx: bx, ty: by, cx: bx + bw / 2, cy: by + bh / 2
+      });
+    });
+    /* 83차 — 친구가 지은 특기별 작업장(공장·사무실)과 기숙사(숙소)를 세계에 반영 */
+    (PS.workshops || []).concat(PS.dorms || []).forEach(function (t) {
+      const kind = t.kind === 'dorm' ? 'dorm' : 'workshop';
+      const bw = Math.max(3, t.w || 5), bh = Math.max(3, t.h || 4);
+      const bx = t.tx, by = t.ty;
+      if (!(bx > 1 && by > 1 && bx + bw < SIZE - 2 && by + bh < SIZE - 2)) return;
+      flattenArea(bx, by, bw + 2, bh + 2, Math.max(SEA + 1.2, W.hAt(bx + bw / 2, by + bh / 2)));
+      for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+        const i = W.at(bx + xx, by + yy); if (i < 0) continue;
+        types[i] = T.PATH;
+        W.block[i] = 1;
+      }
+      W.buildings.push({
+        id: t.id, name: t.name || (kind === 'dorm' ? '기숙사' : '작업장'), kind: kind, job: t.job || null,
+        x: 0, y: 0, w: bw, h: bh, color: t.color, roof: t.roof, icon: kind === 'dorm' ? '🛏️' : '🏭',
+        shape: t.shape || 'box', tx: bx, ty: by, cx: bx + bw / 2, cy: by + bh / 2
       });
     });
     Object.keys(PS.edits || {}).forEach(function (id) {
@@ -35980,6 +36000,7 @@ window.GLBCHAR = (function () {
         dummy.scale.set(0.30 * wid * (e.m === 'corals' ? 1 : 1), s * (e.m === 'corals' ? 0.55 : 0.72), 0.30 * wid);
         dummy.rotation.set(0, si * 1.3, e.m === 'corals' ? 0 : (si % 5 - 2) * 0.06);
         dummy.updateMatrix();
+        it.sl = si; it.ck = key; it.pm = dummy.matrix.clone();   /* 83차 — 채집 후 숨김/복원용 */
         inst.setMatrixAt(si, dummy.matrix);
         col.setHex(it.c != null ? it.c : 0x4f9450);
         inst.setColorAt(si, col);
@@ -35999,6 +36020,7 @@ window.GLBCHAR = (function () {
         dummy.scale.set(0.34 * s, 0.55 * s, 0.34 * s);
         dummy.rotation.set(0, si * 0.9, 0.12);
         dummy.updateMatrix();
+        it.sl = si; it.ck = key; it.pm = dummy.matrix.clone();   /* 83차 */
         inst.setMatrixAt(si, dummy.matrix);
         col.setHex(it.c != null ? it.c : 0xbfe8ff);
         inst.setColorAt(si, col);
@@ -36019,6 +36041,7 @@ window.GLBCHAR = (function () {
         dummy.scale.set(0.34 * s, 0.34 * s * sq, 0.34 * s);
         dummy.rotation.set(0, si * 0.7, 0);
         dummy.updateMatrix();
+        it.sl = si; it.ck = key; it.pm = dummy.matrix.clone();   /* 83차 */
         inst.setMatrixAt(si, dummy.matrix);
         col.setHex(it.c != null ? it.c : 0x8ad06a);
         inst.setColorAt(si, col);
@@ -36038,9 +36061,11 @@ window.GLBCHAR = (function () {
         dummy.scale.set(1, 0.34 * s, 1);
         dummy.rotation.set(0, 0, 0);
         dummy.updateMatrix();
+        it.sl2 = si; it.pm2 = dummy.matrix.clone();   /* 83차 — 버섯 기둥 숨김용 */
         inst.setMatrixAt(si, dummy.matrix);
       });
       grp.add(inst);
+      slots.stems = inst;
     }
     /* ── 야자수(기둥 + 잎 우산) ── */
     const pl = pre.l || [];
@@ -36055,19 +36080,25 @@ window.GLBCHAR = (function () {
         dummy.rotation.set(it.tilt || 0, si * 1.7, (it.tilt || 0) * 0.6);
         dummy.scale.set(sc, sc, sc);
         dummy.position.set(it.x, h + 1.25 * sc, it.y); dummy.updateMatrix();
+        it.sl = si; it.ck = key; it.pmt = dummy.matrix.clone();   /* 83차 */
         trunk.setMatrixAt(si, dummy.matrix);
         dummy.position.set(it.x + (it.tilt || 0) * 1.6, h + 2.45 * sc, it.y + (it.tilt || 0) * 0.8); dummy.updateMatrix();
+        it.pmc = dummy.matrix.clone();   /* 83차 */
         crown.setMatrixAt(si, dummy.matrix);
         col.setHex(0x4fa03a);
         crown.setColorAt(si, col);
       });
       if (crown.instanceColor) crown.instanceColor.needsUpdate = true;
       grp.add(trunk); grp.add(crown);
+      slots.palmTrunk = trunk; slots.palmCrown = crown;
     }
     propRoot.add(grp);
     PCHUNKS.set(key, { group: grp, trunk: slots.trunk, leaves: slots.leaves, leaves2: slots.leaves2,
       rTrunk: slots.rTrunk, rLeaf: slots.rLeaf, rLeaf2: slots.rLeaf2, roundSet: slots.roundSet || 0,
-      rocks: rocks, flowers: flowers, bushes: bushes });
+      rocks: rocks, flowers: flowers, bushes: bushes,
+      /* 83차 — 바깥섬 자연물(풀·갈대·산호·광물·작물·소품·버섯·야자수) 채집 후 숨김용 */
+      plants: slots.plants || null, shards: slots.shards || null, berries: slots.berries || null,
+      stems: slots.stems || null, palmTrunk: slots.palmTrunk || null, palmCrown: slots.palmCrown || null });
   }
   function isGone(kind, i) {
     const G2 = PS.gone && PS.gone[kind];
@@ -37683,7 +37714,7 @@ window.GLBCHAR = (function () {
     if ((tick.hudT || 0) > 0.5) { tick.hudT = 0; updateHUD(); }
     tick.hudT = (tick.hudT || 0) + dt;
     // 채집한 자연물 다시 살아나기(10분)
-    if ((tick.resT = (tick.resT || 0) + dt) > 2) { tick.resT = 0; propRevive(); }
+    if ((tick.resT = (tick.resT || 0) + dt) > 2) { tick.resT = 0; propRevive(); try { natRevive(); } catch (eRN) { } }
     // 화면이 실제로 그려진 뒤 한 번 더 카메라 범위를 맞춘다(회전·크기 변화 대응)
     if (!tick.fitted && (tick.frames = (tick.frames || 0) + 1) > 12) { tick.fitted = true; fitView(); }
     if ((tick.fitT = (tick.fitT || 0) + dt) > 3) { tick.fitT = 0; if (!INT.open) fitView(); }
@@ -39027,6 +39058,9 @@ window.GLBCHAR = (function () {
       const balS = nearestBalloon(toolPerfOf('sling').range || 14);   /* 62차 — 새총 등급별 탐지 거리 */
       if (balS && !nearNPC()) return { label: '선물풍선 터트리기', icon: '🎈', run: function () { shootBalloon(balS); } };
     }
+    /* 83차 — 바깥섬 작물밭에 다 자란 작물이 있으면 '심기'보다 '수확'을 먼저 */
+    const cropN0 = nearNat('crops', 1.9);
+    if (cropN0) return natureAction(cropN0);
     const tt = tilledUnder();
     if (tt) return { label: '🌱 심기', icon: '🌱', run: function () { openSeedPicker(tt.x, tt.z); } };
     /* 손에 든 도구에 따라 행동 버튼이 바뀐다 — 낚싯대·잠자리채(채집하기) */
@@ -39065,8 +39099,10 @@ window.GLBCHAR = (function () {
     /* 22차 — 새총이 없을 때: 가까이에 풍선이 있으면 새총을 들라고 알려 준다 */
     const bal = (P.swimming || P.diving) ? null : nearestBalloon(8);
     if (bal) return { label: '🎈 선물풍선', icon: '🎈', run: function () { toast('🎯 새총을 손에 들고 풍선 근처에서 터트려 보세요 — 가방에서 새총을 들어요'); } };
-    /* 20차 22번 — 물가에서만 '바다에 들어가기' (34차: 활공·자석으로 나는 중에는 뜨지 않음) */
-    if (!P.swimming && !P.diving && !P.holding && !airFormOn()) {
+    /* 20차 22번 — 물가에서만 '바다에 들어가기' (34차: 활공·자석으로 나는 중에는 뜨지 않음)
+       83차 — 바로 앞에 캘 것(나무·바위·작물·야자수·광맥·꽃)이 있으면 채집이 먼저 */
+    const natCloseW = nearTree(1.6) || nearRock(1.9) || nearNatureNode(2.4) || nearNat('palms', 2.6) || nearList(W.flowers, 'f', 2.2);
+    if (!P.swimming && !P.diving && !P.holding && !airFormOn() && !natCloseW) {
       let seaSpot = null;
       for (let r = 0.8; r <= 2.6 && !seaSpot; r += 0.6) {
         for (let a = 0; a < 8; a++) {
@@ -39105,7 +39141,16 @@ window.GLBCHAR = (function () {
     if (t) return { label: '나무 흔들기', icon: '🌳', run: function () { gatherTree(t); } };
     const rk = nearRock(1.9);
     if (rk) return { label: '바위 캐기', icon: '⛏️', run: function () { mineRock(rk); } };
+    /* 83차 — 돌바닥(광물섬)에서도 바로 앞에 광맥이 있으면 '광맥 캐기'가 먼저 */
+    const crN0 = nearNat('crystals', 2.4);
+    if (crN0) return natureAction(crN0);
     if (W.typeAt(P.pos.x, P.pos.z) === T.ROCK) return { label: '바위 캐기', icon: '⛏️', run: function () { mineRock(); } };
+    /* 83차 — 바깥섬 자연물(작물·야자수·광맥·버섯·산호·갈대·풀·섬 소품)도 캘 수 있다 */
+    const natN = nearNatureNode(2.4);
+    if (natN) return natureAction(natN);
+    /* 83차 — 꽃밭 위가 아니어도 가까운 꽃(바깥섬 꽃섬)을 꺾는다 */
+    const flN = nearList(W.flowers, 'f', 2.2);
+    if (flN) return { label: '꽃 꺾기', icon: '🌸', run: function () { gatherAround(); } };
     return { label: '채집하기', icon: '🍃', run: gatherAround };
   }
 
@@ -39189,7 +39234,7 @@ window.GLBCHAR = (function () {
       '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 1층 <b>왼쪽 → 오른쪽 → 뒤쪽 방</b>을 차례로 붙인 뒤 2·3층과 지하 창고까지 확장해요(조건을 채우면 문제를 풀고 바로 지어져요).<br><small>8 / 12</small>',
       '<b>⑧ 박물관·도감</b><br>잡은 곤충·물고기·화석과 <b>꽃·식물</b>을 박물관에 <b>기증</b>하면 전시관이 채워지고 해설을 읽을 수 있어요. 도감(📖)은 곤충 200·식물 200·해양 200·나무 50종이에요.<br><small>9 / 12</small>',
       '<b>⑨ 생활</b><br>밭을 고르고 씨앗을 심어 물을 주면 시간이 지나 수확해요. 요리는 Lv.10부터, 재료로 만든 음식은 <b>기력(⚡) 회복</b>과 버프를 주고, 약을 먹어도 기력이 회복되고 상태이상이 낳아요. 상점은 매주 5종씩 새로 들어와요.<br><small>10 / 12</small>',
-      '<b>⑩ 시설·주민</b><br>광장·해변에 시설 300종을 세우고, 캠핑장 손님을 영입해 주민 10명까지 함께 살 수 있어요. 주민에게 부탁을 들어주면 코인과 친밀도가 올라요. 어지르기·분류하기는 <b>지금 섬에 스폰된 그 특기 포켓몬</b>에게 맡겨요.<br><small>11 / 12</small>',
+      '<b>⑩ 시설·주민</b><br>광장·해변에 시설 300종을 세우고, 캠핑장 손님을 영입해 주민 10명까지 함께 살 수 있어요. 주민에게 부탁을 들어주면 코인과 친밀도가 올라요. 채용한 친구는 이제 <b>섬에 머물며 작업장에서 일하고 기숙사에서 쉬어요</b> — 친구마다 <b>일·구역·무엇을·보관처</b>를 정하고, 특기별 <b>채용 한도</b> 안에서 맡겨요. 자세한 것은 <b>📖 게임 공략 ⑩ 친구 채용 · 작업장 · 기숙사</b>에 있어요.<br><small>11 / 12</small>',
       '<b>⑪ 배와 서브섬</b><br>Lv.20부터 선착장에서 <b>라프라스의 배</b>로 바깥섬 20곳을 오가요(하루 2회). 섬마다 특산 재료와 특별한 포켓몬이 있어요. 준비됐다면 지금 바로 떠나요!<br><small>12 / 12</small>'
     ];
   }
@@ -40078,6 +40123,18 @@ window.GLBCHAR = (function () {
     else if (r < 0.8) { addItem('나무', '🪵', 1 + (cutLv >= 4 ? 1 : 0), { cat: '나무' }); toast('나무를 얻었어요' + (cutLv >= 4 ? ' (★' + cutLv + ' 보너스 +1)' : '')); }
     else if (r < 0.9) { addItem('단단한 나무', '🪵', 1, { cat: '나무' }); toast('단단한 나무를 얻었어요!'); }
     else { addItem('별조각', '⭐', 1, {}); toast('어라? 나무에서 별조각이!'); }
+    /* 83차 — 그 섬에서 나는 과일 (과수원섬·벚꽃섬) */
+    try {
+      const T2 = islandTrait();
+      if (T2.fruit && Math.random() < 0.5) {
+        const f = pick(['사과', '오렌지', '복숭아', '체리']);
+        addItem(f, f === '사과' ? '🍎' : f === '체리' ? '🍒' : '🍑', 1, { cat: '과일' });
+        toast('🍎 나무에서 ' + f + '도 땄어요!');
+      } else if (T2.cherry && Math.random() < 0.45) {
+        addItem('체리', '🍒', 1, { cat: '과일' });
+        toast('🍒 벚나무에서 체리를 땄어요!');
+      }
+    } catch (eF83) { }
     const i = W.trees.indexOf(t);
     if (i >= 0) {
       const st = nodeUse('t', i);
@@ -40099,6 +40156,15 @@ window.GLBCHAR = (function () {
     /* 74차 — 은광석(은): 바위에서 11% 확률. 은 낚싯대·잠자리채·새총의 재료 */
     else if (r < 0.96) { addItem('은', '🥈', 1 + (crLv >= 3 ? 1 : 0), {}); toast('은을 얻었어요!' + (crLv >= 3 ? ' (★' + crLv + ' 채굴 보너스 +1)' : '') + ' — 은 도구를 만들 수 있어요'); }
     else { addItem('금광석', '🪙', 1, {}); toast('금광석을 얻었어요!!'); }
+    /* 83차 — 광물섬(광석·수정이 많은 섬)에서는 광물이 더 나온다 */
+    try {
+      const T2 = islandTrait();
+      if (T2.oreIsle && Math.random() < 0.45) {
+        const m = pick([['별조각', '⭐'], ['수정', '💎'], ['은', '🥈']]);
+        addItem(m[0], m[1], 1, {});
+        toast('✨ 이 섬의 광맥에서 ' + m[0] + '이(가) 나왔어요!');
+      }
+    } catch (eM83) { }
     /* 81차 — 은(11%)·금광석(4%)이 나온 캐기에서 깜짝 대성공 퀴즈 → 은광석 확정 */
     if (r >= 0.85) setTimeout(function () { bigSuccessQuiz('mine', null); }, 260);
     if (near && near.i >= 0) {
@@ -40108,17 +40174,28 @@ window.GLBCHAR = (function () {
     }
     PS.stats.gathered++; saveState(); renderPanel();
   }
+  /* 83차 — 그 섬에 맞는 꽃 (꽃섬은 희귀 꽃이 더 자주) */
+  function islandFlowerPick() {
+    const T2 = islandTrait();
+    if (T2.flowerIsle && Math.random() < 0.28) {
+      const rare = islandPlants('꽃', true);
+      if (rare.length) return pick(rare);
+    }
+    const species = seasonalPlants().slice(0, 40);
+    return pick(species.length ? species : CAT.plants);
+  }
   function gatherAround() {
     if (!useStamina(3)) return;
     const t = W.typeAt(P.pos.x, P.pos.z);
-    if (t === T.FLOWER || t === T.MEADOW) {
-      const fi = nearList(W.flowers, 'f', 2.4);
-      const species = seasonalPlants().slice(0, 30);
-      const sp = pick(species);
-      addItem(sp.name, sp.icon, 1, { cat: '꽃', key: sp.id });
-      PS.dex.plants[sp.id] = 1;
+    const fiAny = nearList(W.flowers, 'f', 2.4);
+    if (t === T.FLOWER || t === T.MEADOW || fiAny) {
+      const fi = fiAny;
+      const sp = islandFlowerPick();
+      addItem(sp.name, sp.icon || '🌸', 1, { cat: '꽃', key: sp.id });
+      if (sp.id) PS.dex.plants[sp.id] = 1;
       if (fi) { propHide('f', fi.i); }
-      toast(sp.name + '을(를) 꺾었어요' + (fi ? ' · 10분 뒤 다시 펴요' : '')); addExp(4);
+      if (sp.rarity >= 4) { toast('✨ 희귀 꽃 <b>' + sp.name + '</b>을(를) 꺾었어요!'); addExp(8); }
+      else { toast(sp.name + '을(를) 꺾었어요' + (fi ? ' · 10분 뒤 다시 펴요' : '')); addExp(4); }
     } else if (t === T.FOREST) {
       const lfLv = (function () { try { return skillLv('leaf'); } catch (e) { return 1; } })();
       addItem('나뭇잎', '🍃', 1 + rnd(2) + (lfLv >= 3 ? 1 : 0), { cat: '일반' });
@@ -40154,6 +40231,200 @@ window.GLBCHAR = (function () {
     return list;
   }
 
+  /* ══════════ 83차 — 바깥섬(서브섬) 자연물 채집 연결 ══════════
+     사용자: "서브섬의 나무·식물·바위 등에서도 바위깨기·풀베기·나무흔들기로 그 섬에서 얻을 수 있는
+              재료·과일·작물을 얻을 수 있게 해줘" / "작물섬·꽃섬에서는 희귀 작물·희귀 꽃도"
+     · 74차에 바깥섬 20곳에 놓은 자연물(야자수·작물·버섯·산호·갈대·풀더미·광물·소품)은
+       3D(청크 InstancedMesh)로만 그려지고 상호작용 목록에 없어서 하나도 캘 수 없었다.
+     · 이제 그 자연물도 행동 버튼·기술(풀베기·바위깨기)로 캘 수 있고,
+       캐면 그 자리에서 사라졌다가 10분 뒤 되살아난다(PS.goneN).
+     · 드롭은 그 섬의 생태(biome)에 맞춘다 — 과수원섬=과일, 광물섬=광물·보석, 농장섬=작물,
+       꽃섬=꽃(희귀 꽃), 버섯섬=버섯, 산호섬=산호·조개, 사막·설산=특산 재료. */
+  const NAT_NEW = ['palms', 'crops', 'mush', 'corals', 'reeds', 'tufts', 'crystals', 'deco'];
+  function goneN() { if (!PS.goneN) PS.goneN = {}; return PS.goneN; }
+  function natGone(arrName, i) {
+    const t = goneN()[arrName + '#' + i];
+    return !!t && Date.now() < t;
+  }
+  function bioNow() { try { return hereBiome(); } catch (e) { return null; } }
+  function nearNat(arrName, maxd) {
+    const arr = W[arrName] || [];
+    let best = null, bd = maxd || 2.2, bi = -1;
+    for (let i = 0; i < arr.length; i++) {
+      const o = arr[i];
+      if (!o) continue;
+      if (natGone(arrName, i)) continue;
+      const d = dist(P.pos.x, P.pos.z, o.x, o.y);
+      if (d < bd) { bd = d; best = o; bi = i; }
+    }
+    return best ? { arr: arrName, o: best, i: bi, d: bd } : null;
+  }
+  function natShow(arrName, i, hidden) {
+    const it = (W[arrName] || [])[i];
+    if (!it || !it.ck || it.sl == null) return;
+    const ch = PCHUNKS.get(it.ck);
+    if (!ch) return;
+    const zero = function (mesh, sl) { if (mesh && sl != null) { mesh.setMatrixAt(sl, ZERO_M); mesh.instanceMatrix.needsUpdate = true; } };
+    const back = function (mesh, sl, m) { if (mesh && sl != null && m) { mesh.setMatrixAt(sl, m); mesh.instanceMatrix.needsUpdate = true; } };
+    if (arrName === 'palms') { if (hidden) { zero(ch.palmTrunk, it.sl); zero(ch.palmCrown, it.sl); } else { back(ch.palmTrunk, it.sl, it.pmt); back(ch.palmCrown, it.sl, it.pmc); } return; }
+    if (arrName === 'crystals') { if (hidden) zero(ch.shards, it.sl); else back(ch.shards, it.sl, it.pm); return; }
+    if (arrName === 'mush') { if (hidden) { zero(ch.berries, it.sl); zero(ch.stems, it.sl2); } else { back(ch.berries, it.sl, it.pm); back(ch.stems, it.sl2, it.pm2); } return; }
+    if (arrName === 'crops' || arrName === 'deco') { if (hidden) zero(ch.berries, it.sl); else back(ch.berries, it.sl, it.pm); return; }
+    if (hidden) zero(ch.plants, it.sl); else back(ch.plants, it.sl, it.pm);
+  }
+  function natHide(arrName, i) {
+    if (natGone(arrName, i)) return;
+    goneN()[arrName + '#' + i] = Date.now() + RESPAWN_MS;
+    natShow(arrName, i, true);
+    saveState();
+  }
+  function natRevive(now) {
+    const g = goneN();
+    now = now || Date.now();
+    let n = 0;
+    Object.keys(g).forEach(function (key) {
+      if (now < g[key]) return;
+      delete g[key]; n++;
+      const p = key.split('#');
+      natShow(p[0], +p[1], false);
+    });
+    if (n) saveState();
+    return n;
+  }
+  /* 섬 생태에 맞는 식물 목록(작물·꽃·허브…) — rarity>=4 는 희귀 품종 */
+  function islandPlants(group, rare) {
+    let list = (CAT.plants || []).filter(function (p) {
+      if (group && p.group !== group) return false;
+      if (rare) return p.rarity >= 4;
+      return true;
+    });
+    const bio = bioNow();
+    if (bio && bio.plant && bio.plant.length) {
+      const sub = list.filter(function (p) { return bio.plant.indexOf(p.group) >= 0; });
+      if (sub.length) list = sub;
+    }
+    return list;
+  }
+  /* 지금 서 있는 섬이 어떤 특산 섬인지 — 드롭표를 고른다 */
+  function islandTrait() {
+    const bio = bioNow();
+    if (!bio) return { main: true, crop: 0, crystal: 0, flowers: 0, mush: 0, coral: 0, cherry: false };
+    const sp = ISL_SPOTS.find(function (x) { return x.id === PS.currentIsland; });
+    return {
+      main: false, bio: bio, theme: bio.theme || '',
+      crop: bio.crop || 0, crystal: bio.crystal || 0, flowers: bio.flowers || 0,
+      mush: bio.mush || 0, coral: bio.coral || 0, cherry: !!bio.cherry,
+      desert: bio.dry || bio.climate === '건조', snow: !!bio.snowcap,
+      fruit: (bio.crop || 0) >= 60 || /과수|과일/.test(bio.theme || ''),
+      farm: (bio.crop || 0) >= 60,
+      flowerIsle: (bio.flowers || 0) >= 30,
+      oreIsle: (bio.crystal || 0) >= 20,
+      spot: sp || null
+    };
+  }
+  /* ── 채집 동작 ── */
+  function harvestCropNode(n) {
+    if (!useStamina(2)) return;
+    const T2 = islandTrait();
+    let sp = null;
+    const rareChance = T2.farm ? 0.24 : 0.07;
+    if (Math.random() < rareChance) {
+      const rare = islandPlants('작물', true);
+      if (rare.length) sp = pick(rare);
+    }
+    if (!sp) {
+      const pool = islandPlants('작물', false);
+      sp = pick(pool.length ? pool : [{ name: '당근', icon: '🥕' }]);
+    }
+    addItem(sp.name, sp.icon || '🌾', 1 + rnd(2), { cat: '작물' });
+    if (sp.id) PS.dex.plants[sp.id] = 1;
+    if (sp.rarity >= 4) { toast('✨ 희귀 작물 <b>' + sp.name + '</b>을(를) 수확했어요!'); addExp(8); }
+    else { toast(sp.name + '을(를) 수확했어요'); addExp(2); }
+    natHide('crops', n.i);
+    PS.stats.gathered++; bumpStat('harvest'); saveState();
+  }
+  function shakePalmNode(n) {
+    if (!useStamina(4)) return;
+    if (!useHeldTool('axe', 1)) return;
+    addItem('야자열매', '🥥', 1 + rnd(2), { cat: '과일' });
+    if (Math.random() < 0.55) addItem('나뭇가지', '🪵', 1 + rnd(2), { cat: '나무' });
+    if (Math.random() < 0.15) addItem('별조각', '⭐', 1, {});
+    toast('🌴 야자수에서 야자열매를 얻었어요');
+    natHide('palms', n.i);
+    PS.stats.gathered++; saveState();
+  }
+  function mineCrystalNode(n) {
+    if (!useStamina(5)) return;
+    if (!useHeldTool('pick', 1)) return;
+    const T2 = islandTrait();
+    const crLv = (function () { try { return skillLv('crush'); } catch (e) { return 1; } })();
+    const r = Math.random();
+    if (r < 0.34) { addItem('별조각', '⭐', 1 + rnd(2) + (crLv >= 3 ? 1 : 0), {}); toast('✨ 광맥에서 별조각을 캤어요!'); }
+    else if (r < 0.60) { addItem('수정', '💎', 1, {}); toast('💎 수정을 캤어요!'); }
+    else if (r < 0.78) { addItem('은', '🥈', 1, {}); toast('은을 캤어요!'); }
+    else if (r < 0.90) { addItem('철광석', '⛏️', 1, {}); toast('철광석을 캤어요!'); }
+    else if (r < 0.97) { addItem('금광석', '🪙', 1, {}); toast('금광석을 캤어요!!'); }
+    else { addItem('보석', '💍', 1, {}); toast('💍 보석을 캤어요!'); }
+    if (T2.oreIsle && Math.random() < 0.4) { addItem('별조각', '⭐', 1, {}); }
+    natHide('crystals', n.i);
+    PS.stats.gathered++; saveState();
+  }
+  function harvestNatureNode(n) {
+    if (!useStamina(2)) return;
+    const T2 = islandTrait();
+    if (n.arr === 'tufts') {
+      addItem('풀', '🌿', 1 + rnd(2), { cat: '일반' });
+      if (T2.farm && Math.random() < 0.25) addItem('건초', '🌾', 1, { cat: '재료' });
+      toast('풀을 모았어요');
+    } else if (n.arr === 'reeds') {
+      addItem('갈대', '🌾', 1 + rnd(2), { cat: '재료' });
+      if (Math.random() < 0.4) addItem('모래', '🏖️', 1, {});
+      toast('갈대를 모았어요');
+    } else if (n.arr === 'corals') {
+      if (Math.random() < 0.55) { addItem('산호', '🪸', 1 + rnd(2), { cat: '일반' }); toast('산호를 주웠어요'); }
+      else { addItem('조개껍질', '🐚', 1, { cat: '일반' }); toast('조개껍질을 주웠어요'); }
+    } else if (n.arr === 'mush') {
+      const rareChance = T2.mush >= 18 ? 0.22 : 0.07;
+      if (Math.random() < rareChance) { addItem('희귀 버섯', '🍄', 1, { cat: '재료' }); toast('✨ 희귀 버섯을 땄어요!'); addExp(6); }
+      else { addItem('버섯', '🍄', 1 + rnd(2), { cat: '재료' }); toast('버섯을 땄어요'); }
+    } else if (n.arr === 'flowers' || n.arr === 'tulip') {
+      return;
+    } else if (n.arr === 'deco') {
+      const bio = T2.bio || {};
+      const kind = bio.deco || 'star';
+      const MAP = {
+        star: ['별조각', '⭐'], coin: ['동전', '🪙'], yarn: ['털실', '🧶'], ice: ['얼음', '🧊'],
+        shell: ['조개껍질', '🐚'], fruit: ['야생 열매', '🍓'], hay: ['건초', '🌾'], paw: ['발자국 조각', '🐾'],
+        leaf: ['나뭇잎', '🍃'], spark: ['반짝이', '✨'], cactus: ['선인장', '🌵'], ore: ['광석', '⛏️'],
+        mush: ['버섯', '🍄'], reed: ['갈대', '🌾'], petal: ['꽃잎', '🌸'], coco: ['야자열매', '🥥']
+      };
+      const m = MAP[kind] || ['조약돌', '🪨'];
+      addItem(m[0], m[1], 1, { cat: '일반' });
+      toast(m[0] + '을(를) 주웠어요');
+    }
+    natHide(n.arr, n.i);
+    PS.stats.gathered++; saveState();
+  }
+  /* 지금 발밑에서 캘 수 있는 바깥섬 자연물 (가장 가까운 것) */
+  function nearNatureNode(maxd) {
+    let best = null, bd = maxd || 2.4;
+    NAT_NEW.forEach(function (k) {
+      const n = nearNat(k, bd);
+      if (n && n.d < bd) { bd = n.d; best = n; }
+    });
+    return best;
+  }
+  function natureAction(n) {
+    if (!n) return null;
+    if (n.arr === 'crops') return { label: '작물 수확', icon: '🌾', run: function () { harvestCropNode(n); } };
+    if (n.arr === 'palms') return { label: '야자수 흔들기', icon: '🌴', run: function () { shakePalmNode(n); } };
+    if (n.arr === 'crystals') return { label: '광맥 캐기', icon: '💎', run: function () { mineCrystalNode(n); } };
+    if (n.arr === 'mush') return { label: '버섯 따기', icon: '🍄', run: function () { harvestNatureNode(n); } };
+    if (n.arr === 'corals') return { label: '산호 줍기', icon: '🪸', run: function () { harvestNatureNode(n); } };
+    if (n.arr === 'reeds') return { label: '갈대 베기', icon: '🌾', run: function () { harvestNatureNode(n); } };
+    if (n.arr === 'tufts') return { label: '풀 뜯기', icon: '🌿', run: function () { harvestNatureNode(n); } };
+    return { label: '줍기', icon: '✨', run: function () { harvestNatureNode(n); } };
+  }
   /* ══════════ 난이도 ══════════ */
   const DIFF = {
     easy: { name: '쉬움', bugSpeed: 0.55, bugLife: 32, bugSpawn: 0.9, bugCatch: 0.88, fishSpeed: 0.45, fishLife: 36, fishSpawn: 0.95, fishCatch: 0.9, sting: 0.08 },
@@ -44837,39 +45108,163 @@ window.GLBCHAR = (function () {
     if (sp.indexOf('분류') >= 0 || sp.indexOf('수납') >= 0) b.push('🧺 분류하기');
     return b;
   }
+  const FRIEND_TAB = { mon: null };
   function panelFriend(body) {
     body.innerHTML = '';
+    if (FRIEND_TAB.mon) { friendCfgPanel(body, FRIEND_TAB.mon); return; }
+    try { residEnsure(); } catch (e) { }
     const list = hiredList();
-    body.appendChild(el('div', 'p3p-info', '👥 친구 <b>' + list.length + ' / ' + hireCap() + '</b> (Lv.' + (PS.level || 1) + ' 기준) · 맡긴 일 <b>' + jobList().length + '</b>건'));
+    body.appendChild(el('div', 'p3p-info', '👥 친구 <b>' + list.length + ' / ' + hireCap() + '</b> (Lv.' + (PS.level || 1) + ' 기준) · 일하는 친구 <b>' + jobList().length + '</b>마리 · 섬에 머무는 친구 <b>' + RESID.list.length + '</b>마리'));
     /* 38차 — 어지르기·분류하기는 실제 월드에서 일한다(전용 판) */
     const bL = el('button', 'btn wide', '🗑️ 어지르기 · 🧺 분류하기 판 열기');
     bL.addEventListener('click', function () { closePanel(true); openPanel('litter'); });
     body.appendChild(bL);
-    /* 채용 — 지금 섬에 있는 야생 포켓몬 중 친해진 친구 */
-    const near = (typeof wilds !== 'undefined') ? wilds.slice(0, 8) : [];
-    body.appendChild(el('div', 'p3p-sec', '🤝 지금 섬에 있는 포켓몬'));
+
+    /* ① 종류별 채용 한도 */
+    body.appendChild(el('div', 'p3p-sec', '📊 종류별 채용 한도 (지금 / 최대)'));
+    const cw = el('div', 'p3p-tools');
+    cw.style.cssText = 'flex-wrap:wrap;gap:4px';
+    FRIEND_JOB_ORDER.filter(function (j) { return j !== 'rest'; }).forEach(function (j) {
+      const d = jobDef(j), n = jobCount(j), full = n >= d.cap;
+      const b = el('button', 'p3p-tab' + (full ? ' on' : ''), d.icon + ' ' + d.name + ' ' + n + '/' + d.cap);
+      b.style.cssText = 'font-size:11px;padding:4px 8px' + (full ? ';background:#FBE6E2' : '');
+      b.onclick = function () {
+        toast(d.icon + ' ' + d.name + ' — ' + n + '/' + d.cap + '마리 · ' + d.why + (full ? ' · 한도가 찼어요(다른 친구와 교체)' : ''));
+      };
+      cw.appendChild(b);
+    });
+    body.appendChild(cw);
+    body.appendChild(el('div', 'p3p-note', '채용한 친구는 <b>섬을 떠나지 않고</b> 작업장에서 일하고 기숙사에서 쉬어요. 종류(특기)마다 한도가 있어 넘으면 채용할 수 없고, <b>같은 일을 하는 친구를 쉬게 하고 교체</b>할 수 있어요.'));
+
+    /* ② 채용한 친구 — 일·구역·보관처 */
+    body.appendChild(el('div', 'p3p-sec', '🛠️ 채용한 친구 — 일 · 구역 · 보관처'));
+    const g = el('div', 'p3p-list');
+    if (!list.length) g.appendChild(el('div', 'p3p-empty', '아직 채용한 친구가 없어요 — 아래 「지금 섬에 있는 포켓몬」에서 채용해요'));
+    list.forEach(function (f) {
+      friendCfg(f);
+      const job = jobDef(f.job);
+      const zone = zoneOf(f.zone || 'home');
+      const dest = sortDest(f.dest || 'home');
+      const ws = f.ws ? facilityRec(f.ws) : null;
+      const row = el('div', 'p3p-row');
+      row.dataset.friend = f.mon;
+      row.innerHTML = '<span class="ic">' + pokIcon(f.name, '🐾') + '</span><div class="tx"><b>' + esc(f.name) + '</b><small>' +
+        job.icon + ' ' + job.name + ' · 📍' + esc(zone.label) + ' · ' + esc(dest.label) +
+        (ws ? ' · 🏭' + esc(ws.name) : '') +
+        (residentSkip(f) ? ' · <b style="color:#7C5CBF">전용 판에서 일함</b>' : '') +
+        '</small></div><button class="p3p-buy">세부 설정</button>';
+      row.querySelector('button').addEventListener('click', function () { FRIEND_TAB.mon = f.mon; renderPanel(); });
+      g.appendChild(row);
+    });
+    body.appendChild(g);
+
+    /* ③ 특기별 작업장 */
+    body.appendChild(el('div', 'p3p-sec', '🏭 특기별 작업장 (공장·사무실)'));
+    const wss = PS.workshops || [];
+    if (!wss.length) body.appendChild(el('div', 'p3p-note', '아직 작업장이 없어요 — 같은 특기 친구들이 <b>모여 일할 공간</b>을 지어 주세요. (문제를 맞히면 바로 지어져요)'));
+    const wl = el('div', 'p3p-list');
+    wss.forEach(function (w) {
+      const mates = list.filter(function (f) { return f.job === w.job; });
+      const here = mates.filter(function (f) { return f.ws === w.id; }).length;
+      const row = el('div', 'p3p-row');
+      row.dataset.ws = w.id;
+      row.innerHTML = '<span class="ic">🏭</span><div class="tx"><b>' + esc(w.name) + '</b><small>' +
+        (w.job ? jobDef(w.job).icon + ' ' + jobDef(w.job).name : '') + ' · 이 작업장에 모인 친구 ' + here + '/' + mates.length +
+        ' · 위치 ' + w.tx + ',' + w.ty + '</small></div><button class="p3p-buy">친구 모으기</button>';
+      row.querySelector('button').addEventListener('click', function () {
+        let n = 0;
+        mates.forEach(function (f) { if (f.ws !== w.id) { f.ws = w.id; f.zone = 'ws:' + w.id; n++; } });
+        saveState(); try { residEnsure(); } catch (e) { }
+        renderPanel();
+        toast(n ? '🏭 ' + w.name + '에 친구 ' + n + '마리를 모았어요' : '이미 이 작업장에 다 모여 있어요');
+      });
+      wl.appendChild(row);
+    });
+    body.appendChild(wl);
+    const bw = el('div', 'p3p-tools');
+    bw.style.cssText = 'flex-wrap:wrap;gap:4px';
+    ['sort', 'gather', 'mine', 'craft', 'cook', 'fish', 'water', 'care'].forEach(function (j) {
+      if ((PS.workshops || []).some(function (w) { return w.job === j; })) return;
+      const b = el('button', 'p3p-tab', '🏭 ' + jobDef(j).name + ' 작업장 짓기');
+      b.style.cssText = 'font-size:11px;padding:5px 8px';
+      b.onclick = function () { buildFacility('workshop', j); };
+      bw.appendChild(b);
+    });
+    if (bw.children.length) body.appendChild(bw);
+
+    /* ④ 기숙사 */
+    body.appendChild(el('div', 'p3p-sec', '🛏️ 기숙사 (쉬고 지내는 숙소)'));
+    const dorms = PS.dorms || [];
+    body.appendChild(el('div', 'p3p-info', '🛏️ 침대 <b>' + dormBeds() + '개</b> / 채용한 친구 <b>' + list.length + '마리</b> · 기숙사 <b>' + dorms.length + ' / ' + FACILITY_DEF.dormMax + '채</b>'));
+    const dl = el('div', 'p3p-list');
+    dorms.forEach(function (d) {
+      const row = el('div', 'p3p-row');
+      row.dataset.dorm = d.id;
+      const mates = list.filter(function (f) { return !f.ws; }).length;
+      row.innerHTML = '<span class="ic">🛏️</span><div class="tx"><b>' + esc(d.name) + '</b><small>침대 ' + FACILITY_DEF.dormBeds + '개 · 위치 ' + d.tx + ',' + d.ty + ' · 밤이 되면 채용한 친구들이 여기로 돌아와요</small></div>';
+      dl.appendChild(row);
+    });
+    body.appendChild(dl);
+    if (dorms.length < FACILITY_DEF.dormMax) {
+      const bd = el('button', 'btn wide', '🛏️ 기숙사 짓기 (+' + FACILITY_DEF.dormBeds + '침대)');
+      bd.onclick = function () { buildFacility('dorm'); };
+      body.appendChild(bd);
+    }
+
+    /* ⑤ 작업장·기숙사 보관함 */
+    body.appendChild(el('div', 'p3p-sec', '📦 작업장·기숙사 보관함'));
+    const st = stockList();
+    if (!st.length) body.appendChild(el('div', 'p3p-note', '아직 모아 둔 물건이 없어요 — 친구가 일하면 여기에 쌓여요.'));
+    else {
+      const sl = el('div', 'p3p-list');
+      st.forEach(function (s) {
+        const row = el('div', 'p3p-row');
+        row.dataset.stock = s.key;
+        const names = s.items.slice(0, 6).map(function (x) { return x.icon + x.name + ' ' + x.n; }).join(' · ');
+        row.innerHTML = '<span class="ic">📦</span><div class="tx"><b>' + esc(s.label) + ' ' + s.total + '개</b><small>' + esc(names) + '</small></div><button class="p3p-buy">가져오기</button>';
+        row.querySelector('button').addEventListener('click', function () {
+          const got = stockTake(s.key);
+          renderPanel();
+          toast(got ? '📦 ' + s.label + '에서 ' + got + '개를 가방에 넣었어요' : '가방이 가득 찼어요');
+        });
+        sl.appendChild(row);
+      });
+      body.appendChild(sl);
+    }
+
+    /* ⑥ 채용 — 지금 섬에 있는 야생 포켓몬 중 친해진 친구 */
+    const near = (typeof wilds !== 'undefined') ? wilds.slice(0, 10) : [];
+    body.appendChild(el('div', 'p3p-sec', '🤝 지금 섬에 있는 포켓몬 — 채용'));
     const g0 = el('div', 'p3p-list');
     if (!near.length) g0.appendChild(el('div', 'p3p-empty', '가까이에 포켓몬이 없어요 — 조금 기다리면 찾아와요'));
     near.forEach(function (w) {
       const p = w.p || {};
       const hired = list.some(function (f) { return f.mon === p.i; });
       const bond = (PS.bond && PS.bond[p.i]) || 0;
+      const able = FRIEND_JOB_ORDER.filter(function (j) { return j !== 'rest' && jobAllowed(p.i, j); });
       const row = el('div', 'p3p-row');
+      row.dataset.cand = p.i;
       row.innerHTML = '<span class="ic">' + pokIcon(p.k, '🐾') + '</span><div class="tx"><b>' + esc(p.k) + '</b><small>특기 ' + ((p.s || []).join('·') || '-') +
-        (jobBadges(p.i).length ? ' · <b style="color:#7C5CBF">' + jobBadges(p.i).join(' / ') + '</b>' : '') + ' · 친밀도 ' + bond + '</small></div>' +
+        (able.length ? ' · <b style="color:#7C5CBF">' + able.map(function (j) { return jobDef(j).icon + jobDef(j).name; }).join(' ') + '</b>' : '') +
+        ' · 친밀도 ' + bond + '</small></div>' +
         '<button class="p3p-buy"' + (hired || list.length >= hireCap() || bond < 2 ? ' disabled' : '') + '>' + (hired ? '친구' : '채용') + '</button>';
       if (!hired && list.length < hireCap() && bond >= 2) row.querySelector('button').addEventListener('click', function () {
-        list.push({ mon: p.i, name: p.k, job: 'rest', since: dateKey() });
+        const rec = { mon: p.i, name: p.k, job: 'rest', since: dateKey(), zone: 'home', what: defaultWhat('rest'), dest: 'home', ws: '' };
+        list.push(rec);
         PS.stats.hired = (PS.stats.hired || 0) + 1;
-        addExp(10); saveState(); renderPanel();
-        toast('🤝 ' + p.k + '이(가) 친구가 되었어요! — 맡길 일을 정해 주세요');
+        addExp(10); saveState();
+        try { residEnsure(); } catch (e) { }
+        FRIEND_TAB.mon = p.i;
+        renderPanel();
+        toast('🤝 ' + p.k + '이(가) 친구가 되었어요! — 일·구역·보관처를 정해 주세요');
       });
       g0.appendChild(row);
     });
     body.appendChild(g0);
-    if (list.length && list.length < hireCap()) body.appendChild(el('div', 'p3p-note', '친밀도 2 이상인 포켓몬을 쓰다듬거나 열매를 주면 친구로 채용할 수 있어요. <b>🗑️ 어지르기·🧺 분류하기</b> 표시가 있는 친구만 그 일을 맡을 수 있어요.'));
+    if (list.length && list.length < hireCap()) body.appendChild(el('div', 'p3p-note', '친밀도 2 이상인 포켓몬을 <b>쓰다듬기·열매 주기</b>로 더 친해지게 하면 채용할 수 있어요.'));
     else if (list.length >= hireCap()) body.appendChild(el('div', 'p3p-note', '지금 레벨의 채용 상한(' + hireCap() + '명)이에요. 레벨이 오르면 1명씩 늘어나요.'));
-    /* 37차 — 누가 어지르기·분류하기를 하는지 한눈에 */
+
+    /* ⑦ 특기 안내 */
     body.appendChild(el('div', 'p3p-sec', '🔎 특기 안내 — 어지르기 / 분류하기'));
     const jb = el('div', 'p3p-list');
     [['scatter', '🗑️ 어지르기', '섬에 쓰레기를 뿌리는 일'], ['sort', '🧺 분류하기', '떨어진 물건을 종류별로 주워 정리하는 일']].forEach(function (jr) {
@@ -44880,46 +45275,145 @@ window.GLBCHAR = (function () {
       jb.appendChild(row);
     });
     body.appendChild(jb);
-    /* 맡긴 친구 */
-    body.appendChild(el('div', 'p3p-sec', '🛠️ 맡긴 일'));
-    const g = el('div', 'p3p-list');
-    if (!list.length) g.appendChild(el('div', 'p3p-empty', '아직 채용한 친구가 없어요'));
-    const JOBS = [['rest', '😴 쉬기'], ['scatter', '🗑️ 어지르기'], ['sort', '🧺 분류하기'], ['gather', '🌿 채집'], ['process', '🛠️ 가공']];
-    list.forEach(function (f, i) {
-      const row = el('div', 'p3p-row');
-      row.innerHTML = '<span class="ic">' + pokIcon(f.name, '🐾') + '</span><div class="tx"><b>' + esc(f.name) + '</b><small>맡긴 일: ' +
-        ((JOBS.find(function (j) { return j[0] === f.job; }) || ['rest', '쉬기'])[1]) +
-        (jobBadges(f.mon).length ? ' · ' + jobBadges(f.mon).join(' / ') : '') + '</small></div><button class="p3p-buy">바꾸기</button>';
-      row.querySelector('button').addEventListener('click', function () {
-        showDialog('🛠️ ' + f.name + '에게 맡길 일', '할 수 있는 일만 고를 수 있어요.<br><small>특기: ' + (monSpecs(f.mon).join('·') || '-') + '</small>',
-          JOBS.map(function (j) {
-            const okJob = j[0] === 'rest' || canDoJob(f.mon, j[0]);
-            return { label: j[1] + (okJob ? '' : ' (특기 없음)'), run: function () {
-              if (!okJob) return toast('이 친구의 특기로는 할 수 없는 일이에요');
-              f.job = j[0]; saveState(); closeDialog(); renderPanel();
-              toast(f.name + ' → ' + j[1]);
-            } };
-          }).concat([{ label: '🗑️ 내보내기', run: function () { list.splice(i, 1); saveState(); closeDialog(); renderPanel(); } },
-                      { label: '닫기', run: closeDialog }]));
-      });
-      g.appendChild(row);
-    });
-    body.appendChild(g);
-    /* 분류할 종류 */
-    if (list.some(function (f) { return f.job === 'sort'; })) {
-      body.appendChild(el('div', 'p3p-sec', '🧺 분류할 종류'));
-      const kinds = ['쓰레기', '재료', '음식', '곤충', '꽃'];
-      const kd = el('div', 'p3p-tools');
-      kinds.forEach(function (k) {
-        const b = el('button', 'p3p-tab' + ((PS.sortKind || '쓰레기') === k ? ' on' : ''), k);
-        b.onclick = function () { PS.sortKind = k; saveState(); renderPanel(); toast('분류 기준: ' + k); };
-        kd.appendChild(b);
-      });
-      body.appendChild(kd);
-      body.appendChild(el('div', 'p3p-note', '「🗑️ 어지르기 · 🧺 분류하기」 판에서 <b>모을 물건 1가지</b>와 <b>모을 장소</b>를 정하면, 분류 친구가 실제로 걸어다니며 그 물건만 주워 지정한 곳에 모아요.'));
-    }
-    body.appendChild(el('div', 'p3p-note', '어지르기 친구는 섬에 쓰레기를 뿌리고, 분류 친구는 그 쓰레기를 종류별로 주워요. 채집·가공 친구는 재료를 모아 와요.'));
+    body.appendChild(el('div', 'p3p-note', '어지르기 친구는 섬에 쓰레기를 뿌리고, 분류 친구는 그 쓰레기를 종류별로 주워요. 채집·채굴·낚시·요리 친구는 고른 구역에서 모아 보관처에 쌓아요. <b>밤(19:30~06:30)에는 모두 기숙사로 돌아가 쉬어요.</b>'));
   }
+
+  /* ── 친구 한 마리의 세부 설정 — 일 · 구역 · 무엇을 · 어디에 ── */
+  function friendCfgPanel(body, mon) {
+    const f = friendRec(mon);
+    if (!f) { FRIEND_TAB.mon = null; panelFriend(body); return; }
+    friendCfg(f);
+    body.innerHTML = '';
+    const back = el('button', 'btn', '← 친구 목록');
+    back.addEventListener('click', function () { FRIEND_TAB.mon = null; renderPanel(); });
+    body.appendChild(back);
+    body.appendChild(el('div', 'p3p-info', pokIcon(f.name, '🐾') + ' <b>' + esc(f.name) + '</b> · 특기 <b>' + (monSpecs(f.mon).join(' · ') || '-') + '</b> · 타입 ' + ((monTypeOf(f.mon) || []).join('·') || '-')));
+
+    /* ① 일 */
+    body.appendChild(el('div', 'p3p-sec', '① 맡길 일'));
+    const jw = el('div', 'p3p-tools');
+    jw.style.cssText = 'flex-wrap:wrap;gap:4px';
+    FRIEND_JOB_ORDER.forEach(function (j) {
+      const d = jobDef(j);
+      const allowed = jobAllowed(f.mon, j);
+      const full = j !== 'rest' && jobFull(j, f.mon);
+      const b = el('button', 'p3p-tab' + (f.job === j ? ' on' : ''), d.icon + ' ' + d.name + (j === 'rest' ? '' : ' ' + jobCount(j, f.mon) + '/' + d.cap));
+      b.style.cssText = 'font-size:11px;padding:5px 8px' + (allowed ? '' : ';opacity:.45');
+      b.onclick = function () { pickFriendJob(f, j, allowed, full); };
+      jw.appendChild(b);
+    });
+    body.appendChild(jw);
+    body.appendChild(el('div', 'p3p-note', '회색은 이 친구의 특기·타입으로 할 수 없는 일이에요. <b>' + jobDef(f.job).icon + ' ' + jobDef(f.job).name + '</b> — ' + jobDef(f.job).why));
+
+    /* ② 구역 */
+    body.appendChild(el('div', 'p3p-sec', '② 어디서 일할까요 — 구역'));
+    const zw = el('div', 'p3p-tools');
+    zw.style.cssText = 'flex-wrap:wrap;gap:4px';
+    zoneList().forEach(function (z) {
+      const b = el('button', 'p3p-tab' + (f.zone === z.id ? ' on' : ''), z.icon + ' ' + z.label);
+      b.style.cssText = 'font-size:11px;padding:4px 8px';
+      b.onclick = function () { f.zone = z.id; saveState(); renderPanel(); };
+      zw.appendChild(b);
+    });
+    body.appendChild(zw);
+
+    /* ③ 무엇을 */
+    body.appendChild(el('div', 'p3p-sec', '③ 무엇을 모을까요'));
+    const ww = el('div', 'p3p-tools');
+    ww.style.cssText = 'flex-wrap:wrap;gap:4px';
+    (JOB_WHAT[f.job] || ['전체']).forEach(function (what) {
+      const b = el('button', 'p3p-tab' + (f.what === what ? ' on' : ''), what);
+      b.style.cssText = 'font-size:11px;padding:4px 8px';
+      b.onclick = function () { f.what = what; saveState(); renderPanel(); };
+      ww.appendChild(b);
+    });
+    body.appendChild(ww);
+
+    /* ④ 어디에 모을까 */
+    body.appendChild(el('div', 'p3p-sec', '④ 어디에 모을까요 — 보관처'));
+    const dw = el('div', 'p3p-tools');
+    dw.style.cssText = 'flex-wrap:wrap;gap:4px';
+    sortDestList().forEach(function (d) {
+      const b = el('button', 'p3p-tab' + (f.dest === d.id ? ' on' : ''), (d.store ? '🗃️ ' : '📍 ') + d.label);
+      b.style.cssText = 'font-size:11px;padding:4px 8px';
+      b.onclick = function () { f.dest = d.id; saveState(); renderPanel(); };
+      dw.appendChild(b);
+    });
+    body.appendChild(dw);
+    body.appendChild(el('div', 'p3p-note', '🗃️ 표시는 <b>집 수납장·기숙사 창고·작업장 보관함</b>이에요 — 친구가 모은 물건이 그 안에 차곡차곡 쌓이고, 친구 창의 「📦 보관함」에서 한꺼번에 꺼낼 수 있어요.'));
+
+    /* ⑤ 어느 작업장에 모일까 */
+    body.appendChild(el('div', 'p3p-sec', '⑤ 어느 작업장에 모일까요'));
+    const sw = el('div', 'p3p-tools');
+    sw.style.cssText = 'flex-wrap:wrap;gap:4px';
+    const noWs = el('button', 'p3p-tab' + (!f.ws ? ' on' : ''), '작업장 없음 (구역에서 일해요)');
+    noWs.style.cssText = 'font-size:11px;padding:4px 8px';
+    noWs.onclick = function () { f.ws = ''; saveState(); try { residEnsure(); } catch (e) { } renderPanel(); };
+    sw.appendChild(noWs);
+    (PS.workshops || []).forEach(function (w) {
+      const b = el('button', 'p3p-tab' + (f.ws === w.id ? ' on' : ''), '🏭 ' + w.name + (w.job === f.job ? '' : ' (' + jobDef(w.job).name + ')'));
+      b.style.cssText = 'font-size:11px;padding:4px 8px';
+      b.onclick = function () { f.ws = w.id; f.zone = 'ws:' + w.id; saveState(); try { residEnsure(); } catch (e) { } renderPanel(); };
+      sw.appendChild(b);
+    });
+    body.appendChild(sw);
+    if (!(PS.workshops || []).length) {
+      const bws = el('button', 'btn wide', '🏭 이 특기 작업장 짓기 — ' + jobDef(f.job).name);
+      bws.onclick = function () { buildFacility('workshop', f.job); };
+      body.appendChild(bws);
+    }
+    if (!(PS.dorms || []).length) {
+      const bdm = el('button', 'btn wide', '🛏️ 기숙사 짓기 (밤에 쉴 곳)');
+      bdm.onclick = function () { buildFacility('dorm'); };
+      body.appendChild(bdm);
+    }
+
+    /* ⑥ 분류는 전용 판에서 */
+    if (f.job === 'sort') {
+      const bs = el('button', 'btn primary wide', '🧺 분류는 「분류하기 판」에서 맡기기 — ' + zoneOf(f.zone).label);
+      bs.onclick = function () { closePanel(true); openPanel('litter'); };
+      body.appendChild(bs);
+    }
+
+    /* 내보내기 */
+    const out = el('button', 'p3p-tab', '🗑️ 친구에서 내보내기 (섬을 떠나요)');
+    out.style.cssText = 'font-size:12px;padding:6px 10px;margin-top:10px';
+    out.onclick = function () {
+      showDialog('🗑️ ' + f.name + ' 내보내기', '이 친구를 친구 목록에서 빼면 <b>섬을 떠나요</b>. 맡긴 일과 작업장 자리도 비워져요.',
+        [{ label: '내보내기', run: function () {
+          const i = hiredList().indexOf(f);
+          if (i >= 0) hiredList().splice(i, 1);
+          try { residUnhire(f); } catch (e) { }
+          saveState(); closeDialog(); FRIEND_TAB.mon = null; renderPanel();
+          toast('👋 ' + f.name + '을(를) 내보냈어요');
+        } }, { label: '닫기', run: closeDialog }]);
+    };
+    body.appendChild(out);
+  }
+  function pickFriendJob(f, job, allowed, full) {
+    if (!allowed) return toast(jobDef(job).name + '은(는) 이 친구의 특기·타입으로 할 수 없어요');
+    if (full) {
+      const mates = hiredList().filter(function (x) { return x.job === job && x.mon !== f.mon; });
+      showDialog('🔁 ' + jobDef(job).name + ' 한도 초과 (' + jobCount(job, f.mon) + '/' + jobCap(job) + ')',
+        '한도가 찼어요. 같은 일을 하는 친구를 <b>쉬게 하고</b> 이 친구에게 맡길 수 있어요.',
+        mates.map(function (m) {
+          return { label: '🔄 ' + m.name + ' 쉬게 하고 맡기기', run: function () { m.job = 'rest'; applyFriendJob(f, job); closeDialog(); } };
+        }).concat([{ label: '닫기', run: closeDialog }]));
+      return;
+    }
+    applyFriendJob(f, job);
+  }
+  function applyFriendJob(f, job) {
+    f.job = job;
+    if (!f.what || (JOB_WHAT[job] && JOB_WHAT[job].indexOf(f.what) < 0)) f.what = defaultWhat(job);
+    if (job === 'sort' && !f.dest) f.dest = 'home';
+    saveState();
+    try { residEnsure(); } catch (e) { }
+    if (curPanel === 'friend') renderPanel();
+    const extra = (job === 'sort' && !(typeof sortSpawnGet === 'function' && sortSpawnGet(f.mon))) ? ' — 분류 일꾼 3마리 안에 들면 실제로 일해요' : '';
+    toast('🛠️ ' + f.name + ' → ' + jobDef(job).icon + ' ' + jobDef(job).name + extra);
+  }
+
   /* 친구들이 실제로 일한다 — 몇 초마다 한 번 */
   var FRIEND_T = 0;
   function friendTick(dt) {
@@ -44976,6 +45470,543 @@ window.GLBCHAR = (function () {
     });
   }
 
+  /* ══════════ 83차 — 친구 채용 세분화 · 특기별 작업장 · 기숙사 · 종류별 채용 한도 ══════════
+     요구(2026-12-18 #28113):
+      "포켓몬 친구 채용 창을 더 세분화해서 설정할 수 있게 … 분류하기 애들은 각자 어떤 걸 어디에
+       모을지, 다른 특기 애들도 각자 어디에 어떤 걸 채집해서 모을지 정할 수 있도록.
+       그리고 채용한 같은 특기의 포켓몬들이 모을 수 있는 정해진 일을 할 수 있는 공간(공장이나 회사
+       사무실처럼)과 쉴 수 있는 공간(기숙사처럼)을 주인공이 만들어 줄 수 있도록.
+       채용된 애들은 섬을 떠나지 않고 기숙사에 지내지만 종류별 채용한도는 정해놓는걸로."
+     · FRIEND_JOBS — 일(특기)별 이름·아이콘·채용 한도·자격(특기/타입)
+     · 친구마다 f.job(일) · f.zone(일할 구역) · f.what(무엇을) · f.dest(어디에 모을지) · f.ws(작업장)
+     · PS.workshops · PS.dorms — 주인공이 지은 작업장·기숙사(건물). 세계를 다시 지어도 그대로 선다
+     · RESID — 채용한 친구가 섬에 실제로 머무는 개체(낮=작업장·구역, 밤·쉬는 날=기숙사)
+     · PS.stock — 작업장·기숙사 보관함(친구가 모아 둔 물건) */
+  const FRIEND_JOBS = {
+    rest: { name: '쉬기', icon: '😴', cap: 99, why: '기숙사에서 쉬어요' },
+    sort: { name: '분류하기', icon: '🧺', cap: 3, specs: ['분류', '수납', '컬렉터'], why: '떨어진 물건을 주워 종류별로 모아요' },
+    scatter: { name: '어지르기', icon: '🗑️', cap: 1, specs: ['어지르기'], why: '섬에 쓰레기를 뿌려요' },
+    gather: { name: '채집', icon: '🌿', cap: 4, any: true, why: '풀·나뭇가지·돌·열매를 모아요' },
+    water: { name: '물주기', icon: '💧', cap: 2, specs: ['급수', '재배'], types: ['물', '풀'], why: '밭과 꽃에 물을 줘요' },
+    fish: { name: '낚시', icon: '🎣', cap: 2, specs: ['급수'], types: ['물'], why: '물가에서 물고기를 잡아요' },
+    mine: { name: '채굴', icon: '⛏️', cap: 2, specs: ['분쇄', '땅고르기', '연마'], types: ['바위', '땅', '강철'], why: '돌·광석을 캐요' },
+    craft: { name: '제작·가공', icon: '🛠️', cap: 2, specs: ['점화', '분쇄', '절삭', '건축', '장인', '페인팅'], why: '가공 재료와 물건을 만들어요' },
+    cook: { name: '요리', icon: '🍳', cap: 1, specs: ['점화', '먹보'], why: '음식을 만들어요' },
+    care: { name: '돌봄', icon: '🧡', cap: 2, specs: ['분위기 메이킹', '감정', '하품'], why: '친구·주민을 돌봐요' }
+  };
+  const FRIEND_JOB_ORDER = ['rest', 'sort', 'scatter', 'gather', 'water', 'fish', 'mine', 'craft', 'cook', 'care'];
+  /* 일마다 '무엇을' 고를 수 있는 목록 */
+  const JOB_WHAT = {
+    rest: ['쉬기'],
+    sort: ['전체', '깡통', '빈병', '해진 신발', '타이어', '쓰레기봉투', '과일', '재료', '곤충', '꽃', '쓰레기'],
+    scatter: ['쓰레기'],
+    gather: ['전체', '나뭇가지', '풀', '돌', '점토', '모래', '열매', '버섯'],
+    water: ['밭 작물', '꽃', '전체'],
+    fish: ['전체', '붕어', '잉어', '고등어', '광어', '참치'],
+    mine: ['전체', '돌', '철광석', '은광석', '금광석'],
+    craft: ['가공 재료', '요리'],
+    cook: ['전체', '주먹밥', '샌드위치', '과일주스'],
+    care: ['친밀도', '전체']
+  };
+  /* 분류 화면에서 고를 수 있는 종류(묶음 포함) */
+  const SORT_KIND_UI = [
+    { k: '전체', label: '🗂️ 전체', icon: '🗂️' },
+    { k: '깡통', label: '🥫 깡통', icon: '🥫' },
+    { k: '빈병', label: '🍾 빈병', icon: '🍾' },
+    { k: '해진 신발', label: '👟 해진 신발', icon: '👟' },
+    { k: '타이어', label: '🛞 타이어', icon: '🛞' },
+    { k: '쓰레기봉투', label: '🗑️ 쓰레기봉투', icon: '🗑️' },
+    { k: '과일', label: '🍎 과일', icon: '🍎' },
+    { k: '재료', label: '🌿 재료', icon: '🌿' },
+    { k: '곤충', label: '🐛 곤충', icon: '🐛' },
+    { k: '꽃', label: '🌸 꽃', icon: '🌸' },
+    { k: '쓰레기', label: '🗑️ 쓰레기 전체', icon: '🗑️' }
+  ];
+  function jobDef(job) { return FRIEND_JOBS[job] || FRIEND_JOBS.rest; }
+  function defaultWhat(job) { const l = JOB_WHAT[job]; return (l && l[0]) || '전체'; }
+  /* 그 친구가 그 일을 할 수 있나 — 특기(specs) 또는 타입(types)으로 */
+  function jobAllowed(mon, job) {
+    const d = jobDef(job);
+    if (job === 'rest' || d.any) return true;
+    const sp = monSpecs(mon), ty = monTypeOf(mon);
+    if ((d.specs || []).some(function (s) { return sp.indexOf(s) >= 0; })) return true;
+    if ((d.types || []).some(function (t) { return (ty || []).some(function (x) { return typeCanon(x) === t; }); })) return true;
+    return false;
+  }
+  function jobCount(job, exceptMon) {
+    return hiredList().filter(function (f) { return f.job === job && f.mon !== exceptMon; }).length;
+  }
+  function jobCap(job) { return jobDef(job).cap; }
+  function jobFull(job, exceptMon) { return job !== 'rest' && jobCount(job, exceptMon) >= jobCap(job); }
+  function friendRec(mon) { return hiredList().find(function (f) { return f.mon === mon; }) || null; }
+  /* 친구 기록에 세부 설정 칸을 채워 둔다(옛 저장 — 칸이 없어도 기본값으로 동작) */
+  function friendCfg(f) {
+    if (!f) return null;
+    if (!f.job) f.job = 'rest';
+    if (!f.what || (JOB_WHAT[f.job] && JOB_WHAT[f.job].indexOf(f.what) < 0)) f.what = defaultWhat(f.job);
+    if (!f.zone) f.zone = 'home';
+    if (!f.dest) f.dest = 'home';
+    if (f.ws === undefined) f.ws = '';
+    return f;
+  }
+
+  /* ── 구역(어디서 일할까) — 섬의 실제 위치로 만든다 ── */
+  const ZCACHE = { sig: '', list: [] };
+  function zoneSig() {
+    return (PS.workshops || []).length + '/' + (PS.dorms || []).length + '/' + (PS.farm || []).length + '/' + (W.buildings || []).length;
+  }
+  function tileNear(types, cx, cz, maxR) {
+    let best = null, bd = 1e9;
+    const R = maxR || 160;
+    for (let dz = -R; dz <= R; dz += 2) for (let dx = -R; dx <= R; dx += 2) {
+      const x = Math.round(cx + dx), z = Math.round(cz + dz);
+      if (x < 2 || z < 2 || x > SIZE - 3 || z > SIZE - 3) continue;
+      const i = W.at(x, z); if (i < 0) continue;
+      if (types.indexOf(W.type[i]) < 0) continue;
+      const d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; best = { x: x, z: z }; }
+    }
+    return best;
+  }
+  function zoneList() {
+    const sig = zoneSig();
+    if (ZCACHE.sig === sig && ZCACHE.list.length) return ZCACHE.list;
+    const out = [];
+    const pz = W.buildings.find(function (b) { return b.kind === 'plaza'; });
+    const cx0 = pz ? pz.cx : CX, cz0 = pz ? pz.cy : CY;
+    let hp = { x: cx0, z: cz0 + 6 };
+    try { hp = homeDoorPos(); } catch (e) { }
+    out.push({ id: 'home', label: '집 앞 마당', icon: '🏠', x: hp.x, z: hp.z + 1.2, r: 14 });
+    if (pz) out.push({ id: 'plaza', label: '마을 광장', icon: '🎪', x: pz.cx, z: pz.cy, r: 15 });
+    const shop = W.buildings.find(function (b) { return b.kind === 'shop'; });
+    if (shop) out.push({ id: 'shop', label: '나모상점 앞', icon: '🏪', x: shop.cx, z: shop.ty + shop.h + 3, r: 12 });
+    const mu = W.buildings.find(function (b) { return b.kind === 'museum'; });
+    if (mu) out.push({ id: 'museum', label: '박물관 앞', icon: '🏛️', x: mu.cx, z: mu.ty + mu.h + 3, r: 12 });
+    const camp = W.buildings.find(function (b) { return b.kind === 'camp'; });
+    if (camp) out.push({ id: 'camp', label: '캠핑장', icon: '🏕️', x: camp.cx, z: camp.ty + camp.h + 3, r: 12 });
+    const beach = tileNear([T.SAND, T.SHORE], cx0, cz0, 220);
+    if (beach) out.push({ id: 'beach', label: '해변', icon: '🏖️', x: beach.x + 0.5, z: beach.z + 0.5, r: 18 });
+    const forest = tileNear([T.FOREST, T.GRASS, T.MEADOW], cx0, cz0, 220);
+    if (forest) out.push({ id: 'forest', label: '숲', icon: '🌳', x: forest.x + 0.5, z: forest.z + 0.5, r: 18 });
+    const mine = tileNear([T.ROCK, T.CLIFF], cx0, cz0, 220);
+    if (mine) out.push({ id: 'mine', label: '광산 언덕', icon: '⛏️', x: mine.x + 0.5, z: mine.z + 0.5, r: 18 });
+    const lake = tileNear([T.LAKE, T.RIVER], cx0, cz0, 220);
+    if (lake) out.push({ id: 'lake', label: '강·호수', icon: '🌊', x: lake.x + 0.5, z: lake.z + 0.5, r: 16 });
+    const fp = (PS.farm || [])[0];
+    if (fp) out.push({ id: 'farm', label: '내 밭', icon: '🌾', x: fp.x + 0.5, z: fp.y + 0.5, r: 14 });
+    (PS.workshops || []).forEach(function (w) {
+      out.push({ id: 'ws:' + w.id, label: w.name, icon: '🏭', x: w.tx + w.w / 2, z: w.ty + w.h / 2, r: Math.max(9, w.w * 1.8) });
+    });
+    ZCACHE.sig = sig; ZCACHE.list = out;
+    return out;
+  }
+  function zoneOf(id) {
+    const l = zoneList();
+    return l.find(function (z) { return z.id === id; }) || l[0];
+  }
+
+  /* ── 보관처(어디에 모을까) — 기존 sortDestList 를 넓혀 쓴다 ── */
+  function friendDestListExt(base) {
+    const out = (base || []).slice();
+    const hp = homeDoorPos();
+    out.push({ id: 'storage', label: '집 수납장 🗄️', x: hp.x, z: hp.z + 1.2, store: 'storage' });
+    (PS.dorms || []).forEach(function (d, i) {
+      out.push({ id: 'dorm', label: d.name + ' 창고', x: d.tx + d.w / 2, z: d.ty + d.h + 1.6, store: 'dorm' });
+    });
+    (PS.workshops || []).forEach(function (w) {
+      out.push({ id: 'ws:' + w.id, label: w.name + ' 보관함', x: w.tx + w.w / 2, z: w.ty + w.h + 1.6, store: 'ws:' + w.id });
+    });
+    return out;
+  }
+
+  /* ── 보관함(작업장·기숙사) ── */
+  function stockAdd(store, item) {
+    if (!item) return false;
+    if (store === 'storage') {
+      try { return !!addStorage(item.name, item.icon, item.n || 1, item.cat || '일반'); } catch (e) { return false; }
+    }
+    if (!PS.stock) PS.stock = {};
+    if (!PS.stock[store]) PS.stock[store] = [];
+    const arr = PS.stock[store];
+    const hit = arr.find(function (x) { return x.name === item.name; });
+    if (hit) hit.n += (item.n || 1);
+    else arr.push({ name: item.name, icon: item.icon || '📦', cat: item.cat || '일반', n: item.n || 1 });
+    return true;
+  }
+  function stockList() {
+    const out = [];
+    const add = function (key, label) {
+      const arr = (PS.stock || {})[key] || [];
+      if (!arr.length) return;
+      const total = arr.reduce(function (a, x) { return a + (x.n || 0); }, 0);
+      out.push({ key: key, label: label, items: arr, total: total });
+    };
+    add('dorm', '🛏️ 기숙사 창고');
+    (PS.workshops || []).forEach(function (w) { add('ws:' + w.id, '🏭 ' + w.name + ' 보관함'); });
+    return out;
+  }
+  function stockTake(key) {
+    if (!PS.stock || !PS.stock[key]) return 0;
+    const arr = PS.stock[key];
+    let got = 0;
+    arr.slice().forEach(function (it) {
+      const r = addItem(it.name, it.icon, it.n, { cat: it.cat });
+      if (r && r.ok) { got += it.n; const i = arr.indexOf(it); if (i >= 0) arr.splice(i, 1); }
+      else if (r && r.partial) { }
+    });
+    saveState();
+    try { updateHUD(); } catch (e) { }
+    return got;
+  }
+  /* 모은 물건을 보관처로 — 수납장이 가득 차면 그 자리에 더미로 쌓는다 */
+  function deliverTo(dest, item) {
+    if (!dest || !item) return false;
+    if (dest.store) {
+      if (stockAdd(dest.store, item)) return true;
+    }
+    try { addToPile(dest, item.kind || item.cat || '물건', item.name); } catch (e) { return false; }
+    return true;
+  }
+  function gatherIcon(nm) {
+    const s = String(nm || '');
+    if (/나뭇가지|목재/.test(s)) return '🪵';
+    if (/돌|광석/.test(s)) return '🪨';
+    if (/점토|진흙/.test(s)) return '🧱';
+    if (/모래/.test(s)) return '🏖️';
+    if (/열매|사과|과일/.test(s)) return '🍎';
+    if (/버섯/.test(s)) return '🍄';
+    if (/꽃/.test(s)) return '🌸';
+    return '🌿';
+  }
+
+  /* ── 주인공이 짓는 작업장·기숙사 ── */
+  const FACILITY_DEF = { w: 5, h: 4, dormW: 5, dormH: 4, dormBeds: 8, dormMax: 3 };
+  function facilityList(kind) { return kind === 'dorm' ? (PS.dorms || []) : (PS.workshops || []); }
+  function facilityRec(id) {
+    return (PS.workshops || []).find(function (x) { return x.id === id; }) ||
+      (PS.dorms || []).find(function (x) { return x.id === id; }) || null;
+  }
+  function dormBeds() { return (PS.dorms || []).length * FACILITY_DEF.dormBeds; }
+  function facilityRectOk(bx, bz, w, h) {
+    if (bx < 3 || bz < 3 || bx + w > SIZE - 4 || bz + h > SIZE - 4) return false;
+    for (let z = bz - 1; z <= bz + h; z++) for (let x = bx - 1; x <= bx + w; x++) {
+      if (W.isWater(x, z)) return false;
+      const i = W.at(x, z); if (i < 0) return false;
+      if (W.block[i]) return false;
+      if (W.buildings.some(function (b) { return x >= b.tx - 1 && x < b.tx + b.w + 1 && z >= b.ty - 1 && z < b.ty + b.h + 1; })) return false;
+      if (W.hAt(x, z) < SEA + 0.4) return false;
+    }
+    return true;
+  }
+  function facilityFreeRect(cx, cz, w, h) {
+    for (let r = 0; r < 12; r++) {
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const bx = Math.round(cx + dx), bz = Math.round(cz + dz);
+        if (facilityRectOk(bx, bz, w, h)) return { x: bx, z: bz };
+      }
+    }
+    return null;
+  }
+  function facilityApply(rec) {
+    const bw = rec.w || FACILITY_DEF.w, bh = rec.h || FACILITY_DEF.h;
+    const bx = rec.tx, by = rec.ty;
+    const g = Math.max(SEA + 1.2, W.hAt(bx + bw / 2, by + bh / 2));
+    try { flattenArea(bx - 1, by - 1, bw + 2, bh + 2, g); } catch (e) { }
+    for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+      const i = W.at(bx + xx, by + yy); if (i < 0) continue;
+      W.type[i] = T.PATH; W.block[i] = 1;
+    }
+    const b = {
+      id: rec.id, name: rec.name, kind: rec.kind, job: rec.job || null,
+      w: bw, h: bh, color: rec.color, roof: rec.roof, icon: rec.kind === 'dorm' ? '🛏️' : '🏭',
+      shape: rec.shape || 'box', tx: bx, ty: by, cx: bx + bw / 2, cy: by + bh / 2
+    };
+    const old = W.buildings.findIndex(function (x) { return x.id === rec.id; });
+    if (old >= 0) W.buildings[old] = b; else W.buildings.push(b);
+    try { rebuildBuildings(); } catch (e) { }
+    try { clearEntryProps(b); } catch (e) { }
+    try { W.doors = W.buildings.map(function (bb) { return { x: bb.cx, z: bb.ty + bb.h + 1.6, r: 4.0 }; }); } catch (e) { }
+  }
+  function makeFacilityNow(kind, job) {
+    const want = { x: P.pos.x + dirX() * 8, z: P.pos.z + dirZ() * 8 };
+    const w = kind === 'dorm' ? FACILITY_DEF.dormW : FACILITY_DEF.w;
+    const h = kind === 'dorm' ? FACILITY_DEF.dormH : FACILITY_DEF.h;
+    const spot = facilityFreeRect(want.x, want.z, w, h);
+    if (!spot) return null;
+    const rec = (kind === 'dorm')
+      ? { id: 'dorm' + Date.now(), kind: 'dorm', name: '기숙사 ' + ((PS.dorms || []).length + 1) + '호', tx: spot.x, ty: spot.z, w: w, h: h, color: '#EFE8F7', roof: '#7C6BB0', shape: 'gable' }
+      : { id: 'ws' + Date.now(), kind: 'workshop', job: job, name: jobDef(job).name + ' 작업장', tx: spot.x, ty: spot.z, w: w, h: h, color: '#F0E6D2', roof: '#8A6A4A', shape: 'box' };
+    if (kind === 'dorm') { if (!PS.dorms) PS.dorms = []; PS.dorms.push(rec); }
+    else { if (!PS.workshops) PS.workshops = []; PS.workshops.push(rec); }
+    facilityApply(rec);
+    ZCACHE.sig = '';
+    saveState();
+    try { SND.win && SND.win(); } catch (e) { }
+    toast((kind === 'dorm' ? '🛏️ ' : '🏭 ') + rec.name + ' 완성! — 친구들이 여기서 일하고 쉬어요');
+    try { if (curPanel === 'friend') renderPanel(); } catch (e) { }
+    return rec;
+  }
+  function buildFacility(kind, job, cb) {
+    if (INT.open) return toast('실내에서는 지을 수 없어요 — 섬 밖에서 지어 주세요');
+    if (!G || G.fallback || !worldRoot) return toast('섬이 아직 준비되지 않았어요');
+    if (kind === 'dorm') {
+      if ((PS.dorms || []).length >= FACILITY_DEF.dormMax) return toast('기숙사는 ' + FACILITY_DEF.dormMax + '채까지 지을 수 있어요');
+    } else {
+      if (!job || job === 'rest') return toast('어떤 특기의 작업장인지 골라 주세요');
+      if ((PS.workshops || []).some(function (w) { return w.job === job; }))
+        return toast(jobDef(job).name + ' 작업장은 이미 있어요 — 친구를 그 작업장에 모으면 돼요');
+    }
+    const want = { x: P.pos.x + dirX() * 8, z: P.pos.z + dirZ() * 8 };
+    const w = kind === 'dorm' ? FACILITY_DEF.dormW : FACILITY_DEF.w;
+    const h = kind === 'dorm' ? FACILITY_DEF.dormH : FACILITY_DEF.h;
+    const spot = facilityFreeRect(want.x, want.z, w, h);
+    if (!spot) return toast('지을 빈 땅을 찾지 못했어요 — 조금 넓은 곳에서 다시 해 보세요');
+    askQuiz(function (ok) {
+      if (!ok) { toast('📚 문제를 틀려 공사가 취소됐어요 — 다시 도전!'); return; }
+      const rec = makeFacilityNow(kind, job);
+      if (rec && cb) cb(rec);
+    }, (kind === 'dorm' ? '🛏️ 기숙사 짓기' : '🏭 ' + jobDef(job).name + ' 작업장 짓기'));
+  }
+
+  /* ── 채용한 친구가 섬에 머문다(상주) — 낮에는 일하고 밤·쉬는 날에는 기숙사 ── */
+  const RESID = { list: [], t: 0, et: 0 };
+  const RESID_PER = 22;
+  let RESID_TOAST_T = 0;
+  function residMax() { return Math.max(8, hireCap()); }
+  function residOf(mon) { return RESID.list.find(function (r) { return r.mon === mon; }) || null; }
+  function isRestHour() {
+    let h = 12;
+    try { h = gameHour(); } catch (e) { }
+    return (h < 6.5 || h >= 19.5);
+  }
+  function residentSkip(f) {
+    try { if (SORT_SPAWN.some(function (s) { return s.mon === f.mon; })) return true; } catch (e) { }
+    try { if (SCAT.list.some(function (w) { return w.mon === f.mon; })) return true; } catch (e) { }
+    return false;
+  }
+  function residSpotFor(f) {
+    let want = null;
+    if (f.ws) {
+      const ws = facilityRec(f.ws);
+      if (ws) want = { x: ws.tx + ws.w / 2, z: ws.ty + ws.h + 1.8 };
+    }
+    if (!want) {
+      const d = (PS.dorms || [])[0];
+      if (d) want = { x: d.tx + d.w / 2, z: d.ty + d.h + 1.8 };
+    }
+    if (!want) { const hp = homeDoorPos(); want = { x: hp.x, z: hp.z + 2.2 }; }
+    return navNearestOpen(want.x, want.z, f.mon, 10) || want;
+  }
+  function residTag(r, txt) {
+    try {
+      if (r.tag && r.tag.parent) r.tag.parent.remove(r.tag);
+      r.tag = null;
+      if (!r.obj || !txt) return;
+      const tag = E3D.nameTag(txt, { scale: 0.0044 });
+      tag.position.set(0, 1.95, 0);
+      r.obj.add(tag);
+      r.tag = tag;
+    } catch (e) { }
+  }
+  function residAdopt(f, w) {
+    w.resident = true; w.friendMon = f.mon; w.life = 1e9;
+    const r = { mon: f.mon, name: f.name, wild: w, obj: w.obj, pos: w.pos, home: w.home, phase: '', prodT: Math.random() * 10, tag: null, side: 1 };
+    RESID.list.push(r);
+    residTag(r, '🐾 ' + f.name);
+    return r;
+  }
+  function residSpawn(f) {
+    if (!G || G.fallback || !worldRoot) return null;
+    const p = (window.POKOPIA_BY_ID || {})[f.mon];
+    if (!p) return null;
+    const had = (typeof wilds !== 'undefined') ? wilds.find(function (x) { return x.id === f.mon; }) : null;
+    if (had && had.obj) return residAdopt(f, had);
+    const spot = residSpotFor(f);
+    let obj = null;
+    try { obj = E3D.monSprite(f.mon, 1.25); } catch (e) { obj = null; }
+    if (!obj) return null;
+    try { if (E3D.monAnim) E3D.monAnim(obj, 'idle'); } catch (e) { }
+    obj.position.set(spot.x, Math.max(W.hAt(spot.x, spot.z), SEA), spot.z);
+    worldRoot.add(obj);
+    const w = {
+      id: f.mon, p: p, obj: obj, pos: { x: spot.x, z: spot.z }, home: { x: spot.x, z: spot.z },
+      wet: false, water: false, t: 0, life: 1e9, mode: 'idle', line: Math.floor(Math.random() * 1000),
+      born: Date.now(), resident: true, friendMon: f.mon
+    };
+    wilds.push(w);
+    try { if (window.CRY) CRY.preload([f.mon]); } catch (e) { }
+    return residAdopt(f, w);
+  }
+  function residDrop(r, quiet) {
+    if (!r) return;
+    const i = RESID.list.indexOf(r);
+    if (i >= 0) RESID.list.splice(i, 1);
+    const w = r.wild;
+    if (w) {
+      w.resident = false;
+      const wi = wilds.indexOf(w);
+      if (wi >= 0) wilds.splice(wi, 1);
+      if (w.obj && w.obj.parent) w.obj.parent.remove(w.obj);
+    }
+    if (r.tag && r.tag.parent) r.tag.parent.remove(r.tag);
+    r.tag = null;
+  }
+  function residEnsure() {
+    if (!G || G.fallback || !worldRoot) return RESID.list;
+    const hired = hiredList();
+    RESID.list.slice().forEach(function (r) {
+      const f = friendRec(r.mon);
+      if (!f || !r.wild || wilds.indexOf(r.wild) < 0 || !r.wild.obj || !r.wild.obj.parent) residDrop(r, true);
+    });
+    hired.forEach(function (f) {
+      if (residOf(f.mon)) return;
+      if (residentSkip(f)) return;
+      if (RESID.list.length >= residMax()) return;
+      try { residSpawn(f); } catch (e) { }
+    });
+    return RESID.list;
+  }
+  /* 일하는 자리 — 작업장이 있으면 작업장 앞, 없으면 고른 구역 안 */
+  function residWorkGoal(r, f) {
+    if (f.ws) {
+      const ws = facilityRec(f.ws);
+      if (ws) {
+        const idx = Math.max(0, RESID.list.indexOf(r));
+        const a = (idx / Math.max(1, RESID.list.length)) * Math.PI * 2;
+        return { x: ws.tx + ws.w / 2 + Math.cos(a) * 2.6, z: ws.ty + ws.h + 1.6 + Math.sin(a) * 1.2 };
+      }
+    }
+    const z = zoneOf(f.zone || 'home');
+    const a2 = (r.seedA == null ? (r.seedA = Math.random() * Math.PI * 2) : r.seedA);
+    const rad = Math.min(7, Math.max(1.8, (z.r || 10) * 0.4));
+    return { x: z.x + Math.cos(a2) * rad, z: z.z + Math.sin(a2) * rad };
+  }
+  function residRestGoal(r) {
+    const idx = Math.max(0, RESID.list.indexOf(r));
+    const dorms = PS.dorms || [];
+    const d = dorms.length ? dorms[idx % dorms.length] : null;
+    if (d) {
+      const col = idx % 4, row = Math.floor(idx / 4) % 2;
+      return { x: d.tx + 1 + col * 1.0, z: d.ty + d.h + 1.2 + row * 0.8 };
+    }
+    const hp = homeDoorPos();
+    const a = (idx / Math.max(1, RESID.list.length)) * Math.PI * 2;
+    return { x: hp.x + Math.cos(a) * 2.4, z: hp.z + 1.4 + Math.sin(a) * 2.4 };
+  }
+  /* 일의 결과물 */
+  function jobProduce(f, cfg) {
+    const job = f.job || 'gather';
+    const what = cfg.what || defaultWhat(job);
+    const pickOne = function (l) { return l[Math.floor(Math.random() * l.length)]; };
+    if (job === 'gather' || job === 'sort') {
+      const pool = (what === '전체' || what === '재료') ? ['나뭇가지', '풀', '돌', '열매'] : [what];
+      const nm = pickOne(pool);
+      return { name: nm, icon: gatherIcon(nm), cat: '재료', n: 1 };
+    }
+    if (job === 'mine') {
+      const pool = (what === '전체') ? ['돌', '돌', '철광석', '은광석'] : [what];
+      const nm = pickOne(pool);
+      return { name: nm, icon: nm === '철광석' ? '⛏️' : nm === '은광석' ? '💎' : nm === '금광석' ? '✨' : '🪨', cat: '재료', n: 1 };
+    }
+    if (job === 'fish') {
+      const pool = (what === '전체') ? ['붕어', '잉어', '고등어', '광어', '참치'] : [what];
+      const nm = pickOne(pool);
+      return { name: nm, icon: '🐟', cat: '해양', n: 1 };
+    }
+    if (job === 'cook') {
+      const pool = (what === '전체') ? ['주먹밥', '샌드위치', '과일주스'] : [what];
+      const nm = pickOne(pool);
+      return { name: nm, icon: nm === '샌드위치' ? '🥪' : nm === '주먹밥' ? '🍙' : '🧃', cat: '음식', n: 1 };
+    }
+    if (job === 'craft') {
+      if (what === '요리') return { name: '과일주스', icon: '🧃', cat: '음식', n: 1 };
+      return { name: '목재', icon: '🪵', cat: '재료', n: 1 };
+    }
+    if (job === 'water') return { name: '나무열매', icon: '🍎', cat: '음식', n: 1 };
+    if (job === 'care') return null;
+    if (job === 'scatter') return null;
+    return null;
+  }
+  /* 물주기 — 고른 구역의 밭에 물을 준다 */
+  function waterPlotsInZone(zoneId) {
+    const z = zoneOf(zoneId || 'farm');
+    let n = 0;
+    (PS.farm || []).forEach(function (pl) {
+      if (Math.hypot((pl.x + 0.5) - z.x, (pl.y + 0.5) - z.z) > (z.r || 14)) return;
+      if (pl.watered) return;
+      pl.watered = true; pl.wateredAt = Date.now(); n++;
+    });
+    if (n) { PS.stats.watered = (PS.stats.watered || 0) + n; saveState(); }
+    return n;
+  }
+  /* 돌봄 — 가까운 주민·야생의 친밀도를 올린다 */
+  function careNearby(r) {
+    const cand = [];
+    (PS.villagers || []).forEach(function (id) { cand.push(id); });
+    const pickId = cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
+    if (!pickId) return false;
+    PS.bond = PS.bond || {};
+    if ((PS.bond[pickId] || 0) >= 5) return false;
+    PS.bond[pickId] = (PS.bond[pickId] || 0) + 1;
+    saveState();
+    return true;
+  }
+  function residWorkProduce(r, f, cfg, dt) {
+    r.prodT = (r.prodT || 0) + dt;
+    if (r.prodT < RESID_PER) return;
+    r.prodT = 0;
+    if (f.job === 'water') {
+      const n = waterPlotsInZone((f.zone && String(f.zone).indexOf('farm') >= 0) ? f.zone : 'farm');
+      if (n && performance.now() - RESID_TOAST_T > 7000) {
+        RESID_TOAST_T = performance.now();
+        toast('💧 ' + f.name + '이(가) 밭 ' + n + '곳에 물을 줬어요');
+      }
+      return;
+    }
+    if (f.job === 'care') { careNearby(r); return; }
+    if (f.job === 'scatter') return;
+    const out = jobProduce(f, cfg);
+    if (!out) return;
+    const dest = sortDest(cfg.dest || 'home');
+    if (!deliverTo(dest, out)) return;
+    PS.stats.friendWork = (PS.stats.friendWork || 0) + 1;
+    saveState();
+    if (typeof P !== 'undefined' && dist(P.pos.x, P.pos.z, r.pos.x, r.pos.z) < 26 && performance.now() - RESID_TOAST_T > 6000) {
+      RESID_TOAST_T = performance.now();
+      toast(jobDef(f.job).icon + ' ' + f.name + '이(가) ' + out.name + ' ' + out.n + '개를 ' + dest.label + '에 모았어요');
+    }
+  }
+  function residTick(dt) {
+    if (!G || G.fallback || !RESID.list.length) return;
+    const rest = isRestHour();
+    RESID.list.forEach(function (r) {
+      const f = friendRec(r.mon);
+      if (!f) return;
+      const cfg = friendCfg(f);
+      const phase = (rest || f.job === 'rest') ? 'rest' : 'work';
+      if (r.phase !== phase) {
+        r.phase = phase; r.nav = null; r.navForce = true; r.prodT = 0;
+        residTag(r, (phase === 'rest' ? '💤 ' : (jobDef(f.job).icon + ' ')) + f.name);
+      }
+      const goal = (phase === 'work') ? residWorkGoal(r, f) : residRestGoal(r);
+      if (!goal) return;
+      const d = Math.hypot(goal.x - r.pos.x, goal.z - r.pos.z);
+      if (d > 1.5) {
+        try { workerStep(r, dt, goal.x, goal.z, 2.5); } catch (e) { }
+        if (r.wild) { r.wild.pos.x = r.pos.x; r.wild.pos.z = r.pos.z; }
+      } else if (phase === 'work') {
+        residWorkProduce(r, f, cfg, dt);
+      } else {
+        r.prodT = 0;
+      }
+    });
+  }
+  function residUnhire(f) {
+    const r = residOf(f.mon);
+    if (r) residDrop(r, true);
+    try { sortStopOne(f.mon, true); } catch (e) { }
+  }
   /* ══════════ 38차 · 어지르기 / 분류하기 실제 월드 동작 ══════════
      요구: 어지르기 포켓몬이 실제 쓰레기(깡통·빈병·해진 신발·타이어·쓰레기봉투)와
      과일·제작 재료를 섬 여기저기 뿌리고 다니고, 분류하기 포켓몬은 사용자가 지정한
@@ -45011,6 +46042,9 @@ window.GLBCHAR = (function () {
     const d = LITTER_KINDS.find(function (x) { return x.k === kind; });
     if (d) return d.icon + ' ' + d.k;
     /* 45차 — 예전 묶음 이름(쓰레기·음식·재료)도 아이콘과 함께 보여 준다 */
+    if (kind === '전체') return '🗂️ 전체';
+    if (kind === '곤충') return '🐛 곤충';
+    if (kind === '꽃') return '🌸 꽃';
     if (kind === '쓰레기') return '🗑️ 쓰레기';
     if (kind === '음식') return '🍎 과일';
     if (kind === '재료') return '🌿 제작 재료';
@@ -45451,7 +46485,7 @@ window.GLBCHAR = (function () {
   function sortJobsSaved() { if (!Array.isArray(PS.sortJobs)) PS.sortJobs = []; return PS.sortJobs; }
   function syncSortJobs() {
     PS.sortJobs = SORT_WORKS.map(function (w) {
-      return { mon: w.mon, name: w.name, kind: w.kind, destId: w.dest.id, dest: w.dest, delivered: w.delivered, active: true };
+      return { mon: w.mon, name: w.name, kind: w.kind, zone: w.zone || '', destId: w.dest.id, dest: w.dest, delivered: w.delivered, active: true };
     });
     if (PS.sortJob) PS.sortJob = null;   /* 옛 저장 형식은 비운다 */
   }
@@ -45466,12 +46500,14 @@ window.GLBCHAR = (function () {
     const mu = W.buildings.find(function (b) { return b.kind === 'museum'; });
     if (mu) out.push({ id: 'museum', label: '박물관 앞', x: mu.cx, z: mu.cy + mu.h / 2 + 1.6 });
     out.push({ id: 'here', label: '지금 내 위치', x: P.pos.x, z: P.pos.z });
-    return out;
+    /* 83차 — 집 수납장·기숙사 창고·작업장 보관함까지 보관처로 */
+    return friendDestListExt(out);
   }
   function sortDest(id) {
     const list = sortDestList();
     const d = list.find(function (x) { return x.id === id; }) || list[0];
-    return { id: d.id, label: d.label, x: Math.round(d.x), z: Math.round(d.z) };
+    /* 83차 — 보관처(수납장·기숙사·작업장) 표시를 함께 넘긴다 */
+    return { id: d.id, label: d.label, x: Math.round(d.x), z: Math.round(d.z), store: d.store || '' };
   }
   function sortHelpers() {
     const out = [];
@@ -45691,10 +46727,11 @@ window.GLBCHAR = (function () {
     SORT_LAST_SIG = sig;
     try { if (typeof curPanel !== 'undefined' && curPanel === 'litter' && !INT.open) renderPanel(); } catch (e) { }
   }
-  function sortStart(kind, destId, monId) {
+  function sortStart(kind, destId, monId, zoneId) {
     if (!G || G.fallback) return { ok: false, why: 'no-world' };
     kind = kind || '깡통';
     const dest = sortDest(destId || 'home');
+    const zone = zoneId ? zoneOf(zoneId) : null;
     sortSpawnEnsure();
     /* 44차 — 분류는 '지금 섬에 스폰된 분류 포켓몬'에게만 맡길 수 있다 */
     let spawn = null;
@@ -45709,13 +46746,15 @@ window.GLBCHAR = (function () {
     /* 같은 포켓몬이 이미 분류 중이면 그 일을 새 종류·장소로 바꾼다 */
     const prev = sortWorkOf(mon);
     if (prev) removeSortWork(prev);
-    /* 49차 — 시작 자리가 건물·막힌 칸이면 가까운 걸어갈 수 있는 칸에서 출발한다(갇힘 방지) */
-    const open0 = navNearestOpen(dest.x + 0.5, dest.z + 0.5, mon, 7) || { x: dest.x + 2.2, z: dest.z + 2.2 };
+    /* 49차 — 시작 자리가 건물·막힌 칸이면 가까운 걸어갈 수 있는 칸에서 출발한다(갇힘 방지)
+       83차 — 구역을 골랐으면 그 구역 안에서 출발한다 */
+    const from = zone ? { x: zone.x, z: zone.z } : { x: dest.x, z: dest.z };
+    const open0 = navNearestOpen(from.x + 0.5, from.z + 0.5, mon, 7) || { x: from.x + 2.2, z: from.z + 2.2 };
     const start = { x: open0.x, z: open0.z };
     spawn.pos.x = start.x; spawn.pos.z = start.z;
     if (spawn.obj) spawn.obj.position.set(start.x, Math.max(W.hAt(start.x, start.z), SEA), start.z);
     const w = {
-      mon: mon, name: name, kind: kind, dest: dest, obj: spawn.obj, spawnRef: spawn,
+      mon: mon, name: name, kind: kind, dest: dest, zone: zone ? zone.id : '', obj: spawn.obj, spawnRef: spawn,
       pos: spawn.pos, y: 0, state: 'idle', target: null, scanT: 0,
       carried: 0, delivered: 0, total: litterOnGround().filter(function (g) { return litterGroup(g.name) === kind; }).length,
       t: 0, done: false, side: 1
@@ -45760,8 +46799,14 @@ window.GLBCHAR = (function () {
   /* 45차 — 43차 이전에 '쓰레기·음식·재료'라는 묶음 이름으로 맡겨 둔 작업이
      저장에 남아 있으면 그 이름으로는 아무 물건도 찾지 못해 더미가 쌓이지 않았다.
      묶음 이름은 그 묶음에 속한 모든 종류를 대상으로 본다. */
-  const LITTER_GROUP_OF = { '쓰레기': ['깡통', '빈병', '해진 신발', '타이어', '쓰레기봉투'], '음식': ['과일'], '재료': ['제작 재료'] };
+  const LITTER_GROUP_OF = { '쓰레기': ['깡통', '빈병', '해진 신발', '타이어', '쓰레기봉투'], '음식': ['과일'], '재료': ['제작 재료'],
+    /* 83차 — '전체' 묶음(모든 종류) */
+    '전체': ['깡통', '빈병', '해진 신발', '타이어', '쓰레기봉투', '과일', '제작 재료'], '곤충': [], '꽃': [] };
   function litterKindHit(name, kind) {
+    /* 83차 — 묶음·곤충·꽃까지 고를 수 있다 */
+    if (kind === '전체') return !!litterGroup(name) || /나비|벌|곤충|매미|잠자리|딱정벌레|꽃/.test(String(name || ''));
+    if (kind === '곤충') return /나비|벌|곤충|매미|잠자리|딱정벌레/.test(String(name || ''));
+    if (kind === '꽃') return /꽃/.test(String(name || ''));
     const g = litterGroup(name);
     if (!g) return false;
     if (g === kind) return true;
@@ -45772,9 +46817,12 @@ window.GLBCHAR = (function () {
   var SORT_SKIP = new WeakSet();
   function sortPickTarget(w) {
     let best = null, bd = 1e9;
+    /* 83차 — 구역을 골랐으면 그 구역 안의 물건만 준다 */
+    const zn = w.zone ? zoneOf(w.zone) : null;
     PS.ground.forEach(function (g) {
       if (!litterKindHit(g.name, w.kind)) return;
       try { if (SORT_SKIP.has(g)) return; } catch (e) { }
+      if (zn && Math.hypot((g.x + 0.5) - zn.x, (g.y + 0.5) - zn.z) > (zn.r || 14)) return;
       const d = dist(w.pos.x, w.pos.z, g.x + 0.5, g.y + 0.5);
       if (d < bd && d < 90) { bd = d; best = g; }
     });
@@ -45892,6 +46940,13 @@ window.GLBCHAR = (function () {
     return { x: cx, z: cz };
   }
   function addToPile(dest, kind, itemName) {
+    /* 83차 — 보관처가 수납장·기숙사 창고·작업장 보관함이면 그 안에 바로 넣는다 */
+    if (dest && dest.store) {
+      const nm = itemName || (litterItemFor(kind) || {}).name || kind;
+      const icon = gatherIcon(nm) !== '🌿' ? gatherIcon(nm) : (litterItemFor(kind) || {}).icon || '📦';
+      const cat = (litterItemFor(kind) || {}).cat || '일반';
+      if (stockAdd(dest.store, { name: nm, icon: icon, cat: cat, n: 1 })) return true;
+    }
     if (!Array.isArray(PS.sortPiles)) PS.sortPiles = [];
     let p = PS.sortPiles.find(function (x) { return x.kind === kind && Math.hypot(x.x - dest.x, x.z - dest.z) < 4; });
     if (!p) { const sp = pileSpotNear(dest); p = { x: sp.x, z: sp.z, label: dest.label, kind: kind, count: 0 }; PS.sortPiles.push(p); }
@@ -45977,6 +47032,10 @@ window.GLBCHAR = (function () {
     /* 53차 — 섬의 분류 친구 목록을 실제 스폰과 계속 맞춘다(바뀌면 열린 창도 다시 그린다) */
     try { sortSpawnWatch(dt); } catch (e) { }
     try { sortTick(dt); } catch (e) { }
+    /* 83차 — 채용한 친구가 섬에 머무르며 일하고 기숙사에서 쉬는 동선 */
+    RESID.et = (RESID.et || 0) + dt;
+    if (RESID.et > 2) { RESID.et = 0; try { residEnsure(); } catch (e) { } }
+    try { residTick(dt); } catch (e) { }
   }
   /* ══════════ 42차 · ★ 발굴 흔적 — 화석·유물 (동물의 숲 참고) ══════════
      요구: "포코피아의 드랍 아이템 중 유물과 화석류를 추가 … 아이템이 나오는 곳이나 종류,
@@ -46281,7 +47340,7 @@ window.GLBCHAR = (function () {
         const start = { x: dest.x + 2.2, z: dest.z + 2.2 };
         spawn.pos.x = start.x; spawn.pos.z = start.z;
         if (spawn.obj) spawn.obj.position.set(start.x, Math.max(W.hAt(start.x, start.z), SEA), start.z);
-        const w = { mon: j.mon, name: j.name, kind: j.kind, dest: dest, obj: spawn.obj, spawnRef: spawn,
+        const w = { mon: j.mon, name: j.name, kind: j.kind, zone: j.zone || '', dest: dest, obj: spawn.obj, spawnRef: spawn,
           pos: spawn.pos, y: 0, state: 'idle', target: null, scanT: 0, carried: 0, delivered: j.delivered || 0,
           total: 0, t: 0, done: false, side: 1 };
         spawn.work = w;
@@ -46297,8 +47356,9 @@ window.GLBCHAR = (function () {
     if (!PS.litterSel) PS.litterSel = {};
     if (!PS.litterSel[mon]) {
       const w = sortWorkOf(mon);
-      PS.litterSel[mon] = w ? { k: w.kind, d: w.dest.id } : { k: PS.litterKind || '깡통', d: PS.litterDest || 'home' };
+      PS.litterSel[mon] = w ? { k: w.kind, d: w.dest.id, z: w.zone || '' } : { k: PS.litterKind || '깡통', d: PS.litterDest || 'home', z: '' };
     }
+    if (PS.litterSel[mon].z === undefined) PS.litterSel[mon].z = '';
     return PS.litterSel[mon];
   }
   function panelLitter(body) {
@@ -46336,7 +47396,7 @@ window.GLBCHAR = (function () {
 
     /* ── 분류하기: 지금 섬에 스폰된 분류 친구에게 따로 맡기기 ── */
     body.appendChild(el('div', 'p3p-sec', '🧺 분류하기 — 지금 섬에 스폰된 분류 친구에게 맡기기'));
-    body.appendChild(el('div', 'p3p-note', '분류 포켓몬은 섬에 <b>한 번에 3마리</b>까지 있어요. 포켓몬마다 <b>모을 물건</b>과 <b>모을 장소</b>를 각각 정할 수 있고, <b>지금 섬에 실제로 스폰된 이 친구들에게만</b> 맡길 수 있어요. 맡길 때는 학습문제가 하나 나와요.'));
+    body.appendChild(el('div', 'p3p-note', '분류 포켓몬은 섬에 <b>한 번에 3마리</b>까지 있어요. 포켓몬마다 <b>모을 물건(전체·묶음·곤충·꽃까지)</b> · <b>일할 구역</b> · <b>모을 장소(집 수납장·기숙사 창고·작업장 보관함 포함)</b>를 각각 정할 수 있고, <b>지금 섬에 실제로 스폰된 이 친구들에게만</b> 맡길 수 있어요. 맡길 때는 학습문제가 하나 나와요.'));
     /* 53차 — 맡길 수 있는 대상은 '지금 섬에 실제로 서 있는 분류 특기 개체'뿐이다.
        스폰(3시간 야생 조합·개체 등장/퇴장)이 바뀌면 이 목록도 1.5초 안에 따라 바뀐다. */
     let sh = sortSpawnEnsure().map(function (s) { return { mon: s.mon, name: s.name }; });
@@ -46371,13 +47431,28 @@ window.GLBCHAR = (function () {
       card.appendChild(head);
       const kd = el('div', 'p3p-tools');
       kd.style.cssText = 'flex-wrap:wrap;gap:4px;margin-bottom:4px';
-      LITTER_KINDS.forEach(function (d) {
-        const b = el('button', 'p3p-tab' + (sel.k === d.k ? ' on' : ''), d.icon + ' ' + d.k + ' ' + cnt[d.k]);
+      /* 83차 — 묶음(전체·쓰레기)·곤충·꽃까지 고를 수 있다 */
+      SORT_KIND_UI.forEach(function (d) {
+        const b = el('button', 'p3p-tab' + (sel.k === d.k ? ' on' : ''), d.icon + ' ' + d.k + (cnt[d.k] ? ' ' + cnt[d.k] : ''));
         b.style.cssText = 'font-size:11px;padding:4px 7px';
         b.onclick = function () { sel.k = d.k; saveState(); renderPanel(); };
         kd.appendChild(b);
       });
       card.appendChild(kd);
+      /* 83차 — 어느 구역에서 주울지 */
+      const zd = el('div', 'p3p-tools');
+      zd.style.cssText = 'flex-wrap:wrap;gap:4px;margin-bottom:4px';
+      const zb = el('button', 'p3p-tab' + (sel.z === '' ? ' on' : ''), '🗺️ 섬 전체');
+      zb.style.cssText = 'font-size:11px;padding:4px 7px';
+      zb.onclick = function () { sel.z = ''; saveState(); renderPanel(); };
+      zd.appendChild(zb);
+      zoneList().forEach(function (z) {
+        const b = el('button', 'p3p-tab' + (sel.z === z.id ? ' on' : ''), z.icon + ' ' + z.label);
+        b.style.cssText = 'font-size:11px;padding:4px 7px';
+        b.onclick = function () { sel.z = z.id; saveState(); renderPanel(); };
+        zd.appendChild(b);
+      });
+      card.appendChild(zd);
       const dd = el('div', 'p3p-tools');
       dd.style.cssText = 'flex-wrap:wrap;gap:4px;margin-bottom:5px';
       dests.forEach(function (d) {
@@ -46394,7 +47469,7 @@ window.GLBCHAR = (function () {
         /* 49차 — 분류를 맡길 때도 학습문제를 낸다(문제은행·14일 중복방지 규격) */
         askQuiz(function (qok) {
           if (!qok) { toast('📚 문제를 틀려 분류가 취소됐어요 — 다시 도전!'); return; }
-          const r = sortStart(sel.k, sel.d, h.mon);
+          const r = sortStart(sel.k, sel.d, h.mon, sel.z);
           if (!r.ok) {
             toast(r.why === 'not-spawned' ? '지금 섬에 스폰된 분류 포켓몬에게만 맡길 수 있어요' : '분류를 시작할 수 없어요 (' + r.why + ')');
             return;
@@ -51365,7 +52440,8 @@ window.GLBCHAR = (function () {
         '<b>④ 오른쪽 세로 버튼들(위 → 아래)</b><br>' +
         '🎒 가방 · 📕 도감 · 🗺️ 지도 · 🛠️ 기술 · 🍳 요리 · 🏃 이모트(감정표현) · 🖼️ 앨범 · 📊 진행상황 · 📷 사진 · 👥 친구 · ⚙️ 설정.<br>' +
         '· 가방·수납장은 위의 <b>↕️ 순서 바꾸기</b>로 물건 칸 순서를 원하는 대로 바꿔요(칸을 눌러 고른 뒤 다른 칸 누르기 · 컴퓨터는 끌어다 놓기 · 칸 아래 ◀ ▶). 바꾼 순서는 저장하면 그대로예요.<br>' +
-        '· 손에 든 도구를 <b>🎒 가방에 넣기</b>로 다시 넣으면 <b>원래 있던 그 칸</b>으로 돌아가요(그 칸이 차 있으면 옆으로 밀려 나고, 자리가 없으면 맨 뒤).<br><br>' +
+        '· 손에 든 도구를 <b>🎒 가방에 넣기</b>로 다시 넣으면 <b>원래 있던 그 칸</b>으로 돌아가요(그 칸이 차 있으면 옆으로 밀려 나고, 자리가 없으면 맨 뒤).<br>' +
+        '· <b>가방류</b>(힙색·백팩·토트백·캐리어…)는 가방에서 <b>「👕 입기」</b>로 등에 멜 수 있어요(가방 창에서 <b>벗기</b>).<br><br>' +
         '<b>⑤ 가이드 미션</b><br>' +
         '· 처음 시작하면 화면 위쪽에 <b>다음에 하면 좋은 일</b>이 하나씩 떠요. 그것만 따라 해도 자연스럽게 게임을 익혀요.<br>' +
         '· 로사에게 다시 물어보면 언제든 이 공략을 열 수 있어요(안내소 → 로사).<br><br>' +
@@ -51431,7 +52507,17 @@ window.GLBCHAR = (function () {
         '· 여름 — 매미·사슴벌레·장수풍뎅이·열대어.<br>' +
         '· 가을 — 잠자리·귀뚜라미·단풍·버섯.<br>' +
         '· 겨울 — 눈 토끼·펭귄·얼음 물고기(많이 줄어요).<br>' +
-        '같은 자리에서 계속 잡으면 금방 사라지니, <b>10걸음 이상 이동</b>하며 잡는 게 좋아요.'
+        '같은 자리에서 계속 잡으면 금방 사라지니, <b>10걸음 이상 이동</b>하며 잡는 게 좋아요.' +
+        '<br><br><b>🏝️ 바깥섬(서브섬)에서 캐기 — 83차에 고쳤어요</b><br>' +
+        '바깥섬 20곳의 <b>나무·야자수·작물·꽃·버섯·산호·갈대·풀·광맥·바위</b>에서도 이제 <b>그 섬에서만 나는 재료</b>를 캘 수 있어요.<br>' +
+        '· 🌳 <b>나무 흔들기</b>(빈손 행동) — 나뭇가지·나무. <b>과수원섬·벚꽃섬</b>은 <b>사과·오렌지·복숭아·체리</b>도 함께.<br>' +
+        '· 🌴 <b>야자수 흔들기</b> — <b>야자열매</b>·나뭇가지 (가끔 별조각).<br>' +
+        '· 🌾 <b>작물 수확</b> — 작물밭 앞에서 행동 버튼. <b>농장섬·과수원섬</b>에서는 <b>벼·고구마·배추·무·토마토</b> 같은 작물과 <b>✨ 희귀 작물</b>이 나와요.<br>' +
+        '· ⛏️ <b>바위 캐기·광맥 캐기</b> — 돌·철광석·은·금광석, <b>광물섬</b>에서는 <b>별조각·수정·보석</b>이 더 자주.<br>' +
+        '· 🌸 <b>꽃 꺾기</b> — <b>꽃섬</b>에서는 <b>✨ 희귀 꽃</b>이 나와요(도감에도 등록돼요).<br>' +
+        '· 🍄 버섯·🪸 산호·🌾 갈대·🌿 풀·✨ 섬 소품 — 다가가서 <b>행동 버튼</b>으로 주워요. 버섯섬은 <b>희귀 버섯</b>도 나와요.<br>' +
+        '· 캔 자리는 <b>10분 뒤</b> 다시 자라요. 물가에서도 <b>캘 것이 바로 앞에 있으면</b> 「바다에 들어가기」보다 채집 버튼이 먼저 나와요.<br>' +
+        '· 풀베기·바위깨기 기술도 <b>야자수·광맥</b>에 그대로 쓸 수 있어요.'
     },
     {
       id: 'fossil', t: '④ ★ 발굴 — 유물·화석', h:
@@ -51491,8 +52577,15 @@ window.GLBCHAR = (function () {
         '· 제작한 가구를 가방에서 <b>놓기</b>로 바닥에 설치해요. 설치한 가구는 <b>들기·돌리기·치우기</b>가 가능해요.<br>' +
         '· <b>기본 배치 가구도 자리 바꾸기·치우기</b>가 돼요 — 집에 처음 놓여 있던 침대·책상·수납장도 옮기고 없앨 수 있어요.<br>' +
         '· 바닥에 놓인 소품·주방가전은 <b>「자리 바꾸기」 창에서 탁자·수납장 위로 올리기 / 바닥으로 내리기</b>가 되고, 가구를 옮기면 위에 놓인 물건도 함께 움직여요.<br>' +
-        '· 가구 앞에서 <b>행동하기</b> → <b>앉기 / 눕기</b>(침대·의자).<br>' +
+        '· 가구 앞에서 <b>행동하기</b> → <b>앉기 / 눕기</b>(침대·의자). <b>침대에 누우면 머리를 머리판·베개 쪽</b>에 두고 <b>이불을 펴서 덮어요</b>(일어나면 원래대로). 의자·소파는 <b>등을 등받이에 대고</b> 앉아요 — 가구를 0°·90°·180°·270° 돌려 놓아도 맞아요.<br>' +
+        '· <b>가방류(힙색·럭색·피크닉백·캐리어·파우치·숄더백·크로스백·에코백·토트백·백팩…)</b>는 가방에서 <b>「👕 입기」</b>로 등에 착용할 수 있어요. 가방 창의 <b>「가방 착용 중 · 벗기」</b>로 벗어요.<br>' +
         '· <b>루브도 선생</b>(의상실)에게 가면 가구 <b>염색</b>을 할 수 있어요.<br><br>' +
+        '<b>💡 실내 조명 — 방마다 천장 불</b><br>' +
+        '· 집 안(거실 · 왼쪽/오른쪽/뒤쪽 방 · 2층 · 3층 · 지하)에는 <b>보이지 않는 천장 기본 전등</b>이 있어요.<br>' +
+        '· 실내에서 오른쪽 도구 줄의 <b>💡(켜짐) / 🌙(꺼짐)</b> 버튼을 누르면 <b>지금 서 있는 방</b>의 천장 불이 꺼지고 켜져요.<br>' +
+        '· 불을 끈 방은 <b>어둡게</b> 가라앉고, 그 방에 놓은 <b>스탠드·무드등</b>을 켜면 그 주변만 은은하게 밝아져요.<br>' +
+        '· 방마다 따로 저장돼서 <b>다른 방을 갔다 와도, 새로고침·재입장해도</b> 그대로예요.<br>' +
+        '· 실외의 전등(스탠드·가로등·랜턴 등)은 <b>다가가서 행동 버튼</b>으로 켜고 꺼요. 실내에 놓은 전등은 <b>가구 메뉴</b>에서도 켜고 끌 수 있어요.<br><br>' +
         '<b>토목·건축(안내소)</b><br>' +
         '· 물↔땅, 절벽↔평지, 바닥재 바꾸기.<br>' +
         '· 별·하트·버섯·구름 같은 모양의 집을 짓고, 집은 <b>확장</b>해 계단으로 2·3층, 지하 창고까지 써요.<br><br>' +
@@ -51547,9 +52640,12 @@ window.GLBCHAR = (function () {
         '<b>주민 초대</b><br>' +
         '· <b>캠핑장</b>에 2~3일마다 새 손님이 와요. 손님에게 말을 걸어 <b>「💌 주민으로 모시기」</b>를 누르면 주민이 돼요(최대 10명).<br>' +
         '· 주민은 집을 하나씩 받고 섬을 돌아다녀요.<br><br>' +
-        '<b>포켓몬 친구(채용)</b><br>' +
+        '<b>포켓몬 친구(채용) — 83차에 크게 좋아졌어요</b><br>' +
         '· 친밀도 2 이상인 포켓몬을 <b>쓰다듬기·열매 주기</b>로 더 친해지게 하면 <b>친구로 채용</b>할 수 있어요.<br>' +
-        '· 친구에게 <b>일(채집·가공·쉬기)</b>을 맡길 수 있어요.<br><br>' +
+        '· 채용한 친구는 <b>섬을 떠나지 않고</b> 내가 지어 준 <b>작업장에서 일하고 기숙사에서 쉬어요</b>.<br>' +
+        '· 친구마다 <b>일 · 일할 구역 · 무엇을 모을지 · 어디에 모을지</b>를 따로 정할 수 있어요.<br>' +
+        '· 일(특기)마다 <b>채용 한도</b>가 있어요(예: 분류하기 3마리 · 채집 4마리).<br>' +
+        '· 자세한 사용법은 <b>⑩ 친구 채용 · 작업장 · 기숙사</b> 파트를 봐요.<br><br>' +
         '<b>🗑️ 어지르기 · 🧺 분류하기</b><br>' +
         '· <b>어지르기 특기</b> 포켓몬과 대화하면 <b>「🗑️ 같이 어지르기」</b>가 보여요.<br>' +
         '· 누르면 <b>그 자리 주변에 쓰레기(깡통·빈병·해진 신발·타이어·쓰레기봉투)가 바로 8개 뿌려져요</b>.<br>' +
@@ -51594,12 +52690,71 @@ window.GLBCHAR = (function () {
         '· 과목별 정답 <b>25개</b>면 <b>황금 트로피 가구</b>가 해금 — 가방에서 집에 놓으면 방에 전시돼요.<br><br>' +
         '<b>바이올렛에서도</b> — 테라버스트 게이지(④)·암호 보물상자(⑤)·각성 퀴즈(⑥)·레이드 보호막(⑦)이 있어요. <b>📖 스토리 → 공략</b>의 재미 요소 파트를 봐요.<br>' +
         '<small>빙고·칭호·오답은 포코피아와 바이올렛이 같은 판을 함께 씁니다(저장도 함께).</small>'
+    },
+    /* 83차 — 친구 채용 세분화 · 특기별 작업장 · 기숙사 · 종류별 채용 한도 */
+    {
+      id: 'hire', t: '⑩ 친구 채용 · 작업장 · 기숙사', h:
+        '<b>83차에 친구가 회사원처럼 바뀌었어요</b><br>' +
+        '채용한 친구는 <b>섬을 떠나지 않고</b>, 내가 지어 준 <b>작업장에서 일하고 기숙사에서 쉬어요</b>. 친구마다 <b>무엇을 · 어디서 · 어디에 모을지</b>를 따로 정해 줄 수 있어요.<br><br>' +
+
+        '<b>① 채용하는 법</b><br>' +
+        '1. 친밀도 <b>2 이상</b>인 포켓몬에게 <b>쓰다듬기 · 열매 주기</b>를 해요.<br>' +
+        '2. 오른쪽 <b>👥 친구</b> 창 → 「지금 섬에 있는 포켓몬」에서 <b>채용</b>을 눌러요.<br>' +
+        '3. 채용되면 바로 그 친구의 <b>세부 설정</b> 화면이 열려요 — 일 · 구역 · 무엇을 · 어디에를 정해 주세요.<br><br>' +
+
+        '<b>② 종류별 채용 한도</b><br>' +
+        '친구 창 맨 위에 <b>지금 / 최대</b>가 보여요.<br>' +
+        '· 🧺 분류하기 <b>3</b> · 🗑️ 어지르기 <b>1</b> · 🌿 채집 <b>4</b> · 💧 물주기 <b>2</b> · 🎣 낚시 <b>2</b> · ⛏️ 채굴 <b>2</b> · 🛠️ 제작·가공 <b>2</b> · 🍳 요리 <b>1</b> · 🧡 돌봄 <b>2</b><br>' +
+        '· 한도가 차면 그 일을 고를 때 <b>「○○ 쉬게 하고 맡기기」</b>가 나와요 — 같은 일을 하던 친구를 쉬게 하고 <b>교체</b>할 수 있어요.<br>' +
+        '· 전체 채용 수는 <b>레벨</b>에 따라 늘어나요(기본 2명 → 최대 20명).<br><br>' +
+
+        '<b>③ 친구마다 세부 설정 — 「세부 설정」 버튼</b><br>' +
+        '· <b>① 맡길 일</b> — 분류하기 · 채집 · 물주기 · 낚시 · 채굴 · 제작·가공 · 요리 · 돌봄 · 쉬기. 회색은 그 친구의 특기·타입으로 할 수 없는 일이에요.<br>' +
+        '· <b>② 일할 구역</b> — 집 앞 마당 · 마을 광장 · 나모상점 앞 · 박물관 앞 · 캠핑장 · 해변 · 숲 · 광산 언덕 · 강·호수 · 내 밭 · 내 작업장.<br>' +
+        '· <b>③ 무엇을</b> — 일마다 다르게 골라요(예: 채집 → 나뭇가지·돌·풀·점토·모래·열매·버섯, 채굴 → 돌·철광석·은광석·금광석, 낚시 → 붕어·잉어·고등어…).<br>' +
+        '· <b>④ 어디에 모을지</b> — 집 수납장(🗃️) · 기숙사 창고(🗃️) · 작업장 보관함(🗃️) · 집 앞·상점 앞·광장·박물관 앞(📍, 바닥에 더미로).<br>' +
+        '· <b>⑤ 어느 작업장에 모일지</b> — 같은 특기 친구들이 함께 일할 작업장을 고르면 그 앞으로 모여요.<br><br>' +
+
+        '<b>④ 작업장(공장·사무실) 만들기</b><br>' +
+        '1. 친구 창 → 아래쪽 <b>🏭 특기별 작업장</b>에서 <b>「🏭 ○○ 작업장 짓기」</b>를 눌러요.<br>' +
+        '2. <b>학습문제</b>를 맞히면 내 앞 빈 땅에 바로 지어져요(재료 없음).<br>' +
+        '3. <b>「친구 모으기」</b>를 누르면 그 특기 친구들이 모두 그 작업장으로 모여요.<br>' +
+        '· 작업장은 특기마다 1채예요. 지은 작업장은 지도·섬에 실제 건물로 서고, <b>보관함</b>이 함께 생겨요.<br><br>' +
+
+        '<b>⑤ 기숙사(쉬는 숙소) 만들기</b><br>' +
+        '· 친구 창의 <b>「🛏️ 기숙사 짓기」</b> — 학습문제를 맞히면 <b>침대 8개</b>짜리 기숙사가 지어져요(3채까지 · 24침대).<br>' +
+        '· <b>밤(19:30 ~ 06:30)</b>이 되거나 일을 <b>쉬기</b>로 두면 친구들이 <b>기숙사로 돌아가 쉬어요</b>(머리 위 💤).<br>' +
+        '· 낮에는 각자 고른 <b>작업장·구역으로 걸어가 일하고</b>, 다 모으면 보관처로 옮겨요.<br><br>' +
+
+        '<b>⑥ 친구가 모은 물건 꺼내기</b><br>' +
+        '· 친구 창의 <b>📦 작업장·기숙사 보관함</b>에서 <b>「가져오기」</b>를 누르면 한꺼번에 가방에 들어와요.<br>' +
+        '· <b>집 수납장</b>으로 보내 두면 친구가 모은 물건이 바로 수납장에 차곡차곡 쌓여요(수납장이 가득 차면 그 자리에 더미).<br><br>' +
+
+        '<b>⑦ 분류하기 — 종류 · 구역 · 보관처</b><br>' +
+        '· 「🗑️ 어지르기 · 🧺 분류하기」 판에서 분류 친구마다 <b>종류(전체 · 깡통 · 빈병 · 신발 · 타이어 · 봉투 · 과일 · 재료 · 곤충 · 꽃 · 쓰레기 전체)</b>를 고를 수 있어요.<br>' +
+        '· <b>일할 구역</b>을 고르면 그 구역 안의 물건만 주워요(「🗺️ 섬 전체」도 가능).<br>' +
+        '· <b>보관처</b>를 집 수납장·기숙사 창고·작업장 보관함으로 고르면 바닥 더미 대신 그 안에 모여요.<br>' +
+        '· 분류 친구는 섬에 <b>한 번에 3마리</b>까지예요.<br><br>' +
+
+        '<b>⑧ 하루 동선 예시</b><br>' +
+        '· 🌿 채집 친구 2마리 → <b>숲</b> 구역, 나뭇가지·열매 → <b>집 수납장</b><br>' +
+        '· ⛏️ 채굴 친구 1마리 → <b>광산 언덕</b>, 철광석 → <b>채굴 작업장 보관함</b><br>' +
+        '· 🧺 분류 친구 1마리 → <b>섬 전체</b>, 쓰레기 전체 → <b>분류 작업장 보관함</b><br>' +
+        '· 밤이 되면 모두 기숙사로 돌아가 자요.<br><br>' +
+
+        '<b>⑨ 자주 묻는 질문</b><br>' +
+        '· 친구가 안 보여요 → 친구 창에서 <b>일</b>이 「쉬기」인지, 밤이라 기숙사에 있는지 확인해요.<br>' +
+        '· 친구가 일을 안 해요 → 그 친구의 <b>특기·타입</b>으로 할 수 있는 일인지 확인해요(회색 버튼은 못 하는 일).<br>' +
+        '· 한도가 찼어요 → 같은 일 친구를 <b>쉬게 하고 교체</b>하거나, 친구를 내보내고 새로 채용해요.<br>' +
+        '· 작업장을 지을 땅이 없어요 → 넓은 곳으로 이동한 뒤 다시 지어요.<br>' +
+        '· 모은 물건이 안 보여요 → <b>📦 보관함</b> 또는 <b>집 수납장</b>을 확인해요.<br>' +
+        '· 저장은? → 가방·설정의 <b>💾 저장하기</b>. 작업장·기숙사·친구 설정은 모두 저장되고 재입장해도 그대로예요.'
     }
   ];
   let GUIDE_TAB = 'start';
   function panelGuide(body) {
     body.innerHTML = '';
-    body.appendChild(el('div', 'p3p-info', '🏛️ <b>로사</b>의 게임 공략 — 처음이어도 이대로만 따라 하면 돼요! 아래 <b>9개 파트</b>를 눌러 하나씩 보세요.'));
+    body.appendChild(el('div', 'p3p-info', '🏛️ <b>로사</b>의 게임 공략 — 처음이어도 이대로만 따라 하면 돼요! 아래 <b>' + GUIDE_PARTS.length + '개 파트</b>를 눌러 하나씩 보세요.'));
     const tabs = el('div', 'p3p-tools');
     tabs.style.flexWrap = 'wrap';
     GUIDE_PARTS.forEach(function (p) {
@@ -51896,15 +53051,19 @@ window.GLBCHAR = (function () {
     closePanel(true);
     toast('🏠 ' + spec.name + '에 들어왔어요' + (canDecorate(id) && PS.level >= 5 ? ' · 🎨 꾸미기 가능' : ''));
     try { decoSyncHudBtn(); } catch (e0) { }
+    try { intLightSyncHud(); } catch (eL83) { }
     saveState();
   }
   function leaveInterior(quiet) {
     if (!INT.open) return;
     try { if (DC.on) decoExit(true); } catch (e0) { }
     try { decoSyncHudBtn(); } catch (e1) { }
+    try { intLightSyncHud(); } catch (eL83) { }
     INT.open = false; INT.id = null; INT.npcs = [];
     INT.bounds = null; INT.walkRects = null;     /* 74차 — 실내를 나가면 방 경계를 풀어 야외 이동에 영향이 없게 */
     INT.walls = null; INT.rooms = null;          /* 77차 — 벽 감추기·방 사각형도 함께 정리 */
+    INT.ambient = null; INT.wallPanes = [];      /* 83차 — 실내 밝기 손잡이 정리 */
+    try { intOutLights(null); } catch (eOL) { }  /* 바깥 조명 되돌리기 */
     if (INT.root && G) G.scene.remove(INT.root);
     INT.root = null;
     try { intSkyHide(false); } catch (eS) { }
@@ -52852,6 +54011,117 @@ window.GLBCHAR = (function () {
     showDialog('🏛️ 야부엉 관장의 박물관', body, acts);
   }
 
+  /* ══════════ 83차 — 방마다 '보이지 않는 천장 기본 전등'과 방별 소등 ══════════
+     요구(2026-12-18 #28166): "포코피아 집에 보이지는 않지만 방마다 천장에 기본 전등을
+       만들어서 방마다 끄고 켤수 있게 해줘"
+     · 방(거실·좌/우/뒤 확장 방, 2·3층, 지하)마다 천장 조명(PointLight) 하나와,
+       불을 끄면 그 방을 어둡게 덮는 천장 판(반투명 검정)을 둔다.
+     · 방 키 = intFloorKey(id)+'#'+방 → PS.roomLights 에 켜짐/꺼짐을 저장(재입장·새로고침 유지).
+     · 실내 HUD 도구 줄의 💡/🌙 버튼으로 지금 서 있는 방의 불을 끄고 켠다. */
+  const INT_CEIL = { rooms: {}, sig: '' };
+  function intRoomLabel(k) {
+    return k === 'w' ? '왼쪽 방' : k === 'e' ? '오른쪽 방' : k === 'n' ? '뒤쪽 방' : '거실';
+  }
+  function intRoomLightKey(id, k) { return intFloorKey(id, INT.floor) + '#' + k; }
+  function intRoomLightOn(id, k) {
+    const m = PS.roomLights || {};
+    const v = m[intRoomLightKey(id, k)];
+    return v === undefined ? true : !!v;
+  }
+  function intRoomLightSet(id, k, on) {
+    if (!PS.roomLights) PS.roomLights = {};
+    PS.roomLights[intRoomLightKey(id, k)] = !!on;
+    intRoomLightApply(id, k);
+    saveState();
+  }
+  /* 소등된 방은 그 방 천장 조명을 끄고, '지금 보이는 방'의 실내 밝기(앰비언트)를 낮춰
+     방 전체를 어둡게 만든다. 한 번에 한 방만 보이므로(동숲식) 다른 방에는 영향이 없다.
+     불을 끈 방에 스탠드·무드등을 켜 두면 그 주변만 은은하게 밝게 남는다. */
+  function intRoomLightApply(id, k) {
+    const r = INT_CEIL.rooms[k];
+    if (!r) return;
+    const on = intRoomLightOn(id, k);
+    try { if (r.light) r.light.intensity = on ? (r.base || 1.0) : 0; } catch (e) { }
+    try { intAmbientSync(); } catch (e2) { }
+  }
+  function intAmbientSync() {
+    if (!INT.ambient) return;
+    /* 지금 보이는 방(문가에서는 두 방) 중 하나라도 불이 켜져 있으면 밝게 */
+    let cur = 'main';
+    try { cur = (typeof intCurRoomKey === 'function' ? intCurRoomKey() : 'main'); } catch (e) { cur = 'main'; }
+    const keys = cur ? [cur] : Object.keys(INT_CEIL.rooms || {});
+    let anyOn = false;
+    keys.forEach(function (k) { if (!INT_CEIL.rooms[k] || intRoomLightOn(INT.id, k)) anyOn = true; });
+    const amb = INT.ambient;
+    amb.intensity = anyOn ? 0.55 : 0.07;
+    try { amb.color.setHex(anyOn ? 0xffffff : 0xB9C4E8); } catch (e) { }
+    /* 실내를 덮는 바깥 햇빛·하늘빛도 이 방이 어두울 때만 낮춘다 (밖으로 나가면 원래대로) */
+    intOutLights(anyOn ? null : { hemi: 0.06, sun: 0.03 });
+  }
+  /* 바깥 조명(햇빛·하늘빛) 잠시 낮추기/되돌리기 — 실내 소등 연출용 */
+  function intOutLights(set) {
+    try {
+      if (!G || !G.sun) return;
+      if (set == null) {
+        if (!INT._outL) return;
+        if (G.hemi) G.hemi.intensity = INT._outL.hemi;
+        if (G.sun) G.sun.intensity = INT._outL.sun;
+        INT._outL = null;
+        return;
+      }
+      if (!INT._outL) INT._outL = { hemi: G.hemi ? G.hemi.intensity : 0.85, sun: G.sun ? G.sun.intensity : 1.35 };
+      if (G.hemi) G.hemi.intensity = set.hemi;
+      if (G.sun) G.sun.intensity = set.sun;
+    } catch (e) { }
+  }
+  /* 83차 지침(#28185) — 천장 기본 전등은 '플레이어가 꾸밀 수 있는 건물'에만.
+     우리 집·주민 집(interiorEditable)만 해당하고, 상점·박물관·안내소 같은 공용 건물은 제외. */
+  function intLightAllowed(id) {
+    try { return !!(typeof interiorEditable === 'function' && interiorEditable(id)); } catch (e) { return false; }
+  }
+  function intCeilBuild(id, rooms, RG, WH, wingLights, mainLamp) {
+    INT_CEIL.rooms = {};
+    INT.wallPanes = [];
+    if (!intLightAllowed(id)) { INT_CEIL.sig = ''; try { intOutLights(null); } catch (eOL) { } return; }
+    const list = (rooms && rooms.length) ? rooms : [{ k: 'main', x0: -ROOM.w / 2, x1: ROOM.w / 2, z0: -ROOM.d / 2, z1: ROOM.d / 2 }];
+    list.forEach(function (rm) {
+      const k = rm.k;
+      const light = (k === 'main') ? mainLamp : ((wingLights || {})[k] || null);
+      INT_CEIL.rooms[k] = { light: light || null, base: (k === 'main') ? 1.05 : 0.9 };
+    });
+    /* 보이지 않는 천장 기본 전등 — 방마다 하나(이미 그 방 그룹에 있는 조명을 그대로 쓴다) */
+    ['main', 'w', 'e', 'n'].forEach(function (k) { if (INT_CEIL.rooms[k]) intRoomLightApply(id, k); });
+    INT_CEIL.sig = '';
+  }
+  /* 실내 HUD — 지금 방의 천장 불 켜기/끄기 버튼 */
+  function intLightSyncHud() {
+    try {
+      const tw = document.getElementById('p3-tools');
+      if (!tw) return;
+      let b = document.getElementById('p3-light-btn');
+      if (!INT.open || !INT.id || !intLightAllowed(INT.id)) { if (b) b.style.display = 'none'; return; }
+      const k = (typeof intCurRoomKey === 'function' ? intCurRoomKey() : 'main') || 'main';
+      const on = intRoomLightOn(INT.id, k);
+      if (!b) {
+        b = document.createElement('button');
+        b.id = 'p3-light-btn'; b.className = 'p3-tool';
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          try { if (window.SND && SND.tap) SND.tap(); } catch (e1) { }
+          const kk = (typeof intCurRoomKey === 'function' ? intCurRoomKey() : 'main') || 'main';
+          const was = intRoomLightOn(INT.id, kk);
+          intRoomLightSet(INT.id, kk, !was);
+          intLightSyncHud();
+          toast((was ? '🌙 ' : '💡 ') + intRoomLabel(kk) + ' 천장 불을 ' + (was ? '껐어요' : '켰어요'));
+        });
+        tw.appendChild(b);
+      }
+      b.style.display = '';
+      b.textContent = on ? '💡' : '🌙';
+      b.title = intRoomLabel(k) + ' 천장 불 ' + (on ? '끄기' : '켜기');
+    } catch (e) { }
+  }
+
   function buildInteriorRoom(spec, id) {
     const root = INT.root;
     const fs = (spec.floors && spec.floors[INT.floor]) ? Object.assign({}, spec, spec.floors[INT.floor]) : spec;
@@ -52864,6 +54134,7 @@ window.GLBCHAR = (function () {
     });
     INT.roomGroups = RG; INT.curRoom = 'main';
     let RGC = RG.main;
+    const INT_CEILW = {};   /* 83차 — 확장 방별 천장 전등 */
     const RGADD = function (m) { RGC.add(m); return m; };
     const intGroupOf = function (x, z) { const r = intRoomAt(x, z); return RG[r.k] || RG.main; };
     /* 문틀·문짝처럼 '방 어느 쪽에서도 보여야 하는' 조각 */
@@ -53017,6 +54288,7 @@ window.GLBCHAR = (function () {
         }
         const wl = new THREE.PointLight(fs.light || spec.light || 0xfff2d0, 0.9, 22);
         wl.position.set(cx, 2.6, cz + 0.4); RGADD(wl);
+        INT_CEILW[sd] = wl;   /* 83차 — 방별 천장 전등으로 등록 */
       });
       RGC = RG.main;
       /* 방으로 통하는 문틀 — 문이 난 자리가 한눈에 보이게 */
@@ -53171,7 +54443,11 @@ window.GLBCHAR = (function () {
     exit.position.set(0, 1.1, ROOM.d / 2 - 0.12); exit.rotation.y = Math.PI; RGADD(exit);
     const lamp = new THREE.PointLight(fs.light || spec.light || 0xfff2d0, 1.05, 26);
     lamp.position.set(0, 2.7, 0.5); RGADD(lamp);
-    RGC.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const intAmb = new THREE.AmbientLight(0xffffff, 0.55);
+    RGC.add(intAmb);
+    INT.ambient = intAmb;      /* 83차 — 방 천장 불 소등 시 이 방 밝기를 낮춘다 */
+    /* 83차 — 본석(거실)·확장 방마다 보이지 않는 천장 전등 + 방별 소등 */
+    try { intCeilBuild(id, INT.rooms || [], RG, WH, INT_CEILW, lamp, fs); } catch (eCl) { }
     (fs.props || []).forEach(function (p, pi) {
       const a = String(p).split(':');
       /* 51차 — 기본 가구마다 '층#번호#종류' 키. 옮긴 자리·돌림·치움을 여기서 되살린다 */
@@ -54684,6 +55960,12 @@ window.GLBCHAR = (function () {
     let cur = intCurRoomKey();
     if (DC.on) { try { cur = decoRoomRect().k || cur; } catch (e) { } }
     INT.curRoom = cur;
+    /* 83차 — 방을 남어갈 때마다 천장 불 버튼을 그 방 것으로 바꿈 */
+    if (INT_CEIL.sig !== String(cur) + '|' + String(INT.id)) {
+      INT_CEIL.sig = String(cur) + '|' + String(INT.id);
+      try { intLightSyncHud(); } catch (eL83) { }
+      try { intAmbientSync(); } catch (eL84) { }
+    }
     const vis = function (k) { return cur == null ? true : k === cur; };
     Object.keys(RG).forEach(function (k) {
       const want = vis(k);
@@ -57544,11 +58826,19 @@ window.GLBCHAR = (function () {
     }
     if (k === 'cut') {
       var tr = nearTree(2.8);
+      if (!tr) {
+        var plm = nearNat('palms', 2.9);
+        if (plm) { shakePalmNode(plm); bumpStat('skillUse'); return; }
+      }
       if (!tr) { bumpStat('skillUse'); return toast('🍃 풀베기! 나무·풀을 크게 베어 냈어요 — 가까이에 벨 나무가 있으면 나뭇가지·열매를 얻어요'); }
       gatherTree(tr); bumpStat('skillUse'); return;
     }
     if (k === 'crush') {
       var rk = nearRock(3.4);
+      if (!rk) {
+        var crs = nearNat('crystals', 3.2);
+        if (crs) { mineCrystalNode(crs); bumpStat('skillUse'); return; }
+      }
       if (!rk) { bumpStat('skillUse'); return toast('🪨 바위 주먹! 바위를 내리쳤어요 — 가까이에 바위가 있으면 광석을 캐요'); }
       mineRock(rk); bumpStat('skillUse'); return;
     }
@@ -57820,16 +59110,21 @@ window.GLBCHAR = (function () {
       wildT = 0;
       for (var i = wilds.length - 1; i >= 0; i--) {
         var w = wilds[i];
-        /* 53차 — 분류 친구(내가 부른 개체)는 스스로 떠나지 않는다 — 일하는 중이면 더더욱 */
+        /* 53차 — 분류 친구(내가 부른 개체)는 스스로 떠나지 않는다 — 일하는 중이면 더더욱
+           83차 — 채용해 상주하는 친구는 절대 떠나지 않는다 */
+        if (w.resident) { w.life = 1e9; continue; }
         if (w.sortFriend) { w.life = Math.max(w.life || 0, 120); continue; }
         w.life -= 3.5;
         var far = dist(P.pos.x, P.pos.z, w.pos.x, w.pos.z) > 60;
         if (w.life <= 0 || far) { if (w.obj.parent) w.obj.parent.remove(w.obj); wilds.splice(i, 1); }
       }
-      if (wilds.length < WILD_MAX) spawnWild();
+      /* 83차 — 섬에 머무는 채용 친구는 수가 늘어도 야생 방문은 그대로 찾아오게 한다 */
+      if (wilds.filter(function (x) { return !x.resident; }).length < WILD_MAX) spawnWild();
       try { friendTick(7); } catch (e) { }
     }
     wilds.forEach(function (w) {
+      /* 83차 — 채용해 상주하는 친구는 residTick 이 직접 움직인다 */
+      if (w.resident) return;
       /* 53차 — 분류 작업을 맡은 개체는 작업(sortTickOne)이 직접 움직인다 */
       if (w.sortRef && w.sortRef.work) return;
       w.t += dt;
@@ -59176,6 +60471,257 @@ window.GLBCHAR = (function () {
     },
     leave: function () { leaveInterior(); },
     debug: {
+      /* ══════════ 83차 검증용 — 친구 채용 세분화 · 작업장·기숙사 · 방 천장 불 ══════════ */
+      d83: {
+        state: function () {
+          try { residEnsure(); } catch (eR) { }
+          return {
+            hired: hiredList().length, hireCap: hireCap(), residMax: residMax(),
+            friends: hiredList().map(function (f) { return { mon: f.mon, name: f.name, job: f.job, zone: f.zone, what: f.what, dest: f.dest, ws: f.ws || '' }; }),
+            resid: RESID.list.map(function (r) { return { mon: r.mon, name: r.name, phase: r.phase, x: +r.pos.x.toFixed(1), z: +r.pos.z.toFixed(1) }; }),
+            workshops: (PS.workshops || []).map(function (w) { return { id: w.id, name: w.name, job: w.job, tx: w.tx, ty: w.ty }; }),
+            dorms: (PS.dorms || []).map(function (d) { return { id: d.id, name: d.name, tx: d.tx, ty: d.ty }; }),
+            stock: stockList().map(function (s) { return { key: s.key, total: s.total, items: s.items.map(function (i) { return i.name + ' ' + i.n; }) }; }),
+            piles: (PS.sortPiles || []).map(function (p) { return { kind: p.kind, count: p.count, label: p.label }; }),
+            caps: FRIEND_JOB_ORDER.filter(function (j) { return j !== 'rest'; }).map(function (j) { return { job: j, n: jobCount(j), cap: jobCap(j) }; }),
+            zones: zoneList().map(function (z) { return { id: z.id, label: z.label, x: Math.round(z.x), z: Math.round(z.z), r: z.r }; }),
+            dests: sortDestList().map(function (d) { return { id: d.id, label: d.label, store: d.store || '' }; }),
+            dormsBeds: dormBeds()
+          };
+        },
+        hire: function (mon, job) {
+          const p = (window.POKOPIA_BY_ID || {})[mon];
+          if (!p) return null;
+          if (friendRec(mon)) return friendRec(mon);
+          const rec = { mon: mon, name: p.k, job: job || 'rest', since: dateKey(), zone: 'home', what: defaultWhat(job || 'rest'), dest: 'home', ws: '' };
+          hiredList().push(rec);
+          PS.bond = PS.bond || {}; PS.bond[mon] = 4;
+          saveState();
+          try { residEnsure(); } catch (e) { }
+          return rec;
+        },
+        setJob: function (mon, job) { const f = friendRec(mon); if (!f) return 'no-friend'; applyFriendJob(f, job); return f.job; },
+        setCfg: function (mon, cfg) {
+          const f = friendRec(mon); if (!f) return 'no-friend';
+          if (cfg.zone !== undefined) f.zone = cfg.zone;
+          if (cfg.what !== undefined) f.what = cfg.what;
+          if (cfg.dest !== undefined) f.dest = cfg.dest;
+          if (cfg.ws !== undefined) f.ws = cfg.ws;
+          saveState();
+          return { zone: f.zone, what: f.what, dest: f.dest, ws: f.ws };
+        },
+        buildWs: function (job) { return makeFacilityNow('workshop', job); },
+        buildDorm: function () { return makeFacilityNow('dorm'); },
+        unhire: function (mon) {
+          const f = friendRec(mon); if (!f) return false;
+          residUnhire(f);
+          const i = hiredList().indexOf(f); if (i >= 0) hiredList().splice(i, 1);
+          saveState(); return true;
+        },
+        /* 친구 일을 즉시 여러 번 돌린다(검증용) — 실제 residTick 경로를 그대로 쓴다 */
+        work: function (sec) {
+          const n = Math.max(1, Math.round((sec || 30) * 10));
+          for (let i = 0; i < n; i++) { try { residTick(0.1); } catch (e) { return 'ERR ' + e; } }
+          return RESID.list.map(function (r) { return { mon: r.mon, phase: r.phase, prodT: +r.prodT.toFixed(1) }; });
+        },
+        sleep: function () {
+          RESID.list.forEach(function (r) { r.prodT = RESID_PER; });
+          return RESID_PER;
+        },
+        teleport: function (x, z) { placePlayerAt(x, z); return { x: P.pos.x, z: P.pos.z }; },
+        gotoZone: function (id) { const z = zoneOf(id); placePlayerAt(z.x + 2, z.z + 2); return { id: id, x: Math.round(z.x), z: Math.round(z.z) }; },
+        gotoFacility: function (id) {
+          const r = facilityRec(id); if (!r) return null;
+          placePlayerAt(r.tx + r.w / 2, r.ty + r.h + 4);
+          return { id: id, x: Math.round(r.tx + r.w / 2), z: Math.round(r.ty + r.h + 4) };
+        },
+        stockTake: function (key) { return stockTake(key); },
+        /* 방 천장 불 */
+        roomLights: function () {
+          return Object.keys(INT_CEIL.rooms || {}).map(function (k) {
+            const r = INT_CEIL.rooms[k];
+            return { room: k, label: intRoomLabel(k), on: intRoomLightOn(INT.id, k), intensity: r.light ? +r.light.intensity.toFixed(2) : null,
+              pane: r.pane ? { vis: r.pane.visible, op: +r.pane.material.opacity.toFixed(2) } : null,
+              panes: (r.panes || []).map(function (pp) { return { vis: pp.visible, op: +pp.material.opacity.toFixed(2),
+                x: +pp.position.x.toFixed(2), y: +pp.position.y.toFixed(2), z: +pp.position.z.toFixed(2), par: !!pp.parent }; }) };
+          });
+        },
+        lightSet: function (k, on) { intRoomLightSet(INT.id, k, on); intLightSyncHud(); return this.roomLights(); },
+        lightToggleHud: function () {
+          const b = document.getElementById('p3-light-btn');
+          if (!b) return { err: 'no-btn', open: INT.open };
+          const txt = b.textContent; b.click();
+          return { before: txt, after: (document.getElementById('p3-light-btn') || {}).textContent, rooms: this.roomLights() };
+        },
+        sv: function (key) { return localStorage.getItem(key); },
+        save: function () { try { saveState(); commitState(); return true; } catch (e) { return '' + e; } },
+        enterRoom: function (id) { try { enterInterior(id); return POKO.interior(); } catch (e) { return '' + e; } },
+        leaveRoom: function () { try { leaveInterior(true); return true; } catch (e) { return '' + e; } },
+        lightAllowed: function (id) { return intLightAllowed(id); },
+        /* 서브섬 채집 검증용 — 지금 자리 주변 자연물/행동/실제 채집 */
+        propsNear: function (rad) {
+          const R = rad || 30, out = {};
+          const add = function (k, arr, kx, kz) {
+            if (!arr) return;
+            let n = 0;
+            arr.forEach(function (o) { if (Math.hypot(o.x - P.pos.x, o[kz || 'y'] - P.pos.z) < R) n++; });
+            if (n) out[k] = n;
+          };
+          add('trees', W.trees); add('rocks', W.rocks); add('flowers', W.flowers); add('bushes', W.bushes);
+          ['palms', 'mush', 'corals', 'reeds', 'crops', 'crystals', 'tufts', 'deco'].forEach(function (k) { add(k, W[k]); });
+          return { island: PS.currentIsland || null, pos: { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1) }, counts: out };
+        },
+        nearest: function (kind, maxd) {
+          const list = kind === 'tree' ? W.trees : kind === 'rock' ? W.rocks : kind === 'flower' ? W.flowers
+            : kind === 'crop' ? (W.crops || []) : kind === 'palm' ? (W.palms || []) : kind === 'mush' ? (W.mush || [])
+            : kind === 'crystal' ? (W.crystals || []) : kind === 'coral' ? (W.corals || []) : kind === 'reed' ? (W.reeds || [])
+            : kind === 'tuft' ? (W.tufts || []) : (W.deco || []);
+          let best = null, bd = maxd || 120;
+          (list || []).forEach(function (o) {
+            const d = Math.hypot(o.x - P.pos.x, o.y - P.pos.z);
+            if (d < bd) { bd = d; best = { x: o.x, y: o.y, d: +d.toFixed(2) }; }
+          });
+          return best;
+        },
+        goNear: function (kind, off) {
+          const o = this.nearest(kind, 200);
+          if (!o) return null;
+          const d = off == null ? 1.2 : off;
+          for (let a = 0; a < 16; a++) {
+            const ang = a / 16 * Math.PI * 2;
+            const x = o.x + Math.cos(ang) * d, z = o.y + Math.sin(ang) * d;
+            if (W.isWater(x, z) || blockedStep(x, z)) continue;
+            placePlayerAt(x, z);
+            return { at: { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1) }, target: o, ang: a };
+          }
+          placePlayerAt(o.x + d, o.y);
+          return { at: { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1) }, target: o, ang: -1 };
+        },
+        goInland: function () {
+          const sp = ISL_SPOTS.find(function (x) { return x.id === PS.currentIsland; });
+          if (!sp) return null;
+          const o = navNearestOpen(sp.x, sp.y, 'eevee', 24) || { x: sp.x, z: sp.y };
+          placePlayerAt(o.x, o.z);
+          return { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1) };
+        },
+        actionLabel: function () { try { return contextAction().label; } catch (e) { return '' + e; } },
+        natNear: function (kind) { const n = nearNat(kind, 60); return n ? { arr: n.arr, i: n.i, x: +n.o.x.toFixed(1), z: +n.o.y.toFixed(1), d: +n.d.toFixed(2) } : null; },
+        natGo: function (kind) {
+          const n = nearNat(kind, 60);
+          if (!n) return null;
+          for (let a = 0; a < 24; a++) {
+            const ang = a / 24 * Math.PI * 2;
+            const x = n.o.x + Math.cos(ang) * 1.0, z = n.o.y + Math.sin(ang) * 1.0;
+            if (W.isWater(x, z) || blockedStep(x, z)) continue;
+            placePlayerAt(x, z);
+            return { at: { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1) }, node: { arr: n.arr, i: n.i } };
+          }
+          return null;
+        },
+        natAct: function () { const a = contextAction(); const lab = a.label; a.run(); return lab; },
+        probe: function () {
+          const rk = nearRock(6), cr = nearNat('crystals', 6), tr = nearTree(6), nat = nearNatureNode(6);
+          return { rock: rk ? { d: +rk.d.toFixed(2) } : null, crystal: cr ? { d: +cr.d.toFixed(2), i: cr.i } : null,
+            tree: tr ? +dist(P.pos.x, P.pos.z, tr.x, tr.y).toFixed(2) : null,
+            nat: nat ? { arr: nat.arr, d: +nat.d.toFixed(2) } : null, tile: W.typeAt(P.pos.x, P.pos.z), rockT: T.ROCK, pos: { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1) } };
+        },
+        natGoIdx: function (kind, i) {
+          const it = (W[kind] || [])[i];
+          if (!it) return null;
+          for (let a = 0; a < 24; a++) {
+            const ang = a / 24 * Math.PI * 2;
+            const x = it.x + Math.cos(ang) * 1.0, z = it.y + Math.sin(ang) * 1.0;
+            if (W.isWater(x, z) || blockedStep(x, z)) continue;
+            placePlayerAt(x, z);
+            return { at: { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1) }, node: { x: +it.x.toFixed(1), z: +it.y.toFixed(1), ck: it.ck || null, sl: it.sl == null ? null : it.sl } };
+          }
+          return null;
+        },
+        rarePool: function (group) { return islandPlants(group || '작물', true).map(function (p) { return p.name + '/' + p.rarity; }).slice(0, 10); },
+        findClear: function (kind, rad) {
+          const arr = W[kind] || [];
+          const R2 = rad || 2.8;
+          const sp = ISL_SPOTS.find(function (x) { return x.id === PS.currentIsland; });
+          const others = ['trees', 'rocks', 'flowers', 'palms', 'crops', 'mush', 'corals', 'reeds', 'tufts', 'deco', 'crystals'];
+          let tried = 0;
+          for (let i = 0; i < arr.length && tried < 60; i++) {
+            const it = arr[i];
+            if (natGone(kind, i)) continue;
+            if (sp && Math.hypot(it.x - sp.x, it.y - sp.y) > sp.r) continue;
+            tried++;
+            let ok = true;
+            for (let q = 0; q < others.length && ok; q++) {
+              const k = others[q];
+              if (k === kind) continue;
+              const a2 = W[k] || [];
+              for (let j = 0; j < a2.length; j++) {
+                const o = a2[j];
+                if (Math.hypot(o.x - it.x, o.y - it.y) < R2) { ok = false; break; }
+              }
+            }
+            if (ok) return { i: i, x: +it.x.toFixed(1), z: +it.y.toFixed(1) };
+          }
+          return null;
+        },
+        natFind: function (kind, islandId) {
+          const sp = ISL_SPOTS.find(function (x) { return x.id === islandId; });
+          if (!sp) return null;
+          const arr = W[kind] || [];
+          for (let i = 0; i < arr.length; i++) {
+            const it = arr[i];
+            if (Math.hypot(it.x - sp.x, it.y - sp.y) > sp.r) continue;
+            return { i: i, x: +it.x.toFixed(1), z: +it.y.toFixed(1) };
+          }
+          return null;
+        },
+        natState: function () { return { goneN: Object.keys(PS.goneN || {}), bag: (PS.bag || []).map(function (b) { return b.name + ' ' + b.n; }) }; },
+        natForce: function (kind, fn) { const n = nearNat(kind, 400); if (!n) return null; if (fn === 'crop') harvestCropNode(n); else if (fn === 'palm') shakePalmNode(n); else if (fn === 'crystal') mineCrystalNode(n); else harvestNatureNode(n); return { arr: n.arr, i: n.i }; },
+        natSlotInfo: function (kind) {
+          const arr = W[kind] || [];
+          const out = [];
+          arr.slice(0, 3).forEach(function (it, i) { out.push({ i: i, ck: it.ck || null, sl: it.sl == null ? null : it.sl, hasM: !!it.pm || !!it.pmt }); });
+          return out;
+        },
+        doAct: function () { try { const a = contextAction(); const nm = a.label; a.run(); return nm; } catch (e) { return '' + e; } },
+        bagAll: function () { return (PS.bag || []).map(function (b) { return { name: b.name, n: b.n }; }); },
+        gone: function () { return JSON.parse(JSON.stringify(PS.gone || {})); },
+        islandList: function () {
+          return ISL_SPOTS.map(function (sp, i) {
+            const b = sp.biome || {};
+            return { i: i, id: sp.id, x: Math.round(sp.x), z: Math.round(sp.y), r: Math.round(sp.r), theme: b.theme,
+              crop: b.crop || 0, flowers: b.flowers || 0, rocks: b.rocks || 0, trees: b.trees || 0, crystal: b.crystal || 0,
+              plant: (b.plant || []).slice(0, 4).join('/') };
+          });
+        },
+        setLights: function (o) {
+          if (G && G.sun && o && o.sun != null) G.sun.intensity = o.sun;
+          if (G && G.hemi && o && o.hemi != null) G.hemi.intensity = o.hemi;
+          if (INT.ambient && o && o.amb != null) INT.ambient.intensity = o.amb;
+          return this.lightDebug();
+        },
+        matInfo: function () {
+          const out = [];
+          try {
+            (INT.root ? INT.root.children : []).forEach(function (g) {
+              g.traverse(function (o) { if (o.isMesh && out.length < 12) out.push({ name: o.name || o.type, mat: o.material && o.material.type }); });
+            });
+          } catch (e) { }
+          return out;
+        },
+        lightDebug: function () {
+          return { sun: G && G.sun ? +G.sun.intensity.toFixed(2) : null, hemi: G && G.hemi ? +G.hemi.intensity.toFixed(2) : null,
+            amb: INT.ambient ? +INT.ambient.intensity.toFixed(2) : null, ambColor: INT.ambient ? '#' + INT.ambient.color.getHexString() : null,
+            cur: (typeof intCurRoomKey === 'function' ? intCurRoomKey() : null), open: INT.open, id: INT.id,
+            lamps: (INT.root ? INT.root.getObjectsByProperty('isLight', true).length : null) };
+        },
+        lightsList: function () {
+          const out = [];
+          try {
+            INT.root.traverse(function (o) { if (o.isLight) out.push({ type: o.type, intensity: +o.intensity.toFixed(2), y: +o.position.y.toFixed(1), parent: o.parent ? o.parent.name : '' }); });
+          } catch (e) { }
+          return out;
+        }
+      },
       /* ══════════ 60차 검증용 — 모눈 칸 방꾸미기 · 탁자 위 물품 저장 ══════════ */
       d60: {
         enter: function () { return decoEnter(); },
