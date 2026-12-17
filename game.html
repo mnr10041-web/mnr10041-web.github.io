@@ -42253,6 +42253,23 @@ window.GLBCHAR = (function () {
     saveState();
     toast((on ? '💡 ' : '🌙 ') + rec.name + ' 불을 ' + (on ? '켰어요' : '껐어요'));
   }
+  /* 방 안에서 가까운 전등(놓은 것·붙박이) 찾기 */
+  function interiorLampNear(r) {
+    if (!INT.open || !INT.id) return null;
+    const R = r || 2.4;
+    let best = null, bd = R;
+    const consider = function (it) {
+      if (!it || typeof it.x !== 'number') return;
+      const g = it._obj;
+      if (!(g && g.userData && g.userData.lampGlow && g.userData.lampGlow.length)) return;
+      const d = Math.hypot(P.pos.x - it.x, P.pos.z - it.z);
+      if (d < bd) { bd = d; best = it; }
+    };
+    try { intList().forEach(consider); } catch (e) { }
+    try { (INT.builtin || []).forEach(consider); } catch (e) { }
+    try { (INT.furn || []).forEach(consider); } catch (e) { }
+    return best;
+  }
   /* 밖에 놓은 전등 찾기 — 가까운 것 하나 */
   function lampOutNear(r) {
     const R = r || 2.6;
@@ -54369,6 +54386,15 @@ window.GLBCHAR = (function () {
     const id = INT.id;
     /* 39차 — 가구 위에 앉아/누워 있으면 행동하기가 '벗어나기'가 된다 */
     if (P.sitOn) return { label: '🧍 일어나기·벗어나기', icon: '🧍', run: function () { standUpFromSeat(); } };
+    /* 82차 — 가까이에 전등(붙박이 스탠드·천장등·놓은 램프)이 있으면 불 켜기/끄기가 먼저 */
+    try {
+      const lp = interiorLampNear(2.4);
+      if (lp) {
+        const on0 = lampOnOf(lp);
+        return { label: (on0 ? '🌙 ' : '💡 ') + lp.name + ' 불 ' + (on0 ? '끄기' : '켜기'), icon: '💡',
+          run: function () { toggleLampRec(lp); } };
+      }
+    } catch (eL) { }
     /* 74차 — 박물관에서 나갈 수 없던 원인: 문 앞(남쪽 통로)에 서도 전시대가 더 가까우면
        '전시 둘러보기'가 먼저 떠서 '나가기'가 영영 나오지 않았다(사용자 신고).
        문 앞 구역이면 다른 무엇보다 '나가기'를 먼저 준다. */
@@ -61140,6 +61166,7 @@ window.GLBCHAR = (function () {
         (PS.placed || []).forEach(function (p) { if (isLightName(p.name)) push(p.name, p, p._obj, 'out'); });
         if (INT.open && INT.id) {
           (INT.furn || []).forEach(function (r) { if (r && r._obj) push(r.name, r, r._obj, 'in-furn'); });
+          (INT.builtin || []).forEach(function (r) { if (r && r._obj) push(r.name, r, r._obj, 'in-builtin'); });
           intList().forEach(function (it) { if (it && it._obj) push(it.name, it, it._obj, 'in-decor'); });
         }
         return out;
