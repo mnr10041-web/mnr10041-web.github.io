@@ -40,14 +40,14 @@
 - 게이트 통과 뒤 실제 플레이: 이동·전투·미니게임 정상, JS 오류 0건.
 - **운영 클라우드 슬롯(`jaemin-main`·`master-main`) 쓰기 0회** — `mario.html`은 클라우드 저장(`script.google.com`)을 쓰지 않습니다(`script.google.com` 0건 확인).
 
-## 🎯 포코피아·바이올렛 재미·학습 9종 + 집 안 문짝 열림·닫힘 모션 · `sw.js` VERSION `v-20261217-2510`
+## 🎯 포코피아·바이올렛 재미·학습 9종 + 집 안 문짝 열림·닫힘 모션 · `sw.js` VERSION `v-20261217-2510` → 이어서 `v-20261217-2530`
 
 `game.html` · `sw.js` (포코피아 IIFE + 바이올렛 IIFE — 화면 v81)
 
 | 파일 | SHA-256 (공개·비공개 동일) | 크기 |
 |---|---|---|
 | `game.html` | `c9d2ac46493f61cbcb4faf64b90d8ebcd6e78fd384de15160fb30185ac7cbd31` | 6,311,974B |
-| `sw.js` | `41e2bb313ae9ba637bcd47326da34560d5fbb5118cd837d7e32b082d6d4b3afd` | 61,139B |
+| `sw.js` | `e147cc5f932f26f674384743168d38e3bc53b8c1d0bd7b2c9780a6b70bb1af3e` | 61,139B |
 
 ### 새 공통 칸 `fun81.v1` (재민이·마스터 저장 자동 분리)
 - 학습 빙고·오답 복수전·칭호·황금 트로피·연속 정답은 **한 칸(`fun81.v1`)** 에 저장합니다. head 의 `Storage.prototype` 이름공간이 `master:` 를 자동으로 붙여 주므로 재민이 저장과 마스터 저장이 섞이지 않습니다.
