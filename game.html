@@ -134,7 +134,9 @@
      80차 — 집 확장 방 배치가 재시작하면 거실로 몰리던 버그(방마다 따로 다듬기)·확장 방 꾸미고 나서 집을 못 나가던 문제(문 통로 막이·못 놓는 자리는 원래 자리로)·에어프라이어 등 직접 놓은 물건 선택·가방 회수·동숲식 방별 가시성(들어간 방+통로만 보이고 다른 방은 닫힌 문)·통로 벽 막음 · 시작하자마자 집에 들어가도 실내가 보이게(하늘 해·달이 원점 방 안을 덮던 문제) · 층간 계단을 현관 바깥 좌·우 계단실로(포코피아·바이올렛) */
   /* 81차 — 재미·학습 9종(대성공 퀴즈·주민 퀴즈 부탁·고대 석판·전설 강림 / 테라버스트·암호 보물상자·퀴즈 배틀·각성·레이드 보호막 / 학습 빙고·오답 복수전·칭호·황금 트로피)
      + 집 안 문짝 열림·닫힘 모션 + 로사 공략·바이올렛 공략·설정 안내 반영 */
-  var V = 'v81';
+  /* 82차 — 가방·수납장 순서 바꾸기(포코피아 가방·수납장, 바이올렛 가방·재료 — 저장 유지)
+     + 도구(잠자리채·낚싯대·새총)를 쓰고 다시 가방에 넣으면 원래 있던 칸으로 복귀 */
+  var V = 'v82';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -3019,6 +3021,29 @@ body.home-left .v3pic-head { padding-left: 104px; }
 .p3p-item.empty { background: #FBF6EA; border-style: dashed; color: #cfc4ac; }
 .p3p-item.unknown { background: #F5F1E8; }
 .p3p-item.active { border-color: #6BBF6B; box-shadow: inset 0 0 0 2px #c8f0c8; }
+/* 82차 — 가방·수납장 「순서 바꾸기」 모드 */
+.p3p-item.edit { cursor: grab; touch-action: manipulation; background: #FCF8FF; border-color: #E2D5F4; padding-bottom: 20px; }
+.p3p-item.edit.sel { border-color: #7C5CBF; box-shadow: 0 0 0 3px rgba(124,92,191,.35); background: #F1E8FF; }
+.p3p-item.edit.dragging { opacity: .5; }
+.p3p-item.edit.dragover { border-color: #E0A000; box-shadow: 0 0 0 3px rgba(224,160,0,.30); background: #FFF7E0; }
+.p3p-item .ord { position: absolute; left: 4px; top: 2px; font-size: 9px; font-weight: 900; color: #7C5CBF; }
+.p3p-item.edit .nn { bottom: auto; top: 1px; right: 4px; }
+.p3p-item.edit .dd { bottom: 22px; }
+.p3p-item.edit .dbar { bottom: 20px; }
+.p3p-item .mv { position: absolute; left: 3px; right: 3px; bottom: 2px; display: flex; gap: 3px; }
+.p3p-item .mv button {
+  flex: 1; min-width: 0; padding: 3px 0; border: 1.5px solid #D8CDEB; border-radius: 8px; background: #fff;
+  font: inherit; font-size: 11px; font-weight: 900; line-height: 1; color: #5B4380; cursor: pointer;
+}
+.p3p-item .mv button:disabled { opacity: .28; cursor: default; }
+.p3p-item.edit .nm { font-size: 9.5px; max-height: 22px; overflow: hidden; }
+.p3p-mv { display: flex; gap: 4px; flex: 0 0 auto; }
+.p3p-mv button {
+  width: 30px; height: 30px; border: 1.5px solid #D8CDEB; border-radius: 9px; background: #fff;
+  font: inherit; font-size: 12px; font-weight: 900; color: #5B4380; cursor: pointer; line-height: 1;
+}
+.p3p-mv button:disabled { opacity: .28; cursor: default; }
+.p3p-row.vbag-edit { background: #FCF8FF; border-color: #E2D5F4; }
 
 .p3p-list { display: flex; flex-direction: column; gap: 6px; }
 .p3p-row {
@@ -24180,6 +24205,77 @@ window.HERO3D = (function () {
     }
     return false;
   }
+  /* ══════════ 82차 — 바이올렛 가방·재료 순서 바꾸기 ══════════
+     사용자: "바이올렛 장비창 안에 있는 물건들의 순서를 원하는 대로 바꿀 수 있게"
+     · PS.bag 은 { 이름: 개수 } 라서 순서가 따로 없다 → 보이는 순서를 PS.bagOrder(이름 목록)로 정해 저장한다.
+       재료도 같은 방식(PS.matOrder).
+     · 예전 저장본에는 순서가 없다 — 그때 보이던 순서 그대로 이어 가고, 새로 생긴 물건은 뒤에 붙는다.
+     · 사용/장착 동작은 건드리지 않는다(보이는 순서만 바뀐다). */
+  var VBAG = { edit: false };
+  function vOrderKeys(kind) {
+    var obj = (kind === 'mat' ? (PS.materials || {}) : (PS.bag || {}));
+    var keys = Object.keys(obj);
+    var ord = (kind === 'mat' ? PS.matOrder : PS.bagOrder);
+    if (!Array.isArray(ord)) ord = [];
+    var out = [];
+    ord.forEach(function (k) { if (keys.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k); });
+    keys.forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+    return out;
+  }
+  function vOrderMove(kind, from, to) {
+    var list = vOrderKeys(kind);
+    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return false;
+    var k = list.splice(from, 1)[0];
+    list.splice(to, 0, k);
+    if (kind === 'mat') PS.matOrder = list; else PS.bagOrder = list;
+    save(); renderView();
+    return true;
+  }
+  function vRowsHtml(kind) {
+    var obj = (kind === 'mat' ? (PS.materials || {}) : (PS.bag || {}));
+    var list = vOrderKeys(kind);
+    var icOf = function (k) { return kind === 'mat' ? '🧪' : (k === '몬스터볼' ? '🔴' : k === '상처약' ? '💊' : '🎁'); };
+    return list.map(function (k, i) {
+      var h = '<div class="p3p-row' + (VBAG.edit ? ' vbag-edit' : '') + '" data-list="' + kind + '" data-k="' + esc(k) + '">' +
+        '<span class="ic">' + icOf(k) + '</span><div class="tx"><b>' + esc(k) + '</b></div><span>' + (obj[k] | 0) + '개</span>';
+      if (VBAG.edit) {
+        h += '<span class="p3p-mv">' +
+          '<button type="button" data-mv="-1"' + (i <= 0 ? ' disabled' : '') + ' aria-label="위로">▲</button>' +
+          '<button type="button" data-mv="1"' + (i >= list.length - 1 ? ' disabled' : '') + ' aria-label="아래로">▼</button></span>';
+      }
+      return h + '</div>';
+    }).join('');
+  }
+  function vBagBody(body) {
+    var html = '<div class="p3p-tools"><button class="p3p-tab' + (VBAG.edit ? ' on' : '') + '" id="v3-bag-edit">↕️ 순서 바꾸기</button></div>';
+    if (VBAG.edit) {
+      html += '<div class="p3p-note">↕️ <b>순서 바꾸기</b> — 물건 줄의 <b>▲ ▼</b> 로 한 칸씩 옮겨요. 바꾼 순서는 <b>💾 저장하기</b>를 누르면 다음에도 그대로예요.</div>';
+    }
+    html += (hasRotomGuide()
+      ? '<div class="p3p-sec">📱 특별 아이템</div><div class="p3p-list"><div class="p3p-row" id="v3-rotom-row" style="cursor:pointer"><span class="ic">📱</span><div class="tx"><b>공략 로토무</b><small>게임의 모든 요소 파트별·지역별 공략 — 눌러서 열기</small></div><span>열기 ▶</span></div></div>'
+      : '<div class="p3p-note">🏠 우리 집에서 <b>엄마</b>에게 말을 걸면 「📱 공략 로토무」를 받을 수 있어요.</div>') +
+      '<div class="p3p-sec">가방</div><div class="p3p-list">' + vRowsHtml('bag') + '</div>' +
+      '<div class="p3p-sec">재료</div><div class="p3p-list">' + vRowsHtml('mat') + '</div>';
+    body.innerHTML = html;
+    var rr = body.querySelector('#v3-rotom-row');
+    if (rr) rr.addEventListener('click', function () { openGuideV3(VG.tab || 'basic'); });
+    var eb = body.querySelector('#v3-bag-edit');
+    if (eb) eb.addEventListener('click', function () { VBAG.edit = !VBAG.edit; renderView(); });
+    Array.prototype.forEach.call(body.querySelectorAll('.p3p-row[data-k] button[data-mv]'), function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var row = b.parentNode;
+        while (row && !(row.getAttribute && row.getAttribute('data-k'))) row = row.parentNode;
+        if (!row) return;
+        var kind = (row.getAttribute('data-list') === 'mat') ? 'mat' : 'bag';
+        var k = row.getAttribute('data-k');
+        var from = vOrderKeys(kind).indexOf(k);
+        if (from < 0) return;
+        vOrderMove(kind, from, from + (+b.getAttribute('data-mv')));
+      });
+    });
+  }
+
   function renderView() {
     let p = $('#v3-panel');
     if (!p) { p = el('div', 'p3-panel'); p.id = 'v3-panel'; stage.appendChild(p); }
@@ -24197,18 +24293,8 @@ window.HERO3D = (function () {
     } else if (curView === 'dex') {
       renderDexFullPanel(body);
     } else if (curView === 'bag') {
-      /* 42차 — 장비창(가방)에 「📱 공략 로토무」 — 누르면 전체 공략이 열린다 */
-      body.innerHTML = (hasRotomGuide()
-        ? '<div class="p3p-sec">📱 특별 아이템</div><div class="p3p-list"><div class="p3p-row" id="v3-rotom-row" style="cursor:pointer"><span class="ic">📱</span><div class="tx"><b>공략 로토무</b><small>게임의 모든 요소 파트별·지역별 공략 — 눌러서 열기</small></div><span>열기 ▶</span></div></div>'
-        : '<div class="p3p-note">🏠 우리 집에서 <b>엄마</b>에게 말을 걸면 「📱 공략 로토무」를 받을 수 있어요.</div>') +
-        '<div class="p3p-sec">가방</div><div class="p3p-list">' + Object.keys(PS.bag).map(function (k) {
-        return '<div class="p3p-row"><span class="ic">' + (k === '몬스터볼' ? '🔴' : k === '상처약' ? '💊' : '🎁') + '</span><div class="tx"><b>' + k + '</b></div><span>' + PS.bag[k] + '개</span></div>';
-      }).join('') + '</div>' +
-        '<div class="p3p-sec">재료</div><div class="p3p-list">' + Object.keys(PS.materials).map(function (k) {
-          return '<div class="p3p-row"><span class="ic">🧪</span><div class="tx"><b>' + k + '</b></div><span>' + PS.materials[k] + '개</span></div>';
-        }).join('') + '</div>';
-      const rr = body.querySelector('#v3-rotom-row');
-      if (rr) rr.addEventListener('click', function () { openGuideV3(VG.tab || 'basic'); });
+      /* 82차 — 가방·재료의 보이는 순서를 원하는 대로 바꾸고 저장한다(PS.bagOrder · PS.matOrder) */
+      vBagBody(body);
     } else if (curView === 'craft') {
       const recipes = [
         { n: '몬스터볼', mat: { '철조각': 2, '나무열매': 1 }, out: '몬스터볼', desc: '야생 포켓몬을 잡는 기본 볼' },
@@ -24641,7 +24727,8 @@ window.HERO3D = (function () {
         '<b>화면 보기</b><br>· 화면을 <b>끌면</b> 시선 회전(360° 상하좌우).<br>· 두 손가락으로 확대·축소.<br><br>' +
         '<b>걷기·달리기</b><br>· 왼쪽 조이스틱으로 이동, 끝까지 밀면 <b>달리기</b>.<br>· 컴퓨터: <b>WASD/방향키</b>, 달리기 <b>Shift</b>.<br><br>' +
         '<b>행동 버튼</b><br>· 오른쪽 아래 버튼이 상황에 맞게 <b>대화하기/조사하기/타기/내리기</b>로 바뀝니다.<br>· 컴퓨터: <b>Space/E</b>.<br><br>' +
-        '<b>오른쪽 세로 버튼</b><br>🗺️ 지도 · 📕 도감 · 📖 스토리 · 🎒 가방 · ⚗️ 제작 · 🧬 파티 · 🟣 라이드 · 🦘 점프 · 🏃 달리기 · 🥪 피크닉 · 📊 상태 · 📷 사진 · ⚙️ 설정.<br><br>' +
+        '<b>오른쪽 세로 버튼</b><br>🗺️ 지도 · 📕 도감 · 📖 스토리 · 🎒 가방 · ⚗️ 제작 · 🧬 파티 · 🟣 라이드 · 🦘 점프 · 🏃 달리기 · 🥪 피크닉 · 📊 상태 · 📷 사진 · ⚙️ 설정.<br>' +
+        '· 가방·재료 창은 위의 <b>↕️ 순서 바꾸기</b>로 물건 순서를 바꿀 수 있어요(줄의 ▲ ▼). 바꾼 순서는 저장하면 그대로예요.<br><br>' +
         '<b>🏍️ 미라이돈 라이드(바이크)</b><br>· 스토리에서 <b>미라이돈을 구출</b>하면 해금돼요.<br>· <b>🟣 버튼</b>으로 타고/내리고, 탄 상태에서 <b>🦘 점프</b>로 장애물을 넘어요.<br>· 물 위에서는 <b>수상 라이드</b>로 물을 건너고, 절벽에서는 <b>벽타기</b>가 돼요.<br>· 빠르게 달리다 부딪히면 잠깐 멈추니, 좁은 곳에서는 속도를 줄이세요.<br><br>' +
         '<b>🏫 오렌지 아카데미</b><br>· 지니어 선생님에게 말을 걸면 <b>수업·도감 진행</b>을 확인할 수 있어요.<br>· 클라벨 교장은 스토리 안내를 해 줘요.<br>· 수업을 들으면 <b>테라스탈</b> 사용법을 배워요.' +
         '<br><br><b>자주 막히는 곳</b><br>· 길이 안 보여요 → 지도(🗺️)로 목표 지점 확인, 라이드로 절벽을 넘어 보세요.<br>· 물을 못 건너요 → 미라이돈 구출 후 <b>수상 라이드</b>를 쓰세요.<br>· 방향을 잃었어요 → 남부 초원의 집·아카데미가 기준점이에요.<br>· 저장이 안 된 것 같아요 → 💾 저장하기(또는 「저장하고 나가기」)를 누르면 저장돼요.'
@@ -36820,7 +36907,9 @@ window.GLBCHAR = (function () {
     if (SLOTS[s.cat]) return SLOTS[s.cat];
     const n = String(s.name || '');
     if (/안경|선글라스/.test(n)) return 'glasses';
-    if (/가방|백팩|배낭/.test(n)) return 'bag';
+    /* 82차 — 사용자: "가방같은건 착용할 수 있게 해달라니까 안되네?"
+       이름이 '가방'으로 끝나지 않는 가방(힙색·캐리어·럭색·피크닉백·파우치·숄더백…)도 모두 착용 슬롯으로 */
+    if (/(가방|백팩|배낭|힙색|캐리어|파우치|럭색|숄더백|크로스백|에코백|토트백|슬링백|더플백|보스턴백|메신저백|미니백|피크닉백|보조백|새들백|웨이스트백|백$)/.test(n)) return 'bag';
     if (/양말|삭스/.test(n)) return 'socks';
     if (/신발|스니커즈|부츠|슬리퍼/.test(n)) return 'shoes';
     if (/모자|캡|햇|베레/.test(n)) return 'hat';
@@ -37572,6 +37661,7 @@ window.GLBCHAR = (function () {
     try { updateWaterFx(dt); } catch (e) { }
     try { updateWaterfallTick(dt); } catch (e) { }
     try { updateFires(dt); } catch (e) { }
+    try { updatePropAnims(dt); } catch (eP) { }
     updateTfRings(dt);
     updateDittoAnim(dt);
     updateTransformFx(dt);
@@ -38878,6 +38968,10 @@ window.GLBCHAR = (function () {
     try { const lgd = legendActionHere(); if (lgd) return lgd; } catch (eF81b) { }
     const seat = seatNear(2.1);
     if (seat && !P.swimming) return { label: '🪑 ' + seat.name + '에 앉기', icon: '🪑', run: function () { sitOnSeat(seat); } };
+    /* 82차 — 밖에 놓은 전등 앞이면 불 켜기/끄기 */
+    const lampOut = lampOutNear(2.4);
+    if (lampOut) return { label: (lampOut.lit === false ? '💡 ' : '🌙 ') + lampOut.name + ' 불 ' + (lampOut.lit === false ? '켜기' : '끄기'),
+      icon: '💡', run: function () { toggleLampRec(lampOut); } };
     const fireSel = fireRecNear(2.6);
     if (fireSel && activeSkill() !== 'water') return { label: '🔥 모닥불 끄기', icon: '🔥', run: function () {
       const x = fireSel.x + 0.5, z = fireSel.y + 0.5, y = W.hAt(fireSel.x, fireSel.y);
@@ -41391,15 +41485,23 @@ window.GLBCHAR = (function () {
     f78b(g, 0.93, 0.10, 1.84, W.a, 0, 0.16, 0.02);                       /* 밑판 */
     [[-0.44, -0.86], [0.44, -0.86], [-0.44, 0.90], [0.44, 0.90]].forEach(function (v) { f78b(g, 0.06, 0.12, 0.06, W.b, v[0], 0.06, v[1]); });
     f78b(g, 0.93, 0.17, 1.86, 0xF8F4EA, 0, 0.50, 0.02);                  /* 매트리스 */
-    f78b(g, 0.94, 0.03, 1.87, 0xE8E2D4, 0, 0.415, 0.02);                 /* 매트리스 밑단 */
-    f78b(g, 0.97, 0.11, 1.22, quilt, 0, 0.635, 0.34);                    /* 이불 */
-    f78b(g, 0.97, 0.035, 0.20, 0xFFFFFF, 0, 0.675, -0.28);               /* 이불 접은 단 */
-    f78b(g, 0.99, 0.05, 1.24, quilt, 0, 0.60, 0.34);                     /* 이불 옆자락 */
+    const _matt = f78b(g, 0.94, 0.03, 1.87, 0xE8E2D4, 0, 0.415, 0.02);   /* 매트리스 밑단 */
+    const _bl1 = f78b(g, 0.97, 0.11, 1.22, quilt, 0, 0.635, 0.34);       /* 이불 */
+    const _bl2 = f78b(g, 0.97, 0.035, 0.20, 0xFFFFFF, 0, 0.675, -0.28);  /* 이불 접은 단 */
+    const _bl3 = f78b(g, 0.99, 0.05, 1.24, quilt, 0, 0.60, 0.34);        /* 이불 옆자락 */
+    const _bl4 = [];
     [-0.055, 0.055].forEach(function (z2) {
-      f78b(g, 0.24, 0.012, 0.012, 0xFFFFFF, 0, 0.695, 0.24 + z2);         /* 이불 시접 선 */
+      _bl4.push(f78b(g, 0.24, 0.012, 0.012, 0xFFFFFF, 0, 0.695, 0.24 + z2));   /* 이불 시접 선 */
     });
-    f78puff(g, 0.50, 0.13, 0.30, 0xFFFFFF, 0, 0.655, -0.70);             /* 베개 */
-    f78puff(g, 0.44, 0.09, 0.24, 0xF2F6FA, 0, 0.665, -0.70);
+    const _pil1 = f78puff(g, 0.50, 0.13, 0.30, 0xFFFFFF, 0, 0.655, -0.70);     /* 베개 */
+    const _pil2 = f78puff(g, 0.44, 0.09, 0.24, 0xF2F6FA, 0, 0.665, -0.70);
+    /* 82차 — 눕기: 머리는 베개(z=-0.70) 쪽, 이불은 몸을 덮도록 늘렸다가 일어나면 되돌린다 */
+    try {
+      g.userData.bedInfo = {
+        mattressTop: 0.585, headZ: -0.99, pillowZ: -0.70, pillowTop: 0.72,
+        blanket: [_bl1, _bl2, _bl3].concat(_bl4), pillow: [_pil1, _pil2], quiltCol: quilt
+      };
+    } catch (e) { }
     f78b(g, 1.02, 0.75, 0.07, W.a, 0, 0.52, -0.99);                      /* 머리판 */
     f78b(g, 0.86, 0.52, 0.03, W.c, 0, 0.54, -0.955);
     f78b(g, 1.04, 0.05, 0.10, W.b, 0, 0.90, -0.99);                      /* 머리판 갓 */
@@ -41737,11 +41839,13 @@ window.GLBCHAR = (function () {
       f78b(g, 0.34, 0.22, 0.014, 0x3A4450, 0, 0.11, -0.10, -0.30);
       const p = f78pic(g, scr, 0.30, 0.18, 0, 0.115, -0.086, 0, -0.30);
       p.position.z -= 0.006;
+      try { p.material = p.material.clone(); animRegister(g, 'screen', { mesh: p }); } catch (e) { }
       return true;
     }
     if (/컴퓨터|모니터|데스크탑|피시/.test(n)) {
       f78b(g, 0.56, 0.34, 0.03, 0x2E3742, 0, 0.42, 0);                          /* 모니터 */
-      f78pic(g, scr, 0.52, 0.30, 0, 0.42, 0.018);
+      const pMon = f78pic(g, scr, 0.52, 0.30, 0, 0.42, 0.018);
+      try { pMon.material = pMon.material.clone(); animRegister(g, 'screen', { mesh: pMon }); } catch (e) { }
       f78b(g, 0.05, 0.16, 0.05, 0x5E6A78, 0, 0.19, 0);                          /* 기둥 */
       f78b(g, 0.26, 0.02, 0.16, 0x4A5460, 0, 0.09, 0.02);
       f78b(g, 0.36, 0.015, 0.12, 0xC8D2E0, 0, 0.01, 0.20);                      /* 키보드 */
@@ -41897,6 +42001,9 @@ window.GLBCHAR = (function () {
   /* ═══ 등불 — 스탠드·테이블램프·가로등·랜턴 ═══ */
   function f78Light(g, n) {
     const gloww = 0xFFF3C8;
+    /* 82차 — 켜고 끌 부분(갓·전구·촛불)을 모아 둔다 */
+    const glow = [];
+    const gl = function (mesh) { if (mesh) glow.push(mesh); return mesh; };
     if (/가로등|정원등/.test(n)) {
       f78c(g, 0.17, 0.20, 0.08, 0x4A4F58, 0, 0.04, 0);
       f78c(g, 0.05, 0.065, 2.10, 0x3A4048, 0, 1.09, 0);
@@ -41904,16 +42011,19 @@ window.GLBCHAR = (function () {
       [0, Math.PI / 2].forEach(function (r) {
         const p1 = f78b(g, 0.26, 0.30, 0.02, 0x5A6068, 0, 2.28, 0, 0, r, 0);
         p1.material = f78gm(0xFFF0C0);
+        glow.push(p1);
       });
-      f78b(g, 0.20, 0.20, 0.20, gloww, 0, 2.27, 0);
+      gl(f78b(g, 0.20, 0.20, 0.20, gloww, 0, 2.27, 0));
       f78k(g, 0.19, 0.12, 0x3A4048, 0, 2.48, 0);
+      lampFinish(g, glow);
       return true;
     }
     if (/랜턴|캠핑/.test(n)) {
       f78c(g, 0.09, 0.09, 0.03, 0x3A4048, 0, 0.02, 0);
-      f78c(g, 0.075, 0.075, 0.16, gloww, 0, 0.13, 0);
+      gl(f78c(g, 0.075, 0.075, 0.16, gloww, 0, 0.13, 0));
       f78c(g, 0.08, 0.08, 0.03, 0x3A4048, 0, 0.23, 0);
       f78t(g, 0.09, 0.012, 0x3A4048, 0, 0.30, 0, 0, 0, 0);
+      lampFinish(g, glow);
       return true;
     }
     if (/샹들리에/.test(n)) {
@@ -41925,9 +42035,10 @@ window.GLBCHAR = (function () {
         f78b(g, 0.20, 0.012, 0.02, 0xD9B44C, x / 2, 0.16, z / 2, 0, -a, 0);
         f78c(g, 0.012, 0.012, 0.06, 0xD9B44C, x, 0.20, z);
         f78c(g, 0.026, 0.026, 0.05, 0xE8D9C0, x, 0.26, z);
-        f78c(g, 0.016, 0.016, 0.03, 0xFAF6E0, x, 0.31, z);
-        f78k(g, 0.014, 0.05, 0xFFC864, x, 0.35, z);
+        gl(f78c(g, 0.016, 0.016, 0.03, 0xFAF6E0, x, 0.31, z));
+        gl(f78k(g, 0.014, 0.05, 0xFFC864, x, 0.35, z));
       }
+      lampFinish(g, glow);
       return true;
     }
     if (/테이블램프|무드등|별빛등|달빛등|별등|조명등|램프|전등|스탠드/.test(n)) {
@@ -41936,21 +42047,223 @@ window.GLBCHAR = (function () {
       if (table) {
         f78c(g, 0.075, 0.09, 0.04, 0x8A6A4A, 0, 0.02, 0);
         f78c(g, 0.012, 0.012, 0.22, 0xB0A090, 0, 0.15, 0);
-        f78c(g, 0.11, 0.075, 0.16, accent ? 0xE8DCF8 : 0xFFF2C0, 0, 0.32, 0);
-        f78s(g, 0.045, 0xFFF6D8, 0, 0.28, 0);
-        if (accent) { for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; f78s(g, 0.012, 0xFFF3A8, Math.cos(a) * 0.06, 0.34, Math.sin(a) * 0.06); } }
+        gl(f78c(g, 0.11, 0.075, 0.16, accent ? 0xE8DCF8 : 0xFFF2C0, 0, 0.32, 0));
+        gl(f78s(g, 0.045, 0xFFF6D8, 0, 0.28, 0));
+        if (accent) { for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; gl(f78s(g, 0.012, 0xFFF3A8, Math.cos(a) * 0.06, 0.34, Math.sin(a) * 0.06)); } }
+        lampFinish(g, glow);
         return true;
       }
       /* 스탠드 1.55m — 원형 받침 + 기둥 + 갓 */
       f78c(g, 0.16, 0.18, 0.04, 0x8A8A96, 0, 0.02, 0);
       f78c(g, 0.022, 0.026, 1.30, 0xB8B8C0, 0, 0.67, 0);
       f78c(g, 0.028, 0.028, 0.05, 0x8A8A96, 0, 1.33, 0);
-      f78c(g, 0.16, 0.115, 0.26, accent ? 0xE8DCF8 : 0xFFF2C0, 0, 1.46, 0);
-      f78s(g, 0.055, 0xFFF6D8, 0, 1.40, 0);
-      if (accent) { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; f78s(g, 0.014, 0xFFF3A8, Math.cos(a) * 0.13, 1.50, Math.sin(a) * 0.13); } }
+      gl(f78c(g, 0.16, 0.115, 0.26, accent ? 0xE8DCF8 : 0xFFF2C0, 0, 1.46, 0));
+      gl(f78s(g, 0.055, 0xFFF6D8, 0, 1.40, 0));
+      if (accent) { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; gl(f78s(g, 0.014, 0xFFF3A8, Math.cos(a) * 0.13, 1.50, Math.sin(a) * 0.13)); } }
+      lampFinish(g, glow);
       return true;
     }
     return false;
+  }
+
+  /* ══════════ 82차 — 전등 불 켜기/끄기 + 움직이는 물건의 단순 애니메이션 ══════════
+     사용자: "포코피아의 전등류는 불을 껐다 켰다 할 수 있게 해주고
+              움직이는 시설 등은 해당 움직임을 단순화해서 움직이게 해줘"
+     · 전등: 갓·전구만 재질을 떼어(복제) 켜면 발광 + 빛무리, 끄면 꺼진 색. 쓸데없는 동적 조명을 늘리지 않는다.
+       상태는 배치 기록(실내 it.lit · 실외 p.lit · 붙박이 가구 PS.lampOff)에 남아 다시 들어와도 그대로다.
+     · 움직임: 시계 초침 회전 · 분수 물줄기 오르내림 · 모빌 회전 · 전등 불빛 일렁임 · TV 화면 점멸 —
+       모두 회전·이동·색만 바꾸는 가장 가벼운 방식이라 태블릿에서도 부담이 없다. */
+  var PROP_ANIMS = [];
+  function animRegister(g, kind, data) {
+    if (!g || !window.THREE) return null;
+    try {
+      var rec = { g: g, kind: kind, t: Math.random() * 8, data: data || null };
+      PROP_ANIMS.push(rec);
+      if (PROP_ANIMS.length > 600) PROP_ANIMS.splice(0, PROP_ANIMS.length - 600);
+      g.userData = g.userData || {};
+      g.userData.animRec = rec;
+      return rec;
+    } catch (e) { return null; }
+  }
+  function updatePropAnims(dt) {
+    var n = PROP_ANIMS.length;
+    if (!n) return;
+    var dead = false;
+    for (var i = 0; i < n; i++) {
+      var a = PROP_ANIMS[i];
+      if (!a || !a.g) { dead = true; continue; }
+      var g = a.g;
+      if (!g.parent) { dead = true; continue; }
+      a.t += dt;
+      var t = a.t;
+      try {
+        if (a.kind === 'lamp') {
+          var lit = g.userData.lampOn !== false;
+          var sp = g.userData.lampSprite;
+          if (sp && sp.visible !== lit) sp.visible = lit;
+          if (lit) {
+            var k = 0.90 + Math.sin(t * 2.3 + i) * 0.07 + Math.sin(t * 6.7 + i * 2) * 0.03;
+            var gl2 = g.userData.lampGlow || [];
+            for (var j = 0; j < gl2.length; j++) {
+              var mm = gl2[j].material;
+              if (mm && mm.emissive) { try { mm.emissiveIntensity = 0.72 * k; } catch (e) { } }
+            }
+            if (sp) { var ss = 1 + Math.sin(t * 2.3 + i) * 0.05; sp.scale.set(1.05 * ss, 1.05 * ss, 1); }
+          }
+        } else if (a.kind === 'clockhand') {
+          var hd = a.data && a.data.mesh;
+          if (hd) hd.rotation.z = -((t % 60) / 60) * Math.PI * 2;
+        } else if (a.kind === 'spin') {
+          var sm = a.data && a.data.mesh;
+          if (sm) sm.rotation.y = t * ((a.data && a.data.speed) || 0.6);
+        } else if (a.kind === 'pulse') {
+          var pm = a.data && a.data.mesh;
+          if (pm) {
+            var pk = 1 + Math.sin(t * ((a.data && a.data.rate) || 3)) * ((a.data && a.data.amp) || 0.08);
+            pm.scale.set((a.data && a.data.baseX) || 1, pk, (a.data && a.data.baseZ) || 1);
+          }
+        } else if (a.kind === 'screen') {
+          var cm = a.data && a.data.mesh;
+          if (cm && cm.material && cm.material.color) {
+            var cb = 0.88 + Math.abs(Math.sin(t * 4.7 + i)) * 0.12;
+            cm.material.color.setRGB(cb, cb, cb * 0.97);
+          }
+        } else if (a.kind === 'flame') {
+          var fm = a.data && a.data.mesh;
+          if (fm) {
+            var fk = 0.86 + Math.sin(t * 9 + i) * 0.12 + Math.sin(t * 21 + i) * 0.05;
+            fm.scale.set(fk, 1.04 - fk * 0.08, fk);
+          }
+        }
+      } catch (e) { }
+    }
+    if (dead) {
+      PROP_ANIMS = PROP_ANIMS.filter(function (x) { return x && x.g && x.g.parent; });
+    }
+  }
+  /* 전등 부품 준비 — 재질을 복제해 두어야 한 전등만 껐다 켤 수 있다 */
+  function lampFinish(g, glow) {
+    try {
+      if (!g || !glow || !glow.length) return;
+      const list = [];
+      glow.forEach(function (mesh) {
+        if (!mesh || !mesh.material) return;
+        try {
+          mesh.material = mesh.material.clone();
+          mesh.userData.lampBaseCol = mesh.material.color.getHex();
+        } catch (e) { }
+        list.push(mesh);
+      });
+      g.userData.lampGlow = list;
+      let cx = 0, cy = 0, cz = 0;
+      list.forEach(function (m) { cx += m.position.x; cy += m.position.y; cz += m.position.z; });
+      g.userData.lampGlowPos = { x: cx / list.length, y: cy / list.length, z: cz / list.length };
+    } catch (e) { }
+  }
+  var LIGHT_NAME_RE = /(가로등|정원등|랜턴|샹들리에|테이블램프|무드등|별빛등|달빛등|별등|조명등|램프|전등|스탠드)/;
+  function isLightName(n) { return LIGHT_NAME_RE.test(String(n || '')); }
+  var LAMP_SPR_MAT = null;
+  function lampSpriteMat() {
+    if (LAMP_SPR_MAT || !window.THREE) return LAMP_SPR_MAT;
+    try {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      var c = cv.getContext('2d');
+      var gr = c.createRadialGradient(32, 32, 1, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,242,196,0.92)');
+      gr.addColorStop(0.42, 'rgba(255,214,132,0.34)');
+      gr.addColorStop(1, 'rgba(255,200,90,0)');
+      c.fillStyle = gr; c.beginPath(); c.arc(32, 32, 32, 0, 7); c.fill();
+      var tex = new THREE.CanvasTexture(cv);
+      try { tex.colorSpace = THREE.SRGBColorSpace; } catch (e) { }
+      LAMP_SPR_MAT = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    } catch (e) { LAMP_SPR_MAT = null; }
+    return LAMP_SPR_MAT;
+  }
+  function lampDimHex(hex) {
+    var r = (hex >> 16) & 255, g2 = (hex >> 8) & 255, b = hex & 255;
+    r = Math.round(r * 0.46); g2 = Math.round(g2 * 0.46); b = Math.round(b * 0.44);
+    return ((r & 255) << 16) | ((g2 & 255) << 8) | (b & 255);
+  }
+  /* 전등 켜기/끄기 — 발광·빛무리·조명 세기를 한 번에 바꾼다 */
+  function lampApply(g, on) {
+    if (!g || !g.userData) return false;
+    const lit = !!on;
+    g.userData.lampOn = lit;
+    if (g.userData.lampLight) {
+      try { g.userData.lampLight.intensity = lit ? (g.userData.lampLightBase || 0.5) : 0; } catch (e) { }
+    }
+    const list = g.userData.lampGlow || [];
+    list.forEach(function (mesh) {
+      const m = mesh.material; if (!m || !m.color) return;
+      const base = (mesh.userData.lampBaseCol != null) ? mesh.userData.lampBaseCol : m.color.getHex();
+      if (m.emissive) {
+        try { m.emissive.setHex(lit ? 0xFFE08A : 0x000000); m.emissiveIntensity = lit ? 0.8 : 0; } catch (e) { }
+        try { m.color.setHex(lit ? base : lampDimHex(base)); } catch (e) { }
+      } else {
+        try { m.color.setHex(lit ? base : lampDimHex(base)); } catch (e) { }
+      }
+    });
+    try {
+      const p = g.userData.lampGlowPos;
+      if (p && window.THREE) {
+        if (!g.userData.lampSprite) {
+          const mat = lampSpriteMat();
+          if (mat) {
+            const sp = new THREE.Sprite(mat);
+            sp.position.set(p.x, p.y, p.z);
+            sp.scale.set(1.05, 1.05, 1);
+            g.add(sp);
+            g.userData.lampSprite = sp;
+          }
+        }
+        if (g.userData.lampSprite) g.userData.lampSprite.visible = lit;
+      }
+    } catch (e) { }
+    if (list.length && !g.userData.lampAnim) g.userData.lampAnim = animRegister(g, 'lamp');
+    return list.length > 0;
+  }
+  function hasLampParts(rec) {
+    try { return !!(rec && rec._obj && rec._obj.userData && rec._obj.userData.lampGlow && rec._obj.userData.lampGlow.length); } catch (e) { return false; }
+  }
+  function lampOnOf(rec) {
+    try {
+      if (!rec) return true;
+      if (rec.builtin) {
+        const m = PS.lampOff || {};
+        return m['b:' + (INT.id || '') + ':' + (rec.key || rec.name)] !== 1;
+      }
+      return rec.lit !== false;
+    } catch (e) { return true; }
+  }
+  function lampSetRec(rec, on) {
+    if (!rec) return;
+    if (rec.builtin) {
+      PS.lampOff = PS.lampOff || {};
+      const k = 'b:' + (INT.id || '') + ':' + (rec.key || rec.name);
+      if (on) delete PS.lampOff[k]; else PS.lampOff[k] = 1;
+    } else {
+      rec.lit = !!on;
+    }
+  }
+  function toggleLampRec(rec) {
+    if (!rec) return;
+    const on = !lampOnOf(rec);
+    lampSetRec(rec, on);
+    lampApply(rec._obj, on);
+    saveState();
+    toast((on ? '💡 ' : '🌙 ') + rec.name + ' 불을 ' + (on ? '켰어요' : '껐어요'));
+  }
+  /* 밖에 놓은 전등 찾기 — 가까운 것 하나 */
+  function lampOutNear(r) {
+    const R = r || 2.6;
+    let best = null, bd = R;
+    (PS.placed || []).forEach(function (p) {
+      if (!p || p.onTop) return;
+      if (!isLightName(p.name)) return;
+      const d = Math.hypot(P.pos.x - (p.x + 0.5), P.pos.z - (p.y + 0.5));
+      if (d <= bd) { bd = d; best = p; }
+    });
+    return best;
   }
 
   /* ═══ 화분·장식·그림·러그 ═══ */
@@ -42012,6 +42325,15 @@ window.GLBCHAR = (function () {
       });
       f78c(g, 0.17, 0.17, 0.05, 0xC8A06A, 0, 0.17, 0, Math.PI / 2, 0, 0);
       f78pic(g, face, 0.30, 0.30, 0, 0.17, 0.028);
+      /* 82차 — 째깍째깍 도는 초침(가장 가벼운 회전 하나) */
+      try {
+        const piv = new THREE.Group();
+        piv.position.set(0, 0.17, 0.034);
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.115, 0.006), f78m(0xD24A2A));
+        hand.position.y = 0.052;
+        piv.add(hand); g.add(piv);
+        animRegister(g, 'clockhand', { mesh: piv });
+      } catch (e) { }
       return true;
     }
     if (/러그|카펫|깔개/.test(n)) {
@@ -42075,7 +42397,9 @@ window.GLBCHAR = (function () {
       f78c(g, 0.24, 0.20, 0.06, 0xC8CED4, 0, 0.62, 0);
       f78c(g, 0.21, 0.21, 0.03, 0x8FD8EE, 0, 0.64, 0);
       f78c(g, 0.10, 0.16, 0.08, 0x8FD8EE, 0, 0.70, 0);
-      f78c(g, 0.014, 0.014, 0.20, 0xBFE8F8, 0, 0.80, 0, 0, 0, 0);
+      const jet = f78c(g, 0.014, 0.014, 0.20, 0xBFE8F8, 0, 0.80, 0, 0, 0, 0);
+      /* 82차 — 물줄기가 살짝 오르내린다 */
+      try { animRegister(g, 'pulse', { mesh: jet, amp: 0.16, rate: 3.4, baseX: 1, baseZ: 1 }); } catch (e) { }
       return true;
     }
     if (/촛대|양초/.test(n)) {
@@ -42088,12 +42412,15 @@ window.GLBCHAR = (function () {
     }
     if (/모빌/.test(n)) {
       f78c(g, 0.08, 0.09, 0.03, 0xC8A06A, 0, 0.015, 0);
-      f78c(g, 0.010, 0.010, 0.34, 0xB0A090, 0, 0.19, 0);
+      /* 82차 — 매달린 부분만 천천히 돈다(받침은 그대로) */
+      const pivM = new THREE.Group(); g.add(pivM);
+      f78c(pivM, 0.010, 0.010, 0.34, 0xB0A090, 0, 0.19, 0);
       for (let i = 0; i < 3; i++) {
         const a = i / 3 * Math.PI * 2;
-        f78s(g, 0.045, [0xE88AB8, 0xF2D44F, 0x8AC0E8][i], Math.cos(a) * 0.13, 0.34 + i * 0.03, Math.sin(a) * 0.13);
-        f78c(g, 0.004, 0.004, 0.18, 0xB0A090, Math.cos(a) * 0.13, 0.26, Math.sin(a) * 0.13);
+        f78s(pivM, 0.045, [0xE88AB8, 0xF2D44F, 0x8AC0E8][i], Math.cos(a) * 0.13, 0.34 + i * 0.03, Math.sin(a) * 0.13);
+        f78c(pivM, 0.004, 0.004, 0.18, 0xB0A090, Math.cos(a) * 0.13, 0.26, Math.sin(a) * 0.13);
       }
+      try { animRegister(g, 'spin', { mesh: pivM, speed: 0.55 }); } catch (e) { }
       return true;
     }
     if (/풍경|터피|리본|미니어처/.test(n)) {
@@ -44751,7 +45078,8 @@ window.GLBCHAR = (function () {
     return null;
   }
   function navPath(sx, sz, tx, tz, mon) {
-    const LIM = 3000;
+    /* 82차 — 3000칸까지만 찾다 보니 건물이 많은 곳에서는 길을 못 찾고 곧장 걸어가 박혔다 → 넉넉히 */
+    const LIM = 16000;
     const sxi = Math.floor(sx), szi = Math.floor(sz);
     let txi = Math.floor(tx), tzi = Math.floor(tz);
     if (!navCellOk(txi, tzi, mon)) {
@@ -44790,28 +45118,54 @@ window.GLBCHAR = (function () {
     if (out.length) out[out.length - 1] = { x: tx, z: tz };
     return out;
   }
+  /* ══════════ 82차 — 일꾼(분류·어지르기) 포켓몬이 건물에 막혀 멈추는 문제 근본 수정 ══════════
+     사용자: "분류 포켓몬들 분류시켰을 때 건물에 막혀 계속 정체되는 것도 즉시 완벽히 고쳐"
+     원인 ① 목표가 건물·장애물 안쪽 좌표면 그 칸으로는 영영 갈 수 없어 제자리에서 비볐다
+           → 목표를 '바깥에서 걸어갈 수 있는 가장 가까운 칸'으로 보정한다(navSafeGoal).
+     원인 ② 정체 감지가 '한 걸음 이동량'만 봐서, 좌우로 비비며 조금씩 움직이면 정체로 잡히지 않았다
+           → 0.6초마다 '목표에 실제로 가까워진 거리'로 보고, 나아가지 못하면 경로를 버리고 다시 찾는다.
+     원인 ③ 길찾기 탐색 한도(3000칸)가 작아 건물이 많은 곳에서 길을 못 찾고 직선으로 돌진했다 → 16000칸.
+     원인 ④ 두 번 연속 막히면 걸어갈 수 있는 칸으로 옮겨 세우고 다시 경로를 잡는다(영구 정체 방지). */
+  function navSafeGoal(tx, tz, mon) {
+    const ix = Math.floor(tx), iz = Math.floor(tz);
+    if (navCellOk(ix, iz, mon)) return { x: tx, z: tz, moved: false };
+    const open = navNearestOpen(tx, tz, mon, 10) || navNearestOpen(tx, tz, mon, 20);
+    if (!open) return { x: tx, z: tz, moved: false };
+    return { x: open.x, z: open.z, moved: true };
+  }
   function workerStep(w, dt, tx, tz, speed) {
-    const dx0 = tx - w.pos.x, dz0 = tz - w.pos.z;
-    const d0 = Math.hypot(dx0, dz0);
+    /* 82차 — 목표점 보정: 건물 안·막힌 칸이면 바깥에서 걸어갈 수 있는 칸으로 바꾼다 */
+    if (w.tgtX !== tx || w.tgtZ !== tz) {
+      w.tgtX = tx; w.tgtZ = tz;
+      const aim = navSafeGoal(tx, tz, w.mon);
+      w.goalX = aim.x; w.goalZ = aim.z;
+      w.nav = null; w.navForce = false;
+    }
+    const gx0 = (w.goalX != null) ? w.goalX : tx;
+    const gz0 = (w.goalZ != null) ? w.goalZ : tz;
+    const d0 = Math.hypot(gx0 - w.pos.x, gz0 - w.pos.z);
     if (d0 < 0.0001) return 0;
-    /* 목표가 바뀌면 경로를 다시 계산한다(직선이 뚫렸으면 곧장) */
-    if (!w.nav || w.navGX !== tx || w.navGZ !== tz) {
-      w.navGX = tx; w.navGZ = tz;
-      if (navClearLine(w.pos.x, w.pos.z, tx, tz, w.mon)) w.nav = [{ x: tx, z: tz }];
+    /* 목표가 바뀌었거나 막혀서 버렸으면 경로를 다시 계산한다(직선이 뚫렸으면 곧장) */
+    if (!w.nav || w.navForce || w.navGX !== gx0 || w.navGZ !== gz0) {
+      w.navForce = false;
+      w.navGX = gx0; w.navGZ = gz0;
+      if (navClearLine(w.pos.x, w.pos.z, gx0, gz0, w.mon)) w.nav = [{ x: gx0, z: gz0 }];
       else {
-        w.nav = navPath(w.pos.x, w.pos.z, tx, tz, w.mon) || null;
-        /* 길이 없으면 잠시 뒤 다시 시도하고, 갇혀 있으면 가까운 빈 칸으로 탈출 */
+        w.nav = navPath(w.pos.x, w.pos.z, gx0, gz0, w.mon) || null;
+        /* 길이 없으면 가까운 빈 칸으로 나와 다시 시도한다 */
         if (!w.nav) {
-          const open = navNearestOpen(w.pos.x, w.pos.z, w.mon, 4);
+          const open = navNearestOpen(w.pos.x, w.pos.z, w.mon, 8);
           if (open && Math.hypot(open.x - w.pos.x, open.z - w.pos.z) > 0.4) {
             w.pos.x = open.x; w.pos.z = open.z;
-            if (w.obj) w.obj.position.set(open.x, Math.max(W.hAt(open.x, open.z), W.isWater(open.x, open.z) ? SEA - 0.2 : SEA), open.z);
+            w.y = W.isWater(open.x, open.z) ? SEA - 0.2 : Math.max(W.hAt(open.x, open.z), SEA);
+            if (w.obj) w.obj.position.set(open.x, w.y, open.z);
+            w.nav = navPath(w.pos.x, w.pos.z, gx0, gz0, w.mon) || null;
           }
-          w.nav = [{ x: tx, z: tz }];
+          if (!w.nav) w.nav = [{ x: gx0, z: gz0 }];
         }
       }
     }
-    let gx = tx, gz = tz;
+    let gx = gx0, gz = gz0;
     if (w.nav && w.nav.length) {
       while (w.nav.length && Math.hypot(w.nav[0].x - w.pos.x, w.nav[0].z - w.pos.z) < 0.42) w.nav.shift();
       if (w.nav.length) { gx = w.nav[0].x; gz = w.nav[0].z; }
@@ -44820,17 +45174,34 @@ window.GLBCHAR = (function () {
     const d = Math.hypot(dx, dz) || 0.0001;
     const sp = Math.min(d, (speed || 3.2) * dt);
     let nx = w.pos.x + dx / d * sp, nz = w.pos.z + dz / d * sp;
-    /* 한 걸음 앞이 막혔으면 좌우로 비켜 본다 */
+    /* 한 걸음 앞이 막혔으면 좌우로 비켜 본다(막힌 채로는 절대 서 있지 않는다) */
     if (blockedStep(nx, nz) || (W.isWater(nx, nz) && !monIsWater(w.mon))) {
       const base = Math.atan2(dz, dx);
-      let moved = false;
-      for (let k = 1; k <= 8 && !moved; k++) {
-        const sgn = (k % 2) ? 1 : -1;
+      let moved2 = false;
+      const side0 = (w.side || 1) > 0 ? 1 : -1;
+      for (let k = 1; k <= 10 && !moved2; k++) {
+        const sgn = (Math.ceil(k / 2) % 2) ? side0 : -side0;
         const ang = base + sgn * (Math.PI / 8) * Math.ceil(k / 2);
         const ax = w.pos.x + Math.cos(ang) * sp, az = w.pos.z + Math.sin(ang) * sp;
-        if (!blockedStep(ax, az) && !(W.isWater(ax, az) && !monIsWater(w.mon))) { nx = ax; nz = az; moved = true; }
+        if (!blockedStep(ax, az) && !(W.isWater(ax, az) && !monIsWater(w.mon))) { nx = ax; nz = az; moved2 = true; }
       }
-      if (!moved) { w.side = -(w.side || 1); return d0; }
+      if (!moved2) {
+        /* 어느 쪽으로도 못 가면 경로를 버리고 다음 프레임에 다시 찾는다 */
+        w.side = -side0;
+        w.nav = null; w.navForce = true;
+        w.stuckN = (w.stuckN || 0) + 1;
+        if (w.stuckN >= 3) {
+          /* 세 번 막히면 확실히 걸어갈 수 있는 칸으로 옮겨 세운다 */
+          w.stuckN = 0;
+          const open2 = navNearestOpen(w.pos.x, w.pos.z, w.mon, 10);
+          if (open2) {
+            w.pos.x = open2.x; w.pos.z = open2.z;
+            w.y = W.isWater(open2.x, open2.z) ? SEA - 0.2 : Math.max(W.hAt(open2.x, open2.z), SEA);
+            if (w.obj) w.obj.position.set(open2.x, w.y, open2.z);
+          }
+        }
+        return Math.hypot(gx0 - w.pos.x, gz0 - w.pos.z);
+      }
     }
     const moved = Math.hypot(nx - w.pos.x, nz - w.pos.z);
     w.pos.x = nx; w.pos.z = nz;
@@ -44840,20 +45211,27 @@ window.GLBCHAR = (function () {
       w.obj.position.set(nx, gy, nz);
       w.obj.rotation.y = Math.atan2(dx, dz);
     }
-    /* 정체 감지 — 2.5초 동안 5cm 도 못 갔으면 경로를 버리고 탈출 보정 */
-    if (moved < 0.006) {
-      w.stuckT = (w.stuckT || 0) + dt;
-      if (w.stuckT > 2.5) {
-        w.stuckT = 0; w.nav = null;
-        const open = navNearestOpen(w.pos.x, w.pos.z, w.mon, 6);
-        if (open && Math.hypot(open.x - w.pos.x, open.z - w.pos.z) > 0.3) {
-          w.pos.x = open.x; w.pos.z = open.z;
-          const oy = W.isWater(open.x, open.z) ? SEA - 0.2 : Math.max(W.hAt(open.x, open.z), SEA);
-          if (w.obj) w.obj.position.set(open.x, oy, open.z);
+    /* 정체 감지 — 0.6초마다 '목표에 실제로 가까워졌는가'로 본다(좌우로 비비는 것도 잡힌다) */
+    w.stallT = (w.stallT || 0) + dt;
+    if (w.stallT >= 0.6) {
+      const nowD = Math.hypot(gx0 - w.pos.x, gz0 - w.pos.z);
+      const prog = (w.lastGoalD != null) ? (w.lastGoalD - nowD) : 1;
+      w.lastGoalD = nowD; w.stallT = 0;
+      if (prog < 0.04) {
+        w.stuckN = (w.stuckN || 0) + 1;
+        w.nav = null; w.navForce = true;
+        if (w.stuckN >= 2) {
+          w.stuckN = 0;
+          const open3 = navNearestOpen(w.pos.x, w.pos.z, w.mon, 12);
+          if (open3 && Math.hypot(open3.x - w.pos.x, open3.z - w.pos.z) > 0.3) {
+            w.pos.x = open3.x; w.pos.z = open3.z;
+            w.y = W.isWater(open3.x, open3.z) ? SEA - 0.2 : Math.max(W.hAt(open3.x, open3.z), SEA);
+            if (w.obj) w.obj.position.set(open3.x, w.y, open3.z);
+          }
         }
-      }
-    } else w.stuckT = 0;
-    return Math.hypot(tx - w.pos.x, tz - w.pos.z);
+      } else { w.stuckN = 0; }
+    }
+    return Math.hypot(gx0 - w.pos.x, gz0 - w.pos.z);
   }
   function workerHold(w, item) {
     if (!w.obj) return;
@@ -45026,7 +45404,11 @@ window.GLBCHAR = (function () {
           const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 24;
           let nx = Math.max(3, Math.min(SIZE - 4, cx + Math.cos(a) * r));
           let nz = Math.max(3, Math.min(SIZE - 4, cz + Math.sin(a) * r));
-          if (W.isWater(nx, nz) || W.hAt(nx, nz) < SEA + 0.2) { nx = m.home.x; nz = m.home.z; }
+          if (W.isWater(nx, nz) || W.hAt(nx, nz) < SEA + 0.2 || blockedStep(nx, nz)) {
+            /* 82차 — 배회 목표가 건물·물이면 걸어갈 수 있는 가까운 칸으로 */
+            const opn = navNearestOpen(nx, nz, m.mon, 6);
+            if (opn) { nx = opn.x; nz = opn.z; } else { nx = m.home.x; nz = m.home.z; }
+          }
           m.tx = nx; m.tz = nz; m.t = 2.5 + Math.random() * 3;
         }
       } else workerStep(m, dt, m.tx, m.tz, 2.6);
@@ -45369,10 +45751,13 @@ window.GLBCHAR = (function () {
     const grp = LITTER_GROUP_OF[kind];
     return !!(grp && grp.indexOf(g) >= 0);
   }
+  /* 82차 — 한 번 닿지 못한 물건은 그 일꾼이 다시 노리지 않는다(같은 곳에서 계속 서성이는 것 방지) */
+  var SORT_SKIP = new WeakSet();
   function sortPickTarget(w) {
     let best = null, bd = 1e9;
     PS.ground.forEach(function (g) {
       if (!litterKindHit(g.name, w.kind)) return;
+      try { if (SORT_SKIP.has(g)) return; } catch (e) { }
       const d = dist(w.pos.x, w.pos.z, g.x + 0.5, g.y + 0.5);
       if (d < bd && d < 90) { bd = d; best = g; }
     });
@@ -45399,13 +45784,22 @@ window.GLBCHAR = (function () {
       }
       w.done = false;
       w.target = tg; w.state = 'toItem';
+      w.itemT = 0; w.destT = 0; w.stuckN = 0; w.lastGoalD = null;
       return;
     }
     if (w.state === 'toItem') {
       const tg = w.target;
       if (!tg || PS.ground.indexOf(tg) < 0) { w.target = null; w.state = 'idle'; return; }
+      w.itemT = (w.itemT || 0) + dt;
       const d = workerStep(w, dt, tg.x + 0.5, tg.y + 0.5, 3.6);
+      /* 82차 — 9초 안에 닿지 못하는 물건(건물 안·막힌 곳)은 건너뛰고 다음 물건으로 간다 */
+      if (w.itemT > 9 && d >= 0.75) {
+        try { SORT_SKIP.add(tg); } catch (e) { }
+        w.target = null; w.state = 'idle'; w.itemT = 0; w.nav = null;
+        return;
+      }
       if (d < 0.75) {
+        w.itemT = 0;
         /* 줍기 — 바닥에서 사라지고 머리 위로 올라간다 */
         const i = PS.ground.indexOf(tg);
         if (i >= 0) PS.ground.splice(i, 1);
@@ -45422,8 +45816,21 @@ window.GLBCHAR = (function () {
       return;
     }
     if (w.state === 'toDest') {
+      w.destT = (w.destT || 0) + dt;
       const d = workerStep(w, dt, w.dest.x + 0.5, w.dest.z + 0.5, 3.4);
+      /* 82차 — 14초 동안 목적지에 닿지 못하면 걸어갈 수 있는 가장 가까운 칸으로 옮겨 놓는다
+         (그 자리에서 다음 프레임에 그대로 모으므로 일이 영구히 멈추지 않는다) */
+      if (w.destT > 14 && d >= 1.1) {
+        w.destT = 0;
+        const aim = navSafeGoal(w.dest.x + 0.5, w.dest.z + 0.5, w.mon);
+        w.pos.x = aim.x; w.pos.z = aim.z;
+        w.y = W.isWater(aim.x, aim.z) ? SEA - 0.2 : Math.max(W.hAt(aim.x, aim.z), SEA);
+        if (w.obj) w.obj.position.set(aim.x, w.y, aim.z);
+        w.nav = null; w.navForce = true; w.lastGoalD = null;
+        return;
+      }
       if (d < 1.1) {
+        w.destT = 0;
         workerHold(w, null);
         w.carried = 0;
         w.delivered++;
@@ -46137,6 +46544,98 @@ window.GLBCHAR = (function () {
     d.appendChild(b1); d.appendChild(b2); d.appendChild(b3); box.appendChild(d);
   }
 
+  /* ══════════ 82차 — 가방·수납장 물건 순서 바꾸기 ══════════
+     사용자: "포코피아와 바이올렛 장비창 안에 있는 물건들의 순서를 원하는 대로 바꿀 수 있게"
+             "수납장의 물건들도 원하는 대로 순서 바꿀 수 있게"
+     · 「↕️ 순서 바꾸기」를 켜면 — 컴퓨터(마우스)는 칸을 끌어다 다른 칸에 놓고,
+       휴대폰은 칸을 눌러 고른(보라색) 뒤 다른 칸을 누르면 두 자리가 바뀐다. 칸 아래 ◀ ▶ 로 한 칸씩도 옮긴다.
+     · 가방(PS.bag)·수납장(PS.storage)은 배열 순서가 곧 칸 순서라서 바뀐 순서를 그대로 저장한다(저장 후에도 유지). */
+  var REORDER = { bag: { on: false, sel: -1 }, storage: { on: false, sel: -1 } };
+  var REORDER_DRAG = { kind: '', idx: -1 };
+  function reorderList(kind) { return kind === 'storage' ? PS.storage : PS.bag; }
+  function reorderToggle(kind) {
+    const st = REORDER[kind];
+    st.on = !st.on; st.sel = -1;
+    renderPanel();
+    if (st.on) toast('↕️ 순서 바꾸기 — 칸을 눌러 고른 뒤 다른 칸을 누르면 자리가 바뀌어요');
+  }
+  function reorderMove(kind, from, to) {
+    const list = reorderList(kind);
+    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return false;
+    const it = list.splice(from, 1)[0];
+    list.splice(to, 0, it);
+    REORDER[kind].sel = to;
+    saveState();
+    renderPanel();
+    return true;
+  }
+  function reorderTap(kind, i) {
+    const st = REORDER[kind];
+    if (st.sel === i) { st.sel = -1; renderPanel(); return; }
+    if (st.sel < 0) { st.sel = i; renderPanel(); return; }
+    reorderMove(kind, st.sel, i);
+  }
+  /* 순서 바꾸기 모드의 한 칸 — 끌어다 놓기(마우스) · 눌러서 자리 바꾸기(휴대폰) · ◀ ▶ 한 칸 이동 */
+  function reorderSlot(kind, i, inner) {
+    const list = reorderList(kind), st = REORDER[kind];
+    const c = el('div', 'p3p-item edit' + (st.sel === i ? ' sel' : ''));
+    c.setAttribute('role', 'button');
+    c.setAttribute('draggable', 'true');
+    c.setAttribute('data-idx', String(i));
+    c.innerHTML = inner + '<span class="ord">' + (i + 1) + '</span>' +
+      '<span class="mv"><button type="button" data-mv="-1" aria-label="앞 칸으로">◀</button>' +
+      '<button type="button" data-mv="1" aria-label="뒤 칸으로">▶</button></span>';
+    const bs = c.querySelectorAll('button[data-mv]');
+    bs[0].disabled = i <= 0;
+    bs[1].disabled = i >= list.length - 1;
+    bs[0].addEventListener('click', function (ev) { ev.stopPropagation(); reorderMove(kind, i, i - 1); });
+    bs[1].addEventListener('click', function (ev) { ev.stopPropagation(); reorderMove(kind, i, i + 1); });
+    c.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); reorderTap(kind, i); });
+    c.addEventListener('dragstart', function (ev) {
+      REORDER_DRAG.kind = kind; REORDER_DRAG.idx = i;
+      c.classList.add('dragging');
+      try { ev.dataTransfer.setData('text/plain', String(i)); ev.dataTransfer.effectAllowed = 'move'; } catch (e) { }
+    });
+    c.addEventListener('dragend', function () {
+      c.classList.remove('dragging');
+      Array.prototype.forEach.call(document.querySelectorAll('.p3p-item.dragover'), function (x) { x.classList.remove('dragover'); });
+      REORDER_DRAG.kind = ''; REORDER_DRAG.idx = -1;
+    });
+    c.addEventListener('dragover', function (ev) {
+      if (REORDER_DRAG.kind !== kind || REORDER_DRAG.idx < 0) return;
+      ev.preventDefault();
+      try { ev.dataTransfer.dropEffect = 'move'; } catch (e) { }
+      c.classList.add('dragover');
+    });
+    c.addEventListener('dragleave', function () { c.classList.remove('dragover'); });
+    c.addEventListener('drop', function (ev) {
+      ev.preventDefault(); ev.stopPropagation(); c.classList.remove('dragover');
+      if (REORDER_DRAG.kind !== kind) return;
+      reorderMove(kind, REORDER_DRAG.idx, i);
+      REORDER_DRAG.kind = ''; REORDER_DRAG.idx = -1;
+    });
+    return c;
+  }
+  /* 순서 바꾸기 도구줄 — 가방·수납장 위에 붙는다 */
+  function reorderBar(kind) {
+    const st = REORDER[kind];
+    const bar = el('div', 'p3p-tools');
+    const b = el('button', 'p3p-tab' + (st.on ? ' on' : ''), '↕️ 순서 바꾸기');
+    b.addEventListener('click', function () { reorderToggle(kind); });
+    bar.appendChild(b);
+    if (st.on) {
+      const done = el('button', 'p3p-tab on', '✅ 끝');
+      done.addEventListener('click', function () { reorderToggle(kind); });
+      bar.appendChild(done);
+    }
+    return bar;
+  }
+  function reorderNote(kind) {
+    return el('div', 'p3p-note', '↕️ <b>순서 바꾸기</b> — 칸을 눌러 고른(보라색) 뒤 다른 칸을 누르면 두 자리가 바뀌어요. ' +
+      '컴퓨터는 <b>끌어다 놓기</b>, 휴대폰은 <b>누르기</b> · 칸 아래 <b>◀ ▶</b> 로 한 칸씩 옮겨요.<br>' +
+      '바꾼 순서는 <b>💾 저장하기</b>를 누르면 다음에도 그대로예요.');
+  }
+
   /* ── 가방 ── */
   function panelBag(body) {
     body.innerHTML = '';
@@ -46147,13 +46646,15 @@ window.GLBCHAR = (function () {
     body.appendChild(info);
     body.querySelector('#p3p-expand').addEventListener('click', expandBag);
     body.querySelector('#p3p-storage').addEventListener('click', function () { openPanel('storage'); });
+    /* 82차 — 순서 바꾸기 */
+    body.appendChild(reorderBar('bag'));
+    if (REORDER.bag.on) body.appendChild(reorderNote('bag'));
     const grid = el('div', 'p3p-grid');
     /* 22차 — 장비창을 열자마자 보이던 첫 물품의 상세(들기 / 입기) 창이 자동으로 뜨지 않게.
        · 목록이 그려진 직후 0.4초 안의 탭(여는 탭의 잔상)은 무시
        · 코드로 만든 클릭(isTrusted=false)도 무시 — 사용자가 직접 고른 탭만 연다 */
     const openedAt = performance.now();
     PS.bag.forEach(function (s, i) {
-      const c = el('button', 'p3p-item');
       /* 62차 — 도구는 남은 내구도를 칸 안에 숫자+막대로 보여 준다 */
       const _tdef = TOOL_GRADES[s.name] || null;
       let _durHtml = '';
@@ -46163,7 +46664,11 @@ window.GLBCHAR = (function () {
         _durHtml = '<span class="dd" style="color:' + _col + '">' + (s.dur | 0) + '/' + _mx + '</span>' +
           '<i class="dbar"><b style="width:' + _pc + '%;background:' + _col + '"></b></i>';
       }
-      c.innerHTML = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '') + _durHtml;
+      const _inner = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '') + _durHtml;
+      /* 82차 — 순서 바꾸기 모드에서는 칸을 옮기는 칸으로 그린다(물건 메뉴는 열지 않는다) */
+      if (REORDER.bag.on) { grid.appendChild(reorderSlot('bag', i, _inner)); return; }
+      const c = el('button', 'p3p-item');
+      c.innerHTML = _inner;
       c.addEventListener('click', function (ev) {
         if (ev && ev.isTrusted === false) return;
         if (performance.now() - openedAt < 400) return;
@@ -46376,9 +46881,13 @@ window.GLBCHAR = (function () {
     if (!s || !t) return;
     const y = tableTopY(t) + 0.015;
     const x = t.x + (Math.random() - 0.5) * 0.3, z = t.z + (Math.random() - 0.5) * 0.3;
-    addPlaceMesh(s, x, y, z, false);
+    const gTop = addPlaceMesh(s, x, y, z, false);
     const rec = { name: s.name, icon: s.icon, x: Math.round(x * 100) / 100, y: Math.round(z * 100) / 100, big: false, onTop: true,
       topix: t.idx, topsrc: t.src, topName: t.name, topY: Math.round(y * 1000) / 1000 };
+    if (gTop) {
+      rec._obj = gTop;
+      try { if (isLightName(s.name)) { rec.lit = true; lampApply(gTop, true); } } catch (eL2) { }
+    }
     PS.placed.push(rec);
     removeItem(s.name, 1); saveState(); renderPanel(); closeDialog();
     toast('🪵 ' + s.name + '을(를) ' + t.name + ' 위에 올렸어요 (상판 높이 ' + y.toFixed(2) + ')');
@@ -46401,8 +46910,14 @@ window.GLBCHAR = (function () {
     const x0 = spot.x - Math.floor((gw - 1) / 2), z0 = spot.y - Math.floor((gd - 1) / 2);
     const cx = x0 + (gw - 1) / 2 + 0.5, cz = z0 + (gd - 1) / 2 + 0.5;
     const h = W.hAt(spot.x, spot.y);
-    addPlaceMesh(s, cx, h, cz, big);
-    PS.placed.push({ name: s.name, icon: s.icon, x: spot.x, y: spot.y, big: big, seat: SEAT_RE.test(s.name) || undefined });
+    const gOut = addPlaceMesh(s, cx, h, cz, big);
+    const recOut = { name: s.name, icon: s.icon, x: spot.x, y: spot.y, big: big, seat: SEAT_RE.test(s.name) || undefined };
+    /* 82차 — 전등은 바로 켜진 모습으로 놓고, 켜짐/꺼짐을 배치 기록에 남긴다 */
+    if (gOut) {
+      recOut._obj = gOut;
+      try { if (isLightName(s.name)) { recOut.lit = true; lampApply(gOut, true); } } catch (eL) { }
+    }
+    PS.placed.push(recOut);
     try { reconAdd('가구', s.name); } catch (e2) { }
     /* 31차 — 바닥에 놓은 물건은 자리를 차지한다(깔개·러그 제외) */
     if (!FLAT_RE.test(s.name)) {
@@ -46630,15 +47145,31 @@ window.GLBCHAR = (function () {
        (건물 안에서 주인공이 INT.root 에 들어 있어서, 가구 가운데 서면
         furnSurfaceInfo 가 '주인공 몸'을 가구로 재는 바람에 앉기·눕기 보정이
         자기 몸 높이를 따라가며 진동했다 — 사라짐 버그의 두 번째 원인) */
+    /* 82차 — 80차에 방마다 그룹(room-main·room-w…)을 나눈 뒤로는 가구가 방 그룹 안에 들어가
+       이 함수가 '방 전체'를 가구로 재고 있었다(그래서 눕기·앉기 높이·등받이가 엉뚱했다).
+       이제 방 그룹 안까지 내려가며 userData.furn/decor/placedName 이 붙은 진짜 가구를 찾는다. */
     const pickFurn = function (root, onlyFurn) {
-      root.children.forEach(function (g) {
-        if (!g || !g.position) return;
-        if (typeof playerObj !== 'undefined' && g === playerObj) return;
-        if (g.userData && (g.userData.keep || g.userData.sprite)) return;
-        if (onlyFurn && !(g.userData && (g.userData.furn || g.userData.decor || g.userData.placedName))) return;
-        const d = Math.hypot(g.position.x - f.x, g.position.z - f.z);
-        if (d < bd) { bd = d; best = g; }
-      });
+      const walk = function (node) {
+        if (!node || !node.children) return;
+        node.children.forEach(function (g) {
+          if (!g || !g.position) return;
+          if (typeof playerObj !== 'undefined' && g === playerObj) return;
+          if (g.userData && (g.userData.keep || g.userData.sprite)) return;
+          const isFurn = !!(g.userData && (g.userData.furn || g.userData.decor || g.userData.placedName));
+          if (isFurn) {
+            const d = Math.hypot(g.position.x - f.x, g.position.z - f.z);
+            if (d < bd) { bd = d; best = g; }
+            return;                                  /* 가구 안쪽 조각은 더 내려가지 않는다 */
+          }
+          if (/^room-|^shell$/.test(g.name || '')) { walk(g); return; }   /* 방·문틀 그룹은 통과해서 안쪽만 */
+          if (!onlyFurn && g.isGroup) {
+            const d2 = Math.hypot(g.position.x - f.x, g.position.z - f.z);
+            if (d2 < bd) { bd = d2; best = g; }
+          }
+          walk(g);
+        });
+      };
+      walk(root);
     };
     roots.forEach(function (root) { pickFurn(root, true); });      /* 이름 붙은 가구를 먼저 */
     if (!best) roots.forEach(function (root) { pickFurn(root, false); });
@@ -46655,6 +47186,7 @@ window.GLBCHAR = (function () {
     if (!parts.length) return null;
     const whole = new THREE.Box3();
     parts.forEach(function (p) { whole.union(p.b); });
+    const grp = best;      /* 82차 — 눕기·앉기에서 베개·이불·등받이를 직접 다루기 위해 그룹을 넘긴다 */
     const w = Math.max(0.01, whole.max.x - whole.min.x), d = Math.max(0.01, whole.max.z - whole.min.z);
     const cx = (whole.min.x + whole.max.x) / 2, cz = (whole.min.z + whole.max.z) / 2;
     const near = function (p, kx, kz) {
@@ -46664,7 +47196,48 @@ window.GLBCHAR = (function () {
       /* 눕는 면 — 가운데의 낮고 넓은 판(매트리스·이불·깔개)의 윗면. 머리판·다리 같은 세로 판은 뺀다 */
       const flat = parts.filter(function (p) { return near(p, 0.85, 0.8) && p.s.y <= 0.18 && (p.s.x * p.s.z) > 0.06; });
       const top = flat.length ? Math.max.apply(null, flat.map(function (p) { return p.b.max.y; })) : whole.max.y;
-      return { kind: kind, topY: top, backZ: null, cx: cx, cz: cz, minX: whole.min.x, maxX: whole.max.x, minZ: whole.min.z, maxZ: whole.max.z, minY: whole.min.y, maxY: whole.max.y };
+      /* 82차 — 머리를 둘 쪽(머리판·베개) 방향. 눕는 면보다 높이 솟은 판이 긴 축의 한쪽 끝에 있으면 그쪽이 머리 쪽이다.
+         (회전시킨 침대도 월드 좌표로 재기 때문에 0°·90°·180°·270° 모두 맞는다) */
+      const longX = (w >= d);
+      const midA = longX ? cx : cz, halfA = (longX ? w : d) / 2;
+      let headSign = 0, headScore = -1;
+      parts.forEach(function (p) {
+        if (p.s.y < 0.15) return;                        /* 낮은 판(매트리스·이불) 제외 */
+        if (p.b.max.y < top + 0.10) return;              /* 눕는 면보다 높이 솟은 것만 */
+        if (near(p, 0.55, 0.5)) return;                  /* 가운데 부품 제외 */
+        const c0 = longX ? p.c.x : p.c.z;
+        const off = c0 - midA;
+        if (Math.abs(off) < halfA * 0.28) return;
+        const sc = Math.abs(off) * Math.min(1.2, p.s.y);
+        if (sc > headScore) { headScore = sc; headSign = off < 0 ? -1 : 1; }
+      });
+      if (!headSign) headSign = -1;                      /* 못 찾으면 모델 기본값(머리판은 -쪽) */
+      let headDir = longX ? { x: headSign, z: 0 } : { x: 0, z: headSign };
+      /* 82차 — 침대 모델(f78Bed)이 알려 준 머리판 위치가 있으면 그쪽을 확실한 머리 방향으로 쓴다.
+         (회전 0·90·180·270° 모두 가구 회전각 그대로 계산한다) */
+      const fRotB = (typeof f.rot === 'number') ? f.rot : 0;
+      const biB = grp && grp.userData && grp.userData.bedInfo;
+      let pillowC2 = null, pillowTop2 = null;
+      if (biB) {
+        const sgnB = (biB.headZ != null && biB.headZ > 0) ? 1 : -1;
+        headDir = { x: Math.sin(fRotB) * sgnB, z: Math.cos(fRotB) * sgnB };
+        if (biB.pillowZ != null) {
+          pillowC2 = { x: grp.position.x + Math.sin(fRotB) * biB.pillowZ, z: grp.position.z + Math.cos(fRotB) * biB.pillowZ };
+          pillowTop2 = (grp.position.y || 0) + (biB.pillowTop || 0);
+        }
+      }
+      /* 82차 — 베개(머리 쪽에 낮게 솟은 푹신한 것)의 윗면·중심 */
+      let pillowTop = null, pillowC = null;
+      parts.forEach(function (p) {
+        if (p.s.y < 0.05 || p.s.y > 0.30) return;
+        if (p.b.max.y < top - 0.02 || p.b.max.y > top + 0.22) return;
+        const off = (longX ? (p.c.x - cx) : (p.c.z - cz)) * (longX ? headDir.x : headDir.z);
+        if (off < (longX ? w : d) * 0.15) return;                   /* 머리 쪽 절반에 있는 것만 */
+        if (p.s.x > w * 0.9 || p.s.z > d * 0.9) return;
+        if (pillowTop == null || p.b.max.y > pillowTop) { pillowTop = p.b.max.y; pillowC = { x: p.c.x, z: p.c.z }; }
+      });
+      return { kind: kind, topY: top, backZ: null, cx: cx, cz: cz, minX: whole.min.x, maxX: whole.max.x, minZ: whole.min.z, maxZ: whole.max.z, minY: whole.min.y, maxY: whole.max.y,
+        headDir: headDir, obj: grp, pillowTop: (pillowTop2 != null ? pillowTop2 : pillowTop), pillowC: (pillowC2 || pillowC), rot: fRotB };
     }
     /* 앉는 면 — 가운데의 낮은 판 */
     const seat = parts.filter(function (p) { return near(p, 0.75, 0.7) && p.s.y <= 0.14 && (p.s.x * p.s.z) > 0.04; });
@@ -46672,7 +47245,28 @@ window.GLBCHAR = (function () {
     /* 등받이 — 뒤쪽(-z)에서 위로 솟은 판의 '앞면' */
     const backs = parts.filter(function (p) { return (p.c.z - cz) < -d * 0.16 && p.s.y > 0.14; });
     const backZ = backs.length ? Math.max.apply(null, backs.map(function (p) { return p.b.max.z; })) : null;
-    return { kind: kind, topY: top, backZ: backZ, cx: cx, cz: cz, minX: whole.min.x, maxX: whole.max.x, minZ: whole.min.z, maxZ: whole.max.z, minY: whole.min.y, maxY: whole.max.y };
+    /* 82차 — 등받이가 어느 쪽인지(회전 포함). 좌석 중심에서 가장 멀리 있는 높은 판 방향 = 등받이 방향 */
+    let backDir = null, bScore = -1;
+    parts.forEach(function (p) {
+      if (p.s.y < 0.13) return;
+      if (p.b.max.y < top + 0.10) return;                 /* 좌판보다 높이 솟은 판만 */
+      const ox = p.c.x - cx, oz = p.c.z - cz;
+      const dd2 = Math.hypot(ox, oz);
+      if (dd2 < Math.min(w, d) * 0.12) return;
+      const ux = ox / dd2, uz = oz / dd2;
+      /* 등받이는 '얇은 판' — 진행 방향 두께보다 그 직각 방향 넓이가 커야 한다(팔걸이·기둥 제외) */
+      const spanAlong = Math.abs(ux) * p.s.x + Math.abs(uz) * p.s.z;
+      const spanWide = Math.abs(ux) * p.s.z + Math.abs(uz) * p.s.x;
+      if (spanWide < Math.max(spanAlong * 1.15, 0.18)) return;
+      /* 가장 높이 솟은 판이 등받이(팔걸이보다 높다) */
+      const sc2 = (p.b.max.y - top) * spanWide;
+      if (sc2 > bScore) { bScore = sc2; backDir = { x: ux, z: uz }; }
+    });
+    /* 82차 — 모델은 모두 앞(+Z)·등받이(-Z)로 만들어지므로 가구 회전각으로 등받이 방향을 확정한다
+       (회전 90·180·270°에서도 등이 등받이에 닿고 얼굴은 바깥을 본다) */
+    const fRotS = (typeof f.rot === 'number') ? f.rot : 0;
+    backDir = { x: -Math.sin(fRotS), z: -Math.cos(fRotS) };
+    return { kind: kind, topY: top, backZ: backZ, cx: cx, cz: cz, minX: whole.min.x, maxX: whole.max.x, minZ: whole.min.z, maxZ: whole.max.z, minY: whole.min.y, maxY: whole.max.y, backDir: backDir, obj: grp, rot: fRotS };
   }
 
   /* 40차 — 모델(GLB·사람)에 상관없이 자세의 실제 크기를 재서 가구 표면에 맞춘다.
@@ -46831,6 +47425,23 @@ window.GLBCHAR = (function () {
     try { return furnSurfaceInfo(fake); } catch (e) { return null; }
   }
   /* 지금 자세에서 '표면과의 높이 오차' — 앉기는 골반 본, 눕기는 몸의 아래면 기준 */
+  /* 82차 — 지금 자세에서 주인공의 '머리'가 향하는 월드 방향(눕기·엎드리기용).
+     머리 뼈가 없으므로 몸 전체 중심에서 골반을 뺀 방향(= 몸의 위쪽=머리 쪽)으로 잰다. */
+  function heroHeadDirWorld() {
+    try {
+      if (!window.THREE || !playerObj) return null;
+      playerObj.updateMatrixWorld(true);
+      const box = heroBodyBox() || heroModelBox();
+      const hip = heroHipWorld();
+      if (!box || !hip) return null;
+      const c = new THREE.Vector3();
+      box.getCenter(c);
+      const vx = c.x - hip.x, vz = c.z - hip.z;
+      const L = Math.hypot(vx, vz);
+      if (L < 0.04) return null;
+      return { x: vx / L, z: vz / L };
+    } catch (e) { return null; }
+  }
   function seatFitError(so, surf) {
     if (!surf || !playerObj) return null;
     if (playerObj.updateMatrixWorld) playerObj.updateMatrixWorld(true);
@@ -46867,6 +47478,63 @@ window.GLBCHAR = (function () {
     if (playerObj.updateMatrixWorld) playerObj.updateMatrixWorld(true);
     so.y = P.y;
   }
+  /* ══════════ 82차 — 누우면 베개를 베고 이불을 덮는다 ══════════
+     사용자: "침대에 베개나 이불이 있을 때는 베개를 베고 누워서 이불을 덮게 해주고
+              침대 위에 개진 이불이 있을 때 누우면 이불을 펴서 덮은 모습으로 나오게 해줘"
+     · 이불이 있는 침대(f78Bed 계열)는 누울 때 이불을 머리 쪽으로 늘려 몸통·다리를 덮고,
+       일어나면 원래(개진) 모양으로 되돌린다.
+     · 이불 부품이 없는 침대는 몸 위에 이불 한 장을 새로 덮었다가 일어날 때 걷는다.
+     · 머리는 베개 위에 얹히도록 몸을 머리 쪽으로 조금 밀고, 베개 높이만큼 살짝 올린다. */
+  var BED_COVER = { obj: null, furn: null, meshes: [] };
+  function bedBlanketSet(surf, lying) {
+    try {
+      const g = surf && surf.obj;
+      const bi = g && g.userData && g.userData.bedInfo;
+      /* ① 원래 있던 이불(개진 이불) — 누우면 펴서 덮는다 */
+      if (bi && bi.blanket) {
+        bi.blanket.forEach(function (m) {
+          if (!m) return;
+          if (!m.userData.bed0) m.userData.bed0 = { z: m.position.z, sz: m.scale.z, sy: m.scale.y, y: m.position.y };
+          const o = m.userData.bed0;
+          if (lying) {
+            /* 이불을 펴서 몸통·다리 위를 덮는다 — 머리(베개 쪽)는 이불 밖으로 나오게 발 쪽으로 늘린다 */
+            m.position.z = o.z - 0.10;
+            m.scale.z = o.sz * 1.32;
+            m.position.y = o.y + 0.30;
+          } else {
+            m.position.z = o.z; m.scale.z = o.sz; m.position.y = o.y;
+          }
+        });
+      }
+      /* ② 이불 부품이 없는 침대 — 몸 위에 이불 한 장 */
+      if (!bi || !bi.blanket || !bi.blanket.length) {
+        if (lying) {
+          if (!BED_COVER.obj || BED_COVER.furn !== g) {
+            bedCoverClear();
+            if (g && window.THREE) {
+              const w = Math.max(0.8, Math.min(1.3, (surf.maxX - surf.minX) * 0.98));
+              const d = Math.max(1.0, Math.min(2.1, (surf.maxZ - surf.minZ) * 1.02));
+              const mat = new THREE.MeshToonMaterial({ color: 0x8FB4D8 });
+              const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, d * 0.62), mat);
+              mesh.position.set((surf.minX + surf.maxX) / 2 - g.position.x, surf.topY - g.position.y + 0.30,
+                (surf.minZ + surf.maxZ) / 2 - g.position.z + (surf.headDir && surf.headDir.z > 0 ? -d * 0.16 : d * 0.16));
+              /* 침대 로컬 축에 맞춰 돌린다 */
+              const ang = Math.atan2(surf.headDir ? surf.headDir.x : 0, surf.headDir ? surf.headDir.z : -1);
+              mesh.rotation.y = ang;
+              g.add(mesh);
+              BED_COVER = { obj: mesh, furn: g, meshes: [mesh] };
+            }
+          }
+        } else bedCoverClear();
+      }
+    } catch (e) { }
+  }
+  function bedCoverClear() {
+    try {
+      (BED_COVER.meshes || []).forEach(function (m) { if (m && m.parent) m.parent.remove(m); });
+    } catch (e) { }
+    BED_COVER = { obj: null, furn: null, meshes: [] };
+  }
   function poseOnFurniture(f, pose) {
     if (!f) return false;
     const geo = furnGeo(f);
@@ -46879,22 +47547,26 @@ window.GLBCHAR = (function () {
     const cx = (surf && isFinite(surf.cx)) ? surf.cx : fx;
     const cz = (surf && isFinite(surf.cz)) ? surf.cz : fz;
     const fRot = f.rot || 0;
-    /* ── ① 자리·방향을 한 번에 정한다 ── */
+    /* ── ① 자리·방향을 한 번에 정한다 ──
+       82차 — 사용자: "침대에 누울 때도 침대 헤드 방향에 머리를 두고 눕게 해주고
+                     쇼파나 의자 등에는 등받이에 등을 기대고 앉게 해줘"
+       · 앉기: 등받이 방향(backDir)의 반대쪽을 본다(등은 등받이에 붙이고 무릎은 앞으로).
+       · 눕기: 머리판 방향(headDir)에 머리를 두고 발은 반대쪽으로 — 회전시킨 가구도 월드 좌표로 재서 맞춘다. */
+    const backDir = (surf && surf.backDir) ? surf.backDir : { x: Math.sin(fRot) * 0, z: -1 };
+    const headDir = (surf && surf.headDir) ? surf.headDir : { x: 0, z: -1 };
     let rot = fRot, px = cx, pz = cz;
     if (pose === 'sit') {
-      /* 좌판 가운데에서 등받이 쪽으로 0.10m — 등이 등받이에 닿고 얼굴은 앞(+Z)을 본다 */
-      const o = rotY2(0, -0.10, fRot);
-      px = cx + o.x; pz = cz + o.z; rot = fRot;
+      /* 좌판 가운데에서 등받이 쪽으로 살짝 — 등이 등받이에 닿고 얼굴은 등받이 반대쪽을 본다 */
+      px = cx + backDir.x * 0.08; pz = cz + backDir.z * 0.08;
+      rot = Math.atan2(-backDir.x, -backDir.z);
     } else if (geo.kind === 'bed') {
-      const wx = (surf && isFinite(surf.maxX)) ? (surf.maxX - surf.minX) : 1.9;
-      const wz = (surf && isFinite(surf.maxZ)) ? (surf.maxZ - surf.minZ) : 1.1;
-      /* 침대의 '긴 축'으로 눕는다 — 짧은 축으로 누우면 몸이 침대 밖으로 삐져나온다 */
-      rot = fRot + (wx >= wz ? Math.PI / 2 : 0);
-      if (pose === 'prone') rot += Math.PI;              /* 엎드리면 머리를 반대쪽으로 */
-      px = cx; pz = cz;
+      /* 머리 → 발 방향이 몸의 앞방향이 되도록 눕는다(머리가 머리판 쪽) */
+      rot = Math.atan2(-headDir.x, -headDir.z);
+      px = cx + Math.sin(rot) * 0.10; pz = cz + Math.cos(rot) * 0.10;
     } else {
-      /* 의자·소파에 눕는 경우 — 좌판 위에 그대로 */
-      px = cx; pz = cz; rot = fRot + (pose === 'prone' ? Math.PI : 0);
+      /* 의자·소파에 눕는 경우 — 좌판 위에 그대로, 머리는 등받이 쪽으로 */
+      rot = Math.atan2(headDir ? -headDir.x : 0, headDir ? -headDir.z : -1);
+      px = cx; pz = cz;
     }
     if (!isFinite(rot)) rot = 0;
     P.sitOn = { x: px, z: pz, y: topY, furn: true, pose: pose, topY: topY,
@@ -46910,6 +47582,18 @@ window.GLBCHAR = (function () {
     }
     /* ── ② 자세(관절·몸통 회전)를 먼저 적용하고, 그 모델을 재서 표면에 딱 맞춘다 ── */
     applyEmote(pose, true);
+    /* 82차 — 눕기·엎드리기는 실제 모델의 머리 방향을 재서 반대면 180° 돌린다(모델마다 앞뒤가 달라도 맞게) */
+    if (pose !== 'sit' && geo.kind === 'bed') {
+      try {
+        const hd = heroHeadDirWorld();
+        if (hd && (hd.x * headDir.x + hd.z * headDir.z) < -0.15) {
+          rot += Math.PI;
+          P.dir.x = Math.sin(rot); P.dir.z = Math.cos(rot);
+          if (playerObj) { playerObj.rotation.y = rot; playerObj.updateMatrixWorld(true); }
+          applyEmote(pose, true);
+        }
+      } catch (e) { }
+    }
     const fitNow = function () {
       try {
         if (!playerObj) return;
@@ -46919,6 +47603,39 @@ window.GLBCHAR = (function () {
           const d = Math.max(-0.9, Math.min(0.9, dy));
           P.y += d; playerObj.position.y = P.y;
           if (playerObj.updateMatrixWorld) playerObj.updateMatrixWorld(true);
+        }
+        /* 82차 — 머리를 베개 위에 얹는다(머리 끝을 베개 중심 쪽으로) + 이불 덮기 */
+        if (pose !== 'sit' && geo.kind === 'bed' && surf) {
+          try {
+            bedBlanketSet(surf, true);
+            const hdh = surf.headDir || { x: 0, z: -1 };
+            const box2 = heroBodyBox() || heroModelBox();
+            const hip3 = heroHipWorld();
+            if (box2 && hip3 && surf.pillowC) {
+              const c2 = new THREE.Vector3(); box2.getCenter(c2);
+              const vx2 = c2.x - hip3.x, vz2 = c2.z - hip3.z;
+              const len2 = Math.hypot(vx2, vz2);
+              if (len2 > 0.05) {
+                /* 머리(몸 중심에서 머리 쪽으로 len2 만큼)가 베개 중심에 오도록 민다 */
+                const hx = c2.x + (vx2 / len2) * len2 * 0.55, hz = c2.z + (vz2 / len2) * len2 * 0.55;
+                let sx = surf.pillowC.x - hx, szz = surf.pillowC.z - hz;
+                const sl = Math.hypot(sx, szz);
+                if (sl > 0.02) {
+                  const k = Math.min(0.55, sl) / sl;
+                  sx *= k; szz *= k;
+                  P.pos.x += sx; P.pos.z += szz;
+                  playerObj.position.x = P.pos.x; playerObj.position.z = P.pos.z;
+                  if (playerObj.updateMatrixWorld) playerObj.updateMatrixWorld(true);
+                }
+              }
+            }
+            if (surf.pillowTop != null && surf.pillowTop > surf.topY + 0.02) {
+              const dz2 = Math.min(0.07, surf.pillowTop - surf.topY - 0.02);
+              P.y += dz2; playerObj.position.y = P.y;
+              if (playerObj.updateMatrixWorld) playerObj.updateMatrixWorld(true);
+            }
+            P.sitOn.x = P.pos.x; P.sitOn.z = P.pos.z;
+          } catch (eBed) { }
         }
         /* 52차 — 눕기는 골반을 침대 가운데로 — 발밑 피벗에 두면 몸이 침대 밖으로 나간다 */
         if (pose !== 'sit' && geo.kind === 'bed') {
@@ -46978,6 +47695,18 @@ window.GLBCHAR = (function () {
   }
   function standUpFromSeat(quiet) {
     if (!P.sitOn) return false;
+    /* 82차 — 누웠을 때 덮은 이불을 원래(개진) 모양으로 되돌린다 */
+    try {
+      const so = P.sitOn;
+      if (so && so.furn) {
+        /* 눕던 바로 그 가구(자리·이름을 기억)의 이불을 되돌린다 */
+        const st2 = so.seat || {};
+        const f2 = { kind: furnKindOf(st2.name), name: st2.name, x: st2.x, z: st2.z, rot: st2.rot || 0, inside: !!st2.inside };
+        const s2 = furnSurfaceInfo(f2) || (function () { const fx = furnNear(3.2); return fx ? furnSurfaceInfo(fx) : null; })();
+        if (s2 && s2.kind === 'bed') bedBlanketSet(s2, false);
+      }
+      bedCoverClear();
+    } catch (e) { }
     const seat = P.sitOn.seat || {};
     const was = P.sitOn.pose || (P.emoteHold === 'lie' || P.emoteHold === 'prone' ? P.emoteHold : 'sit');
     P.sitOn = null;
@@ -47068,13 +47797,26 @@ window.GLBCHAR = (function () {
   function restorePlaced() {
     FIRES.length = 0;
     try { Object.keys(PLACE_GROUPS).forEach(function (k) { delete PLACE_GROUPS[k]; }); } catch (e) { }
+    /* 82차 — 다시 세우기 전에 예전에 세워 둔 설치물 메시를 걷어낸다(두 번 세워 겹치는 것 방지) */
+    try {
+      if (typeof propRoot !== 'undefined' && propRoot) {
+        const gone = [];
+        propRoot.children.forEach(function (c) { if (c && c.userData && c.userData.placedName) gone.push(c); });
+        gone.forEach(function (c) { try { propRoot.remove(c); } catch (e2) { } });
+      }
+    } catch (e3) { }
     (PS.placed || []).forEach(function (p) {
       if (!p) return;
       if (/모닥불|캠프파이어|화톳불/.test(String(p.name || ''))) { makeCampfire(p.x + 0.5, p.y + 0.5); return; }
       /* 31차 — 다시 들어와도 설치한 가구가 그 자리에 그 모양으로 서 있게 */
       try {
         const gh = W.hAt(p.x, p.y);
-        addPlaceMesh({ name: p.name, icon: p.icon, cat: p.onTop ? '일반' : (/가구/.test(p.name) || p.big ? '가구' : '일반') }, p.x + 0.5, p.onTop ? gh + 0.95 : gh, p.y + 0.5, !!p.big);
+        const gBack = addPlaceMesh({ name: p.name, icon: p.icon, cat: p.onTop ? '일반' : (/가구/.test(p.name) || p.big ? '가구' : '일반') }, p.x + 0.5, p.onTop ? gh + 0.95 : gh, p.y + 0.5, !!p.big);
+        /* 82차 — 놓아 둔 전등의 켜짐/꺼짐도 그대로 살린다 */
+        if (gBack) {
+          p._obj = gBack;
+          try { if (isLightName(p.name)) lampApply(gBack, p.lit !== false); } catch (eL3) { }
+        }
         /* 37차 — 루브도에게 칠한 색을 다시 입힌다 */
         if (p.dye) { try { dyeApplyRec(p); } catch (e) { } }
       } catch (e) { }
@@ -47240,6 +47982,8 @@ window.GLBCHAR = (function () {
     const i = PS.bag.indexOf(s);
     if (i < 0) return false;
     const one = { name: s.name, icon: s.icon, cat: s.cat, stack1: !!s.stack1 };
+    /* 82차 — 다시 가방에 넣을 때 '원래 있던 칸'으로 돌아가게, 꺼낸 자리를 함께 기억한다(저장에도 남는다) */
+    one.originIdx = i;
     /* 62차 — 도구의 남은 내구도도 손에 든 물건과 함께 다닌다(가방 ↔ 손) */
     if (s.dur != null) { one.dur = s.dur; one.maxDur = s.maxDur; one.uid = s.uid; one.tool = s.tool; one.grade = s.grade; }
     if (!s.stack1 && s.n > 1) s.n -= 1; else PS.bag.splice(i, 1);
@@ -47251,8 +47995,19 @@ window.GLBCHAR = (function () {
     if (!P.holding) return false;
     const h = PS.holdItem;
     if (h) {
+      const before = PS.bag.length;
       const r = addItem(h.name, h.icon || P.holding.icon, 1, { cat: h.cat, stack1: h.stack1, dur: h.dur, maxDur: h.maxDur, uid: h.uid });
       if (!r.ok) { dropToGround(h.name, h.icon, 1, h.cat); toast('가방이 가득 차서 발밑에 내려놨어요'); }
+      else if (PS.bag.length > before && h.originIdx != null) {
+        /* 82차 — 새 칸에 들어갔으면(도구·낱개 물건) 꺼냈던 그 자리로 되돌린다.
+           그 칸이 다른 물건으로 차 있으면 그 물건이 한 칸 뒤로 밀리고, 자리가 모자라면 맨 뒤에 들어간다. */
+        const last = PS.bag.length - 1;
+        if (PS.bag[last] && PS.bag[last].name === h.name) {
+          const back = PS.bag.splice(last, 1)[0];
+          const at = Math.max(0, Math.min(PS.bag.length, h.originIdx | 0));
+          PS.bag.splice(at, 0, back);
+        }
+      }
       PS.holdItem = null;
     }
     const nm = P.holding.name;
@@ -48827,10 +49582,12 @@ window.GLBCHAR = (function () {
   function panelStorage(body) {
     body.innerHTML = '';
     body.appendChild(el('div', 'p3p-info', '🗄️ 수납장 <b>' + PS.storage.length + ' / ' + PS.storageMax + '</b>칸 · 같은 물건 99개까지 한 칸 · 꺼내야 입거나 쓸 수 있어요'));
+    /* 82차 — 수납장도 순서 바꾸기 */
+    body.appendChild(reorderBar('storage'));
+    if (REORDER.storage.on) body.appendChild(reorderNote('storage'));
     const grid = el('div', 'p3p-grid');
     const stOpenAt = performance.now();
     PS.storage.forEach(function (s, i) {
-      const c = el('button', 'p3p-item');
       /* 62차 — 도구는 남은 내구도를 칸 안에 숫자+막대로 보여 준다 */
       const _tdef = TOOL_GRADES[s.name] || null;
       let _durHtml = '';
@@ -48840,7 +49597,11 @@ window.GLBCHAR = (function () {
         _durHtml = '<span class="dd" style="color:' + _col + '">' + (s.dur | 0) + '/' + _mx + '</span>' +
           '<i class="dbar"><b style="width:' + _pc + '%;background:' + _col + '"></b></i>';
       }
-      c.innerHTML = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '') + _durHtml;
+      const _inner = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '') + _durHtml;
+      /* 82차 — 순서 바꾸기 모드에서는 꺼내기 창 대신 칸을 옮긴다 */
+      if (REORDER.storage.on) { grid.appendChild(reorderSlot('storage', i, _inner)); return; }
+      const c = el('button', 'p3p-item');
+      c.innerHTML = _inner;
       c.addEventListener('click', function (ev) {
         if (ev && ev.isTrusted === false) return;
         if (performance.now() - stOpenAt < 400) return;
@@ -50585,7 +51346,9 @@ window.GLBCHAR = (function () {
         '· 지금 발밑·눈앞 상황에 맞는 행동이 자동으로 바뀌어요 — <b>줍기 / 채집하기 / 대화하기 / 앉기 / 눕기 / 문 열기</b> 등.<br>' +
         '· 컴퓨터에서는 <b>Space 또는 E</b>.<br><br>' +
         '<b>④ 오른쪽 세로 버튼들(위 → 아래)</b><br>' +
-        '🎒 가방 · 📕 도감 · 🗺️ 지도 · 🛠️ 기술 · 🍳 요리 · 🏃 이모트(감정표현) · 🖼️ 앨범 · 📊 진행상황 · 📷 사진 · 👥 친구 · ⚙️ 설정.<br><br>' +
+        '🎒 가방 · 📕 도감 · 🗺️ 지도 · 🛠️ 기술 · 🍳 요리 · 🏃 이모트(감정표현) · 🖼️ 앨범 · 📊 진행상황 · 📷 사진 · 👥 친구 · ⚙️ 설정.<br>' +
+        '· 가방·수납장은 위의 <b>↕️ 순서 바꾸기</b>로 물건 칸 순서를 원하는 대로 바꿔요(칸을 눌러 고른 뒤 다른 칸 누르기 · 컴퓨터는 끌어다 놓기 · 칸 아래 ◀ ▶). 바꾼 순서는 저장하면 그대로예요.<br>' +
+        '· 손에 든 도구를 <b>🎒 가방에 넣기</b>로 다시 넣으면 <b>원래 있던 그 칸</b>으로 돌아가요(그 칸이 차 있으면 옆으로 밀려 나고, 자리가 없으면 맨 뒤).<br><br>' +
         '<b>⑤ 가이드 미션</b><br>' +
         '· 처음 시작하면 화면 위쪽에 <b>다음에 하면 좋은 일</b>이 하나씩 떠요. 그것만 따라 해도 자연스럽게 게임을 익혀요.<br>' +
         '· 로사에게 다시 물어보면 언제든 이 공략을 열 수 있어요(안내소 → 로사).<br><br>' +
@@ -50629,7 +51392,8 @@ window.GLBCHAR = (function () {
     {
       id: 'gather', t: '③ 채집·포획·전갈·상태이상', h:
         '<b>도구를 먼저 들어요</b><br>' +
-        '가방(🎒)에서 <b>낚싯대 · 잠자리채 · 새총</b>을 눌러 <b>들기</b> 하면 손에 들어요. 손에 든 도구는 <b>채집하기/행동하기</b>로 써요. (✋로 내려놓기)<br><br>' +
+        '가방(🎒)에서 <b>낚싯대 · 잠자리채 · 새총</b>을 눌러 <b>들기</b> 하면 손에 들어요. 손에 든 도구는 <b>채집하기/행동하기</b>로 써요. (✋로 내려놓기)<br>' +
+        '<small>🛠️ 쓰고 나서 가방에 다시 넣으면 <b>꺼냈던 그 칸</b>으로 돌아가요. 종류·칸 순서는 가방 위의 <b>↕️ 순서 바꾸기</b>로 바꿀 수 있어요.</small><br><br>' +
         '<b>· 낚시</b> — 낚싯대를 들고 물가에서 채집하기. 바다·강·호수마다 다른 물고기가 나와요.<br>' +
         '<b>· 곤충 잡기</b> — 잠자리채를 들고 곤충에게 다가가 채집하기. 나비·벌·딱정벌레 등 계절마다 달라요.<br>' +
         '<b>· 나무·바위 캐기</b> — 맨손으로 채집하기. 같은 자리에서 <b>9번</b>까지 캘 수 있고, 다 캐면 <b>5분 뒤</b> 다른 자리에 새로 생겨요.<br>' +
@@ -52817,6 +53581,8 @@ window.GLBCHAR = (function () {
     }
     if (FURN_SET[type]) INT.furn.push(rec);
     if (rec.builtin) { INT.builtin = INT.builtin || []; INT.builtin.push(rec); }
+    /* 82차 — 전등이면 저장해 둔 켜짐/꺼짐 상태로 세운다 */
+    try { if (fg.userData && fg.userData.lampGlow && fg.userData.lampGlow.length) lampApply(fg, lampOnOf(rec)); } catch (e0) { }
     const col = intAddCollider(type, px, pz, null, null, rot);   // 단단한 가구는 충돌 상자(러그·카펫·벽장식은 통과)
     if (col) { col.key = rec.key; col.builtin = rec.builtin; col.type = (rec.builtin ? 'builtin:' : '') + col.type; }
     rec._col = col;
@@ -52916,7 +53682,10 @@ window.GLBCHAR = (function () {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.9, 8), E3D.toon(0x8A8A96));
       add(p, 0.95);
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), new THREE.MeshBasicMaterial({ color: 0xFFF2C0 }));
-      add(b, 1.95); return;
+      add(b, 1.95);
+      /* 82차 — 이 스탠드는 켜고 끌 수 있다 */
+      try { lampFinish(root, [b]); } catch (e) { }
+      return;
     }
     if (type === 'rack') {
       add(E3D.box(1.8, 0.06, 0.5, 0x9AA0A8), 1.6);
@@ -53006,6 +53775,8 @@ window.GLBCHAR = (function () {
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({ color: 0xFFF6D8 }));
       bulb.position.set(x, 2.28, z); root.add(bulb);
       const pl = new THREE.PointLight(0xFFE9B0, 0.5, 11); pl.position.set(x, 2.15, z); root.add(pl);
+      /* 82차 — 천장등도 켜고 끌 수 있다(끄면 조명 세기 0) */
+      try { lampFinish(root, [shade, bulb]); root.userData.lampLight = pl; root.userData.lampLightBase = 0.5; } catch (e) { }
       return;
     }
     if (type === 'shopcounter') {
@@ -53297,6 +54068,8 @@ window.GLBCHAR = (function () {
     try { it._obj = g; } catch (e) { }
     try { g.userData.decor = it; } catch (e1) { }          /* 52차 — 가구로 인식(주인공 몸과 구분) */
     root.add(g);
+    /* 82차 — 전등은 저장해 둔 켜짐/꺼짐 그대로 */
+    try { if (g.userData && g.userData.lampGlow && g.userData.lampGlow.length) lampApply(g, it.lit !== false); } catch (e2) { }
     /* 52차 — 탁자·수납장 위에 올린 물품은 통행을 막지 않는다(가구 안쪽에 있음) */
     if (!flat && !it.onTop) intAddCollider('decor:' + it.name, it.x, it.z, 0.34, 0.34);   // 놓은 가구도 통과하지 못하게
   }
@@ -53439,6 +54212,10 @@ window.GLBCHAR = (function () {
     const acts = [];
     /* 50차 — 주방기구는 '자리 바꾸기' 창에서 바로 요리도 열 수 있게 */
     if (isCookStation(it.name)) acts.push({ label: '🍳 요리하기', run: function () { closeDialog(); openPanel('cook'); } });
+    /* 82차 — 전등이면 가장 먼저 켜기/끄기 */
+    if (hasLampParts(it)) {
+      acts.push({ label: lampOnOf(it) ? '🌙 불 끄기' : '💡 불 켜기', run: function () { closeDialog(); toggleLampRec(it); } });
+    }
     acts.push(
       { label: '⬆️ 안쪽으로 밀기', run: function () { if (decorMove(it, 0, -step)) { closeDialog(); decorMenu(it); } } },
       { label: '⬇️ 앞으로 당기기', run: function () { if (decorMove(it, 0, step)) { closeDialog(); decorMenu(it); } } },
@@ -55251,6 +56028,10 @@ window.GLBCHAR = (function () {
         try { CRY.preload(pre); } catch (e2) { }
       }
     } catch (e) { }
+    /* 82차 — 저장본을 읽은 뒤에 놓아 둔 물건(전등 켜짐/꺼짐 포함)을 지금 상태로 다시 세운다.
+       (처음 화면에서 만들어진 월드(G)를 그대로 쓰기 때문에 다시 세우지 않으면
+         지난번에 꺼 둔 전등이 켜진 채로, 새로 놓은 전등이 없는 채로 보였다) */
+    try { if (G && !G.fallback) restorePlaced(); } catch (e) { }
     // 첫 시작이면 3D 섬에 들어가기 전에 캐릭터·섬 만들기 화면부터
     if (!PS.charCreated) { openCreator(); return; }
     enterWorld();
@@ -59865,7 +60646,7 @@ window.GLBCHAR = (function () {
         recon: function () { return { counts: reconCounts(), list: reconEntries().slice(0, 12).map(function (e) { return { kind: e.kind, title: e.title, d: e.d, old: !!e.old }; }) }; },
         reconAdd: function (kind, title) { reconAdd(kind, title); return reconList().slice(-3); },
         reconOpen: function () { showReconRecord(); var o = document.getElementById('p3-recon'); return { open: !!o, text: o ? o.textContent.replace(/\s+/g, ' ').slice(0, 300) : null }; },
-        workers: function () { return { spawn: SORT_SPAWN.length, cap: SORT_CAP, jobs: SORT_WORKS.map(function (w) { return { mon: w.mon, name: w.name, state: w.state, delivered: w.delivered, x: +w.pos.x.toFixed(1), z: +w.pos.z.toFixed(1), stuck: +(w.stuckT || 0).toFixed(1), nav: w.nav ? w.nav.length : -1 }; }) }; },
+        workers: function () { return { spawn: SORT_SPAWN.length, cap: SORT_CAP, jobs: SORT_WORKS.map(function (w) { return { mon: w.mon, name: w.name, state: w.state, delivered: w.delivered, x: +w.pos.x.toFixed(1), z: +w.pos.z.toFixed(1), stuck: +(w.stuckN || 0), nav: w.nav ? w.nav.length : -1, goal: w.goalX != null ? [+w.goalX.toFixed(1), +w.goalZ.toFixed(1)] : null }; }) }; },
         navPath: function (x, z, mon) { var p0 = navPath(P.pos.x, P.pos.z, x, z, mon || 'bulbasaur'); return p0 ? { n: p0.length, last: p0[p0.length - 1] } : null; },
         npcs: function () { return (INT.npcs || []).map(function (n) { var sp = n.obj && n.obj.userData ? n.obj.userData.sprite : null; return { name: n.name, id: n.id, x: +n.x.toFixed(2), z: +n.z.toFixed(2), map: !!(sp && sp.material && sp.material.map), depthTest: sp && sp.material ? sp.material.depthTest : null, order: sp ? sp.renderOrder : null }; }); },
         enterInt: function (id) { if (!INT.open) enterInterior(id); return { open: INT.open, id: INT.id, npcs: this.npcs() }; },
@@ -59898,9 +60679,57 @@ window.GLBCHAR = (function () {
             surf: surf ? { topY: rd(surf.topY), backZ: rd(surf.backZ), cx: rd(surf.cx), cz: rd(surf.cz), minZ: rd(surf.minZ), maxZ: rd(surf.maxZ) } : null,
             hip: hip ? { x: rd(hip.x), y: rd(hip.y), z: rd(hip.z) } : null,
             box: mb ? { minY: rd(mb.min.y), maxY: rd(mb.max.y), minZ: rd(mb.min.z), maxZ: rd(mb.max.z), minX: rd(mb.min.x), maxX: rd(mb.max.x) } : null,
-            pose: P.sitOn ? P.sitOn.pose : null, py: rd(P.y), pz: rd(P.pos.z) };
+            pose: P.sitOn ? P.sitOn.pose : null, py: rd(P.y), pz: rd(P.pos.z),
+            /* 82차 검증용 — 앉기·눕기 방향(등받이·머리판 기준)과 실제 몸이 맞았는지 */
+            rot: rd(f.rot || 0),
+            headDir: (surf && surf.headDir) ? { x: rd(surf.headDir.x), z: rd(surf.headDir.z) } : null,
+            backDir: (surf && surf.backDir) ? { x: rd(surf.backDir.x), z: rd(surf.backDir.z) } : null,
+            pillowTop: surf ? rd(surf.pillowTop) : null,
+            faceDir: { x: rd(Math.sin(playerObj ? playerObj.rotation.y : 0)), z: rd(Math.cos(playerObj ? playerObj.rotation.y : 0)) },
+            headNow: (function () { const h = heroHeadDirWorld(); return h ? { x: rd(h.x), z: rd(h.z) } : null; })(),
+            headDot: (function () {
+              const h = heroHeadDirWorld(); if (!h || !surf || !surf.headDir) return null;
+              return rd(h.x * surf.headDir.x + h.z * surf.headDir.z);
+            })(),
+            faceDot: (function () {
+              if (!surf || !surf.backDir || !playerObj) return null;
+              const fx = Math.sin(playerObj.rotation.y), fz = Math.cos(playerObj.rotation.y);
+              return rd(-(fx * surf.backDir.x + fz * surf.backDir.z));
+            })(),
+            bed0: (function () {
+              const g = surf && surf.obj, bi = g && g.userData && g.userData.bedInfo;
+              if (!bi || !bi.blanket || !bi.blanket.length) return null;
+              const m0 = bi.blanket[0];
+              return { sz: rd(m0.scale.z), z: rd(m0.position.z), y: rd(m0.position.y) };
+            })() };
         },
-        standUp: function () { return standUpFromSeat(true); }
+        standUp: function () { return standUpFromSeat(true); },
+        /* 82차 검증용 — 좌표의 가구에 직접 앉기/눕기(가까운 다른 가구에 잡히지 않게) */
+        poseAt: function (x, z, pose) {
+          var it = null, inside = true;
+          if (INT.open && INT.id) it = intList().find(function (r) { return r && Math.abs(r.x - x) < 0.3 && Math.abs(r.z - z) < 0.3; });
+          else it = (PS.placed || []).find(function (r) { return r && Math.abs(r.x + 0.5 - x) < 0.6 && Math.abs(r.y + 0.5 - z) < 0.6; });
+          if (!it) return { err: 'no-rec' };
+          var nm = it.name, k = furnKindOf(nm), F = FURN_SET[k === 'bed' ? 'bed' : 'chair'] || { w: 1, d: 1, y: 0 };
+          var f = { kind: k, name: nm, x: inside ? it.x : it.x + 0.5, z: inside ? it.z : it.y + 0.5,
+            w: F.w, d: F.d, y: F.y, rot: it.rot || 0, inside: inside };
+          poseOnFurniture(f, pose || 'sit');
+          var surf = null; try { surf = furnSurfaceInfo(f); } catch (e) { }
+          var h = heroHeadDirWorld();
+          var rd2 = function (v) { return v == null ? null : +v.toFixed(3); };
+          return { ok: true, name: nm, kind: k, rot: rd2(f.rot),
+            headDir: surf && surf.headDir ? { x: rd2(surf.headDir.x), z: rd2(surf.headDir.z) } : null,
+            backDir: surf && surf.backDir ? { x: rd2(surf.backDir.x), z: rd2(surf.backDir.z) } : null,
+            pillowTop: surf ? rd2(surf.pillowTop) : null,
+            headNow: h ? { x: rd2(h.x), z: rd2(h.z) } : null,
+            headDot: (h && surf && surf.headDir) ? rd2(h.x * surf.headDir.x + h.z * surf.headDir.z) : null,
+            faceDir: { x: rd2(Math.sin(playerObj.rotation.y)), z: rd2(Math.cos(playerObj.rotation.y)) },
+            faceDot: (surf && surf.backDir) ? rd2(-(Math.sin(playerObj.rotation.y) * surf.backDir.x + Math.cos(playerObj.rotation.y) * surf.backDir.z)) : null,
+            py: rd2(P.y), px: rd2(P.pos.x), pz: rd2(P.pos.z),
+            bed0: (function () { var g = surf && surf.obj, bi = g && g.userData && g.userData.bedInfo;
+              if (!bi || !bi.blanket || !bi.blanket.length) return null;
+              return { sz: rd2(bi.blanket[0].scale.z), z: rd2(bi.blanket[0].position.z), y: rd2(bi.blanket[0].position.y) }; })() };
+        },
       },
       /* 41차 검증용 — 쏘는 생물 포획·박물관 관 분류 */
       stingCatch: function (n) {
@@ -60294,6 +61123,42 @@ window.GLBCHAR = (function () {
       },
       /* 62차 검증용 — 내구도를 원하는 만큼 닳게 한다(끝까지 쓰는 상황 재현) */
       wearToolTest: function (kind, n) { return useTool(kind || 'rod', n || 1); },
+      /* 82차 검증용 — 전등 켜짐/꺼짐 상태(밖에 놓은 것 + 지금 방 안의 것) */
+      lampInfo: function () {
+        const out = [];
+        const push = function (name, rec, g, where) {
+          if (!g || !g.userData || !g.userData.lampGlow || !g.userData.lampGlow.length) return;
+          let em = 0;
+          g.userData.lampGlow.forEach(function (m) { if (m.material && m.material.emissive) em = Math.max(em, m.material.emissiveIntensity || 0); });
+          out.push({ name: String(name || ''), where: where, on: g.userData.lampOn !== false,
+            glow: g.userData.lampGlow.length, emissive: +em.toFixed(2),
+            sprite: !!(g.userData.lampSprite && g.userData.lampSprite.visible),
+            lightI: g.userData.lampLight ? +g.userData.lampLight.intensity.toFixed(2) : null,
+            recLit: rec ? (rec.lit === undefined ? 'none' : rec.lit) : 'builtin',
+            x: +(g.position.x).toFixed(1), z: +(g.position.z).toFixed(1) });
+        };
+        (PS.placed || []).forEach(function (p) { if (isLightName(p.name)) push(p.name, p, p._obj, 'out'); });
+        if (INT.open && INT.id) {
+          (INT.furn || []).forEach(function (r) { if (r && r._obj) push(r.name, r, r._obj, 'in-furn'); });
+          intList().forEach(function (it) { if (it && it._obj) push(it.name, it, it._obj, 'in-decor'); });
+        }
+        return out;
+      },
+      /* 82차 검증용 — 지금 돌고 있는 움직이는 물건 수 */
+      animInfo: function () {
+        const kinds = {};
+        PROP_ANIMS.forEach(function (a) { if (a && a.g && a.g.parent) kinds[a.kind] = (kinds[a.kind] || 0) + 1; });
+        return { total: PROP_ANIMS.length, live: Object.keys(kinds).reduce(function (n, k) { return n + kinds[k]; }, 0), kinds: kinds };
+      },
+      animSample: function () {
+        return PROP_ANIMS.filter(function (a) { return a && a.g && a.g.parent && (a.kind === 'clockhand' || a.kind === 'spin' || a.kind === 'pulse' || a.kind === 'screen' || a.kind === 'lamp'); })
+          .slice(0, 8).map(function (a) {
+            const m = a.data && a.data.mesh;
+            return { kind: a.kind, t: +a.t.toFixed(1),
+              rot: m ? +(m.rotation.z || m.rotation.y || 0).toFixed(3) : null,
+              sy: m ? +m.scale.y.toFixed(3) : null };
+          });
+      },
       /* 62차 검증용 — 패널 열기 + 줄 목록 · 코인 */
       openPanelTest: function (n) {
         openPanel(n);
