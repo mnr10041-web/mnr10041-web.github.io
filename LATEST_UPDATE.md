@@ -6,7 +6,7 @@
 
 | 파일 | SHA-256 (공개·비공개 동일) | 크기 |
 |---|---|---|
-| `mario.html` | `5deebe124b9ee4f194ecdb4b5c679804808e93adf8c7bd70d2b9605128d80f9c` | 642,731B |
+| `mario.html` | `e920808f41629486309ce0bb4a25500909a027f6ad9ac1fcaf9b69572e8b0071` | 643,910B |
 | `sw.js` | `1ae59f437a20de774a702c9adb3f7f20f3eb9a37acdfb4adbebf909a03d1add1` | 56,809B |
 
 ### 1) 반드시 고쳐야 했던 2가지

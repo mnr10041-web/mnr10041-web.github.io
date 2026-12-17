@@ -5443,6 +5443,7 @@ const Field = {
         });
       }
     } catch (e) { }
+    this.fixStarItems();
     /* 적과 시설이 겹치지 않게 */
     {
       const devSpots = [this.spring.x, this.cannon.x, this.starSwitch2.x, this.starDoor.x, this.challenger.x, this.finishPole.x]
@@ -5486,6 +5487,18 @@ const Field = {
   coinHitsSolid(x, y, m) {
     return this.plats.some((p) => p.w > 4 && p.h > 4
       && x > p.x - m && x < p.x + p.w + m && y > p.y - m && y < p.y + p.h + m);
+  },
+  /* 숨은 별 조각이 발판 없이 공중에 뜨지 않게 — 받침이 사라졌으면 가까운 발판 위로 옮긴다 */
+  fixStarItems() {
+    (this.starItems || []).forEach((s) => {
+      const ok = this.plats.some((p) => p.x <= s.x && p.x + p.w >= s.x && Math.abs(p.y - (s.y + 52)) < 4);
+      if (ok) return;
+      const cand = this.plats.filter((p) => p.type !== 'ground' && !(p.crumb && p.crumb.broken)
+        && p.x > 420 && p.x + p.w < this.worldW - 420 && p.y > 240 && p.y < 432)
+        .sort((a, b) => Math.abs(a.x + a.w / 2 - s.x) - Math.abs(b.x + b.w / 2 - s.x))[0];
+      if (cand) { s.x = Math.round(cand.x + cand.w / 2); s.y = cand.y - 52; }
+      else { s.x = Math.round(Math.max(520, Math.min(this.worldW - 520, s.x))); s.y = 424; s.onLedge = false; }
+    });
   },
   fixCoins() {
     if (!this.coins) return 0;
@@ -12148,6 +12161,13 @@ function auditZoneMap(zoneId, F0) {
     if (!okCoin) { stranded++; out.issues.push('코인#' + (i + 1) + '(' + Math.round(c.x) + ') 닿을 수 없음'); }
   });
   out.strandedCoins = stranded;
+  /* 숨은 별 조각의 받침 확인 */
+  let looseStar = 0;
+  (F.starItems || []).forEach((s, i) => {
+    const ok = F.plats.some((p) => p.x <= s.x && p.x + p.w >= s.x && Math.abs(p.y - (s.y + 52)) < 4);
+    if (!ok) { looseStar++; out.issues.push('별 조각#' + (i + 1) + '(' + Math.round(s.x) + ') 받침 없음'); }
+  });
+  out.looseStars = looseStar;
   out.blockIssues = out.issues.filter((s) => s.indexOf('블록') === 0).length;
   out.pipeIssues = out.issues.filter((s) => s.indexOf('파이프') === 0).length;
   out.coinIssues = out.issues.filter((s) => s.indexOf('코인#') === 0).length;
