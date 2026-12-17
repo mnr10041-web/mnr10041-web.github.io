@@ -51111,7 +51111,7 @@ window.GLBCHAR = (function () {
       RGC = RG.main;
       /* 방으로 통하는 문틀 — 문이 난 자리가 한눈에 보이게 */
       const dFrame = function (x, z, alongZ) {
-        const cream = E3D.toon(0xF7EEDC);
+        const cream = E3D.toon(0xE3C99E);
         if (alongZ) {
           [-(DOOR_W / 2 + 0.07), (DOOR_W / 2 + 0.07)].forEach(function (dz) {
             const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, HEAD_Y, 0.14), cream);
@@ -51135,18 +51135,30 @@ window.GLBCHAR = (function () {
          들어오지 않은 방은 통째로 숨기므로, 그 방으로 통하는 문에는 '닫힌 문짝'을 세워
          문 너머로 바깥·번 공간이 보이지 않게 막는다(동숲처럼 다른 방은 닫힌 문으로 보인다). */
       const portal = function (sd, x, z, alongZ) {
-        const wood = E3D.toon(0xCBA477);
+        const wood = E3D.toon(0xB07C46);
         const p = { k: sd, alongZ: !!alongZ, x: x, z: z };
         if (alongZ) {
-          p.slabMain = new THREE.Mesh(new THREE.BoxGeometry(0.06, HEAD_Y - 0.06, DOOR_W), wood);
-          p.slabWing = new THREE.Mesh(new THREE.BoxGeometry(0.06, HEAD_Y - 0.06, DOOR_W), wood);
+          p.slabMain = new THREE.Mesh(new THREE.BoxGeometry(0.06, HEAD_Y - 0.06, DOOR_W - 0.04), wood);
+          p.slabWing = new THREE.Mesh(new THREE.BoxGeometry(0.06, HEAD_Y - 0.06, DOOR_W - 0.04), wood);
           p.slabMain.position.set(x + (x < 0 ? 0.15 : -0.15), (HEAD_Y - 0.06) / 2, 0);
           p.slabWing.position.set(x + (x < 0 ? -0.15 : 0.15), (HEAD_Y - 0.06) / 2, 0);
+          [p.slabMain, p.slabWing].forEach(function (s) {
+            const kn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), E3D.toon(0xE8C84A));
+            const sx = (s === p.slabMain ? (x < 0 ? 1 : -1) : (x < 0 ? -1 : 1));
+            kn.position.set(sx * 0.06, -0.19, 0.72);
+            s.add(kn);
+          });
         } else {
-          p.slabMain = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W, HEAD_Y - 0.06, 0.06), wood);
-          p.slabWing = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W, HEAD_Y - 0.06, 0.06), wood);
+          p.slabMain = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W - 0.04, HEAD_Y - 0.06, 0.06), wood);
+          p.slabWing = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W - 0.04, HEAD_Y - 0.06, 0.06), wood);
           p.slabMain.position.set(0, (HEAD_Y - 0.06) / 2, z + (z < 0 ? 0.15 : -0.15));
           p.slabWing.position.set(0, (HEAD_Y - 0.06) / 2, z + (z < 0 ? -0.15 : 0.15));
+          [p.slabMain, p.slabWing].forEach(function (s) {
+            const kn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), E3D.toon(0xE8C84A));
+            const sz = (s === p.slabMain ? (z < 0 ? 1 : -1) : (z < 0 ? -1 : 1));
+            kn.position.set(0.72, -0.19, sz * 0.06);
+            s.add(kn);
+          });
         }
         p.slabMain.visible = false; p.slabWing.visible = false;
         shellG.add(p.slabMain); shellG.add(p.slabWing);
