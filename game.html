@@ -130,8 +130,9 @@
      75차 — 서브섬 20곳 자연 배경·생태계 전면 개편(섬 모양·해안선·구릉·오솔길·개울·바닥결·색조, 섬별 꽃·나무·작물·바위·버섯·산호·광석·소품·대표 포켓몬)
      77차 — 집 확장 방 크기(확장 전 집과 같은 11×9)·벽지·바닥만 있는 빈 방·집 밖 외관은 원래 모양 그대로 조금만 커지게
      78차 — 실내외 배치 물품 실제 치수·고퀄 외형(주인공 1.46m 기준) · 발자국 칸수 실측 · 예전 배치 치유 · 실외 설치가 실제 크기만큼 땅을 차지
-     79차 — 집 층별 가구 배치 분리(1층 home / 2층 home@2 / 3층 home@3 / 지하 home@-1 — 층마다 따로 꾸미고 저장, 1층은 예전 저장 그대로) · 퀴즈 문제창 두 줄 대화 줄바꿈 */
-  var V = 'v79';
+     79차 — 집 층별 가구 배치 분리(1층 home / 2층 home@2 / 3층 home@3 / 지하 home@-1 — 층마다 따로 꾸미고 저장, 1층은 예전 저장 그대로) · 퀴즈 문제창 두 줄 대화 줄바꿈
+     80차 — 집 확장 방 배치가 재시작하면 거실로 몰리던 버그(방마다 따로 다듬기)·확장 방 꾸미고 나서 집을 못 나가던 문제(문 통로 막이·못 놓는 자리는 원래 자리로)·에어프라이어 등 직접 놓은 물건 선택·가방 회수·동숲식 방별 가시성(들어간 방+통로만 보이고 다른 방은 닫힌 문)·통로 벽 막음 · 시작하자마자 집에 들어가도 실내가 보이게(하늘 해·달이 원점 방 안을 덮던 문제) · 층간 계단을 현관 바깥 좌·우 계단실로(포코피아·바이올렛) */
+  var V = 'v80';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -20030,6 +20031,46 @@ window.HERO3D = (function () {
       npcs: [{ kind: 'human', char: 'professor', name: '박사님', x: 0, z: 0.4, rot: 0, action: 'lab', lines: ['연구소에 온 걸 환영하네.', '포켓몬과 재료를 보여 주겠나?'] }]
     }
   };
+  /* ══════════ 80차 — 바이올렛 건물도 계단을 현관 바꿔 좌·우 바깥 계단실로 ══════════
+     · 방 안 공간을 쓰지 않고, 앞벽의 빈 통로로 나가서 계단실 앞에서 층을 오간다.
+     · 왼쪽 = 위층, 오른쪽 = 아래층. 월드: 낮은 옆벽(1.35m)이라 카메라가 방 안을 계속 본다. */
+  function buildStairPorchVio(root, ax, dir, mat, fmat) {
+    const g = new THREE.Group(); g.name = 'porch-' + (dir > 0 ? 'up' : 'down'); root.add(g);
+    const box = function (w, h, d, x, y, z, m) {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || mat);
+      o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o;
+    };
+    const Z0 = ROOM.d / 2, D = 1.55, PAD = D + 0.25;
+    const wood = [0xB8A080, 0xC4AE90, 0xA8927A];
+    const padD = dir > 0 ? PAD : 0.8;
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.3, padD), fmat);
+    pad.position.set(ax, -0.15, Z0 + padD / 2); pad.receiveShadow = true; g.add(pad);
+    box(0.18, 0.62, PAD, ax - 0.87, 0.31, Z0 + PAD / 2);
+    box(0.18, 0.62, PAD, ax + 0.87, 0.31, Z0 + PAD / 2);
+    box(1.95, 1.02, 0.18, ax, 0.51, Z0 + PAD - 0.09);
+    const N = 6, TREAD = 0.22, RISE = 0.17, SW = 1.42;
+    if (dir > 0) {
+      for (let i = 0; i < N; i++) {
+        box(SW, RISE, TREAD, ax, RISE * (i + 0.5), Z0 + 0.26 + i * TREAD, E3D.toon(wood[i % 3]));
+      }
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(SW - 0.10, 0.34), new THREE.MeshBasicMaterial({ color: 0x241F1A, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
+      dark.rotation.x = -Math.PI / 2;
+      dark.position.set(ax, N * RISE + 0.015, Z0 + PAD - 0.32); g.add(dark);
+    } else {
+      for (let i = 0; i < 4; i++) box(SW, 0.06, TREAD, ax, -0.14 - i * RISE, Z0 + 0.82 + i * TREAD, E3D.toon(wood[i % 3]));
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(SW - 0.06, PAD - 0.86), new THREE.MeshBasicMaterial({ color: 0x241F1A, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
+      dark.rotation.x = -Math.PI / 2; dark.position.set(ax, -0.86, Z0 + 0.82 + (PAD - 0.86) / 2); g.add(dark);
+      box(SW + 0.16, 0.09, 0.10, ax, 0.02, Z0 + 0.80, E3D.toon(0x8A6A4A));
+      box(0.08, 0.60, PAD - 0.72, ax - 0.72, 0.30, Z0 + 1.06, E3D.toon(0x9A7648));
+      box(0.08, 0.60, PAD - 0.72, ax + 0.72, 0.30, Z0 + 1.06, E3D.toon(0x9A7648));
+    }
+    try {
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.42),
+        new THREE.MeshBasicMaterial({ map: E3D.roundRectTex ? E3D.roundRectTex('#5A3A1A', dir > 0 ? '⬆︎ 계단' : '⬇︎ 계단') : null, transparent: true }));
+      sign.position.set(ax + (ax < 0 ? 0.72 : -0.72), 1.62, Z0 + 0.16); g.add(sign);
+    } catch (e) { }
+    return g;
+  }
   /* ══════════ 51차 — 바이올렛 실내 계단 구조(바닥 시작 단·옆널·난간·받침·개구부) ══════════ */
   function buildStairsVio(root) {
     const sx = -ROOM.w / 2 + 1.7, sz = -ROOM.d / 2 + 1.6;
@@ -20127,6 +20168,15 @@ window.HERO3D = (function () {
     INT.root = new THREE.Group(); INT.root.name = 'interior';
     buildRoom(spec, id);
     G.scene.add(INT.root);
+    /* 80차 — 실내에서는 하늘 조각(해·달·별·구름…)이 방 안에 걸치지 않게 숨긴다 */
+    try {
+      INT.skyKeep = INT.skyKeep || {};
+      ['skySun', 'skyMoon', 'stars', 'galaxy', 'clouds', 'farRange'].forEach(function (n) {
+        const o = G.scene.getObjectByName(n); if (!o) return;
+        if (INT.skyKeep[n] === undefined) INT.skyKeep[n] = o.visible; o.visible = false;
+      });
+      if (G.skySun) G.skySun.position.set(0, 220, -180);
+    } catch (eS) { }
     if (G.scene) { INT.bg = G.scene.background; G.scene.background = new THREE.Color(0xEDE6D6); if (G.scene.fog) G.scene.fog.color.setHex(0xEDE6D6); }
     if (worldRoot) worldRoot.visible = false;
     if (water) water.visible = false;
@@ -20143,7 +20193,13 @@ window.HERO3D = (function () {
   function leaveInterior(quiet) {
     if (!INT.open) return;
     INT.open = false; INT.id = null; INT.npcs = [];
-    INT.floor = 1; INT.stair = null;
+    INT.floor = 1; INT.stair = null; INT.stairs = [];
+    try {
+      if (INT.skyKeep) {
+        Object.keys(INT.skyKeep).forEach(function (n) { const o = G.scene.getObjectByName(n); if (o) o.visible = INT.skyKeep[n]; });
+        INT.skyKeep = null;
+      }
+    } catch (eS) { }
     if (INT.root && G) G.scene.remove(INT.root);
     INT.root = null;
     if (worldRoot) worldRoot.visible = true;
@@ -20177,9 +20233,22 @@ window.HERO3D = (function () {
     wall(ROOM.w, WH, 0.2, 0, WH / 2, -ROOM.d / 2);
     wall(0.2, WH, ROOM.d, -ROOM.w / 2, WH / 2, 0);
     wall(0.2, WH, ROOM.d, ROOM.w / 2, WH / 2, 0);
-    // 앞벽은 허리 높이만 (카메라가 방 안을 볼 수 있게)
-    wall(ROOM.w / 2 - 0.8, 0.95, 0.2, -ROOM.w / 4 - 0.4, 0.47, ROOM.d / 2);
-    wall(ROOM.w / 2 - 0.8, 0.95, 0.2, ROOM.w / 4 + 0.4, 0.47, ROOM.d / 2);
+    // 앞벽은 허리 높이만 (카메라가 방 안을 볼 수 있게) — 80차: 계단 통로(양옆)만큼 비우고 토막으로
+    const STG = 0.78;
+    const STAX = [-((ROOM.w / 2) - 2.0), (ROOM.w / 2) - 2.0];
+    (function () {
+      const lo = -ROOM.w / 2, hi = ROOM.w / 2;
+      const holes = [[-0.8, 0.8]].concat(STAX.map(function (x) { return [x - STG, x + STG]; }));
+      let cur = lo;
+      holes.slice().sort(function (a, b) { return a[0] - b[0]; }).forEach(function (h) {
+        if (h[0] > cur + 0.02) wall(h[0] - cur, 0.95, 0.2, (cur + h[0]) / 2, 0.475, ROOM.d / 2);
+        cur = Math.max(cur, h[1]);
+      });
+      if (cur < hi - 0.02) wall(hi - cur, 0.95, 0.2, (cur + hi) / 2, 0.475, ROOM.d / 2);
+    })();
+    /* 80차 — 현관 문짝(닫힌 문) */
+    const vDoor = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.25, 0.08), E3D.toon(0xCBA477));
+    vDoor.position.set(0, 1.12, ROOM.d / 2 + 0.02); root.add(vDoor);
     const doorTop = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.10, 0.34), E3D.toon(0x8A6A4A));
     doorTop.position.set(0, 1.24, ROOM.d / 2); root.add(doorTop);
     const exit = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.4), new THREE.MeshBasicMaterial({ color: 0x9FD8FF, transparent: true, opacity: 0.32 }));
@@ -20192,8 +20261,25 @@ window.HERO3D = (function () {
        · 1층만 있는 건물(층 목록이 1개)에는 계단을 아예 세우지 않는다.
        · 계단이 있는 건물은 바닥 시작 발판·옆널·난간·받침 기둥·꼭대기 층판·위층 개구부까지
          한 구조로 이어지게 만든다(허공에 뜬 계단으로 보이지 않게). */
+    /* 51차 — 계단이 있는 건물은 계단 구조를 한 덩어리로 */
     const vFloors = (spec0.floors ? Object.keys(spec0.floors).map(Number).sort(function (a, b) { return a - b; }) : null);
-    if (vFloors && vFloors.length > 1) buildStairsVio(root);
+    INT.walkRects = null; INT.stairs = []; INT.stair = null; INT.stairZone = null;
+    if (vFloors && vFloors.length > 1) {
+      /* ══════════ 80차 — 계단은 현관 바꿔 좌·우 바깥 계단실로 (왼=위층, 오른=아래층) ══════════ */
+      const upOK = canFloor(1), dnOK = canFloor(-1);
+      const want = [];
+      if (upOK) want.push({ dir: 1, ax: -((ROOM.w / 2) - 2.0) });
+      if (dnOK) want.push({ dir: -1, ax: (ROOM.w / 2) - 2.0 });
+      if (!want.length) want.push({ dir: 1, ax: -((ROOM.w / 2) - 2.0) });
+      const fmatV = E3D.toon(spec.floor);
+      want.forEach(function (w) {
+        buildStairPorchVio(root, w.ax, w.dir, wmat, fmatV);
+        INT.stairs.push({ dir: w.dir, x: w.ax, z: ROOM.d / 2 + 0.45,
+          zone: { x0: w.ax - 0.62, x1: w.ax + 0.62, z0: ROOM.d / 2 - 0.3, z1: ROOM.d / 2 + 0.55 } });
+        if (!INT.walkRects) INT.walkRects = [{ x0: -ROOM.w / 2 + 0.45, x1: ROOM.w / 2 - 0.45, z0: -ROOM.d / 2 + 0.45, z1: ROOM.d / 2 - 0.3 }];
+        INT.walkRects.push({ x0: w.ax - 0.62, x1: w.ax + 0.62, z0: ROOM.d / 2 - 0.35, z1: ROOM.d / 2 + 0.55 });
+      });
+    }
     (spec.npcs || []).forEach(function (n) {
       let o;
       if (n.kind === 'human' || n.char) {
@@ -20555,6 +20641,17 @@ window.HERO3D = (function () {
       if (d < bd) { bd = d; best = n; }
     });
     if (best) return { label: best.name + '와 대화', run: function () { talkInterior(best); } };
+    /* 80차 — 현관 좌·우 바깥 계단실(왼=위층, 오른=아래층) */
+    const stV = (INT.stairs || []).filter(function (s) { return Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 1.75; })[0];
+    if (stV) {
+      const go = function (d) { closeDialog(); if (canFloor(d)) changeFloor(d); else toast('그 층으로는 갈 수 없어요'); };
+      return { label: stV.dir > 0 ? '⬆️ 위층 계단' : '⬇️ 아래층 계단', run: function () {
+        const n2 = INT_SPEC[INT.id].floors[INT.floor] || {};
+        const acts = [{ label: stV.dir > 0 ? '⬆️ 위층으로 올라가기' : '⬇️ 아래층으로 내려가기', run: function () { go(stV.dir); } }];
+        acts.push({ label: '닫기', run: closeDialog });
+        showDialog('🪜 계단', (n2.name || '') + '<br>어디로 갈까요?', acts);
+      } };
+    }
     /* 계단 — 가까이 가서 행동 버튼을 누르면 층을 오르내린다 */
     if (INT.stair && Math.hypot(P.pos.x - INT.stair.x, P.pos.z - INT.stair.z) < 2.6) {
       return { label: '🪜 계단 오르내리기', run: function () {
@@ -36169,6 +36266,8 @@ window.GLBCHAR = (function () {
         const czi = fz + Math.cos(LOOK.yaw) * horiz2 * Di;
         G.camera.position.set(cxi, cyi, czi);
         intHideWalls(cxi, czi);
+        /* 80차 — 지금 들어와 있는 방 + 그 방으로 통하는 통로만 보이게 */
+        try { intUpdateRoomVis(); } catch (e0) { }
         /* 60차 — 모눈 방꾸미기에서는 아래 조작 시트에 가리지 않게 방을 화면 위쪽에 모은다 */
         G.camera.lookAt(fx, 0.75 + (DC.on ? (DC.lookDY || 0) : 0), fz + (DC.on ? (DC.lookDZ || 0) : 0));
         if (G.sun) { G.sun.position.set(camTarget.x - 18, 34, camTarget.z + 12); G.sun.target.position.set(camTarget.x, 0, camTarget.z); G.sun.target.updateMatrixWorld(); }
@@ -49842,6 +49941,22 @@ window.GLBCHAR = (function () {
     return INT_SPEC[id] || null;
   }
 
+  /* ══════════ 80차 — 하늘 조각(해·달·별·은하수·구름·먼 산) 숨기기 ══════════
+     사용자: "게임 시작하자마자 움직이지 않고 바로 집으로 들어가면 집 내부가 제대로 안 보인다"
+     → 실내는 원점(0,0,0)에 세워지는데, 하늘의 해(skySun)·달은 applySky가 돌기 전까지
+       **원점에 반지름 9m 짜리 공으로 떠 있게 된다.** 그 공 안에 방이 통째로 들어가 화면이 크림색으로 덮였다.
+       실내에 들어가면 하늘 조각을 모두 숨기고, 나갈 때 보이던 상태로 돌려놓는다. */
+  const INT_SKY = ['skySun', 'skyMoon', 'stars', 'galaxy', 'clouds', 'farRange'];
+  function intSkyHide(on) {
+    if (!G || !G.scene) return;
+    INT.skyKeep = INT.skyKeep || {};
+    INT_SKY.forEach(function (n) {
+      const o = G.scene.getObjectByName(n);
+      if (!o) return;
+      if (on) { if (INT.skyKeep[n] === undefined) INT.skyKeep[n] = o.visible; o.visible = false; }
+      else if (INT.skyKeep[n] !== undefined) { o.visible = INT.skyKeep[n]; delete INT.skyKeep[n]; }
+    });
+  }
   function enterInterior(id) {
     try { occReset(); } catch (e) { }
     const spec = intSpec(id);
@@ -49856,6 +49971,9 @@ window.GLBCHAR = (function () {
     buildInteriorRoom(spec, id);
     if (id === 'museum') { try { buildMuseumDisplays(); } catch (e) { } }
     G.scene.add(INT.root);
+    /* 80차 — 하늘 조각이 원점의 방 안에 걸치지 않게 실내에서는 숨긴다 */
+    try { intSkyHide(true); } catch (eS) { }
+    try { if (G.skySun) G.skySun.position.set(0, 220, -180); } catch (eS2) { }
     if (G.scene) { INT.bg = G.scene.background; G.scene.background = new THREE.Color(0xEDE6D6); if (G.scene.fog) G.scene.fog.color.setHex(0xEDE6D6); }
     if (worldRoot) worldRoot.visible = false;
     if (waterMesh) waterMesh.visible = false;
@@ -49880,6 +49998,7 @@ window.GLBCHAR = (function () {
     INT.walls = null; INT.rooms = null;          /* 77차 — 벽 감추기·방 사각형도 함께 정리 */
     if (INT.root && G) G.scene.remove(INT.root);
     INT.root = null;
+    try { intSkyHide(false); } catch (eS) { }
     if (worldRoot) worldRoot.visible = true;
     if (waterMesh) waterMesh.visible = true;
     if (G && G.scene) { if (INT.bg) G.scene.background = INT.bg; if (G.scene.fog) G.scene.fog.color.setHex(0xcfeaff); applyWeatherVisual(); }
@@ -50309,8 +50428,10 @@ window.GLBCHAR = (function () {
   /* ══════════ 통행 점검 — 문·계단·NPC 자리까지 막히지 않는지 확인하고, 막히면 그 가구를 뺀다 ══════════ */
   const INT_CELL = 0.2;
   function intRoomBox() {
-    if (INT.bounds) return { x0: INT.bounds.x0 + 0.45, x1: INT.bounds.x1 - 0.45, z0: INT.bounds.z0 + 0.45, z1: INT.bounds.z1 - 0.3 };
-    return { x0: -ROOM.w / 2 + 0.45, x1: ROOM.w / 2 - 0.45, z0: -ROOM.d / 2 + 0.45, z1: ROOM.d / 2 - 0.3 };
+    /* 80차 — 현관 앞 계단실까지 걸어갈 수 있게 앞쪽(z+)을 조금 넓힌다 */
+    const zPlus = (INT.stairs && INT.stairs.length) ? 0.55 : 0;
+    if (INT.bounds) return { x0: INT.bounds.x0 + 0.45, x1: INT.bounds.x1 - 0.45, z0: INT.bounds.z0 + 0.45, z1: INT.bounds.z1 - 0.3 + zPlus };
+    return { x0: -ROOM.w / 2 + 0.45, x1: ROOM.w / 2 - 0.45, z0: -ROOM.d / 2 + 0.45, z1: ROOM.d / 2 - 0.3 + zPlus };
   }
   function intFree(x, z) { return inRoom(x, z) && !intHit(x, z); }
   function intSeenMap() {
@@ -50376,6 +50497,20 @@ window.GLBCHAR = (function () {
         if (M.seen[j * M.nx + i] && M.cz(j) > 3.05 && Math.abs(M.cx(i)) < 2.0) { doorOK = true; break; }
       }
       if (!doorOK) bad.push({ kind: '문', x: 0, z: 3.4 });
+      /* 80차 — 확장 방으로 통하는 문 통로가 가구로 꽉 막혔는지(막힌 가구는 아래에서 치운다) */
+      (INT.portals || []).forEach(function (p) {
+        let free = 0, blk = null;
+        for (let t = -0.85; t <= 0.86; t += 0.28) {
+          const x = p.alongZ ? p.x : t, z = p.alongZ ? t : p.z;
+          if (intFree(x, z)) free++;
+          else if (!blk) { const c = intHit(x, z); if (c && String(c.type).indexOf('decor:') === 0) blk = c; }
+        }
+        if (!free) {
+          /* 방 안쪽(문에서 0.7m 들어간 자리)을 목표로 삼아 그 앞을 막은 가구를 찾는다 */
+          bad.push({ kind: '통로:' + p.k, x: p.alongZ ? p.x + (p.x < 0 ? 0.75 : -0.75) : 0,
+            z: p.alongZ ? 0 : p.z + (p.z < 0 ? 0.75 : -0.75), deco: blk });
+        }
+      });
       if (INT.stair && inRoom(INT.stair.x, INT.stair.z)) {
         const s = intSeenNear(M, INT.stair.x, INT.stair.z, 1.55);
         if (!s || s.tooFar) bad.push({ kind: '계단', x: INT.stair.x, z: INT.stair.z });
@@ -50388,9 +50523,14 @@ window.GLBCHAR = (function () {
       if (!bad.length) break;
       let did = false;
       bad.forEach(function (t) {
-        const from = intSeenNear(M, t.x, t.z, 99);
-        const c = from ? intBlockerBetween(from, t) : null;
+        let c = null;
+        if (t.deco) c = t.deco;                     /* 80차 — 통로를 막은 가구는 그것을 바로 치운다 */
+        else {
+          const from = intSeenNear(M, t.x, t.z, 99);
+          c = from ? intBlockerBetween(from, t) : null;
+        }
         if (!c) return;
+        if (t.deco && String(c.type).indexOf('decor:') !== 0) return;   /* 벽은 치우지 않는다 */
         const i = INT.colliders.indexOf(c);
         if (i >= 0) { INT.colliders.splice(i, 1); removed.push(c.type); did = true; }
       });
@@ -50806,6 +50946,20 @@ window.GLBCHAR = (function () {
   function buildInteriorRoom(spec, id) {
     const root = INT.root;
     const fs = (spec.floors && spec.floors[INT.floor]) ? Object.assign({}, spec, spec.floors[INT.floor]) : spec;
+    /* ══════════ 80차 — 방(본채·확장 방)마다 그룹을 따로 둔다 ══════════
+       동물의 숲처럼 '지금 들어와 있는 방 + 그 방으로 통하는 문'만 보이게 하기 위해
+       바닥·벽·벽지·가구·조명을 방 그룹에 담고, 방을 옮기면 다른 방 그룹을 숨긴다. */
+    const RG = {};
+    ['main', 'w', 'e', 'n'].forEach(function (k) {
+      const g = new THREE.Group(); g.name = 'room-' + k; root.add(g); RG[k] = g;
+    });
+    INT.roomGroups = RG; INT.curRoom = 'main';
+    let RGC = RG.main;
+    const RGADD = function (m) { RGC.add(m); return m; };
+    const intGroupOf = function (x, z) { const r = intRoomAt(x, z); return RG[r.k] || RG.main; };
+    /* 문틀·문짝처럼 '방 어느 쪽에서도 보여야 하는' 조각 */
+    const shellG = new THREE.Group(); shellG.name = 'shell'; root.add(shellG);
+    INT.shellGroup = shellG;
     INT.stair = null;
     INT.colliders = [];
     INT.bounds = null; INT.walkRects = null;     /* 74차 — 아래에서 방(윙)이 있으면 다시 채운다 */
@@ -50834,19 +50988,19 @@ window.GLBCHAR = (function () {
       return fmat ? new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), [fside, fside, fmat, fside, fside, fside])
         : new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), E3D.toon(fs.floor));
     }
-    floor.position.y = -0.15; floor.receiveShadow = true; root.add(floor);
+    floor.position.y = -0.15; floor.receiveShadow = true; RGADD(floor);
     INT.floorMesh = floor;                 /* 60차 — 모눈 모드에서 바닥 진단·탭 판정에 쓴다 */
     const wmat = E3D.toon(fs.wall || spec.wall);
     function wall(w, h, d, x, y, z) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wmat);
-      m.position.set(x, y, z); root.add(m); return m;
+      m.position.set(x, y, z); RGADD(m); return m;
     }
     /* 77차 — 벽 한 장마다 '방 안쪽을 보는 면(sides)'을 적어 둔다.
        카메라가 그 벽 뒤로 넘어가면 그 벽만 잠깐 감춰 방 안이 가리지 않게 한다(동숲식 단면). */
     INT.walls = [];
     function wallR(w, h, d, x, y, z, sides) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wmat);
-      m.position.set(x, y, z); root.add(m);
+      m.position.set(x, y, z); RGADD(m);
       INT.walls.push({ m: m, x: x, z: z, sides: sides || [] });
       return m;
     }
@@ -50916,27 +51070,33 @@ window.GLBCHAR = (function () {
       intAddCollider('walle', ROOM.w / 2, (DOOR_W / 2 + sd3 / 2), 0.12, sd3 / 2);
     } else wallR(0.2, WH, ROOM.d, ROOM.w / 2, WH / 2, 0, SIDES_E);
     /* 방 바닥·바깥벽·조명 — 확장 방 하나가 기본 방과 같은 11 × 9가 된다 */
+    INT.portals = [];
     if (anyWing) {
       ['w', 'e', 'n'].forEach(function (sd) {
         if (!WING_ON[sd]) return;
         const r = RWR[sd];
         const cw = r.x1 - r.x0, cd = r.z1 - r.z0;          /* = ROOM.w × ROOM.d */
         const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+        RGC = RG[sd];
         const wfloor = floorPad(cw, cd);
-        wfloor.position.set(cx, -0.15, cz); wfloor.receiveShadow = true; root.add(wfloor);
-        /* 바깥 벽 — 문이 난 쪽(본채와 맞닿은 벽)은 본채 벽과 문틀을 그대로 쓴다 */
+        wfloor.position.set(cx, -0.15, cz); wfloor.receiveShadow = true; RGADD(wfloor);
+        /* 바깥 벽 — 문이 난 쪽(본채와 맞닿은 벽)은 본채 벽과 문틀을 그대로 쓴다.
+           80차 — 현관 쪽에 있던 낮은 앞벽(0.9m)은 그 너머로 바깥·빈 공간이 보여서 벽으로 꽉 막는다.
+                  (카메라가 벽 밖으로 넘어가면 intHideWalls가 그 벽만 숨겨 방 안은 그대로 보인다) */
         if (sd === 'w') {
           wallR(0.2, WH, cd, r.x0, WH / 2, cz, [[1, 0]]);
           wallR(cw, WH, 0.2, cx, WH / 2, r.z0, [[0, 1]]);
-          wall(cw, 0.9, 0.2, cx, 0.45, r.z1);            /* 현관 쪽처럼 낮은 앞벽 */
+          wallR(cw, WH, 0.2, cx, WH / 2, r.z1, [[0, -1]]);
           intAddCollider('wingw', r.x0, cz, 0.12, cd / 2);
           intAddCollider('wingw', cx, r.z0, cw / 2, 0.12);
+          intAddCollider('wingw', cx, r.z1, cw / 2, 0.12);
         } else if (sd === 'e') {
           wallR(0.2, WH, cd, r.x1, WH / 2, cz, [[-1, 0]]);
           wallR(cw, WH, 0.2, cx, WH / 2, r.z0, [[0, 1]]);
-          wall(cw, 0.9, 0.2, cx, 0.45, r.z1);
+          wallR(cw, WH, 0.2, cx, WH / 2, r.z1, [[0, -1]]);
           intAddCollider('winge', r.x1, cz, 0.12, cd / 2);
           intAddCollider('winge', cx, r.z0, cw / 2, 0.12);
+          intAddCollider('winge', cx, r.z1, cw / 2, 0.12);
         } else {
           wallR(cw, WH, 0.2, cx, WH / 2, r.z0, [[0, 1]]);
           wallR(0.2, WH, cd, r.x0, WH / 2, cz, [[1, 0]]);
@@ -50946,33 +51106,79 @@ window.GLBCHAR = (function () {
           intAddCollider('wingn', r.x1, cz, 0.12, cd / 2);
         }
         const wl = new THREE.PointLight(fs.light || spec.light || 0xfff2d0, 0.9, 22);
-        wl.position.set(cx, 2.6, cz + 0.4); root.add(wl);
+        wl.position.set(cx, 2.6, cz + 0.4); RGADD(wl);
       });
+      RGC = RG.main;
       /* 방으로 통하는 문틀 — 문이 난 자리가 한눈에 보이게 */
       const dFrame = function (x, z, alongZ) {
         const cream = E3D.toon(0xF7EEDC);
         if (alongZ) {
           [-(DOOR_W / 2 + 0.07), (DOOR_W / 2 + 0.07)].forEach(function (dz) {
             const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, HEAD_Y, 0.14), cream);
-            p.position.set(x, HEAD_Y / 2, z + dz); root.add(p);
+            p.position.set(x, HEAD_Y / 2, z + dz); shellG.add(p);
           });
           const lin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, DOOR_W + 0.28), cream);
-          lin.position.set(x, HEAD_Y + 0.08, z); root.add(lin);
+          lin.position.set(x, HEAD_Y + 0.08, z); shellG.add(lin);
         } else {
           [-(DOOR_W / 2 + 0.07), (DOOR_W / 2 + 0.07)].forEach(function (dx) {
             const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, HEAD_Y, 0.26), cream);
-            p.position.set(x + dx, HEAD_Y / 2, z); root.add(p);
+            p.position.set(x + dx, HEAD_Y / 2, z); shellG.add(p);
           });
           const lin = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W + 0.28, 0.16, 0.28), cream);
-          lin.position.set(x, HEAD_Y + 0.08, z); root.add(lin);
+          lin.position.set(x, HEAD_Y + 0.08, z); shellG.add(lin);
         }
       };
       if (WING_ON.w) dFrame(-ROOM.w / 2, 0, true);
       if (WING_ON.e) dFrame(ROOM.w / 2, 0, true);
       if (WING_ON.n) dFrame(0, -ROOM.d / 2, false);
+      /* ══════════ 80차 — 통로 문짝 ══════════
+         들어오지 않은 방은 통째로 숨기므로, 그 방으로 통하는 문에는 '닫힌 문짝'을 세워
+         문 너머로 바깥·번 공간이 보이지 않게 막는다(동숲처럼 다른 방은 닫힌 문으로 보인다). */
+      const portal = function (sd, x, z, alongZ) {
+        const wood = E3D.toon(0xCBA477);
+        const p = { k: sd, alongZ: !!alongZ, x: x, z: z };
+        if (alongZ) {
+          p.slabMain = new THREE.Mesh(new THREE.BoxGeometry(0.06, HEAD_Y - 0.06, DOOR_W), wood);
+          p.slabWing = new THREE.Mesh(new THREE.BoxGeometry(0.06, HEAD_Y - 0.06, DOOR_W), wood);
+          p.slabMain.position.set(x + (x < 0 ? 0.15 : -0.15), (HEAD_Y - 0.06) / 2, 0);
+          p.slabWing.position.set(x + (x < 0 ? -0.15 : 0.15), (HEAD_Y - 0.06) / 2, 0);
+        } else {
+          p.slabMain = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W, HEAD_Y - 0.06, 0.06), wood);
+          p.slabWing = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W, HEAD_Y - 0.06, 0.06), wood);
+          p.slabMain.position.set(0, (HEAD_Y - 0.06) / 2, z + (z < 0 ? 0.15 : -0.15));
+          p.slabWing.position.set(0, (HEAD_Y - 0.06) / 2, z + (z < 0 ? -0.15 : 0.15));
+        }
+        p.slabMain.visible = false; p.slabWing.visible = false;
+        shellG.add(p.slabMain); shellG.add(p.slabWing);
+        INT.portals.push(p);
+      };
+      if (WING_ON.w) portal('w', -ROOM.w / 2, 0, true);
+      if (WING_ON.e) portal('e', ROOM.w / 2, 0, true);
+      if (WING_ON.n) portal('n', 0, -ROOM.d / 2, false);
     }
-    wall(ROOM.w / 2 - 0.7, 0.9, 0.2, -ROOM.w / 4 - 0.35, 0.45, ROOM.d / 2);
-    wall(ROOM.w / 2 - 0.7, 0.9, 0.2, ROOM.w / 4 + 0.35, 0.45, ROOM.d / 2);
+    /* ══════════ 80차 — 현관 앞벽을 계단 통로(양옆)만큼 비워 여러 토막으로 ══════════
+       계단실이 들어설 자리(현관 좌·우)를 비우고 나머지는 앞벽으로 막는다. */
+    RGC = RG.main;
+    const ST_GAP = 0.78;                                   /* 계단 통로 반폭 */
+    const ST_AX = [-((ROOM.w / 2) - 2.0), (ROOM.w / 2) - 2.0];   /* [왼쪽=위층, 오른쪽=아래층] */
+    const frontSegs = (function () {
+      const out = [];
+      const lo = -ROOM.w / 2, hi = ROOM.w / 2;
+      const holes = [[-0.7, 0.7]].concat(ST_AX.map(function (x) { return [x - ST_GAP, x + ST_GAP]; }));
+      let cur = lo;
+      holes.slice().sort(function (a, b) { return a[0] - b[0]; }).forEach(function (h) {
+        if (h[0] > cur + 0.02) out.push([cur, h[0]]);
+        cur = Math.max(cur, h[1]);
+      });
+      if (cur < hi - 0.02) out.push([cur, hi]);
+      return out;
+    })();
+    frontSegs.forEach(function (s) { wall(s[1] - s[0], 0.95, 0.2, (s[0] + s[1]) / 2, 0.475, ROOM.d / 2); });
+    /* 현관 문짝 — 닫힌 문으로 두어 문 너머로 바깥이 들여다보이지 않게 */
+    const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.2, 0.08), E3D.toon(0xD9B98A));
+    doorPanel.position.set(0, 1.1, ROOM.d / 2 + 0.02); RGADD(doorPanel);
+    const doorKnob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), E3D.toon(0xE8C84A));
+    doorKnob.position.set(0.48, 1.05, ROOM.d / 2 - 0.03); RGADD(doorKnob);
     /* 벽지 — 벽 안쪽 면에 무늬를 입힌다(줄무늬·판넬·다마스크·별…) */
     const wtab = intStyle(INT_WALL, fs.wt);
     if (wtab) {
@@ -50980,7 +51186,7 @@ window.GLBCHAR = (function () {
       const paper = function (w, h, x, y, z, ry, st) {
         const rx = Math.max(1, Math.round((w / 2.6) * 2) / 2);
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), intMatFor(st, rx, 1));
-        m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; root.add(m);
+        m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; RGADD(m);
       };
       const pz = (ROOM.d / 2 - 0.106), px = (ROOM.w / 2 - 0.106);
       /* 74차 — 방으로 통하는 문 자리에는 벽지를 바르지 않는다(문이 벽지에 가려지지 않게) */
@@ -50999,26 +51205,27 @@ window.GLBCHAR = (function () {
         paper(pcs3 - 0.12, WH, -(DOOR_W / 2 + pcs3 / 2), WH / 2, -pz, 0, wtab);
         paper(pcs3 - 0.12, WH, (DOOR_W / 2 + pcs3 / 2), WH / 2, -pz, 0, wtab);
       } else paper(ROOM.w - 0.24, WH, 0, WH / 2, -pz, 0, wtab);
-      paper(ROOM.w / 2 - 0.72, 0.88, -ROOM.w / 4 - 0.35, 0.44, pz, Math.PI, wtLow);
-      paper(ROOM.w / 2 - 0.72, 0.88, ROOM.w / 4 + 0.35, 0.44, pz, Math.PI, wtLow);
+      /* 80차 — 현관 앞벽은 계단 통로만큼 비운 토막들(frontSegs)에만 벽지를 바른다 */
+      frontSegs.forEach(function (s) { paper(s[1] - s[0] - 0.06, 0.90, (s[0] + s[1]) / 2, 0.455, pz, Math.PI, wtLow); });
       /* 77차 — 확장 방(좌·우·뒤) 안쪽에도 기본 벽지를 바른다(문 자리는 비워 둔다) */
       if (anyWing) {
         ['w', 'e', 'n'].forEach(function (sd) {
           if (!WING_ON[sd]) return;
           const r = RWR[sd];
+          RGC = RG[sd];
           const cw = r.x1 - r.x0, cd = r.z1 - r.z0;
           const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
           if (sd === 'w') {
             paper(cd - 0.24, WH, r.x0 + 0.106, WH / 2, cz, Math.PI / 2, wtab);        /* 바깥(서) 벽 */
             paper(cw - 0.24, WH, cx, WH / 2, r.z0 + 0.106, 0, wtab);                 /* 뒤(북) 벽 */
-            paper(cw - 0.30, 0.88, cx, 0.44, r.z1 - 0.106, Math.PI, wtLow);           /* 낮은 앞벽 */
+            paper(cw - 0.24, WH, cx, WH / 2, r.z1 - 0.106, Math.PI, wtab);           /* 앞(남) 벽 — 80차 꽉 막음 */
             const pcs = (ROOM.d - DOOR_W) / 2;                                        /* 본채와 맞닿은 벽의 방 쪽 */
             paper(pcs - 0.12, WH, -ROOM.w / 2 - 0.106, WH / 2, -(DOOR_W / 2 + pcs / 2), -Math.PI / 2, wtab);
             paper(pcs - 0.12, WH, -ROOM.w / 2 - 0.106, WH / 2, (DOOR_W / 2 + pcs / 2), -Math.PI / 2, wtab);
           } else if (sd === 'e') {
             paper(cd - 0.24, WH, r.x1 - 0.106, WH / 2, cz, -Math.PI / 2, wtab);
             paper(cw - 0.24, WH, cx, WH / 2, r.z0 + 0.106, 0, wtab);
-            paper(cw - 0.30, 0.88, cx, 0.44, r.z1 - 0.106, Math.PI, wtLow);
+            paper(cw - 0.24, WH, cx, WH / 2, r.z1 - 0.106, Math.PI, wtab);
             const pcs2 = (ROOM.d - DOOR_W) / 2;
             paper(pcs2 - 0.12, WH, ROOM.w / 2 + 0.106, WH / 2, -(DOOR_W / 2 + pcs2 / 2), Math.PI / 2, wtab);
             paper(pcs2 - 0.12, WH, ROOM.w / 2 + 0.106, WH / 2, (DOOR_W / 2 + pcs2 / 2), Math.PI / 2, wtab);
@@ -51031,22 +51238,23 @@ window.GLBCHAR = (function () {
             paper(pcs3 - 0.12, WH, (DOOR_W / 2 + pcs3 / 2), WH / 2, -ROOM.d / 2 - 0.106, Math.PI, wtab);
           }
         });
+        RGC = RG.main;
       }
     }
     const doorTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.10, 0.34), E3D.toon(0x8A6A4A));
-    doorTop.position.set(0, 1.24, ROOM.d / 2); root.add(doorTop);
-    const exit = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 2.2), new THREE.MeshBasicMaterial({ color: 0x9FD8FF, transparent: true, opacity: 0.35 }));
-    exit.position.set(0, 1.1, ROOM.d / 2 - 0.12); exit.rotation.y = Math.PI; root.add(exit);
+    doorTop.position.set(0, 1.24, ROOM.d / 2); RGADD(doorTop);
+    const exit = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 2.2), new THREE.MeshBasicMaterial({ color: 0x9FD8FF, transparent: true, opacity: 0.28 }));
+    exit.position.set(0, 1.1, ROOM.d / 2 - 0.12); exit.rotation.y = Math.PI; RGADD(exit);
     const lamp = new THREE.PointLight(fs.light || spec.light || 0xfff2d0, 1.05, 26);
-    lamp.position.set(0, 2.7, 0.5); root.add(lamp);
-    root.add(new THREE.AmbientLight(0xffffff, 0.55));
+    lamp.position.set(0, 2.7, 0.5); RGADD(lamp);
+    RGC.add(new THREE.AmbientLight(0xffffff, 0.55));
     (fs.props || []).forEach(function (p, pi) {
       const a = String(p).split(':');
       /* 51차 — 기본 가구마다 '층#번호#종류' 키. 옮긴 자리·돌림·치움을 여기서 되살린다 */
       const key = 'f' + INT.floor + '#' + pi + '#' + a[0];
       const adj = furnAdjOf(id)[key];
       if (adj && adj.removed) return;                      // 치운 기본 가구는 세우지 않는다
-      addFurniture(root, a[0], adj ? adj.x : (+a[1] || 0), adj ? adj.z : (+a[2] || 0), id,
+      addFurniture(RGC, a[0], adj ? adj.x : (+a[1] || 0), adj ? adj.z : (+a[2] || 0), id,
         { key: key, rot: adj ? (adj.rot || 0) : 0, homeX: +a[1] || 0, homeZ: +a[2] || 0 });
     });
     /* 77차 — 확장 방은 기본 벽지·바닥만 깔린 '빈 방'이다.
@@ -51057,28 +51265,111 @@ window.GLBCHAR = (function () {
                 지하층이 있거나 2층 이상인 건물에서만 계단이 생성되게."
        · 예전에는 spec.floors 만 보고 계단을 세워서, 1층뿐인 집에도 계단이 붕 떠 있었다.
        · 이제 지금 오를 수 있는 층 목록(homeFloorList: 지하·2층·3층)이 2개 이상일 때만 세운다. */
+    /* ══════════ 80차 — 계단은 현관 바깔 좌·우 계단실로 (방 안 공간을 차지하지 않게) ══════════
+       · 왼쪽(x = −3.5) = 위층, 오른쪽(x = +3.5) = 아래층. 오를 층이 있을 때만 세운다.
+       · 경사로 걸어 올라가던 예전 계단(buildStairsPoko)은 쓰지 않는다(방 가운데를 차지했다). */
+    INT.stairs = [];
+    INT.stair = null; INT.stairZone = null;
     const stairFloors = pInteriorFloors(spec, id);
-    if (stairFloors && stairFloors.length > 1) buildStairsPoko(root);
+    const stairOK = !!(stairFloors && stairFloors.length > 1);
+    if (stairOK) {
+      const upOK = (id === 'home' ? canGoUpFloor() : true);
+      const dnOK = (id === 'home' ? canGoDownFloor() : true);
+      const want = [];
+      if (upOK) want.push({ dir: 1, ax: ST_AX[0] });
+      if (dnOK) want.push({ dir: -1, ax: ST_AX[1] });
+      if (!want.length) { if (stairFloors.length > 1) want.push({ dir: 1, ax: ST_AX[0] }); }
+      want.forEach(function (w) {
+        buildStairPorch(RG.main, w.ax, w.dir, wmat, floorPad);
+        INT.stairs.push({ dir: w.dir, x: w.ax, z: ROOM.d / 2 + 0.45,
+          zone: { x0: w.ax - 0.62, x1: w.ax + 0.62, z0: ROOM.d / 2 - 0.3, z1: ROOM.d / 2 + 0.55 } });
+        /* 앞벽 빈 통로로 계단실까지 걸어갈 수 있게 — 방 자체가 걸을 수 있는 범위부터 채운다 */
+        if (!INT.walkRects) INT.walkRects = [{ x0: -ROOM.w / 2 + 0.45, x1: ROOM.w / 2 - 0.45, z0: -ROOM.d / 2 + 0.45, z1: ROOM.d / 2 - 0.3 }];
+        INT.walkRects.push({ x0: w.ax - 0.62, x1: w.ax + 0.62, z0: ROOM.d / 2 - 0.35, z1: ROOM.d / 2 + 0.55 });
+      });
+    }
     function g2Add(parent, m) { parent.add(m); return m; }
     /* 52차 — 기본 가구를 옮기거나 돌려 둔 상태면, 그 위에 올려 둔 물품 높이·자리도 다시 맞춘다
        60차 — 순서를 바꿨습니다: ① 바닥·가구를 먼저 세우고 ② 그 위 물품의 높이·자리를 실측해 다시 잡고
        ③ 올린 물품을 세운다. 예전에는 올린 물품의 받침 가구 메시가 아직 만들어지기 전에 높이를 재서
        실제 윗면을 못 찾고 어림값만 쓰게 되는 경우가 있었습니다. */
     const placed = intList(id);
-    placed.forEach(function (it) { if (it && !it.onTop) addDecorMesh(root, it, id); });
+    placed.forEach(function (it) { if (it && !it.onTop) addDecorMesh(intGroupOf(it.x, it.z), it, id); });
     try { placed.forEach(function (it) { if (it) decorUid(it); }); reflowTopItems(null); } catch (e0) { }
-    placed.forEach(function (it) { if (it && it.onTop) addDecorMesh(root, it, id); });
+    placed.forEach(function (it) { if (it && it.onTop) addDecorMesh(intGroupOf(it.x, it.z), it, id); });
     /* 60차 — 칸 정보가 있는 물품은 칸에 다시 맞추고, 탁자 위 물품은 받침 윗면 높이를 다시 확인한다 */
     try { decoHealPlaced(id); } catch (e1) { }
     (fs.npcs || spec.npcs || []).forEach(function (n) {
       const o = n.kind === 'human' ? humanNPC(n) : (n.kind === 'emoji' ? emojiNPC(n.emoji) : (n.kind === 'poke' ? pokeNPC(n.id, 1.55) : E3D.monSprite(n.id, 1.5)));
       o.position.set(n.x, n.kind === 'mon' ? 0.02 : 0, n.z);
       if (n.kind === 'human') o.rotation.y = (n.rot != null ? n.rot : 0);   // +Z(들어온 사람 쪽)을 본다
-      root.add(o);
+      intGroupOf(n.x, n.z).add(o);
       INT.npcs.push({ obj: o, name: n.name, id: n.id || null, kind: n.kind || null, lines: n.lines || [], x: n.x, z: n.z, ch: n._ch || null });
     });
+    /* 80차 — 방 가시성(동숲식) 맞추고 시작 */
+    try { intUpdateRoomVis(); } catch (e5) { }
     /* 문·계단·NPC 자리까지 통행이 막히지 않았는지 점검(막힌 가구는 여기서 정리) */
     intClearance();
+  }
+  /* ══════════ 80차 — 동숲식 바깥 계단실(현관 좌·우) ══════════
+     사용자: "각 층 입구(현관) 바깥쪽 양쪽(좌/우 바깥 복도·계단실)으로 빼서
+              방 내부 공간을 차지하지 않고 자연스럽게 층 이동"
+     · 현관 앞벽 바깥(남쪽)으로 빼서 좌·우에 하나씩 — 왼쪽 = 위층, 오른쪽 = 아래층.
+     · 앞벽의 빈 통로(폭 1.56m)로 나가 계단실 앞에 서면 행동 버튼이 '⬆️ 위층으로'/'⬇️ 아래층으로'. */
+  function buildStairPorch(parent, ax, dir, mat, floorPad) {
+    const g = new THREE.Group(); g.name = 'porch-' + (dir > 0 ? 'up' : 'down'); parent.add(g);
+    const box = function (w, h, d, x, y, z, m) {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || mat);
+      o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o;
+    };
+    const M = function (c, k) { return E3D.toon(c); };
+    const Z0 = ROOM.d / 2;                 /* 4.5 — 현관 앞벽 */
+    const D = 1.55, PAD = D + 0.25;        /* 계단실 길이 — 방 안을 가리지 않게 짧게 */
+    const wood = [0xC8A06A, 0xD2AE78, 0xB8935E];
+    /* 바닥 — 아래층 계단실은 계단 구멍을 비우려고 문 앞만 깐다 */
+    const padD = dir > 0 ? PAD : 0.8;
+    const pad = floorPad(1.95, padD);
+    pad.position.set(ax, -0.15, Z0 + padD / 2); pad.receiveShadow = true; g.add(pad);
+    /* 좌우 벽·뒷벽 — 앞벽(0.95m)보다 낮게 두어 카메라 시야를 가리지 않으면서 바깥은 가린다 */
+    box(0.18, 0.62, PAD, ax - 0.87, 0.31, Z0 + PAD / 2);
+    box(0.18, 0.62, PAD, ax + 0.87, 0.31, Z0 + PAD / 2);
+    box(1.95, 1.02, 0.18, ax, 0.51, Z0 + PAD - 0.09);
+    intAddCollider('porch', ax - 0.87, Z0 + PAD / 2, 0.09, PAD / 2);
+    intAddCollider('porch', ax + 0.87, Z0 + PAD / 2, 0.09, PAD / 2);
+    intAddCollider('porch', ax, Z0 + PAD - 0.09, 0.98, 0.09);
+    /* 계단 — 올라가는 계단은 앞으로 올라가고, 내려가는 계단은 바닥 아래로 내려간다 */
+    const N = 6, TREAD = 0.22, RISE = 0.17, SW = 1.42;
+    if (dir > 0) {
+      for (let i = 0; i < N; i++) {
+        box(SW, RISE, TREAD, ax, RISE * (i + 0.5), Z0 + 0.26 + i * TREAD, M(wood[i % 3]));
+        box(SW + 0.03, 0.03, 0.05, ax, RISE * (i + 1) - 0.015, Z0 + 0.26 + i * TREAD + TREAD / 2, M(0xEFDCB0));
+      }
+      /* 위층으로 이어지는 바닥 구멍(위에서 보면 어두운 사각형) */
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(SW - 0.10, 0.34), new THREE.MeshBasicMaterial({ color: 0x2A2620, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
+      dark.rotation.x = -Math.PI / 2;
+      dark.position.set(ax, N * RISE + 0.015, Z0 + PAD - 0.32); g.add(dark);
+      box(SW + 0.2, 0.10, 0.14, ax, N * RISE - 0.03, Z0 + 0.24, M(0x9A7648));
+    } else {
+      /* 내려가는 계단 — 바닥을 뚫고 내려가는 구멍 + 내려가는 디딤판 */
+      for (let i = 0; i < 4; i++) {
+        box(SW, 0.06, TREAD, ax, -0.14 - i * RISE, Z0 + 0.82 + i * TREAD, M(wood[i % 3]));
+      }
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(SW - 0.06, PAD - 0.86), new THREE.MeshBasicMaterial({ color: 0x241F1A, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
+      dark.rotation.x = -Math.PI / 2; dark.position.set(ax, -0.86, Z0 + 0.82 + (PAD - 0.86) / 2); g.add(dark);
+      /* 구멍 가장자리 · 난간 */
+      box(SW + 0.16, 0.09, 0.10, ax, 0.02, Z0 + 0.80, M(0x8A6A4A));
+      box(0.08, 0.60, PAD - 0.72, ax - 0.72, 0.30, Z0 + 1.06, M(0x9A7648));
+      box(0.08, 0.60, PAD - 0.72, ax + 0.72, 0.30, Z0 + 1.06, M(0x9A7648));
+    }
+    /* 계단 앞 멈춤선 — 디딤판 위로 걸어들어가지 않게 */
+    intAddCollider('porch', ax, Z0 + 0.58, 0.76, 0.10);
+    /* 표지판 */
+    try {
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.42),
+        new THREE.MeshBasicMaterial({ map: signTexture((dir > 0 ? '⬆︎ 계단' : '⬇︎ 계단'), '#FFF6E2', '#5A3A1A'), transparent: true }));
+      sign.position.set(ax + (ax < 0 ? 0.72 : -0.72), 1.05, Z0 + 0.16); g.add(sign);
+    } catch (e) { }
+    return g;
   }
   function homeFloorList() {
     const out = [];
@@ -52043,6 +52334,11 @@ window.GLBCHAR = (function () {
     /* 51차 — 붙박이 가구도 실제로 치우고(가방으로) 처음 자리로 되돌릴 수 있다 */
     if (it.builtin) {
       acts.push({ label: '🧺 치우기 (가방으로)', run: function () { closeDialog(); decorRemove(it); } });
+    } else {
+      /* 80차 — 직접 놓은 물건(에어프라이어 같은 주방가전·소품)도 여기서 바로 가방으로 회수 */
+      acts.push({ label: '🧺 치우기 (가방으로)', run: function () { closeDialog(); decorRemove(it); } });
+    }
+    if (it.builtin) {
       const adj = furnAdjOf(INT.id)[it.key];
       if (adj && (adj.x !== (it.homeX || 0) || adj.z !== (it.homeZ || 0) || adj.rot)) {
         acts.push({ label: '↩️ 처음 자리로', run: function () { closeDialog(); decorResetBuiltin(it); } });
@@ -52157,13 +52453,37 @@ window.GLBCHAR = (function () {
        '전시 둘러보기'가 먼저 떠서 '나가기'가 영영 나오지 않았다(사용자 신고).
        문 앞 구역이면 다른 무엇보다 '나가기'를 먼저 준다. */
     if (P.pos.z > ROOM.d / 2 - 1.7 && Math.abs(P.pos.x) <= 2.2) return { label: '나가기', icon: '🚪', run: function () { leaveInterior(); } };
+    /* 80차 — 현관 앞 좌·우 계단실에 서 있으면 무엇보다 계단이 먼저 */
+    const stP = intStairNear(1.45);
+    if (stP && P.pos.z > ROOM.d / 2 - 0.55) {
+      const goP = function (d) {
+        closeDialog();
+        if (d > 0 ? canGoUpFloor() : canGoDownFloor()) changeFloor(d);
+        else toast(d > 0 ? '더 올라갈 층이 없어요 (증축이 필요해요)' : '더 내려갈 층이 없어요');
+      };
+      return { label: stP.dir > 0 ? '⬆️ 위층 계단' : '⬇️ 아래층 계단', icon: '🪜', run: function () {
+        const acts = [{ label: stP.dir > 0 ? '⬆️ 위층으로 올라가기' : '⬇️ 아래층으로 내려가기', run: function () { goP(stP.dir); } }];
+        const other = (INT.stairs || []).find(function (s) { return s.dir !== stP.dir; });
+        if (other) acts.push({ label: other.dir > 0 ? '⬆️ 위층으로 올라가기' : '⬇️ 아래층으로 내려가기', run: function () { goP(other.dir); } });
+        acts.push({ label: '닫기', run: closeDialog });
+        showDialog('🪜 계단 — ' + houseFloorText(), '어디로 갈까요?', acts);
+      } };
+    }
     /* 50차 — 집 안에 놓은 주방기구(에어프라이어·가스레인지·도마·냄비…) 앞이면 '🍳 요리하기'가 먼저 */
     const cookIn = cookStationNear(2.4);
+    const n0 = nearestInteriorThing();
+    const dec0 = decorRecNear(2.0);
+    const dN0 = n0 ? Math.hypot(P.pos.x - n0.x, P.pos.z - n0.z) : 99;
+    const dD0 = dec0 ? Math.hypot(P.pos.x - dec0.x, P.pos.z - dec0.z) : 99;
+    /* 80차 — 사용자: "집에 놓은 에어프라이어는 선택도 안 되고 가방으로 회수도 안 된다"
+       → 놓은 물건이 몸 바로 앞에 있고 직원보다 가까우면 놓은 물건 메뉴를 먼저 준다.
+         (그 메뉴 안에 '🍳 요리하기·밀기·돌리기·🧺 가방으로 치우기'가 모두 있어서 그대로 된다.) */
+    if (dec0 && dD0 <= dN0 && dD0 <= 2.0) {
+      return { label: '🪑 ' + dec0.name + ' 옮기기·돌리기', icon: '🪑', run: function () { decorMenu(dec0); } };
+    }
     if (cookIn) {
-      const n0 = nearestInteriorThing();
       const dC = Math.hypot(P.pos.x - cookIn.x, P.pos.z - cookIn.z);
-      const dN = n0 ? Math.hypot(P.pos.x - n0.x, P.pos.z - n0.z) : 99;
-      if (dC <= dN) return cookAction(cookIn);
+      if (dC <= dN0) return cookAction(cookIn);
     }
     const n = nearestInteriorThing();
     const dec = decorRecNear(2.0);
@@ -52179,6 +52499,23 @@ window.GLBCHAR = (function () {
       return { label: '🪑 ' + dec.name + ' 옮기기·돌리기', icon: '🪑', run: function () { decorMenu(dec); } };
     }
     if (n) return { label: n.name + '와 대화', icon: '💬', run: function () { talkInteriorNPC(id, n); } };
+    /* 80차 — 현관 좌·우 바깥 계단실(왼쪽=위층, 오른쪽=아래층) */
+    const st0 = intStairNear(1.75);
+    if (st0 && !INT.stair) {
+      const o2 = (INT.stairs || []).find(function (s) { return s.dir !== st0.dir && Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 2.3; });
+      const dir = st0.dir;
+      const go = function (d) {
+        closeDialog();
+        if (d > 0 ? canGoUpFloor() : canGoDownFloor()) changeFloor(d);
+        else toast(d > 0 ? '더 올라갈 층이 없어요 (증축이 필요해요)' : '더 내려갈 층이 없어요');
+      };
+      return { label: dir > 0 ? '⬆️ 위층 계단' : '⬇️ 아래층 계단', icon: '🪜', run: function () {
+        const acts = [{ label: dir > 0 ? '⬆️ 위층으로 올라가기' : '⬇️ 아래층으로 내려가기', run: function () { go(dir); } }];
+        if (o2) acts.push({ label: o2.dir > 0 ? '⬆️ 위층으로 올라가기' : '⬇️ 아래층으로 내려가기', run: function () { go(o2.dir); } });
+        acts.push({ label: '닫기', run: closeDialog });
+        showDialog('🪜 계단 — ' + houseFloorText(), '어디로 갈까요?', acts);
+      } };
+    }
     if (INT.stair && dist(P.pos.x, P.pos.z, INT.stair.x, INT.stair.z) < 2.4) {
       return { label: '계단 오르내리기', icon: '🪜', run: function () {
         const acts = [];
@@ -52187,8 +52524,7 @@ window.GLBCHAR = (function () {
         acts.push({ label: '닫기', run: closeDialog });
         showDialog('🪜 계단 — ' + houseFloorText(), '어디로 갈까요?', acts);
       } };
-    }
-    /* 77차 — 나가기 문은 본채 앞(현관)에만 있다. 확장 방 안에서 "나가기"가 뜨지 않게 */
+    }    /* 77차 — 나가기 문은 본채 앞(현관)에만 있다. 확장 방 안에서 "나가기"가 뜨지 않게 */
     const inMainRoom = !INT.bounds || (Math.abs(P.pos.x) <= ROOM.w / 2 - 0.2 && P.pos.z >= -ROOM.d / 2 - 0.2);
     if (inMainRoom && P.pos.z > ROOM.d / 2 - 1.5) return { label: '나가기', icon: '🚪', run: function () { leaveInterior(); } };
     if (id === 'shop') return { label: '상점 물건 보기', icon: '🏪', run: function () { openPanel('shop'); } };
@@ -52358,6 +52694,70 @@ window.GLBCHAR = (function () {
     const r = decoRoomRect();
     return { x0: r.x0 + 0.45, x1: r.x1 - 0.45, z0: r.z0 + 0.45, z1: r.z1 - 0.3 };
   }
+  /* ══════════ 80차 — 방(본채·확장 방)마다 자기 사각형 안에서만 다듬는다 ══════════
+     사용자: "확장한 방에 가구를 놓고 저장하면 다음에 켰을 때 원래 방(거실)으로 몰려 있다"
+     → 78차 치유 코드가 **모든 물품을 본채(11×9) 사각형 안으로** 잘라 넣어서, 확장 방 좌표(−16~−5.5 등)가
+        전부 거실 가장자리로 끌려왔다. 이제 물품이 놓인 '그 방'의 사각형 안에서만 자리를 다듬는다. */
+  function intRoomFallbackBox() {
+    return { k: 'main', x0: -ROOM.w / 2, x1: ROOM.w / 2, z0: -ROOM.d / 2, z1: ROOM.d / 2 };
+  }
+  function intRoomAt(x, z) {
+    const rs = (INT.rooms && INT.rooms.length) ? INT.rooms : [intRoomFallbackBox()];
+    for (let i = 0; i < rs.length; i++) {
+      const r = rs[i];
+      if (x >= r.x0 - 0.01 && x <= r.x1 + 0.01 && z >= r.z0 - 0.01 && z <= r.z1 + 0.01) return r;
+    }
+    let best = rs[0], bd = 1e9;
+    for (let i = 0; i < rs.length; i++) {
+      const r = rs[i], cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+      const d = Math.hypot(x - cx, z - cz);
+      if (d < bd) { bd = d; best = r; }
+    }
+    return best || intRoomFallbackBox();
+  }
+  /* ── 80차 — 지금 어느 방에 있는지 · 방 가시성(동숲식) ── */
+  function intCurRoomKey() {
+    const rs = (INT.rooms && INT.rooms.length) ? INT.rooms : null;
+    if (!rs) return 'main';
+    const x = P.pos.x, z = P.pos.z;
+    for (let i = 0; i < rs.length; i++) {
+      const r = rs[i];
+      if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r.k;
+    }
+    /* 현관 앞 계단실·문가(문 두께)에 서 있을 때는 본채로 본다 */
+    const st = (INT.stairs || []).filter(function (s) { return Math.abs(x - s.x) < 1.1 && z > ROOM.d / 2 - 0.6 && z < ROOM.d / 2 + 1.2; });
+    if (st.length) return 'main';
+    return null;              /* 통로(벽 두께) 안 — 들어가고 나가는 방 둘 다 보이게 */
+  }
+  /* 지금 있는 방 + 그 방으로 통하는 통로만 보이게. 다른 방은 통째로 숨기고
+     그 방으로 통하는 문에는 닫힌 문짝을 세워 문 너머로 빈 공간이 보이지 않게 막는다. */
+  function intUpdateRoomVis() {
+    const RG = INT.roomGroups;
+    if (!RG || !INT.open) return;
+    let cur = intCurRoomKey();
+    if (DC.on) { try { cur = decoRoomRect().k || cur; } catch (e) { } }
+    INT.curRoom = cur;
+    const vis = function (k) { return cur == null ? true : k === cur; };
+    Object.keys(RG).forEach(function (k) {
+      const want = vis(k);
+      if (RG[k].visible !== want) RG[k].visible = want;
+    });
+    (INT.portals || []).forEach(function (p) {
+      const mainVis = vis('main'), wingVis = vis(p.k);
+      if (p.slabMain) p.slabMain.visible = !wingVis;
+      if (p.slabWing) p.slabWing.visible = !mainVis;
+    });
+  }
+  /* 지금 서 있는 자리에서 가까운 계단실(좌=위 / 우=아래) */
+  function intStairNear(r) {
+    const L = INT.stairs || [];
+    let best = null, bd = r || 1.9;
+    L.forEach(function (s) {
+      const d = Math.hypot(P.pos.x - s.x, P.pos.z - s.z);
+      if (d < bd) { bd = d; best = s; }
+    });
+    return best;
+  }
   /* 가구 레코드 → {mw, md, cw, cd} (회전 전 실측 크기·칸수) 캐시 */
   const DC_SIZE = new Map();
   /* 78차 — 3D 모형을 못 잴 때 쓰는 어림값도 실제 치수로 맞춘다(가방 칩의 칸수 표시가 실제와 같게) */
@@ -52430,14 +52830,17 @@ window.GLBCHAR = (function () {
     if (!L.length) return 0;
     DC_SIZE.clear();
     const half = function (it) { const c = decoCells(it); return { w: c.cw * DC.G / 2, d: c.cd * DC.G / 2 }; };
-    L.forEach(function (it) { it._hb78 = half(it); });
-    const lim = { x: ROOM.w / 2 - 0.45, z0: -ROOM.d / 2 + 0.45, z1: ROOM.d / 2 - 0.30 };
+    L.forEach(function (it) {
+      it._hb78 = half(it);
+      it._rb80 = intRoomAt(it.x, it.z).k;      /* 80차 — 이 물품이 자리한 방 */
+    });
     let moved = 0;
     for (let pass = 0; pass < 3; pass++) {
       let hit = 0;
       for (let a = 0; a < L.length; a++) {
         for (let b = a + 1; b < L.length; b++) {
           const A = L[a], B = L[b], ha = A._hb78, hb = B._hb78;
+          if (A._rb80 !== B._rb80) continue;      /* 80차 — 다른 방의 물품끼리는 밀지 않는다 */
           const ox = (ha.w + hb.w) - 0.08 - Math.abs(A.x - B.x);
           const oz = (ha.d + hb.d) - 0.08 - Math.abs(A.z - B.z);
           if (ox <= 0 || oz <= 0) continue;
@@ -52448,12 +52851,14 @@ window.GLBCHAR = (function () {
       }
       if (!hit) break;
     }
-    /* 방 밖으로 밀려나지 않게 */
+    /* 방 밖으로 밀려나지 않게 — 80차: 물품이 있던 '그 방'의 사각형 안에서만 */
     L.forEach(function (it) {
       const h = it._hb78;
-      it.x = Math.min(lim.x - h.w, Math.max(-lim.x + h.w, it.x));
-      it.z = Math.min(lim.z1 - h.d, Math.max(lim.z0 + h.d, it.z));
-      delete it._hb78;
+      const rb = intRoomAt(it.x, it.z);
+      const x0 = rb.x0 + 0.45, x1 = rb.x1 - 0.45, z0 = rb.z0 + 0.45, z1 = rb.z1 - 0.30;
+      it.x = Math.min(x1 - h.w, Math.max(x0 + h.w, it.x));
+      it.z = Math.min(z1 - h.d, Math.max(z0 + h.d, it.z));
+      delete it._hb78; delete it._rb80;
       if (it._obj) it._obj.position.set(it.x, it._obj.position.y, it.z);
     });
     /* 충돌 상자를 새 크기로 */
@@ -52510,6 +52915,14 @@ window.GLBCHAR = (function () {
         if (Math.hypot(decoCellX(i) - sx, decoCellZ(j) - sz) < 1.25) map[j * nx + i] = 1;
       }
     }
+    /* 80차 — 확장 방으로 통하는 문 통로 자리도 막는다(가구로 막히면 그 방에 갇힌다) */
+    (INT.portals || []).forEach(function (p) {
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const x = decoCellX(i), z = decoCellZ(j);
+        if (p.alongZ) { if (Math.abs(x - p.x) < 0.95 && z > -1.6 && z < 1.6) map[j * nx + i] = 1; }
+        else { if (Math.abs(z - p.z) < 0.95 && x > -1.6 && x < 1.6) map[j * nx + i] = 1; }
+      }
+    });
     const markBox = function (x, z, cw, cd) {
       const x0 = x - (cw * DC.G) / 2, z0 = z - (cd * DC.G) / 2;
       const i0 = Math.max(0, Math.round((x0 - DC.ox) / DC.G)), i1 = Math.min(nx - 1, i0 + cw - 1);
@@ -52926,6 +53339,7 @@ window.GLBCHAR = (function () {
     decoSetPos(it, spot.x, spot.z);
     DC.sel = it;
     DC.top = null;
+    DC.orig = { rec: it, x: it.x, z: it.z, rot: it.rot || 0, onTop: false, y: it.y, topKey: null, topUid: null, topName: null, lo: null };
     decoRefresh();
     const c = decoCells(it);
     toast('🧺 ' + it.name + ' — ' + c.cw + '×' + c.cd + ' = ' + (c.cw * c.cd) + '칸 · 방향 버튼으로 옮기고 ✅ 놓기');
@@ -52955,16 +53369,55 @@ window.GLBCHAR = (function () {
     };
     intList().forEach(test);
     if (!best) (INT.builtin || []).forEach(test);
-    return best;
+    if (best) return best;
+    /* 80차 — 칀이 조금 어긋나도(키 큰 가전·소품) 바로 옮에서 집는다 */
+    let near = null, nd = 0.85;
+    const test2 = function (rec) {
+      if (!rec || rec.x == null || rec.z == null) return;
+      const d = Math.hypot(wx - rec.x, wz - rec.z);
+      if (d < nd) { nd = d; near = rec; }
+    };
+    intList().forEach(test2);
+    if (!near) (INT.builtin || []).forEach(test2);
+    return near;
+  }
+  /* 80차 — 모눈 모드에서 '놓인 물건 목록'으로 바로 고르기(셀을 정확히 못 집을 때) */
+  function decoPickList() {
+    const L = intList().filter(function (it) { return it && it.name; });
+    if (!L.length) { toast('이 방에 놓은 물건이 없어요'); return; }
+    const acts = L.slice(0, 14).map(function (it) {
+      return { label: (it.icon || '🪑') + ' ' + it.name + (it.onTop ? ' ↑' : ''), run: function () {
+        closeDialog();
+        try { if (DC.sel && DC.sel._new) decoDropNew(); } catch (e) { }
+        decoSelectRec(it);
+        toast('🪑 ' + it.name + ' — 방향 버튼으로 옮기고 🔄 로 돌려요');
+      } };
+    });
+    acts.push({ label: '닫기', run: closeDialog });
+    showDialog('🪑 이 방에 놓은 물건', '지금 방에 <b>' + L.length + '</b>개 — 고르면 옮기기·돌리기·가방으로 치우기가 돼요.', acts);
   }
   function decoSelectRec(rec) {
     if (!rec) return;
     if (DC.sel && DC.sel._new && DC.sel !== rec) decoDropNew();
     DC.sel = rec;
     DC.top = null;
+    /* 80차 — 옮기다가 못 놓는 자리로 갔을 때돌릴 수 있게 원래 자리를 기억한다 */
+    DC.orig = { rec: rec, x: rec.x, z: rec.z, rot: rec.rot || 0, onTop: !!rec.onTop, y: rec.y,
+      topKey: rec.topKey, topUid: rec.topUid, topName: rec.topName, lo: rec.lo ? { x: rec.lo.x, z: rec.lo.z } : null };
     /* 이미 탁자 위에 있는 물품이면 그 받침의 상판 모눈으로 바로 들어간다 */
     if (rec.onTop) decoEnsureTop();
     decoRefresh();
+  }
+  /* 80차 — 못 놓는 자리였으면 원래 자리로 돌려놓는다(문 앞에 박혀 나가는 길을 막는 일 방지) */
+  function decoRevertSel() {
+    const o = DC.orig, it = o && o.rec;
+    if (!it || it._new) return false;
+    it.x = o.x; it.z = o.z; it.rot = o.rot; it.onTop = o.onTop; it.y = o.y;
+    it.topKey = o.topKey; it.topUid = o.topUid; it.topName = o.topName; it.lo = o.lo;
+    if (it._obj) it._obj.position.set(it.x, it.y != null ? it.y : 0, it.z);
+    if (it._obj) it._obj.rotation.y = it.rot || 0;
+    saveState();
+    return true;
   }
   function decoCommit() {
     const it = DC.sel;
@@ -52975,7 +53428,13 @@ window.GLBCHAR = (function () {
       return;
     }
     const chk = decoCheck(it, it.x, it.z);
-    if (!chk.ok) { toast('🚫 ' + chk.why + ' — 다른 칸으로 옮겨 보세요'); return; }
+    if (!chk.ok) {
+      toast('🚫 ' + chk.why + ' — 다른 칸으로 옮겨 보세요');
+      if (it._new) decoDropNew();
+      else if (decoRevertSel()) toast('↩️ ' + it.name + '을(를) 원래 자리로 돌려놨어요');
+      decoRefresh();
+      return;
+    }
     decoFinishPlace(false);
   }
   function decoFinishPlace(onTop) {
@@ -53006,6 +53465,8 @@ window.GLBCHAR = (function () {
     if (onTop) { decorSyncTopPos(it); if (it._obj) it._obj.position.set(it.x, it.y, it.z); }
     DC_SIZE.delete(it);
     decoCells(it);          /* 다시 잰다(회전 반영) */
+    DC.orig = { rec: it, x: it.x, z: it.z, rot: it.rot || 0, onTop: !!it.onTop, y: it.y,
+      topKey: it.topKey, topUid: it.topUid, topName: it.topName, lo: it.lo ? { x: it.lo.x, z: it.lo.z } : null };
     saveState();
     try { commitState(); } catch (e) { }
     renderPanel();
@@ -53127,6 +53588,7 @@ window.GLBCHAR = (function () {
     else if (k === 'rot') decoRotate();
     else if (k === 'top') { if (DC.top) decoFloorDown(); else decoTopPick(); }
     else if (k === 'bag') decoToBag();
+    else if (k === 'pick') decoPickList();
     else if (k === 'none') decoDeselect();
     else if (k === 'ok') decoCommit();
   }
@@ -53241,6 +53703,13 @@ window.GLBCHAR = (function () {
   function decoExit(quiet) {
     if (!DC.on) return false;
     if (DC.sel && DC.sel._new) decoDropNew();
+    /* 80차 — 놓기 전에 옮겨 둔 자리가 못 놓는 자리면 원래 자리로 돌려놓고 저장 */
+    try {
+      if (DC.sel && DC.orig && DC.orig.rec === DC.sel && !DC.sel._new) {
+        const chk = DC.top ? { ok: true } : decoCheck(DC.sel, DC.sel.x, DC.sel.z);
+        if (!chk.ok) decoRevertSel();
+      }
+    } catch (eR) { }
     DC.on = false;
     try { if (stage) stage.classList.remove('dc-on'); } catch (e0) { }
     DC.sel = null; DC.top = null;
@@ -53280,6 +53749,7 @@ window.GLBCHAR = (function () {
           '<div class="dc-acts">' +
             '<button class="dc-k" data-dc="rot">🔄 회전</button>' +
             '<button class="dc-k" data-dc="top" id="dc-topbtn">🪵 위에 올리기</button>' +
+            '<button class="dc-k" data-dc="pick">🪑 물건 고르기</button>' +
             '<button class="dc-k" data-dc="bag">🧺 가방으로</button>' +
             '<button class="dc-k" data-dc="none">✖ 선택 해제</button>' +
             '<button class="dc-k ok" data-dc="ok">✅ 놓기</button>' +
@@ -58241,6 +58711,94 @@ window.GLBCHAR = (function () {
             rows: b ? Array.prototype.map.call(b.querySelectorAll('.p3p-row'), function (x) { return (x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 44); }) : [] };
         },
         room: function () { return { id: INT.id, floor: INT.floor, label: intFloorLabel(), rooms: (INT.rooms || []).length, builtin: (INT.builtin || []).length, furn: (INT.furn || []).length }; }
+      },
+      /* ══════════ 80차 검증용 — 집 확장 방 배치·방 가시성·바깥 계단실 ══════════ */
+      d80: {
+        scan: function (r) {
+          const out = [];
+          if (!G || !G.scene) return out;
+          const cam = G.camera, RR = r || 4;
+          G.scene.traverse(function (o) {
+            if (!o.isMesh && !o.isSprite && !o.isPoints) return;
+            let b = null;
+            try { b = new THREE.Box3().setFromObject(o); } catch (e) { return; }
+            if (!isFinite(b.min.x)) return;
+            const sz = { x: b.max.x - b.min.x, y: b.max.y - b.min.y, z: b.max.z - b.min.z };
+            const c = b.getCenter(new THREE.Vector3());
+            const near = Math.hypot(c.x - cam.position.x, c.y - cam.position.y, c.z - cam.position.z) < RR;
+            const big = Math.max(sz.x, sz.y, sz.z) > 6;
+            if (!near && !big) return;
+            const ch = []; let p = o;
+            while (p && ch.length < 5) { ch.push(p.name || p.type); p = p.parent; }
+            out.push({ t: o.type, name: o.name || '', vis: o.visible, chain: ch.join('<'),
+              size: [+sz.x.toFixed(1), +sz.y.toFixed(1), +sz.z.toFixed(1)],
+              c: [+c.x.toFixed(1), +c.y.toFixed(1), +c.z.toFixed(1)] });
+          });
+          return out.slice(0, 40);
+        },
+        state: function () {
+          return { open: INT.open, id: INT.id, floor: INT.floor, label: intFloorLabel(), floors: homeFloorList(),
+            rooms: (INT.rooms || []).map(function (r) { return { k: r.k, x0: +r.x0.toFixed(2), x1: +r.x1.toFixed(2), z0: +r.z0.toFixed(2), z1: +r.z1.toFixed(2) }; }),
+            bounds: INT.bounds, walkRects: (INT.walkRects || []).map(function (r) { return [+r.x0.toFixed(2), +r.x1.toFixed(2), +r.z0.toFixed(2), +r.z1.toFixed(2)]; }),
+            walls: (INT.walls || []).length, portals: (INT.portals || []).length,
+            stairs: (INT.stairs || []).map(function (s) { return { dir: s.dir, x: +s.x.toFixed(2), z: +s.z.toFixed(2) }; }),
+            cur: INT.curRoom || null, reach: INT.reach || null,
+            player: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2) } };
+        },
+        vis: function () {
+          const out = {}; Object.keys(INT.roomGroups || {}).forEach(function (k) { out[k] = !!INT.roomGroups[k].visible; });
+          return { cur: INT.curRoom || null, vis: out,
+            doors: (INT.portals || []).map(function (p) { return { k: p.k, mainSlab: !!(p.slabMain && p.slabMain.visible), wingSlab: !!(p.slabWing && p.slabWing.visible) }; }) };
+        },
+        home: function (o) {
+          o = o || {};
+          if (o.wings != null) PS.houseWings = o.wings;
+          if (o.floors != null) PS.houseFloors = o.floors;
+          if (o.basement != null) PS.houseBasement = !!o.basement;
+          if (o.lv != null) PS.level = Math.max(PS.level || 1, o.lv);
+          saveState();
+          INT.wantFloor = o.floor || 1;
+          if (INT.open) leaveInterior(true);
+          enterInterior('home');
+          return this.state();
+        },
+        put: function (name, x, z, cat) {
+          const it = { name: name, icon: '📦', cat: cat || '가구', x: x, z: z, rot: 0 };
+          intList().push(it); saveState(); reenterSame(INT.id);
+          return { n: intList().length };
+        },
+        list: function () {
+          return intList().map(function (it) {
+            return { name: it.name, x: +(+it.x).toFixed(2), z: +(+it.z).toFixed(2), onTop: !!it.onTop, rot: +(it.rot || 0).toFixed(2) };
+          });
+        },
+        walk: function (x, z, n) { return intWalkTo(x, z, n || 4000); },
+        act: function () { try { const a = interiorAction(); return { label: a.label, icon: a.icon }; } catch (e) { return String(e); } },
+        actRun: function () { try { interiorAction().run(); return true; } catch (e) { return String(e); } },
+        decoIn: function () { return decoEnter(); },
+        decoOut: function () { try { return decoExit(true); } catch (e) { return String(e); } },
+        decoGrid: function () { return { on: DC.on, nx: DC.nx, nz: DC.nz, ox: +DC.ox.toFixed(2), oz: +DC.oz.toFixed(2), cx: +DC.cx.toFixed(2), cz: +DC.cz.toFixed(2) }; },
+        decoPick: function (i, j) { const ok = decoTapCell(i, j); return { ok: ok, sel: DC.sel ? { name: DC.sel.name, x: +DC.sel.x.toFixed(2), z: +DC.sel.z.toFixed(2), onTop: !!DC.sel.onTop } : null }; },
+        decoBag: function (name) { decoPickBag(name); return DC.sel ? { name: DC.sel.name, x: +DC.sel.x.toFixed(2), z: +DC.sel.z.toFixed(2) } : null; },
+        decoTap: function () { return decoTapCell.apply(null, arguments); },
+        decoToBag: function () { try { decoToBag(); } catch (e) { return String(e); } return intList().length; },
+        decoPlace: function () { try { decoCommit(); } catch (e) { return String(e); } return { n: intList().length, sel: DC.sel ? DC.sel.name : null }; },
+        pickList: function () { try { decoPickList(); return true; } catch (e) { return String(e); } },
+        doorCells: function () {
+          const map = decoOccMap(null), out = [];
+          for (let j = 0; j < DC.nz; j++) for (let i = 0; i < DC.nx; i++) if (map[j * DC.nx + i]) out.push([i, j]);
+          return { blocked: out.length, nx: DC.nx, nz: DC.nz };
+        },
+        cellOf: function (x, z) { return { i: Math.floor((x - DC.ox) / DC.G), j: Math.floor((z - DC.oz) / DC.G) }; },
+        canWalk: function (fx, fz, nx, nz) { return canWalk(fx, fz, nx, nz); },
+        sky: function () {
+          const o = {};
+          ['skySun', 'skyMoon', 'stars', 'galaxy', 'clouds', 'farRange'].forEach(function (n) {
+            const m = G && G.scene ? G.scene.getObjectByName(n) : null; o[n] = m ? { vis: m.visible, p: [+m.position.x.toFixed(0), +m.position.y.toFixed(0), +m.position.z.toFixed(0)] } : null;
+          });
+          return o;
+        },
+        save: function () { saveState(); try { commitState(); } catch (e) { } return true; }
       },
       houseOpen: function () { enterInterior('home'); return { floor: INT.floor, bounds: INT.bounds }; },
       houseFloor: function (fl) {
