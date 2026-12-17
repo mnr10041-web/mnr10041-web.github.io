@@ -686,6 +686,74 @@ body.gate-open{overflow:hidden}
   .mission{flex-wrap:wrap}
   .mission .mascot{position:absolute;right:8px;bottom:2px;font-size:30px;opacity:.5}
 }
+
+/* ───────────── 완료 도장 · 주간 보상 쿠폰 · 집중 타이머 · 사용법 (2026-12-17) ───────────── */
+.stamp{position:fixed;z-index:520;pointer-events:none;transform:translate(-50%,-50%) rotate(-12deg);border:2.5px solid #17b184;color:#0e9b74;background:rgba(255,255,255,.95);border-radius:50%;width:74px;height:74px;display:grid;place-items:center;font-size:13px;font-weight:900;letter-spacing:-.02em;box-shadow:0 10px 24px -14px rgba(20,120,90,.8);animation:stampIn .92s cubic-bezier(.2,1.5,.4,1) forwards}
+@keyframes stampIn{0%{opacity:0;transform:translate(-50%,-50%) rotate(-24deg) scale(1.7)}45%{opacity:1;transform:translate(-50%,-50%) rotate(-12deg) scale(.94)}72%{transform:translate(-50%,-50%) rotate(-12deg) scale(1.03)}100%{opacity:0;transform:translate(-50%,-66%) rotate(-12deg) scale(1)}}
+.rw-wrap{display:flex;flex-direction:column;gap:10px}
+.rw-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.rw-pct{font-size:26px;font-weight:900;color:#7b61ff;line-height:1}
+.rw-pct small{font-size:12px;color:var(--muted);font-weight:800;margin-left:3px}
+.rw-bar{height:14px;border-radius:999px;background:#f1ecff;overflow:hidden;position:relative}
+.rw-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#a78bfa,#7b61ff 60%,#ffb703);transition:width .45s}
+.rw-bar .goal-mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffb703;opacity:.6}
+.rw-days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.rw-day{border:1px solid var(--line);border-radius:11px;padding:6px 3px;text-align:center;font-size:10px;color:var(--muted);background:#fdfbff;font-weight:700}
+.rw-day b{display:block;font-size:11px;color:var(--ink-2)}
+.rw-day.full{background:linear-gradient(180deg,#fff8e6,#fff2d2);border-color:#ffe1a1}
+.rw-day.full b{color:#b37700}
+.rw-day.today{box-shadow:0 0 0 2px rgba(123,97,255,.2)}
+.rw-lock{padding:11px 13px;border-radius:14px;border:1px dashed #e6dcfa;background:#fbf8ff;font-size:12px;color:var(--ink-2);font-weight:750;line-height:1.65}
+.rw-lock.on{border-color:#ffd98a;background:linear-gradient(140deg,#fff9e8,#fff4d6);color:#8a5a12}
+.cp-list{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.cp-item{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:14px;padding:9px 11px;background:#fff;flex-wrap:wrap}
+.cp-btn{border:1px solid #e6dcfa;background:#fbf8ff;color:#5b4bd0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+.cp-btn:hover{background:#f1eaff}
+.cp-btn.del{border-color:#ffcddc;color:#c5305a;background:#fff5f8;padding:4px 8px}
+.cp-item.used{background:#f7f9fb;opacity:.82}
+.cp-ic{font-size:19px;line-height:1}
+.cp-main{flex:1 1 auto;min-width:0}
+.cp-main b{font-size:12.8px;display:block;line-height:1.4}
+.cp-item.used .cp-main b{text-decoration:line-through;color:var(--muted)}
+.cp-sub{font-size:10.5px;color:var(--muted);font-weight:650}
+.cp-form{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.cp-form input{flex:1 1 170px;min-width:0;border:1px solid #e6dcfa;border-radius:12px;padding:8px 11px;font:inherit;font-size:12.5px;background:#fdfbff;color:var(--ink)}
+.cp-quick{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.cp-quick button{border:1px solid #eee2ff;background:#fbf8ff;color:#6b5aa8;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;cursor:pointer}
+.cp-quick button:hover{background:#f3ecff}
+.tm-card{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid #e8e2fb;border-radius:18px;padding:13px 15px;background:linear-gradient(135deg,#fbf9ff,#f4fbff)}
+.tm-face{position:relative;width:104px;height:104px;flex:0 0 104px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#7b61ff var(--p,0%),#efe9ff 0);box-shadow:inset 0 0 0 6px #fff}
+.tm-face .in{width:84px;height:84px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center}
+.tm-clock{font:900 21px/1 var(--mono);color:#4c3fb0;letter-spacing:-.01em}
+.tm-mini{font-size:9.5px;color:var(--muted);font-weight:800;margin-top:3px}
+.tm-partner{font-size:30px;line-height:1;margin-top:2px;animation:breathe 3.4s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.tm-body{flex:1 1 210px;min-width:0}
+.tm-title{font-size:13px;font-weight:900;color:var(--ink)}
+.tm-sub{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px;line-height:1.5}
+.tm-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.tm-chips button{border:1px solid #e6dcfa;background:#fff;color:#6b5aa8;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:800;cursor:pointer}
+.tm-chips button.on{background:linear-gradient(135deg,#7b61ff,#a78bfa);border-color:transparent;color:#fff}
+.tm-break{margin-top:10px;border:1px solid #ffe1a1;border-radius:16px;padding:12px 14px;background:linear-gradient(150deg,#fffdf5,#fff4dd)}
+.tm-break h4{font-size:13px;color:#8a5a12;margin-bottom:4px}
+.tm-break ol{margin:4px 0 0;padding-left:18px;font-size:12px;color:#7a6238;line-height:1.75;font-weight:650}
+.tm-break .bt{font:900 15px/1 var(--mono);color:#b37700}
+#infoPopup{position:fixed;inset:0;z-index:420;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(30,26,52,.5);backdrop-filter:blur(5px)}
+#infoPopup.show{display:flex}
+.ip-card{position:relative;width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:22px;padding:20px 20px 18px;background:#fff;border:1.5px solid var(--line);box-shadow:0 30px 70px -24px rgba(40,30,70,.5);animation:gatePop .26s ease-out}
+.ip-card h3{font-size:17px;letter-spacing:-.02em}
+.ip-card .ip-sub{font-size:12px;color:var(--muted);font-weight:700;margin:3px 0 12px}
+.ip-close{position:absolute;right:12px;top:12px;border:0;background:#f6f2ff;color:#6b5aa8;width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:900;cursor:pointer}
+.ip-sec{border-top:1px dashed #eee6ff;padding-top:10px;margin-top:10px}
+.ip-sec:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.ip-sec h4{font-size:13px;color:#5b4bd0;margin-bottom:3px}
+.ip-sec p,.ip-sec li{font-size:12.3px;color:#575170;line-height:1.7;margin:3px 0;font-weight:600}
+.ip-sec ol,.ip-sec ul{padding-left:18px;margin:4px 0}
+.ip-sec b{color:#4b3fa0}
+.ip-row{display:grid;grid-template-columns:96px 1fr;gap:5px 9px;font-size:12.3px;margin-top:4px;font-weight:600;color:#575170}
+.ip-row b{color:#5b4bd0}
+@media (max-width:640px){.tm-face{width:88px;height:88px;flex-basis:88px}.tm-face .in{width:70px;height:70px}.tm-clock{font-size:18px}.ip-row{grid-template-columns:78px 1fr}}
+@media print{.stamp,.tm-card,.rw-wrap,#infoPopup{display:none !important}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -706,6 +774,7 @@ body.gate-open{overflow:hidden}
   <div class="tb-right">
     <span class="streak-chip zero" id="streakChip">🔥 <b>0</b>일</span>
     <span class="save-state" id="saveState"></span>
+    <button class="btn sm" data-act="guide" title="이 스케줄러 사용법을 한눈에 보기">❓ 사용법</button>
     <button class="btn sm" data-act="print">🖨 인쇄</button>
   </div>
 </header>
@@ -827,6 +896,7 @@ body.gate-open{overflow:hidden}
       <div id="dayHeader"></div>
       <div id="gameGate" class="no-print"></div>
       <div id="dayTasks"></div>
+      <div class="panel no-print" id="dayTimer"></div>
       <div class="memo-box">
         <label for="memoInput">📝 오늘의 메모 <span class="tag" id="memoSavedTag" hidden>저장됨</span></label>
         <textarea id="memoInput" placeholder="오늘 공부하면서 느낀 점, 내일 보완할 부분, 칭찬 한마디를 적어두세요."></textarea>
@@ -834,6 +904,7 @@ body.gate-open{overflow:hidden}
       </div>
     </div>
     <div class="panel no-print" id="dayQuickPanel"></div>
+    <div class="panel no-print" id="dayReward"></div>
   </section>
 
   <!-- ═══════ 주간 체크리스트 ═══════ -->
@@ -854,6 +925,7 @@ body.gate-open{overflow:hidden}
       </div>
       <div class="week-grid" id="weekGrid"></div>
     </div>
+    <div class="panel no-print" id="weekReward"></div>
   </section>
 
   <!-- ═══════ 스스로 짜기 ═══════ -->
@@ -1048,6 +1120,12 @@ body.gate-open{overflow:hidden}
       <a class="btn" href="./game.html" target="_blank" rel="noopener">게임 열기</a>
       <button type="button" class="btn" data-act="close-gate-popup">닫기</button>
     </div>
+  </div>
+</div>
+<div id="infoPopup" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="ip-card">
+    <button type="button" class="ip-close" data-act="close-info" aria-label="닫기">✕</button>
+    <div id="infoBody"></div>
   </div>
 </div>
 <script>
@@ -1439,6 +1517,8 @@ function defaultState(){
     plans: {},
     memos: {},
     currOverride: null,
+    rewards: { coupons: [], issued: {} },
+    timer: { dur: 25, running: false, endAt: 0, left: 1500, sessions: 0, breakEnd: 0, day: '', today: 0 },
     savedAt: null,
     createdAt: new Date().toISOString()
   };
@@ -1486,7 +1566,19 @@ state.prefs.month = clamp(Number(state.prefs.month)||1, 1, 12);
 state.prefs.year = clamp(Number(state.prefs.year)||new Date().getFullYear(), 2020, 2100);
 state.prefs.minutes = clamp(Number(state.prefs.minutes)||90, 20, 600);
 if (!['preview','balanced','review','drill'].includes(state.prefs.ratio)) state.prefs.ratio = 'balanced';
-if (!['auto','manual'].includes(state.prefs.mode)) state.prefs.mode = 'auto';
+if (!['auto','manual'].includes(state.prefs.mode)) state.prefs.mode = 'auto';   /* 자동/스스로 */
+if (!state.rewards || typeof state.rewards !== 'object') state.rewards = { coupons: [], issued: {} };
+if (!Array.isArray(state.rewards.coupons)) state.rewards.coupons = [];
+if (!state.rewards.issued || typeof state.rewards.issued !== 'object') state.rewards.issued = {};
+if (!state.timer || typeof state.timer !== 'object') state.timer = { dur:25, running:false, endAt:0, left:1500, sessions:0, breakEnd:0 };
+state.timer.dur = [20,25].includes(Number(state.timer.dur)) ? Number(state.timer.dur) : 25;
+state.timer.running = !!state.timer.running;
+state.timer.endAt = Number(state.timer.endAt) || 0;
+state.timer.left = (state.timer.left == null) ? state.timer.dur*60 : Math.max(0, Math.min(state.timer.dur*60, Number(state.timer.left)||0));
+state.timer.sessions = Number(state.timer.sessions) || 0;
+state.timer.breakEnd = Number(state.timer.breakEnd) || 0;
+state.timer.day = state.timer.day || '';
+state.timer.today = Number(state.timer.today) || 0;
 if (!/^\d{4}-\d{2}-\d{2}$/.test(state.prefs.day || '')) state.prefs.day = todayISO();
 if (!/^\d{4}-\d{2}-\d{2}$/.test(state.prefs.weekStart || '')) state.prefs.weekStart = mondayOf(state.prefs.day);
 
@@ -2277,6 +2369,8 @@ function renderAll(){
   renderVacation();
   renderData();
   renderGameBanners();
+  renderTimer();
+  renderReward();
   showView(state.prefs.view);
   updateSaveState();
 }
@@ -2287,6 +2381,8 @@ function refreshStudyViews(){
   renderVacation();
   renderBuild();
   renderGameBanners();
+  renderTimer();
+  renderReward();
   showView(state.prefs.view);
 }
 
@@ -2350,6 +2446,311 @@ function celebrateDay(){
   el.classList.add('show');
   setTimeout(()=>{ el.classList.remove('show'); el.innerHTML = ''; }, 2300);
 }
+/* ── 완료 도장 · 주간 달성 게이지 · 보상 쿠폰함 ─────────────
+   · 할 일을 체크하면 그 자리에 ‘완료!’ 도장이 찍힙니다.
+   · 주간 달성 게이지(이번 주 미션 완료율)가 80%를 넘으면 이번 주 보상 쿠폰을 받을 수 있습니다.
+   · 쿠폰 내용은 나라님(엄마)이 직접 적고, 실제로 보상을 줬을 때 ‘사용’을 누릅니다. */
+const REWARD_GOAL = 80;
+const COUPON_PRESETS = ['자유시간 30분','좋아하는 간식 하나','게임 20분 더 하기','엄마랑 산책 30분','보고 싶은 영화 한 편'];
+function rewardsState(){
+  if (!state.rewards || typeof state.rewards !== 'object') state.rewards = { coupons: [], issued: {} };
+  const r = state.rewards;
+  if (!Array.isArray(r.coupons)) r.coupons = [];
+  if (!r.issued || typeof r.issued !== 'object') r.issued = {};
+  return r;
+}
+function stampAt(x, y, label){
+  const el = document.createElement('div');
+  el.className = 'stamp';
+  el.textContent = label || '완료!';
+  el.style.left = (typeof x === 'number' ? x : window.innerWidth/2) + 'px';
+  el.style.top = (typeof y === 'number' ? y : 140) + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+function weekRewardInfo(){
+  const start = mondayOf(state.prefs.day);
+  const today = todayISO();
+  const days = [];
+  let done = 0, total = 0, weekDone = 0, weekTotal = 0;
+  for (let i = 0; i < 7; i++){
+    const d = addDays(start, i);
+    const pl = state.plans[keyForDate(d)];
+    const arr = pl ? tasksFor(pl, d) : [];
+    const dd = arr.filter(t => t.done).length;
+    weekDone += dd; weekTotal += arr.length;
+    const future = d > today;
+    if (!future){ done += dd; total += arr.length; }
+    days.push({ date: d, done: dd, total: arr.length, future, full: arr.length > 0 && dd === arr.length });
+  }
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const need = Math.min(8, weekTotal);      /* 이번 주에 최소 8개는 마쳐야 */
+  const reached = total > 0 && done >= need && pct >= REWARD_GOAL;
+  const r = rewardsState();
+  const issued = !!r.issued[start];
+  return { start, days, done, total, weekDone, weekTotal, pct, need, reached, goal: REWARD_GOAL, issued, unlocked: issued || reached };
+}
+function couponDateLabel(iso){
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '-';
+  return `${d.getMonth()+1}.${d.getDate()}`;
+}
+function addCoupon(label, note){
+  const txt = String(label || '').trim().slice(0, 40);
+  if (!txt){ toast('쿠폰 내용을 먼저 적어 주세요.', 'warn'); return null; }
+  const r = rewardsState();
+  const cp = { id: uid('cp'), label: txt, note: note || '', createdAt: new Date().toISOString(), used: false, usedAt: null };
+  r.coupons.unshift(cp);
+  if (r.coupons.length > 40) r.coupons = r.coupons.slice(0, 40);
+  save(); renderReward();
+  toast(`🎁 보상 쿠폰 「${txt}」을 담았어요.`, 'ok');
+  return cp;
+}
+function issueWeekCoupon(){
+  const info = weekRewardInfo();
+  if (!info.reached){ toast(`이번 주 ${info.need || 8}개 이상을 마치고 오늘까지 미션의 ${REWARD_GOAL}%를 넘으면 보상 쿠폰을 받을 수 있어요.`, 'warn'); return; }
+  const r = rewardsState();
+  if (r.issued[info.start]){ toast('이번 주 보상 쿠폰은 이미 받았어요.', 'warn'); return; }
+  const inp = $('#couponLabel');
+  const label = (inp && inp.value.trim()) || '이번 주 보상 — 자유시간 30분';
+  r.issued[info.start] = new Date().toISOString();
+  addCoupon(label, `주간 ${info.pct}% · ${fmtShort(info.start)}~${fmtShort(addDays(info.start, 6))}`);
+  if (inp) inp.value = '';
+  save(); renderReward();
+}
+function toggleCouponUse(id){
+  const r = rewardsState();
+  const cp = r.coupons.find(c => c.id === id);
+  if (!cp) return;
+  if (cp.used){ cp.used = false; cp.usedAt = null; toast('쿠폰을 다시 ‘받은 상태’로 돌렸어요.', 'ok'); }
+  else { cp.used = true; cp.usedAt = new Date().toISOString(); toast(`🎉 「${cp.label}」 보상을 줬어요.`, 'ok'); }
+  save(); renderReward();
+}
+async function deleteCoupon(id){
+  const r = rewardsState();
+  const cp = r.coupons.find(c => c.id === id);
+  if (!cp) return;
+  const ok = await askConfirm('쿠폰 삭제', `「${cp.label}」 쿠폰을 지울까요?`, '지우기', true);
+  if (!ok) return;
+  r.coupons = r.coupons.filter(c => c.id !== id);
+  save(); renderReward();
+  toast('쿠폰을 지웠어요.', 'ok');
+}
+function rewardDaysHtml(info){
+  const names = ['월','화','수','목','금','토','일'];
+  const today = todayISO();
+  return '<div class="rw-days">' + info.days.map((d, i) => {
+    const cls = 'rw-day' + (d.full ? ' full' : '') + (d.date === today ? ' today' : '');
+    const mark = d.future ? '예정' : (d.total ? `${d.done}/${d.total}` : '쉼');
+    return `<div class="${cls}"><b>${d.full ? '🔥' : ''}${names[i]}</b>${mark}</div>`;
+  }).join('') + '</div>';
+}
+function couponsHtml(){
+  const r = rewardsState();
+  if (!r.coupons.length) return '<div class="rw-lock" style="margin-top:8px">아직 담긴 쿠폰이 없어요. 목표를 채워 받거나, 아래에 보상을 직접 적어 주세요.</div>';
+  return '<div class="cp-list">' + r.coupons.map(cp => `<div class="cp-item${cp.used ? ' used' : ''}">
+      <span class="cp-ic" aria-hidden="true">${cp.used ? '✅' : '🎁'}</span>
+      <div class="cp-main"><b>${esc(cp.label)}</b><div class="cp-sub">${cp.used ? ('사용 완료 · ' + couponDateLabel(cp.usedAt)) : (couponDateLabel(cp.createdAt) + ' 받음')}${cp.note ? ' · ' + esc(cp.note) : ''}</div></div>
+      <button type="button" class="cp-btn" data-act="coupon-use" data-id="${cp.id}" title="보상을 줬으면 누르세요">${cp.used ? '되돌리기' : '사용'}</button>
+      <button type="button" class="cp-btn del" data-act="coupon-del" data-id="${cp.id}" title="삭제">🗑</button>
+    </div>`).join('') + '</div>';
+}
+function couponFormHtml(){
+  return `<div class="cp-form"><input type="text" id="couponLabel" maxlength="40" placeholder="보상 내용 (예: 자유시간 30분)" aria-label="보상 쿠폰 내용"><button type="button" class="btn sm primary" data-act="coupon-add">➕ 쿠폰 추가</button></div>` +
+    `<div class="cp-quick">` + COUPON_PRESETS.map(p => `<button type="button" data-act="coupon-quick" data-label="${esc(p)}">${esc(p)}</button>`).join('') + `</div>`;
+}
+function renderReward(){
+  const info = weekRewardInfo();
+  const gauge = `<div class="rw-wrap"><div class="rw-top">
+      <div class="rw-pct">${info.pct}<small>%</small></div>
+      <div style="flex:1 1 220px;min-width:0">
+        <div class="rw-bar"><i style="width:${info.pct}%"></i><span class="goal-mark" style="left:${REWARD_GOAL}%"></span></div>
+        <div class="tiny muted" style="margin-top:4px;font-weight:750">오늘까지 ${info.done}/${info.total} 완료 · 이번 주 ${info.need || 8}개 이상과 ${REWARD_GOAL}%를 넘으면 보상 쿠폰이 열려요 (${fmtShort(info.start)}~${fmtShort(addDays(info.start,6))})</div>
+      </div></div>${rewardDaysHtml(info)}</div>`;
+  const day = $('#dayReward');
+  if (day){
+    day.innerHTML = `<div class="panel-head" style="margin-bottom:8px"><div><h2>🎁 이번 주 보상</h2>
+        <p class="hint">${info.unlocked ? '보상 쿠폰이 열렸어요!' : `오늘까지 미션을 ${REWARD_GOAL}% 넘게 마치면 쿠폰이 열려요.`}</p></div>
+        <div class="panel-tools no-print"><button type="button" class="btn sm primary" data-act="tab" data-view="week">주간 보상 보기</button></div></div>` + gauge;
+  }
+  const week = $('#weekReward');
+  if (week){
+    const box = info.unlocked
+      ? `<div class="rw-lock on">🎁 보상 쿠폰이 열렸어요! ${info.issued ? '이번 주 쿠폰은 이미 받았어요.' : '이번 주 쿠폰을 받아 보세요. 내용은 직접 정할 수 있어요.'}</div>` +
+        (info.issued ? '' : `<div class="cp-form"><input type="text" id="couponLabel" maxlength="40" placeholder="이번 주 보상 내용 (비우면 ‘자유시간 30분’)" aria-label="이번 주 보상 내용"><button type="button" class="btn sm primary" data-act="coupon-issue">🎁 이번 주 쿠폰 받기</button></div>`)
+      : `<div class="rw-lock">🔒 이번 주 ${info.need || 8}개 이상을 마치고 오늘까지 미션의 ${REWARD_GOAL}%를 넘으면 보상 쿠폰이 열려요. (지금 ${info.done}개 · ${info.pct}%)</div>`;
+    week.innerHTML = `<div class="panel-head"><div><h2>🎁 주간 달성 게이지 · 보상 쿠폰함</h2>
+        <p class="hint">할 일을 체크할 때마다 게이지가 올라가요. 받은 쿠폰은 실제로 보상을 줬을 때 ‘사용’을 눌러 주세요.</p></div></div>` +
+      gauge + box +
+      `<div style="margin-top:12px"><b class="small">🎁 보상 쿠폰함</b>${couponsHtml()}${couponFormHtml()}</div>`;
+  }
+}
+
+/* ── 집중 타이머(뽀모도로) · 5분 휴식 카드 ──────────────── */
+const TIMER_CHOICES = [20, 25];
+let timerLoop = null;
+function fmtSec(sec){
+  sec = Math.max(0, Math.round(sec));
+  return `${pad2(Math.floor(sec/60))}:${pad2(sec%60)}`;
+}
+function timerState(){
+  if (!state.timer || typeof state.timer !== 'object') state.timer = {};
+  const t = state.timer;
+  t.dur = TIMER_CHOICES.includes(Number(t.dur)) ? Number(t.dur) : 25;
+  if (t.left == null) t.left = t.dur * 60;
+  t.left = Math.max(0, Math.min(t.dur * 60, Number(t.left) || 0));
+  t.running = !!t.running;
+  t.endAt = Number(t.endAt) || 0;
+  t.sessions = Number(t.sessions) || 0;
+  t.breakEnd = Number(t.breakEnd) || 0;
+  t.day = t.day || '';
+  if (t.day !== todayISO()){ t.day = todayISO(); t.today = 0; }
+  t.today = Number(t.today) || 0;
+  return t;
+}
+function timerRemain(){
+  const t = timerState();
+  if (t.running && t.endAt) return Math.max(0, Math.ceil((t.endAt - Date.now()) / 1000));
+  return Math.max(0, Math.ceil(t.left));
+}
+function timerStart(){
+  const t = timerState();
+  if (!t.left) t.left = t.dur * 60;
+  t.running = true;
+  t.endAt = Date.now() + t.left * 1000;
+  t.breakEnd = 0;
+  save(); renderTimer();
+}
+function timerPause(){
+  const t = timerState();
+  t.left = timerRemain();
+  t.running = false;
+  t.endAt = 0;
+  save(); renderTimer();
+}
+function timerReset(){
+  const t = timerState();
+  t.running = false; t.endAt = 0; t.left = t.dur * 60;
+  save(); renderTimer();
+}
+function timerSetDur(m){
+  const t = timerState();
+  const d = Number(m);
+  if (!TIMER_CHOICES.includes(d)) return;
+  t.dur = d;
+  if (!t.running){ t.left = d * 60; t.breakEnd = 0; }
+  save(); renderTimer();
+}
+function timerFinish(){
+  const t = timerState();
+  t.running = false; t.endAt = 0; t.left = t.dur * 60;
+  t.sessions += 1;
+  t.today += 1;
+  t.breakEnd = Date.now() + 5 * 60 * 1000;
+  save(); renderTimer();
+  toast(`⏱ ${t.dur}분 집중 완료! 정말 잘했어요. 이제 5분 쉬어 가요 🍵`, 'ok');
+}
+function paintTimer(){
+  const t = timerState();
+  const rem = timerRemain(), total = t.dur * 60;
+  const pct = total ? Math.max(0, Math.min(100, Math.round((1 - rem / total) * 100))) : 0;
+  const face = document.getElementById('tmFace');
+  if (face) face.style.setProperty('--p', pct + '%');
+  const clk = document.getElementById('tmClock');
+  if (clk) clk.textContent = fmtSec(rem);
+  const bc = document.getElementById('tmBreakClock');
+  if (bc) bc.textContent = t.breakEnd ? fmtSec(Math.max(0, Math.ceil((t.breakEnd - Date.now()) / 1000))) : '05:00';
+}
+function breakHtml(){
+  return `<div class="tm-break">
+      <h4>🍵 5분 휴식 · 눈 스트레칭 <span class="bt" id="tmBreakClock">05:00</span></h4>
+      <ol>
+        <li><b>눈 감고 20초</b> — 손바닥을 살짝 비벼 눈 위에 올려 두세요.</li>
+        <li><b>창밖 먼 곳 30초</b> — 책 대신 멀리 있는 나무나 하늘을 봐요.</li>
+        <li><b>어깨 돌리기 10번</b> — 천천히 뒤로 돌리고 목도 좌우로 기울여요.</li>
+        <li>물 한 모금 마시고, 준비되면 <b>집중 시작</b>을 다시 눌러요.</li>
+      </ol>
+    </div>`;
+}
+function renderTimer(){
+  const el = $('#dayTimer');
+  if (!el) return;
+  const t = timerState();
+  const rem = timerRemain();
+  const total = t.dur * 60;
+  const pct = total ? Math.max(0, Math.min(100, Math.round((1 - rem / total) * 100))) : 0;
+  const breaking = !!t.breakEnd && Date.now() < t.breakEnd;
+  el.innerHTML = `<div class="panel-head" style="margin-bottom:9px"><div><h2>⏱ 집중 타이머</h2>
+      <p class="hint">20분이나 25분을 골라 집중하고, 끝나면 5분 쉬어 가요.</p></div></div>
+    <div class="tm-card">
+      <div class="tm-face" id="tmFace" style="--p:${pct}%"><div class="in"><div>
+        <div class="tm-clock" id="tmClock">${fmtSec(rem)}</div>
+        <div class="tm-mini">${t.running ? '집중 중' : (breaking ? '휴식 중' : '대기')}</div>
+      </div></div></div>
+      <div class="tm-body">
+        <div class="tm-title">${t.running ? '🦉 파트너가 옆에서 조용히 같이 공부 중' : '집중할 시간을 골라 주세요'}</div>
+        <div class="tm-sub">${t.running ? '끝날 때까지 화면을 다른 곳에 두어도 시간은 계속 가요.' : (rem === total ? '시작을 누르면 파트너가 조용히 옆자리에 앉아 함께합니다.' : '다시 시작을 누르면 멈춘 곳부터 이어집니다.')}</div>
+        <div class="tm-chips">
+          ${TIMER_CHOICES.map(m => `<button type="button" data-act="tm-dur" data-min="${m}" class="${t.dur===m?'on':''}"${t.running?' disabled':''}>${m}분</button>`).join('')}
+          <span class="tm-mini" style="margin-left:4px">오늘 <b>${t.today || 0}</b>번 집중</span>
+        </div>
+        <div class="form-actions" style="margin-top:8px">
+          ${t.running ? `<button type="button" class="btn sm" data-act="tm-pause">⏸ 잠시 멈춤</button>` : `<button type="button" class="btn sm primary" data-act="tm-start">▶ 집중 시작</button>`}
+          <button type="button" class="btn sm" data-act="tm-reset">↺ 처음으로</button>
+        </div>
+      </div>
+    </div>
+    ${breaking ? breakHtml() : ''}`;
+  paintTimer();
+}
+function timerTick(){
+  const t = timerState();
+  if (t.running && t.endAt){
+    if (Date.now() >= t.endAt){ timerFinish(); return; }
+    paintTimer();
+    return;
+  }
+  if (t.breakEnd){
+    if (Date.now() >= t.breakEnd){ t.breakEnd = 0; save(); renderTimer(); return; }
+    paintTimer();
+  }
+}
+function startTimerLoop(){
+  if (timerLoop) return;
+  timerLoop = setInterval(timerTick, 1000);
+  timerTick();
+}
+
+/* ── 사용법 안내 팝업 ─────────────────────────────────── */
+function openGuide(){
+  const body = $('#infoBody');
+  if (!body) return;
+  body.innerHTML = `<h3 id="infoTitle">❓ 공부 스케줄러 사용법</h3>
+    <div class="ip-sub">처음 열어도 바로 일정을 짜고, 체크·타이머·보상 쿠폰까지 쓸 수 있게 정리했어요.</div>
+    <div class="ip-sec"><h4>1. 학년 · 학기 · 월 정하기</h4><p>위쪽에서 <b>학년 · 학기 · 월 · 연도</b>를 고르면 그 달의 학습 계획(진도표)이 만들어집니다. <b>하루 목표</b> 시간을 바꾸면 화면 위에 <b>🔄 지금 바로 진도표에 반영</b> 버튼이 떠요.</p></div>
+    <div class="ip-sec"><h4>2. 자동 추천 · 스스로 짜기</h4><div class="ip-row">
+      <b>① 자동 추천</b><div>2022 개정 교육과정의 과목·단원을 평일 진도와 주말 복습으로 알아서 배분합니다.</div>
+      <b>② 스스로 짜기</b><div>과목·단원·반복 요일을 직접 정해 체크리스트를 만듭니다. 자동 진도표를 복사해 일부만 고칠 수도 있어요.</div></div></div>
+    <div class="ip-sec"><h4>3. 오늘의 미션 체크 · 완료 도장</h4><p><b>오늘의 미션</b> 탭에서 할 일을 끝내면 체크하세요. 체크할 때마다 그 자리에 <b>‘완료!’ 도장</b>이 찍히고 진척률이 올라갑니다. 오늘 미션을 100% 채우면 <b>게임 입장 코드</b>가 열립니다.</p></div>
+    <div class="ip-sec"><h4>4. 주간 달성 게이지 · 보상 쿠폰함</h4><ol>
+      <li><b>주간 체크</b> 탭의 🎁 게이지는 이번 주 미션 완료율입니다.</li>
+      <li><b>80%</b>와 <b>이번 주 8개</b>를 넘으면 이번 주 <b>보상 쿠폰</b>을 받을 수 있어요. 쿠폰 내용은 엄마가 직접 정합니다(예: 자유시간 30분, 원하는 간식).</li>
+      <li>받은 쿠폰은 실제로 보상을 줬을 때 <b>사용</b>을 누르고, 필요하면 <b>되돌리기</b>로 취소할 수 있어요.</li>
+      <li>아래 입력칸이나 추천 칩으로 새 쿠폰을 언제든 담을 수 있습니다.</li></ol></div>
+    <div class="ip-sec"><h4>5. 집중 타이머(뽀모도로)</h4><p><b>오늘의 미션</b> 화면의 ⏱ 집중 타이머에서 <b>20분·25분</b>을 고르고 시작하세요. 파트너 🦉가 조용히 함께 공부하고, 끝나면 <b>5분 휴식 · 눈 스트레칭</b> 안내가 뜹니다. 화면을 닫아도 시간은 계속 흘러요.</p></div>
+    <div class="ip-sec"><h4>6. 공부 아지트 연동</h4><p>국어·수학·영어·사회·과학은 「재민이의 공부 아지트」에서 <b>요약 → 강의 → 시험 → 오답</b> 4단계를 마치면 오늘 미션이 <b>자동 체크</b>됩니다. 음악·미술·체육처럼 아지트에 없는 과목은 직접 체크하세요.</p></div>
+    <div class="ip-sec"><h4>7. 주간 · 방학 · 보관함</h4><p><b>주간 체크</b>는 이번 주를 한눈에, <b>방학 집중</b>은 방학용 오전·오후 블록 시간표를 만듭니다. <b>보관함</b>에서 JSON으로 백업하거나 다른 기기로 옮기고, 🖨 인쇄로 A4 한 장 출력도 해요.</p></div>`;
+  document.getElementById('infoPopup').classList.add('show');
+  document.body.classList.add('gate-open');
+}
+function closeInfo(){
+  const p = document.getElementById('infoPopup');
+  if (p) p.classList.remove('show');
+  const gp = document.getElementById('gatePopup');
+  if (!gp || !gp.classList.contains('show')) document.body.classList.remove('gate-open');
+}
+
 function renderHeader(){
   const p = state.prefs;
   const plan = state.plans[planKeyFor(p)];
@@ -3511,6 +3912,7 @@ function toggleTask(id, dateISO, val, x, y){
   refreshStudyViews();
   renderData();
   if (val){
+    stampAt(typeof x === 'number' ? x : window.innerWidth/2, (typeof y === 'number' ? y : 120) + 26, '완료!');
     sparkle(typeof x === 'number' ? x : window.innerWidth/2, typeof y === 'number' ? y : 120);
     const st = dayStats(plan, dateISO);
     if (st.total && st.pct === 100) celebrateDay();
@@ -3660,6 +4062,27 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'close-gate-popup': hideGatePopup(); break;
+    case 'guide': openGuide(); break;
+    case 'close-info': closeInfo(); break;
+    case 'focus-timer': {
+      if (state.prefs.view !== 'day'){ setView('day'); }
+      setTimeout(() => { const t = $('#dayTimer'); if (t) t.scrollIntoView({ behavior:'smooth', block:'center' }); }, 160);
+      break;
+    }
+    case 'tm-start': timerStart(); break;
+    case 'tm-pause': timerPause(); break;
+    case 'tm-reset': timerReset(); break;
+    case 'tm-dur': timerSetDur(el.dataset.min); break;
+    case 'coupon-issue': issueWeekCoupon(); break;
+    case 'coupon-add': {
+      const inp = $('#couponLabel');
+      addCoupon(inp ? inp.value : '');
+      if (inp) inp.value = '';
+      break;
+    }
+    case 'coupon-quick': addCoupon(el.dataset.label); break;
+    case 'coupon-use': toggleCouponUse(el.dataset.id); break;
+    case 'coupon-del': await deleteCoupon(el.dataset.id); break;
     case 'set-term': setTerm(el.dataset.term); break;
     case 'set-mode': setMode(el.dataset.mode); break;
     case 'set-min': {
@@ -3851,6 +4274,13 @@ document.addEventListener('input', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('#modal').classList.contains('show')) closeModal(false);
   if (e.key === 'Escape' && $('#gatePopup') && $('#gatePopup').classList.contains('show')) hideGatePopup();
+  if (e.key === 'Escape' && $('#infoPopup') && $('#infoPopup').classList.contains('show')) closeInfo();
+  if (e.key === 'Enter' && e.target && e.target.id === 'couponLabel'){
+    e.preventDefault();
+    const v = e.target.value;
+    addCoupon(v);
+    e.target.value = '';
+  }
   if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[role="button"][data-act]')){
     e.preventDefault();
     e.target.click();
@@ -3906,6 +4336,11 @@ window.addEventListener('storage', (e) => {
   if (!pop) return;
   pop.addEventListener('click', (e) => { if (e.target === pop) hideGatePopup(); });
 })();
+(function(){
+  const pop = document.getElementById('infoPopup');
+  if (!pop) return;
+  pop.addEventListener('click', (e) => { if (e.target === pop) closeInfo(); });
+})();
 
 /* =========================================================================
    8. 시작
@@ -3917,6 +4352,13 @@ function init(){
   /* 공부 아지트에 오늘 기록이 있으면 미션을 먼저 체크한 뒤 그립니다. */
   const synced = syncStudyMissions({ deferRender:true });
   renderAll();
+  startTimerLoop();
+  try{
+    if (!localStorage.getItem('scheduler_guide_seen')){
+      localStorage.setItem('scheduler_guide_seen', '1');
+      setTimeout(() => toast('❓ 사용법 버튼을 누르면 일정 짜기·타이머·보상 쿠폰 쓰는 법을 한 번에 볼 수 있어요.', 'ok'), 1800);
+    }
+  }catch(e){}
   if (dayWasStale) save();
   if (!storageOK) toast('이 브라우저에서는 자동 저장이 막혀 있어요. JSON으로 백업해 주세요.', 'err');
   else if (dayWasStale) toast(`오늘(${fmtShort(todayISO())}) 날짜로 맞췄어요. 오늘 미션을 확인해 보세요!`, 'ok');

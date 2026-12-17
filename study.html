@@ -1026,6 +1026,57 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .mission-row .mr-t{font-size:12.5px;font-weight:700;color:#43396b;margin-right:2px}
 @media print{.mission-bar,.mission-card{display:none !important}}
 @media print{.done-box{display:none !important}}
+
+/* ── 공부 파트너 · 정답 콤보 · 출석 불꽃 · 사용법 (2026-12-17) ── */
+.care-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #d5efe4;background:linear-gradient(135deg,#f2fbf7,#f7f3ff);color:#0b7a5a;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s}
+.care-chip:hover{transform:translateY(-2px);box-shadow:0 10px 18px -12px rgba(12,166,120,.75)}
+.care-chip .ce{font-size:15px;line-height:1}
+.care-chip .cs{font-weight:700;color:#4d6b60}
+.care-chip .cf{color:#e8590c;font-weight:900}
+.care-chip.grew{animation:carePop .8s cubic-bezier(.34,1.56,.64,1)}
+@keyframes carePop{0%{transform:scale(.86)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+.care-speech{position:fixed;right:14px;top:78px;z-index:75;max-width:290px;background:#fff;border:1px solid #d9f0e6;border-radius:14px 14px 4px 14px;box-shadow:0 14px 30px -18px rgba(12,80,60,.6);padding:9px 12px;font-size:12.5px;color:#2f5a4c;line-height:1.55;animation:careSay .3s ease-out}
+.care-speech b{color:#0b7a5a}
+@keyframes careSay{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.combo-burst{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:76;pointer-events:none;background:rgba(255,255,255,.97);border:1px solid #ffe3b8;border-radius:16px;padding:10px 18px;box-shadow:0 18px 40px -24px rgba(180,110,20,.85);text-align:center;animation:comboIn .5s cubic-bezier(.34,1.56,.64,1)}
+.combo-burst .cb-n{font-size:13.5px;font-weight:900;color:#e8590c}
+.combo-burst .cb-m{font-size:12px;color:#7a5a2a;margin-top:2px}
+.combo-burst .sp{position:absolute;font-size:14px;animation:spFly 1.15s ease-out forwards}
+@keyframes comboIn{0%{opacity:0;transform:translate(-50%,-8px) scale(.9)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes spFly{from{opacity:.9;transform:translate(0,0) scale(.7)}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.15)}}
+.care-hero{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#f4fbf7,#f7f3ff);border:1px solid #e2f2e9;border-radius:16px;padding:12px 14px}
+.care-head{position:relative;padding-right:34px}
+.care-head .modal-close{position:absolute;right:-6px;top:-4px}
+@media screen and (max-width:700px){.modal .stat-box{flex:1 1 42%}.care-day{width:30px}.care-day .d{width:27px;height:27px}.hdr-inner{gap:8px;padding:8px 12px 6px}#btnGuide{padding:5px 9px}#btnGuide .gt{display:none}}
+.care-hero .big{font-size:40px;line-height:1;filter:drop-shadow(0 6px 8px rgba(12,120,90,.18))}
+.care-hero .nm{font-size:15px;font-weight:900;color:#245a49}
+.care-hero .ti{font-size:11.5px;color:#6b8a7d}
+.care-bar{height:9px;border-radius:999px;background:#e9f3ee;overflow:hidden;margin-top:6px}
+.care-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38d9a9,#8ce99a)}
+.care-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:8px}
+.care-st{background:#fbfcff;border:1px solid #eef2f8;border-radius:12px;padding:8px 6px;text-align:center;font-size:11px;color:#93a0b0;line-height:1.4}
+.care-st.on{background:linear-gradient(180deg,#fffbef,#fff6e0);border-color:#ffe3b8;color:#8a5a12;font-weight:700}
+.care-st .e{display:block;font-size:19px;line-height:1.3;filter:grayscale(1);opacity:.45}
+.care-st.on .e{filter:none;opacity:1}
+.care-days{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:8px}
+.care-day{width:auto;text-align:center;font-size:10px;color:#96a3b3}
+.care-day .d{display:grid;place-items:center;width:100%;max-width:30px;height:30px;margin:0 auto 2px;border-radius:10px;background:#f3f6fa;border:1px solid #e8eef6;font-size:13px}
+.care-day.hit .d{background:linear-gradient(180deg,#fff3d6,#ffe0a8);border-color:#ffd08a}
+.care-day.today .d{box-shadow:0 0 0 2px rgba(255,168,60,.35)}
+.care-titles{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.care-ti{border:1px solid #e8e1fb;background:#fbf8ff;color:#6b5aa8;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
+.care-ti.on{background:linear-gradient(135deg,#7c6cf0,#a78bfa);border-color:transparent;color:#fff}
+.care-ti[disabled]{opacity:.45;cursor:default}
+.guide-sec{border-top:1px dashed #eee6ff;padding-top:10px;margin-top:10px}
+.guide-sec:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.guide-sec h4{font-size:13.5px;color:#4b3fa0;margin-bottom:3px}
+.guide-sec p,.guide-sec li{font-size:12.5px;color:#5c5674;line-height:1.65;margin:3px 0}
+.guide-sec ol{padding-left:18px;margin:4px 0}
+.guide-tab{display:grid;grid-template-columns:104px 1fr;gap:5px 10px;font-size:12.5px;margin-top:4px}
+.guide-tab b{color:#4b3fa0}
+@media screen and (max-width:700px){.guide-tab{grid-template-columns:1fr;gap:2px}.guide-tab b{margin-top:5px}.guide-tab div{padding-left:2px;margin-bottom:4px}}
+@media screen and (max-width:700px){.care-chip{font-size:10.5px;padding:4px 8px}.care-chip .cs{display:none}.care-speech{top:66px;right:8px;max-width:230px}}
+@media print{.care-chip,.care-speech,.combo-burst{display:none !important}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -1047,6 +1098,10 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
     </div>
     <div class="hdr-tools">
       <button class="combo-badge" id="comboBadge" type="button" title="오늘의 학습 콤보 — 누르면 오늘 한 일을 볼 수 있어요">🌱 오늘 학습 시작!</button>
+      <button class="care-chip" id="careChip" type="button" data-act="care" title="나의 공부 파트너 — 누르면 성장 기록을 볼 수 있어요">
+        <span class="ce" id="careEmoji" aria-hidden="true">🥚</span><span class="cs">파트너</span><span id="careStageName">알</span><span class="cf" id="careComboTag" hidden>⚡0</span><span class="cf" id="careStreakTag" hidden>🔥0</span>
+      </button>
+      <button class="btn ghost" id="btnGuide" type="button" data-act="guide" title="이 앱 사용법을 한눈에 보기" aria-label="사용법">❓<span class="gt"> 사용법</span></button>
       <span class="cur-badge" id="curBadge" title="교육과정 기준팩 버전">2022 개정 교육과정 · 기준팩 v2026.11</span>
       <label class="grade-select-wrap">
         <span>학년</span>
@@ -2064,6 +2119,7 @@ function render(){
   renderTabs();
   renderTab();
   renderCombo();
+  renderCare();
 }
 
 /* ── 학년 선택 모달 ─────────────────── */
@@ -2291,6 +2347,10 @@ function bindGlobal(){
     if(!el) return;
     var act=el.getAttribute('data-act');
     if(act==='close-modal') closeModal();
+    else if(act==='care') openCareModal();
+    else if(act==='guide') openGuideModal();
+    else if(act==='care-goal') setCareGoal(el.getAttribute('data-goal'));
+    else if(act==='care-title') setCareTitle(el.getAttribute('data-id'));
     else if(act==='sol-cancel'){ closeModal(); toast('관리자가 아닙니다', 2000); }
     else if(act==='pack-export') exportPack();
     else if(act==='pack-import') importPack();
@@ -2385,6 +2445,365 @@ function dailyCheer(){
     '논술 한 편이면 생각이 한 뼘 자라요 ✍️'
   ];
   return list[(new Date().getDate()+new Date().getMonth())%list.length];
+}
+
+/* ═══════════════ 나의 공부 파트너 · 정답 콤보 · 출석 불꽃 ═══════════════
+   · 정답을 맞히면 콤보가 쌓이고, 5연속마다 은은한 별빛과 응원이 뜹니다.
+   · 파트너(알 → 새싹 → 성장 → 완성)는 정답·오답 해결로 조금씩 자랍니다.
+   · 하루 목표 정답 수를 채우면 그날 출석 불꽃이 켜지고 연속 일수가 이어집니다.
+   · 칭찬 스티커·칭호는 한 번 딸 때만 저장합니다.
+   기록은 S.progress.meta.care 에만 저장해 기존 학습 기록·4단계 미션과 섞이지 않습니다. */
+var CARE_V = 1;
+var CARE_GOAL_DEFAULT = 10;
+var CARE_STAGES = [
+  {key:'egg',    name:'알',   emoji:'🥚', min:0,   next:20,  msg:'알 속에서 네 공부 소리를 듣고 있어요.'},
+  {key:'sprout', name:'새싹', emoji:'🌱', min:20,  next:80,  msg:'쌍이 돋았어요. 오늘 한 문제만 더 풀어 볼까요?'},
+  {key:'grown',  name:'성장', emoji:'🌳', min:80,  next:200, msg:'많이 자랐네요. 이 속도라면 금방 완성해요!'},
+  {key:'done',   name:'완성', emoji:'🌟', min:200, next:0,   msg:'완성! 언제나 옆에서 함께 공부할게요.'}
+];
+var CARE_COMBO_MSG = [
+  '잘하고 있어요! 이 리듬 그대로 가볼까요?',
+  '집중이 아주 좋아요. 한 문제 더 가볼까요?',
+  '이대로면 오늘 목표도 금방이에요 🌟',
+  '호흡이 좋아요. 천천히, 정확하게!',
+  '지금 흐름 그대로 — 정말 멋져요!'
+];
+var CARE_WRONG_MSG = [
+  '괜찮아요. 틀린 문제는 다음에 내 것이 돼요 🌱',
+  '아쉽지만 잘 보고 있어요. 해설 한 줄만 읽고 가요.',
+  '지금 틀린 게 오히려 이득이에요. 기억에 오래 남거든요.',
+  '한 번 틀려 본 문제는 다시 만나면 더 쉬워요 💪'
+];
+var CARE_STICKERS = [
+  {id:'first',  e:'⭐', n:'첫 정답',      d:'문제를 처음으로 맞혔을 때',        t:function(c){ return (c.solved||0)>=1; }},
+  {id:'combo5', e:'🔥', n:'5연속 콤보',   d:'5문제를 연속으로 맞혔을 때',       t:function(c){ return (c.combo.best||0)>=5; }},
+  {id:'combo10',e:'💫', n:'10연속 콤보',  d:'10문제를 연속으로 맞혔을 때',      t:function(c){ return (c.combo.best||0)>=10; }},
+  {id:'goal1',  e:'🌻', n:'목표 달성',    d:'하루 목표 정답 수를 채웠을 때',    t:function(c){ return careGoalDays()>=1; }},
+  {id:'flame3', e:'🎇', n:'3일 불꽃',     d:'3일 연속 목표를 채웠을 때',        t:function(c){ return (c.streak.best||0)>=3; }},
+  {id:'flame7', e:'👑', n:'7일 불꽃',     d:'7일 연속 목표를 채웠을 때',        t:function(c){ return (c.streak.best||0)>=7; }},
+  {id:'fix1',   e:'🧩', n:'오답 해결',    d:'오답노트 문제를 다시 맞혔을 때',   t:function(c){ return (c.fixed||0)>=1; }},
+  {id:'fix10',  e:'🎯', n:'오답 10개 해결',d:'오답을 10개 해결했을 때',         t:function(c){ return (c.fixed||0)>=10; }},
+  {id:'score90',e:'🏆', n:'90점 시험',    d:'시험에서 90점을 넘었을 때',        t:function(c){ return (c.scoreBest||0)>=90; }},
+  {id:'stage3', e:'🌟', n:'파트너 완성',  d:'파트너가 완성 단계가 되면',        t:function(c){ return careStageIdx(c.xp||0)>=3; }}
+];
+var CARE_TITLES = [
+  {id:'ti-sprout', n:'새싹 탐험가',  d:'파트너가 새싹이 되면',        t:function(c){ return careStageIdx(c.xp||0)>=1; }},
+  {id:'ti-rhythm', n:'리듬 수호자',  d:'5연속 콤보를 만들면',         t:function(c){ return (c.combo.best||0)>=5; }},
+  {id:'ti-flame',  n:'불꽃 지킴이',  d:'3일 연속 목표를 채우면',      t:function(c){ return (c.streak.best||0)>=3; }},
+  {id:'ti-hunter', n:'오답 사냥꾼',  d:'오답을 10개 해결하면',        t:function(c){ return (c.fixed||0)>=10; }},
+  {id:'ti-star',   n:'별빛 학자',    d:'시험에서 90점을 넘으면',      t:function(c){ return (c.scoreBest||0)>=90; }},
+  {id:'ti-done',   n:'완성의 파트너',d:'파트너가 완성 단계가 되면',   t:function(c){ return careStageIdx(c.xp||0)>=3; }}
+];
+var CARE_DOW = ['일','월','화','수','목','금','토'];
+var CARE_SAY_TM = null;
+
+function careState(){
+  var p = S.progress || (S.progress = blankProgress());
+  p.meta = p.meta || {};
+  var c = p.meta.care;
+  if(!c || typeof c !== 'object') c = {};
+  if(c.xp == null) c.xp = 0;
+  if(c.solved == null) c.solved = 0;
+  if(c.fixed == null) c.fixed = 0;
+  if(c.wrong == null) c.wrong = 0;
+  if(c.scoreBest == null) c.scoreBest = 0;
+  c.goal = Math.max(3, Math.min(50, Number(c.goal) || CARE_GOAL_DEFAULT));
+  if(!c.days || typeof c.days !== 'object') c.days = {};
+  if(!c.combo || typeof c.combo !== 'object') c.combo = {n:0, best:0};
+  if(c.combo.n == null) c.combo.n = 0;
+  if(c.combo.best == null) c.combo.best = 0;
+  if(!c.streak || typeof c.streak !== 'object') c.streak = {cur:0, best:0, last:''};
+  if(!c.stickers || !c.stickers.length) c.stickers = c.stickers || [];
+  c.titles = c.titles || [];
+  c.title = c.title || '';
+  c.v = CARE_V;
+  p.meta.care = c;
+  return c;
+}
+function careDay(dateISO){
+  var c = careState(), o = c.days[dateISO];
+  if(!o || typeof o !== 'object'){ o = {solved:0, wrong:0, goal:false}; c.days[dateISO] = o; }
+  if(o.solved == null) o.solved = 0;
+  if(o.wrong == null) o.wrong = 0;
+  o.goal = !!o.goal;
+  return o;
+}
+function careStageIdx(xp){
+  var i = 0, last = 0;
+  for(i = 0; i < CARE_STAGES.length; i++){ if((xp||0) >= CARE_STAGES[i].min) last = i; }
+  return last;
+}
+function careStage(){ return CARE_STAGES[careStageIdx(careState().xp)]; }
+function careGoalDays(){
+  var c = careState(), n = 0;
+  Object.keys(c.days).forEach(function(k){ if(c.days[k] && c.days[k].goal) n++; });
+  return n;
+}
+/* 어제까지 불꽃이 이어졌으면 오늘 아직 목표 전이어도 연속 일수를 보여 준다 */
+function careStreakLive(){
+  var c = careState(), d = c.streak || {};
+  if(!d.last) return 0;
+  var t = todayStr();
+  if(d.last === t) return d.cur || 0;
+  var diff = Math.round((new Date(t) - new Date(d.last)) / 86400000);
+  return diff === 1 ? (d.cur || 0) : 0;
+}
+/* 오늘 정답 수가 목표에 닿았는지 확인하고, 처음 닿으면 불꽃·연속 일수를 기록한다 */
+function careCheckGoal(){
+  var c = careState(), today = careDay(todayStr());
+  if(today.goal || today.solved < c.goal) return false;
+  today.goal = true;
+  var d = c.streak, t = todayStr();
+  if(d.last !== t){
+    var diff = d.last ? Math.round((new Date(t) - new Date(d.last)) / 86400000) : 999;
+    d.cur = (diff === 1) ? (d.cur || 0) + 1 : 1;
+    d.last = t;
+    d.best = Math.max(d.best || 0, d.cur);
+  }
+  return true;
+}
+function careSay(text, ms){
+  if(!text) return;
+  var old = document.getElementById('careSpeech');
+  if(old) old.remove();
+  var b = document.createElement('div');
+  b.className = 'care-speech'; b.id = 'careSpeech';
+  var hdr2 = document.querySelector('.app-header');
+  if(hdr2) b.style.top = (hdr2.offsetHeight + 8) + 'px';
+  var s = careStage();
+  b.innerHTML = '<b>' + s.emoji + ' ' + esc(s.name) + '</b> · ' + esc(text);
+  document.body.appendChild(b);
+  clearTimeout(CARE_SAY_TM);
+  CARE_SAY_TM = setTimeout(function(){ if(b.parentNode) b.remove(); }, ms || 4600);
+}
+function comboBurst(n){
+  var old = document.getElementById('comboBurst');
+  if(old) old.remove();
+  var box = document.createElement('div');
+  box.className = 'combo-burst'; box.id = 'comboBurst';
+  var hdr = document.querySelector('.app-header');
+  box.style.top = ((hdr ? hdr.offsetHeight : 70) + 8) + 'px';
+  var msg = CARE_COMBO_MSG[(Math.floor((n||5)/5) - 1) % CARE_COMBO_MSG.length] || CARE_COMBO_MSG[0];
+  var stars = '', i, a, d;
+  for(i = 0; i < 8; i++){
+    a = (Math.PI * 2 * i) / 8; d = 58 + Math.random() * 42;
+    stars += '<span class="sp" style="left:50%;top:50%;--dx:' + (Math.cos(a)*d).toFixed(0) + 'px;--dy:' + (Math.sin(a)*d).toFixed(0) + 'px;animation-delay:' + (i*40) + 'ms">' + (i % 2 ? '✨' : '⭐') + '</span>';
+  }
+  box.innerHTML = '<div class="cb-n">' + n + '연속 정답! 🔥</div><div class="cb-m">' + esc(msg) + '</div>' + stars;
+  document.body.appendChild(box);
+  setTimeout(function(){ if(box.parentNode) box.remove(); }, 2500);
+}
+function careAward(){
+  var c = careState(), st = [], ti = [];
+  CARE_STICKERS.forEach(function(s){
+    if(c.stickers.indexOf(s.id) < 0 && s.t(c)){ c.stickers.push(s.id); st.push(s); }
+  });
+  CARE_TITLES.forEach(function(t){
+    if(c.titles.indexOf(t.id) < 0 && t.t(c)){ c.titles.push(t.id); ti.push(t); }
+  });
+  if(ti.length && !c.title) c.title = ti[ti.length-1].id;
+  return {stickers:st, titles:ti};
+}
+function carePushMessages(before, after, aw, hit){
+  if(after > before){
+    var ns = CARE_STAGES[after];
+    careSay('파트너가 ' + ns.name + ' 단계로 자랐어요! ' + ns.msg, 5600);
+    var chip = document.getElementById('careChip');
+    if(chip){ chip.classList.remove('grew'); void chip.offsetWidth; chip.classList.add('grew'); }
+    toast('🌟 공부 파트너가 ' + ns.emoji + ' ' + ns.name + '(으)로 자랐어요!', 3200);
+  }
+  if(hit) toast('🌻 오늘 목표 정답 ' + careState().goal + '문제를 채웠어요! 출석 불꽃이 켜졌습니다.', 3600);
+  (aw.stickers || []).forEach(function(s){ toast('⭐ 칭찬 스티커 「' + s.n + '」를 받았어요!', 3000); });
+  (aw.titles || []).forEach(function(t){ toast('🏅 새 칭호 「' + t.n + '」을 얻었어요. 파트너를 눌러 확인해요.', 3200); });
+}
+/* 정답·오답을 기록하고 파트너를 조금씩 키운다. opts.fix 면 오답을 다시 맞힌 것 */
+function careGain(opts){
+  opts = opts || {};
+  var c = careState(), today = careDay(todayStr());
+  var before = careStageIdx(c.xp);
+  var solved = Math.max(0, Number(opts.solved) || 0);
+  var fixed = Math.max(0, Number(opts.fixed) || 0);
+  var wrong = Math.max(0, Number(opts.wrong) || 0);
+  if(solved){ c.solved += solved; today.solved += solved; }
+  if(wrong){ c.wrong += wrong; today.wrong += wrong; }
+  if(fixed) c.fixed += fixed;
+  c.xp += solved * 2 + fixed * 3 + Math.max(0, Number(opts.bonus) || 0);
+  var hit = careCheckGoal();
+  var after = careStageIdx(c.xp);
+  var aw = careAward();
+  /* 오래된 출석 기록은 180일만 남긴다 */
+  var keys = Object.keys(c.days).sort();
+  if(keys.length > 180) keys.slice(0, keys.length - 180).forEach(function(k){ delete c.days[k]; });
+  save();
+  renderCare();
+  carePushMessages(before, after, aw, hit);
+  return {stageUp:after > before, stage:after, justHit:hit, stickers:aw.stickers, titles:aw.titles, xp:c.xp};
+}
+/* 즉시 채점(강의 확인 퀴즈·오답 다시 풀기)에서 한 문제씩 호출 */
+function careAnswer(ok, opts){
+  opts = opts || {};
+  var c = careState();
+  if(ok){
+    c.combo.n = (c.combo.n || 0) + 1;
+    c.combo.best = Math.max(c.combo.best || 0, c.combo.n);
+    var res = careGain({solved:1, fixed:opts.fix ? 1 : 0});
+    if(c.combo.n % 5 === 0) comboBurst(c.combo.n);
+    return res;
+  }
+  c.combo.n = 0;
+  var r = careGain({wrong:1});
+  careSay(CARE_WRONG_MSG[(c.wrong || 0) % CARE_WRONG_MSG.length]);
+  return r;
+}
+function examMaxRun(per){
+  var run = 0, max = 0;
+  (per || []).forEach(function(r){ if(r && r.ok){ run++; if(run > max) max = run; } else run = 0; });
+  return max;
+}
+/* 시험 한 회차 채점 결과를 파트너·콤보·칭호에 반영 */
+function careAfterExam(exam, res){
+  if(!res) return null;
+  var per = res.per || [], solved = 0, max = examMaxRun(per);
+  per.forEach(function(r){ if(r.ok) solved++; });
+  var bonus = res.score >= 90 ? 20 : (res.score >= 70 ? 6 : 0);
+  var c = careState();
+  c.combo.n = 0;
+  c.combo.best = Math.max(c.combo.best || 0, max);
+  c.scoreBest = Math.max(c.scoreBest || 0, res.score || 0);
+  var out = careGain({solved:solved, wrong:res.wrongCount || 0, bonus:bonus});
+  out.maxRun = max;
+  save();
+  renderCare();
+  if(max >= 5) setTimeout(function(){ comboBurst(max); }, 500);
+  return out;
+}
+function renderCare(){
+  var el = document.getElementById('careChip');
+  if(!el) return;
+  var c = careState(), s = careStage(c.xp), streak = careStreakLive();
+  var em = document.getElementById('careEmoji'); if(em) em.textContent = s.emoji;
+  var sn = document.getElementById('careStageName'); if(sn) sn.textContent = s.name;
+  var st = document.getElementById('careStreakTag');
+  if(st){ if(streak > 0){ st.hidden = false; st.textContent = '🔥' + streak; } else st.hidden = true; }
+  var ct = document.getElementById('careComboTag');
+  if(ct){ if((c.combo.n||0) >= 2){ ct.hidden = false; ct.textContent = '⚡' + c.combo.n; } else ct.hidden = true; }
+  var ti = '';
+  CARE_TITLES.forEach(function(t){ if(c.title === t.id) ti = t.n; });
+  el.title = '공부 파트너 ' + s.name + (ti ? ' · ' + ti : '') + ' · 정답 ' + c.solved + '개 · 오답 해결 ' + c.fixed + '개'
+    + (streak ? ' · ' + streak + '일 연속' : '') + ' — 누르면 성장 기록을 볼 수 있어요';
+}
+function careProgress(){
+  var c = careState(), i = careStageIdx(c.xp), s = CARE_STAGES[i];
+  if(!s.next) return {i:i, s:s, pct:100, left:0, base:s.min, next:0};
+  var pct = Math.round((c.xp - s.min) / (s.next - s.min) * 100);
+  return {i:i, s:s, pct:Math.max(0, Math.min(100, pct)), left:Math.max(0, s.next - c.xp), next:s.next, base:s.min};
+}
+function careDayStrip(n){
+  var out = '', i, dt, iso, o, c = careState();
+  var now = new Date();
+  for(i = n - 1; i >= 0; i--){
+    dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    iso = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+    o = c.days[iso] || {};
+    out += '<div class="care-day' + (o.goal ? ' hit' : '') + (i === 0 ? ' today' : '') + '" title="' + iso + (o.goal ? ' · 목표 달성' : '') + '">' +
+      '<div class="d" aria-hidden="true">' + (o.goal ? '🔥' : '·') + '</div>' + CARE_DOW[dt.getDay()] + '</div>';
+  }
+  return out;
+}
+function openCareModal(){
+  var c = careState(), pr = careProgress(), today = careDay(todayStr()), streak = careStreakLive();
+  var tiName = '';
+  CARE_TITLES.forEach(function(t){ if(c.title === t.id) tiName = t.n; });
+  var stickers = CARE_STICKERS.map(function(s){
+    var on = c.stickers.indexOf(s.id) >= 0;
+    return '<div class="care-st' + (on ? ' on' : '') + '" title="' + esc(s.d) + '"><span class="e" aria-hidden="true">' + s.e + '</span>' + esc(s.n) + '</div>';
+  }).join('');
+  var titles = CARE_TITLES.map(function(t){
+    var on = c.titles.indexOf(t.id) >= 0;
+    if(!on) return '<span class="care-ti" disabled title="' + esc(t.d) + '">🔒 ' + esc(t.n) + '</span>';
+    return '<button type="button" class="care-ti' + (c.title === t.id ? ' on' : '') + '" data-act="care-title" data-id="' + t.id + '" title="' + esc(t.d) + '">' + esc(t.n) + '</button>';
+  }).join('');
+  var goalChips = [5, 10, 15, 20].map(function(g){
+    return '<button type="button" class="chip" data-act="care-goal" data-goal="' + g + '" aria-pressed="' + (c.goal === g ? 'true' : 'false') + '">' + g + '문제</button>';
+  }).join('');
+  var html = '<div class="care-head"><div><h3>' + pr.s.emoji + ' 나의 공부 파트너</h3>' +
+    '<div class="m-sub">정답을 맞히고 오답을 해결할수록 파트너가 자라요. 하루 목표를 채우면 출석 불꽃이 켜집니다.</div></div>' +
+    '<button type="button" class="modal-close" data-act="close-modal">✕</button></div>' +
+    '<div class="care-hero"><div class="big" aria-hidden="true">' + pr.s.emoji + '</div><div style="flex:1 1 auto;min-width:0">' +
+      '<div class="nm">' + esc(pr.s.name) + (tiName ? ' · <span style="font-size:11.5px;color:#6b5aa8">' + esc(tiName) + '</span>' : '') + '</div>' +
+      '<div class="ti">' + (pr.next ? ('다음 ' + CARE_STAGES[Math.min(pr.i+1, CARE_STAGES.length-1)].name + '까지 ' + pr.left + ' XP · ' + pr.pct + '%') : '완성 단계예요. 함께해 줘서 고마워요!') + '</div>' +
+      '<div class="care-bar"><i style="width:' + pr.pct + '%"></i></div>' +
+    '</div></div>' +
+    '<div class="row" style="gap:8px;margin:12px 0">' +
+      '<div class="stat-box"><div class="v">' + today.solved + '<span class="tiny muted">/' + c.goal + '</span></div><div class="k">오늘 정답</div></div>' +
+      '<div class="stat-box"><div class="v">' + streak + '</div><div class="k">연속 출석(일)</div></div>' +
+      '<div class="stat-box"><div class="v">' + c.solved + '</div><div class="k">정답 누적</div></div>' +
+      '<div class="stat-box"><div class="v">' + c.fixed + '</div><div class="k">오답 해결</div></div>' +
+    '</div>' +
+    '<div class="small" style="font-weight:700;color:#43396b">🗓 최근 10일 출석 불꽃</div>' +
+    '<div class="care-days">' + careDayStrip(10) + '</div>' +
+    '<div class="small" style="margin-top:12px;font-weight:700;color:#43396b">⭐ 칭찬 스티커 <span class="tiny muted" style="font-weight:600">' + c.stickers.length + ' / ' + CARE_STICKERS.length + '</span></div>' +
+    '<div class="care-grid">' + stickers + '</div>' +
+    '<div class="small" style="margin-top:12px;font-weight:700;color:#43396b">🏅 칭호 <span class="tiny muted" style="font-weight:600">' + c.titles.length + ' / ' + CARE_TITLES.length + '</span></div>' +
+    '<div class="care-titles">' + titles + '</div>' +
+    '<div class="hint" style="margin-top:12px"><b>하루 목표 정답 수</b> — 채우면 그날 불꽃이 켜지고 연속 일수가 이어져요.</div>' +
+    '<div class="chips" style="margin-top:6px">' + goalChips + '</div>' +
+    '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">좋아요</button></div>';
+  openModal(html);
+}
+function setCareGoal(n){
+  var c = careState();
+  c.goal = Math.max(3, Math.min(50, Number(n) || CARE_GOAL_DEFAULT));
+  var hit = careCheckGoal();
+  if(hit){
+    careAward();
+    toast('🌻 하루 목표를 ' + c.goal + '문제로 바꿨고, 오늘 목표도 채웠어요!', 3200);
+  } else {
+    toast('하루 목표를 ' + c.goal + '문제로 바꿨어요.', 2600);
+  }
+  save(); renderCare();
+  openCareModal();
+}
+function setCareTitle(id){
+  var c = careState();
+  if(c.titles.indexOf(id) < 0) return;
+  c.title = id;
+  save(); renderCare();
+  openCareModal();
+}
+
+/* ═══════════════ 사용법 안내 ═══════════════ */
+function openGuideModal(){
+  var rows = [
+    ['📖 ① 단원별 핵심 요약', '단원을 고르면 교과서 핵심·개념 도해·심화 설명을 한 화면에서 봅니다. 다 읽었으면 아래 「단원 학습 마침」을 눌러 오늘 미션에 기록하세요.'],
+    ['🎬 ② 강의&동영상', 'AI 쌤 칠판 판서와 음성으로 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계를 이어서 봅니다. 확인 퀴즈는 보기를 누르면 바로 채점돼요.'],
+    ['📝 ③ 시험문제', '과목·범위·난이도를 고르고 「30문항 시험지 만들기」를 누르면 객관식 20 + 주관식 10문항이 새로 만들어집니다. 제한 시간 50분이고, 같은 문제는 2주 안에 다시 나오지 않아요.'],
+    ['✅ ④ 풀이해설', '마스터 코드를 넣으면 채점한 시험의 문항별 개념·단계별 풀이·오답 이유를 볼 수 있습니다.'],
+    ['📌 ⑤ 오답노트', '틀린 문제만 모여 있습니다. 「다시 풀기」로 맞히면 오답이 해결되고, 오늘 4단계 미션의 마지막 단계가 채워집니다.'],
+    ['✍️ ⑥ 독서&사설&논술', '선정 사설·기사·무료 e북을 읽고 논술을 써서 스스로 점검합니다.'],
+    ['📞 ⑦ 영어 전화', '영어로 말해 보는 연습입니다. 문장을 말하면 알아듣고 발음·표현을 부드럽게 짚어 줍니다.'],
+    ['🔍 ⑧ 사전', '모르는 낱말을 찾고, 단어를 두 번 눌러 바로 뜻을 확인합니다.']
+  ];
+  var guideTabs = rows.map(function(r){ return '<b>' + r[0] + '</b><div>' + esc(r[1]) + '</div>'; }).join('');
+  var html = '<div class="care-head"><div><h3>❓ 공부 아지트 사용법</h3>' +
+    '<div class="m-sub">처음 와도 바로 시작할 수 있게 순서대로 정리했어요.</div></div>' +
+    '<button type="button" class="modal-close" data-act="close-modal">✕</button></div>' +
+    '<div class="guide-sec"><h4>1. 학년을 고르세요</h4>' +
+      '<p>오른쪽 위 <b>학년</b>에서 초1~고3 중 하나를 고르면 그 학년의 과목·단원이 나옵니다. 언제든 바꿀 수 있고, 학습 기록은 그대로 남아요.</p></div>' +
+    '<div class="guide-sec"><h4>2. 8개 탭</h4><div class="guide-tab">' + guideTabs + '</div></div>' +
+    '<div class="guide-sec"><h4>3. 오늘의 4단계 미션</h4>' +
+      '<p>국어·수학·영어·사회·과학은 <b>① 단원 요약 → ② 강의 끝까지 → ③ 시험 채점 → ④ 오늘 오답 해결</b> 네 단계를 모두 마치면 스케줄러의 오늘 미션이 자동으로 체크됩니다. 화면 위 막대에서 남은 단계를 확인하세요.</p></div>' +
+    '<div class="guide-sec"><h4>4. 공부 파트너 · 콤보 · 출석 불꽃</h4>' +
+      '<ol><li>문제를 맞히면 <b>콤보</b>가 쌓이고, 5연속마다 별빛과 응원이 뜹니다. 틀려도 괜찮아요 — 부드럽게 격려해 줍니다.</li>' +
+      '<li>정답과 오답 해결로 머리 위 <b>파트너</b>(알 → 새싹 → 성장 → 완성)가 자라고 따뜻한 한마디를 건넵니다.</li>' +
+      '<li>하루 목표 정답 수를 채우면 출석 달력에 <b>불꽃</b>이 켜지고 연속 일수가 이어집니다. 칭찬 스티커와 칭호도 하나씩 모여요.</li>' +
+      '<li>파트너를 누르면 성장 기록·스티커·칭호를 보고, 하루 목표(5·10·15·20문제)와 대표 칭호를 바꿀 수 있습니다.</li></ol></div>' +
+    '<div class="guide-sec"><h4>5. 시험 채점에서 꼭 알아두세요</h4>' +
+      '<p>답을 <b>5개 이상 비우면 제출(채점)되지 않습니다</b>. 종이에 풀었다면 📷 인쇄물 스캔 패널에서 사진을 보며 답을 옮겨 적으면 똑같이 채점돼요. 채점이 끝나면 틀린 문제는 자동으로 오답노트에 들어갑니다.</p></div>' +
+    '<div class="guide-sec"><h4>6. 저장·인쇄</h4>' +
+      '<p>모든 기록은 이 브라우저에 자동 저장됩니다. 각 탭의 <b>🖨 인쇄</b>를 누르면 A4 한 장으로 인쇄되고, ⚙️ 기준팩에서 학습 기록을 파일로 내보내거나 다시 불러올 수 있어요.</p></div>' +
+    '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">알겠어요!</button></div>';
+  openModal(html, {wide:true});
 }
 
 /* ═══════════════ 단원 심화 콘텐츠 엔진 ═══════════════
@@ -3120,6 +3539,7 @@ function bindLecture(unit, subj, grade, d){
       quizAnswered++; if(ok) quizRight++;
       var sc=$('#lecScore'); if(sc) sc.innerHTML='맞힌 문항 <b>'+quizRight+'</b> / '+lectureQuizItems(unit).length+(quizAnswered===3?(quizRight===3?' · 완벽해요! 🎉':' · 해설을 다시 읽어 보세요 🌱'):'');
       if(quizAnswered>=3) lecQuizDone(quizRight, 3);
+      try{ careAnswer(ok, {where:'lecture'}); }catch(e){ console.error(e); }
     });
   });
   bindChalkRoom(unit, subj, grade, d||deepFor(unit, subj, grade), v.lecStep||0);
@@ -5893,10 +6313,12 @@ function bindScanEvents(){
 
 function openGradeResult(exam, res, fromScan, auto){
   var ch=cheerFor(res.score);
+  var maxRun=examMaxRun(res.per||[]);
   var msg='<h3>'+(auto?'⏰ 시간 종료 · 자동 채점 완료':(fromScan?'✅ 채점 완료 · 오답노트로 보냈습니다':'✅ 채점 완료'))+'</h3>'+
     '<div class="m-sub">제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(diffLabel(exam.diff))+' · 소요 시간 '+fmtDur(exam.elapsedSec||0)+' / 50분</div>'+
     (auto?'<div class="timeup">제한 시간 50분이 끝나 지금까지 적은 답안으로 채점했습니다. 남은 문제는 풀이해설에서 확인해 보세요.</div>':'')+
     '<div class="cheer-line"><b>'+ch.emoji+' '+ch.title+'</b> '+esc(ch.msg)+'</div>'+
+    (maxRun>=3?'<div class="small" style="margin:-4px 0 8px;color:#b35c00;font-weight:700">🔥 이번 시험 최다 <b>'+maxRun+'연속 정답</b>!'+(maxRun>=5?' 이 리듬 그대로 다음에도 가볼까요?':'')+'</div>':'')+
     '<div class="score-card"><div class="score-big"><div class="v">'+res.score+'</div><div class="u">/ 100점</div></div>'+
     '<div class="score-bars">'+
       '<div class="sbar"><span>객관식</span><div class="track"><div class="fill" style="width:'+(res.mcScore/60*100)+'%"></div></div><span class="val">'+res.mcScore+' / 60</span></div>'+
@@ -6802,6 +7224,7 @@ function gradeExam(exam){
   });
   save();
   bumpCombo('시험 채점 · '+exam.subjectName+' 제'+exam.round+'회 ('+res.score+'점)');
+  try{ careAfterExam(exam, res); }catch(e){ console.error(e); }
   try{ noteExamMissionSteps(exam); }catch(e){ console.error(e); }
   return res;
 }
@@ -7149,10 +7572,12 @@ function openRetry(id){
     if(w.type==='mc'){ var r=$('input[name="retry"]:checked'); mine=r?r.value:''; }
     else { mine=($('#retryText')||{}).value||''; }
     var ok=w.type==='mc'? String(mine)===String((w.ans||0)+1) : checkShortAnswer(mine, w);
+    var firstFix=ok && !(w.retryOk>0);
     var ansText=w.type==='mc'? (MC_MARK[w.ans]||'') : ((w.answers||[])[0]||'');
     $('#retryResult').innerHTML='<div class="hint" style="border-style:solid;background:'+(ok?'#e6f7f1':'#fff0f0')+';border-color:'+(ok?'#a9dfcd':'#ffc9c9')+';margin-top:6px">'+
       '<b>'+(ok?'✅ 정답입니다!':'❌ 다시 확인해 보세요.')+'</b><div class="small">정답: '+esc(ansText)+'</div>'+
       (w.explain?'<div class="tiny muted" style="margin-top:3px">'+esc(w.explain)+'</div>':'')+'</div>';
+    try{ careAnswer(ok, {fix:firstFix, where:'retry'}); }catch(e){ console.error(e); }
     if(ok){ w.lastCorrect=nowStr(); w.retryOk=(w.retryOk||0)+1; save();
       try{
         var done=missionTryComplete(w.subjectName||(subjById(w.subject)||{}).name, w.unitId, w.unitTitle, {say:''});
@@ -8869,6 +9294,12 @@ function boot(){
     if(b) viewerAct(b.getAttribute('data-viewer'), b.getAttribute('data-vact'));
   });
   render();
+  try{
+    if(!localStorage.getItem('studykr_guide_seen')){
+      localStorage.setItem('studykr_guide_seen','1');
+      setTimeout(function(){ toast('❓ 사용법 버튼을 누르면 이 앱 쓰는 법을 한 번에 볼 수 있어요.', 4200); }, 1800);
+    }
+  }catch(e){}
   if(!S.grade) showGradeModal(true);
   else if(!storeOK) showStoreWarn();
 }
