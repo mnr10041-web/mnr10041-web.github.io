@@ -308,7 +308,16 @@
  *   + 집 안 통로 문(거실↔좌·우·뒤 방)과 현관문이 경첩을 축으로 스르르 열렸다 닫히는 모션.
  *   + 로사 공략 9번째 파트·바이올렛 공략 8번째 파트·설정/빙고 패널에 사용법 반영.
  */
-const VERSION = 'v-20261219-0130';
+/* 2026-12-19 (2단계 안전 개선 · v-20261219-2310) — sw.js
+ *   · PRECACHE에 ./mario.html(마리오·루이지 2D 학습 RPG)과 mario.html이 쓰는 종이 캐릭터 조각 14장 추가 — 이제 마리오도 오프라인 첫 실행이 된다.
+ *   · mario.html에 서비스워커 등록 코드·「🔄 최신 버전 새로 받기」 추가, index.html 런처 카드·매니페스트 바로가기 연결.
+ *   · planner.html: 오늘 미션 자동 체크는 4단계(단원 학습 완료, kind:'unit4') 기록만 인정(독서&논술 essay·영어전화 phone 제외).
+ *   · game.html: 평문 마스터 코드 제거(내장 SHA-256 해시 비교) · 뿌요&테트리스 퍼즐 화면의 친구 초대 버튼·문구 정리.
+ *   · study.html: 풀이해설 마스터코드도 SHA-256 해시 비교로 전환. payroll/accounting/law: work.webmanifest·업무용 아이콘.
+ *   · law.html: A4 인쇄 스타일·모바일 반응형 보강. payroll.html: 새 기기 기본 적용 연도를 기본 기준팩(2027년)과 맞춤.
+ *   · 문제은행: 같은 조합 안 정확 중복 5문항 정리(53,637→53,632) · README 갱신. LATEST_UPDATE.md는 공개 저장소에서 제거.
+ */
+const VERSION = 'v-20261219-2310';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
@@ -391,6 +400,7 @@ const PRECACHE = [
   './study.html',
   './planner.html',
   './game.html',
+  './mario.html',
   './payroll.html',
   './accounting.html',
   './law.html',
@@ -546,6 +556,21 @@ const PRECACHE = [
   './assets/mario/pm2_bowserJr.webp',
   './assets/mario/pm2_dryBowser.webp',
   './assets/mario/pm2_bowser.webp',
+  /* 마리오·루이지 종이 캐릭터 본체·몸 조각(2026-12-19 2단계 — mario.html이 실제로 쓰는데 빠져 있던 14개) */
+  './assets/mario/mario.webp',
+  './assets/mario/mario_idle.webp',
+  './assets/mario/luigi.webp',
+  './assets/mario/luigi_idle.webp',
+  './assets/mario/mario_torso.webp',
+  './assets/mario/mario_armB.webp',
+  './assets/mario/mario_armF.webp',
+  './assets/mario/mario_legB.webp',
+  './assets/mario/mario_legF.webp',
+  './assets/mario/luigi_torso.webp',
+  './assets/mario/luigi_armB.webp',
+  './assets/mario/luigi_armF.webp',
+  './assets/mario/luigi_legB.webp',
+  './assets/mario/luigi_legF.webp',
   './assets/chars/rico_bust.webp',
   './assets/chars/roy_bust.webp',
   './assets/chars/dot_bust.webp'

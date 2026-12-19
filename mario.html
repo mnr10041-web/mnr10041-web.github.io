@@ -35,10 +35,54 @@
    · 재민이(4자리 입장 코드)는 지금까지 쓰던 키를 그대로 쓴다 — 기존 진행이 1바이트도 바뀌지 않는다.
    · 마스터 여부는 sessionStorage 에만 남긴다: 새로고침해도 유지, 탭·앱을 닫으면 재민이 저장으로.
    · 저장 접근을 Storage.prototype 한 곳에서 갈라 준다 → 빠뜨리는 키가 없다. 초기화도 코드별로 따로 된다. */
+/* ── SHA-256 (순수 JS·동기) — 마스터 코드를 평문 대신 해시로 비교하기 위한 내장 함수.
+   오프라인(file://)에서도 crypto.subtle 없이 바로 동작한다. */
+function sha256Hex(str){
+  var bytes=[], i, cc;
+  str = String(str == null ? '' : str);
+  for (i = 0; i < str.length; i++) {
+    cc = str.charCodeAt(i);
+    if (cc < 0x80) bytes.push(cc);
+    else if (cc < 0x800) { bytes.push(0xc0 | (cc >> 6), 0x80 | (cc & 63)); }
+    else if (cc < 0xd800 || cc >= 0xe000) { bytes.push(0xe0 | (cc >> 12), 0x80 | ((cc >> 6) & 63), 0x80 | (cc & 63)); }
+    else { i++; cc = 0x10000 + (((cc & 0x3ff) << 10) | (str.charCodeAt(i) & 0x3ff)); bytes.push(0xf0 | (cc >> 18), 0x80 | ((cc >> 12) & 63), 0x80 | ((cc >> 6) & 63), 0x80 | (cc & 63)); }
+  }
+  var len = bytes.length;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  var bitsHi = Math.floor(len / 0x20000000), bitsLo = (len * 8) >>> 0;
+  bytes.push((bitsHi >>> 24) & 255, (bitsHi >>> 16) & 255, (bitsHi >>> 8) & 255, bitsHi & 255, (bitsLo >>> 24) & 255, (bitsLo >>> 16) & 255, (bitsLo >>> 8) & 255, bitsLo & 255);
+  var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  var w = new Array(64), off, a, b, c2, d, e, f, g, h, s0, s1, S0, S1, ch, maj, t1, t2;
+  for (off = 0; off < bytes.length; off += 64) {
+    for (i = 0; i < 16; i++) w[i] = ((bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3]) >>> 0;
+    for (i = 16; i < 64; i++) {
+      s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+      s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    a = H[0]; b = H[1]; c2 = H[2]; d = H[3]; e = H[4]; f = H[5]; g = H[6]; h = H[7];
+    for (i = 0; i < 64; i++) {
+      S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      ch = (e & f) ^ (~e & g);
+      t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+      S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      maj = (a & b) ^ (a & c2) ^ (b & c2);
+      t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c2; c2 = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c2) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  var out = '';
+  for (i = 0; i < 8; i++) out += ('00000000' + H[i].toString(16)).slice(-8);
+  return out;
+}
 (function () {
   'use strict';
   var K = 'pk.master.session.v1';
-  var MASTER_CODE = 'MNR1004';
+  var MASTER_SHA256 = 'f82dc4135f104cbb8aa55fc82fb9c5de463077ff0d0b95ee2bffa89a228f1542';
   var master = false;
   try { master = sessionStorage.getItem(K) === '1'; } catch (e) { master = false; }
   var NS = master ? 'master:' : '';
@@ -72,11 +116,10 @@
   } catch (e) { }
   var GAME_KEYS = ['mariorpg.v1'];
   window.MNG = {
-    CODE: MASTER_CODE,
     master: function () { return window.__SAVE_NS === 'master'; },
     label: function () { return window.__SAVE_NS === 'master' ? '마스터 저장' : '재민이 저장'; },
     raw: function () { return base; },
-    ok: function (code) { return String(code == null ? '' : code).replace(/[\s\-]/g, '').toUpperCase() === MASTER_CODE; },
+    ok: function (code) { try { return sha256Hex(String(code == null ? '' : code).replace(/[\s\-]/g, '').toUpperCase()) === MASTER_SHA256; } catch (e) { return false; } },
     /* 저장 공간 전환 — 섞이지 않게 새로고침하며 깨끗하게 갈아 끼운다 */
     switchTo: function (on) {
       /* 70차 — 표시를 남기지 못하면(시크릿·저장 막힘) 새로고침하지 않는다 */
@@ -327,7 +370,7 @@
     <div class="sgrid">
       <div class="scol">
         <div class="sect">
-          <div class="lbl">🎓 학년 <span class="hint">초1 ~ 고3 · 52,556문항</span></div>
+          <div class="lbl">🎓 학년 <span class="hint">초1 ~ 고3 · 53,632문항</span></div>
           <div class="chips" id="gradeChips"></div>
         </div>
         <div class="sect">
@@ -399,6 +442,21 @@
             <button class="btn danger" id="btnReset">새로 시작</button>
           </div>
           <div class="mini" id="saveNote" style="margin-top:8px"></div>
+        </div>
+        <div class="sect">
+          <div class="lbl">📦 저장 데이터 백업 <span class="hint">JSON 파일 · 저장 공간별 따로</span></div>
+          <div class="fieldline">
+            <button class="btn" id="btnBackupOut">📤 내보내기 (JSON)</button>
+            <button class="btn" id="btnBackupIn">📥 불러오기 (JSON)</button>
+          </div>
+          <div class="mini" id="backupNote" style="margin-top:6px">지금 저장 공간(<b id="backupSlot">재민이 저장</b>)의 모험·설정·14일 문제 기록을 파일 하나로 담아요. 불러와도 다른 저장 공간의 진행은 그대로 남아요.</div>
+        </div>
+        <div class="sect">
+          <div class="lbl">🔄 앱 업데이트 <span class="hint">캐시 새로 받기</span></div>
+          <div class="fieldline">
+            <button class="btn" id="btnFreshGet">🔄 최신 버전 새로 받기</button>
+          </div>
+          <div class="mini" id="freshNote" style="margin-top:6px">예전 화면이 계속 보이면 눌러 주세요. 저장 데이터는 그대로 두고 앱 파일만 다시 받아요.</div>
         </div>
       </div>
     </div>
@@ -1416,6 +1474,20 @@ const QB = {
   },
   recentCount() { return Object.keys(this.histLoad()).length; },
   resetHist() { this.hist = {}; this.histSave(); },
+  /* ── 보기 순서 섞기 — 출제할 때마다 보기 순서를 바꾸고 정답 인덱스(a)도 같이 옮긴다.
+     순서에 기대는 문항(①·② 같은 번호가 박힌 보기, 'ㄱ, ㄴ' 조합 보기, '위 보기 / 모두 정답' 등)은 그대로 둔다. ── */
+  SHUF_ORDER_RE: /[①②③④⑤]|ㄱ\s*[,·]|위 보기|위의 보기|보기 중|모두 정답|모두 옳|모두 틀|전부 정답|해당 없음|정답 없음/,
+  shuffleOpts(q) {
+    try {
+      if (!q || !Array.isArray(q.o) || q.o.length < 3) return q;
+      if (typeof q.a !== 'number' || q.a < 0 || q.a >= q.o.length) return q;
+      if (this.SHUF_ORDER_RE.test(q.o.join(' ')) || this.SHUF_ORDER_RE.test(String(q.s || '') + ' ' + String(q.p || ''))) return q;
+      const idx = q.o.map((_, i) => i);
+      for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+      if (idx.every((v, k) => v === k)) idx.push(idx.shift());   /* 섞인 느낌이 없으면 한 칸 회전 */
+      return Object.assign({}, q, { o: idx.map((k) => q.o[k]), a: idx.indexOf(q.a), shuffled: true });
+    } catch (e) { return q; }
+  },
   async fetchJSON(url) {
     const ctl = new AbortController();
     const to = setTimeout(() => ctl.abort(), 8000);
@@ -1497,7 +1569,8 @@ const QB = {
       if (q) this.used[uid].add(this.qid(q));
     }
     if (q) this.markSeen(q);
-    return { q: q, src: src };
+    /* 원본 문항(풀)은 건드리지 않고, 이번 출제용 사본의 보기 순서만 섞어 돌려준다 */
+    return { q: q ? this.shuffleOpts(q) : q, src: src };
   },
   gradeName(g) { return GRADE_FULL[g || prefs.grade] || ''; },
 };
@@ -10164,6 +10237,13 @@ const Settings = {
       ? '오늘 사용 ' + fmtTime(Time.ms) + ' · 남은 ' + fmtTime(Time.leftMs())
       : '시간제한 없이 마음껏 모험할 수 있어요.';
     $('saveNote').textContent = hasSave() ? '저장된 모험: ' + new Date(S.ts).toLocaleString('ko-KR') + ' · ' + S.zone + '구역' : '아직 저장된 모험이 없어요.';
+    const bkSlot = $('backupSlot'); if (bkSlot) bkSlot.textContent = MNG.label();
+    const frNote = $('freshNote');
+    if (frNote) {
+      let last = 0; try { last = Number(localStorage.getItem('mario.fresh.last') || 0); } catch (e) { }
+      frNote.textContent = '예전 화면이 계속 보이면 눌러 주세요. 저장 데이터는 그대로 두고 앱 파일만 다시 받아요.' +
+        (last ? ' (마지막 새로 받기 ' + new Date(last).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ')' : '');
+    }
     const qhNote = $('quizHistNote');
     if (qhNote) qhNote.innerHTML = '이 저장 공간에서 최근 <b>14일</b> 동안 푼 문제 <b>' + QB.recentCount().toLocaleString() + '개</b>는 다시 나오지 않아요. 같은 문제는 2주가 지나야 다시 나옵니다.';
     const qhBtn = $('btnQuizHistReset');
@@ -10249,6 +10329,14 @@ const Settings = {
       if (!n) { UI.toast('복사할 재민이 진행이 없어요'); return; }
       UI.toast('🧬 재민이 모험을 마스터로 복사했어요 — 화면을 새로 고칩니다');
       setTimeout(() => { try { location.reload(); } catch (e) { } }, 700);
+    };
+    /* 📦 저장 데이터 JSON 백업 · 🔄 최신 버전 새로 받기 */
+    if ($('btnBackupOut')) $('btnBackupOut').onclick = () => { Snd.sfx('select'); Backup.exportFile(); };
+    if ($('btnBackupIn')) $('btnBackupIn').onclick = () => { Snd.sfx('select'); Backup.importFile(); };
+    if ($('btnFreshGet')) $('btnFreshGet').onclick = () => {
+      Snd.sfx('select');
+      const r = (window.FRESH && FRESH.run) ? FRESH.run() : { ok: false };
+      if (r && !r.ok) UI.toast('이미 새로 받는 중이에요');
     };
     $('btnCloseSettings').onclick = () => { UI.closeModal(); Snd.sfx('cancel'); };
   },
@@ -10557,7 +10645,7 @@ const Title = {
       c.fillText('↑↓ 선택 · A 확인', 96, 486);
       c.fillStyle = 'rgba(160,185,255,.9)'; c.font = font(11.5, 800);
       c.fillText('🎓 ' + GRADE_FULL[prefs.grade] + ' · ⚔️ ' + (DIFFS.find((d) => d.id === prefs.diff) || DIFFS[1]).name, 96, 506);
-      c.fillText('📚 문제은행 52,556문항 · 12개 구역 · 구역 미션 60 · 미니게임 6종 · 엔딩 10종 · 스타 코인 36', 96, 524);
+      c.fillText('📚 문제은행 53,632문항 · 12개 구역 · 구역 미션 60 · 미니게임 6종 · 엔딩 10종 · 스타 코인 36', 96, 524);
       if (hasSave()) {
         c.fillStyle = 'rgba(255,211,77,.9)'; c.font = font(11.5, 800); c.textAlign = 'right';
         c.fillText('저장된 모험: ' + S.zone + '구역 · Lv.' + S.party[0].lv + ' · ★' + (S.cleared || []).length + '/' + ZONES.length, W - 26, 532);
@@ -10668,7 +10756,7 @@ const Title = {
       '· 턴제 배틀: 점프 타이밍 공격 · 브라더스 어택(문제) · 방어 반격(문제) · 아이템 · 도망',
       '· 미니게임 학습 6종: 정답 블록 점프(5문제) · 제한시간 퀴즈 콤보 · 코인 러시(보너스 문제 3~4개→피버) · 순서 기억(단계마다 1문제) · 폭탄 피하기(2~3문제→폭탄 제거 실드) · 과녁 맞히기(문제 과녁 3 + 정밀 사격 3) — 구역마다 3종씩 번갈아',
       '· 미니게임 학습문제도 구역 전담 과목 · 14일 비중복 · 2배 시간 규칙 그대로 — 정답이면 그 게임의 보상(피버·실드·대박 점수)이 터집니다',
-      '· 문제은행 52,556문항(e1~h3 · 국어·영어·수학·과학·사회)을 그대로 불러오고, 네트워크가 없으면 내장 문제로 폴백',
+      '· 문제은행 53,632문항(e1~h3 · 국어·영어·수학·과학·사회)을 그대로 불러오고, 네트워크가 없으면 내장 문제로 폴백',
       '· 모든 그림은 HTML5 Canvas 2D로 직접 그렸고, 모든 소리는 Web Audio로 만든 오리지널 칩튠입니다',
       '· 학습앱(study.html)의 4단계 잠금과는 연결되지 않은 독립 샘플입니다',
       '· 🔥 피버/무적 스타 대시 — 문제 3연속 정답 시 9초 무적 달리기 + 코인 폭포',
@@ -12418,6 +12506,207 @@ window.MARIO = {
   fps: () => Game.fps,
   wipe: () => { try { localStorage.removeItem('mariorpg.v1'); } catch (e) { } },
 };
+})();
+</script>
+
+<!-- 📦 저장 데이터 JSON 백업 · 🔄 최신 버전 새로 받기 · 서비스워커 등록 -->
+<script>
+/* 이 블록은 본문 스크립트 밖(전역)이라 화면 도우미 UI·Settings 는 window.MARIO 로 접근한다 */
+function marioUI(){ try { return (window.MARIO && MARIO.ui) || window.UI || null; } catch (e) { return null; } }
+function marioToast(t, ms){ var u = marioUI(); if (u && u.toast) { try { u.toast(t, ms); } catch (e) { } } }
+function marioSettingsOpen(){ try { if (window.MARIO && MARIO.Settings) MARIO.Settings.open(); } catch (e) { } }
+function marioCloseModal(){ var u = marioUI(); if (u && u.closeModal) { try { u.closeModal(); } catch (e) { } } }
+
+/* ══════════════════ 저장 데이터 JSON 백업 (내보내기 · 불러오기) ══════════════════
+   · 65차 저장 공간 분리(master: 이름공간)를 그대로 따라간다 — localStorage 가 이름공간을 붙여 주므로
+     내보내기·불러오기 모두 지금 저장 공간(재민이 / 마스터)의 키만 다룬다. 다른 저장 공간은 그대로.
+   · 오늘 사용 시간(mariorpg.time.v1)은 기기·날짜마다 다른 값이라 불러올 때 이 기기 것을 유지한다. */
+const Backup = {
+  APP: 'mariorpg', VER: 1,
+  KEYS: [
+    { k: 'mariorpg.v1', l: '모험 저장' },
+    { k: 'mariorpg.pref.v1', l: '학년·난이도 설정' },
+    { k: 'mariorpg.quizhist.v1', l: '14일 문제 기록' },
+    { k: 'mariorpg.time.v1', l: '오늘 사용 시간(기기별)' },
+  ],
+  slotId() { return MNG.master() ? 'master' : 'jaemin'; },
+  slotName() { return MNG.label(); },
+  day() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
+  collect() {
+    const keys = {};
+    this.KEYS.forEach((e) => {
+      try { const r = localStorage.getItem(e.k); if (r != null) keys[e.k] = JSON.parse(r); } catch (err) { }
+    });
+    return { app: this.APP, ver: this.VER, slot: this.slotId(), savedAt: new Date().toISOString(), keys: keys };
+  },
+  exportFile() {
+    const bundle = this.collect();
+    if (!bundle.keys['mariorpg.v1']) { marioToast('저장된 모험이 없어요 — 먼저 「저장하기」를 눌러 주세요'); return false; }
+    try {
+      const blob = new Blob([JSON.stringify(bundle, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '마리오_학습RPG_저장백업_' + this.slotId() + '_' + this.day() + '.json';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 800);
+      marioToast('📤 ' + this.slotName() + ' 백업 파일을 내려받았어요');
+      return true;
+    } catch (e) { marioToast('파일로 저장하지 못했어요: ' + e.message); return false; }
+  },
+  normalize(o) {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('백업 파일을 읽을 수 없어요');
+    if (o.app !== this.APP) throw new Error('마리오 RPG 백업 파일이 아니에요 (app: ' + String(o.app) + ')');
+    if (!o.keys || typeof o.keys !== 'object' || Array.isArray(o.keys)) throw new Error('백업에 저장 데이터(keys)가 없어요');
+    const keys = {};
+    this.KEYS.forEach((e) => {
+      if (o.keys[e.k] == null) return;
+      let v = o.keys[e.k];
+      if (typeof v === 'string') v = JSON.parse(v);
+      if (v && typeof v === 'object') keys[e.k] = v;
+    });
+    const sv = keys['mariorpg.v1'];
+    if (!sv || sv.v !== 1 || !Array.isArray(sv.party)) throw new Error('모험 저장 데이터 형식이 달라요 (mariorpg.v1)');
+    const slot = o.slot === 'master' ? 'master' : (o.slot === 'jaemin' ? 'jaemin' : '');
+    return { app: this.APP, ver: this.VER, slot: slot, savedAt: o.savedAt || '', keys: keys };
+  },
+  apply(bundle) {
+    /* 오늘 사용 시간은 이 기기 것을 그대로 둔다(다른 기기 백업으로 하루 시간 제한이 풀리지 않게) */
+    this.KEYS.forEach((e) => {
+      if (e.k === 'mariorpg.time.v1') return;
+      try { if (bundle.keys[e.k] != null) localStorage.setItem(e.k, JSON.stringify(bundle.keys[e.k])); } catch (err) { }
+    });
+  },
+  importFile() {
+    const self = this;
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.addEventListener('change', function () {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = function () {
+        let b;
+        try { b = self.normalize(JSON.parse(String(rd.result))); }
+        catch (e) { marioToast('불러오지 못했어요: ' + e.message); return; }
+        self.askApply(b, f.name);
+      };
+      rd.readAsText(f);
+    });
+    inp.click();
+  },
+  askApply(b, from) {
+    const self = this;
+    const sv = b.keys['mariorpg.v1'];
+    const info = '[' + from + '] · ' + (b.slot ? (b.slot === 'master' ? '마스터 저장' : '재민이 저장') + ' 백업' : '저장 공간 표시 없음')
+      + (b.savedAt ? ' · ' + new Date(b.savedAt).toLocaleString('ko-KR') + ' 내보냄' : '')
+      + ' · ' + sv.zone + '구역 · Lv.' + ((sv.party && sv.party[0] && sv.party[0].lv) || 1) + ' · 푼 문제 ' + ((sv.stats && sv.stats.q) || 0) + '개';
+    marioUI().confirm('저장 데이터 불러오기',
+      '지금 ' + self.slotName() + '의 진행을 이 백업으로 덮어쓸까요? 되돌릴 수 없어요. (' + info + ') 다른 저장 공간은 그대로 남아요.',
+      '불러오기').then((ok) => {
+        if (!ok) { marioSettingsOpen(); return; }
+        try {
+          self.apply(b);
+          marioCloseModal();
+          marioToast('📥 불러왔어요 — 화면을 새로 고쳐 적용합니다…');
+          setTimeout(function () { try { location.reload(); } catch (e) { } }, 600);
+        } catch (e) { marioToast('적용하지 못했어요: ' + e.message); marioSettingsOpen(); }
+      });
+  },
+};
+window.MARIO.Backup = Backup;
+
+/* ══════════════════ 🔄 최신 버전 새로 받기 (포코피아와 같은 방식) ══════════════════
+   저장 데이터(localStorage)는 그대로 두고 서비스워커·캐시만 지운 뒤 ?v=시각 으로 새로고침한다.
+   sessionStorage 잠금은 pk.ver.* · pk.ctl.* 만 지운다 — 마스터 세션(pk.master.session.v1)·
+   입장 통과(pk.gate.v1) 표시는 건드리지 않는다. */
+(function () {
+  'use strict';
+  var K_DONE = 'mario.fresh.done', K_LAST = 'mario.fresh.last', busy = false;
+  function toast(t, ms) { marioToast(t, ms); }
+  function overlay() {
+    var d = document.createElement('div');
+    d.id = 'freshOverlay';
+    d.style.cssText = 'position:fixed;inset:0;z-index:30000;background:rgba(255,253,247,.97);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-weight:900;color:#5A4A32;font-size:15px;text-align:center;padding:24px';
+    d.innerHTML = '<div style="font-size:40px">🔄</div><div>최신 버전을 새로 받는 중…</div><div style="font-size:12px;font-weight:700;color:#8A7A5E">저장 데이터는 그대로 두고 앱 파일만 다시 받아요</div>';
+    try { document.body.appendChild(d); } catch (e) { }
+    return d;
+  }
+  function run() {
+    if (busy) return { ok: false, why: '이미 진행 중' };
+    busy = true;
+    var jobs = [], ov = overlay(), now = Date.now();
+    try { sessionStorage.setItem(K_DONE, String(now)); } catch (e) { }
+    try { localStorage.setItem(K_LAST, String(now)); } catch (e) { }
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+          return Promise.all(rs.map(function (r) { try { return r.unregister(); } catch (e) { return false; } }));
+        }).catch(function () { }));
+      }
+    } catch (e) { }
+    try {
+      if (window.caches && caches.keys) {
+        jobs.push(caches.keys().then(function (ks) {
+          return Promise.all(ks.map(function (k) { return caches.delete(k).catch(function () { return false; }); }));
+        }).catch(function () { }));
+      }
+    } catch (e) { }
+    var go = function () {
+      try {
+        Object.keys(sessionStorage).forEach(function (k) {
+          if (k.indexOf('pk.ver.') === 0 || k.indexOf('pk.ctl.') === 0) { try { sessionStorage.removeItem(k); } catch (e) { } }
+        });
+      } catch (e) { }
+      var url = location.pathname + '?v=' + Date.now();
+      setTimeout(function () {
+        try { location.replace(url); }
+        catch (e) { try { location.href = url; } catch (e2) { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); busy = false; toast('🔄 새로고침하지 못했어요 — 앱을 닫았다 다시 열어 주세요', 3600); } }
+      }, 520);
+    };
+    Promise.all(jobs).then(go, go);
+    return { ok: true };
+  }
+  function afterLoad() {
+    try {
+      var at = Number(sessionStorage.getItem(K_DONE) || 0);
+      if (!at) return;
+      if (Date.now() - at > 90000) { try { sessionStorage.removeItem(K_DONE); } catch (e) { } return; }
+      setTimeout(function () { toast('🔄 최신 버전으로 새로 받았어요', 3400); }, 900);
+      setTimeout(function () { try { if (Number(sessionStorage.getItem(K_DONE) || 0) === at) sessionStorage.removeItem(K_DONE); } catch (e) { } }, 6000);
+    } catch (e) { }
+  }
+  window.FRESH = { run: run };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', afterLoad);
+  else setTimeout(afterLoad, 0);
+})();
+
+/* ── 서비스 워커 등록 — 오프라인 캐시 + 새 버전 확인 (자동 새로고침은 하지 않는다) ── */
+(function () {
+  'use strict';
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+        var check = function () { try { reg.update(); } catch (e) { } };
+        check();
+        setInterval(check, 60000);
+        try { navigator.serviceWorker.ready.then(function () { check(); }); } catch (e) { }
+        reg.addEventListener('updatefound', function () {
+          var w = reg.installing; if (!w) return;
+          w.addEventListener('statechange', function () {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) { try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { } }
+            if (w.state === 'activated' && navigator.serviceWorker.controller && !window.__MARIO_NEW_VER) {
+              window.__MARIO_NEW_VER = true;
+              marioToast('🆕 새 버전이 준비됐어요 — 설정의 「🔄 최신 버전 새로 받기」로 바로 받을 수 있어요', 4200);
+            }
+          });
+        });
+      }).catch(function () { });
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { try { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }); } catch (e) { } }
+      });
+    });
+  } catch (e) { }
 })();
 </script>
 </body>

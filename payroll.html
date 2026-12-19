@@ -413,11 +413,11 @@ a.ext::after{content:" ↗";font-size:10px;color:#6b7ea6}
   .tabs .tabs-toggle{width:100%;padding:6px 8px;font-size:11.5px;border-radius:16px}
 }
 </style>
-<link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#eef4ff">
+<link rel="manifest" href="./work.webmanifest">
+<meta name="theme-color" content="#eef1f8">
 <meta name="color-scheme" content="light only">
-<link rel="icon" href="./icons/icon-192.png" sizes="192x192">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" href="./icons/work-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="./icons/work-apple-touch-icon.png">
 </head>
 <body>
 
@@ -524,8 +524,18 @@ const LS_KEY_OLD = ["mso_payroll_2027_v1"];       // 이전 판 저장 키 — �
 const MONTH_DAYS = 365 / 12;            // 30.4167
 const NIGHT_WINDOW = 8;                 // 야간근로 시간대 22:00~06:00 = 8시간 (1일 근로시간과 무관한 고정값)
 const FORMS = ["일근직", "격일제", "일근직+격주토요"];
-/* 기본 '적용 연도' = 이 파일을 연 해. 최저시급·보험료율은 어느 해든 탭1에서 직접 고친다. */
-const DEFAULT_YEAR = new Date().getFullYear();
+/* 기본 '적용 연도' = 기본 기준팩(PACK_DEFAULT_ID = 2027년 기준)의 시행연도.
+   기본으로 들어 있는 최저시급(10,700원)·보험료율이 그 해 기준이므로, 새로 연 기기에서
+   '적용 연도 2026년인데 기준값은 2027년 기준팩'처럼 어긋나 보이지 않게 같은 해로 시작한다.
+   (기준팩을 찾지 못하면 이 파일을 연 해. 최저시급·보험료율은 어느 해든 탭1에서 직접 고친다.) */
+function defaultYear(){
+  const now = new Date().getFullYear();
+  try {
+    const pk = PACK_PRESETS.filter(function(x){ return x.id === PACK_DEFAULT_ID; })[0];
+    if (pk && num(pk.year) >= 1900) return Math.round(num(pk.year));
+  } catch (e) { }
+  return now;
+}
 
 /* =====================================================================
    기준팩(법정 기준) — 2026-11-28 추가
@@ -1035,11 +1045,11 @@ function defaultBonusRate(pos){
 function sampleState(){
   /* 법정 기준값은 기준팩(legalBase)에서, 운영 설정값은 여기서 채운다 */
   const P = Object.assign({
-    year: DEFAULT_YEAR,
+    year: defaultYear(),
     satMode: "연장",
     mealInWage: "Y",
-    annualBaseDate: DEFAULT_YEAR + "-12-31",
-    severanceBaseDate: DEFAULT_YEAR + "-12-31",
+    annualBaseDate: defaultYear() + "-12-31",
+    severanceBaseDate: defaultYear() + "-12-31",
     link3M: true,
     /* 2026-11-26 추가 — 상여금 · 연차 산정방식 · 근로자의 날 */
     bonusInMinWage: "N",     // 정기상여금을 최저임금 산입액에 포함할지(매월 지급 시에만 Y)
@@ -1122,7 +1132,7 @@ function normalize(raw){
   out.params.year = (p.year === undefined || p.year === null || p.year === "") ? NaN : Math.round(num(p.year));
   if (!(out.params.year >= 1900 && out.params.year <= 2200)){
     const my = /^(\d{4})-/.exec(String(p.annualBaseDate || p.severanceBaseDate || ""));
-    out.params.year = my ? +my[1] : DEFAULT_YEAR;
+    out.params.year = my ? +my[1] : defaultYear();
   }
   if (out.params.satMode !== "소정") out.params.satMode = "연장";   // 기본값 = 연장근로(분모 209h)
   if (out.params.annualMode !== "회계연도") out.params.annualMode = "입사일";
@@ -1306,8 +1316,8 @@ function esc(s){
 /* ---------------- 적용 연도 ---------------- */
 function curYear(){ return new Date().getFullYear(); }
 function yearVal(){
-  const y = Math.round(num(state && state.params ? state.params.year : DEFAULT_YEAR));
-  return (y >= 1900 && y <= 2200) ? y : DEFAULT_YEAR;
+  const y = Math.round(num(state && state.params ? state.params.year : defaultYear()));
+  return (y >= 1900 && y <= 2200) ? y : defaultYear();
 }
 function yearTxt(){ return yearVal() + "년"; }
 /* 정적 안내문의 {Y} = 적용 연도, {MW} = 입력한 최저시급 */
@@ -1696,7 +1706,8 @@ function yearCardHTML(){
     (state.pack && state.pack.year !== yearVal()
       ? '<li><b>적용 연도는 ' + yearVal() + '년인데 기준값은 \'' + esc(state.pack.name) + '\' 기준팩(' + state.pack.year + '년 최저임금·요율)</b>입니다. ' + yearVal() + '년 값으로 계산하려면 <button class="toggle" data-act="gotocriteria">⚙️ 기준·요율 관리</button>에서 그 해 프리셋을 적용하세요.</li>'
       : '') +
-    '<li><b>⚙️ 기준·요율 관리 탭</b>에서 「2026년 법정기준」·「2027년 기준」 같은 <b>연도별 기준팩을 한 번에 적용</b>할 수 있습니다. 새 법·요율이 고시되면 기준팩 JSON만 가져오면 되고, 직원·급여 데이터는 그대로입니다.</li></ul></div>';
+    '<li><b>⚙️ 기준·요율 관리 탭</b>에서 「2026년 법정기준」·「2027년 기준」 같은 <b>연도별 기준팩을 한 번에 적용</b>할 수 있습니다. 새 법·요율이 고시되면 기준팩 JSON만 가져오면 되고, 직원·급여 데이터는 그대로입니다.</li>' +
+    '<li>처음 여는 기기의 기본 적용 연도는 기본 기준팩의 시행연도(<b>' + defaultYear() + '년</b>)와 맞춰 시작합니다. 저장해 둔 설정이 있으면 그 연도를 그대로 씁니다.</li></ul></div>';
 }
 
 /* ---------------- 탭1 : 생활관리원 격주 토요근무 처리 방식 ---------------- */

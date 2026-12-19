@@ -2262,6 +2262,9 @@ function studyCompletionsFor(dateISO){
 function studySubjectMap(dateISO){
   const map = new Map();
   studyCompletionsFor(dateISO).forEach(c => {
+    /* 오늘 미션 자동 체크는 4단계(단원 학습 완료) 기록만 인정합니다.
+       독서&논술 저장(kind:'essay')·영어 전화 종료(kind:'phone')는 기록만 남기고 미션은 체크하지 않습니다. */
+    if (c.kind !== 'unit4') return;
     const fam = subjectFamily(c.subject);
     if (!fam) return;
     if (!map.has(fam)) map.set(fam, { subject: c.subject, kinds: [], labels: [], count: 0 });
