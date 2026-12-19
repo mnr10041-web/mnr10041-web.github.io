@@ -18553,7 +18553,8 @@ window.HERO3D = (function () {
         [-1, 1].forEach(function (s) {
           const dm = new THREE.Mesh(new THREE.BoxGeometry(PW * 0.42, 2.05, 0.12), darkWood);
           dm.position.set(s * PW * 0.22, 1.05, fz + 0.05); grp.add(dm);
-          const gl = new THREE.Mesh(new THREE.PlaneGeometry(PW * 0.30, 0.62), new THREE.MeshBasicMaterial({ color: 0xBFE4F5 }));
+          const glMat7 = new THREE.MeshBasicMaterial({ color: 0xBFE4F5 }); try { VIO_WIN_MATS.push(glMat7); } catch (eW7) { }
+          const gl = new THREE.Mesh(new THREE.PlaneGeometry(PW * 0.30, 0.62), glMat7);
           gl.position.set(s * PW * 0.22, 1.52, fz + 0.115); grp.add(gl);
           const kn = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd44f }));
           kn.position.set(s * 0.10, 1.02, fz + 0.12); grp.add(kn);
@@ -20526,6 +20527,19 @@ window.HERO3D = (function () {
      1개 드로우콜 인스턴스 메시만 사용한다(폰·태블릿 60fps 유지).
      ══════════════════════════════════════════════════════════════════════ */
   var VIO_FX = { worldRef: null, shadowMesh: null, dustMesh: null, shadowMax: 56, dustMax: 24, dustPool: [], dustIdx: 0, footT: 0, _m4: null, _v3: null, _s3: null, _cc: null, _qFlat: null };
+  var VIO_WIN_MATS = [], VIO_WIN_LAST = -1;
+  function vioWindowLightTick(hour) {
+    if (!VIO_WIN_MATS.length) return;
+    const h = ((hour % 24) + 24) % 24;
+    const stops = [[0, 0xFFE6A0], [5, 0xFFE6A0], [7, 0xFFE6C8], [10, 0xBFE4F5], [16, 0xCFE9F8], [18.5, 0xFFC88A], [20.5, 0xFFE6A0], [24, 0xFFE6A0]];
+    let i0 = stops[0], i1 = stops[stops.length - 1], f = 0;
+    for (let i = 0; i < stops.length - 1; i++) if (h >= stops[i][0] && h <= stops[i + 1][0]) { i0 = stops[i]; i1 = stops[i + 1]; f = (h - i0[0]) / Math.max(0.001, i1[0] - i0[0]); break; }
+    f = f * f * (3 - 2 * f);
+    const A = i0[1], B = i1[1];
+    const hex = (Math.round(((A >> 16) & 255) * (1 - f) + ((B >> 16) & 255) * f) << 16) | (Math.round(((A >> 8) & 255) * (1 - f) + ((B >> 8) & 255) * f) << 8) | Math.round((A & 255) * (1 - f) + (B & 255) * f);
+    if (hex === VIO_WIN_LAST) return; VIO_WIN_LAST = hex;
+    for (let i = 0; i < VIO_WIN_MATS.length; i++) { try { if (VIO_WIN_MATS[i] && VIO_WIN_MATS[i].color) VIO_WIN_MATS[i].color.setHex(hex); } catch (e) { } }
+  }
   var VIO_BLOB_TEX = null;
   function vioBlobTex() {
     if (VIO_BLOB_TEX) return VIO_BLOB_TEX;
@@ -20655,6 +20669,7 @@ window.HERO3D = (function () {
           /* 게임 안에서 정한 시간(설정·꾸미기)이 있으면 하늘도 그 시간을 따른다 */
           const hh = (PS.timeMode === 'custom' && PS.customHour != null) ? PS.customHour : new Date().getHours();
           E3D.applySky(G, hh, { rain: PS.weather === 'rain', snow: PS.weather === 'snow', fog: PS.weather === 'fog' });
+          try { vioWindowLightTick(hh); } catch (eW7b) { }
           loop.sky = 0;
         }
         loop.sky = (loop.sky || 0) + dt;
@@ -28026,7 +28041,7 @@ window.HERO3D = (function () {
       },
       unlock: function () { try { v3Ensure5(); } catch (e) { } PS.teraUnlock = true; return true; },
       fxState: function () {
-        return { shadowMesh: !!VIO_FX.shadowMesh, shadows: VIO_FX.shadowMesh ? VIO_FX.shadowMesh.count : 0, dustMesh: !!VIO_FX.dustMesh,
+        return { winMats: VIO_WIN_MATS.length, win0: VIO_WIN_MATS.length ? VIO_WIN_MATS[0].color.getHexString() : null, shadowMesh: !!VIO_FX.shadowMesh, shadows: VIO_FX.shadowMesh ? VIO_FX.shadowMesh.count : 0, dustMesh: !!VIO_FX.dustMesh,
           dustActive: (VIO_FX.dustPool || []).filter(function (p) { return p.life > 0; }).length, lastErr: VIO_FX.lastErr || null };
       },
       dustTest: function (n, life) { for (let i = 0; i < (n || 5); i++) vioFxSpawn(P.pos.x + (Math.random() - 0.5) * 0.4, W.hAt(P.pos.x, P.pos.z) + 0.1, P.pos.z + (Math.random() - 0.5) * 0.4, i % 2 ? 0xBDEBFF : 0xFFFFFF, (Math.random() - 0.5) * 0.8, 0.5 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8, 0.06 + Math.random() * 0.04, life || 0.45); return this.fxState(); },
@@ -28035,6 +28050,7 @@ window.HERO3D = (function () {
         if (!G || G.fallback) return false;
         const hh = (h != null) ? h : ((PS.timeMode === 'custom' && PS.customHour != null) ? PS.customHour : new Date().getHours());
         E3D.applySky(G, hh, { rain: PS.weather === 'rain', snow: PS.weather === 'snow', fog: PS.weather === 'fog' });
+        try { vioWindowLightTick(hh); } catch (eW7c) { }
         return true;
       },
       sceneInfo: function () {
