@@ -315,6 +315,12 @@
  *   · HTML·JS·JSON·울음 파일의 Network-First(최신 먼저) 동작은 그대로.
  *   · 3단계-B 본문 변경: game.html(포코피아·바이올렛 8장 스토리·8배지·5군단·공통 시간/빙고), mario.html(1시간 제한·4게임 합계 2시간·공유 빙고).
  */
+/* 2026-12-20 (4단계 안전 개선 · v-20261220-0300) — sw.js
+ *   · 「재민이의 게임 랜드」 통합: game.html 이 허브가 되고 마리오는 assets/mario-game.js(iframe srcdoc)로 실행.
+ *     공개 mario.html 은 삭제 — PRECACHE 에서 ./mario.html 을 빼고 ./assets/mario-game.js 를 넣음.
+ *   · 오프라인 504 개선: 오프라인용 문제 전체 저장 캐시(jms-offline-q)를 Network-First 실패 시 함께 찾음.
+ *   · 문제은행 학년 간 중복 정리(53,632→49,759문항) 반영 · game.html 의 죽은 친구 초대(PeerJS) 코드 제거.
+ */
 /* 2026-12-19 (2단계 안전 개선 · v-20261219-2310) — sw.js
  *   · PRECACHE에 ./mario.html(마리오·루이지 2D 학습 RPG)과 mario.html이 쓰는 종이 캐릭터 조각 14장 추가 — 이제 마리오도 오프라인 첫 실행이 된다.
  *   · mario.html에 서비스워커 등록 코드·「🔄 최신 버전 새로 받기」 추가, index.html 런처 카드·매니페스트 바로가기 연결.
@@ -324,7 +330,7 @@
  *   · law.html: A4 인쇄 스타일·모바일 반응형 보강. payroll.html: 새 기기 기본 적용 연도를 기본 기준팩(2027년)과 맞춤.
  *   · 문제은행: 같은 조합 안 정확 중복 5문항 정리(53,637→53,632) · README 갱신. LATEST_UPDATE.md는 공개 저장소에서 제거.
  */
-const VERSION = 'v-20261219-2355';
+const VERSION = 'v-20261220-0300';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
@@ -403,6 +409,8 @@ const CACHE_NAME = 'jms-space-' + VERSION;
    · 버전을 올릴 때마다 cache:'reload' 로 8.5MB를 다시 받던 것을 없앴습니다(없는 그림만 받아요).
    · 코어 프리캐시(PRECACHE)에는 큰 부가 이미지가 없다 — 설치가 가볍고 빠릅니다. */
 const MUSEUM_CACHE = 'jms-museum-v1';
+/* 4단계 — 「📶 오프라인용 문제 전체 저장」 캐시(study.html·game.html 의 OFFLINE_Q 가 채운다). 버전과 따로 둔다. */
+const OFFLINE_Q_CACHE = 'jms-offline-q';
 
 const PRECACHE = [
   './',
@@ -411,7 +419,7 @@ const PRECACHE = [
   './study.html',
   './planner.html',
   './game.html',
-  './mario.html',
+  './assets/mario-game.js',
   './payroll.html',
   './accounting.html',
   './law.html',
@@ -1001,13 +1009,19 @@ self.addEventListener('fetch', (event) => {
         }
         throw new Error('bad response');
       } catch (e) {
-        const hit = await cache.match(request, { ignoreSearch: true });
+        let hit = await cache.match(request, { ignoreSearch: true });
+        if (!hit) { try { const oq = await caches.open(OFFLINE_Q_CACHE); hit = await oq.match(request, { ignoreSearch: true }); } catch (e2) { } }
         if (hit) return hit;
         if (isHTML(url, request)) {
           const home = await cache.match('./index.html');
           if (home) return home;
           return new Response('<h1>오프라인</h1><p>아직 저장된 화면이 없어요. 인터넷에 연결해 한 번 열어 주세요.</p>',
             { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: 200 });
+        }
+        /* 4단계 — 오프라인에서 아직 받지 않은 문제 파일: 콘솔에 원시 504 오류를 남기지 않도록
+           200 + X-Offline-Miss 헤더로 알린다(앱은 이 헤더를 보고 조용히 '아직 없음'으로 처리) */
+        if (url.pathname.indexOf('/assets/questions/') >= 0) {
+          return new Response('', { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Offline-Miss': '1' } });
         }
         return new Response('', { status: 504 });
       }

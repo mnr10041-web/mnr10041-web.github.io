@@ -2190,6 +2190,7 @@ function chooseGrade(id){
   if(back) { back.dataset.locked=''; }
   closeModal();
   render();
+  try{ if(window.offlinePrefetchCurrent) offlinePrefetchCurrent(); }catch(e){}
   toast(gradeById(id).name+' 학습을 시작합니다.');
 }
 
@@ -2222,10 +2223,24 @@ function openPackModal(){
       '<button type="button" class="btn teal" data-act="pack-import">⬆️ 불러오기</button></div>'+
     '</div>'+
     '<div class="divider"></div>'+
+    '<div class="row" style="gap:10px;align-items:flex-start">'+
+      '<div style="flex:1 1 240px"><b class="small">📶 오프라인 문제 저장 (Wi-Fi 권장)</b>'+
+        '<div class="tiny muted">문제은행 60개 조합의 텍스트(JSON)를 이 기기에 저장해 두면 인터넷이 없어도 모든 학년·과목 시험지를 문제은행으로 만들 수 있어요. 앱에는 통째로 올리지 않아 느려지지 않아요.</div>'+
+        '<div id="oqStatus" class="tiny muted" style="margin-top:4px"></div>'+
+        '<div id="oqBarWrap" style="display:none;margin-top:6px"><div style="height:10px;background:#eef3fb;border-radius:99px;overflow:hidden"><div id="oqBar" style="height:100%;width:0%;background:linear-gradient(90deg,#4A6BFF,#21B7D6)"></div></div><div id="oqText" class="tiny muted" style="margin-top:2px">0 / 0</div></div>'+
+      '</div>'+
+      '<div style="display:flex;flex-direction:column;gap:6px;min-width:230px">'+
+        '<button type="button" class="btn primary" id="oqSave">📶 오프라인용 문제 전체 저장 (Wi-Fi 권장)</button>'+
+        '<div class="row" style="gap:6px"><button type="button" class="btn" id="oqStop" hidden>중지</button>'+
+        '<button type="button" class="btn" id="oqClear">저장 비우기</button></div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="divider"></div>'+
     '<div class="row"><button type="button" class="btn" data-act="pack-reset">🗑️ 학습 기록 초기화</button>'+
       '<span class="tiny muted">(회차·오답노트·논술만 지웁니다. 교육과정 데이터는 그대로)</span></div>'+
     '<div class="m-foot"><button type="button" class="btn" data-act="close-modal">닫기</button></div>';
   openModal(html, {wide:false});
+  try{ if(window.bindOfflineQControls) bindOfflineQControls(); }catch(e){}
 }
 function exportPack(){
   var pack={
@@ -6209,7 +6224,14 @@ function renderExam(body){
     paper=examPaperHtml(exam);
   }
 
-  body.innerHTML='<div class="section-head"><div class="grow"><h2>📝 시험문제</h2>'+
+  var _offBank='';
+  if(!navigator.onLine && window.QB && !QB.ready(g.id, v.subj)){
+    _offBank='<div class="card pad" id="offlineBankNote" style="border:1px dashed #f0b46a;background:#fff7ea;margin-bottom:10px">'+
+      '<b>📴 오프라인이라 아직 받지 않은 과목 문제 파일이 없어요</b>'+
+      '<div class="small muted" style="margin-top:4px">인터넷 연결 시 한 번만 열어 두면 오프라인에서도 풀 수 있어요. 지금은 내장 문제로 시험지를 만들어요. '+
+      '(⚙️ 기준팩 → 「📶 오프라인용 문제 전체 저장」으로 미리 받아 둘 수 있어요)</div></div>';
+  }
+  body.innerHTML=_offBank+'<div class="section-head"><div class="grow"><h2>📝 시험문제</h2>'+
     '<div class="sub">'+esc(g.name)+' · 과목별 <b>누적 회차</b>가 이어집니다. 한 회차 = 객관식 20문항 + 주관식 10문항(총 100점) · <b>제한 시간 50분</b> · 같은 문제는 <b>2주(14일)</b> 안에 다시 나오지 않아요.</div></div></div>'+
     '<div class="exam-badges"><span class="tiny muted">과목별 누적 회차</span>'+badges+'</div>'+
     controls+missionBarHtml(subj.name, units.filter(function(u){ return u.id===v.unit; })[0])+examTimerHtml(exam)+paper;
@@ -6232,9 +6254,14 @@ function renderExam(body){
     };
     var gid=curGrade().id, subjObj=subjById(cfg.subj);
     var un=subjObj?examScopeUnits(subjObj, cfg.scope, cfg).map(function(u){return u.t;}):[];
-    if(window.QB && !QB.ready(gid, cfg.subj)) toast('문제 은행을 불러오는 중…');
-    if(window.QB) QB.ensure(gid, cfg.subj, cfg.scope==='unit'?un:null).then(mk).catch(mk);
-    else mk();
+    var _offMiss = !navigator.onLine && window.QB && !QB.ready(gid, cfg.subj);
+    if(window.QB && !QB.ready(gid, cfg.subj) && navigator.onLine) toast('문제 은행을 불러오는 중…');
+    var _mkAfter = function(){
+      mk();
+      if(_offMiss) setTimeout(function(){ toast('📴 인터넷 연결 시 한 번만 열어 두면 오프라인에서도 풀 수 있어요 — 지금은 내장 문제로 시험지를 만들었어요', 4800); }, 60);
+    };
+    if(window.QB) QB.ensure(gid, cfg.subj, cfg.scope==='unit'?un:null).then(_mkAfter).catch(_mkAfter);
+    else _mkAfter();
   });
   if($('#btnScanToggle')) $('#btnScanToggle').addEventListener('click', function(){ v.scan=!v.scan; renderTab(); });
   if($('#btnQuizHistory')) $('#btnQuizHistory').addEventListener('click', showQuizHistoryModal);
@@ -6638,9 +6665,25 @@ function quizHistorySeedFromExams(){
 
   function fetchJSON(url) {
     return fetch(url, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      /* 4단계 — 오프라인이라 아직 받지 않은 문제 파일: 서비스워커가 X-Offline-Miss 헤더로 알려 준다
+         (원시 504 대신 조용히 '오프라인이라 아직 없음'으로 표시) */
+      if (r.headers && r.headers.get('X-Offline-Miss') === '1') {
+        var err0 = new Error('offline-miss'); err0.offline = true; throw err0;
+      }
+      if (!r.ok) {
+        var err = new Error('HTTP ' + r.status);
+        if (r.status === 504 || !navigator.onLine) err.offline = true;
+        throw err;
+      }
       return r.json();
+    }, function (e) {
+      var err = new Error((e && e.message) || 'network');
+      err.offline = true;
+      throw err;
     });
+  }
+  function noteOfflineMiss(key) {
+    try { window.__QB_OFFLINE_MISS = window.__QB_OFFLINE_MISS || {}; window.__QB_OFFLINE_MISS[key] = 1; } catch (e) { }
   }
 
   /* ═══════════════ 28차 — 문제 품질 관문 ═══════════════
@@ -6848,7 +6891,8 @@ function quizHistorySeedFromExams(){
         subjectName: m.subjectName, curriculum: m.curriculum, units: m.units, q: [], _got: {} };
       return m;
     }).catch(function (e) {
-      try { console.warn('[QB] ' + key + ' index 실패', e); } catch (x) { }
+      if (e && e.offline) noteOfflineMiss(key);
+      else { try { console.warn('[QB] ' + key + ' index 실패', e); } catch (x) { } }
       return null;
     });
     return indexLoading[key];
@@ -6876,7 +6920,8 @@ function quizHistorySeedFromExams(){
       return 0;
     }).catch(function (e) {
       delete d._got[c.f];
-      try { console.warn('[QB] ' + key + '/' + c.f + ' 실패', e); } catch (x) { }
+      if (e && e.offline) noteOfflineMiss(key);
+      else { try { console.warn('[QB] ' + key + '/' + c.f + ' 실패', e); } catch (x) { } }
       return 0;
     });
   }
@@ -6930,6 +6975,39 @@ function quizHistorySeedFromExams(){
     (subjects || ['kor', 'math', 'eng', 'soc', 'sci']).forEach(function (s) {
       loadIndex(normGrade(grade), normSubject(s));
     });
+  }
+
+  /* 4단계 (A) — 지금 고른 학년의 문제 청크를 조용히 백그라운드로 미리 받아 둔다.
+     온라인일 때만, 한 과목씩 차례로(서비스워커가 JSON을 캐시에 담아 오프라인에서도 열린다). */
+  var prefetching = {};
+  function prefetch(grade, subjects) {
+    var g = normGrade(grade);
+    if (!g) return Promise.resolve();
+    var list = (subjects && subjects.length ? subjects : ['kor', 'math', 'eng', 'soc', 'sci']);
+    var queue = list.map(function (s) { return normSubject(s); }).filter(function (s) { return !!SUBJ[s]; });
+    var next = function () {
+      if (!queue.length || !navigator.onLine) return Promise.resolve();
+      var s = queue.shift(), key = g + '_' + s;
+      if (prefetching[key]) return prefetching[key].then(next);
+      var p = loadIndex(g, s).then(function (m) {
+        if (!m || !navigator.onLine) return;
+        var d = cache[key];
+        if (!d) return;
+        var chunks = (m.chunks || []).slice();
+        var step = function () {
+          if (!chunks.length || !navigator.onLine) return Promise.resolve();
+          var c = chunks.shift();
+          if (d._got[c.f]) return step();
+          return loadChunk(g, s, c).then(step);
+        };
+        return step().then(function () {
+          if ((m.chunks || []).length && (m.chunks || []).every(function (c) { return d._got[c.f]; })) d._done = true;
+        });
+      }).catch(function () { });
+      prefetching[key] = p;
+      return p.then(function () { delete prefetching[key]; return next(); });
+    };
+    return next();
   }
 
   function unitNames(d) { return (d.units || []).map(function (u) { return u.name; }); }
@@ -7083,7 +7161,7 @@ function quizHistorySeedFromExams(){
   }
 
   window.QB = {
-    ensure: ensure, prime: prime, ready: function (g, s) { var d = cache[keyOf(g, s)]; return !!(d && d._done); },
+    ensure: ensure, prime: prime, prefetch: prefetch, ready: function (g, s) { var d = cache[keyOf(g, s)]; return !!(d && d._done); },
     take: take, takeGame: takeGame, mark: mark, seen: seen,
     history: loadHist, stats: stats, KEY: KEY, DAYS: DAYS,
     gradeKey: normGrade, subjectKey: normSubject, base: BASE, hash: hid,
@@ -7093,6 +7171,155 @@ function quizHistorySeedFromExams(){
       return d ? d.q.filter(function (q) { return !q._drop; }).length : 0;
     },
     why: function (g, s) { var d = cache[keyOf(g, s)]; return d && d._why ? d._why : {}; }
+  };
+})();
+
+/* ═══════════════ 4단계 — 오프라인용 문제 전체 저장 (Wi-Fi 권장) ═══════════════
+   · 문제은행 JSON(텍스트)만 하나씩 차례로 받아 전용 Cache('jms-offline-q')에 담는다.
+     (서비스워커가 오프라인일 때 이 캐시에서 꺼내 쓴다 — 앱을 통째로 메모리에 올리지 않는다)
+   · 진행률·중지·비우기 지원. 앱 구동 속도에는 영향이 없다. */
+(function () {
+  var CACHE_NAME = 'jms-offline-q';
+  var META_KEY = 'jms_offline_q_meta_v1';
+  function abs(rel) { return new URL(rel, location.href).href; }
+  function readMeta() { try { return JSON.parse(localStorage.getItem(META_KEY) || 'null'); } catch (e) { return null; } }
+  function writeMeta(o) { try { localStorage.setItem(META_KEY, JSON.stringify(o)); } catch (e) { } }
+  var OQ = window.OFFLINE_Q = {
+    CACHE: CACHE_NAME, running: false, stopFlag: false, done: 0, total: 0, saved: 0, lastErr: '',
+    supported: function () { return typeof caches !== 'undefined' && typeof fetch !== 'undefined'; },
+    meta: readMeta,
+    cacheChunks: function () {
+      return caches.open(CACHE_NAME).then(function (c) { return c.keys(); }).then(function (ks) {
+        return ks.filter(function (r) { var pn = new URL(r.url).pathname; return pn.indexOf('/assets/questions/') >= 0 && /\.json$/.test(pn) && !/\/index\.json$/.test(pn); }).length;
+      }).catch(function () { return 0; });
+    },
+    save: function (onProgress) {
+      var self = this;
+      if (self.running) return Promise.resolve({ ok: false, busy: true });
+      if (!self.supported()) return Promise.resolve({ ok: false, error: '이 브라우저는 오프라인 저장을 지원하지 않아요' });
+      self.running = true; self.stopFlag = false; self.done = 0; self.total = 0; self.saved = 0; self.lastErr = '';
+      var cache = null;
+      var report = function (extra) { try { if (onProgress) onProgress({ done: self.done, total: self.total, saved: self.saved, stop: self.stopFlag, combo: extra && extra.combo, file: extra && extra.file }); } catch (e) { } };
+      return caches.open(CACHE_NAME).then(function (c) { cache = c; return fetch(abs('assets/questions/index.json'), { cache: 'no-cache' }); })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); var keep = r.clone(); return r.json().then(function (j) { return cache.put(abs('assets/questions/index.json'), keep).then(function () { return j; }); }); })
+        .then(function (root) {
+          var combos = Object.keys(root.files || {});
+          self.total = combos.reduce(function (n, k) { return n + ((root.files[k] && root.files[k].chunks) || 0); }, 0);
+          report();
+          var ci = 0;
+          function nextCombo() {
+            if (self.stopFlag || ci >= combos.length) return Promise.resolve();
+            var key = combos[ci++];
+            var iurl = abs('assets/questions/' + key + '/index.json');
+            return fetch(iurl, { cache: 'no-cache' }).then(function (r) {
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              var keep = r.clone();
+              return r.json().then(function (m) { return cache.put(iurl, keep).then(function () { return m; }); });
+            }).then(function (m) {
+              var chunks = (m && m.chunks) || [];
+              var ii = 0;
+              function nextChunk() {
+                if (self.stopFlag || ii >= chunks.length) return Promise.resolve();
+                var f = chunks[ii++].f;
+                var url = abs('assets/questions/' + key + '/' + f);
+                report({ combo: key, file: f });
+                return fetch(url, { cache: 'no-cache' }).then(function (r) {
+                  if (!r.ok) throw new Error('HTTP ' + r.status);
+                  return cache.put(url, r.clone()).then(function () { self.done++; self.saved++; report({ combo: key, file: f }); });
+                }).catch(function (e) { self.lastErr = (e && e.message) || 'err'; self.done++; report({ combo: key, file: f }); })
+                  .then(nextChunk);
+              }
+              return nextChunk();
+            }).catch(function (e) { self.lastErr = (e && e.message) || 'err'; })
+              .then(function () { report(); return nextCombo(); });
+          }
+          return nextCombo().then(function () {
+            var stopped = self.stopFlag;
+            if (!stopped) writeMeta({ at: Date.now(), total: self.total, saved: self.saved });
+            self.running = false;
+            report();
+            return { ok: !stopped && !self.lastErr, stopped: stopped, done: self.done, total: self.total, saved: self.saved, error: self.lastErr || '' };
+          });
+        }).catch(function (e) {
+          self.running = false; self.lastErr = (e && e.message) || 'err';
+          return { ok: false, done: self.done, total: self.total, saved: self.saved, error: self.lastErr };
+        });
+    },
+    stop: function () { this.stopFlag = true; },
+    clear: function () {
+      var self = this; self.stopFlag = true;
+      try { localStorage.removeItem(META_KEY); } catch (e) { }
+      return caches.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) {
+          if (k === CACHE_NAME) return caches.delete(k);
+          if (k.indexOf('jms-space-') === 0) {
+            return caches.open(k).then(function (c) {
+              return c.keys().then(function (reqs) {
+                return Promise.all(reqs.filter(function (r) {
+                  var p = new URL(r.url).pathname;
+                  return p.indexOf('/assets/questions/') >= 0 && !/\/index\.json$/.test(p);
+                }).map(function (r) { return c.delete(r); }));
+              });
+            });
+          }
+          return null;
+        }));
+      }).then(function () { return true; }).catch(function () { return false; });
+    }
+  };
+
+  /* 설정 화면(⚙️ 기준팩) 안의 오프라인 저장 컨트롤 */
+  window.offlineQStatusText = function () {
+    var o = window.OFFLINE_Q; if (!o) return;
+    o.cacheChunks().then(function (n) {
+      var el = document.getElementById('oqStatus'); if (!el) return;
+      var meta = o.meta();
+      if (n > 0) el.innerHTML = '저장됨: 문제 파일 <b>' + n + '개</b>' + (meta && meta.at ? ' · ' + new Date(meta.at).toLocaleString('ko-KR') + ' 저장' : '') + ' — 인터넷이 없어도 문제은행으로 시험지를 만들 수 있어요.';
+      else el.textContent = '아직 저장된 문제 파일이 없어요. 저장하면 인터넷이 없어도 문제은행으로 시험지를 만들 수 있어요.';
+    });
+  };
+  window.bindOfflineQControls = function () {
+    var save = document.getElementById('oqSave'), stop = document.getElementById('oqStop'), clear = document.getElementById('oqClear');
+    var barWrap = document.getElementById('oqBarWrap'), bar = document.getElementById('oqBar'), txt = document.getElementById('oqText');
+    if (!save || !window.OFFLINE_Q) return;
+    window.offlineQStatusText();
+    var onProg = function (p) {
+      if (barWrap) barWrap.style.display = '';
+      var pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+      if (bar) bar.style.width = pct + '%';
+      if (txt) txt.textContent = p.done + ' / ' + p.total + ' 문제 파일 (' + pct + '%)' + (p.combo ? (' · ' + p.combo + ' ' + p.file) : '');
+    };
+    save.addEventListener('click', function () {
+      if (!navigator.onLine) { toast('📴 지금은 오프라인이라 저장할 수 없어요 — 인터넷(Wi-Fi)에 연결한 뒤 눌러 주세요.', 3600); return; }
+      if (save.disabled) return;
+      save.disabled = true; if (stop) stop.hidden = false;
+      toast('📶 오프라인용 문제를 저장하기 시작했어요 — Wi-Fi에서 진행해 주세요.');
+      OFFLINE_Q.save(onProg).then(function (r) {
+        save.disabled = false; if (stop) stop.hidden = true;
+        if (r && r.busy) return;
+        if (r && r.ok) toast('✅ 오프라인용 문제 저장 완료 — ' + r.saved + '개 문제 파일을 저장했어요.', 3600);
+        else if (r && r.stopped) toast('저장을 중지했어요 — ' + r.done + ' / ' + r.total + '까지 저장했어요.', 3600);
+        else toast('저장을 마치지 못했어요' + (r && r.error ? (': ' + r.error) : '') + ' — 인터넷 연결을 확인해 주세요.', 4200);
+        window.offlineQStatusText();
+      });
+    });
+    if (stop) stop.addEventListener('click', function () { if (window.OFFLINE_Q) OFFLINE_Q.stop(); toast('저장을 멈추는 중…'); });
+    if (clear) clear.addEventListener('click', function () {
+      if (!window.confirm('오프라인용으로 저장한 문제 파일을 모두 비울까요?')) return;
+      OFFLINE_Q.clear().then(function () { toast('저장한 오프라인 문제 파일을 비웠어요.'); if (barWrap) barWrap.style.display = 'none'; window.offlineQStatusText(); });
+    });
+  };
+
+  /* 4단계 (A) — 지금 학년 문제만 조용히 미리 받아 두기 (하루 한 번, 온라인일 때만) */
+  window.offlinePrefetchCurrent = function () {
+    try {
+      if (!navigator.onLine || !window.QB || !window.QB.prefetch) return;
+      var g = (typeof curGrade === 'function') ? curGrade() : null; if (!g) return;
+      var mark = g.id + '|' + todayStr();
+      try { if (localStorage.getItem('studykr_prefetch_v1') === mark) return; localStorage.setItem('studykr_prefetch_v1', mark); } catch (e) { }
+      var subs = (g.subjects || []).map(function (x) { return x.id; });
+      setTimeout(function () { try { QB.prefetch(g.id, subs); } catch (e) { } }, 1400);
+    } catch (e) { }
   };
 })();
 
@@ -9338,6 +9565,7 @@ function boot(){
     if(b) viewerAct(b.getAttribute('data-viewer'), b.getAttribute('data-vact'));
   });
   render();
+  try{ if(window.offlinePrefetchCurrent) offlinePrefetchCurrent(); }catch(e){}
   try{
     if(!localStorage.getItem('studykr_guide_seen')){
       localStorage.setItem('studykr_guide_seen','1');
