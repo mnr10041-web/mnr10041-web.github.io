@@ -138,7 +138,7 @@
      + 집 안 문짝 열림·닫힘 모션 + 로사 공략·바이올렛 공략·설정 안내 반영 */
   /* 82차 — 가방·수납장 순서 바꾸기(포코피아 가방·수납장, 바이올렛 가방·재료 — 저장 유지)
      + 도구(잠자리채·낚싯대·새총)를 쓰고 다시 가방에 넣으면 원래 있던 칸으로 복귀 */
-  var V = 'v84';
+  var V = 'v85';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -14777,6 +14777,18 @@ function sha256Hex(str){
       var unseenAll = pool.filter(function (q) { return !seen(q.id); });
       cands = unseenPref.length ? unseenPref : (unseenAll.length ? unseenAll : pref);
     }
+    /* 5단계 — 오늘의 출제 기록(4게임 공용): 오늘 이미 나온 문제는 그날 다른 게임에서도 제외 */
+    if (window.SEEN_TODAY) {
+      var ST0 = window.SEEN_TODAY;
+      var freshT = cands.filter(function (q) { return !ST0.has('qb:' + q.id); });
+      if (freshT.length) cands = freshT;
+      else if (cands.length) {
+        /* 이 학년·과목 풀을 하루 안에 100% 소진한 예외 → 다음 순환: 이 풀의 오늘 기록을 비우고 다시 시작 */
+        var idsT = [];
+        for (var zt = 0; zt < pool.length; zt++) if (pool[zt] && pool[zt].id) idsT.push('qb:' + pool[zt].id);
+        ST0.removeMany(idsT);
+      }
+    }
     if (lv === 'advanced' || lv === 'adv') {
       var adv = cands.filter(function (q) { return q.lv === 'advanced'; });
       if (adv.length >= Math.min(n, 4)) cands = adv;
@@ -14799,7 +14811,10 @@ function sha256Hex(str){
       rest.sort(function (a, b) { return lastSeen(a.id) - lastSeen(b.id); });
       out = out.concat(rest.slice(0, n - out.length));
     }
-    out.forEach(function (q) { mark(q.id); });
+    out.forEach(function (q) {
+      mark(q.id);
+      try { if (window.SEEN_TODAY && q && q.id) window.SEEN_TODAY.add('qb:' + q.id); } catch (eST) { }
+    });
     return out;
   }
 
@@ -15030,6 +15045,70 @@ function sha256Hex(str){
       setTimeout(function () { try { QB.prefetch(id, ['kor', 'math', 'eng', 'soc', 'sci']); } catch (e2) { } }, 1500);
     } catch (e) { }
   };
+})();
+
+/* ══════════ 5단계 — 오늘의 출제 기록(당일 중복 출제 방지, 4게임 공용) ══════════
+   · 공용 키 'pokestudy.seen_today.v1' = { day:'YYYY-MM-DD'(KST), ids:[...] }
+   · 마스터 모드는 head 의 저장소 이름공간이 'master:pokestudy.seen_today.v1' 로 따로 갈라
+     재민이의 그날 문제와 단 1문제도 섞이지 않는다.
+   · 어느 게임에서든 오늘 이미 나온 문제 ID 는 그날 다른 게임에서도 나오지 않는다.
+   · 그 학년·과목 풀을 하루 안에 100% 다 소진한 예외에는 이 풀의 오늘 기록을 비워
+     다음 순환을 시작한다(멈추지 않는 안전 폴백). */
+window.SEEN_TODAY = (function () {
+  'use strict';
+  var KEY = 'pokestudy.seen_today.v1';
+  var mem = null;
+  function kstDay() {
+    try { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+    catch (e) { return '1970-01-01'; }
+  }
+  function load() {
+    var day = kstDay();
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
+    /* 다른 문서(마리오 iframe 등)가 기록을 바꿨을 수 있으니 원문이 같을 때만 캐시를 쓴다 */
+    if (mem && mem.day === day && mem.raw === raw) return mem;
+    var o = null;
+    try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+    if (!o || o.day !== day || !Array.isArray(o.ids)) o = { day: day, ids: [] };
+    var ids = [], set = {}, i;
+    for (i = 0; i < o.ids.length; i++) {
+      var id = o.ids[i];
+      if (typeof id === 'string' && id && !set[id]) { set[id] = 1; ids.push(id); }
+    }
+    mem = { day: day, ids: ids, set: set, raw: raw };
+    return mem;
+  }
+  function save() {
+    var m = load();
+    try { var raw2 = JSON.stringify({ day: m.day, ids: m.ids }); localStorage.setItem(KEY, raw2); m.raw = raw2; } catch (e) { }
+  }
+  function has(id) { return !!id && !!load().set[id]; }
+  function add(id) {
+    if (!id) return false;
+    var m = load();
+    if (m.set[id]) return false;
+    m.set[id] = 1; m.ids.push(id);
+    if (m.ids.length > 6000) {          /* 하루 최대 기록 — 넘으면 오래된 것부터 정리 */
+      var cut = m.ids.length - 6000;
+      m.ids = m.ids.slice(cut);
+      m.set = {}; m.ids.forEach(function (x) { m.set[x] = 1; });
+    }
+    save();
+    return true;
+  }
+  function removeMany(ids) {
+    if (!ids || !ids.length) return 0;
+    var m = load(), n = 0;
+    ids.forEach(function (id) { if (m.set[id]) { delete m.set[id]; n++; } });
+    if (n) { m.ids = m.ids.filter(function (x) { return m.set[x]; }); save(); }
+    return n;
+  }
+  function reset() { mem = { day: kstDay(), ids: [], set: {} }; save(); }
+  function list() { return load().ids.slice(); }
+  function size() { return load().ids.length; }
+  function today() { return load().day; }
+  return { KEY: KEY, kstDay: kstDay, has: has, add: add, removeMany: removeMany, reset: reset, list: list, size: size, day: today };
 })();
 
 /* 공용 문제 출제기 — 바이올렛 배틀·뿌요테트리스·포코피아가 함께 쓴다 */
@@ -15281,6 +15360,21 @@ function sha256Hex(str){
 
   const RECENT = {};
 
+  /* 5단계 — 오늘의 출제 기록(당일 중복 출제 방지) 도우미 */
+  function todayKey(sid, it) {
+    if (!it) return '';
+    if (it.qbId) return 'qb:' + it.qbId;
+    return 'q:' + String(it.subject || sid || '') + ':' + h32(String(it.q || ''));
+  }
+  function markToday(sid, it) {
+    try { if (window.SEEN_TODAY && it) window.SEEN_TODAY.add(todayKey(sid, it)); } catch (e) { }
+    return it;
+  }
+  function seenToday(sid, it) {
+    try { return !!(window.SEEN_TODAY && it && window.SEEN_TODAY.has(todayKey(sid, it))); }
+    catch (e) { return false; }
+  }
+
   function pick(p, key, gameId, pAll) {
     const sid = key.split(':')[0];
     let used = RECENT[key];
@@ -15293,6 +15387,15 @@ function sha256Hex(str){
       cand = base.filter(function (x) { return !used.has(x.q); });
     }
     if (!cand.length) { used.clear(); cand = base.slice(); }
+    // 1.5) 5단계 — 오늘 이미 나온 문제(다른 게임 포함)는 그날 다시 내지 않는다
+    if (window.SEEN_TODAY && cand.length) {
+      const freshT = cand.filter(function (x) { return !seenToday(sid, x); });
+      if (freshT.length) cand = freshT;
+      else {
+        // 이 과목·단계 풀을 오늘 다 소진 → 다음 순환: 오늘 기록을 비우고 처음부터
+        try { window.SEEN_TODAY.removeMany(cand.map(function (x) { return todayKey(sid, x); })); } catch (e) { }
+      }
+    }
     // 2) 같은 게임에서 14일 안에 낸 문제는 뺀다
     if (gameId && cand.length) {
       const hist = histGame(gameId);
@@ -15312,6 +15415,7 @@ function sha256Hex(str){
     used.add(it.q);
     if (used.size > 40) used.delete(used.values().next().value);
     if (gameId) histMark(gameId, it.q, sid);
+    markToday(sid, it);
     return it;
   }
 
@@ -15499,17 +15603,21 @@ function sha256Hex(str){
             const sane = it0 && Array.isArray(it0.opts) && it0.opts.length >= 2 &&
               it0.a >= 0 && it0.a < it0.opts.length &&
               new Set(it0.opts.map(String)).size === it0.opts.length;
-            if (sane) { it0.tier = tier; it0.subject = sid; it0.grade = gid; it0.bank = true; return shuffleOpts(it0); }
+            if (sane) { it0.tier = tier; it0.subject = sid; it0.grade = gid; it0.bank = true; return markToday(sid, shuffleOpts(it0)); }
           } else {
             QB.ensure(gid, bs, units);
           }
         } catch (eBank) { }
       }
-      if (sid === 'hanja') return shuffleOpts(hanjaItem(opt.hanjaLevel, gameId));
-      if (sid === 'math' && (opt.calc || Math.random() < 0.55)) { const c = calc(tier, rnd(30)); c.tier = tier; return shuffleOpts(c); }
+      if (sid === 'hanja') { const hj = shuffleOpts(hanjaItem(opt.hanjaLevel, gameId)); hj.subject = sid; return markToday(sid, hj); }
+      if (sid === 'math' && (opt.calc || Math.random() < 0.55)) {
+        let c = null;
+        for (let tN = 0; tN < 6; tN++) { c = calc(tier, rnd(30)); c.tier = tier; c.subject = sid; shuffleOpts(c); if (!seenToday(sid, c)) break; }
+        return markToday(sid, c);
+      }
       /* 사회는 내장 문제가 따로 없다 — 은행을 못 불러왔을 때는 역사 문제로 대신한다(멈추지 않게) */
       let p = pools(sid === 'soc' ? 'hist' : sid, tier, hard);
-      if (!p || !p.length) return shuffleOpts(calc(tier, rnd(30)));
+      if (!p || !p.length) { const c3 = calc(tier, rnd(30)); c3.tier = tier; c3.subject = sid; return markToday(sid, shuffleOpts(c3)); }
       const hardOnes = p.filter(x => x.lv === 2);
       if (dkey === 'deep' && hardOnes.length >= 1) p = hardOnes;
       else if (dkey === 'basic' && hardOnes.length && p.length - hardOnes.length >= 4) p = p.filter(x => x.lv !== 2);
@@ -15518,10 +15626,11 @@ function sha256Hex(str){
       const it = normalize(pick(p, sid + ':' + tier + ':' + (hard ? 'h' : 'n'), gameId, pools(sid, tier, false)));
       /* 35차 — 보기가 2개 미만이거나 정답 번호가 어긋난 문항은 내보내지 않는다(연산 문제로 대신) */
       if (!it || !Array.isArray(it.opts) || it.opts.length < 2 || !(it.a >= 0 && it.a < it.opts.length)) {
-        const c2 = calc(tier, rnd(30)); c2.tier = tier; return shuffleOpts(c2);
+        const c2 = calc(tier, rnd(30)); c2.tier = tier; c2.subject = sid; return markToday(sid, shuffleOpts(c2));
       }
       it.tier = tier;
-      return shuffleOpts(it);
+      it.subject = it.subject || sid;
+      return markToday(sid, shuffleOpts(it));
     },
 
 
@@ -19541,6 +19650,7 @@ window.HERO3D = (function () {
       '<button class="v3-mini" data-g="m" data-v="map" title="지도"><i>🗺️</i><span class="lab">지도</span></button>' +
       '<button class="v3-mini" data-g="m" data-v="dex" title="도감"><i>📕</i><span class="lab">도감</span></button>' +
       '<button class="v3-mini" data-g="y" data-v="story" title="스토리"><i>📖</i><span class="lab">스토리</span></button>' +
+      '<button class="v3-mini" data-g="y" id="v3-vsub" title="서브 이야기 12편 · 오늘의 도전"><i>📘</i><span class="lab">이야기</span></button>' +
       '<button class="v3-mini" data-g="y" data-v="bag" title="가방"><i>🎒</i><span class="lab">가방</span></button>' +
       '<button class="v3-mini" data-g="m" data-v="craft" title="합성"><i>⚗️</i><span class="lab">합성</span></button>' +
       '<button class="v3-mini" data-g="m" data-v="party" title="덱"><i>🧬</i><span class="lab">덱</span></button>' +
@@ -19559,6 +19669,8 @@ window.HERO3D = (function () {
     stage.appendChild(el('div', 'p3-toast', '')).id = 'v3-toast';
     JOY = E3D.joystick(hud, { radius: 42 });
     hud.querySelectorAll('[data-v]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); openView(b.dataset.v); }); });
+    const vsubB = hud.querySelector('#v3-vsub');
+    if (vsubB) vsubB.addEventListener('click', function (e) { e.stopPropagation(); try { openV3Sub(); } catch (eS) { console.warn(eS); } });
     const runB = hud.querySelector('#v3-run');
     if (runB) runB.addEventListener('click', function (e) {
       e.stopPropagation(); P.sprint = !P.sprint;
@@ -19583,6 +19695,7 @@ window.HERO3D = (function () {
     toast.tm = setTimeout(function () { t.classList.remove('on'); }, 2200);
   }
   function updateHUD() {
+    try { v3Ensure5(); } catch (e5u) { }
     const c = $('#v3-chapter'); if (!c) return;
     /* 3단계-B — 8장 스토리(0~8) · 지금 장의 관문이 남았으면 표시 */
     const CH = ['', MAIN_CH_NAME[1], MAIN_CH_NAME[2], MAIN_CH_NAME[3], MAIN_CH_NAME[4], MAIN_CH_NAME[5], MAIN_CH_NAME[6], MAIN_CH_NAME[7], MAIN_CH_NAME[8]];
@@ -21617,8 +21730,8 @@ window.HERO3D = (function () {
        (예전에는 배틀에 들어갈 때 wildLevel() 로 다시 뽑아 이름표와 달라졌다) */
     const lv = (m.lv != null && m.lv > 0) ? m.lv
       : wildLevel(m.obj ? m.obj.position.x : P.pos.x, m.obj ? m.obj.position.z : P.pos.z);
-    startBattle({ id: m.id, lv: lv,
-      name: (sp.name || m.name || '포켓몬') + (f ? ' · ' + f.form : ''), wild: true, form: f || null });
+    startBattle(v3WildTwist({ id: m.id, lv: lv,
+      name: (sp.name || m.name || '포켓몬') + (f ? ' · ' + f.form : ''), wild: true, form: f || null }));
   }
   /* 야생 포켓몬 레벨 — 마을 근처 1~5, 들판 6~15, 외곽 16~28, 먼 곳(폐허·산·호수) 28~42, 배지마다 +2 */
   function wildLevel(x, z) {
@@ -21842,6 +21955,7 @@ window.HERO3D = (function () {
       trainer: cfg.trainer || null
     };
     battle.enemy.hp = battle.enemy.maxHp;
+    try { v3ApplyBattleCfg(cfg); } catch (e5b) { }
     document.body.classList.add('in-battle');
     const box = el('div', 'v3-battle'); box.id = 'v3-battle';
     box.innerHTML =
@@ -22047,7 +22161,7 @@ window.HERO3D = (function () {
     if (!battle.enemy || !PS.mon) return;
     const e = battle.enemy, m = PS.mon;
     $('#bt-ename').textContent = e.name;
-    $('#bt-elv').textContent = (e.wild ? '야생 ' : '') + 'Lv.' + e.lv;
+    $('#bt-elv').textContent = (e.wild ? '야생 ' : '') + 'Lv.' + e.lv + (e.diffTag ? ' · ' + e.diffTag : '');
     $('#bt-ehp').style.width = clamp(e.hp / e.maxHp * 100, 0, 100) + '%';
     $('#bt-mname').textContent = m.name;
     $('#bt-mlv').textContent = 'Lv.' + m.lv;
@@ -22064,7 +22178,7 @@ window.HERO3D = (function () {
     if (mode === 'main') {
       msg.textContent = '무엇을 할까?';
       const menuItems = [['⚔️ 싸운다', 'moves'], ['🎒 가방', 'bag'], ['🔄 교체', 'swap'], ['🏃 도망', 'run']];
-      if (!battle.tera.used) menuItems.splice(1, 0, ['💎 테라스탈', 'tera']);
+      if (!battle.tera.used) { try { v3Ensure5(); } catch (e5t) { } menuItems.splice(1, 0, [PS.teraUnlock ? '💎 테라스탈' : '💎 테라스탈 🔒', 'tera']); }
       menuItems.forEach(function (b) {
         const btn = el('button', '', b[0]);
         btn.addEventListener('click', function () { battleChoose(b[1]); });
@@ -22866,6 +22980,11 @@ window.HERO3D = (function () {
   }
   function terastallize() {
     if (battle.busy || battle.tera.used || !battle.active) return;
+    try { v3Ensure5(); } catch (e5t) { }
+    if (!PS.teraUnlock) {
+      toast('💎 테라스탈은 🎓 아카데미 테라스탈 실습을 마치면 쓸 수 있어요 — 📘 이야기 버튼에서 실습을 시작해요');
+      return;
+    }
     const m = ensureMon();
     const type = teraTypeOf(m);
     battle.tera.used = true; battle.tera.mine = true; battle.tera.type = type;
@@ -23320,6 +23439,14 @@ window.HERO3D = (function () {
     Object.keys(MOVE_POOL).forEach(function (t) { MOVE_POOL[t].forEach(function (x) { if (x[0] === mv[0]) mt = t; }); });
     const eff = typeEff(mt, (PBY(m.id) || {}).type || ['노말']);
     let dmg = Math.max(2, Math.round(((mv[1] || 40) / 52) * (e.lv * 0.5 + 3.5) * eff * (0.9 + Math.random() * 0.25)));
+    dmg = Math.max(2, Math.round(dmg * (e.atkMul || 1)));
+    /* 5단계 — 관장·두목·레이드는 체력이 65% 이하로 떨어지면 한 번 테라스탈해 위력이 오른다 */
+    let teraNow = false;
+    if (e.teraAI && !e.teraUsed && e.hp <= e.maxHp * 0.65) {
+      e.teraUsed = true; teraNow = true;
+      dmg = Math.round(dmg * 1.35);
+      try { if (window.VIB) VIB.play('violet', 'weak'); } catch (eV) { }
+    }
     /* 음식 버프 — 방어력 상승은 받는 피해를 줄이고, 스피드는 일정 확률로 피한다 */
     const bfM = buffOf(m);
     if (bfM && bfM.def) dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.6, bfM.def))));
@@ -23330,7 +23457,7 @@ window.HERO3D = (function () {
       setTimeout(endOfTurn, 800);
       return;
     }
-    BMSG().textContent = e.name + '의 ' + mv[0] + '!';
+    BMSG().textContent = e.name + '의 ' + mv[0] + '!' + (teraNow ? ' 💎 ' + e.name + '이(가) 테라스탈! 위력이 올라갔다!' : '');
     /* 24차 — 상대도 기술을 쓸 때 자기 울음소리를 낸다
        41차 — 상대 기술 소리 → (끝난 뒤 0.7초) → 내 포켓몬 피격 소리 순차 재생 */
     const mHpAfter = Math.max(0, m.hp - dmg);
@@ -23393,14 +23520,17 @@ window.HERO3D = (function () {
     if (battle.queue && battle.queue.length) {
       const nx = battle.queue.shift();
       BMSG().textContent = e.name + '을(를) 이겼다!';
-      gainExp(8 + e.lv * 2);
+      gainExp(Math.round((8 + e.lv * 2) * v3ExpMul((PS.mon || {}).lv, e.lv)));
       setTimeout(function () { if (battle.active) swapEnemy(nx); }, 700);
       return;
     }
     BMSG().textContent = e.name + '을(를) 이겼다!';
     /* 64차 — 이겼을 때 내 포켓몬은 기쁨 */
     try { if (window.CRY && PS.mon) CRY.play(PS.mon.id, { mood: 'joy' }); } catch (err) { }
-    const exp = 12 + e.lv * 4;
+    const emul = v3ExpMul((PS.mon || {}).lv, e.lv);
+    const exp = Math.round((12 + e.lv * 4) * emul);
+    if (emul >= 1.3) toast('💪 강한 상대 보너스! 경험치 ×' + emul.toFixed(1));
+    else if (emul < 1) toast('약한 상대 — 경험치 ×' + emul.toFixed(1));
     gainExp(exp);
     if (e.wild) {
       PS.caught[e.id] = (PS.caught[e.id] || 0) + 1;
@@ -23408,6 +23538,7 @@ window.HERO3D = (function () {
       try { noteCatch(e, PBY(e.id) || {}); } catch (err) { }
       toast(e.name + '을(를) 이겼어요! 도감 등록');
     }
+    try { v3AfterWinBattle(e); } catch (e5w) { }
     if (e.trainer && e.trainer.onWin) e.trainer.onWin();
     save();
     setTimeout(function () { endBattle(); }, 1200);
@@ -24846,7 +24977,8 @@ window.HERO3D = (function () {
         '<b>메뉴</b><br>· ⚔️ 싸운다 — 기술 4개 중 선택<br>· 🎒 가방 — 몬스터볼·상처약<br>· 🔄 교체 — 파티 포켓몬 교대<br>· 🏃 도망 — 야생에서만(트레이너전 불가)<br><br>' +
         '<b>상성(18타입)</b><br>· 불꽃→풀·벌레·얼음·강철 / 물→불꽃·땅·바위 / 풀→물·땅·바위 / 전기→물·비행<br>· 얼음→풀·땅·비행·드래곤 / 격투→노말·얼음·바위·악·강철 / 독→풀·페어리<br>· 땅→불꽃·전기·독·바위·강철 / 비행→풀·격투·벌레 / 에스퍼→격투·독<br>· 벌레→풀·에스퍼·악 / 바위→불꽃·얼음·비행·벌레 / 고스트→에스퍼·고스트<br>· 드래곤→드래곤 / 악→에스퍼·고스트 / 강철→얼음·바위·페어리 / 페어리→격투·드래곤·악<br>' +
         '· 효과가 굉장하면 데미지 <b>2배</b>, 별로면 <b>0.5배</b>, 무효는 <b>0</b>이에요. 배틀 화면에 <b>효과 표시</b>가 나와요.<br><br>' +
-        '<b>테라스탈</b><br>· 18타입 중 하나로 <b>결정화</b>해 그 타입 기술의 위력이 올라가요.<br>· <b>처음부터 사용할 수 있어요</b>(수업은 경험치 +20 보너스). 배틀 중 <b>테라 버튼</b>으로 1회 사용, 배틀이 끝나면 풀려요.<br>· 상성으로 불리할 때 <b>약점 타입으로 테라</b>하면 역전할 수 있어요.<br><br>' +
+        '<b>테라스탈</b><br>· 18타입 중 하나로 <b>결정화</b>해 그 타입 기술의 위력이 올라가요.<br>· <b>아카데미 테라스탈 실습 미션</b>(학습 문제 2개 연속 정답 → 실습 배틀 승리)을 마치면 배틀에서 쓸 수 있어요. 📘 <b>이야기</b> 버튼에서 실습을 시작해요.<br>· 배틀 중 <b>💎 테라 버튼</b>으로 1회 사용, 배틀이 끝나면 풀려요. 관장·두목·레이드도 체력이 줄면 테라스탈해요.<br>· <b>나보다 강한 상대</b>는 경험치 1.3~2.0배, 약한 상대는 0.4~0.7배예요.<br><br>' +
+        '<b>📘 서브 이야기 12편 · 오늘의 도전</b><br>· 오른쪽 <b>📘 이야기</b> 버튼에서 서브 이야기 12편(각 2~3단계)을 열 수 있어요. 단계마다 학습 문제를 연속으로 맞히면 칭호·기념품·포코피아 가구를 받아요.<br>· <b>👑 오늘의 특급 레이드</b>(매일 바뀜)·<b>🗼 연승 배틀 타워</b>·<b>🎯 주간 팀 조합 미션</b>도 같은 창에 있어요.<br><br>' +
         '<b>이기면</b><br>· 경험치·코인, 트레이너전은 추가 보상. 경험치가 차면 레벨업하고 기술을 배워요.' +
         '<br><br><b>배틀 자주 묻는 질문</b><br>· 기술이 4개뿐이에요 → 레벨이 오르면 새 기술을 배워요.<br>· 상대가 너무 강해요 → 파티를 3~5마리로 채우고 레벨 +3 뒤 도전하세요.<br>· 도망이 안 돼요 → 트레이너전은 도망칠 수 없어요.'
     },
@@ -25092,7 +25224,7 @@ window.HERO3D = (function () {
     showDialog(G.name, '관문 통과! 관장 <b>' + G.leader + '</b>의 승부가 걸려 있어요. (' + G.type + ' 타입 · Lv.' + G.lv + ')', [
       { label: '⚔️ 배틀!', run: function () {
         closeDialog();
-        startBattle({ id: G.mon, lv: G.lv, name: (PBY(G.mon) || {}).name || G.mon, trainer: { name: G.name + ' 관장 ' + G.leader, onWin: function () {
+        startBattle({ id: G.mon, lv: G.lv, kind: 'gym', tera: true, name: (PBY(G.mon) || {}).name || G.mon, trainer: { name: G.name + ' 관장 ' + G.leader, onWin: function () {
           bump('trainer');
           PS.badges = Math.max(PS.badges || 0, n); PS.coins += 500 + n * 100;
           PS.chapter = Math.max(PS.chapter || 1, Math.min(8, G.ch));
@@ -25127,7 +25259,7 @@ window.HERO3D = (function () {
     showDialog('⭐ ' + B.name, '관문 통과! 두목 <b>' + B.boss + '</b> 등장! (Lv.' + B.lv + ')', [
       { label: '⚔️ 배틀!', run: function () {
         closeDialog();
-        startBattle({ id: B.mon, lv: B.lv, name: (PBY(B.mon) || {}).name || B.mon, trainer: { name: '스타단 ' + B.boss, onWin: function () {
+        startBattle({ id: B.mon, lv: B.lv, kind: 'star', tera: true, name: (PBY(B.mon) || {}).name || B.mon, trainer: { name: '스타단 ' + B.boss, onWin: function () {
           bump('trainer');
           PS.stars = Math.max(PS.stars || 0, n); PS.coins += 900 + n * 100;
           storyState().star = Math.max(storyState().star || 0, PS.stars);
@@ -26382,6 +26514,354 @@ window.HERO3D = (function () {
     };
   } catch (e) { }
 
+  /* ══════════ 5단계 — 바이올렛: 서브 이야기 12편 · 배틀 난이도/경험치 세분화 · 테라스탈 실습 해금 · 반복 탈피 ══════════ */
+  function v3KstDay() { try { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); } catch (e) { return '1970-01-01'; } }
+  function v3KstWeek() {
+    try {
+      var t = new Date(Date.now() + 9 * 3600 * 1000);
+      var d = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()));
+      var w = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() - w + 1);
+      return d.toISOString().slice(0, 10);
+    } catch (e) { return '1970-01-05'; }
+  }
+  function v3SeedNum(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function v3Ensure5() {
+    if (!PS) return;
+    if (!PS.subStory || typeof PS.subStory !== 'object') PS.subStory = {};
+    if (!Array.isArray(PS.subTitles)) PS.subTitles = [];
+    if (!PS.dailyRaid || typeof PS.dailyRaid !== 'object') PS.dailyRaid = {};
+    if (!PS.tower || typeof PS.tower !== 'object') PS.tower = { floor: 1, best: 0 };
+    if (!PS.weekTeam || typeof PS.weekTeam !== 'object') PS.weekTeam = {};
+    if (!PS.teraTrain || typeof PS.teraTrain !== 'object') PS.teraTrain = { quiz: 0, battle: 0 };
+    if (PS.teraUnlock == null) PS.teraUnlock = ((PS.badges || 0) >= 1 || (PS.chapter || 1) >= 2) ? 1 : 0;
+  }
+
+  /* ── 서브 이야기 12편 (각 2~3단계 · 단계마다 학습 문제 연속 정답 + 고유 보상) ── */
+  const V3_SUBS = [
+    { id: 'vs1', icon: '👗', who: '님피아', title: '님피아의 사계절 패션쇼', sid: 'kor', desc: '사계절 무대 의상을 준비하는 님피아의 패션쇼를 도와요.',
+      st: [
+        { name: '봄 무대 의상', desc: '봄꽃 리본과 스카프를 고르는 님피아의 문제를 풀어요.', n: 2, coins: 400, exp: 30, gift: { label: '🎀 봄꽃 리본 (가방)', bag: '봄꽃 리본' } },
+        { name: '여름 바다 무대', desc: '여름 컬렉션의 색과 소재를 맞혀요.', n: 2, coins: 500, exp: 40, gift: { label: '👒 여름 밀짚모자 (가방)', bag: '여름 밀짚모자' } },
+        { name: '사계절 피날레', desc: '네 계절이 어우러진 피날레 무대를 완성해요.', n: 3, coins: 800, exp: 60, gift: { label: '칭호 「패션 큐레이터」 · 포코피아 가구 「무대 조명 스탠드」', title: '패션 큐레이터', poko: '무대 조명 스탠드', pokoIcon: '💡' } }
+      ] },
+    { id: 'vs2', icon: '📮', who: '두르보', title: '두르보의 분실된 우체통 & 비밀 펜팔', sid: 'kor', desc: '사라진 우체통과 오래된 편지 속 비밀 펜팔의 정체를 찾아요.',
+      st: [
+        { name: '사라진 우체통', desc: '동네 곳곳에 남은 단서를 읽고 우체통의 행방을 쫓아요.', n: 2, coins: 450, exp: 32, gift: { label: '✉️ 빈티지 편지지 (가방)', bag: '빈티지 편지지' } },
+        { name: '봉인이 다른 편지들', desc: '편지 봉인의 차이를 맞혀요.', n: 2, coins: 550, exp: 42, gift: { label: '🏤 빨간 우체통 모형 (포코피아)', poko: '빨간 우체통 모형', pokoIcon: '📮' } },
+        { name: '비밀 펜팔의 정체', desc: '마지막 편지를 읽고 펜팔의 정체를 밝혀요.', n: 3, coins: 850, exp: 65, gift: { label: '칭호 「편지 친구」', title: '편지 친구' } }
+      ] },
+    { id: 'vs3', icon: '🎨', who: '루브도', title: '루브도의 사라진 벽화 4조각', sid: 'kor', desc: '박물관 벽화에서 떨어져 나간 4조각을 맞춰 원래 그림을 복원해요.',
+      st: [
+        { name: '첫 번째 조각 · 하늘', desc: '벽화 윗부분에 남은 색과 문양을 맞혀요.', n: 2, coins: 400, exp: 30, gift: { label: '🖌️ 붓 붂음 (가방)', bag: '붓 붂음' } },
+        { name: '두 번째 조각 · 숲', desc: '벽화 속 숲과 동물을 알아봐요.', n: 2, coins: 500, exp: 40, gift: { label: '🏛️ 벽화 액자 (포코피아)', poko: '벽화 액자', pokoIcon: '🖼️' } },
+        { name: '세 번째 · 네 번째 조각', desc: '마지막 두 조각을 맞춰 벽화를 완성해요.', n: 3, coins: 900, exp: 70, gift: { label: '칭호 「벽화 복원가」', title: '벽화 복원가' } }
+      ] },
+    { id: 'vs4', icon: '🍾', who: '라프라스', title: '라프라스와 7개의 표류병 (수학 암호)', sid: 'math', desc: '바다를 떠다니던 표류병 7개의 수학 암호를 풀어요.',
+      st: [
+        { name: '표류병 1·2·3', desc: '암호 숫자 사이의 규칙을 찾아요.', n: 2, coins: 450, exp: 32, gift: { label: '🍾 파란 표류병 (가방)', bag: '파란 표류병' } },
+        { name: '표류병 4·5·6', desc: '조금 더 어려운 수학 암호에 도전해요.', n: 2, coins: 600, exp: 46, gift: { label: '🧭 나침반 조각 (가방)', bag: '나침반 조각' } },
+        { name: '마지막 표류병 7', desc: '7번째 병의 보물 좌표를 완성해요.', n: 3, coins: 1000, exp: 80, gift: { label: '칭호 「암호 해독가」 · 포코피아 「조개 분수대」', title: '암호 해독가', poko: '조개 분수대', pokoIcon: '⛲' } }
+      ] },
+    { id: 'vs5', icon: '🏕️', who: '캠핑장 단골 5인', title: '주 1회 캠핑장 단골 5인의 사연', sid: 'soc', desc: '캠핑장에 매주 찾아오는 다섯 단골의 이야기를 들어요.',
+      st: [
+        { name: '첫 번째 · 두 번째 단골', desc: '캠핑 요리와 자리 배치에 얽힌 사연을 알아봐요.', n: 2, coins: 450, exp: 34, gift: { label: '🔥 캠핑 랜턴 (가방)', bag: '캠핑 랜턴' } },
+        { name: '세 번째 · 네 번째 단골', desc: '단골들이 아끼는 물건의 유래를 맞혀요.', n: 2, coins: 550, exp: 44, gift: { label: '⛺ 캠핑 의자 (포코피아)', poko: '캠핑 의자', pokoIcon: '🪑' } },
+        { name: '다섯 번째 단골의 비밀', desc: '마지막 단골이 매주 캠핑장을 찾는 이유를 밝혀요.', n: 3, coins: 850, exp: 66, gift: { label: '칭호 「캠핑장 지기」', title: '캠핑장 지기' } }
+      ] },
+    { id: 'vs6', icon: '🌙', who: '기숙사 친구들', title: '기숙사 밤참 소동', sid: 'sci', desc: '한밤중 기숙사에서 사라진 밤참의 범인을 과학 지식으로 찾아요.',
+      st: [
+        { name: '사라진 푸딩', desc: '부엌의 흔적을 보고 냉장고 속 과학을 알아봐요.', n: 2, coins: 400, exp: 30, gift: { label: '🍮 푸딩 컵 (가방)', bag: '푸딩 컵' } },
+        { name: '층별 소음 지도', desc: '소리가 퍼지는 원리를 맞혀요.', n: 2, coins: 520, exp: 42, gift: { label: '🧊 미니 냉장고 (포코피아)', poko: '미니 냉장고', pokoIcon: '🧊' } },
+        { name: '밤참 재회', desc: '범인과 화해하고 다 같이 밤참을 나눠요.', n: 3, coins: 820, exp: 62, gift: { label: '칭호 「기숙사 요리사」', title: '기숙사 요리사' } }
+      ] },
+    { id: 'vs7', icon: '🔨', who: '작업장 반장들', title: '작업장 5종 반장 승급전', sid: 'sci', desc: '채집·요리·제작·건축·수리의 반장이 되기 위한 승급 시험을 통과해요.',
+      st: [
+        { name: '채집·요리 반장 시험', desc: '재료와 조리법에 대한 문제를 풀어요.', n: 2, coins: 450, exp: 34, gift: { label: '🥄 나무 국자 (가방)', bag: '나무 국자' } },
+        { name: '제작·건축 반장 시험', desc: '도구와 구조물의 원리를 맞혀요.', n: 2, coins: 580, exp: 45, gift: { label: '🧱 반장 완장 (가방)', bag: '반장 완장' } },
+        { name: '수리 반장 최종 시험', desc: '가장 어려운 수리 문제를 통과해요.', n: 3, coins: 950, exp: 74, gift: { label: '칭호 「작업장 반장」 · 포코피아 「작업대 선반」', title: '작업장 반장', poko: '작업대 선반', pokoIcon: '🛠️' } }
+      ] },
+    { id: 'vs8', icon: '🦉', who: '박물관장', title: '박물관 야간 전시 미스터리', sid: 'soc', desc: '밤마다 전시품의 자리가 바뀌는 박물관의 비밀을 풀어요.',
+      st: [
+        { name: '첫날 밤 · 화석실', desc: '화석 전시대의 단서를 살펴요.', n: 2, coins: 450, exp: 34, gift: { label: '🦴 미니 화석 (가방)', bag: '미니 화석' } },
+        { name: '둘째 밤 · 유물실', desc: '유물의 연대와 쓰임을 맞혀요.', n: 2, coins: 600, exp: 46, gift: { label: '🏺 고대 항아리 (포코피아)', poko: '고대 항아리', pokoIcon: '🏺' } },
+        { name: '셋째 밤 · 진실', desc: '전시품이 움직인 진짜 이유를 밝혀요.', n: 3, coins: 900, exp: 70, gift: { label: '칭호 「야간 박물관 탐정」', title: '야간 박물관 탐정' } }
+      ] },
+    { id: 'vs9', icon: '🗺️', who: '꼬마 포켓몬들', title: '꼬마 포켓몬의 보물지도', sid: 'math', desc: '꼬마 포켓몬들이 그린 보물지도를 따라 진짜 보물을 찾아요.',
+      st: [
+        { name: '지도 첫 구간 · 수수께끼 숲', desc: '방향과 거리 문제를 풀어 길을 찾아요.', n: 2, coins: 420, exp: 32, gift: { label: '🧩 지도 퍼즐 조각 (가방)', bag: '지도 퍼즐 조각' } },
+        { name: '지도 둘째 구간 · 돌미로', desc: '입구와 출구의 규칙을 찾아요.', n: 2, coins: 560, exp: 44, gift: { label: '📜 보물지도 두루마리 (가방)', bag: '보물지도 두루마리' } },
+        { name: '보물 상자 앞', desc: '마지막 암호를 풀어 보물을 열어요.', n: 3, coins: 900, exp: 72, gift: { label: '칭호 「꼬마 탐험대장」 · 포코피아 「보물 상자」', title: '꼬마 탐험대장', poko: '보물 상자', pokoIcon: '🧰' } }
+      ] },
+    { id: 'vs10', icon: '🎶', who: '합창단', title: '비 오는 날의 합창단', sid: 'eng', desc: '비 오는 날 우산 밑에서 부르는 합창단의 노래를 완성해요.',
+      st: [
+        { name: '가사 첫 소절', desc: '영어 가사의 알맞은 낱말을 골라요.', n: 2, coins: 450, exp: 34, gift: { label: '🎼 노래 악보 (가방)', bag: '노래 악보' } },
+        { name: '화음 맞추기', desc: '영어 단어의 뜻을 맞히며 화음을 쌓아요.', n: 2, coins: 580, exp: 46, gift: { label: '🎙️ 합창 마이크 (포코피아)', poko: '합창 마이크', pokoIcon: '🎤' } },
+        { name: '빗소리 피날레', desc: '마지막 소절을 완성해 합창을 마쳐요.', n: 3, coins: 900, exp: 74, gift: { label: '칭호 「합창단 지휘자」', title: '합창단 지휘자' } }
+      ] },
+    { id: 'vs11', icon: '🌷', who: '꽃섬 정령', title: '꽃섬 전설의 무지개 튤립', sid: 'sci', desc: '일곱 빛깔로 피는 전설의 무지개 튤립을 피워요.',
+      st: [
+        { name: '씨앗을 심어요', desc: '식물이 자라는 데 필요한 것을 맞혀요.', n: 2, coins: 450, exp: 34, gift: { label: '🌷 무지개 씨앗 (가방)', bag: '무지개 씨앗' } },
+        { name: '빛을 받아요', desc: '빛과 색깔에 대한 과학 문제를 풀어요.', n: 2, coins: 600, exp: 48, gift: { label: '🌈 무지개 화분 (포코피아)', poko: '무지개 화분', pokoIcon: '🌈' } },
+        { name: '무지개 튤립 개화', desc: '마지막 문제를 통과해 무지개 튤립을 피워요.', n: 3, coins: 1000, exp: 80, gift: { label: '칭호 「무지개 정원사」', title: '무지개 정원사' } }
+      ] },
+    { id: 'vs12', icon: '🎆', who: '섬 친구들 모두', title: '섬 축제 전야제 총출동', sid: 'kor', desc: '섬 축제 전야제 준비에 모두가 모여 마지막 문제를 풀어요.',
+      st: [
+        { name: '축제 준비물 점검', desc: '축제 준비물 목록을 꼼꼼히 확인해요.', n: 2, coins: 500, exp: 38, gift: { label: '🎈 축제 풍선 (가방)', bag: '축제 풍선' } },
+        { name: '불꽃놀이 준비', desc: '안전한 불꽃놀이 규칙을 맞혀요.', n: 2, coins: 650, exp: 50, gift: { label: '🎆 불꽃놀이 발사대 (포코피아)', poko: '불꽃놀이 발사대', pokoIcon: '🎆' } },
+        { name: '전야제 총출동', desc: '모두와 함께 전야제의 마지막 문제를 풀어요.', n: 3, coins: 1200, exp: 90, gift: { label: '칭호 「축제 총감독」', title: '축제 총감독' } }
+      ] }
+  ];
+  function v3SubProg(id) { v3Ensure5(); return Math.max(0, Math.min(V3_SUBS.find(function (x) { return x.id === id; }).st.length, (PS.subStory[id] | 0))); }
+  function v3GiveGift(g) {
+    if (!g) return '';
+    try {
+      if (g.bag) PS.bag[g.bag] = (PS.bag[g.bag] || 0) + 1;
+      if (g.title && PS.subTitles.indexOf(g.title) < 0) PS.subTitles.push(g.title);
+      if (g.poko && window.POKO && POKO.grant) POKO.grant(0, [{ name: g.poko, icon: g.pokoIcon || '🎁', n: 1 }]);
+    } catch (e) { }
+    return g.label || '';
+  }
+  function v3SubNext(id) {
+    const S0 = V3_SUBS.find(function (x) { return x.id === id; });
+    if (!S0) return;
+    const done = v3SubProg(id);
+    if (done >= S0.st.length) { toast('🎉 「' + S0.title + '」 이미 모두 마쳤어요!'); return; }
+    v3SubStageGo(id, done, function () { try { openV3Sub(); } catch (e) { } });
+  }
+  function v3SubStageGo(id, idx, after) {
+    const S0 = V3_SUBS.find(function (x) { return x.id === id; });
+    const st = S0 && S0.st[idx]; if (!st) return;
+    closeSubModal();
+    v3GateQuiz(S0.sid, st.n, S0.icon + ' ' + S0.title + ' · ' + st.name, function () {
+      v3Ensure5();
+      const before = v3SubProg(id);
+      if (before <= idx) PS.subStory[id] = idx + 1;
+      PS.coins = (PS.coins || 0) + st.coins;
+      gainExp(st.exp);
+      const got = v3GiveGift(st.gift);
+      const allDone = (PS.subStory[id] | 0) >= S0.st.length;
+      save(); updateHUD();
+      showDialog(S0.icon + ' ' + S0.title + ' — ' + st.name + ' 완료!', '학습 문제 ' + st.n + '개를 연속으로 맞혔어요!<br><b>+' + st.coins + ' 코인 · 경험치 +' + st.exp + '</b>' +
+        (got ? '<br>🎁 ' + got : '') + (allDone ? '<br><br>🏆 「' + S0.title + '」 완주! 칭호와 기념품을 받았어요.' : ''),
+        [{ label: '좋아!', run: function () { closeDialog(); try { if (after) after(); else updateHUD(); } catch (e) { } } }]);
+    }, function () { toast('❌ 아쉬워요! 서브 이야기도 문제 ' + st.n + '개를 연속으로 맞혀야 열려요 — 다시 도전!'); });
+  }
+
+  /* ── 아카데미 테라스탈 실습 미션 (학습 문제 → 실습 배틀 → 해금) ── */
+  function v3TeraMissionStart() {
+    v3Ensure5();
+    if (PS.teraUnlock) { toast('💎 테라스탈은 이미 해금됐어요 — 배틀에서 💎 테라스탈 버튼을 누르세요'); return; }
+    if (!PS.teraTrain.quiz) {
+      closeSubModal();
+      v3GateQuiz('sci', 2, '🎓 아카데미 테라스탈 실습', function () {
+        PS.teraTrain.quiz = 1; save(); updateHUD();
+        toast('✅ 실습 1단계 통과! 이제 실습 배틀을 이겨요');
+        try { openV3Sub(); } catch (e) { }
+      }, function () { toast('❌ 아쉬워요! 테라스탈 실습은 문제 2개를 연속으로 맞혀야 해요 — 다시 도전!'); });
+      return;
+    }
+    closeSubModal();
+    PS.teraTrain.battle = 1; save(); updateHUD();
+    startBattle({ id: 'pikachu', lv: 6, name: '테라스탈 실습 파트너 피카츄', kind: 'trainer',
+      trainer: { name: '테라스탈 교관', onWin: function () {
+        PS.teraUnlock = 1; PS.teraTrain.battle = 1; save(); updateHUD();
+        toast('💎 테라스탈 해금! 이제 배틀에서 💎 테라스탈을 쓸 수 있어요');
+        try { window.VIB && VIB.play('violet', 'bigwin'); } catch (eV) { }
+      } } });
+  }
+
+  /* ── 배틀 난이도 세분화 · 레벨 차 경험치 배수 ── */
+  function v3ExpMul(myLv, eLv) {
+    const d = (eLv || 1) - (myLv || 1);
+    if (d > 0) return Math.round(Math.min(2.0, 1.3 + 0.1 * (d - 1)) * 100) / 100;      /* 강한 상대 1.3 ~ 2.0배 */
+    if (d === 0) return 1;
+    return Math.round(Math.max(0.4, 0.7 - 0.05 * (-d - 1)) * 100) / 100;                 /* 약한 상대 0.7 ~ 0.4배 */
+  }
+  const V3_BATTLE_DIFF = {
+    wild: { hp: 1.0, atk: 1.0, tera: false, label: '야생' },
+    trainer: { hp: 1.05, atk: 1.0, tera: false, label: '일반 트레이너' },
+    gym: { hp: 1.18, atk: 1.08, tera: true, label: '체육관 관장' },
+    star: { hp: 1.16, atk: 1.06, tera: true, label: '스타단 두목' },
+    raid: { hp: 1.3, atk: 1.15, tera: true, label: '특급 레이드' },
+    zero: { hp: 1.25, atk: 1.12, tera: true, label: '에리어 제로' }
+  };
+  function v3ApplyBattleCfg(cfg) {
+    if (!battle.active || !battle.enemy) return;
+    const e = battle.enemy, m = PS.mon || {};
+    v3Ensure5();
+    const kind = cfg.kind || (cfg.wild ? 'wild' : 'trainer');
+    const D = V3_BATTLE_DIFF[kind] || V3_BATTLE_DIFF.trainer;
+    const lvGap = (e.lv || 1) - (m.lv || 1);
+    /* 타입 상성 — 상대 타입이 내 포켓몬 타입에 유리하면 조금 더 단단하게 */
+    let hpMul = D.hp, atkMul = D.atk;
+    try {
+      const myT = (PBY(m.id) || {}).type || ['노말'];
+      const eT = e.type || ['노말'];
+      if (eT[0] && myT[0] && eT[0] === myT[0]) hpMul *= 1.04;
+    } catch (eTp) { }
+    if (lvGap > 0) { hpMul *= (1 + Math.min(0.35, lvGap * 0.025)); atkMul *= (1 + Math.min(0.30, lvGap * 0.02)); }
+    else if (lvGap < 0) { hpMul *= Math.max(0.8, 1 + lvGap * 0.008); atkMul *= Math.max(0.82, 1 + lvGap * 0.01); }
+    /* 테라스탈 사용 여부 — 관장·두목·레이드는 체력 65% 이하에서 한 번 테라스탈 */
+    const useTera = !!D.tera && !cfg.wild && (cfg.tera !== false);
+    e.diffTag = D.label + (useTera ? ' · 테라스탈' : '') + (lvGap >= 3 ? ' · 강적' : (lvGap <= -3 ? ' · 약적' : ''));
+    e.maxHp = Math.max(1, Math.round(e.maxHp * hpMul)); e.hp = e.maxHp;
+    e.atkMul = atkMul;
+    e.teraAI = useTera; e.teraUsed = false;
+    battle.diff = { kind: kind, label: D.label, lvGap: lvGap, hpMul: hpMul, atkMul: atkMul, tera: useTera, expMul: v3ExpMul(m.lv, e.lv) };
+  }
+
+  /* ── 반복 탈피: 일일 특급 레이드 · 연승 배틀 타워 · 주간 팀 조합 미션 ── */
+  const V3_DAILY_RAIDS = [
+    { mon: 'charizard', name: '테라 불꽃 리자몽', tera: '불꽃' },
+    { mon: 'golduck', name: '테라 물 골덕', tera: '물' },
+    { mon: 'gengar', name: '테라 고스트 팬텀', tera: '고스트' },
+    { mon: 'alakazam', name: '테라 에스퍼 후디', tera: '에스퍼' },
+    { mon: 'snorlax', name: '테라 노말 잠만보', tera: '노말' },
+    { mon: 'lapras', name: '테라 얼음 라프라스', tera: '얼음' }
+  ];
+  function v3DailyRaid() {
+    const day = v3KstDay(), i = v3SeedNum('raid|' + day) % V3_DAILY_RAIDS.length;
+    const R = V3_DAILY_RAIDS[i];
+    v3Ensure5();
+    return { day: day, idx: i, mon: R.mon, name: R.name, tera: R.tera, lv: Math.max(10, Math.min(90, 12 + (topLevel() || 1) + (v3SeedNum(day) % 5))), done: PS.dailyRaid.day === day, reward: 900 + (topLevel() || 1) * 20 };
+  }
+  function v3DailyRaidStart() {
+    v3Ensure5();
+    const R = v3DailyRaid();
+    if (R.done) { toast('👑 오늘의 특급 레이드는 이미 완료했어요 — 내일 새로운 보스가 와요'); return; }
+    closeSubModal();
+    v3GateQuiz('math', 2, '👑 오늘의 특급 레이드 · ' + R.name, function () {
+      startBattle({ id: R.mon, lv: R.lv, name: R.name + ' (' + R.tera + ' 테라)', kind: 'raid', tera: true,
+        trainer: { name: '특급 레이드', onWin: function () {
+          v3Ensure5();
+          PS.dailyRaid = { day: v3KstDay(), done: 1 };
+          PS.coins += R.reward; gainExp(Math.round(60 + R.lv));
+          try { PS.bag['상처약'] = (PS.bag['상처약'] || 0) + 3; } catch (e) { }
+          save(); updateHUD();
+          toast('👑 오늘의 특급 레이드 격파! +' + R.reward + '코인 · 상처약 3개');
+          try { window.VIB && VIB.play('violet', 'bigwin'); } catch (eV) { }
+        } } });
+    }, function () { toast('❌ 아쉬워요! 특급 레이드는 문제 2개를 연속으로 맞혀야 도전할 수 있어요'); });
+  }
+  const V3_TOWER_MONS = ['geodude', 'machop', 'oddish', 'pikachu', 'gengar', 'golduck', 'lapras', 'alakazam', 'electrode', 'snorlax', 'charizard', 'dragonite'];
+  function v3TowerStart() {
+    v3Ensure5();
+    const f = Math.max(1, PS.tower.floor | 0);
+    closeSubModal();
+    const mon = V3_TOWER_MONS[(f - 1) % V3_TOWER_MONS.length];
+    const lv = Math.min(100, Math.max(5, Math.round(5 + f * 4 + (topLevel() || 1) * 0.4)));
+    startBattle({ id: mon, lv: lv, name: '탑 ' + f + '층 수호자 ' + ((PBY(mon) || {}).name || mon),
+      kind: f >= 10 ? 'gym' : 'trainer', tera: f >= 10,
+      trainer: { name: '연승 배틀 타워 ' + f + '층', onWin: function () {
+        v3Ensure5();
+        PS.tower.floor = f + 1; PS.tower.best = Math.max(PS.tower.best || 0, f + 1);
+        const rw = 150 + f * 40;
+        PS.coins += rw; gainExp(Math.round(20 + f * 4));
+        save(); updateHUD();
+        toast('🗼 배틀 타워 ' + f + '층 돌파! +' + rw + '코인 · 다음은 ' + (f + 1) + '층 (최고 ' + PS.tower.best + '층)');
+      } } });
+  }
+  const V3_WEEK_TEAMS = [
+    { type: '물', label: '물 타입 포켓몬을 덱에 넣고 배틀에서 1승', reward: 600 },
+    { type: '풀', label: '풀 타입 포켓몬을 덱에 넣고 배틀에서 1승', reward: 600 },
+    { type: '불꽃', label: '불꽃 타입 포켓몬을 덱에 넣고 배틀에서 1승', reward: 650 },
+    { type: '전기', label: '전기 타입 포켓몬을 덱에 넣고 배틀에서 1승', reward: 650 },
+    { type: '에스퍼', label: '에스퍼 타입 포켓몬을 덱에 넣고 배틀에서 1승', reward: 700 },
+    { type: '노말', label: '노말 타입 포켓몬을 덱에 넣고 배틀에서 1승', reward: 550 }
+  ];
+  function v3WeekTeam() {
+    const wk = v3KstWeek(); const W = V3_WEEK_TEAMS[v3SeedNum('team|' + wk) % V3_WEEK_TEAMS.length];
+    v3Ensure5();
+    return { week: wk, type: W.type, label: W.label, reward: W.reward, done: !!(PS.weekTeam && PS.weekTeam.week === wk && PS.weekTeam.done) };
+  }
+  function v3AfterWinBattle(e) {
+    try {
+      v3Ensure5();
+      /* 주간 팀 조합 미션 — 덱에 지정 타입이 있으면 완료 */
+      const T = v3WeekTeam();
+      if (!T.done) {
+        const has = (PS.party || []).some(function (m) {
+          const ts = ((PBY(m && m.id) || {}).type) || [];
+          return ts.indexOf(T.type) >= 0;
+        });
+        if (has) {
+          PS.weekTeam = { week: T.week, done: 1 };
+          PS.coins += T.reward; gainExp(50);
+          save(); updateHUD();
+          toast('🎯 주간 팀 조합 미션 달성! (' + T.type + ' 타입 포함) +' + T.reward + '코인');
+        }
+      }
+    } catch (err) { }
+  }
+  /* 필드 야생 배틀 — 가끔 깜짝 라이벌 난입 / 이로치(색이 다른) 찬스 */
+  function v3WildTwist(cfg) {
+    try {
+      if (!cfg || !cfg.wild) return cfg;
+      const r = Math.random();
+      if (r < 0.06) { cfg.rival = true; cfg.name = '라이벌 네모의 ' + cfg.name; }
+      else if (r < 0.12) { cfg.shiny = true; }
+    } catch (e) { }
+    return cfg;
+  }
+
+  /* ── 서브 이야기 · 반복 도전 창 ── */
+  let V3SUB_EL = null;
+  function closeSubModal() { if (V3SUB_EL && V3SUB_EL.parentNode) V3SUB_EL.parentNode.removeChild(V3SUB_EL); V3SUB_EL = null; }
+  function openV3Sub() {
+    v3Ensure5();
+    closeSubModal();
+    const d = el('div', 'p3-dialog'); d.style.zIndex = '60'; d.id = 'v3sub-dlg';
+    const card = el('div', 'dlg-card');
+    card.style.cssText = 'max-width:560px;width:94vw;max-height:88vh;overflow:auto';
+    d.appendChild(card); stage.appendChild(d); V3SUB_EL = d;
+    const T = v3WeekTeam(), R = v3DailyRaid(), tw = PS.tower;
+    let subHtml = V3_SUBS.map(function (S0) {
+      const done = v3SubProg(S0.id);
+      const all = done >= S0.st.length;
+      const cur = all ? null : S0.st[done];
+      return '<div class="p3p-row" style="align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px dashed #E6DAC4">' +
+        '<span class="ic" style="font-size:22px">' + S0.icon + '</span>' +
+        '<div class="tx" style="flex:1"><b>' + S0.title + '</b>' +
+        '<small style="display:block;color:#8A7A5E">' + S0.who + ' · ' + S0.sid.toUpperCase() + ' · ' + done + '/' + S0.st.length + '단계' + (all ? ' · ✅ 완료' : '') + '</small>' +
+        (cur ? '<small style="display:block;color:#6A5A3E">▶ ' + cur.name + ' — ' + cur.desc + '</small>' : '') +
+        '</div>' +
+        (all ? '<span class="p3p-note">🏆 완주</span>' : '<button class="btn" data-v3sub="' + S0.id + '" style="padding:7px 10px;font-size:12px">' + (done ? '이어하기' : '시작') + '</button>') +
+        '</div>';
+    }).join('');
+    card.innerHTML = '<h3>📘 바이올렛 서브 이야기 · 오늘의 도전</h3>' +
+      '<div class="dlg-body" style="font-size:12.5px;line-height:1.7">' +
+      '<div style="background:#FFF7E2;border:1px solid #EAD7A8;border-radius:12px;padding:10px;margin-bottom:8px">' +
+      '<b>🎓 아카데미 테라스탈 실습</b><br>' +
+      (PS.teraUnlock
+        ? '✅ 해금 완료 — 배틀에서 <b>💎 테라스탈</b> 버튼을 쓸 수 있어요.'
+        : '① 학습 문제 2개 연속 정답 ' + (PS.teraTrain.quiz ? '✅' : '⬜') + ' &nbsp; ② 실습 배틀 승리 ' + (PS.teraTrain.battle ? '✅' : '⬜') +
+          '<br><button class="btn primary" id="v3TeraBtn" style="margin-top:6px;padding:8px 12px;font-size:12.5px">' + (PS.teraTrain.quiz ? '⚔️ 실습 배틀 도전' : '📖 실습 문제 풀기 (2개)') + '</button>') +
+      '</div>' +
+      '<div style="background:#EEF6FF;border:1px solid #BFD8F0;border-radius:12px;padding:10px;margin-bottom:8px">' +
+      '<b>👑 오늘의 특급 레이드</b><br>' + R.name + ' · Lv.' + R.lv + ' · 보상 ' + R.reward + '코인' +
+      (R.done ? ' — ✅ 오늘 완료' : ' <button class="btn" id="v3RaidBtn" style="padding:6px 10px;font-size:12px">도전</button>') +
+      '</div>' +
+      '<div style="background:#F2ECFF;border:1px solid #D4C4F0;border-radius:12px;padding:10px;margin-bottom:8px">' +
+      '<b>🗼 연승 배틀 타워</b> — 지금 <b>' + Math.max(1, tw.floor | 0) + '층</b> · 최고 <b>' + (tw.best || 0) + '층</b> ' +
+      '<button class="btn" id="v3TowerBtn" style="padding:6px 10px;font-size:12px">도전</button>' +
+      '<br><small style="color:#7A6A8E">층이 올라갈수록 상대가 강해지고 보상도 커져요. 10층부터는 관장급(테라스탈)이 나와요.</small>' +
+      '</div>' +
+      '<div style="background:#EEF9EE;border:1px solid #BFE0BF;border-radius:12px;padding:10px;margin-bottom:10px">' +
+      '<b>🎯 주간 팀 조합 미션</b><br>' + T.label + ' · 보상 ' + T.reward + '코인' +
+      (T.done ? ' — ✅ 이번 주 완료' : '') +
+      '</div>' +
+      '<div class="p3p-sec">📚 서브 이야기 12편</div>' + subHtml +
+      '<div class="dlg-acts" style="margin-top:10px"><button id="v3subClose">닫기</button></div></div>';
+    card.querySelector('#v3subClose').addEventListener('click', closeSubModal);
+    const tb = card.querySelector('#v3TeraBtn'); if (tb) tb.addEventListener('click', v3TeraMissionStart);
+    const rb = card.querySelector('#v3RaidBtn'); if (rb) rb.addEventListener('click', v3DailyRaidStart);
+    const twb = card.querySelector('#v3TowerBtn'); if (twb) twb.addEventListener('click', v3TowerStart);
+    card.querySelectorAll('[data-v3sub]').forEach(function (b) {
+      b.addEventListener('click', function () { v3SubNext(b.getAttribute('data-v3sub')); });
+    });
+    return true;
+  }
+
   window.VIO = {
     /* 41차 — 다른 게임(뿌요테트) 보상을 바이올렛의 실제 코인·가방에 바로 넣고 저장한다 */
     grant: function (coins, items) {
@@ -27196,7 +27676,24 @@ window.HERO3D = (function () {
     chapterGate: function (ch) { v3ChapterGate(ch); return true; },
     storyInfo: function () { const st = mainState(); const q = mainQuest(); return { idx: st.idx, len: STORY.length, title: q ? q.title : null, c: q ? q.c : null, ch: q ? q.ch : null, chapter: PS.chapter, badges: PS.badges, stars: PS.stars, elite: PS.elite, gyms: V3_GYMS.length - 1, starBases: V3_STARS.length - 1, buildings: (W.buildings || []).filter(function (b) { return /^(gym|star)\d$/.test(b.id); }).map(function (b) { return { id: b.id, x: b.tx, y: b.ty, w: b.w, h: b.h, kind: b.kind }; }) }; },
     setIdx: function (i) { const st = mainState(); st.idx = Math.max(0, Math.min(STORY.length - 1, i | 0)); save(); updateHUD(); return st.idx; },
-    setStats: function (o) { Object.assign(PS, o || {}); save(); updateHUD(); return { badges: PS.badges, stars: PS.stars, elite: PS.elite, story: PS.story }; }
+    setStats: function (o) { Object.assign(PS, o || {}); save(); updateHUD(); return { badges: PS.badges, stars: PS.stars, elite: PS.elite, story: PS.story }; },
+    /* 5단계 검증용 — 서브 이야기 12편 · 테라스탈 실습 · 난이도/경험치 · 반복 도전 */
+    subList: function () { v3Ensure5(); return V3_SUBS.map(function (S0) { return { id: S0.id, title: S0.title, sid: S0.sid, stages: S0.st.length, done: v3SubProg(S0.id), gifts: S0.st.map(function (x) { return x.gift && x.gift.label; }) }; }); },
+    subOpen: function () { return openV3Sub(); },
+    subClose: function () { closeSubModal(); return true; },
+    subStart: function (id) { v3SubNext(id); return true; },
+    subStageGo: function (id, idx) { v3SubStageGo(id, idx); return true; },
+    subState: function () { v3Ensure5(); return { done: Object.assign({}, PS.subStory), titles: (PS.subTitles || []).slice(), teraUnlock: PS.teraUnlock, teraTrain: Object.assign({}, PS.teraTrain) }; },
+    teraMission: function () { v3TeraMissionStart(); return true; },
+    expMul: function (a, b) { return v3ExpMul(a, b); },
+    diffProbe: function (kind, lv, myLv) { return { kind: kind, def: V3_BATTLE_DIFF[kind] || null, expMul: v3ExpMul(myLv || 5, lv || 5) }; },
+    battleDiff: function () { return battle.diff || null; },
+    dailyRaid: function () { return v3DailyRaid(); },
+    dailyRaidStart: function () { v3DailyRaidStart(); return true; },
+    towerState: function () { v3Ensure5(); return Object.assign({}, PS.tower); },
+    towerStart: function () { v3TowerStart(); return true; },
+    weekTeam: function () { return v3WeekTeam(); },
+    subCheck: function () { return { open: !!(V3SUB_EL && V3SUB_EL.parentNode), text: V3SUB_EL ? V3SUB_EL.innerText.slice(0, 400) : '' }; }
   };
 })();
 
@@ -29658,6 +30155,9 @@ window.HERO3D = (function () {
         (skills ? '<ul class="hp-skills">' + skills + '</ul>' : '') +
         '<h4>👑 보스 특수 블록</h4><p>보스층에서는 <b>❄️ 얼음 블록</b>(두 번 터뜨려야 깨짐)과 <b>💣 시한폭탄</b>(숫자가 0이 되기 전에 옆을 터뜨려 치우지 않으면 3×3이 터지고 방해 1줄)이 내려와요.</p>' +
         '<h4>⏱️ 2분 타임어택 · 오늘의 미션</h4><p>2분 안에 목표 점수(<b>2,400점</b>)를 넘으면 보상! 오늘의 미션을 달성하면 <b>코인과 아이템</b>이 바로 포코피아·바이올렛의 코인·가방에 들어가요.</p>' +
+        '<h4>🏅 7단계 티어 · 승급전</h4><p>대전·기록 플레이로 <b>LP</b>를 모아 <b>브론즈 → 실버 → 골드 → 플래티넘 → 다이아 → 마스터 → 그랜드마스터</b>로 올라가요. LP가 가득 차면 설정 화면에서 <b>승급전</b>(목표 점수·연쇄 + 문제 연속 3정답)에 도전해요.</p>' +
+        '<h4>🥊 AI 라이벌 10명 · 랭킹 · 스킨</h4><p>성격과 패턴이 다른 라이벌 10명을 이기면 <b>격파 도장</b>을 받아요. 모드별 <b>TOP 10 랭킹</b>과 티어·연쇄로 여는 <b>블록 스킨</b>(별빛·보석·사탕)도 있어요.</p>' +
+        '<h4>⚡ 오늘의 특수 룰</h4><p>매일 바뀌어요 — <b>1.5배속 데이</b> · <b>정답 반사 데이</b> · <b>집중 과목 데이</b>. 점수 500 이상 또는 승리하면 보상을 받아요.</p>' +
         '<h4>🎖️ 모드</h4><p><b>자유 대전</b>은 캐릭터 AI와 방해 블록 공방, <b>1인 기록</b>은 최고 점수 도전, <b>2분 타임어택</b>은 제한 시간 점수전, <b>20층 스토리</b>는 층마다 다른 룰과 이야기가 있어요.</p>' +
         '</div></div>';
       (document.querySelector('.pz2-wrap') || document.body).appendChild(box);
@@ -30505,6 +31005,406 @@ window.HERO3D = (function () {
       }
     }, 220);
   });
+  /* ══════════ 5단계 — 뿌요&테트리스: 7단계 티어·승급전 · 모드별 TOP10 랭킹 · AI 라이벌 10명 · 페이스 바 · 스킨 · 오늘의 특수 룰 ══════════ */
+  const PZ5_KEYS = { tier: 'pokestudy.pztier.v1', rank: 'pokestudy.pzrank.v1', rivals: 'pokestudy.pzrivals.v1', skin: 'pokestudy.pzskin.v1', daily: 'pokestudy.pzdaily.v1' };
+  const PZ5_TIERS = [
+    { id: 'bronze', name: '브론즈', icon: '🥉', color: '#B87333', need: 100 },
+    { id: 'silver', name: '실버', icon: '🥈', color: '#8FA0B8', need: 160 },
+    { id: 'gold', name: '골드', icon: '🥇', color: '#D9A21B', need: 220 },
+    { id: 'platinum', name: '플래티넘', icon: '💠', color: '#36B5C8', need: 300 },
+    { id: 'diamond', name: '다이아', icon: '💎', color: '#5A8DFF', need: 400 },
+    { id: 'master', name: '마스터', icon: '👑', color: '#A35AFF', need: 520 },
+    { id: 'grandmaster', name: '그랜드마스터', icon: '🏆', color: '#FF7A3C', need: 0 }
+  ];
+  const PZ5_RIVALS = [
+    { id: 'rv1', name: '신출내기 렌', chara: 'ringo', diff: 0, tag: '느긋한 입문자', rate: 1.12, reward: 150 },
+    { id: 'rv2', name: '뿌요 소녀 미루', chara: 'amitie', diff: 0, tag: '연쇄 연습생', rate: 1.05, reward: 200 },
+    { id: 'rv3', name: '테트로 소년 티오', chara: 'tee', diff: 1, tag: '줄 맞춤사', rate: 1.0, reward: 250 },
+    { id: 'rv4', name: '파란 망토 아르', chara: 'arle', diff: 1, tag: '균형형', rate: 0.98, reward: 300 },
+    { id: 'rv5', name: '초록 바람 에스', chara: 'ess', diff: 1, tag: '수비형', rate: 0.95, reward: 350 },
+    { id: 'rv6', name: '보랏빛 마법사 마리', chara: 'mar', diff: 1, tag: '스킬 승부사', rate: 0.92, reward: 400 },
+    { id: 'rv7', name: '네모 정령 스퀘', chara: 'squares', diff: 2, tag: '차원의 수호자', rate: 0.9, reward: 450 },
+    { id: 'rv8', name: '불꽃 승부사 링', chara: 'ringo', diff: 2, tag: '공격형', rate: 0.86, reward: 500 },
+    { id: 'rv9', name: '얼음 여왕 아미', chara: 'amitie', diff: 2, tag: '냉정한 연쇄', rate: 0.83, reward: 600 },
+    { id: 'rv10', name: '전설의 그랜드 마스터', chara: 'mar', diff: 2, tag: '최강 라이벌', rate: 0.78, reward: 800 }
+  ];
+  const PZ5_SKINS = [
+    { id: 'basic', name: '기본', desc: '기본 색감', need: null },
+    { id: 'star', name: '별빛', desc: '티어 실버 달성', need: 'tier:1' },
+    { id: 'gem', name: '보석', desc: '티어 다이아 달성', need: 'tier:4' },
+    { id: 'candy', name: '사탕', desc: '최고 10연쇄 달성', need: 'chain:10' }
+  ];
+  function pz5KstDay() { try { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); } catch (e) { return '1970-01-01'; } }
+  function pz5Seed(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function pz5Read(key, def) { try { var o = JSON.parse(localStorage.getItem(key) || 'null'); return o && typeof o === 'object' ? o : def; } catch (e) { return def; } }
+  function pz5Write(key, o) { try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) { } }
+  function pz5TierState() {
+    var o = pz5Read(PZ5_KEYS.tier, { tier: 0, lp: 0, best: 0 });
+    o.tier = Math.max(0, Math.min(6, o.tier | 0)); o.lp = Math.max(0, o.lp | 0); o.best = Math.max(0, o.best | 0);
+    return o;
+  }
+  function pz5TierDef(i) { return PZ5_TIERS[Math.max(0, Math.min(6, i | 0))]; }
+  function pz5RankState() {
+    var o = pz5Read(PZ5_KEYS.rank, {});
+    var out = { solo: [], time: [], tetro: [], chain: [] };
+    Object.keys(out).forEach(function (k) { out[k] = Array.isArray(o[k]) ? o[k].slice(0, 10) : []; });
+    return out;
+  }
+  function pz5RivalState() { var o = pz5Read(PZ5_KEYS.rivals, { beaten: [] }); return { beaten: Array.isArray(o.beaten) ? o.beaten : [] }; }
+  function pz5SkinState() { var o = pz5Read(PZ5_KEYS.skin, { skin: 'basic' }); if (!PZ5_SKINS.some(function (s) { return s.id === o.skin; })) o.skin = 'basic'; return o; }
+  function pz5SkinUnlocked(sk) {
+    if (!sk.need) return true;
+    var t = pz5TierState(), best = readBest();
+    if (sk.need.indexOf('tier:') === 0) return t.tier >= parseInt(sk.need.slice(5), 10);
+    if (sk.need.indexOf('chain:') === 0) return (best.chain || 0) >= parseInt(sk.need.slice(6), 10);
+    return false;
+  }
+  function pz5DailyState() { var o = pz5Read(PZ5_KEYS.daily, {}); return { day: o.day || '', done: !!o.done }; }
+  function pz5DailyRule() {
+    var day = pz5KstDay(), i = pz5Seed('pz-rule|' + day) % 3;
+    var subs = ['kor', 'math', 'eng', 'sci', 'soc'];
+    var subj = subs[pz5Seed('pz-subj|' + day) % subs.length];
+    var names = { kor: '국어', math: '수학', eng: '영어', sci: '과학', soc: '사회' };
+    var R = i === 0 ? { id: 'speed', icon: '⚡', name: '1.5배속 데이', desc: '오늘은 낙하 속도가 1.5배 빨라요!' }
+      : i === 1 ? { id: 'reflect', icon: '🪞', name: '정답 반사 데이', desc: '문제를 맞히면 상대에게 방해 줄이 한 번 더 반사돼요!' }
+        : { id: 'subject', icon: '📚', name: names[subj] + ' 집중 데이', desc: '오늘은 ' + names[subj] + ' 문제만 나와요!', sid: subj, sname: names[subj] };
+    R.day = day; R.done = pz5DailyState().day === day;
+    return R;
+  }
+
+  /* 스킨·페이스바·티어 칩 CSS */
+  (function () {
+    if (document.getElementById('pz5-css')) return;
+    var st = document.createElement('style'); st.id = 'pz5-css';
+    st.textContent =
+      '.pz5-pace{margin:6px 10px 0;padding:7px 10px;border-radius:12px;background:rgba(10,18,40,.72);border:1px solid rgba(140,170,255,.35);font-size:11.5px;font-weight:800;color:#DFE8FF}' +
+      '.pz5-pace .lbl{display:flex;justify-content:space-between;gap:6px;align-items:center}' +
+      '.pz5-pace .lbl b{color:#FFD44F}' +
+      '.pz5-pace .trk{height:7px;border-radius:5px;background:#0B1430;overflow:hidden;margin-top:5px}' +
+      '.pz5-pace .trk i{display:block;height:100%;background:linear-gradient(90deg,#5FD8FF,#FFD44F);border-radius:5px;transition:width .25s}' +
+      '.pz5-pace.rec{border-color:#FFD44F;box-shadow:0 0 0 2px rgba(255,212,79,.25)}' +
+      '.pz5-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}' +
+      '.pz5-chip{font-size:10.5px;font-weight:900;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.1);color:#CFE2FF}' +
+      '.pz5-chip.daily{background:rgba(255,212,79,.18);color:#FFE39A}' +
+      '.pz5-chip.promo{background:rgba(255,90,160,.2);color:#FFB8D8}' +
+      '.pz5-x{margin:10px 12px 0;padding:10px 12px;border-radius:14px;background:rgba(10,18,40,.78);border:1px solid rgba(140,170,255,.35);color:#E8F0FF}' +
+      '.pz5-x h5{margin:0 0 6px;font-size:12.5px;font-weight:900;color:#FFE39A;letter-spacing:.2px}' +
+      '.pz5-x .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}' +
+      '.pz5-x .btn{background:#20305E;color:#EAF1FF;border:1px solid #5A73B8;border-radius:10px;padding:6px 9px;font-size:11.5px;font-weight:900;cursor:pointer}' +
+      '.pz5-x .btn.on{background:linear-gradient(180deg,#FFE07A,#F0A915);color:#3B2500;border-color:#FFF2BC}' +
+      '.pz5-x .btn:disabled{opacity:.45}' +
+      '.pz5-x .bt{background:#20305E;color:#EAF1FF;border:1px solid #5A73B8;border-radius:9px;padding:5px 8px;font-size:11px;font-weight:900;cursor:pointer}' +
+      '.pz5-x .bt.on{background:#FFD44F;color:#3B2500}' +
+      '.pz5-x .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}' +
+      '.pz5-x .rv{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.06);font-size:11px}' +
+      '.pz5-x .rv b{color:#FFF}' +
+      '.pz5-x .rv small{display:block;color:#9FB0D0;font-weight:700;font-size:9.5px}' +
+      '.pz5-x .rv.beat{background:rgba(90,220,140,.18);border:1px solid rgba(90,220,140,.5)}' +
+      '.pz5-x .rk{list-style:none;margin:4px 0 0;padding:0;font-size:11.5px}' +
+      '.pz5-x .rk li{display:flex;justify-content:space-between;gap:6px;padding:3px 4px;border-bottom:1px dashed rgba(140,170,255,.2)}' +
+      '.pz5-x .rk li.me{color:#FFD44F;font-weight:900}' +
+      '.pz5-x .lpbar{height:8px;border-radius:5px;background:#0B1430;overflow:hidden;margin:4px 0}' +
+      '.pz5-x .lpbar i{display:block;height:100%;background:linear-gradient(90deg,#FFD44F,#FF8A5C)}' +
+      '.pz5-skin-star .pz2-boardbox canvas{filter:hue-rotate(35deg) saturate(1.3) brightness(1.05)}' +
+      '.pz5-skin-gem .pz2-boardbox canvas{filter:hue-rotate(150deg) saturate(1.25) contrast(1.08)}' +
+      '.pz5-skin-candy .pz2-boardbox canvas{filter:hue-rotate(-30deg) saturate(1.4) brightness(1.08)}' +
+      '.pz5-skin-star .pz2-wrap,.pz5-skin-star{--pz5-skin:' + 'star}';
+    document.head.appendChild(st);
+  })();
+
+  /* ── 랭킹 기록 ── */
+  function pz5AddRank(st) {
+    if (!st) return null;
+    var R = pz5RankState();
+    var acc = st.quizDone ? Math.round((st.quizCorrect || 0) / st.quizDone * 100) : 0;
+    var entry = { score: Math.max(0, Math.round(st.score || 0)), chain: st.maxChain || 0, acc: acc,
+      time: st.timeMode ? Math.max(0, Math.round((120000 - (st.taLeft || 0)) / 1000)) : 0, at: Date.now(), kind: st.kind || 'mix' };
+    var boards = [];
+    if (st.timeMode) boards.push('time');
+    else if (!st.story) boards.push(st.kind === 'tetro' ? 'tetro' : 'solo');
+    boards.push('chain');
+    boards.forEach(function (b) {
+      if (b === 'chain') { R.chain.push({ score: entry.score, chain: entry.chain, acc: acc, at: entry.at, kind: entry.kind }); R.chain.sort(function (a, c) { return (c.chain - a.chain) || (c.score - a.score); }); R.chain = R.chain.slice(0, 10); }
+      else { R[b].push(entry); R[b].sort(function (a, c) { return (c.score - a.score) || (c.chain - a.chain); }); R[b] = R[b].slice(0, 10); }
+    });
+    pz5Write(PZ5_KEYS.rank, R);
+    return R;
+  }
+
+  /* ── 게임오버 훅: 티어 LP·승급전·라이벌 도장·일일 챌린지·랭킹 ── */
+  function pz5AfterGameOver(st, who) {
+    if (!st) return;
+    var win = who === 'win';
+    var best = readBest();
+    var T = pz5TierState();
+    /* 1) 랭킹 */
+    pz5AddRank(st);
+    /* 2) 티어 LP (스토리 제외, 모든 대전·기록) */
+    if (!st.story) {
+      var def = pz5TierDef(T.tier);
+      var gain = Math.max(5, Math.floor((st.score || 0) / 100)) + (st.maxChain || 0) * 8 + (win ? 25 : 0) + (st.quizCorrect || 0) * 2;
+      if (T.tier < 6) {
+        T.lp = Math.min(def.need, T.lp + gain);
+        if (T.lp >= def.need) { try { UI.toast('⬆️ ' + def.name + ' 승급전에 도전할 수 있어요! (설정 화면 · 🏅 티어)'); } catch (e) { } }
+      } else { T.lp = Math.min(999, T.lp + gain); }
+      T.best = Math.max(T.best, T.lp + T.tier * 1000);
+      pz5Write(PZ5_KEYS.tier, T);
+    }
+    /* 3) 승급전 판정 */
+    if (st.promo) {
+      var P = st.promo;
+      var passed = (st.score || 0) >= P.needScore && (st.maxChain || 0) >= P.needChain && (P.bestQ || 0) >= P.needQ;
+      var T2 = pz5TierState();
+      if (passed && T2.tier < 6) {
+        T2.tier++; T2.lp = 0; pz5Write(PZ5_KEYS.tier, T2);
+        try { UI.toast('🎉 승급 성공! ' + pz5TierDef(T2.tier).icon + ' ' + pz5TierDef(T2.tier).name + ' 달성!'); } catch (e) { }
+        try { S.addCoins(300); S.save(); } catch (e) { }
+      } else {
+        T2.lp = Math.floor(T2.lp * 0.6); pz5Write(PZ5_KEYS.tier, T2);
+        try { UI.toast('😢 승급전 실패 — 조건을 다시 확인하고 도전해요! (LP 일부 유지)'); } catch (e) { }
+      }
+      st.promoResult = passed;
+    }
+    /* 4) 라이벌 도장 */
+    if (st.rival && win) {
+      var V = pz5RivalState();
+      if (V.beaten.indexOf(st.rival) < 0) {
+        V.beaten.push(st.rival); pz5Write(PZ5_KEYS.rivals, V);
+        var rv = PZ5_RIVALS.find(function (x) { return x.id === st.rival; });
+        try { UI.toast('🥊 AI 라이벌 「' + (rv ? rv.name : st.rival) + '」 격파! 도장 획득 (+' + (rv ? rv.reward : 200) + '코인)'); } catch (e) { }
+        try { PUZ.grantRewards(rv ? rv.reward : 200, [], '라이벌 격파'); } catch (e) { }
+      }
+    }
+    /* 5) 오늘의 특수 룰 챌린지 */
+    try {
+      var D = pz5DailyRule();
+      if (!D.done && !st.story && ((st.score || 0) >= 500 || win)) {
+        pz5Write(PZ5_KEYS.daily, { day: D.day, done: true });
+        try { PUZ.grantRewards(250, [], '오늘의 특수 룰'); } catch (e) { }
+        try { UI.toast(D.icon + ' 오늘의 특수 룰 챌린지 달성! +250코인'); } catch (e) { }
+      }
+    } catch (e) { }
+    /* 6) 신기록 축하 */
+    if (st.score > best.score && best.score > 0) { try { window.VIB && VIB.play('pz', 'chain'); } catch (e) { } }
+  }
+
+  /* ── 렌더 후처리: 스킨·티어/룰 칩·페이스 바 ── */
+  function pz5PostRender() {
+    var st = PUZ.st;
+    if (!st) return;
+    var wrap = document.querySelector('.pz2-wrap');
+    if (!wrap) return;
+    var skin = pz5SkinState().skin;
+    ['basic', 'star', 'gem', 'candy'].forEach(function (s) { wrap.classList.toggle('pz5-skin-' + s, s === skin); });
+    /* 칩 + 페이스 바 */
+    var chips = wrap.querySelector('.pz2-chips');
+    var old = wrap.querySelector('.pz5-pace'); if (old) old.remove();
+    if (st.over) return;
+    var D = pz5DailyRule(), T = pz5TierState(), td = pz5TierDef(T.tier);
+    var best = (PUZ.best || readBest()).score || 0;
+    var paceHtml = '';
+    if (!st.story) {
+      if (st.score > best) {
+        paceHtml = '<div class="pz5-pace rec"><div class="lbl"><span>🎉 신기록 돌파!</span><b>' + st.score + '점</b></div><div class="trk"><i style="width:100%"></i></div></div>';
+        if (!st._recHit && best > 0) {
+          st._recHit = true;
+          try { UI.toast('🎉 신기록 돌파! ' + st.score + '점'); } catch (e) { }
+          try { window.VIB && VIB.play('pz', 'chain'); } catch (e) { }
+        }
+      } else {
+        var gap = Math.max(0, best - (st.score || 0));
+        var pct = best > 0 ? Math.max(2, Math.min(100, Math.round((st.score || 0) / best * 100))) : 100;
+        paceHtml = '<div class="pz5-pace"><div class="lbl"><span>🏁 내 최고 기록까지 <b>+' + gap + '점</b></span><span>' + (st.score || 0) + ' / ' + best + '점</span></div><div class="trk"><i style="width:' + (best > 0 ? pct : 100) + '%"></i></div></div>';
+      }
+    }
+    var extraChips = '<span class="pz5-chip">' + td.icon + ' ' + td.name + (T.tier < 6 ? ' · LP ' + T.lp + '/' + td.need : '') + '</span>' +
+      '<span class="pz5-chip daily">' + D.icon + ' ' + D.name + (D.done ? ' ✓' : '') + '</span>' +
+      (st.rival ? '<span class="pz5-chip">🥊 라이벌 ' + esc((PZ5_RIVALS.find(function (x) { return x.id === st.rival; }) || {}).name || st.rival) + '</span>' : '') +
+      (st.promo ? '<span class="pz5-chip promo">⬆️ 승급전 · ' + (st.score || 0) + '/' + st.promo.needScore + '점 · 연쇄 ' + (st.maxChain || 0) + '/' + st.promo.needChain + ' · 연속정답 ' + (st.promo.bestQ || 0) + '/' + st.promo.needQ + '</span>' : '');
+    if (chips) {
+      var ec = chips.querySelector('.pz5-chips'); if (ec) ec.remove();
+      var cdiv = document.createElement('span'); cdiv.className = 'pz5-chips'; cdiv.style.display = 'inline-flex'; cdiv.innerHTML = extraChips;
+      chips.appendChild(cdiv);
+    }
+    if (paceHtml) {
+      var pc = document.createElement('div'); pc.innerHTML = paceHtml;
+      var pnode = pc.firstChild;
+      if (chips && chips.parentNode) chips.parentNode.insertBefore(pnode, chips.nextSibling);
+      else wrap.appendChild(pnode);
+    }
+  }
+
+  /* ── 설정 화면 추가 UI: 티어·오늘의 룰·스킨·라이벌·랭킹 ── */
+  let PZ5_RANK_TAB = 'solo';
+  function pz5RankHtml() {
+    var R = pz5RankState(), tab = PZ5_RANK_TAB;
+    var tabs = [['solo', '1인 기록'], ['time', '2분 타임어택'], ['tetro', '테트리스'], ['chain', '최대 연쇄']];
+    var html = '<div class="row" style="margin-bottom:4px">' + tabs.map(function (t) {
+      return '<button class="bt' + (tab === t[0] ? ' on' : '') + '" data-pzrank="' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '</div><ol class="rk" id="pz5RankList">';
+    var list = R[tab] || [];
+    if (!list.length) html += '<li><span>아직 기록이 없어요 — 첫 기록의 주인공이 되어 보세요!</span></li>';
+    list.forEach(function (e, i) {
+      html += '<li' + (i === 0 ? ' class="me"' : '') + '><span>' + (i + 1) + '. ' + (tab === 'chain' ? (e.chain + '연쇄') : (e.score + '점')) + (e.acc != null ? ' · 정답률 ' + e.acc + '%' : '') + (e.time ? ' · ' + e.time + '초' : '') + '</span></li>';
+    });
+    html += '</ol>';
+    return html;
+  }
+  function pz5SetupHook() {
+    var scr = document.getElementById('scr-puzzle'); if (!scr) return;
+    var setup = scr.querySelector('.pz-setup'); if (!setup) return;
+    var old = setup.querySelector('.pz5-extra'); if (old) old.remove();
+    var T = pz5TierState(), td = pz5TierDef(T.tier), D = pz5DailyRule(), skin = pz5SkinState();
+    var V = pz5RivalState();
+    var lpPct = T.tier < 6 ? Math.round(T.lp / td.need * 100) : 100;
+    var promoReady = T.tier < 6 && T.lp >= td.need;
+    var skinBtns = PZ5_SKINS.map(function (s) {
+      var ok = pz5SkinUnlocked(s);
+      return '<button class="bt' + (skin.skin === s.id ? ' on' : '') + '" data-pzskin="' + s.id + '"' + (ok ? '' : ' disabled') + ' title="' + esc(s.desc) + '">' + (ok ? '' : '🔒 ') + s.name + '</button>';
+    }).join('');
+    var rvBtns = PZ5_RIVALS.map(function (r) {
+      var beat = V.beaten.indexOf(r.id) >= 0;
+      return '<div class="rv' + (beat ? ' beat' : '') + '"><div><b>' + (beat ? '✅ ' : '') + esc(r.name) + '</b><small>' + esc(r.tag) + ' · ' + DIFFS[r.diff].name + '</small></div>' +
+        '<button class="bt" data-pzrival="' + r.id + '">' + (beat ? '재대결' : '도전') + '</button></div>';
+    }).join('');
+    var extra = document.createElement('div');
+    extra.className = 'pz5-x pz5-extra';
+    extra.innerHTML =
+      '<h5>🏅 내 티어 — ' + td.icon + ' ' + td.name + (T.tier < 6 ? ' (LP ' + T.lp + ' / ' + td.need + ')' : ' (최고 티어!)') + '</h5>' +
+      '<div class="lpbar"><i style="width:' + lpPct + '%"></i></div>' +
+      (T.tier < 6 ? '<div class="row"><button class="btn' + (promoReady ? ' on' : '') + '" id="pz5Promo"' + (promoReady ? '' : ' disabled') + '>⬆️ 승급전 도전 — ' + (promoReady ? '목표 점수·연쇄 + 문제 연속 3정답!' : 'LP를 채우면 열려요') + '</button></div>' : '<div style="font-size:11px;color:#9FB0D0">7단계 최고 티어 — 그랜드마스터!</div>') +
+      '<div style="font-size:10.5px;color:#9FB0D0;margin-top:4px">브론즈 → 실버 → 골드 → 플래티넘 → 다이아 → 마스터 → 그랜드마스터</div>' +
+      '<h5 style="margin-top:10px">' + D.icon + ' 오늘의 특수 룰 — ' + esc(D.name) + (D.done ? ' ✓ 달성' : '') + '</h5>' +
+      '<div style="font-size:11.5px;color:#CFE2FF">' + esc(D.desc) + ' <span style="color:#9FB0D0">(점수 500 이상 또는 승리 시 +250코인)</span></div>' +
+      '<h5 style="margin-top:10px">🎨 블록 스킨</h5><div class="row">' + skinBtns + '</div>' +
+      '<h5 style="margin-top:10px">🥊 AI 라이벌 10명 격파 도장 (' + V.beaten.length + '/10)</h5><div class="rgrid">' + rvBtns + '</div>' +
+      '<h5 style="margin-top:10px">🏆 모드별 랭킹 TOP 10</h5>' + pz5RankHtml();
+    var foot = setup.querySelector('.pz-setup-foot');
+    if (foot) setup.insertBefore(extra, foot); else setup.appendChild(extra);
+    var pb = extra.querySelector('#pz5Promo');
+    if (pb) pb.addEventListener('click', function () { SND.tap(); pz5PromoStart(); });
+    extra.querySelectorAll('[data-pzskin]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        SND.tap();
+        var id = b.getAttribute('data-pzskin');
+        var sk = PZ5_SKINS.find(function (s) { return s.id === id; });
+        if (!sk || !pz5SkinUnlocked(sk)) { UI.toast('🔒 아직 잠긴 스킨이에요 — ' + (sk ? sk.desc : '')); return; }
+        pz5Write(PZ5_KEYS.skin, { skin: id });
+        UI.toast('🎨 스킨 「' + sk.name + '」 선택!');
+        pz5SetupHook();
+      });
+    });
+    extra.querySelectorAll('[data-pzrival]').forEach(function (b) {
+      b.addEventListener('click', function () { SND.tap(); pz5RivalStart(b.getAttribute('data-pzrival')); });
+    });
+    extra.querySelectorAll('[data-pzrank]').forEach(function (b) {
+      b.addEventListener('click', function () { SND.tap(); PZ5_RANK_TAB = b.getAttribute('data-pzrank'); pz5SetupHook(); });
+    });
+  }
+  function pz5PromoStart() {
+    var T = pz5TierState();
+    if (T.tier >= 6 || T.lp < pz5TierDef(T.tier).need) { UI.toast('승급전 조건이 아직이에요 — LP를 더 모아 주세요'); return; }
+    var td = pz5TierDef(T.tier);
+    PUZ.setup = { mode: 'solo', diff: Math.min(2, Math.max(1, T.tier)), opp: PUZ.setup.opp || 'amitie', kind: 'mix', rule: 'vs', chara: PUZ.setup.chara || 'ringo', storyRound: PUZ.setup.storyRound || 0, storyOpp: null };
+    PUZ._pz5Promo = { tier: T.tier, needScore: 1000 + T.tier * 500, needChain: 2 + Math.min(4, T.tier), needQ: 3 };
+    UI.toast('⬆️ ' + td.name + ' 승급전 시작! 목표 ' + PUZ._pz5Promo.needScore + '점 · 연쇄 ' + PUZ._pz5Promo.needChain + ' · 문제 3연속 정답');
+    PUZ.begin(PUZ.sid || (S.state && S.state.lastSubject) || 'kor');
+  }
+  function pz5RivalStart(id) {
+    var r = PZ5_RIVALS.find(function (x) { return x.id === id; }); if (!r) return;
+    PUZ._pz5Rival = r.id;
+    PUZ.setup = { mode: 'ai', diff: r.diff, opp: r.chara, kind: PUZ.setup.kind || 'mix', rule: 'vs', chara: (PUZ.setup.chara && PUZ.setup.chara !== r.chara) ? PUZ.setup.chara : (r.chara === 'ringo' ? 'amitie' : 'ringo'), storyRound: PUZ.setup.storyRound || 0, storyOpp: null };
+    PUZ.begin(PUZ.sid || (S.state && S.state.lastSubject) || 'kor');
+  }
+
+  /* ── PUZ 메서드 감싸기 ── */
+  (function () {
+    const _setup = PUZ.renderSetup;
+    PUZ.renderSetup = function () { const r = _setup.apply(this, arguments); try { pz5SetupHook(); } catch (e) { console.warn('pz5 setup', e); } return r; };
+    const _render = PUZ.render;
+    PUZ.render = function () { const r = _render.apply(this, arguments); try { pz5PostRender(); } catch (e) { console.warn('pz5 render', e); } return r; };
+    const _begin = PUZ.begin;
+    PUZ.begin = function (sid) {
+      var D = null; try { D = pz5DailyRule(); } catch (e) { }
+      if (D && D.id === 'subject' && D.sid) { this._pz5DailySubject = D.sid; sid = D.sid; this.sid = D.sid; }
+      else this._pz5DailySubject = null;
+      const r = _begin.call(this, sid);
+      const st = this.st;
+      if (st) {
+        st.dailyRule = D ? D.id : null;
+        if (this._pz5Promo) { st.promo = Object.assign({ qStreak: 0, bestQ: 0 }, this._pz5Promo); this._pz5Promo = null; }
+        if (this._pz5Rival) { st.rival = this._pz5Rival; const rv = PZ5_RIVALS.find(function (x) { return x.id === PUZ._pz5Rival; }); if (rv) { st.oppName = rv.name; st.rivalRate = rv.rate; } this._pz5Rival = null; }
+        if (D && D.id === 'subject' && D.sid) { st.subject = D.sid; }
+      }
+      return r;
+    };
+    const _loop = PUZ.loop;
+    PUZ.loop = function () {
+      const r = _loop.apply(this, arguments);
+      const st = this.st;
+      if (st && st.dailyRule === 'speed') {
+        /* ⚡ 1.5배속 데이 — 낙하·AI 간격을 1.5로 나눈다 */
+        try {
+          this.stopAll(); st.running = true;
+          const self = this;
+          const drop = Math.max(220, Math.round(DIFFS[st.diff].drop / 1.5));
+          this.timer = setInterval(function () { self.tick(); }, drop);
+          if (st.mode === 'ai') {
+            const aiMs = Math.max(300, Math.round(DIFFS[st.diff].ai / 1.5));
+            this.aiTimer = setInterval(function () { self.aiStep(); }, aiMs);
+          }
+        } catch (e) { }
+      }
+      return r;
+    };
+    const _answer = PUZ.answer;
+    PUZ.answer = function (i, btn) {
+      const st = this.st;
+      const wasAnswered = st && st.answered;
+      const r = _answer.apply(this, arguments);
+      if (st && !wasAnswered && st.answered) {
+        const good = i === (st.item || {}).a;
+        if (st.promo) {
+          if (good) { st.promo.qStreak = (st.promo.qStreak || 0) + 1; st.promo.bestQ = Math.max(st.promo.bestQ || 0, st.promo.qStreak); }
+          else st.promo.qStreak = 0;
+        }
+        if (good && st.dailyRule === 'reflect' && st.mode === 'ai') {
+          try { this.attackAI(1); st.msg = '🪞 정답 반사! 방해 줄이 상대에게 한 번 더 날아갔어요'; this.render(); } catch (e) { }
+        }
+      }
+      return r;
+    };
+    const _over = PUZ.gameOver;
+    PUZ.gameOver = function (who) {
+      const st = this.st;
+      const r = _over.apply(this, arguments);
+      try { if (st && st.over) pz5AfterGameOver(st, who); } catch (e) { console.warn('pz5 over', e); }
+      return r;
+    };
+  })();
+
+  /* 5단계 검증용 API */
+  window.PZ5 = {
+    tiers: function () { return PZ5_TIERS.map(function (t, i) { return { i: i, id: t.id, name: t.name, need: t.need }; }); },
+    tierState: function () { var T = pz5TierState(); return { tier: T.tier, name: pz5TierDef(T.tier).name, lp: T.lp, need: pz5TierDef(T.tier).need, promoReady: T.tier < 6 && T.lp >= pz5TierDef(T.tier).need }; },
+    setTier: function (tier, lp) { var T = pz5TierState(); T.tier = Math.max(0, Math.min(6, tier | 0)); T.lp = Math.max(0, lp | 0); pz5Write(PZ5_KEYS.tier, T); return pz5TierState(); },
+    promoStart: function () { pz5PromoStart(); return true; },
+    rivals: function () { var V = pz5RivalState(); return PZ5_RIVALS.map(function (r) { return { id: r.id, name: r.name, chara: r.chara, diff: r.diff, beaten: V.beaten.indexOf(r.id) >= 0 }; }); },
+    rivalStart: function (id) { pz5RivalStart(id); return true; },
+    markRival: function (id) { var V = pz5RivalState(); if (V.beaten.indexOf(id) < 0) { V.beaten.push(id); pz5Write(PZ5_KEYS.rivals, V); } return V; },
+    ranking: function () { return pz5RankState(); },
+    addTestRank: function (board, score, chain) { var R = pz5RankState(); R[board] = R[board] || []; R[board].push({ score: score, chain: chain || 0, acc: 90, at: Date.now(), kind: 'mix' }); R[board].sort(function (a, c) { return c.score - a.score; }); R[board] = R[board].slice(0, 10); pz5Write(PZ5_KEYS.rank, R); return R[board].length; },
+    skins: function () { return PZ5_SKINS.map(function (s) { return { id: s.id, name: s.name, unlocked: pz5SkinUnlocked(s) }; }); },
+    skin: function (id) { var s = PZ5_SKINS.find(function (x) { return x.id === id; }); if (!s || !pz5SkinUnlocked(s)) return false; pz5Write(PZ5_KEYS.skin, { skin: id }); return true; },
+    skinState: function () { return pz5SkinState(); },
+    dailyRule: function () { return pz5DailyRule(); },
+    setupHook: function () { pz5SetupHook(); return true; },
+    paceInfo: function () { var e = document.querySelector('.pz5-pace'); return e ? e.innerText.replace(/\s+/g, ' ').slice(0, 120) : null; },
+    forceOver: function (who) { try { PUZ.gameOver(who || 'win'); return true; } catch (e) { return String(e); } },
+    state: function () { var st = PUZ.st || {}; return { score: st.score, maxChain: st.maxChain, promo: st.promo || null, rival: st.rival || null, dailyRule: st.dailyRule || null, subject: st.subject, quizCorrect: st.quizCorrect, item: st.item ? { q: String(st.item.q).slice(0, 24) } : null }; }
+  };
+
+
   window.PUZZLE = PUZ;
   PUZ.closeTop = function () {
     const d = document.getElementById('pz-settings');
@@ -35289,6 +36189,7 @@ window.GLBCHAR = (function () {
   function addItem(name, icon, n, opts) {
     opts = opts || {};
     n = n || 1;
+    try { n = pkEventAdjust(name, icon, n, opts); } catch (eEv) { }   /* 5단계 — 오늘의 돌발 이벤트·제철 작물 보너스 */
     try {
       if (BLESS_G_NOW >= 0 && (performance.now() - BLESS_G_NOW) < 300 && !TOOL_GRADES[name] && slabBlessOn()) n = Math.max(1, Math.round(n * 1.5));
     } catch (eB2) { }
@@ -41180,7 +42081,7 @@ window.GLBCHAR = (function () {
     const d = diffCfg();
     /* 잠자리채를 들고 있으면 자동으로 잡힌다 */
     const toolBonus = net ? 1.18 : 0.85;
-    let p = net ? 1 : d.bugCatch * toolBonus * (1 - (bug.sp.rarity || 1) * 0.06) * (bug.flee > 0 ? 0.55 : 1);
+    let p = net ? 1 : d.bugCatch * toolBonus * (1 - (bug.sp.rarity || 1) * 0.06) * (bug.flee > 0 ? 0.55 : 1) * pkEventCatchMul();
     if (!useStamina(2)) return false;
     if (net) useHeldTool('net', 1);            /* 62차 — 잠자리채 내구도 −1 */
     if (Math.random() > p) {
@@ -41500,7 +42401,7 @@ window.GLBCHAR = (function () {
       return;
     }
     if (near.flee > 0) { toast('물고기가 놀라 도망갔어요!'); return; }
-    let p = d.fishCatch * (toolPerfOf('rod').catch || 1) * (1 - (near.sp.rarity || 1) * 0.06);   /* 62차 — 낚싯대 등급 */
+    let p = d.fishCatch * (toolPerfOf('rod').catch || 1) * (1 - (near.sp.rarity || 1) * 0.06) * pkEventCatchMul();   /* 62차 — 낚싯대 등급 · 5단계 이벤트·날씨 보정 */
     if (Math.random() > p) {
       near.flee = 2.0;
       toast('아깝다! ' + near.sp.name + '이(가) 도망갔어요');
@@ -41554,7 +42455,7 @@ window.GLBCHAR = (function () {
     const near = nearestFish(3.2);
     if (near) {
       if (near.flee > 0) { toast('물고기가 놀라 도망갔어요!'); return; }
-      let p = 0.55 + diffCfg().fishCatch * 0.35;
+      let p = Math.min(0.98, (0.55 + diffCfg().fishCatch * 0.35) * pkEventCatchMul());
       if (Math.random() > p) { near.flee = 2.0; toast('아깝다! ' + near.sp.name + '이(가) 도망갔어요'); SND.splash && SND.splash(); return; }
       const sp = near.sp;
       removeFish(near);
@@ -44098,6 +44999,7 @@ window.GLBCHAR = (function () {
       /* 84차 — 「👥 친구」 창을 HUD에서 바로 열 수 있게(예전에는 안내소 안에만 있었다) */
       '<button class="p3-mini" data-g="y" data-panel="friend" id="p3-friend" title="포켓몬 친구 (채용·구역·작업장·기숙사)"><i>👥</i><span class="lab">친구</span></button>' +
       '<button class="p3-mini" data-g="y" data-panel="mission" title="오늘의 미션"><i>📋</i><span class="lab">미션</span></button>' +
+      '<button class="p3-mini" data-g="y" data-panel="p5story" id="p3-p5story" title="서브 이야기 12편 · 오늘의 돌발 이벤트 · 주간 테마"><i>📘</i><span class="lab">이야기</span></button>' +
       '<button class="p3-mini" data-g="y" data-panel="learn" title="학습 빙고·칭호"><i>🎯</i><span class="lab">빙고</span></button>' +
       '<button class="p3-mini" data-g="m" data-panel="map" title="섬 지도"><i>🗺️</i><span class="lab">지도</span></button>' +
       '<button class="p3-mini" data-g="m" data-panel="craft" title="제작"><i>🔨</i><span class="lab">제작</span></button>' +
@@ -44174,6 +45076,7 @@ window.GLBCHAR = (function () {
 
   function updateHUD() {
     try { buildTick(); } catch (e) { }
+    try { p5Ensure(); } catch (e5u) { }
     /* 31차 — 체력이 30% 아래로 떨어지면 슬픈 표정(30초에 한 번만) */
     /* 49차 — 체력 대신 기력이 30% 아래로 떨어지면 쉬어야 한다는 표정 */
     try {
@@ -44185,7 +45088,9 @@ window.GLBCHAR = (function () {
     const hh = String(Math.floor(h)).padStart(2, '0'), mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
     let wIcon = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' }[PS.weather] || '☀️';
     if (PS.weather === 'clear' && (h >= 20 || h < 6)) wIcon = '🌙';
-    c.innerHTML = '📅 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ') ' + hh + ':' + mm + ' ' + wIcon + ' ' + CAT.seasonOf(d.getMonth() + 1);
+    let evTxt = '';
+    try { const ev0 = pokoEventToday(); evTxt = ' · ' + ev0.icon + ' ' + ev0.name; } catch (eEv0) { }
+    c.innerHTML = '📅 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ') ' + hh + ':' + mm + ' ' + wIcon + ' ' + CAT.seasonOf(d.getMonth() + 1) + evTxt;
     const lv = $('#p3-lv'); if (lv) lv.textContent = 'Lv.' + PS.level;
     const co = $('#p3-coin'); if (co) co.textContent = '🪙 ' + fmt(PS.coins);
     const st = $('#p3-st'); if (st) st.textContent = '⚡' + Math.round(PS.stamina);
@@ -44412,7 +45317,7 @@ window.GLBCHAR = (function () {
       skill: panelSkill, mission: panelMission, profile: panelProfile, status: panelStatus, album: panelAlbum,
       emote: panelEmote,
       process: panelProcess, friend: panelFriend, build: panelBuild, dye: panelDye, litter: panelLitter,
-      learn: panelLearn81
+      learn: panelLearn81, p5story: panelP5Story
     }[curPanel];
     p.innerHTML = '<div class="p3p-head"><b>' + panelTitle(curPanel) + '</b><button class="p3p-x" id="p3p-x" aria-label="닫기">✕</button></div><div class="p3p-body" id="p3p-body"></div>';
     p.querySelector('#p3p-x').addEventListener('click', function () { closePanel(); });
@@ -48354,6 +49259,7 @@ window.GLBCHAR = (function () {
       status: '📊 상태창', album: '🖼️ 사진 앨범', process: '🛠️ 재료 가공', friend: '👥 포켓몬 친구',
       build: '🏗️ 토목·건축', dye: '🎨 루브도의 가구·물품 색 바꾸기',
       learn: '🎯 학습 빙고 · 칭호 · 오답 복수전',
+      p5story: '📘 서브 이야기 · 오늘의 섬',
       litter: '🗑️ 어지르기 · 🧺 분류하기' }[n] || n;
   }
 
@@ -53593,6 +54499,26 @@ window.GLBCHAR = (function () {
         '· 건물을 옮기고 싶어요 → <b>Lv.30</b>부터 안내소·지도의 <b>「🏗️ 건물 옮기기」</b>(문제 1개 → 도면 배치).<br>' +
         '· 모은 물건이 안 보여요 → <b>📦 보관함</b> 또는 <b>집 수납장</b>을 확인해요.<br>' +
         '· 저장은? → 가방·설정의 <b>💾 저장하기</b>. 작업장·기숙사·친구 설정은 모두 저장되고 재입장해도 그대로예요.'
+    },
+    /* 5단계 — 서브 이야기 12편 · 오늘의 돌발 이벤트 · 주간 꾸미기 테마 */
+    {
+      id: 'story5', t: '⑪ 서브 이야기 · 오늘의 섬', h:
+        '<b>📘 서브 이야기 12편</b><br>' +
+        '· 화면 오른쪽 <b>📘 이야기</b> 버튼에서 <b>서브 이야기 12편</b>을 열 수 있어요(각 2~3단계).<br>' +
+        '· 단계마다 <b>학습 문제를 연속으로 맞히면</b> 코인·경험치와 함께 <b>칭호·가구·레시피·기념품</b>을 받아요.<br>' +
+        '· 받은 가구는 가방에 들어오고, 칭호는 이야기 창 위에 모여요.<br><br>' +
+
+        '<b>🎉 오늘의 돌발 이벤트</b><br>' +
+        '· 날짜마다 하나씩 바뀌어요 — <b>🌾 대풍년</b>(작물·과일 수확 +1) / <b>🌠 황금 유성우</b>(별조각·광석 +1) / <b>🧳 갑작스런 상인</b>(오늘만 특별 상품) / <b>🦋 희귀 곤충·물고기 출현일</b>(포획 확률 25%↑).<br>' +
+        '· 오늘의 이벤트는 화면 위 날짜 옆과 <b>📘 이야기</b> 창에서 확인해요.<br><br>' +
+
+        '<b>🌦️ 계절 · 날씨</b><br>' +
+        '· 계절마다 <b>제철 작물</b>을 거두면 1개를 더 받아요(봄 딸기·양파 / 여름 수박·옥수수 / 가을 고구마·감 / 겨울 무·배추).<br>' +
+        '· <b>비 오는 날</b>은 물고기·곤충을 잡을 확률이 15% 올라가요.<br><br>' +
+
+        '<b>🎨 주간 꾸미기 테마 의뢰</b><br>' +
+        '· 매주 테마가 바뀌어요(바다 카페 · 별빛 캠핑촌 · 꽃밭 정원 · 미니 박물관).<br>' +
+        '· 테마에 맞는 가구·물품을 <b>2개 이상</b> 배치하고 심사 문제를 맞히면 <b>800코인 · 경험치 · 새 레시피</b>를 받아요.'
     }
   ];
   let GUIDE_TAB = 'start';
@@ -61097,6 +62023,341 @@ window.GLBCHAR = (function () {
       }
     };
   } catch (e) { }
+
+  /* ══════════ 5단계 — 포코피아: 서브 이야기 12편 · 오늘의 돌발 이벤트 · 계절·날씨 연동 · 주간 꾸미기 테마 ══════════ */
+  function p5KstDay() { try { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); } catch (e) { return '1970-01-01'; } }
+  function p5KstWeek() {
+    try {
+      var t = new Date(Date.now() + 9 * 3600 * 1000);
+      var d = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()));
+      var w = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() - w + 1);
+      return d.toISOString().slice(0, 10);
+    } catch (e) { return '1970-01-05'; }
+  }
+  function p5SeedNum(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function p5Ensure() {
+    if (!PS) return;
+    if (!PS.p5 || typeof PS.p5 !== 'object') PS.p5 = {};
+    if (!PS.p5.story || typeof PS.p5.story !== 'object') PS.p5.story = {};
+    if (!Array.isArray(PS.p5.titles)) PS.p5.titles = [];
+    if (!Array.isArray(PS.p5.goods)) PS.p5.goods = [];
+    if (!PS.p5.week || typeof PS.p5.week !== 'object') PS.p5.week = {};
+  }
+
+  /* ── 서브 이야기 12편 (각 2~3단계 · 학습 문제 연속 정답 + 고유 보상: 칭호·가구·레시피·기념품) ── */
+  const P5_SUBS = [
+    { id: 'ps1', icon: '👗', who: '님피아', title: '님피아의 사계절 패션쇼', sid: 'kor', desc: '사계절 무대 의상을 준비하는 님피아의 패션쇼를 도와요.',
+      st: [
+        { name: '봄 무대 의상', desc: '봄꽃 리본과 스카프를 고르는 님피아의 문제를 풀어요.', n: 2, coins: 400, exp: 30, gift: { item: ['봄꽃 리본', '🎀', '기념품'] } },
+        { name: '여름 바다 무대', desc: '여름 컬렉션의 색과 소재를 맞혀요.', n: 2, coins: 500, exp: 40, gift: { item: ['여름 밀짚모자', '👒', '기념품'], recipe: 'craft' } },
+        { name: '사계절 피날레', desc: '네 계절이 어우러진 피날레 무대를 완성해요.', n: 3, coins: 800, exp: 60, gift: { title: '패션 큐레이터', item: ['무대 조명 스탠드', '💡', '가구'] } }
+      ] },
+    { id: 'ps2', icon: '📮', who: '두르보', title: '두르보의 분실된 우체통 & 비밀 펜팔', sid: 'kor', desc: '사라진 우체통과 오래된 편지 속 비밀 펜팔의 정체를 찾아요.',
+      st: [
+        { name: '사라진 우체통', desc: '동네 곳곳에 남은 단서를 읽고 우체통의 행방을 쫓아요.', n: 2, coins: 450, exp: 32, gift: { item: ['빈티지 편지지', '✉️', '기념품'] } },
+        { name: '봉인이 다른 편지들', desc: '편지 봉인의 차이를 맞혀요.', n: 2, coins: 550, exp: 42, gift: { item: ['빨간 우체통 모형', '📮', '가구'] } },
+        { name: '비밀 펜팔의 정체', desc: '마지막 편지를 읽고 펜팔의 정체를 밝혀요.', n: 3, coins: 850, exp: 65, gift: { title: '편지 친구', recipe: 'craft' } }
+      ] },
+    { id: 'ps3', icon: '🎨', who: '루브도', title: '루브도의 사라진 벽화 4조각', sid: 'kor', desc: '박물관 벽화에서 떨어져 나간 4조각을 맞춰 원래 그림을 복원해요.',
+      st: [
+        { name: '첫 번째 조각 · 하늘', desc: '벽화 윗부분에 남은 색과 문양을 맞혀요.', n: 2, coins: 400, exp: 30, gift: { item: ['붓 붂음', '🖌️', '기념품'] } },
+        { name: '두 번째 조각 · 숲', desc: '벽화 속 숲과 동물을 알아봐요.', n: 2, coins: 500, exp: 40, gift: { item: ['벽화 액자', '🖼️', '가구'], recipe: 'craft' } },
+        { name: '세 번째 · 네 번째 조각', desc: '마지막 두 조각을 맞춰 벽화를 완성해요.', n: 3, coins: 900, exp: 70, gift: { title: '벽화 복원가' } }
+      ] },
+    { id: 'ps4', icon: '🍾', who: '라프라스', title: '라프라스와 7개의 표류병 (수학 암호)', sid: 'math', desc: '바다를 떠다니던 표류병 7개의 수학 암호를 풀어요.',
+      st: [
+        { name: '표류병 1·2·3', desc: '암호 숫자 사이의 규칙을 찾아요.', n: 2, coins: 450, exp: 32, gift: { item: ['파란 표류병', '🍾', '기념품'] } },
+        { name: '표류병 4·5·6', desc: '조금 더 어려운 수학 암호에 도전해요.', n: 2, coins: 600, exp: 46, gift: { item: ['나침반 조각', '🧭', '기념품'], recipe: 'craft' } },
+        { name: '마지막 표류병 7', desc: '7번째 병의 보물 좌표를 완성해요.', n: 3, coins: 1000, exp: 80, gift: { title: '암호 해독가', item: ['조개 분수대', '⛲', '가구'] } }
+      ] },
+    { id: 'ps5', icon: '🏕️', who: '캠핑장 단골 5인', title: '주 1회 캠핑장 단골 5인의 사연', sid: 'soc', desc: '캠핑장에 매주 찾아오는 다섯 단골의 이야기를 들어요.',
+      st: [
+        { name: '첫 번째 · 두 번째 단골', desc: '캠핑 요리와 자리 배치에 얽힌 사연을 알아봐요.', n: 2, coins: 450, exp: 34, gift: { item: ['캠핑 랜턴', '🔥', '기념품'] } },
+        { name: '세 번째 · 네 번째 단골', desc: '단골들이 아끼는 물건의 유래를 맞혀요.', n: 2, coins: 550, exp: 44, gift: { item: ['캠핑 의자', '🪑', '가구'], recipe: 'cook' } },
+        { name: '다섯 번째 단골의 비밀', desc: '마지막 단골이 매주 캠핑장을 찾는 이유를 밝혀요.', n: 3, coins: 850, exp: 66, gift: { title: '캠핑장 지기' } }
+      ] },
+    { id: 'ps6', icon: '🌙', who: '기숙사 친구들', title: '기숙사 밤참 소동', sid: 'sci', desc: '한밤중 기숙사에서 사라진 밤참의 범인을 과학 지식으로 찾아요.',
+      st: [
+        { name: '사라진 푸딩', desc: '부엌의 흔적을 보고 냉장고 속 과학을 알아봐요.', n: 2, coins: 400, exp: 30, gift: { item: ['푸딩 컵', '🍮', '기념품'], recipe: 'cook' } },
+        { name: '층별 소음 지도', desc: '소리가 퍼지는 원리를 맞혀요.', n: 2, coins: 520, exp: 42, gift: { item: ['미니 냉장고', '🧊', '가구'] } },
+        { name: '밤참 재회', desc: '범인과 화해하고 다 같이 밤참을 나눠요.', n: 3, coins: 820, exp: 62, gift: { title: '기숙사 요리사' } }
+      ] },
+    { id: 'ps7', icon: '🔨', who: '작업장 반장들', title: '작업장 5종 반장 승급전', sid: 'sci', desc: '채집·요리·제작·건축·수리의 반장이 되기 위한 승급 시험을 통과해요.',
+      st: [
+        { name: '채집·요리 반장 시험', desc: '재료와 조리법에 대한 문제를 풀어요.', n: 2, coins: 450, exp: 34, gift: { item: ['나무 국자', '🥄', '기념품'] } },
+        { name: '제작·건축 반장 시험', desc: '도구와 구조물의 원리를 맞혀요.', n: 2, coins: 580, exp: 45, gift: { item: ['반장 완장', '🧱', '기념품'], recipe: 'craft' } },
+        { name: '수리 반장 최종 시험', desc: '가장 어려운 수리 문제를 통과해요.', n: 3, coins: 950, exp: 74, gift: { title: '작업장 반장', item: ['작업대 선반', '🛠️', '가구'] } }
+      ] },
+    { id: 'ps8', icon: '🦉', who: '박물관장', title: '박물관 야간 전시 미스터리', sid: 'soc', desc: '밤마다 전시품의 자리가 바뀌는 박물관의 비밀을 풀어요.',
+      st: [
+        { name: '첫날 밤 · 화석실', desc: '화석 전시대의 단서를 살펴요.', n: 2, coins: 450, exp: 34, gift: { item: ['미니 화석', '🦴', '기념품'] } },
+        { name: '둘째 밤 · 유물실', desc: '유물의 연대와 쓰임을 맞혀요.', n: 2, coins: 600, exp: 46, gift: { item: ['고대 항아리', '🏺', '가구'], recipe: 'craft' } },
+        { name: '셋째 밤 · 진실', desc: '전시품이 움직인 진짜 이유를 밝혀요.', n: 3, coins: 900, exp: 70, gift: { title: '야간 박물관 탐정' } }
+      ] },
+    { id: 'ps9', icon: '🗺️', who: '꼬마 포켓몬들', title: '꼬마 포켓몬의 보물지도', sid: 'math', desc: '꼬마 포켓몬들이 그린 보물지도를 따라 진짜 보물을 찾아요.',
+      st: [
+        { name: '지도 첫 구간 · 수수께끼 숲', desc: '방향과 거리 문제를 풀어 길을 찾아요.', n: 2, coins: 420, exp: 32, gift: { item: ['지도 퍼즐 조각', '🧩', '기념품'] } },
+        { name: '지도 둘째 구간 · 돌미로', desc: '입구와 출구의 규칙을 찾아요.', n: 2, coins: 560, exp: 44, gift: { item: ['보물지도 두루마리', '📜', '기념품'], recipe: 'craft' } },
+        { name: '보물 상자 앞', desc: '마지막 암호를 풀어 보물을 열어요.', n: 3, coins: 900, exp: 72, gift: { title: '꼬마 탐험대장', item: ['보물 상자', '🧰', '가구'] } }
+      ] },
+    { id: 'ps10', icon: '🎶', who: '합창단', title: '비 오는 날의 합창단', sid: 'eng', desc: '비 오는 날 우산 밑에서 부르는 합창단의 노래를 완성해요.',
+      st: [
+        { name: '가사 첫 소절', desc: '영어 가사의 알맞은 낱말을 골라요.', n: 2, coins: 450, exp: 34, gift: { item: ['노래 악보', '🎼', '기념품'] } },
+        { name: '화음 맞추기', desc: '영어 단어의 뜻을 맞히며 화음을 쌓아요.', n: 2, coins: 580, exp: 46, gift: { item: ['합창 마이크', '🎤', '가구'], recipe: 'craft' } },
+        { name: '빗소리 피날레', desc: '마지막 소절을 완성해 합창을 마쳐요.', n: 3, coins: 900, exp: 74, gift: { title: '합창단 지휘자' } }
+      ] },
+    { id: 'ps11', icon: '🌷', who: '꽃섬 정령', title: '꽃섬 전설의 무지개 튤립', sid: 'sci', desc: '일곱 빛깔로 피는 전설의 무지개 튤립을 피워요.',
+      st: [
+        { name: '씨앗을 심어요', desc: '식물이 자라는 데 필요한 것을 맞혀요.', n: 2, coins: 450, exp: 34, gift: { item: ['무지개 씨앗', '🌷', '기념품'] } },
+        { name: '빛을 받아요', desc: '빛과 색깔에 대한 과학 문제를 풀어요.', n: 2, coins: 600, exp: 48, gift: { item: ['무지개 화분', '🌈', '가구'] } },
+        { name: '무지개 튤립 개화', desc: '마지막 문제를 통과해 무지개 튤립을 피워요.', n: 3, coins: 1000, exp: 80, gift: { title: '무지개 정원사', recipe: 'craft' } }
+      ] },
+    { id: 'ps12', icon: '🎆', who: '섬 친구들 모두', title: '섬 축제 전야제 총출동', sid: 'kor', desc: '섬 축제 전야제 준비에 모두가 모여 마지막 문제를 풀어요.',
+      st: [
+        { name: '축제 준비물 점검', desc: '축제 준비물 목록을 꼼꼼히 확인해요.', n: 2, coins: 500, exp: 38, gift: { item: ['축제 풍선', '🎈', '기념품'] } },
+        { name: '불꽃놀이 준비', desc: '안전한 불꽃놀이 규칙을 맞혀요.', n: 2, coins: 650, exp: 50, gift: { item: ['불꽃놀이 발사대', '🎆', '가구'], recipe: 'cook' } },
+        { name: '전야제 총출동', desc: '모두와 함께 전야제의 마지막 문제를 풀어요.', n: 3, coins: 1200, exp: 90, gift: { title: '축제 총감독' } }
+      ] }
+  ];
+  function p5Prog(id) { p5Ensure(); const S0 = P5_SUBS.find(function (x) { return x.id === id; }); return Math.max(0, Math.min(S0.st.length, PS.p5.story[id] | 0)); }
+  function p5Ask(sid, cb, label) {
+    const qopt = { hard: (window.STORE && STORE.diff && STORE.diff() === 'hard'), gameId: 'poko' };
+    const go = function (q) {
+      if (q && window.QUIZ && QUIZ.ask) QUIZ.ask(q, function (ok) { cb(!!ok); }, label || '포코피아 서브 이야기');
+      else cb(true);
+    };
+    if (window.QUIZ && QUIZ.readyFor && QUIZ.nextAsync && !QUIZ.readyFor(sid)) {
+      toast('📚 문제 은행 불러오는 중…');
+      QUIZ.nextAsync(sid, qopt).then(go).catch(function () { go(null); });
+      return;
+    }
+    go(window.QUIZ && QUIZ.next ? QUIZ.next(sid, qopt) : null);
+  }
+  function p5Gate(sid, n, label, onPass, onFail) {
+    let pass = 0;
+    const ask = function () {
+      p5Ask(sid, function (ok) {
+        if (!ok) { pass = 0; if (onFail) onFail(); else toast('❌ 아쉬워요! 문제 ' + n + '개를 연속으로 맞혀야 열려요 — 처음부터 다시!'); return; }
+        pass++;
+        if (pass < n) { toast('✅ ' + pass + ' / ' + n + ' — 다음 문제!'); ask(); return; }
+        onPass();
+      }, label);
+    };
+    ask();
+  }
+  function p5GiveGift(g) {
+    if (!g) return '';
+    const out = [];
+    try {
+      if (g.item) {
+        const r = addItem(g.item[0], g.item[1] || '🎁', 1, { cat: g.item[2] || '기념품' });
+        if (r && r.ok) out.push(g.item[1] + ' ' + g.item[0] + ' (가방)');
+        else { try { dropToGround(g.item[0], g.item[1] || '🎁', 1, g.item[2] || '기념품'); out.push(g.item[0] + ' (땅에 놓음)'); } catch (e) { } }
+      }
+      if (g.title) { if (PS.p5.titles.indexOf(g.title) < 0) PS.p5.titles.push(g.title); out.push('🏅 칭호 「' + g.title + '」'); }
+      if (g.recipe) { try { const got = unlockRandomRecipe(g.recipe === 'cook' ? 'cook' : 'craft', 1); if (got) out.push('📖 새 레시피 ' + got + '개'); } catch (e) { } }
+    } catch (e) { }
+    return out.join(' · ');
+  }
+  function p5StageGo(id, idx, after) {
+    const S0 = P5_SUBS.find(function (x) { return x.id === id; });
+    const st = S0 && S0.st[idx]; if (!st) return;
+    try { if (curPanel) closePanel(true); } catch (e) { }
+    p5Gate(S0.sid, st.n, S0.icon + ' ' + S0.title + ' · ' + st.name, function () {
+      p5Ensure();
+      const before = p5Prog(id);
+      if (before <= idx) PS.p5.story[id] = idx + 1;
+      PS.coins = (PS.coins || 0) + st.coins;
+      try { addExp(st.exp); } catch (e) { }
+      const got = p5GiveGift(st.gift);
+      const allDone = (PS.p5.story[id] | 0) >= S0.st.length;
+      saveState();
+      if (window.POKO && POKO._sync) { try { POKO._sync(); } catch (e) { } }
+      try { updateHUD(); } catch (e) { }
+      showDialog(S0.icon + ' ' + S0.title + ' — ' + st.name + ' 완료!', '학습 문제 ' + st.n + '개를 연속으로 맞혔어요!<br><b>+' + st.coins + ' 코인 · 경험치 +' + st.exp + '</b>' +
+        (got ? '<br>🎁 ' + got : '') + (allDone ? '<br><br>🏆 「' + S0.title + '」 완주! 칭호와 선물을 받았어요.' : ''),
+        [{ label: '좋아!', run: function () { closeDialog(); try { if (after) after(); } catch (e) { } } }]);
+    }, function () { toast('❌ 아쉬워요! 서브 이야기도 문제 ' + st.n + '개를 연속으로 맞혀야 열려요 — 다시 도전!'); });
+  }
+  function p5SubNext(id) {
+    const S0 = P5_SUBS.find(function (x) { return x.id === id; });
+    if (!S0) return;
+    const done = p5Prog(id);
+    if (done >= S0.st.length) { toast('🎉 「' + S0.title + '」 이미 모두 마쳤어요!'); return; }
+    p5StageGo(id, done, function () { try { openPanel('p5story'); } catch (e) { } });
+  }
+
+  /* ── 오늘의 돌발 이벤트 (KST 날짜 로테이션: 대풍년 / 황금 유성우 / 갑작스런 상인 / 희귀 곤충·물고기 출현일) ── */
+  const P5_EVENTS = [
+    { id: 'harvest', icon: '🌾', name: '대풍년', desc: '오늘은 작물·과일을 수확할 때마다 1개씩 더 얻어요!' },
+    { id: 'meteor', icon: '🌠', name: '황금 유성우', desc: '오늘은 별조각·광석을 캘 때마다 1개씩 더 얻어요!' },
+    { id: 'merchant', icon: '🧳', name: '갑작스런 상인', desc: '지나가던 상인이 오늘만 특별한 물건을 싸게 팔아요!' },
+    { id: 'rare', icon: '🦋', name: '희귀 곤충·물고기 출현일', desc: '오늘은 곤충과 물고기를 잡을 확률이 25% 올라가요!' }
+  ];
+  function pokoEventToday() {
+    const day = p5KstDay();
+    const E = P5_EVENTS[p5SeedNum('pk-event|' + day) % P5_EVENTS.length];
+    return { id: E.id, icon: E.icon, name: E.name, desc: E.desc, day: day };
+  }
+  const P5_MERCHANT_GOODS = [
+    { name: '별조각', icon: '⭐', price: 120, n: 2 }, { name: '수정', icon: '💎', price: 160, n: 1 }, { name: '희귀 버섯', icon: '🍄', price: 150, n: 1 },
+    { name: '금광석', icon: '🪙', price: 220, n: 1 }, { name: '보석', icon: '💍', price: 300, n: 1 }, { name: '무지개 씨앗', icon: '🌷', price: 180, n: 1 }
+  ];
+  function p5MerchantOffer() {
+    const d = p5KstDay();
+    return P5_MERCHANT_GOODS[p5SeedNum('merchant|' + d) % P5_MERCHANT_GOODS.length];
+  }
+  function p5BuyMerchant() {
+    if (pokoEventToday().id !== 'merchant') { toast('🧳 오늘은 상인이 오지 않았어요 — 다른 날 다시 만나요'); return; }
+    p5Ensure();
+    const o = p5MerchantOffer();
+    if (PS.coins < o.price) { toast('코인이 부족해요'); return; }
+    PS.coins -= o.price;
+    addItem(o.name, o.icon, o.n, { cat: '일반' });
+    saveState(); updateHUD();
+    toast('🧳 상인에게서 ' + o.icon + ' ' + o.name + ' ×' + o.n + '을(를) 샀어요! (−' + o.price + '코인)');
+  }
+  /* addItem 훅 — 이벤트·계절 보너스 (함수 선언 호이스팅으로 어디서든 호출) */
+  function pkEventAdjust(name, icon, n, opts) {
+    let add = 0;
+    try {
+      const ev = pokoEventToday().id;
+      const cat = (opts && opts.cat) || '';
+      if (ev === 'harvest' && (cat === '작물' || cat === '과일' || cat === '열매')) add = 1;
+      if (ev === 'meteor' && (name === '별조각' || name === '금광석' || name === '은' || name === '수정' || name === '보석' || name === '철광석')) add = 1;
+      /* 계절 보너스 — 봄·여름·가을·겨울 제철 작물은 +1 (제철 씨앗을 심어 거둘 때) */
+      if (cat === '작물' && pkSeasonMatch(name)) add = Math.max(add, 1);
+    } catch (e) { }
+    return n + add;
+  }
+  function pkSeasonName() {
+    try { const m = gameMonth(); return CAT.seasonOf ? CAT.seasonOf(m) : '봄'; } catch (e) { return '봄'; }
+  }
+  const P5_SEASON_CROPS = {
+    '봄': ['딸기', '양파', '감자', '당근', '상추', '무', '브로콜리'],
+    '여름': ['수박', '옥수수', '토마토', '오이', '고추', '포도', '바나나'],
+    '가을': ['고구마', '감', '사과', '배', '밤', '호박', '버섯'],
+    '겨울': ['무', '배추', '시금치', '귤', '파', '마늘']
+  };
+  function pkSeasonMatch(name) {
+    const s = pkSeasonName();
+    return (P5_SEASON_CROPS[s] || []).some(function (k) { return String(name || '').indexOf(k) >= 0; });
+  }
+  function pkEventCatchMul() {
+    let mul = 1;
+    try { if (pokoEventToday().id === 'rare') mul *= 1.25; } catch (e) { }
+    try { if (PS && PS.weather === 'rain') mul *= 1.15; } catch (e) { }
+    return mul;
+  }
+  function p5WeatherTip() {
+    const w = (PS && PS.weather) || 'clear';
+    const s = pkSeasonName();
+    const wt = { clear: '맑음 — 야외 활동하기 좋은 날!', rain: '비 — 물고기·곤충 확률 15% UP, 제철 작물 보너스', snow: '눈 — 설원 생물이 잘 보여요', wind: '바람 — 낙엽·꽃잎이 많이 날려요', fog: '안개 — 희귀한 것이 숨어 있어요' }[w] || '';
+    const st = { '봄': '봄 — 딸기·양파·당근 등 봄 작물 수확 +1', '여름': '여름 — 수박·옥수수·토마토 등 여름 작물 수확 +1', '가을': '가을 — 고구마·감·사과 등 가을 작물 수확 +1', '겨울': '겨울 — 무·배추·시금치 등 겨울 작물 수확 +1' }[s] || '';
+    return { season: s, weather: w, weatherTip: wt, seasonTip: st };
+  }
+
+  /* ── 주간 꾸미기 테마 의뢰 (매주 바뀌는 테마 + 간단 심사 보상) ── */
+  const P5_THEMES = [
+    { id: 'beach', icon: '🏖️', name: '바다 카페', keys: ['조개', '산호', '야자', '파라솔', '테이블', '의자', '마이크', '랜턴', '분수'] },
+    { id: 'star', icon: '🌌', name: '별빛 캠핑촌', keys: ['캠핑', '랜턴', '텐트', '의자', '조명', '별', '화분'] },
+    { id: 'garden', icon: '🌸', name: '꽃밭 정원', keys: ['화분', '꽃', '튤립', '분수', '벤치', '정원'] },
+    { id: 'museum', icon: '🏛️', name: '미니 박물관', keys: ['액자', '화석', '항아리', '조각', '보물', '벽화'] }
+  ];
+  function p5Theme() {
+    const wk = p5KstWeek();
+    const T = P5_THEMES[p5SeedNum('theme|' + wk) % P5_THEMES.length];
+    p5Ensure();
+    return { week: wk, id: T.id, icon: T.icon, name: T.name, keys: T.keys.slice(),
+      matched: p5ThemeMatched(T.keys), need: 2, reward: 800,
+      done: !!(PS.p5.week && PS.p5.week.week === wk && PS.p5.week.done) };
+  }
+  function p5ThemeMatched(keys) {
+    let n = 0;
+    try {
+      (PS.placed || []).forEach(function (pl) { if (pl && pl.name && keys.some(function (k) { return String(pl.name).indexOf(k) >= 0; })) n++; });
+      Object.keys(PS.interiors || {}).forEach(function (k) {
+        const it = PS.interiors[k];
+        if (it && it.furn && Array.isArray(it.furn)) it.furn.forEach(function (fm) { if (fm && fm.name && keys.some(function (kk) { return String(fm.name).indexOf(kk) >= 0; })) n++; });
+      });
+    } catch (e) { }
+    return n;
+  }
+  function p5ThemeJudge() {
+    const T = p5Theme();
+    if (T.done) { toast('🎨 이번 주 테마 의뢰는 이미 심사 통과했어요!'); return; }
+    if (T.matched < T.need) { toast('🎨 테마에 맞는 가구·물품을 ' + T.need + '개 이상 배치해 주세요 (지금 ' + T.matched + '개)'); return; }
+    try { if (curPanel) closePanel(true); } catch (e) { }
+    p5Gate('kor', 1, '🎨 주간 꾸미기 테마 심사 · ' + T.name, function () {
+      p5Ensure();
+      PS.p5.week = { week: T.week, done: 1 };
+      PS.coins = (PS.coins || 0) + T.reward;
+      try { addExp(60); } catch (e) { }
+      try { const got = unlockRandomRecipe('craft', 1); } catch (e) { }
+      saveState(); updateHUD();
+      showDialog(T.icon + ' 주간 테마 의뢰 통과!', '「' + T.name + '」 테마 배치가 마음에 쏙 들어요!<br><b>+' + T.reward + ' 코인 · 경험치 +60 · 새 레시피</b>', [{ label: '좋아!', run: closeDialog }]);
+    }, function () { toast('❌ 아쉬워요! 심사 문제를 맞혀야 통과예요 — 다시 도전!'); });
+  }
+
+  /* ── 서브 이야기 · 오늘의 섬 패널 ── */
+  function panelP5Story(body) {
+    p5Ensure();
+    const ev = pokoEventToday(), T = p5Theme(), tip = p5WeatherTip();
+    try { FUN81.setGame('poko'); } catch (e) { }
+    const cards = P5_SUBS.map(function (S0) {
+      const done = p5Prog(S0.id), all = done >= S0.st.length, cur = all ? null : S0.st[done];
+      return '<div class="p3p-row" style="align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px dashed #E6DAC4">' +
+        '<span class="ic" style="font-size:22px">' + S0.icon + '</span>' +
+        '<div class="tx" style="flex:1"><b>' + S0.title + '</b>' +
+        '<small style="display:block;color:#8A7A5E">' + S0.who + ' · ' + done + '/' + S0.st.length + '단계' + (all ? ' · ✅ 완료' : '') + '</small>' +
+        (cur ? '<small style="display:block;color:#6A5A3E">▶ ' + cur.name + ' — ' + cur.desc + '</small>' : '') +
+        '</div>' +
+        (all ? '<span class="p3p-note">🏆 완주</span>' : '<button class="btn" data-p5sub="' + S0.id + '" style="padding:7px 10px;font-size:12px">' + (done ? '이어하기' : '시작') + '</button>') +
+        '</div>';
+    }).join('');
+    body.innerHTML =
+      '<div class="p3p-sec" style="margin-top:0">🎉 오늘의 돌발 이벤트</div>' +
+      '<div class="p3p-row"><span class="ic">' + ev.icon + '</span><div class="tx"><b>' + ev.name + '</b><small>' + esc(ev.desc) + '</small></div>' +
+      (ev.id === 'merchant' ? '<button class="btn" id="p5MerBtn" style="padding:6px 10px;font-size:12px">' + p5MerchantOffer().icon + ' ' + p5MerchantOffer().name + ' ' + p5MerchantOffer().price + '코인</button>' : '') +
+      '</div>' +
+      '<div class="p3p-sec">🌦️ 계절 · 날씨</div>' +
+      '<div class="p3p-note">' + esc(tip.seasonTip) + '<br>' + esc(tip.weatherTip) + '</div>' +
+      '<div class="p3p-sec">🎨 주간 꾸미기 테마 의뢰</div>' +
+      '<div class="p3p-row"><span class="ic">' + T.icon + '</span><div class="tx"><b>' + T.name + '</b>' +
+      '<small>테마 가구·물품 ' + T.need + '개 이상 배치 (' + T.matched + '/' + T.need + ') · 보상 ' + T.reward + '코인' + (T.done ? ' · ✅ 이번 주 심사 통과' : '') + '</small>' +
+      '<small>힌트: ' + T.keys.slice(0, 5).join(', ') + ' 등</small></div>' +
+      (T.done ? '' : '<button class="btn" id="p5ThemeBtn" style="padding:6px 10px;font-size:12px">심사 받기</button>') +
+      '</div>' +
+      '<div class="p3p-sec">📚 서브 이야기 12편 <span class="p3p-note">🏅 칭호 ' + PS.p5.titles.length + '개</span></div>' +
+      cards +
+      '<div class="p3p-note" style="margin-top:8px">단계마다 학습 문제를 연속으로 맞히면 칭호·가구·레시피·기념품을 받아요.</div>';
+    body.querySelectorAll('[data-p5sub]').forEach(function (b) {
+      b.addEventListener('click', function () { p5SubNext(b.getAttribute('data-p5sub')); });
+    });
+    const mb = body.querySelector('#p5MerBtn'); if (mb) mb.addEventListener('click', function () { p5BuyMerchant(); renderPanel(); });
+    const tb = body.querySelector('#p5ThemeBtn'); if (tb) tb.addEventListener('click', p5ThemeJudge);
+  }
+
+  /* ── 검증용 API ── */
+  window.P5 = {
+    ensure: p5Ensure,
+    subList: function () { p5Ensure(); return P5_SUBS.map(function (S0) { return { id: S0.id, title: S0.title, sid: S0.sid, stages: S0.st.length, done: p5Prog(S0.id), gifts: S0.st.map(function (x) { return x.gift && ((x.gift.item && x.gift.item[0]) || x.gift.title || ('레시피 ' + x.gift.recipe)); }) }; }); },
+    subState: function () { p5Ensure(); return { done: Object.assign({}, PS.p5.story), titles: PS.p5.titles.slice(), week: Object.assign({}, PS.p5.week) }; },
+    panel: function () { return panelP5Story; },
+    open: function () { return openPanel('p5story'); },
+    close: function () { try { closePanel(true); } catch (e) { } return true; },
+    subStart: function (id) { p5SubNext(id); return true; },
+    subStageGo: function (id, idx) { p5StageGo(id, idx); return true; },
+    event: function () { return pokoEventToday(); },
+    allEvents: function () { return P5_EVENTS.map(function (e, i) { return { id: e.id, name: e.name, desc: e.desc }; }); },
+    eventProbe: function (id) { return { adHarvest: pkEventAdjust('당근', '🥕', 1, { cat: '작물' }), adStar: pkEventAdjust('별조각', '⭐', 1, {}), mul: pkEventCatchMul() }; },
+    season: function () { return p5WeatherTip(); },
+    theme: function () { return p5Theme(); },
+    themeJudge: function () { p5ThemeJudge(); return true; },
+    merchant: function () { return { event: pokoEventToday().id, offer: p5MerchantOffer() }; },
+    buyMerchant: function () { p5BuyMerchant(); return PS.coins; },
+    panelText: function () { const p = document.getElementById('p3-panel'); return p ? p.innerText.slice(0, 500) : ''; }
+  };
 
   window.POKO = {
     /* 41차 — 다른 게임(뿌요테트) 보상을 포코피아의 실제 코인·가방에 바로 넣고 저장한다
