@@ -26,7 +26,8 @@
   window.__MASTER_SESSION_INIT = master;
 
   /* 두 저장 공간이 똑같이 봐야 하는 키 — 게임 진행이 아니거나, 다른 앱(공부 스케줄러)이 쓰는 것 */
-  var SHARED = { 'study-scheduler.state.v1': 1, 'pokostudy.sync.url': 1, 'peerjs': 1, 'pk.fresh.last': 1 };
+  /* 3단계-B — 4게임(포코피아·바이올렛·뿌요&테트리스·마리오) 하루 합계 시간은 마스터/재민이 저장 공간이 함께 본다 */
+  var SHARED = { 'study-scheduler.state.v1': 1, 'pokostudy.sync.url': 1, 'peerjs': 1, 'pk.fresh.last': 1, 'pokestudy.totaltime.v1': 1 };
   function map(k) {
     if (typeof k !== 'string') return k;
     if (k.slice(0, 7) === 'master:') return k;
@@ -9987,6 +9988,33 @@ function sha256Hex(str){
   return out;
 }
 
+  /* ═══ 3단계-B — 4개 게임(포코피아·바이올렛·뿌요&테트리스·마리오) 하루 누적 2시간 공용 시간 ═══
+     · localStorage 'pokestudy.totaltime.v1' = { day:'YYYY-MM-DD', game:초, mario:초 } — mario.html 과 같은 키·같은 모양.
+     · 이 파일(포코피아·바이올렛·뿌요)이 'game'에, mario.html(마리오)이 'mario'에 오늘 플레이한 초를 쌓는다.
+     · 그래서 4개 게임을 합쳐 2시간이 차면 어느 쪽에서든 휴식 안내가 뜬다.
+     · 마스터 모드에서는 제한을 우회하되 누적 시간 표시는 그대로 보여 준다. */
+  const TOTAL_KEY = 'pokestudy.totaltime.v1';
+  const TOTAL_LIMIT_MS = 120 * 60 * 1000;
+  const TT = {
+    key: TOTAL_KEY, limitMs: TOTAL_LIMIT_MS,
+    today: function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
+    read: function () {
+      var o = null;
+      try { o = JSON.parse(localStorage.getItem(TOTAL_KEY) || 'null'); } catch (e) { o = null; }
+      if (!o || typeof o !== 'object') o = {};
+      if (o.day !== this.today()) o = { day: this.today(), game: 0, mario: 0 };
+      o.game = Math.max(0, +o.game || 0); o.mario = Math.max(0, +o.mario || 0);
+      return o;
+    },
+    write: function (o) { try { localStorage.setItem(TOTAL_KEY, JSON.stringify(o)); } catch (e) { } },
+    add: function (which, ms) { if (!(ms > 0)) return; var o = this.read(); o[which] = Math.max(0, (o[which] || 0) + ms / 1000); this.write(o); },
+    gameMs: function () { return this.read().game * 1000; },
+    marioMs: function () { return this.read().mario * 1000; },
+    usedMs: function () { var o = this.read(); return (o.game + o.mario) * 1000; },
+    leftMs: function () { return Math.max(0, TOTAL_LIMIT_MS - this.usedMs()); }
+  };
+  window.TOTALTIME = TT;
+
   const Store = {
     GRADES: GRADE, AGES: AGE, MIX: MIX, MIXSUB: MIXSUB, SUBJECTS: SUBJECTS, EVOLVE: EVOLVE,
     GROUPS: GROUPS, GROUP_SUBS: GROUP_SUBS, CHOICES: CHOICES, HANJA: HANJA,
@@ -10183,9 +10211,12 @@ function sha256Hex(str){
       return this.BASE_MS + Math.min(this.state.time.extraMs || 0, this.EXTRA_MAX_MS);
     },
     timeLeftMs: function () {
-      // 여러 기기에서 쓴 시간(remoteMs)까지 함께 본다
-      return Math.max(0, this.timeLimitMs() - Math.max(this.state.time.playedMs || 0, this.state.time.remoteMs || 0));
+      // 여러 기기에서 쓴 시간(remoteMs)까지 함께 보고, 3단계-B — 마리오(mario.html)에서 쓴 오늘 시간도 합쳐 2시간을 본다
+      var marioMs = 0;
+      try { marioMs = (window.TOTALTIME ? TOTALTIME.marioMs() : 0); } catch (e) { marioMs = 0; }
+      return Math.max(0, this.timeLimitMs() - Math.max(this.state.time.playedMs || 0, this.state.time.remoteMs || 0) - marioMs);
     },
+    totalUsedMs: function () { try { return window.TOTALTIME ? TOTALTIME.usedMs() : 0; } catch (e) { return 0; } },
     timeUp: function () {
       if (this.state.master || window.__MASTER_SESSION) return false;
       return this.timeLeftMs() <= 0;
@@ -12549,6 +12580,8 @@ function sha256Hex(str){
       if (d < 0 || d > 4000) d = 4000; // 탭이 멈춰 있던 시간은 세지 않는다
       /* 31차 — 마스터 코드로 연장·해제해 플레이한 시간은 하루 누적에 넣지 않는다 */
       if (!(S.isMaster && S.isMaster()) && !window.__MASTER_SESSION) S.addPlayMs(d);
+      /* 3단계-B — 4게임 합계(포코피아·바이올렛·뿌요 + 마리오) 2시간: 마스터여도 '현재 누적 시간' 표시를 위해 늘 쌓는다 */
+      try { if (window.TOTALTIME) TOTALTIME.add('game', d); } catch (eTT) { }
       this.saveTick++;
       if (this.saveTick % 5 === 0) S.save();
       // 30초마다 다른 기기에서 쓴 시간까지 합쳐 본다
@@ -12580,6 +12613,12 @@ function sha256Hex(str){
         const b = bar.querySelector('b');
         if (b) b.textContent = txt;
         bar.classList.toggle('low', !master && left <= 10 * 60 * 1000);
+        try {
+          const tt = window.TOTALTIME || null;
+          bar.title = master
+            ? ('누적 ' + this.fmtShort(tt ? tt.usedMs() : 0) + ' / 2시간 (🔑 마스터 · 제한 없음)')
+            : ('4게임 합계 사용 ' + this.fmtShort(tt ? tt.usedMs() : 0) + ' / 2시간 (포코피아·바이올렛·뿌요 ' + this.fmtShort(tt ? tt.gameMs() : 0) + ' + 마리오 ' + this.fmtShort(tt ? tt.marioMs() : 0) + ')');
+        } catch (eTT2) { }
       }
       const gt = document.getElementById('gameTime');
       if (gt) gt.textContent = '⏳ 남은 시간 ' + txt;
@@ -12822,7 +12861,7 @@ function sha256Hex(str){
       const html = '<div class="lock-wrap">' +
         '<div class="lock-moon">🌙</div>' +
         '<h2>오늘의 모험 시간<br>(2시간)이 끝났어요!</h2>' +
-        '<p class="lock-msg">오늘 정해진 게임시간을 다 사용해서 오늘은 더 이상 게임 진행이 불가합니다.<br>' + (extraFull
+        '<p class="lock-msg">오늘 정해진 게임시간(4개 게임 합계 2시간)을 다 사용해서 오늘은 더 이상 게임 진행이 불가합니다.<br>' + (extraFull
           ? '연장한 1시간까지 모두 사용했어요. 정말 잘했어요! 내일 다시 만나요.'
           : '내일 자정에 다시 채워져요!') + '</p>' +
         '<div class="lock-big"><span id="lockLeft">' + (window.TK ? TK.fmt(left) : '00:00:00') + '</span><small>남은 시간</small></div>' +
@@ -12833,6 +12872,7 @@ function sha256Hex(str){
         '</div>' +
         '<div class="lock-extra">연장 사용 ' + (window.TK ? TK.fmtShort(extraUsed) : '') + ' / 60분' +
         (extraFull ? ' · 오늘 연장 모두 사용' : '') + '</div>' +
+        '<div class="lock-extra">🎮 4게임 합계 오늘 사용 ' + (window.TK ? TK.fmtShort(window.TOTALTIME ? TOTALTIME.usedMs() : 0) : '') + ' / 2시간 (이 앱 ' + (window.TK ? TK.fmtShort(window.TOTALTIME ? TOTALTIME.gameMs() : 0) : '') + ' + 마리오 ' + (window.TK ? TK.fmtShort(window.TOTALTIME ? TOTALTIME.marioMs() : 0) : '') + ')</div>' +
         '<button class="btn primary wide" id="lockMaster">🔑 마스터코드로 열기</button>' +
         '<button class="btn wide" id="lockDex">📕 도감 보기</button>' +
         '<div class="small-note">하루 모험 시간은 2시간이에요. 마스터코드로 +1시간 연장하거나 오늘 무제한으로 열 수 있어요.</div>' +
@@ -13758,7 +13798,8 @@ function sha256Hex(str){
       html += '<div class="set-card">' +
         '<div class="set-row"><span class="si">⏳</span><span class="sl">오늘 플레이 시간<div class="sd">' +
         (window.TK ? TK.fmtShort(Math.min(t.playedMs || 0, S.timeLimitMs())) : '') + ' 사용 · 남은 ' +
-        (window.TK ? TK.fmt(tLeft) : '') + ' · 연장 ' + (window.TK ? TK.fmtShort(extraUsed) : '') + '/60분</div></span>' +
+        (window.TK ? TK.fmt(tLeft) : '') + ' · 연장 ' + (window.TK ? TK.fmtShort(extraUsed) : '') + '/60분' +
+        '<br>🎮 4게임 합계(이 앱 ' + (window.TK ? TK.fmtShort(window.TOTALTIME ? TOTALTIME.gameMs() : 0) : '') + ' + 마리오 ' + (window.TK ? TK.fmtShort(window.TOTALTIME ? TOTALTIME.marioMs() : 0) : '') + ') = ' + (window.TK ? TK.fmtShort(window.TOTALTIME ? TOTALTIME.usedMs() : 0) : '') + ' / 2시간</div></span>' +
         '<button class="chip" id="timeExtend">연장</button></div>' +
         '<div class="set-row"><span class="si">🎒</span><span class="sl">오늘의 게임 잠금<div class="sd">' +
         (S.gateUnlocked() ? '오늘은 열렸어요' : '오늘의 공부 미션을 마치면 열려요') + '</div></span>' +
@@ -16309,7 +16350,7 @@ function sha256Hex(str){
 
     h += '<div class="f81-sec">🧭 어디서 하나요?</div>';
     h += '<div class="p3p-note">'
-      + '· <b>빙고·칭호·오답 복수전</b> — 게임 어디서든 문제를 풀면 자동으로 쌓여요(포코피아·바이올렛 문제 모두).<br>'
+      + '· <b>빙고·칭호·오답 복수전</b> — 게임 어디서든 문제를 풀면 자동으로 쌓여요(<b>포코피아·바이올렛·뿌요&amp;테트리스·마리오</b> 문제 모두 · 4게임 공용).<br>'
       + '· <b>대성공 퀴즈</b> — 포코피아 낚시·곤충채집·바위 채굴·발굴에서 희귀한 것이 걸리면 깜짝 퀴즈가 떠요. 맞히면 보상 2배·은광석/희귀 화석 확정·반짝이 확률 UP.<br>'
       + '· <b>주민 퀴즈 부탁</b> — 주민 포켓몬과 대화하면 하루 한 번 「🎓 퀴즈 부탁」이 보여요. 맞히면 숨은 레시피/가구, 친밀도가 오르면 단짝이 따라다니며 물 주기·채집을 도와줘요.<br>'
       + '· <b>고대 석판</b> — 섬 곳곳의 석판 5개를 과목 문제로 해독하면 전설 포켓몬이 강림해요. 해독 뒤에도 해독한 석판에서 <b>매일 1회 석판 축복(2시간 버프)</b>과 <b>주간 재도전(5/5 → 전설 재조우)</b>을 받아요.<br>'
@@ -17624,6 +17665,15 @@ window.HERO3D = (function () {
     { id: 'gym3', name: '체육관 · 얼음', x: 68, y: 114, w: 6, h: 5, kind: 'gym3', color: '#E4F0FA', roof: '#5AAAD8', icon: '🏟️' },
     { id: 'star1', name: '스타단 기지 · 불꽃', x: 132, y: 86, w: 7, h: 6, kind: 'star1', color: '#3a3a48', roof: '#E4573D', icon: '⭐' },
     { id: 'star2', name: '스타단 기지 · 독', x: 36, y: 96, w: 7, h: 6, kind: 'star2', color: '#3a3a48', roof: '#A05AC0', icon: '⭐' },
+    /* ── 2026-12-19 3단계-B: 체육관 5곳 추가(4~8) · 스타단 기지 3곳 추가(3~5) — 지역별 레벨대에 맞춰 배치 ── */
+    { id: 'gym4', name: '체육관 · 물', x: 104, y: 96, w: 6, h: 5, kind: 'gym4', color: '#E4F0FA', roof: '#3C8AB8', icon: '🏟️' },
+    { id: 'gym5', name: '체육관 · 고스트', x: 26, y: 102, w: 6, h: 5, kind: 'gym5', color: '#EAE4F6', roof: '#7A5AA8', icon: '🏟️' },
+    { id: 'gym6', name: '체육관 · 에스퍼', x: 8, y: 66, w: 6, h: 5, kind: 'gym6', color: '#F4E6F8', roof: '#B85AA8', icon: '🏟️' },
+    { id: 'gym7', name: '체육관 · 노말', x: 136, y: 10, w: 6, h: 5, kind: 'gym7', color: '#F6F0E2', roof: '#9A8A6A', icon: '🏟️' },
+    { id: 'gym8', name: '체육관 · 전기', x: 124, y: 10, w: 6, h: 5, kind: 'gym8', color: '#FFF6D6', roof: '#E8B83C', icon: '🏟️' },
+    { id: 'star3', name: '스타단 기지 · 격투', x: 46, y: 100, w: 7, h: 6, kind: 'star3', color: '#3a3a48', roof: '#C85A3C', icon: '⭐' },
+    { id: 'star4', name: '스타단 기지 · 페어리', x: 12, y: 48, w: 7, h: 6, kind: 'star4', color: '#3a3a48', roof: '#E08AB8', icon: '⭐' },
+    { id: 'star5', name: '스타단 기지 · 드래곤', x: 148, y: 22, w: 7, h: 6, kind: 'star5', color: '#3a3a48', roof: '#4A6AC8', icon: '⭐' },
     { id: 'elite', name: '사천왕 성', x: 88, y: 24, w: 10, h: 8, kind: 'elite', color: '#2f2f3a', roof: '#D8B44E', icon: '👑' },
     { id: 'lab', name: '연구소', x: 62, y: 66, w: 5, h: 4, kind: 'lab', color: '#E8F4FC', roof: '#5AAAD8', icon: '🔬' },
     /* ── 2026-12-05 추가 동네 시설 ── */
@@ -18369,8 +18419,8 @@ window.HERO3D = (function () {
       let floorsN = 2;
       if (b.kind === 'academy') floorsN = 4;
       else if (b.kind === 'elite') floorsN = 5;
-      else if (b.kind === 'gym1' || b.kind === 'gym2' || b.kind === 'gym3') floorsN = 3;
-      else if (b.kind === 'star1' || b.kind === 'star2') floorsN = 3;
+      else if (/^gym\d$/.test(b.kind || '')) floorsN = 3;
+      else if (/^star\d$/.test(b.kind || '')) floorsN = 3;
       else if (b.kind === 'lab') floorsN = 3;
       else if (b.kind === 'center' || b.kind === 'mart') floorsN = 2;
       else if (b.kind === 'home') floorsN = 2;
@@ -18683,13 +18733,21 @@ window.HERO3D = (function () {
       { char: 'town_m', b: 'town1', ox: 3, oz: 0, name: '마을 주민 동글' },
       { char: 'town_f', b: 'town1', ox: -4, oz: 2, name: '마을 주민 별이' },
       { char: 'professor', b: 'lab', ox: 0, oz: 3.4, name: '박사님', action: 'lab' },
-      /* 체육관 관장 */
+      /* 체육관 관장 8명 — 3단계-B에서 4~8관 추가 */
       { char: 'katy', b: 'gym1', ox: 0, oz: 4.2, name: '단풍', gym: 1 },
       { char: 'brassius', b: 'gym2', ox: 0, oz: 4.2, name: '콜사', gym: 2 },
       { char: 'grusha', b: 'gym3', ox: 0, oz: 4.2, name: '그루샤', gym: 3 },
-      /* 스타단 */
+      { char: 'kofu', b: 'gym4', ox: 0, oz: 4.2, name: '하이다이', gym: 4 },
+      { char: 'ryme', b: 'gym5', ox: 0, oz: 4.2, name: '라임', gym: 5 },
+      { char: 'tulip', b: 'gym6', ox: 0, oz: 4.2, name: '립', gym: 6 },
+      { char: 'larry', b: 'gym7', ox: 0, oz: 4.2, name: '청목', gym: 7 },
+      { char: 'iono', b: 'gym8', ox: 0, oz: 4.2, name: '모야모', gym: 8 },
+      /* 스타단 기지 5곳 — 두목 3~5 추가 */
       { char: 'mela', b: 'star1', ox: 0, oz: 5.2, name: '멜라', star: 1 },
       { char: 'atticus', b: 'star2', ox: 0, oz: 5.2, name: '아티쿠스', star: 2 },
+      { char: 'student_f', b: 'star3', ox: 0, oz: 5.2, name: '에리', star: 3 },
+      { char: 'student_m', b: 'star4', ox: 0, oz: 5.2, name: '오르테가', star: 4 },
+      { char: 'town_m', b: 'star5', ox: 0, oz: 5.2, name: '지아코', star: 5 },
       /* 사천왕 */
       { char: 'rika', b: 'elite', ox: -3, oz: 6, name: '칠리', elite: 1 },
       { char: 'poppy', b: 'elite', ox: 0, oz: 6.4, name: '뽀삐', elite: 2 },
@@ -19038,7 +19096,8 @@ window.HERO3D = (function () {
     if (!PS || !q) return false;
     const r = PS.ride || {};
     if (q.kind === 'rideDist' || q.kind === 'jumps' || q.kind === 'waterT' || q.kind === 'climbN') return !!r.open;
-    if ((q.kind === 'catchZone' || q.kind === 'zone') && q.zone === 'zero') return (PS.badges || 0) >= 3;
+    /* 3단계-B — 에리어 제로(8장 · Lv.81~100)는 체육관 배지 8개 + 7장 관문을 마쳐야 열린다 */
+    if ((q.kind === 'catchZone' || q.kind === 'zone') && q.zone === 'zero') return (PS.badges || 0) >= 8 && !!(PS.story && PS.story.chGate7);
     if (q.kind === 'evolve') return ((PS.mon || {}).lv || 1) >= 10;
     return true;
   }
@@ -19640,8 +19699,15 @@ window.HERO3D = (function () {
   }
   function updateHUD() {
     const c = $('#v3-chapter'); if (!c) return;
-    const CH = ['', '1장 · 아카데미 입학', '2장 · 체육관 도전', '3장 · 스타단 해체', '4장 · 사천왕', '5장 · 챔피언'];
-    c.textContent = CH[PS.chapter] || '';
+    /* 3단계-B — 8장 스토리(0~8) · 지금 장의 관문이 남았으면 표시 */
+    const CH = ['', MAIN_CH_NAME[1], MAIN_CH_NAME[2], MAIN_CH_NAME[3], MAIN_CH_NAME[4], MAIN_CH_NAME[5], MAIN_CH_NAME[6], MAIN_CH_NAME[7], MAIN_CH_NAME[8]];
+    let chTxt = CH[Math.max(1, Math.min(8, PS.chapter || 1))] || '';
+    try {
+      const mq = (typeof mainQuest === 'function') ? mainQuest() : null;
+      const gch = mq ? storyGateOf(mq.c) : 0;
+      if (gch && !((PS.story || {})['chGate' + gch])) chTxt += ' · 🚪 ' + gch + '장 관문 대기';
+    } catch (eG) { }
+    c.textContent = chTxt;
     const who = $('#v3-who');
     if (who) {
       const id = protagId();
@@ -20568,6 +20634,36 @@ window.HERO3D = (function () {
         'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0', 'trophy:5.3:1.4'],
       npcs: [{ kind: 'human', char: 'grusha', name: '그루샤', x: 0, z: -3.0, rot: 0, action: 'gym3', lines: ['차가운 얼음의 힘, 보여 줄게.'] }]
     },
+    gym4: {
+      name: '체육관 · 물', floor: 0xDCEFFA, wall: 0xF2FAFF, light: 0xe6f6ff,
+      props: ['ring_ice:0:0', 'banner_ice:-4.6:-4.45', 'banner_ice:4.6:-4.45',
+        'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0', 'trophy:5.3:1.4'],
+      npcs: [{ kind: 'human', char: 'kofu', name: '하이다이', x: 0, z: -3.0, rot: 0, action: 'gym4', lines: ['물처럼 유연하게! 하이다이의 물 체육관이야.'] }]
+    },
+    gym5: {
+      name: '체육관 · 고스트', floor: 0xE2DAF2, wall: 0xF4EFFC, light: 0xe8dcff,
+      props: ['ring:0:0', 'banner_dark:-4.6:-4.45', 'banner_dark:4.6:-4.45',
+        'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0', 'trophy:5.3:1.4'],
+      npcs: [{ kind: 'human', char: 'ryme', name: '라임', x: 0, z: -3.0, rot: 0, action: 'gym5', lines: ['고스트처럼 사라졌다 나타나지! 라임의 고스트 체육관이다.'] }]
+    },
+    gym6: {
+      name: '체육관 · 에스퍼', floor: 0xF2E2F8, wall: 0xFCF2FF, light: 0xf4e0ff,
+      props: ['ring:0:0', 'banner_red:-4.6:-4.45', 'banner_red:4.6:-4.45',
+        'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0', 'trophy:5.3:1.4'],
+      npcs: [{ kind: 'human', char: 'tulip', name: '립', x: 0, z: -3.0, rot: 0, action: 'gym6', lines: ['마음의 눈으로 보렴 — 립의 에스퍼 체육관이야.'] }]
+    },
+    gym7: {
+      name: '체육관 · 노말', floor: 0xEFE8D8, wall: 0xFAF6EC, light: 0xf8f0e0,
+      props: ['ring_rock:0:0', 'banner_rock:-4.6:-4.45', 'banner_rock:4.6:-4.45',
+        'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0', 'trophy:5.3:1.4'],
+      npcs: [{ kind: 'human', char: 'larry', name: '청목', x: 0, z: -3.0, rot: 0, action: 'gym7', lines: ['…노말 체육관이다. 정면으로 오겠다고?'] }]
+    },
+    gym8: {
+      name: '체육관 · 전기', floor: 0xFFF6D0, wall: 0xFFFCEA, light: 0xfff2b0,
+      props: ['ring:0:0', 'banner_green:-4.6:-4.45', 'banner_green:4.6:-4.45',
+        'pillar:-5.4:-2.6', 'pillar:5.4:-2.6', 'bench2:-4.2:3.0', 'bench2:4.2:3.0', 'trophy:5.3:1.4'],
+      npcs: [{ kind: 'human', char: 'iono', name: '모야모', x: 0, z: -3.0, rot: 0, action: 'gym8', lines: ['찌릿찌릿! 모야모의 전기 체육관에 온 걸 환영해!'] }]
+    },
     star1: {
       name: '스타단 기지 · 불꽃', floor: 0x4A4050, wall: 0x2F2A3A, light: 0xffb070,
       props: ['rug:0:0.6', 'crate:-4.4:-3.4', 'crate:-3.2:-3.6', 'crate:4.4:-3.4', 'drum:-2.0:1.8', 'drum:2.0:1.8',
@@ -20579,6 +20675,24 @@ window.HERO3D = (function () {
       props: ['rug:0:0.6', 'crate:-4.4:-3.4', 'crate:4.4:-3.4', 'drum:-2.0:1.8', 'drum:2.0:1.8',
         'neon:0:-4.45', 'sofa:0:2.8', 'banner_dark:5.0:-4.45'],
       npcs: [{ kind: 'human', char: 'atticus', name: '아티쿠스', x: 0, z: -2.4, rot: 0, action: 'star2', lines: ['독안개 속으로 들어온 걸 후회하게 해 주지.'] }]
+    },
+    star3: {
+      name: '스타단 기지 · 격투', floor: 0x4A4048, wall: 0x2E2838, light: 0xffbe90,
+      props: ['rug:0:0.6', 'crate:-4.4:-3.4', 'crate:4.4:-3.4', 'drum:-2.0:1.8', 'drum:2.0:1.8',
+        'neon:0:-4.45', 'sofa:0:2.8', 'banner_dark:5.0:-4.45'],
+      npcs: [{ kind: 'human', char: 'student_f', name: '에리', x: 0, z: -2.4, rot: 0, action: 'star3', lines: ['주먹으로 말하자! 스타단 격투 부대 두목 에리다!'] }]
+    },
+    star4: {
+      name: '스타단 기지 · 페어리', floor: 0x4A4052, wall: 0x30283C, light: 0xffb8e0,
+      props: ['rug:0:0.6', 'crate:-4.4:-3.4', 'crate:4.4:-3.4', 'drum:-2.0:1.8', 'drum:2.0:1.8',
+        'neon:0:-4.45', 'sofa:0:2.8', 'banner_dark:-5.0:-4.45'],
+      npcs: [{ kind: 'human', char: 'student_m', name: '오르테가', x: 0, z: -2.4, rot: 0, action: 'star4', lines: ['반짝이는 게 좋아! 스타단 페어리 부대 두목 오르테가!'] }]
+    },
+    star5: {
+      name: '스타단 기지 · 드래곤', floor: 0x40405A, wall: 0x282A44, light: 0x9ec4ff,
+      props: ['rug:0:0.6', 'crate:-4.4:-3.4', 'crate:4.4:-3.4', 'drum:-2.0:1.8', 'drum:2.0:1.8',
+        'neon:0:-4.45', 'sofa:0:2.8', 'banner_dark:5.0:-4.45'],
+      npcs: [{ kind: 'human', char: 'town_m', name: '지아코', x: 0, z: -2.4, rot: 0, action: 'star5', lines: ['스타단 최후의 드래곤 부대 두목 지아코다!'] }]
     },
     elite: {
       name: '사천왕 성', floor: 0x3A3A48, wall: 0x25252E, light: 0xffe0a0,
@@ -21325,11 +21439,8 @@ window.HERO3D = (function () {
     if (a === 'academy') return academyPanel();
     if (a === 'home') return homePanel();
     if (a === 'lab') return labPanel();
-    if (a === 'gym1') return gymPanel(1);
-    if (a === 'gym2') return gymPanel(2);
-    if (a === 'gym3') return gymPanel(3);
-    if (a === 'star1') return starPanel(1);
-    if (a === 'star2') return starPanel(2);
+    if (/^gym\d$/.test(a || '')) return gymPanel(parseInt(a.slice(3), 10));
+    if (/^star\d$/.test(a || '')) return starPanel(parseInt(a.slice(4), 10));
     if (/^elite\d$/.test(a || '')) return elitePanel(parseInt(a.slice(5), 10));
     /* 26차 — 체육관 관장이 아닌 실내 NPC도 배틀과 부탁을 준다 */
     const deckN = Math.max(1, Math.min(5, (PS.party || []).length || 1));
@@ -21367,11 +21478,8 @@ window.HERO3D = (function () {
     if (INT_SPEC[b.kind]) return enterInterior(b.kind);   // 건물 안으로 들어간다
     if (b.kind === 'center') return centerPanel();
     if (b.kind === 'mart') return martPanel();
-    if (b.kind === 'gym1') return gymPanel(1);
-    if (b.kind === 'gym2') return gymPanel(2);
-    if (b.kind === 'gym3') return gymPanel(3);
-    if (b.kind === 'star1') return starPanel(1);
-    if (b.kind === 'star2') return starPanel(2);
+    if (/^gym\d$/.test(b.kind || '')) return gymPanel(parseInt(b.kind.slice(3), 10));
+    if (/^star\d$/.test(b.kind || '')) return starPanel(parseInt(b.kind.slice(4), 10));
     if (b.kind === 'elite') return elitePanel(0);
     if (b.kind === 'academy') return academyPanel();
     if (b.kind === 'home') return homePanel();
@@ -21410,10 +21518,11 @@ window.HERO3D = (function () {
      완료된 단계는 목록에서 사라지고, 화면에는 늘 '지금 + 앞으로 4개'만 보인다. */
   function dexN() { return Object.keys(PS.caught || {}).length; }
   function legendN() { try { return (PS.story && PS.story.legend) | 0; } catch (e) { return 0; } }
+  /* 3단계-B — 8장 스토리 뼈대 「리코·로드의 아카데미 모험과 팔데아 3루트」 */
   const MAIN_CH_NAME = {
-    1: '1장 · 오렌지 아카데미', 2: '2장 · 팔데아 탐방', 3: '3장 · 체육관 배지',
-    4: '4장 · 스타단 해체', 5: '5장 · 비전스파이스', 6: '6장 · 사천왕',
-    7: '7장 · 챔피언 로드', 8: '8장 · 에어리어 제로', 9: '9장 · 팔데아의 새벽'
+    1: '1장 · 오렌지 아카데미 입학', 2: '2장 · 초원·숲의 체육관 1·2', 3: '3장 · 해변·호수의 체육관 3·4',
+    4: '4장 · 보물상자와 각성', 5: '5장 · 협곡·사막의 체육관 5·6', 6: '6장 · 설산과 최후의 군단',
+    7: '7장 · 아카데미 챔피언전', 8: '8장 · 에리어 제로와 전설 결전'
   };
   /* 메인 미션 목표 판정 — 조건 한 가지를 뜻하는 작은 사전(c)으로 정의한다 */
   function mainCond(c) {
@@ -21437,8 +21546,31 @@ window.HERO3D = (function () {
     if (c.steps != null) return (PS.steps || 0) >= c.steps;
     if (c.ride) return !!(PS.ride && PS.ride[c.ride]);
     if (c.rideDist != null) return (((PS.ride || {}).dist) || 0) >= c.rideDist;
+    /* 3단계-B — 8장 스토리: 장 관문(학습 문제 3개)·여러 조건 묶음·보물상자·각성·레이드·칭호/트로피 */
+    if (c.all) return c.all.every(function (x) { return mainCond(x); });
+    if (c.gate != null) return !!s['chGate' + c.gate];
+    if (c.picnic != null) return (st.picnic || 0) >= c.picnic;
+    if (c.evolve != null) return (st.evolve || 0) >= c.evolve;
+    if (c.awake != null) return (PS.awakeN || 0) >= c.awake;
+    if (c.chests != null) return Object.keys(PS.chests || {}).filter(function (k) { return PS.chests[k]; }).length >= c.chests;
+    if (c.raid != null) return ((PS.raid || {}).shield || 0) >= c.raid;
+    if (c.trophy != null) { try { var f = window.FUN81 && FUN81.state(); return !!f && (((f.titles || []).length + (f.trophies || []).length) >= c.trophy); } catch (eT) { return false; } }
     if (c.end) return true;
     return false;
+  }
+  /* 3단계-B — 스토리 조건 안에 묶인 '장 관문(gate)'을 찾아낸다: {gate:n} 또는 {all:[..., {gate:n}]} */
+  function storyGateOf(c) {
+    if (!c || typeof c !== 'object') return 0;
+    if (c.gate != null) return c.gate | 0;
+    if (Array.isArray(c.all)) { for (var i = 0; i < c.all.length; i++) { var g = storyGateOf(c.all[i]); if (g) return g; } }
+    return 0;
+  }
+  /* 관문을 빼고 나머지 목표가 모두 채워졌는지 */
+  function storyCondNoGate(c) {
+    if (!c || typeof c !== 'object') return true;
+    if (c.gate != null) return true;
+    if (Array.isArray(c.all)) return c.all.every(storyCondNoGate);
+    return mainCond(c);
   }
   const STORY = (function () {
     const L = [];
@@ -21447,7 +21579,7 @@ window.HERO3D = (function () {
       st.done = function () { return mainCond(c); };
       L.push(st);
     }
-    /* 1장 — 오렌지 아카데미 (1~10) */
+    /* 1장 — 오렌지 아카데미 입학 · 파트너 선택 · 피크닉/테라스탈 첫 체험 (1~10) */
     P(1, 'nemo', '아카데미 입학', '클라벨 교장 선생님께 인사를 해요.', { met: '클라벨 교장' });
     P(1, 'nemo', '담임 선생님 인사', '지니어 선생님께 인사를 해요.', { met: '지니어 선생님' });
     P(1, 'nemo', '1층 강의실', '아카데미 1층 강의실에 들어가요.', { room: 'academy:1' });
@@ -21456,9 +21588,9 @@ window.HERO3D = (function () {
     P(1, 'nemo', '3층 강당', '아카데미 3층 강당에 올라가요.', { room: 'academy:3' });
     P(1, 'nemo', '아카데미 기숙사', '기숙사에 들러 짐을 풀어요.', { bld: 'house1' });
     P(1, 'pepper', '오렌지 카페', '오렌지 카페에서 한숨 돌려요.', { bld: 'cafe1' });
-    P(1, 'nemo', '시립 도서관', '마을 시립 도서관을 찾아가요.', { bld: 'library2' });
     P(1, 'nemo', '첫 수업 완료', '학생들과 인사를 나눠 첫 수업을 마쳐요.', { flag: 'c2' });
-    /* 2장 — 팔데아 탐방 (11~20) */
+    P(1, 'nemo', '1장 관문 — 피크닉·테라스탈 첫 체험', '필드 🥪 피크닉을 한 번 열어 보고, 1장 관문 학습 문제 3개를 맞혀요.', { all: [{ picnic: 1 }, { gate: 1 }] });
+    /* 2장 — 초원·숲 (Lv.1~30) · 체육관 1·2 / 스타단 1 (11~22) */
     P(2, 'pepper', '미술관', '미술관에서 팔데아의 그림을 봐요.', { bld: 'gallery' });
     P(2, 'pepper', '음악당', '음악당에서 연주 소리를 들어요.', { bld: 'music' });
     P(2, 'pepper', '빵집', '빵집에서 갓 구운 빵 냄새를 맡아요.', { bld: 'bakery' });
@@ -21466,86 +21598,85 @@ window.HERO3D = (function () {
     P(2, 'nemo', '풀 체육관 견학', '풀 체육관에 먼저 인사를 하러 가요.', { bld: 'gym1' });
     P(2, 'nemo', '포켓몬센터', '포켓몬센터에서 회복하는 법을 배워요.', { bld: 'center1' });
     P(2, 'nemo', '프렌들리숍', '프렌들리숍에서 물건을 구경해요.', { bld: 'mart1' });
-    P(2, 'tessa', '천문대', '천문대에서 팔데아 하늘을 올려다봐요.', { bld: 'observatory' });
-    P(2, 'tessa', '팔데아 전망탑', '전망탑에 올라 팔데아를 내려다봐요.', { bld: 'tower1' });
-    P(2, 'nemo', '우리 집', '우리 집에 들러 엄마를 만나요.', { met: '엄마' });
-    /* 3장 — 체육관 배지 (21~32) */
-    P(3, 'nemo', '메사고원 체육관', '메사고원 마을의 바위 체육관을 찾아가요.', { bld: 'gym2' });
-    P(3, 'nemo', '설원 체육관', '설원 마을의 얼음 체육관을 찾아가요.', { bld: 'gym3' });
-    P(3, 'nemo', '풀 배지', '풀 체육관 관장을 이기고 첫 배지를 받아요.', { badge: 1 });
+    P(2, 'nemo', '풀 배지', '풀 체육관 관문 문제를 풀고 관장 단풍을 이겨요.', { badge: 1 });
+    P(2, 'nemo', '바위 배지', '바위 체육관 관문 문제를 풀고 관장 콜사를 이겨요.', { badge: 2 });
+    P(2, 'moran', '스타단 불꽃 기지', '스타단 불꽃 부대 기지에 잠입해요.', { bld: 'star1' });
+    P(2, 'moran', '스타단 1군단 해체', '불꽃 부대 두목 멜라를 이겨 1군단을 해체해요.', { stars: 1 });
+    P(2, 'nemo', '2장 관문 — 초원·숲', '체육관 1·2와 스타단 1을 마치고 2장 관문 문제 3개를 맞혀요.', { all: [{ badge: 2 }, { stars: 1 }, { gate: 2 }] });
+    /* 3장 — 해변·호수 (Lv.21~50) · 체육관 3·4 / 스타단 2 (23~34) */
+    P(3, 'tessa', '천문대', '천문대에서 팔데아 하늘을 올려다봐요.', { bld: 'observatory' });
+    P(3, 'tessa', '팔데아 전망탑', '전망탑에 올라 팔데아를 내려다봐요.', { bld: 'tower1' });
+    P(3, 'nemo', '우리 집', '우리 집에 들러 엄마를 만나요.', { met: '엄마' });
+    P(3, 'nemo', '동부 해변 탐험', '동부 해변(Lv.21~40)의 모래사장과 바다를 걸어요.', { zone: 'beach' });
+    P(3, 'nemo', '오야호 호수 탐험', '오야호 호수(Lv.31~50)에 발을 담가요.', { zone: 'lake' });
+    P(3, 'nemo', '얼음 배지', '얼음 체육관 관문 문제를 풀고 관장 그루샤를 이겨요.', { badge: 3 });
+    P(3, 'nemo', '물 배지', '오야호 호수 물 체육관의 관문 문제를 풀고 관장 하이다이를 이겨요.', { badge: 4 });
+    P(3, 'moran', '스타단 독 기지', '스타단 독 부대 기지를 찾아가요.', { bld: 'star2' });
+    P(3, 'moran', '스타단 2군단 해체', '독 부대 두목 아티쿠스를 이겨 2군단을 해체해요.', { stars: 2 });
     P(3, 'nemo', '도감 6종', '포켓몬 6종을 도감에 등록해요.', { dex: 6 });
-    P(3, 'nemo', '바위 배지', '바위 체육관 관장을 이기고 두 번째 배지를 받아요.', { badge: 2 });
-    P(3, 'nemo', 'Lv.8 달성', '파트너를 Lv.8까지 키워요.', { lv: 8 });
-    P(3, 'nemo', '얼음 배지', '얼음 체육관 관장을 이기고 세 번째 배지를 받아요.', { badge: 3 });
-    P(3, 'nemo', '네 번째 배지', '네모와 함께 네 번째 배지를 만들어요.', { badge: 4 });
-    P(3, 'nemo', '다섯 번째 배지', '네모와 함께 다섯 번째 배지를 만들어요.', { badge: 5 });
-    P(3, 'nemo', '여섯 번째 배지', '네모와 함께 여섯 번째 배지를 만들어요.', { badge: 6 });
-    P(3, 'nemo', '일곱 번째 배지', '네모와 함께 일곱 번째 배지를 만들어요.', { badge: 7 });
-    P(3, 'nemo', '여덟 번째 배지', '마지막 여덟 번째 배지를 손에 넣어요.', { badge: 8 });
-    /* 4장 — 스타단 (33~44) */
-    P(4, 'moran', '스타단 불꽃 기지', '스타단 불꽃 부대 기지에 잠입해요.', { bld: 'star1' });
-    P(4, 'moran', '불꽃 두목 멜라', '불꽃 부대 두목 멜라를 이겨요.', { stars: 1 });
-    P(4, 'moran', '멜라와 대화', '멜라와 마주 서서 이야기를 나눠요.', { met: '멜라' });
-    P(4, 'moran', '스타단 독 기지', '스타단 독 부대 기지를 찾아가요.', { bld: 'star2' });
-    P(4, 'moran', '독 두목 아티쿠스', '독 부대 두목 아티쿠스를 이겨요.', { stars: 2 });
-    P(4, 'moran', '아티쿠스와 대화', '아티쿠스와 이야기를 나눠요.', { met: '아티쿠스' });
+    P(3, 'nemo', 'Lv.15 달성', '파트너를 Lv.15까지 키워요.', { lv: 15 });
+    P(3, 'nemo', '3장 관문 — 해변·호수', '체육관 3·4와 스타단 2를 마치고 3장 관문 문제 3개를 맞혀요.', { all: [{ badge: 4 }, { stars: 2 }, { gate: 3 }] });
+    /* 4장 — 암호 보물상자 4개 · 진화/기술 각성 (35~44) */
+    P(4, 'pepper', '암호 보물상자 1', '아카데미 앞 잠긴 보물상자를 문제로 열어요.', { chests: 1 });
     P(4, 'moran', '모란과 만남', '스타더스트★스트리트의 모란을 만나요.', { met: '모란' });
-    P(4, 'moran', '스타단 1군단', '스타단 1군단을 해체해요.', { star: 1 });
-    P(4, 'moran', '스타단 2군단', '스타단 2군단을 해체해요.', { star: 2 });
-    P(4, 'moran', '스타단 3군단', '스타단 3군단을 해체해요.', { star: 3 });
-    P(4, 'moran', '스타단 4군단', '스타단 4군단을 해체해요.', { star: 4 });
-    P(4, 'moran', '스타단 5군단', '마지막 5군단까지 모두 해체해요.', { star: 5 });
-    /* 5장 — 비전스파이스 (45~56) */
-    P(5, 'pepper', '페퍼와 만남', '요리 선배 페퍼를 만나요.', { met: '페퍼' });
-    P(5, 'pepper', '연구소 방문', '연구소에서 비전스파이스 기록을 찾아봐요.', { bld: 'lab' });
-    P(5, 'pepper', '비전스파이스 1', '첫 번째 비전스파이스를 찾아요.', { legend: 1 });
+    P(4, 'pepper', '첫 진화 — 각성 퀴즈', '포켓몬을 진화시키고 각성 퀴즈로 보너스를 받아요.', { evolve: 1 });
+    P(4, 'pepper', '각성의 시작', '진화·기술 각성 퀴즈를 풀어 각성 1단계를 받아요.', { awake: 1 });
+    P(4, 'pepper', '암호 보물상자 2', '마을 광장의 잠긴 보물상자를 문제로 열어요.', { chests: 2 });
+    P(4, 'pepper', '암호 보물상자 3', '호숫가의 잠긴 보물상자를 문제로 열어요.', { chests: 3 });
+    P(4, 'pepper', '암호 보물상자 4', '협곡의 잠긴 보물상자까지 모두 열어요.', { chests: 4 });
+    P(4, 'pepper', '도감 12종', '포켓몬 12종을 도감에 등록해요.', { dex: 12 });
+    P(4, 'pepper', 'Lv.20 달성', '파트너를 Lv.20까지 키워요.', { lv: 20 });
+    P(4, 'pepper', '4장 관문 — 보물상자와 각성', '암호 보물상자 4개를 열고 4장 관문 문제 3개를 맞혀요.', { all: [{ chests: 4 }, { gate: 4 }] });
+    /* 5장 — 협곡·사막 (Lv.41~70) · 체육관 5·6 / 스타단 3·4 (45~58) */
+    P(5, 'nemo', '바위 협곡 탐험', '바위 협곡(Lv.41~60)을 지나가요.', { zone: 'canyon' });
+    P(5, 'nemo', '협곡 쉼터', '바위 협곡 쉼터에서 숨을 골라요.', { bld: 'shelter1' });
+    P(5, 'nemo', '고스트 배지', '바위 협곡 고스트 체육관의 관문 문제를 풀고 관장 라임을 이겨요.', { badge: 5 });
+    P(5, 'moran', '스타단 격투 기지', '협곡의 스타단 격투 부대 기지를 찾아가요.', { bld: 'star3' });
+    P(5, 'moran', '스타단 3군단 해체', '격투 부대 두목 에리를 이겨 3군단을 해체해요.', { stars: 3 });
+    P(5, 'nemo', '서부 사막 탐험', '서부 사막(Lv.51~70)의 불꽃꽃을 찾아요.', { zone: 'desert' });
+    P(5, 'nemo', '사막 상인집', '서부 사막의 상인집에 들러요.', { bld: 'house4' });
+    P(5, 'nemo', '에스퍼 배지', '사막 에스퍼 체육관의 관문 문제를 풀고 관장 립을 이겨요.', { badge: 6 });
+    P(5, 'moran', '스타단 페어리 기지', '사막의 스타단 페어리 부대 기지를 찾아가요.', { bld: 'star4' });
+    P(5, 'moran', '스타단 4군단 해체', '페어리 부대 두목 오르테가를 이겨 4군단을 해체해요.', { stars: 4 });
+    P(5, 'pepper', '페퍼와 비전스파이스 1', '요리 선배 페퍼와 첫 비전스파이스를 찾아요.', { legend: 1 });
     P(5, 'pepper', '비전스파이스 2', '두 번째 비전스파이스를 찾아요.', { legend: 2 });
-    P(5, 'pepper', '오야호 호수', '오야호 호수까지 걸어가요.', { zone: 'lake' });
-    P(5, 'pepper', '비전스파이스 3', '세 번째 비전스파이스를 찾아요.', { legend: 3 });
-    P(5, 'pepper', '나페산 설산', '눈 덮인 나페산 설산에 올라가요.', { zone: 'snow' });
-    P(5, 'pepper', '비전스파이스 4', '네 번째 비전스파이스를 찾아요.', { legend: 4 });
-    P(5, 'pepper', '바위 협곡', '바위 협곡을 지나가요.', { zone: 'canyon' });
-    P(5, 'pepper', '비전스파이스 5', '마지막 비전스파이스까지 모두 모아요.', { legend: 5 });
-    P(5, 'pepper', '도감 20종', '포켓몬 20종을 도감에 등록해요.', { dex: 20 });
-    P(5, 'pepper', 'Lv.15 달성', '파트너를 Lv.15까지 키워요.', { lv: 15 });
-    /* 6장 — 사천왕 (57~68) */
-    P(6, 'tessa', '사천왕 성 입장', '사천왕 성의 큰 문을 열고 들어가요.', { bld: 'elite' });
-    P(6, 'tessa', '사천왕 1 — 칠리', '불꽃의 사천왕 칠리를 이겨요.', { elite: 1 });
-    P(6, 'tessa', '사천왕 2 — 뽀삐', '강철의 사천왕 뽀삐를 이겨요.', { elite: 2 });
-    P(6, 'tessa', '사천왕 3 — 청목', '드래곤의 사천왕 청목을 이겨요.', { elite: 3 });
-    P(6, 'tessa', '사천왕 4 — 팔자크', '마지막 사천왕 팔자크를 이겨요.', { elite: 4 });
-    P(6, 'tessa', '챔피언 등극', '챔피언과의 마지막 배틀에서 이겨요.', { champ: 1 });
-    P(6, 'tessa', '테사와 대화', '톱 챔피언 테사와 이야기를 나눠요.', { met: '테사' });
-    P(6, 'pepper', '등대지기 소라', '동부 등대의 등대지기 소라를 만나요.', { met: '등대지기 소라' });
-    P(6, 'pepper', '사진가 하루', '동부 해변의 사진가 하루를 만나요.', { met: '사진가 하루' });
+    P(5, 'nemo', '도감 20종', '포켓몬 20종을 도감에 등록해요.', { dex: 20 });
+    P(5, 'nemo', '5장 관문 — 협곡·사막', '체육관 5·6과 스타단 3·4를 마치고 5장 관문 문제 3개를 맞혀요.', { all: [{ badge: 6 }, { stars: 4 }, { gate: 5 }] });
+    /* 6장 — 설산 (Lv.61~80) · 체육관 7·8 / 스타단 5 · 레이드 3겹 보호막 (59~70) */
+    P(6, 'nemo', '나페산 설산 탐험', '눈 덮인 나페산 설산(Lv.61~80)에 올라가요.', { zone: 'snow' });
     P(6, 'pepper', '설원 찻집', '설원 찻집에서 몸을 녹여요.', { bld: 'cafe2' });
-    P(6, 'pepper', 'Lv.20 달성', '파트너를 Lv.20까지 키워요.', { lv: 20 });
-    P(6, 'pepper', '도감 28종', '포켓몬 28종을 도감에 등록해요.', { dex: 28 });
-    /* 7장 — 챔피언 로드 (69~78) */
-    P(7, 'nemo', '협곡 쉼터', '바위 협곡 쉼터에서 숨을 골라요.', { bld: 'shelter1' });
-    P(7, 'nemo', '낚시꾼의 오두막', '오야호 호수 낚시꾼의 오두막을 찾아가요.', { bld: 'house3' });
-    P(7, 'nemo', '마을 주택', '마을 주택가를 천천히 걸어 봐요.', { bld: 'house2' });
-    P(7, 'nemo', '사막 상인집', '서부 사막의 상인집에 들러요.', { bld: 'house4' });
-    P(7, 'nemo', '동부 등대', '동부 등대에 올라 바다를 바라봐요.', { bld: 'light1' });
-    P(7, 'nemo', '온천관', '온천관에서 몸을 따뜻하게 해요.', { bld: 'spa' });
-    P(7, 'nemo', '격투 도장', '격투 도장에서 수련을 지켜봐요.', { bld: 'dojo' });
-    P(7, 'nemo', '해변 상점', '해변 상점에서 기념품을 봐요.', { bld: 'shop2' });
-    P(7, 'nemo', '팔데아 2,000걸음', '팔데아를 2,000걸음 걸어요.', { steps: 2000 });
-    P(7, 'nemo', '도감 35종', '포켓몬 35종을 도감에 등록해요.', { dex: 35 });
-    /* 8장 — 에어리어 제로 (79~88) */
-    P(8, 'pepper', '에리어 제로', '에어리어 제로의 땅을 밟아요.', { zone: 'zero' });
+    P(6, 'nemo', '노말 배지', '설산 노말 체육관의 관문 문제를 풀고 관장 청목을 이겨요.', { badge: 7 });
+    P(6, 'nemo', '전기 배지', '설산 전기 체육관의 관문 문제를 풀고 관장 모야모를 이겨요.', { badge: 8 });
+    P(6, 'moran', '스타단 드래곤 기지', '설산의 스타단 드래곤 부대 기지를 찾아가요.', { bld: 'star5' });
+    P(6, 'moran', '스타단 5군단 해체', '드래곤 부대 두목 지아코를 이겨 마지막 5군단을 해체해요.', { stars: 5 });
+    P(6, 'nemo', '테라 레이드 — 3겹 보호막', '거대 코라이돈의 3겹 보호막을 문제 3연속 정답으로 깨요.', { raid: 1 });
+    P(6, 'pepper', '비전스파이스 3', '세 번째 비전스파이스를 찾아요.', { legend: 3 });
+    P(6, 'pepper', '비전스파이스 4', '네 번째 비전스파이스를 찾아요.', { legend: 4 });
+    P(6, 'pepper', '비전스파이스 5', '마지막 비전스파이스까지 모두 모아요.', { legend: 5 });
+    P(6, 'tessa', 'Lv.40 달성', '파트너를 Lv.40까지 키워요.', { lv: 40 });
+    P(6, 'tessa', '6장 관문 — 설산', '체육관 7·8과 스타단 5를 마치고 6장 관문 문제 3개를 맞혀요.', { all: [{ badge: 8 }, { stars: 5 }, { gate: 6 }] });
+    /* 7장 — 아카데미 챔피언전 · 과목 칭호/황금 트로피 (71~80) */
+    P(7, 'tessa', '사천왕 성 입장', '사천왕 성의 큰 문을 열고 들어가요.', { bld: 'elite' });
+    P(7, 'tessa', '사천왕 1 — 칠리', '불꽃의 사천왕 칠리를 이겨요.', { elite: 1 });
+    P(7, 'tessa', '사천왕 2 — 뽀삐', '강철의 사천왕 뽀삐를 이겨요.', { elite: 2 });
+    P(7, 'tessa', '사천왕 3 — 청목', '드래곤의 사천왕 청목을 이겨요.', { elite: 3 });
+    P(7, 'tessa', '사천왕 4 — 팔자크', '마지막 사천왕 팔자크를 이겨요.', { elite: 4 });
+    P(7, 'tessa', '챔피언 등극', '챔피언과의 마지막 배틀에서 이겨요.', { champ: 1 });
+    P(7, 'tessa', '테사와 대화', '톱 챔피언 테사와 이야기를 나눠요.', { met: '테사' });
+    P(7, 'nemo', '도감 30종', '포켓몬 30종을 도감에 등록해요.', { dex: 30 });
+    P(7, 'nemo', '과목 칭호 · 황금 트로피', '학습 빙고에서 과목 칭호나 황금 트로피를 하나 받아요.', { trophy: 1 });
+    P(7, 'nemo', '7장 관문 — 챔피언전', '사천왕·챔피언을 이기고 7장 관문 문제 3개를 맞혀요.', { all: [{ champ: 1 }, { gate: 7 }] });
+    /* 8장 — 에리어 제로 (Lv.81~100)와 전설 결전 (81~90) */
+    P(8, 'pepper', '에리어 제로', '에리어 제로(Lv.81~100)의 땅을 밟아요.', { zone: 'zero' });
     P(8, 'pepper', '투로박사', '에리어 제로에서 투로박사를 만나요.', { met: '투로박사' });
     P(8, 'pepper', '최심부 진입', '투로박사와 함께 에리어 제로 최심부로 들어가요.', { final: 1 });
     P(8, 'tessa', '미라이돈 구출', '다친 미라이돈을 구출해 바이크를 타요.', { ride: 'open' });
     P(8, 'tessa', '바이크 대시', '바이크로 300칸 달려 부스터를 열어요.', { ride: 'dash' });
     P(8, 'tessa', '바이크 점프', '바이크로 5번 뛰어 활공을 열어요.', { ride: 'jump' });
     P(8, 'pepper', '에리어 제로 포획', '에리어 제로에서 포켓몬 2마리를 잡아요.', { catchZone: 'zero', n: 2 });
-    P(8, 'pepper', '도감 40종', '포켓몬 40종을 도감에 등록해요.', { dex: 40 });
-    P(8, 'pepper', 'Lv.25 달성', '파트너를 Lv.25까지 키워요.', { lv: 25 });
-    P(8, 'pepper', '미라이돈과 500칸', '미라이돈과 함께 500칸을 달려요.', { rideDist: 500 });
-    /* 9장 — 팔데아의 새벽 (89~90) */
-    P(9, 'nemo', '도감 45종', '포켓몬 45종을 도감에 등록해요.', { dex: 45 });
-    P(9, 'tessa', '엔딩 — 팔데아의 새벽', '모든 여정을 마치고 엔딩을 봐요.', { end: 1 });
+    P(8, 'pepper', 'Lv.60 달성', '파트너를 Lv.60까지 키워 전설 결전을 준비해요.', { lv: 60 });
+    P(8, 'pepper', '도감 45종', '포켓몬 45종을 도감에 등록해요.', { dex: 45 });
+    P(8, 'tessa', '8장 최종 관문 — 전설 결전', '에리어 제로 최심부의 전설 결전을 문제 3개로 마무리하고 팔데아의 새벽을 맞아요.', { all: [{ gate: 8 }, { end: 1 }] });
     return L;
   })();
   function mainState() { if (!PS.main) PS.main = { idx: 0 }; if (PS.main.idx == null) PS.main.idx = 0; PS.main.idx = Math.max(0, Math.min(STORY.length, PS.main.idx | 0)); return PS.main; }
@@ -21591,7 +21722,18 @@ window.HERO3D = (function () {
       st.idx++; PS.story[q.id] = 1; n++;
       if (q.c && q.c.end) { ended = true; break; }
     }
-    if (!n) return;
+    if (!n) {
+      /* 3단계-B — 장 관문 단계에 멈춰 있으면 한 번만 알려 준다 */
+      try {
+        const q0 = STORY[st.idx];
+        const g0 = q0 ? storyGateOf(q0.c) : 0;
+        if (g0 && !(PS.story['chGate' + g0]) && PS._gateToast !== st.idx) {
+          PS._gateToast = st.idx;
+          toast('🚪 ' + g0 + '장 관문 — 📖 스토리에서 학습 문제 ' + V3_CH_GATE[g0].n + '개를 풀어야 다음 장으로 넘어가요');
+        }
+      } catch (eG) { }
+      return;
+    }
     mainTickAt = now; mainTickBusy = true;
     try {
       save();
@@ -21605,7 +21747,7 @@ window.HERO3D = (function () {
 
   function showEnding() {
     if (PS.ending) return;
-    PS.ending = 1; PS.chapter = Math.max(PS.chapter || 0, 7);
+    PS.ending = 1; PS.chapter = Math.max(PS.chapter || 0, 8);
     save();
     showDialog('🌅 엔딩 — 팔데아의 새벽',
       '모든 여정을 마쳤어요.<br><br>네모와 체육관을 돌고, 페퍼와 비전스파이스의 비밀을 풀고, 모란과 스타단을 정리했어요.<br>' +
@@ -23924,7 +24066,7 @@ window.HERO3D = (function () {
       labels.push({ t: r.name, sub: bandAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2, c: '#2A5A8A' });
     });
     (TOWNS || []).forEach(function (t) { labels.push({ t: t.name, sub: '마을', x: t.x, z: t.y, c: '#2F6A3A' }); });
-    ['academy', 'elite', 'star1', 'star2', 'lab'].forEach(function (id) {
+    ['academy', 'elite', 'gym1', 'gym2', 'gym3', 'gym4', 'gym5', 'gym6', 'gym7', 'gym8', 'star1', 'star2', 'star3', 'star4', 'star5', 'lab'].forEach(function (id) {
       const b = (W.buildings || []).filter(function (x) { return x.id === id; })[0];
       if (b) labels.push({ t: b.name, sub: '', x: b.tx + b.w / 2, z: b.ty + b.h / 2, c: '#8A4A10' });
     });
@@ -24665,7 +24807,7 @@ window.HERO3D = (function () {
         '<div class="p3p-row"><span class="ic">' + monImg(m, 46) + '</span><div class="tx"><b>' + esc(m.name || '파트너') + ' Lv.' + lv + '</b><small>경험치 ' + exp + ' / ' + need + ' · 다음 레벨까지 ' + Math.max(0, need - exp) + '</small></div><span class="p3p-note">' + pct + '%</span></div>' +
         '<div class="p3p-row"><span class="ic">❤️</span><div class="tx"><b>체력</b><small>' + Math.max(0, m.hp || 0) + ' / ' + (m.maxHp || 0) + '</small></div></div>' +
         '<div class="p3p-row"><span class="ic">🧬</span><div class="tx"><b>덱</b><small>' + deckN + '칸 사용 · 살아 있는 포켓몬 ' + aliveN + '마리</small></div></div>' +
-        '<div class="p3p-row"><span class="ic">🏅</span><div class="tx"><b>체육관 배지</b><small>' + (PS.badges || 0) + ' / 3 · 사천왕 ' + (PS.elite || 0) + '/4 · 스타단 ' + (PS.stars || 0) + '/2</small></div></div>' +
+        '<div class="p3p-row"><span class="ic">🏅</span><div class="tx"><b>체육관 배지</b><small>' + (PS.badges || 0) + ' / 8 · 사천왕 ' + (PS.elite || 0) + '/4 · 스타단 ' + (PS.stars || 0) + '/5</small></div></div>' +
         '<div class="p3p-row"><span class="ic">📜</span><div class="tx"><b>메인 미션</b><small>' + (mq ? (mainState().idx + 1) + '/' + STORY.length + ' · ' + esc(mq.title) + ' — ' + esc(mq.desc) : '완료') + '</small></div></div>' +
         '<div class="p3p-row"><span class="ic">📕</span><div class="tx"><b>도감</b><small>' + Object.keys(PS.caught || {}).length + '종 등록</small></div></div>' +
         '</div>';
@@ -24728,9 +24870,15 @@ window.HERO3D = (function () {
       const win = mainWindow(5);
       const SDP = subDaySt() || { ready: {}, done: {} };
       const mq = STORY[st.idx];
+      const gateCh0 = mq ? storyGateOf(mq.c) : 0;
+      const gateCh = (gateCh0 && !((PS.story || {})['chGate' + gateCh0])) ? gateCh0 : 0;
+      const gateReady = gateCh ? storyCondNoGate(mq.c) : false;
+      const gateInfo = gateCh && V3_CH_GATE[gateCh] ? V3_CH_GATE[gateCh] : null;
       body.innerHTML =
         '<div class="p3p-info">📜 <b>메인 미션</b> · ' + Math.min(st.idx + 1, STORY.length) + ' / ' + STORY.length +
         '단계' + (mq ? ' — ' + (MAIN_CH_NAME[mq.ch] || '') : ' · 모두 완료') + '</div>' +
+        (gateInfo ? '<div class="p3p-info" style="background:#FFF3D6;border:1px solid #E8C878;border-radius:12px;padding:10px;margin-bottom:8px">🚪 <b>' + gateInfo.name + ' 관문</b> — <b>학습 문제 ' + gateInfo.n + '개</b>를 연속으로 맞혀야 다음 장으로 넘어가요. (보상 +' + gateInfo.coin + '코인 · 경험치 +' + gateInfo.exp + ')<br>' +
+          (gateReady ? '<button class="p3p-buy" id="v3-chgate">🚪 관문 도전 (문제 ' + gateInfo.n + '개)</button>' : '<small>이 장의 다른 목표를 먼저 채워야 관문이 열려요.</small>') + '</div>' : '') +
         '<div class="p3p-list">' + win.map(function (q, i) {
           const now = i === 0;
           const ready = q.done();
@@ -24760,6 +24908,8 @@ window.HERO3D = (function () {
           if (subClaim(q)) renderView();
         });
       });
+      const gb = body.querySelector('#v3-chgate');
+      if (gb) gb.addEventListener('click', function () { v3ChapterGate(gateCh); });
     }
   }
 
@@ -24842,14 +24992,15 @@ window.HERO3D = (function () {
   const V3_GUIDE = [
     {
       id: 'basic', t: '① 조작·이동·바이크·아카데미', h:
-        '<b>이 게임은?</b><br>넓은 팔데아 지방(1000×1000)을 누비며 포켓몬을 잡고, 배틀하고, 스토리를 따라가는 3D 모험 게임이에요. 정해진 길은 없지만 <b>메인 90단계</b>를 따라가면 자연스럽게 성장해요.<br><br>' +
+        '<b>이 게임은?</b><br>넓은 팔데아 지방(1000×1000)을 누비며 포켓몬을 잡고, 배틀하고, <b>8장 스토리 「리코·로드의 아카데미 모험과 팔데아 3루트」</b>를 따라가는 3D 모험 게임이에요. <b>메인 90단계</b>(8장)를 따라가면 자연스럽게 성장해요. 각 장의 마지막 <b>🚪 장 관문</b>은 <b>학습 문제 3개를 연속으로 맞혀야</b> 열려요.<br><br>' +
         '<b>화면 보기</b><br>· 화면을 <b>끌면</b> 시선 회전(360° 상하좌우).<br>· 두 손가락으로 확대·축소.<br><br>' +
         '<b>걷기·달리기</b><br>· 왼쪽 조이스틱으로 이동, 끝까지 밀면 <b>달리기</b>.<br>· 컴퓨터: <b>WASD/방향키</b>, 달리기 <b>Shift</b>.<br><br>' +
         '<b>행동 버튼</b><br>· 오른쪽 아래 버튼이 상황에 맞게 <b>대화하기/조사하기/타기/내리기</b>로 바뀝니다.<br>· 컴퓨터: <b>Space/E</b>.<br><br>' +
-        '<b>오른쪽 세로 버튼</b><br>🗺️ 지도 · 📕 도감 · 📖 스토리 · 🎒 가방 · ⚗️ 제작 · 🧬 파티 · 🟣 라이드 · 🦘 점프 · 🏃 달리기 · 🥪 피크닉 · 📊 상태 · 📷 사진 · ⚙️ 설정.<br>' +
+        '<b>오른쪽 2열 버튼</b><br>🗺️ 지도 · 📕 도감 · 📖 스토리 · 🎒 가방 · ⚗️ 합성 · 🧬 덱 · 🟣 라이드 · 🦘 점프 · 🏃 달리기 · 🥪 피크닉 · 📊 상태 · 🎯 빙고 · 📷 찰칵 · ⚙️ 설정.<br>' +
+        '· <b>🧬 덱</b>이 함께 싸우는 파티, <b>⚗️ 합성</b>이 제작, <b>📷 찰칵</b>이 사진이에요. <b>🎯 빙고</b>는 포코피아·뿌요&amp;테트리스·마리오와 함께 쓰는 5×5 학습 빙고예요.<br>' +
         '· 가방·재료 창은 위의 <b>↕️ 순서 바꾸기</b>로 물건 순서를 바꿀 수 있어요(줄의 ▲ ▼). 바꾼 순서는 저장하면 그대로예요.<br><br>' +
-        '<b>🏍️ 미라이돈 라이드(바이크)</b><br>· 스토리에서 <b>미라이돈을 구출</b>하면 해금돼요.<br>· <b>🟣 버튼</b>으로 타고/내리고, 탄 상태에서 <b>🦘 점프</b>로 장애물을 넘어요.<br>· 물 위에서는 <b>수상 라이드</b>로 물을 건너고, 절벽에서는 <b>벽타기</b>가 돼요.<br>· 빠르게 달리다 부딪히면 잠깐 멈추니, 좁은 곳에서는 속도를 줄이세요.<br><br>' +
-        '<b>🏫 오렌지 아카데미</b><br>· 지니어 선생님에게 말을 걸면 <b>수업·도감 진행</b>을 확인할 수 있어요.<br>· 클라벨 교장은 스토리 안내를 해 줘요.<br>· 수업을 들으면 <b>테라스탈</b> 사용법을 배워요.' +
+        '<b>🏍️ 미라이돈 라이드(바이크)</b><br>· 스토리에서 <b>미라이돈을 구출</b>하면 해금돼요(8장).<br>· <b>🟣 버튼</b>으로 타고/내리고, 탄 상태에서 <b>🦘 점프</b>로 장애물을 넘어요.<br>· 물 위에서는 <b>수상 라이드</b>로 물을 건너고, 절벽에서는 <b>벽타기</b>가 돼요.<br>· 빠르게 달리다 부딪히면 잠깐 멈추니, 좁은 곳에서는 속도를 줄이세요.<br><br>' +
+        '<b>🏫 오렌지 아카데미</b><br>· 지니어 선생님에게 말을 걸면 <b>수업·도감 진행</b>을 확인할 수 있어요.<br>· 클라벨 교장은 스토리 안내를 해 줘요.<br>· <b>테라스탈은 처음부터 쓸 수 있어요.</b> 수업을 들으면 <b>경험치 +20</b> 보너스를 받아요.' +
         '<br><br><b>자주 막히는 곳</b><br>· 길이 안 보여요 → 지도(🗺️)로 목표 지점 확인, 라이드로 절벽을 넘어 보세요.<br>· 물을 못 건너요 → 미라이돈 구출 후 <b>수상 라이드</b>를 쓰세요.<br>· 방향을 잃었어요 → 남부 초원의 집·아카데미가 기준점이에요.<br>· 저장이 안 된 것 같아요 → 💾 저장하기(또는 「저장하고 나가기」)를 누르면 저장돼요.'
     },
     {
@@ -24858,63 +25009,73 @@ window.HERO3D = (function () {
         '<b>메뉴</b><br>· ⚔️ 싸운다 — 기술 4개 중 선택<br>· 🎒 가방 — 몬스터볼·상처약<br>· 🔄 교체 — 파티 포켓몬 교대<br>· 🏃 도망 — 야생에서만(트레이너전 불가)<br><br>' +
         '<b>상성(18타입)</b><br>· 불꽃→풀·벌레·얼음·강철 / 물→불꽃·땅·바위 / 풀→물·땅·바위 / 전기→물·비행<br>· 얼음→풀·땅·비행·드래곤 / 격투→노말·얼음·바위·악·강철 / 독→풀·페어리<br>· 땅→불꽃·전기·독·바위·강철 / 비행→풀·격투·벌레 / 에스퍼→격투·독<br>· 벌레→풀·에스퍼·악 / 바위→불꽃·얼음·비행·벌레 / 고스트→에스퍼·고스트<br>· 드래곤→드래곤 / 악→에스퍼·고스트 / 강철→얼음·바위·페어리 / 페어리→격투·드래곤·악<br>' +
         '· 효과가 굉장하면 데미지 <b>2배</b>, 별로면 <b>0.5배</b>, 무효는 <b>0</b>이에요. 배틀 화면에 <b>효과 표시</b>가 나와요.<br><br>' +
-        '<b>테라스탈</b><br>· 18타입 중 하나로 <b>결정화</b>해 그 타입 기술의 위력이 올라가요.<br>· 배틀 중 <b>테라 버튼</b>으로 1회 사용, 배틀이 끝나면 풀려요.<br>· 상성으로 불리할 때 <b>약점 타입으로 테라</b>하면 역전할 수 있어요.<br><br>' +
+        '<b>테라스탈</b><br>· 18타입 중 하나로 <b>결정화</b>해 그 타입 기술의 위력이 올라가요.<br>· <b>처음부터 사용할 수 있어요</b>(수업은 경험치 +20 보너스). 배틀 중 <b>테라 버튼</b>으로 1회 사용, 배틀이 끝나면 풀려요.<br>· 상성으로 불리할 때 <b>약점 타입으로 테라</b>하면 역전할 수 있어요.<br><br>' +
         '<b>이기면</b><br>· 경험치·코인, 트레이너전은 추가 보상. 경험치가 차면 레벨업하고 기술을 배워요.' +
         '<br><br><b>배틀 자주 묻는 질문</b><br>· 기술이 4개뿐이에요 → 레벨이 오르면 새 기술을 배워요.<br>· 상대가 너무 강해요 → 파티를 3~5마리로 채우고 레벨 +3 뒤 도전하세요.<br>· 도망이 안 돼요 → 트레이너전은 도망칠 수 없어요.'
     },
     {
       id: 'catch', t: '③ 포획·몬스터볼·도감·지역 폼', h:
         '<b>포획 순서</b><br>1) 배틀에서 상대 체력을 <b>절반 이하</b>로 줄여요(체력이 낮을수록 잘 잡혀요).<br>2) 🎒 가방 → 몬스터볼 선택.<br>3) 볼이 흔들린 뒤 잡히면 도감에 등록!<br><br>' +
-        '<b>볼 종류</b><br>· 🔴 몬스터볼 — 기본(1배)<br>· 🔵 슈퍼볼 — 1.6배<br>· 🟡 하이퍼볼 — 2.4배<br>· 제작: 철조각·나무열매·별의모래로 만들어요(⚗️ 제작).<br><br>' +
-        '<b>도감(1,025종)</b><br>· 전국도감 1~1,025종. 잡은 종은 그림과 함께 기록돼요.<br>· 포획한 포켓몬은 <b>파티</b>에 넣어 배틀에 데려갈 수 있어요.<br>· 잡은 포켓몬은 <b>영구 보존</b>돼요.<br><br>' +
+        '<b>볼 종류</b><br>· 🔴 몬스터볼 — 기본(1배)<br>· 🔵 슈퍼볼 — 1.6배<br>· 🟡 하이퍼볼 — 2.4배<br>· 제작: 철조각·나무열매·별의모래로 만들어요(⚗️ 합성).<br><br>' +
+        '<b>도감(1,025종)</b><br>· 전국도감 1~1,025종. 잡은 종은 그림과 함께 기록돼요.<br>· 포획한 포켓몬은 <b>덱</b>에 넣어 배틀에 데려갈 수 있어요.<br>· 잡은 포켓몬은 <b>영구 보존</b>돼요.<br><br>' +
         '<b>지역 폼</b><br>· 지역마다 다른 모습(폼)이 나와요 — 설산 폼·사막 폼·협곡 폼·호수 폼·해변 폼·에리어제로 폼.<br>· 같은 종이라도 <b>폼마다 색·이름표</b>가 달라요.<br><br>' +
         '<b>상태이상</b><br>· 독·마비·화상·잠듦·얼음이 걸릴 수 있어요.<br>· <b>상처약</b>으로 체력 회복, 포켓몬센터(💗)에서 <b>전체 회복</b>.<br>' +
         '· 상태이상은 <b>다음 날</b> 완전히 풀려요.<br><br>' +
         '<b>팁</b><br>· 도망가는 포켓몬은 달리기로 뒤쫓아 가까이 붙은 뒤 잡으세요.<br>· 밤에만 나오는 종도 있어요.' +
-        '<br><br><b>포획 자주 묻는 질문</b><br>· 볼이 없어요 → ⚗️ 제작(철조각 2+나무열매 1) 또는 상점.<br>· 계속 도망가요 → 달리기로 따라붙어 가까이서 던지세요.<br>· 도감이 안 채워져요 → <b>잡은 종만</b> 기록돼요.<br>· 같은 이름인데 색이 달라요 → 지역 폼이에요(같은 종으로 기록, 이름표에 폼 표시).'
+        '<br><br><b>포획 자주 묻는 질문</b><br>· 볼이 없어요 → ⚗️ 합성(철조각 2+나무열매 1) 또는 상점.<br>· 계속 도망가요 → 달리기로 따라붙어 가까이서 던지세요.<br>· 도감이 안 채워져요 → <b>잡은 종만</b> 기록돼요.<br>· 같은 이름인데 색이 달라요 → 지역 폼이에요(같은 종으로 기록, 이름표에 폼 표시).'
     },
     {
-      id: 'craft', t: '④ 제작·피크닉·음식', h:
-        '<b>⚗️ 제작은 어디서든</b><br>· 재료 + 레시피만 있으면 장소 상관없이 만들 수 있어요.<br>· 만드는 순간 <b>학습 문제</b>가 나오고, 맞히면 완성돼요(틀리면 재료는 그대로, 다시 도전).<br><br>' +
+      id: 'craft', t: '④ 합성·피크닉·음식', h:
+        '<b>⚗️ 합성은 어디서든</b><br>· 재료 + 레시피만 있으면 장소 상관없이 만들 수 있어요.<br>· 만드는 순간 <b>학습 문제</b>가 나오고, 맞히면 완성돼요(틀리면 재료는 그대로, 다시 도전).<br><br>' +
         '<b>기본 레시피</b><br>· 몬스터볼 = 철조각 2 + 나무열매 1<br>· 슈퍼볼 = 철조각 4 + 나무열매 3<br>· 하이퍼볼 = 철조각 8 + 별의모래 2<br>· 상처약 = 나무열매 2 (체력 20 회복)<br>· 진화의돌 = 별의모래 3 + 철조각 2<br>· 불꽃의돌 = 불꽃꽃 3 + 별의모래 1<br><br>' +
         '<b>재료 모으기</b><br>· 철조각 — 바위·철 구조물 주변에서 채집<br>· 나무열매 — 나무 흔들기·풀숲<br>· 별의모래 — 모래사장·해변 반짝이는 곳<br>· 불꽃꽃 — 사막·화산 지대<br><br>' +
-        '<b>🥪 피크닉</b><br>· 배틀 화면의 🥪 버튼으로 열어요.<br>· 피크닉을 열면 주변에서 재료를 <b>3가지</b> 주워요.<br>· 데려온 포켓몬들이 <b>차례로 신나게 울고</b>, 음식을 먹이면 <b>버프</b>(공격·방어·스피드·최대체력·회복)를 받아요.<br>· 버프는 30분 지속.<br><br>' +
-        '<b>음식 효과</b><br>· 매콤 요리 → 공격↑ · 달콤 → 스피드↑ · 시큼 → 방어↑ · 쌉쌀 → 최대체력↑ · 짠맛 → 회복↑.' +
-        '<br><br><b>제작 자주 묻는 질문</b><br>· 문제를 틀렸어요 → 재료는 그대로, 다시 도전.<br>· 재료가 부족해요 → 지도에서 재료 많은 지역(사막=불꽃꽃, 해변=별의모래)을 확인하세요.<br>· 피크닉은 어디서 하나요 → 배틀 화면의 🥪 버튼이에요.<br>· 버프가 사라졌어요 → 30분이 지나면 풀려요.'
+        '<b>🥪 피크닉</b><br>· <b>필드 화면 오른쪽의 🥪 피크닉 버튼</b>으로 열어요. <b>배틀 중에는 숨겨져요</b>(배틀이 끝나고 필드에서 눌러요).<br>· 피크닉을 열면 주변에서 재료를 <b>3가지</b> 주워요.<br>· 데려온 포켓몬들이 <b>차례로 신나게 울고</b>, 음식을 먹이면 <b>버프</b>를 받아요.<br>· 버프는 30분 지속.<br><br>' +
+        '<b>음식 효과표(계열 + 호수 변형)</b><br>· 5계열 × 10종 = <b>요리 50종</b> — 이름은 「계열 · ○○ N호」예요.<br>' +
+        '· 🥪 샌드위치(기본 공격↑) · 🍛 카레(기본 방어↑) · 🍲 수프(기본 체력회복↑) · 🍰 디저트(기본 경험치↑) · 🥤 음료(기본 스피드↑)<br>' +
+        '· 호수 변형: <b>1·6호</b> 크리티컬↑ · <b>2·7호</b> 포획률↑ · <b>3·8호</b> 스피드↑ · <b>4·9호</b>는 그 계열 효과가 더 커져요 · <b>10호</b>는 모든 계열 <b>최대HP +15%</b>.' +
+        '<br><br><b>합성 자주 묻는 질문</b><br>· 문제를 틀렸어요 → 재료는 그대로, 다시 도전.<br>· 재료가 부족해요 → 지도에서 재료 많은 지역(사막=불꽃꽃, 해변=별의모래)을 확인하세요.<br>· 피크닉은 어디서 하나요 → <b>필드 화면의 🥪 피크닉 버튼</b>(배틀 중 숨김).<br>· 버프가 사라졌어요 → 30분이 지나면 풀려요.'
     },
     {
-      id: 'main', t: '⑤ 메인 90단계 공략', h:
-        '<b>구성</b><br>· 메인 퀘스트는 <b>90단계</b>이고, 화면 위 <b>📖 스토리</b>에서 지금 할 일과 다음 일을 볼 수 있어요.<br>· 완료한 단계는 <b>자동으로 사라지고</b> 항상 <b>5개</b>만 보여요.<br><br>' +
-        '<b>초반 흐름</b><br>1) 집에서 엄마와 대화 → <b>📱 공략 로토무</b> 받기<br>2) 오렌지 아카데미 등교 → 수업 듣기(테라스탈 습득)<br>3) 첫 야생 포켓몬 포획 → 파티 만들기<br>4) 체육관 3곳 도전(풀 → 바위 → 얼음)<br>5) 스타단 기지 2곳 해체<br>6) <b>미라이돈 구출</b> → 바이크 해금<br>7) 사천왕·챔피언 → 엔딩<br>8) 엔딩 후 <b>에리어 제로</b> 탐험<br><br>' +
+      id: 'main', t: '⑤ 메인 90단계 · 8장 스토리 공략', h:
+        '<b>구성</b><br>· 메인 퀘스트는 <b>90단계</b>이고, 화면 위 <b>📖 스토리</b>에서 지금 할 일과 다음 일을 볼 수 있어요.<br>· 완료한 단계는 <b>자동으로 사라지고</b> 항상 <b>5개</b>만 보여요.<br>· <b>8장 「리코·로드의 아카데미 모험과 팔데아 3루트」</b> — 1장 입학·파트너 선택·피크닉/테라스탈 첫 체험 → 2장 초원·숲(Lv.1~30, 체육관 1·2 / 스타단 1) → 3장 해변·호수(Lv.21~50, 체육관 3·4 / 스타단 2) → 4장 암호 보물상자 4개·진화/기술 각성 → 5장 협곡·사막(Lv.41~70, 체육관 5·6 / 스타단 3·4) → 6장 설산(Lv.61~80, 체육관 7·8 / 스타단 5·레이드 3겹 보호막) → 7장 아카데미 챔피언전·과목 칭호/황금 트로피 → 8장 에리어 제로(Lv.81~100)와 전설 결전.<br>' +
+        '· <b>🚪 장 관문</b>: 장마다 마지막 단계는 <b>학습 문제 3개 연속 정답</b>이어야 다음 장으로 넘어가요(📖 스토리 창의 「관문 도전」 버튼·이름 있는 NPC 대화).<br>' +
+        '<b>체육관 8곳 · 스타단 기지 5곳</b> — 두목·관장과 싸우기 전에 <b>관문 학습 문제 2개</b>를 연속으로 맞혀야 해요.<br>' +
+        '· 체육관: 풀(8·단풍) → 바위(11·콜사) → 얼음(14·그루샤) → 물(24·하이다이) → 고스트(46·라임) → 에스퍼(58·립) → 노말(66·청목) → 전기(78·모야모). 배지 1~8을 순서대로!<br>' +
+        '· 스타단: 불꽃(13·멜라) → 독(15·아티쿠스) → 격투(44·에리) → 페어리(56·오르테가) → 드래곤(70·지아코).<br><br>' +
+        '<b>초반 흐름</b><br>1) 집에서 엄마와 대화 → <b>📱 공략 로토무</b> 받기<br>2) 오렌지 아카데미 등교 → 수업 듣기(경험치 +20)<br>3) 첫 야생 포켓몬 포획 → 덱 만들기<br>4) 초원·숲 → 체육관 1·2 배지<br>5) 스타단 1 기지 해체<br>6) 해변·호수 → 체육관 3·4 배지 → 스타단 2<br>7) 보물상자 4개·진화/각성 → 협곡·사막 → 체육관 5·6 → 스타단 3·4<br>8) 설산 → 체육관 7·8 → 스타단 5 → 레이드 3겹 보호막<br>9) 사천왕·챔피언 → 칭호/황금 트로피<br>10) <b>에리어 제로</b>(8장·Lv.81~100) → 전설 결전<br><br>' +
         '<b>단계별 팁</b><br>· 막히면 <b>📖 스토리</b>의 목표 문장을 그대로 따라 하세요(대부분 "…에게 말을 걸어라 / …에 가라").<br>· 목표 지점은 <b>지도(🗺️)</b>에 표시돼요.<br>· 트레이너전은 파티를 3~5마리로 채우고, <b>상성 좋은 기술 2개</b>를 꼭 넣으세요.<br>· 체육관 관장은 <b>레벨 +3</b> 정도가 안전해요.<br><br>' +
         '<b>엔딩 이후</b><br>· 에리어 제로에서 <b>지역 폼·전설</b>을 만날 수 있어요.<br>· 남은 도감·서브 퀘스트·피크닉으로 자유롭게 즐기면 돼요.' +
-        '<br><br><b>메인 단계 빠른 체크</b><br>☐ 엄마와 대화해 공략 로토무 받기<br>☐ 아카데미 수업(테라스탈)<br>☐ 첫 포획<br>☐ 체육관 1·2·3 배지<br>☐ 스타단 기지 2곳<br>☐ 미라이돈 구출(바이크)<br>☐ 사천왕·챔피언<br>☐ 에리어 제로<br><br>막히면 📖 스토리의 <b>목표 문장</b>을 그대로 따라 하세요.'
+        '<br><br><b>메인 단계 빠른 체크</b><br>☐ 엄마와 대화해 공략 로토무 받기<br>☐ 아카데미 수업<br>☐ 첫 포획·피크닉 1번<br>☐ 체육관 1~8 배지<br>☐ 스타단 기지 5곳<br>☐ 보물상자 4개·각성<br>☐ 레이드 보호막<br>☐ 사천왕·챔피언<br>☐ 칭호/황금 트로피<br>☐ 미라이돈 구출(바이크)<br>☐ 에리어 제로<br><br>막히면 📖 스토리의 <b>목표 문장</b>과 🚪 관문 버튼을 확인하세요.'
     },
     {
       id: 'sub', t: '⑥ 서브 97종 & 일상', h:
         '<b>서브 퀘스트</b><br>· 마을·아카데미·체육관 사람들이 주는 부탁이 <b>97종</b>이에요.<br>· <b>매일 5개</b>가 새로 열려요(완료한 것은 목록에서 사라져요).<br><br>' +
-        '<b>어떤 부탁이 있나요?</b><br>· 포켓몬 ○○ 잡아 오기 · 재료 모아 오기 · 가공품 전달<br>· 배틀 상대가 되어 주기 · 사진 찍어 오기 · 길 안내<br>· 음식 만들어 주기 · 도구 빌려주기<br><br>' +
-        '<b>보상</b><br>· 코인·경험치·재료·희귀 아이템. 일부는 <b>특별한 포켓몬</b>을 소개해 줘요.<br><br>' +
-        '<b>진행 방법</b><br>1) 사람에게 말을 걸어 「📋 부탁 받기」<br>2) 📊 진행상황에서 목표 확인<br>3) 완료하면 그 사람에게 돌아가 보고<br><br>' +
-        '<b>일상 팁</b><br>· 하루 <b>누적 2시간</b>까지 플레이할 수 있어요(학습 미션 100%로 늘어나요).<br>· 마스터코드는 1시간 연장·해제용이고, 그 시간은 누적에 들어가지 않아요.<br>· <b>마스터 저장</b>은 재민이 저장과 따로 저장돼요 — 마스터 코드로 들어가면 마스터 진행으로 이어지고, 재민이 진행은 그대로 남아요.<br>· <b>초기화도 코드별로 따로예요</b> — 지금 들어온 코드(재민이 저장 · 마스터 저장)의 진행과 그 클라우드만 지우고, 다른 저장 공간은 건드리지 않아요.<br>· 저장은 💾 저장하기(또는 「저장하고 나가기」)로 해요.' +
-        '<br><br><b>서브 퀘스트 예시</b><br>· 포켓몬 3마리 잡아 오기<br>· 재료 5개 모아 오기<br>· 배틀 상대 되어 주기<br>· 사진 찍어 오기(📷)<br>· 요리 만들어 주기(🥪)<br><br>보상이 큰 부탁은 대개 <b>배틀·희귀 재료</b>예요. 매일 5개만 해도 코인이 꾸준히 쌓여요.'
+        '<b>어떤 부탁이 있나요?</b><br>· 포켓몬 ○○마리 잡기 · ○○ 타입 포켓몬 잡기 · ○○ 지역 탐험하기<br>· 야생 포켓몬과 싸워 이기기 · 트레이너 이기기 · 테라스탈 쓰기<br>· 몬스터볼 던지기 · 필드 아이템 줍기 · 재료 모으기<br>· 피크닉 요리하기 · 물품 합성하기 · 포켓몬 진화시키기<br>· 바이크 달리기·점프하기 · 걸음 걷기 · NPC 대화하기 · 건물 방문하기<br><br>' +
+        '<b>보상</b><br>· 코인·경험치·재료·희귀 아이템(몬스터볼·상처약·진화의돌·별의모래). 일부는 <b>특별한 포켓몬</b>을 소개해 줘요.<br><br>' +
+        '<b>진행 방법</b><br>1) 사람에게 말을 걸어 「📋 부탁 받기」<br>2) 📊 상태(진행상황)에서 목표 확인<br>3) 완료하면 그 사람에게 돌아가 보고<br><br>' +
+        '<b>일상 팁</b><br>· 하루 <b>누적 2시간</b>까지 플레이할 수 있어요(학습 미션 100%로 늘어나요).<br>· <b>4개 게임 합계 2시간</b> 제한이에요 — 포코피아·바이올렛·뿌요&amp;테트리스·마리오에서 쓴 시간을 합쳐 2시간이 차면 4게임 모두 휴식 안내가 떠요.<br>· 마스터코드는 1시간 연장·해제용이고, 그 시간은 누적에 들어가지 않아요.<br>· <b>마스터 저장</b>은 재민이 저장과 따로 저장돼요 — 마스터 코드로 들어가면 마스터 진행으로 이어지고, 재민이 진행은 그대로 남아요.<br>· <b>초기화도 코드별로 따로예요</b> — 지금 들어온 코드(재민이 저장 · 마스터 저장)의 진행과 그 클라우드만 지우고, 다른 저장 공간은 건드리지 않아요.<br>· 저장은 💾 저장하기(또는 「저장하고 나가기」)로 해요.<br>' +
+        '· <b>에리어 제로</b>는 <b>8장 · 체육관 배지 8개 + 7장 관문 통과</b> 후 서브 미션에 나와요(Lv.81~100).' +
+        '<br><br><b>서브 퀘스트 예시</b><br>· 포켓몬 3마리 잡기<br>· 물 타입 포켓몬 3마리 잡기<br>· 오야호 호수 탐험하기<br>· 트레이너 1명 이기기<br>· 테라스탈 1번 쓰기<br>· 피크닉 요리 2번 하기<br>· 포켓몬 1번 진화시키기<br>· 바이크로 200칸 달리기<br><br>보상이 큰 부탁은 대개 <b>배틀·희귀 재료</b>예요. 매일 5개만 해도 코인이 꾸준히 쌓여요.'
     },
     {
-      id: 'region', t: '⑦ 지역별 공략(12곳)', h:
-        '<b>① 남부 초원</b> — 시작 지역 · Lv.3~8 · 노말·풀·비행 · <b>집·상점·아카데미</b>가 있는 중심지. 초반 채집·포획은 여기서.<br><br>' +
-        '<b>② 동부 해변</b> — Lv.6~14 · 물·비행 · 모래사장에서 <b>별의모래</b>·조개를 모아요. 수상 라이드 해금 후 탐험.<br><br>' +
-        '<b>③ 서부 사막</b> — Lv.12~22 · 땅·바위·불꽃 · 낮에는 뜨겁고 밤에는 추워요. <b>불꽃꽃</b>이 나요.<br><br>' +
-        '<b>④ 바위 협곡</b> — Lv.18~28 · 바위·격투 · 절벽이 많아 <b>벽타기·점프</b>가 필요해요. 광석이 많아요.<br><br>' +
-        '<b>⑤ 오야호 호수</b> — Lv.20~30 · 물·얼음 · 안개가 자주 끼어요. <b>호수 폼</b> 포켓몬이 나와요.<br><br>' +
-        '<b>⑥ 나페산 설산</b> — Lv.28~40 · 얼음·드래곤 · 눈보라가 치고 길이 미끄러워요. <b>설산 폼</b>이 있어요.<br><br>' +
-        '<b>⑦ 에리어 제로</b> — Lv.45~60 · 전 타입 · 엔딩 후 개방. <b>지역 폼·전설</b>의 본거지예요.<br><br>' +
-        '<b>⑧ 오렌지 아카데미</b> — 수업·도감 확인. 테라스탈 사용법을 배워요.<br><b>⑨ 마을 광장</b> — 상점·포켓몬센터, 사람들의 부탁이 모여요.<br><b>⑩ 체육관 3곳</b> — 풀(8) → 바위(11) → 얼음(14). 배지를 모으면 스토리가 열려요.<br><b>⑪ 스타단 기지 2곳</b> — 두목 배틀, 이기면 해체.<br><b>⑫ 선착장·항구</b> — 라이드·이동 거점, 지도에서 빠른 이동.' +
-        '<br><br><b>지역별 추천 순서</b><br>남부 초원 → 동부 해변 → 서부 사막 → 바위 협곡 → 오야호 호수 → 나페산 설산 → 에리어 제로.<br>레벨이 부족하면 앞 지역에서 야생 10마리 정도 잡아 올리고 넘어가세요.<br><br><b>지역 폼 위치</b><br>설산 폼=나페산 / 사막 폼=서부 사막 / 협곡 폼=바위 협곡 / 호수 폼=오야호 / 해변 폼=동부 해변 / 에리어제로 폼=에리어 제로.'
+      id: 'region', t: '⑦ 지역별 공략(8개 지역 + 명소)', h:
+        '<b>지역 레벨표</b> (도감 1,025종의 실제 서식 구간과 같아요)<br>' +
+        '· ① <b>남부 초원</b> — Lv.1~20 · 시작 지역 · 집·상점·아카데미가 있는 중심지(206종 서식)<br>' +
+        '· ② <b>숲</b> — Lv.11~30 · 짙은 풀숲(깊은 풀)에서 만나는 숲 지역 · 풀·벌레·독이 많아요(228종)<br>' +
+        '· ③ <b>동부 해변</b> — Lv.21~40 · 물·비행 · 모래사장에서 <b>별의모래</b>·조개를 모아요. 수상 라이드 해금 후 탐험(143종)<br>' +
+        '· ④ <b>오야호 호수</b> — Lv.31~50 · 물·에스퍼·페어리 · 안개가 자주 끼어요. <b>호수 폼</b> 포켓몬이 나와요(60종)<br>' +
+        '· ⑤ <b>바위 협곡</b> — Lv.41~60 · 바위·격투 · 절벽이 많아 <b>벽타기·점프</b>가 필요해요. 광석이 많아요(178종)<br>' +
+        '· ⑥ <b>서부 사막</b> — Lv.51~70 · 땅·불꽃 · 낮에는 뜨겁고 밤에는 추워요. <b>불꽃꽃</b>이 나요(106종)<br>' +
+        '· ⑦ <b>나페산 설산</b> — Lv.61~80 · 얼음·드래곤·강철 · 눈보라가 치고 길이 미끄러워요. <b>설산 폼</b>이 있어요(67종)<br>' +
+        '· ⑧ <b>에리어 제로</b> — Lv.81~100 · <b>8장</b>에 들어서는 최심부 · 강력한 종과 전설이 모여요(37종)<br><br>' +
+        '<b>명소</b><br>· ⑨ <b>오렌지 아카데미</b> — 수업·도감 확인. 수업을 들으면 경험치 +20.<br>· ⑩ <b>마을 광장</b> — 상점·포켓몬센터, 사람들의 부탁이 모여요.<br>· ⑪ <b>체육관 8곳</b> — 풀(8·남부 초원) / 바위(11·남부 초원) / 얼음(14·호수) / 물(24·오야호 호수) / 고스트(46·바위 협곡) / 에스퍼(58·서부 사막) / 노말(66·나페산 설산) / 전기(78·나페산 설산).<br>· ⑫ <b>스타단 기지 5곳</b> — 불꽃(13·남부 초원) / 독(15·호수) / 격투(44·바위 협곡) / 페어리(56·서부 사막) / 드래곤(70·나페산 설산).<br>· ⑬ <b>사천왕 성</b> — 체육관 배지 8개를 모으면 도전!<br><br>' +
+        '<b>지역별 추천 순서</b><br>남부 초원 → 숲 → 동부 해변 → 오야호 호수 → 바위 협곡 → 서부 사막 → 나페산 설산 → <b>에리어 제로(8장·Lv.81~100)</b>.<br>레벨이 부족하면 앞 지역에서 야생 10마리 정도 잡아 올리고 넘어가세요.<br><br><b>지역 폼 위치</b><br>설산 폼=나페산 / 사막 폼=서부 사막 / 협곡 폼=바위 협곡 / 호수 폼=오야호 / 해변 폼=동부 해변 / 에리어제로 폼=에리어 제로.'
     },
     /* 81차 — 재미·학습 요소(테라버스트·보물상자·각성·레이드) */
     {
       id: 'fun', t: '⑧ 재미·학습 요소 (테라버스트·보물상자·레이드)', h:
-        '<b>문제를 풀수록 배틀이 화려해져요</b> — 포코피아와 같은 빙고·칭호도 함께 쌓여요(🎯 빙고 버튼).<br><br>' +
+        '<b>문제를 풀수록 배틀이 화려해져요</b> — 포코피아·뿌요&amp;테트리스·마리오와 같은 <b>4게임 공용 5×5 빙고·칭호·오답 복수전</b>이 함께 쌓여요(🎯 빙고 버튼).<br>' +
+        '<b>📱 공략 로토무 보는 법</b> — 집에서 <b>엄마와 대화</b>해 처음 받고, 그 뒤로는 <b>🎒 가방 → 「📱 공략 로토무」</b>로 언제든 열어요.<br><br>' +
         '<b>💎 ④ 테라스탈 퀴즈 버스트</b><br>' +
         '· 배틀에서 기술을 고르면 문제가 나와요. 맞히면 위력 2배, 그리고 <b>💎 게이지</b>가 한 칸 차요.<br>' +
         '· <b>3문제를 연속으로</b> 맞히면 게이지가 가득 차고, 그다음 기술이 <b>테라버스트</b> — 위력 2배가 더해지고 <b>확정 급소</b>!<br>' +
@@ -24928,10 +25089,10 @@ window.HERO3D = (function () {
         '· 포켓몬이 <b>진화</b>할 때 각성 퀴즈가 떠요. 맞히면 <b>최대 HP +12</b> 보너스가 붙어요.<br>' +
         '· 새 <b>기술</b>을 배울 때도 각성 퀴즈 — 맞히면 그 기술 <b>위력 +15%</b>.<br><br>' +
         '<b>👑 ⑦ 테라 레이드 쉴드 깨기</b><br>' +
-        '· 아카데미 근처에 <b>거대 코라이돈</b>이 보호막 3겹을 두르고 있어요. 다가가 <b>👑 거대 보스 · 테라 레이드</b>.<br>' +
+        '· 아카데미 근처에 <b>거대 코라이돈</b>이 <b>보호막 3겹</b>을 두르고 있어요. 다가가 <b>👑 거대 보스 · 테라 레이드</b>.<br>' +
         '· 기술을 고를 때 나오는 문제를 <b>3개 연속</b> 맞히면 보호막이 한꺼번에 깨지고 <b>동료들과 일제 총공격</b>!<br>' +
         '· 보호막이 없으면 평소처럼 싸워 이기면 돼요.<br><br>' +
-        '<b>🎯 ⑧⑨ 학습 빙고·칭호</b> — 오른쪽 <b>🎯 빙고</b> 버튼. 5×5 판(25칸·12줄)을 5과목으로 고르게 채우면 한 줄마다 보상, 3·6·9·12줄 단계 보너스와 판 완성 보상, 과목 정답 25개면 황금 트로피!'
+        '<b>🎯 ⑧⑨ 학습 빙고·칭호</b> — 오른쪽 <b>🎯 빙고</b> 버튼. 5×5 판(25칸·12줄)을 5과목으로 고르게 채우면 한 줄마다 보상, 3·6·9·12줄 단계 보너스와 판 완성 보상, 과목 정답 25개면 황금 트로피! 4개 게임(포코피아·바이올렛·뿌요&amp;테트리스·마리오)이 같은 판을 함께 씁니다.'
     }
   ];
   const VG = { tab: 'basic', el: null };
@@ -24995,43 +25156,154 @@ window.HERO3D = (function () {
       [{ label: '도감 보기', run: function () { closeDialog(); toast('잡은 포켓몬: ' + Object.keys(PS.caught).length + '종'); } },
       { label: '닫기', run: closeDialog }]);
   }
+  /* ══════════ 2026-12-19 3단계-B — 체육관 8곳 · 스타단 기지 5곳 · 8장 스토리 관문 ══════════
+     · 관장·두목 배틀 전에는 반드시 '관문 학습 문제 2개'를 연속으로 맞혀야 한다(단순 클릭 통과 없음).
+     · 장마다 마지막 단계는 '장 관문' — 학습 문제 3개를 연속으로 맞혀야 다음 장으로 넘어간다.
+     · 모든 관문 문제는 QUIZ.ask 로 나오므로 정답/오답이 4게임 공용 5×5 빙고·오답 복수전(FUN81)에 자동 기록된다. */
+  const V3_GYMS = [null,
+    { id: 'gym1', name: '풀 체육관', leader: '단풍', type: '풀', mon: 'oddish', lv: 8, badge: '리프 배지', sid: 'kor', ch: 2 },
+    { id: 'gym2', name: '바위 체육관', leader: '콜사', type: '바위', mon: 'geodude', lv: 11, badge: '록 배지', sid: 'math', ch: 2 },
+    { id: 'gym3', name: '얼음 체육관', leader: '그루샤', type: '얼음', mon: 'lapras', lv: 14, badge: '아이스 배지', sid: 'sci', ch: 3 },
+    { id: 'gym4', name: '물 체육관', leader: '하이다이', type: '물', mon: 'golduck', lv: 24, badge: '웨이브 배지', sid: 'sci', ch: 3 },
+    { id: 'gym5', name: '고스트 체육관', leader: '라임', type: '고스트', mon: 'gengar', lv: 46, badge: '스피릿 배지', sid: 'eng', ch: 5 },
+    { id: 'gym6', name: '에스퍼 체육관', leader: '립', type: '에스퍼', mon: 'alakazam', lv: 58, badge: '사이코 배지', sid: 'soc', ch: 5 },
+    { id: 'gym7', name: '노말 체육관', leader: '청목', type: '노말', mon: 'snorlax', lv: 66, badge: '플레인 배지', sid: 'kor', ch: 6 },
+    { id: 'gym8', name: '전기 체육관', leader: '모야모', type: '전기', mon: 'electrode', lv: 78, badge: '볼트 배지', sid: 'math', ch: 6 }
+  ];
+  const V3_STARS = [null,
+    { id: 'star1', name: '스타단 기지 · 불꽃', squad: '불꽃 부대', boss: '멜라', mon: 'armarouge', lv: 13, sid: 'kor', ch: 2 },
+    { id: 'star2', name: '스타단 기지 · 독', squad: '독 부대', boss: '아티쿠스', mon: 'oddish', lv: 15, sid: 'math', ch: 3 },
+    { id: 'star3', name: '스타단 기지 · 격투', squad: '격투 부대', boss: '에리', mon: 'machoke', lv: 44, sid: 'sci', ch: 5 },
+    { id: 'star4', name: '스타단 기지 · 페어리', squad: '페어리 부대', boss: '오르테가', mon: 'clefable', lv: 56, sid: 'eng', ch: 5 },
+    { id: 'star5', name: '스타단 기지 · 드래곤', squad: '드래곤 부대', boss: '지아코', mon: 'gyarados', lv: 70, sid: 'soc', ch: 6 }
+  ];
+  /* 8장 스토리 관문 — 장마다 과목·문제 수·보상 */
+  const V3_CH_GATE = {
+    1: { name: '1장 · 입학과 첫 체험', sid: 'kor', n: 3, coin: 600, exp: 40 },
+    2: { name: '2장 · 초원·숲의 체육관 1·2', sid: 'math', n: 3, coin: 800, exp: 50 },
+    3: { name: '3장 · 해변·호수의 체육관 3·4', sid: 'sci', n: 3, coin: 1000, exp: 60 },
+    4: { name: '4장 · 보물상자와 각성', sid: 'eng', n: 3, coin: 1200, exp: 70 },
+    5: { name: '5장 · 협곡·사막의 체육관 5·6', sid: 'soc', n: 3, coin: 1500, exp: 80 },
+    6: { name: '6장 · 설산과 최후의 군단', sid: 'sci', n: 3, coin: 1800, exp: 90 },
+    7: { name: '7장 · 아카데미 챔피언전', sid: 'math', n: 3, coin: 2200, exp: 110 },
+    8: { name: '8장 · 에리어 제로 — 전설 결전', sid: 'kor', n: 3, coin: 3000, exp: 150 }
+  };
+  /* 바이올렛 문제 하나를 낸다 — 관문·배지·증표 같은 '핵심 관문'에서 쓴다. 결과는 FUN81(빙고·오답 복수전)에 자동 기록 */
+  function v3AskQuiz(sid, then, label) {
+    if (!sid || !REAL_SUBJECT.test(sid)) {
+      const ls = S.state && S.state.lastSubject;
+      sid = (ls && REAL_SUBJECT.test(ls)) ? ls : 'kor';
+    }
+    const qopt = { tiers: (S.playTiers && S.playTiers()) || [quizTier()], tier: (S.tier && S.tier() != null) ? S.tier() : quizTier(), hard: S.diff() === 'hard', gameId: 'violet' };
+    const go = function (q) {
+      if (q && window.QUIZ && QUIZ.ask) QUIZ.ask(q, function (ok) { then(!!ok); }, label || '바이올렛 관문');
+      else then(true);
+    };
+    if (window.QUIZ && QUIZ.readyFor && QUIZ.nextAsync && !QUIZ.readyFor(sid)) {
+      toast('📚 문제 은행 불러오는 중…');
+      QUIZ.nextAsync(sid, qopt).then(go).catch(function () { go(null); });
+      return;
+    }
+    go(window.QUIZ && QUIZ.next ? QUIZ.next(sid, qopt) : null);
+  }
+  /* 관문 학습 문제 n개 연속 정답 — 틀리면 처음부터 */
+  function v3GateQuiz(sid, n, label, onPass, onFail) {
+    let pass = 0;
+    const ask = function () {
+      v3AskQuiz(sid, function (ok) {
+        if (!ok) { pass = 0; if (onFail) onFail(); else toast('아쉬워요! 관문은 ' + n + '문제를 연속으로 맞혀야 열려요 — 처음부터 다시!'); return; }
+        pass++;
+        if (pass < n) { toast('✅ ' + pass + ' / ' + n + ' — 다음 문제!'); ask(); return; }
+        onPass();
+      }, label);
+    };
+    ask();
+  }
+  function v3ChapterGate(ch) {
+    const g = V3_CH_GATE[ch]; if (!g) return;
+    storyState();
+    if (PS.story['chGate' + ch]) { toast('이미 통과한 관문이에요'); return; }
+    v3GateQuiz(g.sid, g.n, '🚪 ' + g.name + ' 관문', function () {
+      PS.story['chGate' + ch] = 1;
+      PS.coins += g.coin; gainExp(g.exp);
+      save(); updateHUD();
+      showDialog('🚪 ' + g.name + ' 관문 통과!', '학습 문제 ' + g.n + '개를 연속으로 맞혔어요!<br><b>+' + g.coin + ' 코인 · 경험치 +' + g.exp + '</b>' +
+        (ch < 8 ? '<br><br>다음 장으로 넘어갈 준비가 됐어요!' : '<br><br>🎉 팔데아의 모든 여정이 이어집니다 — 에리어 제로 최심부로!'),
+        [{ label: '좋아!', run: function () { closeDialog(); try { mainTick(); } catch (e) { } } }]);
+      try { mainTick(); } catch (e) { }
+    }, function () { toast('❌ 아쉬워요! ' + ch + '장 관문은 문제 ' + g.n + '개를 연속으로 맞혀야 열려요 — 다시 도전!'); });
+  }
   function gymPanel(n) {
-    const names = ['', '풀 체육관', '바위 체육관', '얼음 체육관'];
-    const mons = ['', 'oddish', 'geodude', 'lapras'];
-    const lv = [0, 8, 11, 14][n];
-    if (PS.badges >= n) return showDialog(names[n], '이미 배지를 받았어요!', [{ label: '닫기', run: closeDialog }]);
-    if (PS.badges < n - 1) return showDialog(names[n], '이전 체육관 배지가 먼저 필요해요.', [{ label: '닫기', run: closeDialog }]);
-    showDialog(names[n], '관장이 승부를 걸어옵니다! Lv.' + lv, [
-      { label: '배틀!', run: function () {
+    const G = V3_GYMS[n]; if (!G) return;
+    PS.gymGate = PS.gymGate || {};
+    if ((PS.badges || 0) >= n) return showDialog(G.name, '<b>' + G.badge + '</b> 배지를 이미 받았어요!', [{ label: '닫기', run: closeDialog }]);
+    if ((PS.badges || 0) < n - 1) return showDialog(G.name, '이전 체육관 <b>' + V3_GYMS[n - 1].name + '</b> 배지가 먼저 필요해요. (체육관 배지 ' + (PS.badges || 0) + '/8)', [{ label: '닫기', run: closeDialog }]);
+    if (!PS.gymGate[n]) {
+      showDialog('🏟️ ' + G.name + ' — 관문', '관장 <b>' + G.leader + '</b> · ' + G.type + ' 타입 · Lv.' + G.lv + '<br><br>도전하려면 <b>관문 학습 문제 2개</b>를 연속으로 맞혀야 해요.<br><small>틀리면 처음부터 다시! 이기면 <b>' + G.badge + '</b>와 코인을 받아요.</small>', [
+        { label: '📖 관문 문제 풀기 (2개)', run: function () {
+          closeDialog();
+          v3GateQuiz(G.sid, 2, '🏟️ ' + G.name + ' 관문', function () {
+            PS.gymGate[n] = 1; save(); updateHUD();
+            toast('✅ ' + G.name + ' 관문 통과! 관장 ' + G.leader + '에게 다시 말을 걸어 배틀하세요');
+            gymPanel(n);
+          }, function () { toast('❌ 아쉬워요! 체육관 관문은 문제 2개를 연속으로 맞혀야 열려요 — 다시 도전!'); });
+        } },
+        { label: '닫기', run: closeDialog }
+      ]);
+      return;
+    }
+    showDialog(G.name, '관문 통과! 관장 <b>' + G.leader + '</b>의 승부가 걸려 있어요. (' + G.type + ' 타입 · Lv.' + G.lv + ')', [
+      { label: '⚔️ 배틀!', run: function () {
         closeDialog();
-        startBattle({ id: mons[n], lv: lv, name: PBY(mons[n]).name, trainer: { name: names[n], onWin: function () {
+        startBattle({ id: G.mon, lv: G.lv, name: (PBY(G.mon) || {}).name || G.mon, trainer: { name: G.name + ' 관장 ' + G.leader, onWin: function () {
           bump('trainer');
-          PS.badges = Math.max(PS.badges, n); PS.coins += 500; storyDone(n === 1 ? 'g1' : n === 2 ? 'g2' : 'g3');
-          if (PS.badges >= 3) PS.chapter = Math.max(PS.chapter, 3);
-          toast('배지 획득! 🏅 ' + PS.badges);
+          PS.badges = Math.max(PS.badges || 0, n); PS.coins += 500 + n * 100;
+          PS.chapter = Math.max(PS.chapter || 1, Math.min(8, G.ch));
+          storyDone('g' + n);
+          save(); updateHUD();
+          toast('🏅 ' + G.badge + ' 획득! 체육관 배지 ' + PS.badges + '/8 · +' + (500 + n * 100) + '코인');
         } } });
       } },
       { label: '닫기', run: closeDialog }
     ]);
   }
   function starPanel(n) {
-    const mons = ['', 'armarouge', 'oddish'];
-    if (PS.stars >= n) return showDialog('⭐ 스타단 기지', '이미 해체했어요!', [{ label: '닫기', run: closeDialog }]);
-    showDialog('⭐ 스타단 기지', '두목이 나타났다!', [
-      { label: '배틀!', run: function () {
+    const B = V3_STARS[n]; if (!B) return;
+    PS.starGate = PS.starGate || {};
+    if ((PS.stars || 0) >= n) return showDialog(B.name, '<b>' + B.squad + '</b>를 이미 해체했어요!', [{ label: '닫기', run: closeDialog }]);
+    if (n > 1 && (PS.stars || 0) < n - 1) return showDialog(B.name, '이전 스타단 기지가 먼저예요. (해체 ' + (PS.stars || 0) + '/5)', [{ label: '닫기', run: closeDialog }]);
+    if (!PS.starGate[n]) {
+      showDialog('⭐ ' + B.name + ' — 관문', '두목 <b>' + B.boss + '</b> (' + B.squad + ' · Lv.' + B.lv + ')<br><br>기지에 잠입하려면 <b>관문 학습 문제 2개</b>를 연속으로 맞혀야 해요.<br><small>틀리면 처음부터 다시! 이기면 증표와 코인을 받아요.</small>', [
+        { label: '📖 관문 문제 풀기 (2개)', run: function () {
+          closeDialog();
+          v3GateQuiz(B.sid, 2, '⭐ ' + B.name + ' 관문', function () {
+            PS.starGate[n] = 1; save(); updateHUD();
+            toast('✅ ' + B.name + ' 관문 통과! 두목에게 다시 말을 걸어 배틀하세요');
+            starPanel(n);
+          }, function () { toast('❌ 아쉬워요! 스타단 기지 관문은 문제 2개를 연속으로 맞혀야 열려요 — 다시 도전!'); });
+        } },
+        { label: '닫기', run: closeDialog }
+      ]);
+      return;
+    }
+    showDialog('⭐ ' + B.name, '관문 통과! 두목 <b>' + B.boss + '</b> 등장! (Lv.' + B.lv + ')', [
+      { label: '⚔️ 배틀!', run: function () {
         closeDialog();
-        startBattle({ id: mons[n], lv: 11 + n * 2, name: PBY(mons[n]).name, trainer: { name: '스타단 두목', onWin: function () {
+        startBattle({ id: B.mon, lv: B.lv, name: (PBY(B.mon) || {}).name || B.mon, trainer: { name: '스타단 ' + B.boss, onWin: function () {
           bump('trainer');
-          PS.stars = Math.max(PS.stars, n); PS.coins += 900; storyDone(n === 1 ? 's1' : 's2');
-          if (PS.stars >= 2) PS.chapter = Math.max(PS.chapter, 4);
-          toast('스타단 기지 해체!');
+          PS.stars = Math.max(PS.stars || 0, n); PS.coins += 900 + n * 100;
+          storyState().star = Math.max(storyState().star || 0, PS.stars);
+          PS.chapter = Math.max(PS.chapter || 1, Math.min(8, B.ch));
+          storyDone('s' + n);
+          save(); updateHUD();
+          toast('⭐ 스타단 ' + B.squad + ' 해체! 군단 ' + PS.stars + '/5 · +' + (900 + n * 100) + '코인');
         } } });
       } },
       { label: '닫기', run: closeDialog }
     ]);
   }
   function elitePanel(n) {
-    if (PS.badges < 3) return showDialog('👑 사천왕 성', '체육관 배지 3개가 필요해요.', [{ label: '닫기', run: closeDialog }]);
+    if ((PS.badges || 0) < 8) return showDialog('👑 사천왕 성', '체육관 배지 8개가 필요해요. (' + (PS.badges || 0) + '/8)', [{ label: '닫기', run: closeDialog }]);
     if (n === 0) {
       const names = ['', '사천왕 1', '사천왕 2', '사천왕 3', '사천왕 4'];
       const mons = ['', 'arbok', 'machamp', 'alakazam', 'dragonite'];
@@ -25391,15 +25663,23 @@ window.HERO3D = (function () {
       const progress = STORY.slice(0, st0.idx).length + '/' + STORY.length;
       if (mine) {
         const done = mq.done();
+        const gateCh0 = storyGateOf(mq.c);
+        const gateReady = gateCh0 ? storyCondNoGate(mq.c) : false;
+        const gateCh = (gateCh0 && !((PS.story || {})['chGate' + gateCh0])) ? gateCh0 : 0;
+        const gInfo = gateCh && V3_CH_GATE[gateCh] ? V3_CH_GATE[gateCh] : null;
+        const acts = [];
+        if (gInfo && gateReady) acts.push({ label: '🚪 ' + gateCh + '장 관문 — 학습 문제 ' + gInfo.n + '개 풀기', run: function () { closeDialog(); v3ChapterGate(gateCh); } });
+        else acts.push({ label: done ? '✅ 완료하고 다음 미션' : '🔍 진행 확인', run: function () {
+          if (done) { closeDialog(); mainAdvance(); if (mainQuest()) talkStoryNpc(mainQuest().npc || id); }
+          else { closeDialog(); toast('📜 ' + mq.desc); }
+        } });
+        acts.push({ label: '⚔️ 배틀', run: function () { closeDialog(); startBattle({ id: n.mon, lv: Math.max(8, ((PS.mon || {}).lv || 8) + 2), name: (PBY(n.mon) || {}).name, trainer: { name: n.name, onWin: function () { bump('trainer'); PS.coins += 400; gainExp(20); save(); toast('🏆 ' + n.name + '을(를) 이겼어요!'); } } }); } });
+        acts.push({ label: '📖 스토리 목록', run: function () { closeDialog(); openView('story'); } });
+        acts.push({ label: '닫기', run: closeDialog });
         showDialog('📜 메인 미션 ' + (st0.idx + 1) + ' / ' + STORY.length + ' · ' + n.name,
-          '<b>' + mq.title + '</b><br>' + mq.desc + '<br><small>진행 ' + progress + (done ? ' · 지금 완료할 수 있어요!' : ' · 아직 조건이 남았어요') + '</small>',
-          [{ label: done ? '✅ 완료하고 다음 미션' : '🔍 진행 확인', run: function () {
-            if (done) { closeDialog(); mainAdvance(); if (mainQuest()) talkStoryNpc(mainQuest().npc || id); }
-            else { closeDialog(); toast('📜 ' + mq.desc); }
-          } },
-           { label: '⚔️ 배틀', run: function () { closeDialog(); startBattle({ id: n.mon, lv: Math.max(8, ((PS.mon || {}).lv || 8) + 2), name: (PBY(n.mon) || {}).name, trainer: { name: n.name, onWin: function () { bump('trainer'); PS.coins += 400; gainExp(20); save(); toast('🏆 ' + n.name + '을(를) 이겼어요!'); } } }); } },
-           { label: '📖 스토리 목록', run: function () { closeDialog(); openView('story'); } },
-           { label: '닫기', run: closeDialog }]);
+          '<b>' + mq.title + '</b><br>' + mq.desc +
+          (gInfo ? '<br><br>🚪 <b>' + gInfo.name + ' 관문</b> — 학습 문제 ' + gInfo.n + '개를 연속으로 맞혀야 다음 장으로 넘어가요.<br><small>보상 +' + gInfo.coin + '코인 · 경험치 +' + gInfo.exp + (gateReady ? '' : ' · 이 장의 다른 목표를 먼저 채워요') + '</small>' : '') +
+          '<br><small>진행 ' + progress + (gInfo ? (gateReady ? ' · 관문 도전 가능!' : ' · 목표를 채우면 관문이 열려요') : (done ? ' · 지금 완료할 수 있어요!' : ' · 아직 조건이 남았어요')) + '</small>', acts);
         return;
       }
       if (!mine) {
@@ -25411,29 +25691,54 @@ window.HERO3D = (function () {
       }
     }
     const st = storyState();
-    const pct = { champion: PS.badges, legend: st.legend, star: st.star, final: st.final };
+    if (PS.stars > st.star) st.star = PS.stars;   /* 기지 배틀로 해체한 군단 수와 스토리 진행을 맞춘다 */
     let body = n.line;
-    if (n.route === 'champion') body += '<br><br>체육관 배지 <b>' + PS.badges + '/8</b> · 사천왕 <b>' + PS.elite + '/4</b>';
-    if (n.route === 'legend') body += '<br><br>비전스파이스 <b>' + st.legend + '/5</b> 수집';
-    if (n.route === 'star') body += '<br><br>스타단 군단 <b>' + st.star + '/5</b> 해체';
-    if (n.route === 'final') body += '<br><br>에리어 제로 최심부 · 빛나는 테라스탈 결정 — 네모·페퍼·모란과 함께 진입!';
+    if (n.route === 'champion') body += '<br><br>체육관 배지 <b>' + (PS.badges || 0) + '/8</b> · 사천왕 <b>' + (PS.elite || 0) + '/4</b><br><small>배지 8개는 8곳의 체육관에서 관문 문제를 풀고 관장을 이겨 받아요. 사천왕은 사천왕 성에서 이겨요.</small>';
+    if (n.route === 'legend') body += '<br><br>비전스파이스 <b>' + (st.legend || 0) + '/5</b> 수집<br><small>찾을 때마다 학습 문제 1개를 맞혀야 손에 들어요.</small>';
+    if (n.route === 'star') body += '<br><br>스타단 군단 <b>' + (st.star || 0) + '/5</b> 해체<br><small>5곳의 스타단 기지에서 관문 문제를 풀고 두목을 이겨 해체해요.</small>';
+    if (n.route === 'final') body += '<br><br>에리어 제로 최심부 · 빛나는 테라스탈 결정 — 네모·페퍼·모란과 함께 진입!<br><small>8장 · 체육관 배지 8개 · 챔피언 등극 후에 열려요.</small>';
     showDialog('📖 ' + n.name, body, [
-      { label: n.route === 'final' ? '🌟 최심부로' : '⚔️ 배틀/진행', run: function () {
+      { label: n.route === 'final' ? '🌟 최심부로' : (n.route === 'legend' ? '🌶️ 비전스파이스 찾기 (문제 1개)' : '⚔️ 배틀/진행'), run: function () {
         closeDialog();
-        if (n.route === 'champion') { if (PS.badges < 8) finishStory('champion'); else if (PS.elite < 4) { PS.elite++; save(); } else { toast('🏆 챔피언 테사와의 배틀은 체육관 배지 8개를 모으면 열려요'); } }
-        else if (n.route === 'legend') { st.legend = Math.min(5, st.legend + 1); save(); toast('🌶️ 비전스파이스 ' + st.legend + '/5'); }
-        else if (n.route === 'star') { st.star = Math.min(5, st.star + 1); PS.stars = st.star; save(); toast('⭐ 스타단 군단 ' + st.star + '/5 해체'); }
-        else { st.final = 1; save(); toast('🌟 에리어 제로 최심부 — 투로박사와 미래 패러독스 포켓몬을 만났어요!'); }
+        if (n.route === 'champion') {
+          if ((PS.badges || 0) < 8) toast('🏅 체육관 배지를 먼저 모아요 (' + (PS.badges || 0) + '/8) — 8곳의 체육관에서 관문 문제를 풀고 관장을 이겨요');
+          else if ((PS.elite || 0) < 4) toast('👑 사천왕 성에서 사천왕 4명을 먼저 이겨요 (' + (PS.elite || 0) + '/4)');
+          else if (!PS.story.champ) { toast('🏆 챔피언 테사와의 배틀은 사천왕 성에서 — 문제를 맞히며 이겨요'); }
+          else toast('🏆 이미 챔피언이에요! 7장 관문이 남았다면 📖 스토리에서 문제를 풀어요');
+        }
+        else if (n.route === 'legend') {
+          if ((st.legend || 0) >= 5) return toast('🌶️ 비전스파이스 5/5 를 모두 모았어요');
+          v3AskQuiz('sci', function (ok) {
+            if (!ok) return toast('❌ 문제를 틀려 비전스파이스를 찾지 못했어요 — 다시 도전!');
+            st.legend = Math.min(5, (st.legend || 0) + 1); save(); toast('🌶️ 비전스파이스 ' + st.legend + '/5'); updateHUD();
+          }, '🌶️ 비전스파이스 찾기');
+        }
+        else if (n.route === 'star') {
+          if ((st.star || 0) >= 5) return toast('⭐ 스타단 5군단을 모두 해체했어요');
+          const nextBase = 'star' + ((st.star || 0) + 1);
+          const nb = (W.buildings || []).filter(function (x) { return x.id === nextBase; })[0];
+          toast('⭐ 스타단 ' + ((st.star || 0) + 1) + '군단 기지' + (nb ? '「' + nb.name + '」' : '') + '에서 관문 문제를 풀고 두목을 이겨야 해체돼요');
+        }
+        else {
+          if ((PS.badges || 0) < 8 || !PS.story.champ) return toast('🌟 8장 에리어 제로는 체육관 배지 8개와 챔피언 등극 후에 열려요');
+          v3AskQuiz('kor', function (ok) {
+            if (!ok) return toast('❌ 문제를 틀려 최심부로 들어가지 못했어요 — 다시 도전!');
+            st.final = 1; save(); toast('🌟 에리어 제로 최심부 — 투로박사와 미래 패러독스 포켓몬을 만났어요!'); updateHUD();
+          }, '🌟 에리어 제로 최심부');
+        }
         updateHUD();
       } },
       { label: '닫기', run: closeDialog }]);
   }
-  /* 27차 — 네모와 함께하는 챔피언 로드는 배지를 하나씩 올려 8개까지 채운다
-     (예전에는 max(badges,1) 이라 3개에서 더 오르지 않아 8배지 스토리가 막혔다) */
+  /* 3단계-B — 예전에는 네모 대화가 배지를 그냥 올려 줬다. 이제 배지는 8곳의 체육관(관문 학습 문제 2개 + 관장 배틀)에서만 받는다.
+     (다른 곳에서 finishStory 를 부르더라도 학습 문제 1개를 맞혀야 열리도록 막아 둔다) */
   function finishStory(k) {
-    PS.badges = Math.min(8, Math.max(PS.badges || 0, 0) + 1);
-    save(); updateHUD();
-    toast('🏅 배지 ' + PS.badges + '/8 — ' + (k === 'champion' ? '네모와 함께' : '스토리'));
+    v3AskQuiz('kor', function (ok) {
+      if (!ok) return toast('❌ 문제를 틀려 배지를 받지 못했어요 — 체육관 관문에 도전해요');
+      PS.badges = Math.min(8, Math.max(PS.badges || 0, 0) + 1);
+      save(); updateHUD();
+      toast('🏅 배지 ' + PS.badges + '/8 — ' + (k === 'champion' ? '네모와 함께' : '스토리'));
+    }, '🏅 배지 확인');
   }
 
   /* ══════════ 피크닉 · 요리 · 먹이기 ══════════ */
@@ -27045,7 +27350,17 @@ window.HERO3D = (function () {
     clickAct: function (lab) { const d = document.querySelector('.p3-dialog'); if (!d) return false; const b = [...d.querySelectorAll('.dlg-acts button')].find(function (x) { return x.textContent.indexOf(lab) >= 0; }); if (!b) return false; b.click(); return true; },
     photo: function () { return takePhotoV3(); },
     /* 42차 검증용 — 피크닉(음식 먹기)으로 포켓몬 소리가 나는지 */
-    picnic: function () { try { picnic(); return true; } catch (e) { return String(e); } }
+    picnic: function () { try { picnic(); return true; } catch (e) { return String(e); } },
+    /* 3단계-B 검증용 — 체육관 8곳·스타단 5곳·8장 관문 */
+    gyms: function () { return V3_GYMS.slice(1).map(function (g) { return { id: g.id, name: g.name, leader: g.leader, type: g.type, lv: g.lv, badge: g.badge, sid: g.sid, ch: g.ch, gate: !!(PS.gymGate && PS.gymGate[V3_GYMS.indexOf(g)]) }; }); },
+    stars: function () { return V3_STARS.slice(1).map(function (b) { return { id: b.id, name: b.name, squad: b.squad, boss: b.boss, lv: b.lv, sid: b.sid, ch: b.ch, gate: !!(PS.starGate && PS.starGate[V3_STARS.indexOf(b)]) }; }); },
+    chapterGates: function () { return Object.keys(V3_CH_GATE).map(function (k) { return { ch: +k, name: V3_CH_GATE[k].name, sid: V3_CH_GATE[k].sid, n: V3_CH_GATE[k].n, passed: !!(PS.story && PS.story['chGate' + k]) }; }); },
+    gymOpen: function (n) { gymPanel(n); return true; },
+    starOpen: function (n) { starPanel(n); return true; },
+    chapterGate: function (ch) { v3ChapterGate(ch); return true; },
+    storyInfo: function () { const st = mainState(); const q = mainQuest(); return { idx: st.idx, len: STORY.length, title: q ? q.title : null, c: q ? q.c : null, ch: q ? q.ch : null, chapter: PS.chapter, badges: PS.badges, stars: PS.stars, elite: PS.elite, gyms: V3_GYMS.length - 1, starBases: V3_STARS.length - 1, buildings: (W.buildings || []).filter(function (b) { return /^(gym|star)\d$/.test(b.id); }).map(function (b) { return { id: b.id, x: b.tx, y: b.ty, w: b.w, h: b.h, kind: b.kind }; }) }; },
+    setIdx: function (i) { const st = mainState(); st.idx = Math.max(0, Math.min(STORY.length - 1, i | 0)); save(); updateHUD(); return st.idx; },
+    setStats: function (o) { Object.assign(PS, o || {}); save(); updateHUD(); return { badges: PS.badges, stars: PS.stars, elite: PS.elite, story: PS.story }; }
   };
 })();
 
@@ -28241,7 +28556,7 @@ window.HERO3D = (function () {
         piece: null, next: null, next2: null, hold: null, canHold: true,
         score: 0, chain: 0, maxChain: 0, lines: 0, pieces: 0,
         charge: 0, fever: 0, running: true, over: false, wave: 'puyo',
-        /* 41차 — 피버 게이지(0~100)·15초 피버·씨앗 조각, 필살기 게이지, 보스 특수블록, 타임어크 */
+        /* 41차 — 피버 게이지(0~100)·15초 피버·씨앗 조각, 필살기 게이지, 보스 특수블록, 타임어택 */
         feverG: 0, feverSeed: 0, seedPieces: 0, drops: 0, tickN: 0,
         ice: {}, bombs: [], bombT: 0, aiFreeze: 0, boss: false,
         taLeft: 0, taGoal: 0, taBest: 0, missionDone: false, timeMode: false,
@@ -28269,13 +28584,13 @@ window.HERO3D = (function () {
       this.st.next2 = this.makePiece(2);
       /* 41차 — 스토리 보스층(마르·스퀘어스)은 얼음·시한폭탄 블록이 내려온다 */
       this.st.boss = isStory && (['mar', 'squares'].indexOf(oppId) >= 0);
-      /* 41차 — 2분 타임어크 모드 */
+      /* 41차 — 2분 타임어택 모드 */
       this.st.timeMode = cfg.mode === 'time';
       if (this.st.timeMode) {
         this.st.mode = 'solo';
         this.st.taLeft = 120000;
         this.st.taGoal = 2400;
-        this.st.msg = '⏱️ 2분 타임어크! ' + this.st.taGoal + '점을 넘으면 미션 달성 보상!'; 
+        this.st.msg = '⏱️ 2분 타임어택! ' + this.st.taGoal + '점을 넘으면 미션 달성 보상!'; 
       }
       this.st.bombT = 14;
       this.nextItem();
@@ -29091,7 +29406,7 @@ window.HERO3D = (function () {
         if (st.fever === 0) { st.msg = '🔥 피버 타임 종료 — 연쇄로 다시 게이지를 모아요!'; }
         else if (st.tickN % 3 === 0) this.down(false);
       }
-      /* 41차 — 2분 타임어크 */
+      /* 41차 — 2분 타임어택 */
       if (st.timeMode) {
         st.taLeft = Math.max(0, (st.taLeft || 0) - step);
         if (st.taLeft <= 0) { this.gameOver(st.score >= st.taGoal ? 'win' : 'lose'); return; }
@@ -29165,7 +29480,7 @@ window.HERO3D = (function () {
       this.lastGrant = out;
       return out;
     },
-    /* 오늘의 미션 — 하루 한 번. 한 판에서 3연쇄 이상(또는 타임어크 달성) */
+    /* 오늘의 미션 — 하루 한 번. 한 판에서 3연쇄 이상(또는 타임어택 달성) */
     dailyMission: function () {
       const d = new Date();
       const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -29212,11 +29527,11 @@ window.HERO3D = (function () {
         st.storyCleared = true;
       }
       const bonus = st.story && win ? 60 + st.storyRound * 40 : 0;
-      /* 41차 — 2분 타임어크 달성 · 오늘의 미션 보상은 바로 두 게임(포코피아·바이올렛)에 반영 */
+      /* 41차 — 2분 타임어택 달성 · 오늘의 미션 보상은 바로 두 게임(포코피아·바이올렛)에 반영 */
       if (st.timeMode && win) {
         st.taBest = Math.max(st.taBest || 0, st.score);
-        this.grantRewards(300, [{ name: '몬스터볼', icon: '⚪', n: 3 }], '타임어크 달성');
-        try { UI.toast('⏱️ 타임어크 달성! +300코인 · 몬스터볼 3개 (포코피아·바이올렛에 바로 반영)'); } catch (e) { }
+        this.grantRewards(300, [{ name: '몬스터볼', icon: '⚪', n: 3 }], '타임어택 달성');
+        try { UI.toast('⏱️ 타임어택 달성! +300코인 · 몬스터볼 3개 (포코피아·바이올렛에 바로 반영)'); } catch (e) { }
       }
       try { this.dailyCheck(st); } catch (e) { }
       S.addCoins(10 + st.quizCorrect * 3 + (win ? 30 : 0) + bonus);
@@ -29269,6 +29584,8 @@ window.HERO3D = (function () {
         S.addWrong(st.subject, { q: it.q, why: it.why }, '');
         this.garbage(1);
       }
+      /* 3단계-B — 뿌요&테트리스 문제도 공용 5×5 빙고·오답 복수전(fun81.v1)에 그대로 쌓는다 */
+      try { if (window.FUN81) FUN81.onAnswer(it, !!good, '뿌요&테트리스'); } catch (eF81p) { }
       S.addDailyExp(good ? 4 : 0);
       S.addExp(good ? 4 : 0);
       this.render();
@@ -29591,7 +29908,7 @@ window.HERO3D = (function () {
       }
       if (st.timeMode) {
         const ok = st.score >= (st.taGoal || 2400);
-        return '<div class="pz2-over"><b>' + (ok ? '⏱️ 타임어크 달성!' : '⏱️ TIME UP') + '</b>' +
+        return '<div class="pz2-over"><b>' + (ok ? '⏱️ 타임어택 달성!' : '⏱️ TIME UP') + '</b>' +
           '<span>' + st.score + '점 / 목표 ' + (st.taGoal || 2400) + '점 · 최고 연쇄 ' + st.maxChain + '</span>' +
           '<span style="font-size:11px;color:#9FE8FF">' + (ok ? '보상 +300코인 · 몬스터볼 3개 → 포코피아·바이올렛에 바로 반영됨' : '목표까지 ' + Math.max(0, (st.taGoal || 2400) - st.score) + '점!') + '</span>' +
           '<div class="btns"><button id="pzRetry">다시 도전</button><button class="alt" id="pzQuit2">나가기</button></div></div>';
@@ -30203,7 +30520,7 @@ window.HERO3D = (function () {
     },
 
     debug: {
-      /* 41차 검증용 — 피버·씨앗 계단·특수블록·보상·타임어크 */
+      /* 41차 검증용 — 피버·씨앗 계단·특수블록·보상·타임어택 */
       d41: {
         fever: function (n) { PUZ.st.feverG = 0; PUZ.feverAdd(n == null ? 100 : n); return { gauge: PUZ.st.feverG, fever: PUZ.st.fever, seed: PUZ.st.feverSeed }; },
         seed: function (want) {
@@ -39411,9 +39728,9 @@ window.GLBCHAR = (function () {
     const lv = PS.level || 1;
     return [
       '안녕하세요! 안내소 공략 담당 <b>로사</b>예요. 섬에서 무엇을 하면 좋을지 차근차근 알려 드릴게요.<br><small>이야기 ' + 1 + ' / 12</small>',
-      '<b>① 이 섬 이야기</b><br>사람이 떠난 뒤 포켓몬만 남은 섬에 ' + esc(PS.playerName) + '님이 들어왔어요. 덩쿠림보 박사님과 함께 집을 넓히고, 다리를 놓고, 박물관을 채우며 마을을 다시 일으키는 모험이에요.<br><small>2 / 12</small>',
+      '<b>① 이 섬 이야기</b><br>사람이 떠난 뒤 포켓몬만 남은 섬에 ' + esc(PS.playerName) + '님이 들어왔어요. 덩쿠림보 박사님과 함께 집을 넓히고, 다리를 놓고, 박물관을 채우며 마을을 다시 일으키는 모험이에요. 메인 스토리는 <b>8장 「잠든 숲의 재건과 별의 석판」</b> — <b>📋 미션</b>에서 지금 장·다음 목표·관문(학습 문제 2개)을 확인해요.<br><small>2 / 12</small>',
       '<b>② 섬 둘러보기</b><br>지도(🗺️)로 섬 전체를 보고, 지도를 <b>두 번 누르면</b> 그 자리로 갈 수 있어요. 실제 달(계절)에 따라 곤충·꽃·물고기가 달라지고, 밤에는 별과 반딧불이가 나와요.<br><small>3 / 12</small>',
-      '<b>③ 기술 배우기</b><br>포켓몬마다 <b>특기</b>가 있어요 — 그 특기를 가진 포켓몬과 대화하고 쓰다듬기·열매 주기로 친해지면 기술을 가르쳐 줘요.<br>' +
+      '<b>③ 기술 배우기</b><br>포켓몬마다 <b>특기</b>와 <b>타입</b>이 있어요 — 그 기술의 <b>특기와 타입을 모두</b> 가진 포켓몬과 대화하고 쓰다듬기·열매 주기로 친해지면 기술을 가르쳐 줘요.<br>' +
         Object.keys(specs).map(function (sp) { return '· <b>' + sp + '</b> → ' + specs[sp].join(' '); }).join('<br>') +
         '<br><small>괴력은 <b>폭발·건축·분쇄</b>, 자석은 <b>수납·발전·탐색·리사이클</b>, 액체흡입은 <b>먹보·급수·재배</b> 특기에서도 배울 수 있어요. 타입 조건은 그대로예요.</small><br><small>4 / 12</small>',
       '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 물가에서 「바다에 들어가기」로 물 위를 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. <b>활공</b>·<b>자석</b> 변신 중에는 바다·강·호수 위를 <b>그대로 날아서</b> 건널 수 있어요(물에 빠지지 않아요). <b>도약</b>·<b>활공</b>은 ★단계가 오를수록 <b>더 높은 자연 고지대·고원·절벽</b>을 넘어가고(도약 1.9→6.3m · 활공 2.4→7.2m), 메인섬 10곳·서브섬 10곳, 모두 <b>폭포 20곳</b>이 있어요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
@@ -39422,8 +39739,8 @@ window.GLBCHAR = (function () {
       '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 1층 <b>왼쪽 → 오른쪽 → 뒤쪽 방</b>을 차례로 붙인 뒤 2·3층과 지하 창고까지 확장해요(조건을 채우면 문제를 풀고 바로 지어져요).<br><small>8 / 12</small>',
       '<b>⑧ 박물관·도감</b><br>잡은 곤충·물고기·화석과 <b>꽃·식물</b>을 박물관에 <b>기증</b>하면 전시관이 채워지고 해설을 읽을 수 있어요. 도감(📖)은 곤충 200·식물 200·해양 200·나무 50종이에요.<br><small>9 / 12</small>',
       '<b>⑨ 생활</b><br>밭을 고르고 씨앗을 심어 물을 주면 시간이 지나 수확해요. 요리는 Lv.10부터, 재료로 만든 음식은 <b>기력(⚡) 회복</b>과 버프를 주고, 약을 먹어도 기력이 회복되고 상태이상이 낳아요. 상점은 매주 5종씩 새로 들어와요.<br><small>10 / 12</small>',
-      '<b>⑩ 시설·주민</b><br>광장·해변에 시설 300종을 세우고, 캠핑장 손님을 영입해 주민 10명까지 함께 살 수 있어요. 주민에게 부탁을 들어주면 코인과 친밀도가 올라요. 채용한 친구는 이제 <b>섬에 머물며 작업장에서 일하고 기숙사에서 쉬어요</b> — 친구마다 <b>일·구역·무엇을·보관처</b>를 정하고, 특기별 <b>채용 한도</b> 안에서 맡겨요. 자세한 것은 <b>📖 게임 공략 ⑩ 친구 채용 · 작업장 · 기숙사</b>에 있어요.<br><small>11 / 12</small>',
-      '<b>⑪ 배와 서브섬</b><br>Lv.20부터 선착장에서 <b>라프라스의 배</b>로 바깥섬 20곳을 오가요(하루 2회). 섬마다 특산 재료와 특별한 포켓몬이 있어요. 준비됐다면 지금 바로 떠나요!<br><small>12 / 12</small>'
+      '<b>⑩ 시설·주민</b><br>광장·해변에 시설 300종을 세우고, 캠핑장 손님(게임 날 7일마다 한 번 랜덤)을 영입해 주민 10명까지 함께 살 수 있어요. 주민에게 부탁을 들어주면 코인과 친밀도가 올라요. 채용한 친구는 이제 <b>섬에 머물며 작업장에서 일하고 기숙사에서 쉬어요</b> — 친구마다 <b>일·구역·무엇을·보관처</b>를 정하고, 특기별 <b>채용 한도</b> 안에서 맡겨요. 자세한 것은 <b>📖 게임 공략 ⑩ 친구 채용 · 작업장 · 기숙사</b>에 있어요.<br><small>11 / 12</small>',
+      '<b>⑪ 배와 서브섬</b><br>Lv.20부터 선착장에서 <b>라프라스의 배</b>로 바깥섬 20곳을 오가요(하루 2회 · 뱃삯 500코인 · 출항 전 학습 문제 1개). <b>어느 섬에 도착할지는 출현 확률표대로 매번 랜덤</b>이에요. 섬마다 특산 재료와 특별한 포켓몬이 있어요. 준비됐다면 지금 바로 떠나요!<br><small>12 / 12</small>'
     ];
   }
   function talkRosa() {
@@ -48203,8 +48520,101 @@ window.GLBCHAR = (function () {
     body.appendChild(g);
     body.appendChild(el('div', 'p3p-note', '포켓몬과 대화하고 친해지면 그 포켓몬의 특기에 맞는 기술을 배울 수 있어요. <b>레벨·날짜·개수 제한 없이</b> 조건만 채우면 바로 배우고, 많이 쓸수록 ★1→★5로 진화해 효과가 강해져요.<br><b>사용 횟수는 행동하기로 그 기술을 쓸 때</b> 오르고, 수상이동·잠수·활공·자석·도약처럼 몸으로 쓰는 기술도 쓴 만큼 올라가요.'));
   }
+  /* ══════════ 2026-12-19 3단계-B — 포코피아 8장 스토리 「잠든 숲의 재건과 별의 석판」 ══════════
+     1장 빈집과 첫 수확 → 2장 첫 친구 채용·기본 작업장 → 3장 집 1층 확장·박물관/상점 복구 →
+     4장 기숙사·작업장 5종·섬 전체 분업 → 5장 라프라스 배(Lv.20)·바깥섬 희귀 작물/꽃·캠핑장 손님 →
+     6장 고대 석판 5개 해독(매일 축복/주간 재도전) → 7장 Lv.30 마을 재배치·5×5 빙고 마스터 →
+     8장 뮤 강림과 섬 축제(에필로그)
+     · 장마다 목표를 채우면 「🚪 장 관문 — 학습 문제 2개 연속 정답」을 통과해야 다음 장으로 넘어간다.
+     · 기존 저장본은 처음 열 때 진행도에 맞춰 지난 장들을 자동 판정한다. */
+  var POKO_CH_DEF = [
+    { id: 1, t: '1장 · 빈집과 첫 수확', g: '첫 채집·첫 포획으로 섬에 적응하기', need: '채집 5회 또는 Lv.2 또는 첫 포획', rw: { coin: 600, exp: 30 },
+      done: function () { return (PS.level || 1) >= 2 || (PS.stats.gathered || 0) >= 5 || (PS.stats.caught || 0) >= 1 || (PS.islandDay || 1) >= 2; } },
+    { id: 2, t: '2장 · 첫 친구와 기본 작업장', g: '친구를 채용하고 작업장을 만들어 보기', need: '친구 1마리 채용 · 작업장 1개 (또는 Lv.8)', rw: { coin: 800, exp: 40 },
+      done: function () { return (PS.friends || []).length >= 1 || (PS.workshops || []).length >= 1 || (PS.level || 1) >= 8; } },
+    { id: 3, t: '3장 · 집의 확장과 마을의 숨결', g: '집 1층 확장(왼쪽·오른쪽·뒤쪽 방) · 박물관·상점 복구', need: '집 확장 1칸 (또는 Lv.12)', rw: { coin: 1000, exp: 50 },
+      done: function () { return (PS.houseFloors || 1) >= 2 || (PS.houseWings || 0) >= 1 || (PS.missions && PS.missions.house >= 1) || (PS.level || 1) >= 12; } },
+    { id: 4, t: '4장 · 기숙사와 다섯 작업장', g: '기숙사·작업장을 짓고 「🌐 섬 전체」로 분업 맡기기', need: '기숙사 1채 또는 작업장 2종 (또는 Lv.15)', rw: { coin: 1200, exp: 60 },
+      done: function () { return (PS.dorms || []).length >= 1 || (PS.workshops || []).length >= 2 || (PS.level || 1) >= 15; } },
+    { id: 5, t: '5장 · 라프라스의 배와 바깥섬', g: 'Lv.20 — 라프라스 배로 바깥섬(희귀 작물·꽃)에 다녀오기 · 캠핑장 손님', need: 'Lv.20 + 바깥섬 항해 1회', rw: { coin: 1500, exp: 70 },
+      done: function () { return ((PS.level || 1) >= 20) && ((PS.stats.sailed || 0) >= 1); } },
+    { id: 6, t: '6장 · 고대 석판 다섯 조각', g: '고대 석판 5개를 문제로 해독하기 (매일 축복 · 주간 재도전)', need: '석판 해독 5 / 5', rw: { coin: 2000, exp: 90 },
+      done: function () { return slabDoneCount() >= 5; } },
+    { id: 7, t: '7장 · Lv.30 마을 재배치와 빙고 마스터', g: 'Lv.30 건물 옮기기 + 5×5 학습 빙고 한 판 완성', need: 'Lv.30 + 빙고 12줄(판 1개) 완성', rw: { coin: 2500, exp: 110 },
+      done: function () { var b = pokoBingoStat(); return (PS.level || 1) >= 30 && (b.boards >= 1 || b.lines >= 12); } },
+    { id: 8, t: '8장 · 뮤 강림과 섬 축제 (에필로그)', g: '환상 포켓몬 뮤를 만나고 섬 축제 열기', need: '환상 포켓몬 뮤와 만남', rw: { coin: 3000, exp: 150 },
+      done: function () { return !!(PS.legend && PS.legend.met); } }
+  ];
+  function pokoBingoStat() {
+    try { if (window.FUN81 && FUN81.state) { var s0 = FUN81.state(); return { lines: s0.lines || 0, boards: s0.boards || 0 }; } } catch (e) { }
+    return { lines: 0, boards: 0 };
+  }
+  function pokoChDef(ch) { return POKO_CH_DEF[ch - 1] || null; }
+  function pokoStoryMigrate() {
+    if (PS.storyCh && typeof PS.storyCh === 'object' && PS.storyCh.passed) return PS.storyCh;
+    /* 기존 저장본: 지금 진행도에서 채운 장을 자동으로 통과 처리해 현재 장을 맞춘다 */
+    var sc = { cur: 1, passed: {}, auto: {} };
+    for (var i = 0; i < POKO_CH_DEF.length; i++) {
+      var c = POKO_CH_DEF[i], ok0 = false;
+      try { ok0 = !!c.done(); } catch (e) { ok0 = false; }
+      if (!ok0) break;
+      sc.passed[c.id] = 'auto'; sc.auto[c.id] = 1;
+    }
+    while (pokoChDef(sc.cur) && sc.passed[sc.cur]) sc.cur++;
+    PS.storyCh = sc;
+    return sc;
+  }
+  function pokoChCur() { var sc = pokoStoryMigrate(); while (pokoChDef(sc.cur) && sc.passed[sc.cur]) sc.cur++; return sc.cur; }
+  /* 장 관문 — 학습 문제 2개를 연속으로 맞혀야 다음 장으로 (단순 클릭 통과 없음) */
+  function pokoChGate(ch) {
+    var sc = pokoStoryMigrate(); var c = pokoChDef(ch); if (!c) return;
+    if (sc.passed[ch]) return toast('이미 통과한 장이에요');
+    if (ch !== pokoChCur()) return toast('지금은 ' + pokoChCur() + '장을 진행 중이에요');
+    var okNeed = false; try { okNeed = !!c.done(); } catch (e) { okNeed = false; }
+    if (!okNeed) return toast('아직 목표를 채우지 못했어요 — ' + c.need);
+    var NEED = 2, okN = 0;
+    function next() {
+      askQuiz(function (ok) {
+        if (!ok) { toast('❌ 아쉬워요! ' + ch + '장 관문은 문제 ' + NEED + '개를 연속으로 맞혀야 열려요 — 다시 도전!'); return; }
+        okN++;
+        if (okN < NEED) { toast('✅ ' + okN + ' / ' + NEED + ' — 한 문제 더!'); next(); return; }
+        sc.passed[ch] = 1; delete sc.auto[ch];
+        PS.coins += c.rw.coin; addExp(c.rw.exp || 30);
+        while (pokoChDef(sc.cur) && sc.passed[sc.cur]) sc.cur++;
+        saveState(); updateHUD();
+        showDialog('🚪 ' + c.t + ' 관문 통과!', '학습 문제 ' + NEED + '개를 연속으로 맞혔어요!<br><b>+' + fmt(c.rw.coin) + ' 코인 · 경험치 +' + c.rw.exp + '</b>' +
+          (ch >= 8 ? '<br><br>🎉 섬 축제가 시작됐어요! 잠든 숲이 다시 깨어나고, 뮤와 주민들이 광장에 모였습니다.<br><b>— 잠든 숲의 재건과 별의 석판 · 에필로그 끝 —</b>' : '<br><br>다음 장: <b>' + ((pokoChDef(ch + 1) || {}).t || '') + '</b>'),
+          [{ label: '좋아!', run: function () { closeDialog(); if (curPanel === 'mission') renderPanel(); } }]);
+        if (curPanel === 'mission') { try { renderPanel(); } catch (e) { } }
+      }, '🚪 ' + c.t + ' 관문');
+    }
+    next();
+  }
+  function renderPokoStory(body) {
+    var sc = pokoStoryMigrate(); var cur = pokoChCur(); var c = pokoChDef(cur);
+    body.appendChild(el('div', 'p3p-info', '📖 <b>메인 스토리 · 잠든 숲의 재건과 별의 석판</b> — ' + (c ? '<b>' + c.t + '</b>' : '에필로그 완료 ✨')));
+    if (c) {
+      var okNeed = false; try { okNeed = !!c.done(); } catch (e) { okNeed = false; }
+      body.appendChild(el('div', 'p3p-note', '다음 목표: <b>' + c.g + '</b><br>조건: ' + c.need + ' · 보상: +' + fmt(c.rw.coin) + '코인 · 경험치 +' + c.rw.exp +
+        '<br>' + (okNeed ? '✅ 조건 달성! <b>관문 학습 문제 2개</b>를 연속으로 맞히면 다음 장으로 넘어가요.' : '목표를 채우면 🚪 관문(학습 문제 2개)이 열려요.')));
+      var gb = el('button', 'btn primary wide', okNeed ? '🚪 ' + cur + '장 관문 — 문제 2개 풀고 다음 장으로' : '🚪 ' + cur + '장 관문 (목표를 채우면 열려요)');
+      if (!okNeed) gb.disabled = true;
+      gb.id = 'p3-chgate';
+      gb.addEventListener('click', function () { pokoChGate(cur); });
+      body.appendChild(gb);
+    }
+    var list = el('div', 'p3p-list');
+    POKO_CH_DEF.forEach(function (x) {
+      var done = !!sc.passed[x.id], now = x.id === cur;
+      var row = el('div', 'p3p-row');
+      row.innerHTML = '<span class="ic">' + (done ? '✅' : now ? '▶️' : '🔒') + '</span><div class="tx"><b>' + x.t + (done && sc.auto[x.id] ? ' <small>(기존 진행 자동 판정)</small>' : '') + '</b><small>' + x.g + '</small></div>';
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+  }
   function panelMission(body) {
     body.innerHTML = '';
+    renderPokoStory(body);
     body.appendChild(el('div', 'p3p-info', '📋 오늘의 미션 — 매일 새로 바뀌어요'));
     const g = el('div', 'p3p-list');
     todayMissions().forEach(function (m) {
@@ -52756,6 +53166,7 @@ window.GLBCHAR = (function () {
     try { if (window.SND) { SND.stopVoyageSong(); SND.startBgm(); } } catch (e) { }
     if (dir === 'out' && target && target.spot) {
       PS.currentIsland = target.id;
+      try { bumpStat('sailed'); } catch (eS) { }   /* 3단계-B — 5장 스토리 목표 '바깥섬 항해 1회' */
       const lp = islandLanding(target.spot);
       placePlayerAt(lp.x, lp.z);
       updateCamera(0, true); saveState(); updateHUD();
@@ -52807,23 +53218,31 @@ window.GLBCHAR = (function () {
       body.appendChild(back);
       return;
     }
-    if (PS.level < 8) {
-      body.innerHTML = '<div class="p3p-empty">⛵ 라프라스 선장은 <b>Lv.20</b>부터 만날 수 있어요.<br>지금 Lv.' + PS.level + ' — 모험을 더 즐겨 보세요!</div>';
+    /* 3단계-B — 라프라스 배는 Lv.20부터. 섬 선택 UI는 없앴다: 정해진 확률(출현 확률표)대로 매번 랜덤한 섬에 도착. 뱃삯 500코인. */
+    if ((PS.level || 1) < 20) {
+      body.innerHTML = '<div class="p3p-empty">⛵ 라프라스 선장은 <b>Lv.20</b>부터 만날 수 있어요.<br>지금 Lv.' + (PS.level || 1) + ' — 모험을 더 즐겨 보세요!</div>';
       return;
     }
-    body.appendChild(el('div', 'p3p-info', '🐢 라프라스 선장이 20개의 섬으로 데려다줘요 · 오늘 남은 출항 <b>' + left + ' / ' + LAPRAS_DAILY + '회</b>'));
+    const totalP = CAT.islands.reduce(function (sum, x) { return sum + (x.p || 0); }, 0) || 1;
+    body.appendChild(el('div', 'p3p-info', '🐢 라프라스 선장이 <b>바깥섬 20곳</b> 중 <b>정해진 확률대로 랜덤한 섬</b>에 데려다줘요 · 뱃삯 <b>500코인</b> · 오늘 남은 출항 <b>' + left + ' / ' + LAPRAS_DAILY + '회</b>'));
+    const goBtn = el('button', 'btn primary wide', left <= 0 ? '🌙 오늘 출항 마감 — 내일 다시' : '⛵ 출항하기 (뱃삯 500코인 · 오늘 ' + left + '/' + LAPRAS_DAILY + '회 남음)');
+    goBtn.id = 'p3-sail-go';
+    if (left <= 0) goBtn.disabled = true;
+    goBtn.addEventListener('click', function () { sailTo(); });
+    body.appendChild(goBtn);
+    body.appendChild(el('div', 'p3p-sec', '🎲 출현 확률표 (합계 100%) — 어느 섬에 도착할지는 선장이 정해요'));
     const g = el('div', 'p3p-list');
-    CAT.islands.forEach(function (isl) {
+    CAT.islands.slice().sort(function (a, b) { return (b.p || 0) - (a.p || 0); }).forEach(function (isl) {
+      const pct = ((isl.p || 0) / totalP * 100).toFixed(1);
       const row = el('div', 'p3p-row');
-      const pct = (isl.p * 100).toFixed(1);
-      row.innerHTML = '<span class="ic">' + isl.icon + '</span><div class="tx"><b>' + esc(isl.name) + '</b><small>' + esc(isl.desc) + ' · 출현율 ' + pct + '%</small></div><button class="p3p-buy"' + (left <= 0 ? ' disabled' : '') + '>' + (left <= 0 ? '오늘 마감' : '출발') + '</button>';
-      row.querySelector('button').addEventListener('click', function () { sailTo(isl); });
+      row.innerHTML = '<span class="ic">' + isl.icon + '</span><div class="tx"><b>' + esc(isl.name) + '</b><small>' + esc(isl.desc) + ' · 등장 확률 <b>' + pct + '%</b></small></div>';
       g.appendChild(row);
     });
     body.appendChild(g);
     body.appendChild(el('div', 'p3p-note',
-      '라프라스 선장은 목록과 상관없이 <b>매번 랜덤한 섬</b>으로 데려다줘요. 섬에는 수영·잠수로는 갈 수 없고 선장의 배로만 갈 수 있어요.<br>' +
-      '⏱️ 왕복 <b>20초</b> 항해 · 🎵 그동안 <b>뱃노래 12곡</b> 중 한 곡 · 🌙 출발은 <b>하루 2회</b>(한국 시간 자정에 새로 채워져요)'));
+      '라프라스 선장은 <b>정해진 확률대로 매번 랜덤한 섬</b>으로 데려다줘요. 섬에는 수영·잠수로는 갈 수 없고 선장의 배로만 갈 수 있어요.<br>' +
+      '⏱️ 왕복 <b>20초</b> 항해 · 🎵 그동안 <b>뱃노래 12곡</b> 중 한 곡 · 🌙 출발은 <b>하루 2회</b>(한국 시간 자정에 새로 채워져요) · 🪙 뱃삯 <b>500코인</b><br>' +
+      '📖 출항 전에 <b>학습 문제 1개</b>를 맞혀야 돼요.'));
   }
   /* 섬 상륙 지점 — 물결 모양 해안에서도 반드시 육지(모래사장)에 내린다 */
   function islandLanding(sp) {
@@ -52835,18 +53254,27 @@ window.GLBCHAR = (function () {
     }
     return { x: sp.x, z: sp.y };
   }
+  /* 3단계-B — 정해진 확률(isl.p 가중치 → 출현 확률표)대로 랜덤 섬을 고른다 */
+  function pickRandomIslandSpot() {
+    if (!ISL_SPOTS || !ISL_SPOTS.length) return null;
+    const list = ISL_SPOTS.slice().sort(function (a, b) { return String(a.id).localeCompare(String(b.id)); });
+    const wt = function (sp) { const c = CAT.islands.find(function (x) { return x.id === sp.id; }); return (c && c.p > 0) ? c.p : 1; };
+    let tot = 0; list.forEach(function (sp) { tot += wt(sp); });
+    let r = Math.random() * tot;
+    for (let i = 0; i < list.length; i++) { r -= wt(list[i]); if (r <= 0) return list[i]; }
+    return list[list.length - 1];
+  }
   function sailTo(isl) {
     if (VOYAGING.on) return false;
+    if ((PS.level || 1) < 20) { toast('⛵ 라프라스 선장은 Lv.20부터 만날 수 있어요'); return false; }
     const left = laprasLeftToday();
     if (left <= 0) {
       toast('🌙 오늘은 라프라스 선장의 배를 2번 다 탔어요 — 내일 다시 만나요! (서브섬에서 돌아오는 길은 언제든 열려 있어요)');
       return false;
     }
     if (PS.coins < 500) { toast('뱃삯 500코인이 필요해요'); return false; }
-    /* 20차 19번 — 라프라스 선장은 어느 섬이든 '랜덤'으로 데려다준다.
-       (목록에서 고른 섬은 참고만 하고, 실제 도착지는 매번 달라진다) */
-    const others = ISL_SPOTS.filter(function (x) { return x.id !== PS.currentIsland; });
-    const pickSpot = others[Math.floor(Math.random() * others.length)] || ISL_SPOTS[0];
+    /* 3단계-B — 고르는 UI 없이 '정해진 확률대로 랜덤' 도착 (인자로 온 섬은 쓰지 않는다) */
+    const pickSpot = pickRandomIslandSpot();
     if (!pickSpot) { toast('이 섬에는 아직 갈 수 없어요'); return false; }
     const isl2 = CAT.islands.find(function (x) { return x.id === pickSpot.id; }) || isl;
     PS.coins -= 500;
@@ -52884,10 +53312,22 @@ window.GLBCHAR = (function () {
   }
 
   /* ── 캠핑장 ── */
+  /* 3단계-B — 캠핑장: 게임 날 7일마다 한 번, 랜덤한 손님이 찾아온다(손님 없을 때는 빈 터 유지) */
+  var CAMPSITE_PERIOD_DAYS = 7;
+  function campMigrate() {
+    if (!PS.campsite || typeof PS.campsite !== 'object') PS.campsite = { visitor: null, day: 0 };
+    if (PS.campsite.lastDay == null) PS.campsite.lastDay = PS.islandDay || 1;
+  }
+  function campDaysUntilNext() {
+    campMigrate();
+    var diff = (PS.islandDay || 1) - (PS.campsite.lastDay || 1);
+    if (diff >= CAMPSITE_PERIOD_DAYS) return 1;
+    return Math.max(1, CAMPSITE_PERIOD_DAYS - diff);
+  }
   function panelCamp(body) {
     body.innerHTML = '';
     if (!PS.campsite.visitor) {
-      body.innerHTML = '<div class="p3p-empty">🏕️ 지금은 캠핑장이 비어 있어요.<br>2~3일마다 새로운 포켓몬 손님이 찾아와요.<br><small>다음 방문: ' + nextCampsiteDay() + '일 뒤</small></div>';
+      body.innerHTML = '<div class="p3p-empty">🏕️ 지금은 캠핑장이 비어 있어요.<br>게임 날 <b>7일</b>마다 한 번, 랜덤한 포켓몬 손님이 찾아와요.<br><small>다음 방문: ' + nextCampsiteDay() + '일 뒤</small></div>';
       return;
     }
     const v = VILLAGER_POOL.find(function (x) { return x.id === PS.campsite.visitor; }) || VILLAGER_POOL[0];
@@ -52913,7 +53353,7 @@ window.GLBCHAR = (function () {
     b2.addEventListener('click', function () { toast(v.name + ': 반가워요! 섬이 정말 멋지네요.'); });
     body.appendChild(b1); body.appendChild(b2);
   }
-  function nextCampsiteDay() { return Math.max(1, 3 - (PS.islandDay % 3)); }
+  function nextCampsiteDay() { return campDaysUntilNext(); }
 
   /* ── 광장 ── */
   function panelPlaza(body) {
@@ -53095,12 +53535,14 @@ window.GLBCHAR = (function () {
         '· 지금 발밑·눈앞 상황에 맞는 행동이 자동으로 바뀌어요 — <b>줍기 / 채집하기 / 대화하기 / 앉기 / 눕기 / 문 열기</b> 등.<br>' +
         '· 컴퓨터에서는 <b>Space 또는 E</b>.<br><br>' +
         '<b>④ 오른쪽 세로 버튼들(위 → 아래)</b><br>' +
-        '🎒 가방 · 📕 도감 · 🗺️ 지도 · 🛠️ 기술 · 🍳 요리 · 🏃 이모트(감정표현) · 🖼️ 앨범 · 📊 진행상황 · 📷 사진 · 👥 친구 · ⚙️ 설정.<br>' +
+        '<b>2열 젤리 버튼</b>: 📊 상태 · 🎒 가방 · 👥 친구 · 📋 미션 · 🎯 빙고 · 🗺️ 지도 · 🔨 제작 · ✨ 기술 · 🏃 달리기 · 📷 찰칵 · 🖼️ 앨범 · 📕 도감 · ⚙️ 설정 (상황에 따라 💊 약 · 🫧 잠수 · 🟣 변신 버튼이 끼어들어요).<br>' +
         '· 가방·수납장은 위의 <b>↕️ 순서 바꾸기</b>로 물건 칸 순서를 원하는 대로 바꿔요(칸을 눌러 고른 뒤 다른 칸 누르기 · 컴퓨터는 끌어다 놓기 · 칸 아래 ◀ ▶). 바꾼 순서는 저장하면 그대로예요.<br>' +
         '· 손에 든 도구를 <b>🎒 가방에 넣기</b>로 다시 넣으면 <b>원래 있던 그 칸</b>으로 돌아가요(그 칸이 차 있으면 옆으로 밀려 나고, 자리가 없으면 맨 뒤).<br>' +
         '· <b>가방류</b>(힙색·백팩·토트백·캐리어…)는 가방에서 <b>「👕 입기」</b>로 등에 멜 수 있어요(가방 창에서 <b>벗기</b>).<br><br>' +
-        '<b>⑤ 가이드 미션</b><br>' +
-        '· 처음 시작하면 화면 위쪽에 <b>다음에 하면 좋은 일</b>이 하나씩 떠요. 그것만 따라 해도 자연스럽게 게임을 익혀요.<br>' +
+        '<b>⑤ 메인 스토리(8장) · 오늘의 미션 · 상황 힌트</b><br>' +
+        '· <b>📋 미션</b> 버튼을 열면 맨 위에 <b>메인 스토리 8장 「잠든 숲의 재건과 별의 석판」</b>의 지금 장·다음 목표·관문이 보여요. 목표를 채우면 <b>관문 학습 문제 2개를 연속으로</b> 맞혀야 다음 장으로 넘어가요.<br>' +
+        '· 1장 빈집과 첫 수확 → 2장 첫 친구·작업장 → 3장 집 확장·마을 → 4장 기숙사·작업장 5종 → 5장 라프라스 배(Lv.20)·바깥섬 → 6장 고대 석판 5개 → 7장 Lv.30 마을 재배치·5×5 빙고 → 8장 뮤 강림과 섬 축제(에필로그).<br>' +
+        '· 같은 창 아래에 <b>오늘의 미션</b>(매일 4개 바뀜)이 있고, 화면 위쪽 작은 글씨(<b>상황 힌트</b>)는 날씨·계절·잠수·도구 내구도·상태이상·버프를 알려줘요.<br>' +
         '· 로사에게 다시 물어보면 언제든 이 공략을 열 수 있어요(안내소 → 로사).<br><br>' +
         '<b>⑥ 저장</b><br>' +
         '· 자동 저장은 없어요. 가방·설정의 <b>💾 저장하기</b>를 누르거나, 나갈 때 「저장하고 나가기」를 눌러 주세요.<br>' +
@@ -53117,7 +53559,7 @@ window.GLBCHAR = (function () {
     {
       id: 'metamon', t: '② 메타몽·기술 변신·★진화', h: function () {
         return '<b>기술은 어떻게 배우나요?</b><br>' +
-        '포켓몬마다 <b>특기</b>가 있어요. 그 특기를 가진 포켓몬과 <b>대화 → 쓰다듬기 → 열매 주기</b>로 친해진 뒤, 대화창의 <b>「✨ 기술 배우기(문제 풀기)」</b>를 누르면 <b>학습 문제</b>가 나와요. 문제를 맞히면 기술을 배워요.<br><br>' +
+        '포켓몬마다 <b>특기</b>와 <b>타입</b>이 있어요. 그 기술의 <b>특기와 타입을 모두</b> 가진 포켓몬과 <b>대화 → 쓰다듬기 → 열매 주기</b>로 친해진 뒤, 대화창의 <b>「✨ 기술 배우기(문제 풀기)」</b>를 누르면 <b>학습 문제</b>가 나와요. 문제를 맞히면 기술을 배워요.<br><br>' +
         '<b>어떤 포켓몬이 어떤 기술을?</b><br>' +
         guideSkillTable() + '<br>' +
         '<small>🏞️ <b>폭포오르기</b>는 섬 곳곳의 <b>폭포(메인섬 10곳·서브섬 10곳, 모두 20곳)</b> 아래에서 쓰면 물줄기를 타고 절벽 위 고원으로 올라가요. 월드맵(🗺️)의 <b>파란 폭포 표식</b>에서 위치를 확인해요.</small><br>' +
@@ -53205,7 +53647,7 @@ window.GLBCHAR = (function () {
     {
       id: 'craft', t: '⑤ 재료 가공·제작·요리', h:
         '<b>재료 가공은 포켓몬의 집에서</b><br>' +
-        '가공은 <b>포켓몬의 집 안</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 할 수 있어요.<br>' +
+        '가공은 <b>포켓몬의 집(집 안·집 앞)</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 할 수 있어요. 길에서 만난 포켓몬과의 대화로는 열리지 않아요.<br>' +
         '· 불꽃·전기·드래곤 → <b>점화</b> : 점토⇒벽돌, 모래⇒유리, 나뭇가지⇒숯<br>' +
         '· 풀·벌레·노말·악·비행 → <b>풀베기</b> : 나무⇒목재, 나뭇가지⇒톱밥<br>' +
         '· 바위·땅·격투·강철 → <b>바위깨기</b> : 돌⇒석재, 깡통⇒철광석, 철광석⇒철사, 구리광석⇒은<br>' +
@@ -53274,9 +53716,9 @@ window.GLBCHAR = (function () {
         '<b>나모상점(나옹 점장)</b><br>' +
         '· 매주 <b>5종</b>씩 새 물건이 들어와요. 씨앗·도구·가구·옷 등.<br>' +
         '· <b>모으령</b>에게 안 쓰는 물건을 <b>팔거나 물물교환</b>할 수 있어요.<br>' +
-        '· 별조각·철광석·금광석 같은 귀한 재료도 날마다 다르게 들어와요.<br><br>' +
-        '<b>의상실(두르보)</b><br>' +
-        '· 옷·모자·신발을 사고팔며, 입은 옷은 캐릭터에 그대로 보여요.<br><br>' +
+        '· 귀한 재료(별조각·철광석·금광석 등)도 <b>매주</b> 5종 구성이 바뀌며 들어와요(주간 회전).<br><br>' +
+        '<b>의상실 「두님 의상실」</b><br>' +
+        '· 옷·모자·신발 판매·맞춤은 <b>님피아</b>, 인사·안내는 <b>두르보</b>, 가구·물품 염색은 <b>루브도 선생</b>이 맡아요. 입은 옷은 캐릭터에 그대로 보여요.<br><br>' +
         '<b>박물관(야부엉 관장) — 관별 기증</b><br>' +
         '기증한 생물·유물은 <b>그 종류에 맞는 관</b>에만 전시돼요.<br>' +
         '· <b>곤충관</b> — 곤충<br>' +
@@ -53288,18 +53730,18 @@ window.GLBCHAR = (function () {
         '2. <b>「🎁 기증할 생물 고르기」</b> → 가방에서 고르면 <b>자동으로 맞는 관</b>에 들어가요.<br>' +
         '3. 기증하면 <b>경험치 + 기증 기록</b>이 올라가고, 관마다 전시대가 채워져요.<br><br>' +
         '<b>도감(📕)</b><br>' +
-        '잡은 생물·기증품이 채워져요. 관마다 <b>9점까지</b> 진열돼 보여요.' +
+        '잡은 생물·기증품이 채워져요. 박물관 <b>목록은 관마다 9점까지</b> 남고, 3D 전시대는 <b>관마다 3곳</b>이라 가장 최근 3점이 실제로 전시돼요.' +
         '<br><br><b>코인 버는 방법</b><br>' +
         '· 안 쓰는 물건을 <b>모으령</b>에게 팔기<br>' +
         '· 바닥 쓰레기 <b>줍기</b>(1개 +4코인) · 분류 일 돕기<br>' +
         '· 곤충·물고기 잡아 기증(경험치) 또는 판매<br>' +
-        '· 주민·친구의 부탁 들어주기(+60~160코인)<br>' +
-        '· 상점의 <b>별조각·광석</b>을 사 두었다가 되팔기(시세 차익)'
+        '· 주민·친구의 부탁 들어주기(<b>+180코인</b> · 큰 부탁 <b>1,200~3,200코인</b> · 같이 어지르기 <b>+60코인</b>)<br>' +
+        '· 상점에서 산 물건은 되팔면 <b>구매가의 40%</b>라 손해예요 — 되팔기보다 직접 쓰거나 기증·제작에 쓰세요.'
     },
     {
       id: 'life', t: '⑧ 주민·캠핑·어지르기·배', h:
         '<b>주민 초대</b><br>' +
-        '· <b>캠핑장</b>에 2~3일마다 새 손님이 와요. <b>손님이 와 있을 때만 캠핑장 텐트·모닥불이 서고</b>, 손님이 없으면 <b>빈 캠핑터(돌 모닥불 흔적)</b>만 남아요.<br>' +
+        '· <b>캠핑장</b>에 <b>게임 날 7일마다 한 번</b>, 랜덤한 새 손님이 와요. <b>손님이 와 있을 때만 캠핑장 텐트·모닥불이 서고</b>, 손님이 없으면 <b>빈 캠핑터(돌 모닥불 흔적)</b>만 남아요(다음 방문까지 남은 날도 보여요).<br>' +
         '· 손님에게 말을 걸거나 캠핑터에서 <b>「💌 주민으로 모시기」</b>를 누르면 주민이 돼요(최대 10명).<br>' +
         '· 주민은 집을 하나씩 받고 섬을 돌아다녀요.<br><br>' +
         '<b>포켓몬 친구(채용) — 83차에 크게 좋아졌어요</b><br>' +
@@ -53321,8 +53763,8 @@ window.GLBCHAR = (function () {
         '· 바닥에 뿌려진 아이템도 <b>줍기</b>로 주우면 가방에 들어가고, 개수가 늘어요.<br>' +
         '· 주운 깡통·빈병·신발·타이어·봉투는 포켓몬 집의 <b>점화·바위깨기·풀베기</b>로 가공해 <b>건축재료</b>가 돼요.<br><br>' +
         '<b>라프라스 배 · 외곽섬</b><br>' +
-        '· <b>Lv.20</b>부터 선착장에서 라프라스의 배로 바깥섬 <b>20곳</b>을 오가요(하루 2회).<br>' +
-        '· 섬마다 특산 재료와 특별한 포켓몬이 있어요. 항해 중에는 노래가 흘러요.<br><br>' +
+        '· <b>Lv.20</b>부터 선착장에서 라프라스의 배로 바깥섬 <b>20곳</b>을 오가요(하루 2회 · 뱃삯 <b>500코인</b> · 출항 전 <b>학습 문제 1개</b>).<br>' +
+        '· <b>어느 섬에 도착할지는 정해진 확률(선착장의 출현 확률표, 합계 100%)대로 매번 랜덤</b>이에요. 섬마다 특산 재료와 특별한 포켓몬이 있어요. 항해 중에는 뱃노래가 흘러요.<br><br>' +
         '<b>생활 팁</b><br>' +
         '· <b>Lv.5</b> 실내 꾸미기 · <b>Lv.10</b> 요리 · <b>Lv.15</b> 2층 · <b>Lv.20</b> 배 · <b>Lv.35</b> 3층 · <b>Lv.50</b> 지하.<br>' +
         '· 계절(실제 달)에 따라 곤충·꽃·물고기가 달라져요. 밤에는 별과 반딧불이가 나와요.' +
@@ -53344,9 +53786,9 @@ window.GLBCHAR = (function () {
         '· 친밀도가 <b>4</b>가 되면 단짝 — <b>🐾 함께 다니기</b>로 따라오게 하면 <b>물 주기·채집</b>을 대신 도와줘요.<br><br>' +
         '<b>🪨 ③ 고대 석판 해독</b><br>' +
         '· 광장·안내소·상점·박물관·캠핑장 근처에 <b>석판 5개</b>가 있어요. 다가가 <b>🪨 고대 석판 해독</b>을 누르고 그 과목 문제를 맞히면 해독!<br>' +
-        '· 5개를 모두 해독하면 섬에서 <b>가장 높은 곳</b>에 빛기둥이 서고 <b>환상 포켓몬</b>이 강림해요 — 만나면 특별한 선물!<br>' +
+        '· 5개를 모두 해독하면 섬에서 <b>가장 높은 곳</b>에 빛기둥이 서고 <b>환상 포켓몬 뮤</b>가 강림해요 — 만나면 특별한 선물!<br>' +
         '· <b>✨ 매일 석판 축복(2시간 버프)</b> — 해독한 석판에 다가가 「✨ 오늘의 석판 축복 받기」를 누르고 문제 1개를 맞히면 <b>2시간 동안</b> 채집 재료·코인·경험치 <b>1.5배</b> + 반짝이·희귀 어종·희귀 포켓몬 등장률이 올라가요(하루 1회).<br>' +
-        '· <b>🧩 주간 석판 재도전</b> — 해독한 석판마다 <b>일주일에 한 번</b> 문제를 다시 풀어 보상을 받아요. 한 주에 5개를 모두 재도전하면 <b>🪙1,200 + 경험치 80</b>과 함께 <b>전설 포켓몬이 다시 강림(재조우)</b>해요!<br><br>' +
+        '· <b>🧩 주간 석판 재도전</b> — 해독한 석판마다 <b>일주일에 한 번</b> 문제를 다시 풀어 보상을 받아요. 한 주에 5개를 모두 재도전하면 <b>🪙1,200 + 경험치 80</b>과 함께 <b>환상 포켓몬 뮤가 다시 강림(재조우)</b>해요!<br><br>' +
         '<b>🎯 ⑧ 학습 빙고(5×5) & 오답 복수전</b><br>' +
         '· 오른쪽 <b>🎯 빙고</b> 버튼(또는 설정 → 학습 빙고)에서 <b>5×5 판(25칸)</b>을 봐요. 국어·수학·사회·과학·영어를 <b>고르게</b> 풀면 칸이 차요.<br>' +
         '· <b>가로 5줄 · 세로 5줄 · 대각선 2줄(모두 12줄)</b> — 한 줄마다 보상(코인+희귀 아이템)이고, <b>3·6·9·12줄</b>마다 단계별 보너스가 쌓여요. <b>판을 다 채우면</b> 🪙2,500 + 황금 빙고 트로피!<br>' +
@@ -53355,8 +53797,8 @@ window.GLBCHAR = (function () {
         '<b>🏅 ⑨ 칭호 & 황금 트로피 가구</b><br>' +
         '· 과목별 정답이 쌓이면 <b>「수학 마법사」「역사 탐험가」</b> 같은 칭호가 달려요.<br>' +
         '· 과목별 정답 <b>25개</b>면 <b>황금 트로피 가구</b>가 해금 — 가방에서 집에 놓으면 방에 전시돼요.<br><br>' +
-        '<b>바이올렛에서도</b> — 테라버스트 게이지(④)·암호 보물상자(⑤)·각성 퀴즈(⑥)·레이드 보호막(⑦)이 있어요. <b>📖 스토리 → 공략</b>의 재미 요소 파트를 봐요.<br>' +
-        '<small>빙고·칭호·오답은 포코피아와 바이올렛이 같은 판을 함께 씁니다(저장도 함께).</small>'
+        '<b>바이올렛에서도</b> — 테라버스트 게이지(④)·암호 보물상자(⑤)·각성 퀴즈(⑥)·레이드 보호막(⑦)이 있어요. 공략은 <b>🎒 가방의 「📱 공략 로토무」</b>(처음엔 엄마가 선물)에서 봐요.<br>' +
+        '<small>빙고·칭호·오답은 <b>4개 게임(포코피아·바이올렛·뿌요&테트리스·마리오)</b>이 같은 판을 함께 씁니다 — 어느 게임에서 문제를 풀어도 여기에 쌓여요.</small>'
     },
     /* 83차 — 친구 채용 세분화 · 특기별 작업장 · 기숙사 · 종류별 채용 한도 */
     {
@@ -58098,15 +58540,13 @@ window.GLBCHAR = (function () {
       const diffDays = Math.max(1, Math.round((nowDate() - prev) / 86400000));
       PS.islandDay += diffDays;
       PS.lastRealDay = k;
-      // 캠핑장: 2~3일마다 새 손님
+      // 3단계-B — 캠핑장: 게임 날 7일마다 한 번, 랜덤한 손님이 찾아온다 (손님이 없을 때만 새로 방문 · 있으면 빈 터 유지)
+      campMigrate();
       const hadCampV = !!PS.campsite.visitor;
-      if (!PS.campsite.visitor) {
+      if (!PS.campsite.visitor && ((PS.islandDay || 1) - (PS.campsite.lastDay || 1)) >= CAMPSITE_PERIOD_DAYS) {
         const rr = mulberry32(hashStr(k + 'camp'));
-        const due = (PS.islandDay % 2 === 0) || rr() < 0.5;
-        if (due) {
-          const pool = VILLAGER_POOL.filter(function (v) { return PS.villagers.indexOf(v.id) < 0; });
-          if (pool.length) PS.campsite.visitor = pool[Math.floor(rr() * pool.length)].id;
-        }
+        const pool = VILLAGER_POOL.filter(function (v) { return PS.villagers.indexOf(v.id) < 0; });
+        if (pool.length) { PS.campsite.visitor = pool[Math.floor(rr() * pool.length)].id; PS.campsite.lastDay = PS.islandDay; }
       }
       /* 84차 — 손님이 새로 왔으면 캠핑장 텐트·충돌·NPC를 다시 세운다 */
       if (!!PS.campsite.visitor !== hadCampV) { try { syncCampWorld(); } catch (eCV) { } }
@@ -60454,7 +60894,7 @@ window.GLBCHAR = (function () {
       setTimeout(function () { openLegendEvent(true); }, 800);
     } else {
       setTimeout(function () {
-        showDialog('🧩 주간 석판 재도전', '이번 주 재도전 <b>' + n + ' / 5</b><br><small>다섯 석판을 모두 재도전하면 <b>🪙1,200 · 경험치 80</b>과 함께 <b>전설 포켓몬이 다시 강림</b>해요.</small>', [{ label: '닫기', run: closeDialog }]);
+        showDialog('🧩 주간 석판 재도전', '이번 주 재도전 <b>' + n + ' / 5</b><br><small>다섯 석판을 모두 재도전하면 <b>🪙1,200 · 경험치 80</b>과 함께 <b>환상 포켓몬 뮤가 다시 강림</b>해요.</small>', [{ label: '닫기', run: closeDialog }]);
       }, 500);
     }
     try { renderPanel(); } catch (e) { }
@@ -60493,7 +60933,7 @@ window.GLBCHAR = (function () {
       showDialog('🪨 고대 석판', '<b>' + F81_SLAB_TEXT[s.sub] + '</b><br><br><small>해독한 석판이에요. 해독 ' + slabDoneCount() + ' / 5 · 주간 재도전 ' + slabWeekDone() + ' / 5 (' + sw.week + ')</small>', actsD);
       return;
     }
-    showDialog('🪨 고대 석판 — ' + subName + '의 조각', '돌에 새겨진 글자가 희미하게 빛나요.<br><b>' + subName + ' 문제</b>를 맞히면 이 조각을 해독할 수 있어요.<br><small>해독 ' + slabDoneCount() + ' / 5 · 모두 해독하면 전설이 강림해요</small>', [
+    showDialog('🪨 고대 석판 — ' + subName + '의 조각', '돌에 새겨진 글자가 희미하게 빛나요.<br><b>' + subName + ' 문제</b>를 맞히면 이 조각을 해독할 수 있어요.<br><small>해독 ' + slabDoneCount() + ' / 5 · 모두 해독하면 <b>환상 포켓몬 뮤</b>가 강림해요</small>', [
       { label: '🔍 해독하기 (문제)', run: function () {
         closeDialog();
         PS.slabStat.tried = (PS.slabStat.tried || 0) + 1;
@@ -60520,7 +60960,7 @@ window.GLBCHAR = (function () {
           if (n >= 5) setTimeout(openLegendEvent, 900);
           else setTimeout(function () {
             showDialog('🪨 석판 해독!', '<b>' + F81_SLAB_TEXT[s.sub] + '</b><br><br>해독한 석판 <b>' + n + ' / 5</b>' +
-              '<br><small>남은 석판을 모두 해독하면 섬 어딘가에 <b>전설 포켓몬</b>이 강림해요.</small>', [{ label: '닫기', run: closeDialog }]);
+              '<br><small>남은 석판을 모두 해독하면 섬 어딘가에 <b>환상 포켓몬 뮤</b>가 강림해요.</small>', [{ label: '닫기', run: closeDialog }]);
           }, 700);
           try { renderPanel(); } catch (e) { }
         });
@@ -60604,7 +61044,7 @@ window.GLBCHAR = (function () {
   function legendActionHere() {
     var p = legendNear(3.0);
     if (!p) return null;
-    return { label: '✨ 전설 포켓몬에게 다가가기', icon: '✨', run: openLegendMeet };
+    return { label: '✨ 환상 포켓몬 뮤에게 다가가기', icon: '✨', run: openLegendMeet };
   }
   function openLegendEvent(re) {
     f81Ensure();
@@ -60613,14 +61053,14 @@ window.GLBCHAR = (function () {
     saveState();
     try { if (LEGEND.root && LEGEND.root.parent) { LEGEND.root.parent.remove(LEGEND.root); } } catch (e) { }
     try { buildLegend(); } catch (e) { }
-    try { if (window.FUN81) { FUN81.flash(); FUN81.bigText(re ? '전설 재강림!' : '전설 강림!'); } } catch (e) { }
+    try { if (window.FUN81) { FUN81.flash(); FUN81.bigText(re ? '환상 포켓몬 뮤 재강림!' : '환상 포켓몬 뮤 강림!'); } } catch (e) { }
     try { SND.win && SND.win(); } catch (e) { }
-    showDialog(re ? '✨ 전설의 재강림 (주간 석판 재도전)' : '✨ 전설의 강림',
+    showDialog(re ? '✨ 환상 포켓몬 뮤의 재강림 (주간 석판 재도전)' : '✨ 환상 포켓몬 뮤의 강림',
       (re ? '주간 석판 재도전을 모두 마치자, 석판의 빛이 다시 모여났어요.<br><br>' : '석판 다섯 조각이 모두 빛나자, 섬의 공기가 바뀌었어요.<br><br>') +
       '섬에서 <b>가장 높은 곳</b>에 빛기둥이 서고, 그 위에 <b>환상 포켓몬</b>이 내려왔어요!<br>' +
       '<small>· 가장 높은 언덕으로 올라가 빛기둥을 찾아보세요.<br>· 다가가면 ' + (re ? '재조우 선물을' : '특별한 선물을') + ' 줘요.</small>', [
       { label: '📍 위치 힌트 보기', run: function () {
-        showDialog('📍 전설의 위치', '<b>섬에서 가장 높은 언덕 위</b>, 금빛 빛기둥이 서 있어요.<br>' +
+        showDialog('📍 환상 포켓몬 뮤의 위치', '<b>섬에서 가장 높은 언덕 위</b>, 금빛 빛기둥이 서 있어요.<br>' +
           '<small>지도(🗺️)를 열어 섬 가운데에서 가장 밝은 언덕을 찾아가면 돼요.<br>해독 ' + slabDoneCount() + ' / 5 완료</small>', [
           { label: '닫기', run: closeDialog }
         ]);
@@ -60640,7 +61080,7 @@ window.GLBCHAR = (function () {
     PS.shinyUp = Math.max(PS.shinyUp || 0, isRe ? 3 : 5);
     saveState();
     try { if (LEGEND.root && LEGEND.root.parent) { LEGEND.root.parent.remove(LEGEND.root); } } catch (e) { }
-    try { if (window.FUN81) { FUN81.flash(); FUN81.bigText(isRe ? '전설과 재조우!' : '전설과 만남!'); } } catch (e) { }
+    try { if (window.FUN81) { FUN81.flash(); FUN81.bigText(isRe ? '뮤와 재조우!' : '뮤와 만남!'); } } catch (e) { }
     try { SND.win && SND.win(); } catch (e) { }
     showDialog('✨ 환상 포켓몬 뮤', (isRe ? '뮤가 다시 반짝이며 손을 흔들어요!' : '뮤가 반짝이며 손을 흔들어요!') + '<br><b>“석판을 ' + (isRe ? '다시' : '모두') + ' 읽어 줘서 고마워! 이건 내 선물이야.”</b><br><br>' +
       '· 🪶 <b>전설의 깃털</b> 획득<br>· ⭐ 별조각 ' + (isRe ? 2 : 3) + '개 · 🪙 ' + (isRe ? '600' : '1,500') + '코인 · 경험치 ' + (isRe ? 70 : 120) + '<br>· ✨ 반짝이(이로치) 확률이 ' + (isRe ? 3 : 5) + '번 동안 올라갔어요!', [
@@ -60732,7 +61172,7 @@ window.GLBCHAR = (function () {
       var box = el('div', 'p3p-sec', '🏝️ 포코피아 재미 요소 진행');
       body.appendChild(box);
       var rows = [
-        ['🪨 고대 석판 해독', slabDoneCount() + ' / 5' + (PS.legend && PS.legend.ready ? (PS.legend.met ? ' · 전설과 만남 ✨' : ' · 전설 강림!') : '') + ' · 주간 재도전 ' + slabWeekDone() + ' / 5 (' + slabWeek().week + ')'],
+        ['🪨 고대 석판 해독', slabDoneCount() + ' / 5' + (PS.legend && PS.legend.ready ? (PS.legend.met ? ' · 뮤와 만남 ✨' : ' · 뮤 강림!') : '') + ' · 주간 재도전 ' + slabWeekDone() + ' / 5 (' + slabWeek().week + ')'],
         ['✨ 석판 축복 버프', slabBlessOn() ? ('적용 중 — 남은 ' + slabBlessLeftTxt() + ' (채집·코인·경험치 1.5배 + 희귀 등장↑)') : (slabBlessReady() ? '오늘 아직 안 받음 — 해독한 석판에서 문제 1개로 받아요' : '오늘은 이미 받았어요 — 내일 다시')],
         ['🎓 주민 퀴즈 부탁', Object.keys(PS.qfavor || {}).filter(function (k) { return PS.qfavor[k] === dateKey(); }).length + '명 오늘 완료'],
         ['🐾 단짝 포켓몬', Object.keys(PS.bond || {}).filter(function (k) { return (PS.bond[k] || 0) >= 4 && PS.follow[k] !== false; }).length + '마리'],
@@ -60746,7 +61186,7 @@ window.GLBCHAR = (function () {
         g.appendChild(row);
       });
       body.appendChild(g);
-      body.appendChild(el('div', 'p3p-note', '석판은 광장·안내소·상점·박물관·캠핑장 근처에 있어요. 해독한 석판에서는 <b>매일 1회 석판 축복(2시간 버프)</b>과 <b>주간 재도전(5/5 → 전설 재조우)</b>을 받을 수 있어요. 빙고는 <b>5×5(12줄)</b>이고 칭호·빙고는 바이올렛(테라 배틀) 문제로도 함께 쌓여요.'));
+      body.appendChild(el('div', 'p3p-note', '석판은 광장·안내소·상점·박물관·캠핑장 근처에 있어요. 해독한 석판에서는 <b>매일 1회 석판 축복(2시간 버프)</b>과 <b>주간 재도전(5/5 → 환상 포켓몬 뮤 재조우)</b>을 받을 수 있어요. 빙고는 <b>5×5(12줄)</b>이고 칭호·빙고는 바이올렛(테라 배틀) 문제로도 함께 쌓여요.'));
     } catch (e) { }
   }
 
@@ -61293,6 +61733,13 @@ window.GLBCHAR = (function () {
             camp: b ? { tx: b.tx, ty: b.ty, cx: b.cx, cy: b.cy, w: b.w, h: b.h } : null };
         },
         campSet: function (id) { PS.campsite = PS.campsite || {}; PS.campsite.visitor = id || null; saveState(); syncCampWorld(); return this.campState(); },
+        campWeek: function () { campMigrate(); return { islandDay: PS.islandDay, lastDay: PS.campsite.lastDay, visitor: PS.campsite.visitor || null, next: nextCampsiteDay(), period: CAMPSITE_PERIOD_DAYS }; },
+        campDayAdd: function (n) { PS.islandDay = (PS.islandDay || 1) + Math.max(0, (n || 1) - 1); PS.lastRealDay = ''; ensureDaily(); saveState(); syncCampWorld(); return this.campWeek(); },
+        storyInfo: function () { var sc = pokoStoryMigrate(); return { cur: pokoChCur(), passed: Object.keys(sc.passed).map(Number), auto: Object.keys(sc.auto || {}).map(Number), chs: POKO_CH_DEF.map(function (c) { var ok = false; try { ok = !!c.done(); } catch (e) { } return { id: c.id, t: c.t, done: ok, passed: !!sc.passed[c.id] }; }) }; },
+        chapterGate: function (ch) { pokoChGate(ch || pokoChCur()); return true; },
+        storySetPassed: function (arr) { var sc = pokoStoryMigrate(); (arr || []).forEach(function (n) { sc.passed[n] = 1; }); sc.cur = 1; while (pokoChDef(sc.cur) && sc.passed[sc.cur]) sc.cur++; saveState(); return this.storyInfo(); },
+        dockInfo: function () { return { level: PS.level, coins: PS.coins, left: laprasLeftToday(), islands: CAT.islands.length }; },
+        sailRandom: function () { return sailTo(); },
         cost: function (kind) { const c = facilityCostCheck(kind); return { ok: c.ok, miss: c.miss, cost: c.cost, wood: countItem('나무'), stone: countItem('돌'), coins: PS.coins || 0 }; },
         giveMats: function () { addItem('나무', '🪵', 20, { cat: '나무' }); addItem('돌', '🪨', 20, {}); PS.coins = (PS.coins || 0) + 2000; return { wood: countItem('나무'), stone: countItem('돌'), coins: PS.coins }; },
         bpStartBuild: function (kind, job) { return bpEnter({ kind: 'build', facilityKind: kind, job: job || 'gather', w: kind === 'dorm' ? FACILITY_DEF.dormW : FACILITY_DEF.w, h: kind === 'dorm' ? FACILITY_DEF.dormH : FACILITY_DEF.h, title: 'TEST ' + kind }); },

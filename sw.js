@@ -308,6 +308,13 @@
  *   + 집 안 통로 문(거실↔좌·우·뒤 방)과 현관문이 경첩을 축으로 스르르 열렸다 닫히는 모션.
  *   + 로사 공략 9번째 파트·바이올렛 공략 8번째 파트·설정/빙고 패널에 사용법 반영.
  */
+/* 2026-12-19 3단계-B (v-20261219-2355) — sw.js 프리캐시 최적화
+ *   · 박물관 그림 310장(약 8.5MB)을 버전별 코어 캐시와 분리한 MUSEUM_CACHE('jms-museum-v1')에 '없는 것만' 담는다.
+ *     → 버전을 올릴 때마다 cache:'reload' 로 8.5MB를 다시 받지 않는다.
+ *   · 정적 파일(그림 등) 캐시 조회에 ignoreSearch: true — ?v=1 쿼리가 붙은 그림도 프리캐시 hit.
+ *   · HTML·JS·JSON·울음 파일의 Network-First(최신 먼저) 동작은 그대로.
+ *   · 3단계-B 본문 변경: game.html(포코피아·바이올렛 8장 스토리·8배지·5군단·공통 시간/빙고), mario.html(1시간 제한·4게임 합계 2시간·공유 빙고).
+ */
 /* 2026-12-19 (2단계 안전 개선 · v-20261219-2310) — sw.js
  *   · PRECACHE에 ./mario.html(마리오·루이지 2D 학습 RPG)과 mario.html이 쓰는 종이 캐릭터 조각 14장 추가 — 이제 마리오도 오프라인 첫 실행이 된다.
  *   · mario.html에 서비스워커 등록 코드·「🔄 최신 버전 새로 받기」 추가, index.html 런처 카드·매니페스트 바로가기 연결.
@@ -317,7 +324,7 @@
  *   · law.html: A4 인쇄 스타일·모바일 반응형 보강. payroll.html: 새 기기 기본 적용 연도를 기본 기준팩(2027년)과 맞춤.
  *   · 문제은행: 같은 조합 안 정확 중복 5문항 정리(53,637→53,632) · README 갱신. LATEST_UPDATE.md는 공개 저장소에서 제거.
  */
-const VERSION = 'v-20261219-2310';
+const VERSION = 'v-20261219-2355';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
@@ -392,6 +399,10 @@ const VERSION = 'v-20261219-2310';
  *   지형 청크 대기열 정리 버그(T_QUEUE 재할당 → 매 프레임 예외)와 청크 인스턴스 버퍼 해제, 흙밭 색도 함께 고쳤다.
  */
 const CACHE_NAME = 'jms-space-' + VERSION;
+/* 2026-12-19 3단계-B — 박물관 그림 310장(약 8.5MB)은 버전과 따로 두는 캐시에 담습니다.
+   · 버전을 올릴 때마다 cache:'reload' 로 8.5MB를 다시 받던 것을 없앴습니다(없는 그림만 받아요).
+   · 코어 프리캐시(PRECACHE)에는 큰 부가 이미지가 없다 — 설치가 가볍고 빠릅니다. */
+const MUSEUM_CACHE = 'jms-museum-v1';
 
 const PRECACHE = [
   './',
@@ -904,16 +915,21 @@ self.addEventListener('install', (event) => {
     }));
     // 새 워커를 바로 대기열에 올려 다음 접속 때 자동 반영되게 합니다.
     await self.skipWaiting();
-    // 박물관 그림은 6장씩 나눠 담습니다(284개를 한꺼번에 요청하지 않게).
-    for (let i = 0; i < PRECACHE_MUSEUM.length; i += 6) {
-      await Promise.all(PRECACHE_MUSEUM.slice(i, i + 6).map(async (url) => {
-        try {
-          const res = await fetch(new Request(url, { cache: 'reload' }));
-          if (res && (res.ok || res.type === 'opaque')) await cache.put(url, res.clone());
-          return true;
-        } catch (e) { return false; }
-      }));
-    }
+    /* 박물관 그림 310장 — 버전과 따로 두는 MUSEUM_CACHE 에 '아직 없는 것만' 6장씩 담습니다.
+       (버전을 올려도 이미 받아 둔 8.5MB를 다시 받지 않는다 — 3단계-B 최적화) */
+    try {
+      const mc = await caches.open(MUSEUM_CACHE);
+      for (let i = 0; i < PRECACHE_MUSEUM.length; i += 6) {
+        await Promise.all(PRECACHE_MUSEUM.slice(i, i + 6).map(async (url) => {
+          try {
+            if (await mc.match(url, { ignoreSearch: true })) return true;
+            const res = await fetch(url);
+            if (res && (res.ok || res.type === 'opaque')) await mc.put(url, res.clone());
+            return true;
+          } catch (e) { return false; }
+        }));
+      }
+    } catch (e) { }
     return results;
   })());
 });
@@ -1000,11 +1016,20 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 그 밖의 파일(그림 등): 캐시를 먼저 쓰고, 뒤에서 조용히 새 버전으로 갱신합니다.
+  // 3단계-B — ignoreSearch: true : ?v=1 같은 쿼리가 붙은 그림 요청(mario_armB.webp?v=1 등)도
+  //   프리캐시해 둔 같은 경로 그림을 바로 찾습니다. (HTML·JS·JSON·울음 파일은 위 Network-First 가 먼저 처리)
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const hit = await cache.match(request, { ignoreSearch: false });
-    const network = fetch(request).then((res) => {
-      if (res && res.ok) cache.put(request, res.clone());
+    let hit = await cache.match(request, { ignoreSearch: true });
+    if (!hit) {
+      try { const mc = await caches.open(MUSEUM_CACHE); hit = await mc.match(request, { ignoreSearch: true }); } catch (e) { }
+    }
+    const isMuseum = url.pathname.indexOf('/assets/museum/') >= 0;
+    const network = fetch(request).then(async (res) => {
+      if (res && res.ok) {
+        if (isMuseum) { try { const mc = await caches.open(MUSEUM_CACHE); mc.put(request, res.clone()); } catch (e) { } }
+        else cache.put(request, res.clone());
+      }
       return res;
     }).catch(() => null);
     return hit || (await network) || new Response('', { status: 504 });
