@@ -380,7 +380,12 @@
  *     저장 파일 jaemin-study-sync-v1.json (mnr10042 드라이브 루트 · mnr10041@gmail.com 뷰어 공유, 게임 동기화와 완전 분리).
  *   · study.html·planner.html: 채점·저장·앱 실행 시 STUDY_SYNC.requestPush 로 당일 시험지 스냅샷·주간 약점/칭찬·스케줄러 상태를 자동 전송.
  */
-const VERSION = 'v-20261220-1600';
+/* 2026-12-20 (공부 아지트 TTS 안전 발화 · v-20261220-1635) — 사전·배움 카드·칠판 강의 음성을 안드로이드 크롬·삼성인터넷·인앱 브라우저에서도
+ *   · study.html: safeSpeak 코어 — speaking||pending 일 때만 cancel 뒤 80ms 지연 speak · 전후 resume · localService 음성 우선 · voice 없는 1회 재시도
+ *   · 1.2초 무음이면 안내 토스트, 네이버 앱 등 인앱 브라우저는 「크롬으로 열기(intent://) · 주소 복사」 배너
+ *   · speakAny·speakEn·chalkSpeak 모두 safeSpeak 경유 (PRECACHE 목록 변경 없음)
+ */
+const VERSION = 'v-20261220-1635';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
