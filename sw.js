@@ -441,13 +441,22 @@
  *   · 하단 나무 받침 위 상태 문구(.chalk-status/.lec-status)를 밝은 알약 배경 + 짙은 글씨로 보정(대비 14.4:1).
  *   · PRECACHE 목록 변경 없음.
  */
+/* 2026-12-20 (공부 아지트 2단계 3차 — 고1~3 빈 단원 70개 고유 예제·함정·공식·원리 보강 + 선생님 목소리 직접 고르기 · v-20261220-1915)
+ *   · assets/deep-catalog-h123.js (새 파일) — 고1 23 · 고2 23 · 고3 24 = 70단원의 고유 why·goals·sections·formula·example·pitfalls·table.
+ *   · study.html: 위 파일을 <script src>로 먼저 읽어 window.DEEP_CATALOG_H123 에 담고, 기존 DEEP_CATALOG 정의 직후
+ *     Object.assign(DEEP_CATALOG, window.DEEP_CATALOG_H123) 로 병합(키는 "학년id|단원명"). 기존 DEEP_CATALOG·e456·m123·원본 단원 데이터는 그대로.
+ *   · PRECACHE에 ./assets/deep-catalog-h123.js 추가 — 오프라인 PWA·모바일 로딩에서도 그대로 받는다.
+ *   · 전체화면 판서 첫 줄 끝 글자 잘림 보정: .lecture-room.bb-fullscreen .chalk-line 에 padding-right:14px·overflow-wrap:break-word·max-width:100%.
+ *   · 강의&동영상 탭에 접이식 「🔊 선생님 목소리 설정」 패널: 감지된 한국어 음성 개수 배지(1개면 안내 문구), 선생님 4명별 보이스 드롭다운 + ▶ 미리듣기,
+ *     localStorage(pokestudy.teacherVoices.v1) 저장·자동으로 초기화, chalkSpeak()는 저장 보이스 최우선·없으면 ttsPickVoiceForTeacher 자동 추천 폴백.
+ */
 /* 2026-12-20 (공부 아지트 2단계 2차 — 중1~3 빈 단원 65개 고유 예제·함정·공식·원리 보강 · v-20261220-1850)
  *   · assets/deep-catalog-m123.js (새 파일) — 중1 20 · 중2 22 · 중3 23 = 65단원의 고유 why·goals·sections·formula·example·pitfalls·table.
  *   · study.html: 위 파일을 <script src>로 먼저 읽어 window.DEEP_CATALOG_M123 에 담고, 기존 DEEP_CATALOG 정의 직후
  *     Object.assign(DEEP_CATALOG, window.DEEP_CATALOG_M123) 로 병합(키는 "학년id|단원명"). 기존 DEEP_CATALOG·e456 70단원·원본 단원 데이터는 그대로.
  *   · PRECACHE에 ./assets/deep-catalog-m123.js 추가 — 오프라인 PWA·모바일 로딩에서도 그대로 받는다.
  */
-const VERSION = 'v-20261220-1850';
+const VERSION = 'v-20261220-1915';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
@@ -541,6 +550,7 @@ const PRECACHE = [
   './assets/study-content-pack.js',
   './assets/deep-catalog-e456.js',
   './assets/deep-catalog-m123.js',
+  './assets/deep-catalog-h123.js',
   './assets/ai-teacher-f1.png',
   './assets/ai-teacher-m1.png',
   './assets/ai-teacher-f2.png',
