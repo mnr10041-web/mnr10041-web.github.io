@@ -348,9 +348,9 @@
     <div class="dock-row">
       <span class="dock-label">강도</span>
       <div class="seg" id="seg" role="radiogroup" aria-label="진동 강도">
-        <button type="button" role="radio" data-mult="1.4" aria-checked="false">세게<small>1.4x</small></button>
+        <button type="button" role="radio" data-mult="1.6" aria-checked="false">세게<small>1.6x</small></button>
         <button type="button" role="radio" data-mult="1" aria-checked="true">기본<small>1x</small></button>
-        <button type="button" role="radio" data-mult="0.6" aria-checked="false">약하게<small>0.6x</small></button>
+        <button type="button" role="radio" data-mult="0.7" aria-checked="false">약하게<small>0.7x</small></button>
       </div>
     </div>
     <button type="button" class="stop" id="stopBtn">전체 정지</button>
@@ -363,36 +363,36 @@
     {
       name: '포코피아',
       items: [
-        { label: '채집 · 수확 · 바위 깨기', pattern: [15] },
-        { label: '대성공 · 빙고 · 석판 해독', pattern: [25, 40, 25] },
-        { label: '오답 · 내구도 부족', pattern: [50] }
+        { label: '채집 · 수확 · 바위 깨기 (톡!)', pattern: [45] },
+        { label: '대성공 · 빙고 · 석판 해독 (따-단! 3박자)', pattern: [60, 75, 60, 75, 170] },
+        { label: '오답 · 내구도 부족 (부웅—)', pattern: [260] }
       ]
     },
     {
       name: '바이올렛',
       items: [
-        { label: '포획 성공', pattern: [20, 50, 20, 50, 50] },
-        { label: '약점 · 테라버스트', pattern: [35] },
-        { label: '배지 · 스타단 격파', pattern: [30, 40, 30, 40, 80] },
-        { label: '피격 · 오답', pattern: [60] }
+        { label: '포획 성공 (흔들·흔들·흔들·팡!)', pattern: [50, 120, 50, 120, 50, 120, 220] },
+        { label: '약점 · 테라버스트 (쾅!)', pattern: [120] },
+        { label: '배지 · 스타단 격파 (승리 4연타)', pattern: [65, 65, 65, 65, 110, 65, 250] },
+        { label: '피격 · 오답 (쿵-쿵)', pattern: [160, 85, 160] }
       ]
     },
     {
       name: '뿌요&테트리스',
       items: [
-        { label: '하드드롭', pattern: [10] },
-        { label: '연쇄 · 줄 삭제', pattern: [20, 35, 25] },
-        { label: '피버 · 필살기', pattern: [35, 35, 50] },
-        { label: '방해 줄 도착', pattern: [70] }
+        { label: '하드드롭 (착!)', pattern: [38] },
+        { label: '연쇄 · 줄 삭제 (상승 콤보)', pattern: [50, 60, 70, 60, 120] },
+        { label: '피버 · 필살기 (두두두-둥!!)', pattern: [50, 45, 50, 45, 50, 45, 280] },
+        { label: '방해 줄 도착 (길게 덜컹—)', pattern: [320] }
       ]
     },
     {
       name: '마리오·루이지',
       items: [
-        { label: '코인', pattern: [12] },
-        { label: '밟기 · 블록 깨기', pattern: [20] },
-        { label: '정답 · 깃발 룰렛', pattern: [20, 35, 40] },
-        { label: '피격 · 오답', pattern: [60] }
+        { label: '코인 (띡!)', pattern: [40] },
+        { label: '밟기 · 블록 깨기 (탁-딱 반동)', pattern: [60, 70, 42] },
+        { label: '정답 · 깃발 룰렛 (따-다-단!)', pattern: [55, 65, 85, 65, 180] },
+        { label: '피격 · 오답 (우웅— 2연타)', pattern: [200, 95, 200] }
       ]
     }
   ];
@@ -430,7 +430,9 @@
   var mult = 1;
   try {
     var saved = localStorage.getItem(STORE_KEY);
-    if (saved === '1.4' || saved === '1' || saved === '0.6') mult = parseFloat(saved);
+    if (saved === '1.6' || saved === '1' || saved === '0.7') mult = parseFloat(saved);
+    else if (saved === '1.5' || saved === '1.4') mult = 1.6;
+    else if (saved === '0.6') mult = 0.7;
   } catch (e) {}
 
   function scaledPattern(pattern, m) {
