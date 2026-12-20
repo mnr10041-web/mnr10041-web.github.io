@@ -1705,17 +1705,46 @@ function figureKeyFor(unit, subj){
   return '';
 }
 function svgFor(k){return k && SVGS[k] ? SVGS[k]() : '';}
-/* 개념 지도(중심 낱말 + 주변 개념) — 어떤 단원이든 쓸 수 있는 도해 */
+/* 개념 지도(중심 낱말 + 주변 개념) — 어떤 단원이든 쓸 수 있는 도해
+   그리는 순서(레이어): ① 연결선(맨 뒤) → ② 가운데 도형·바깥 노드 박스 → ③ 글자(맨 위).
+   연결선은 박스·글자보다 먼저 그려 뒤에 깔리므로 글씨를 가로지르는 선이 없다. */
 function mindmapSvg(title, kws){
-  var w=360,h=180,cx=180,cy=92;
+  var w=360,h=186,cx=180,cy=86;
   var nodes=(kws||[]).slice(0,5);
-  var pos=[[62,44],[286,44],[62,140],[286,140],[180,158]];
-  var out=CI(cx,cy,42,{f:'#eef4ff',s:'#3b5bdb',sw:1.6})+TX(cx,cy+4,title.length>9?title.slice(0,9)+'…':title,{fs:10.5,c:'#2b4bb5'});
+  var pos=[[62,40],[298,40],[62,128],[298,128],[180,160]];
+  function mw(t,fs){ /* 글자 폭 어림: 한글 1em · 영문/숫자 0.58em · 공백 0.32em */
+    var sum=0; String(t==null?'':t).split('').forEach(function(ch){
+      sum+=/[\uAC00-\uD7A3\u3131-\u318E]/.test(ch)?fs:(ch===' '?fs*0.32:fs*0.58);
+    });
+    return sum;
+  }
+  var tFs=10.5, tW=mw(title,tFs), pill=tW>62, pHalf=42;
+  if(pill){
+    var need=tW+34;
+    if(need>200){ tFs=Math.max(8,tFs*200/need); tW=mw(title,tFs); need=tW+34; }
+    pHalf=Math.min(100,Math.ceil(need/2));
+  }
+  var out='';
+  /* ① 맨 뒤 — 연결선(연한 실선, 점선 없음) */
   nodes.forEach(function(k,i){
-    var p=pos[i]||[180,20];
-    out+=LN(cx,cy,p[0],p[1],{c:'#b9c8e8',dash:true});
+    var p=pos[i]||[180,22];
+    out+=LN(cx,cy,p[0],p[1],{c:'#b9c8e8',w:1.5,dash:false});
+  });
+  /* ② 가운데 — 짧은 제목은 원, 긴 제목은 글자가 테두리에 닿지 않는 알약(둥근) 박스 */
+  if(pill) out+='<rect x="'+(cx-pHalf)+'" y="'+(cy-24)+'" width="'+(pHalf*2)+'" height="48" rx="24" fill="#eef4ff" stroke="#3b5bdb" stroke-width="1.6"/>';
+  else out+=CI(cx,cy,42,{f:'#eef4ff',s:'#3b5bdb',sw:1.6});
+  /* ② 바깥 노드 박스 */
+  nodes.forEach(function(k,i){
+    var p=pos[i]||[180,22];
     out+=RC(p[0]-46,p[1]-15,92,30,{f:'#f8faff',s:'#9db3ff',r:8});
-    out+=TX(p[0],p[1]+4,k.length>8?k.slice(0,8)+'…':k,{fs:9.5,c:'#33445c'});
+  });
+  /* ③ 맨 위 — 글자 */
+  out+=TX(cx,cy+4,title,{fs:tFs,c:'#2b4bb5'});
+  nodes.forEach(function(k,i){
+    var p=pos[i]||[180,22];
+    var kt=String(k==null?'':k);
+    if(mw(kt,9.5)>80){ while(kt.length>1 && mw(kt+'…',9.5)>80) kt=kt.slice(0,-1); kt+='…'; }
+    out+=TX(p[0],p[1]+4,kt,{fs:9.5,c:'#33445c'});
   });
   return SV(w,h,out,title+' 개념 지도');
 }
@@ -4271,6 +4300,7 @@ function lectureAutoContinue(step){
 
 function lectureStageHtml(unit, subj, grade){
   var d=deepFor(unit, subj, grade);
+  var who=aiTeacherFor(subj).who;
   var v=view('video',{lecStep:0});
   var step=Math.max(0,Math.min(4, v.lecStep||0));
   var quiz=lectureQuizItems(unit);
@@ -4283,9 +4313,9 @@ function lectureStageHtml(unit, subj, grade){
   if(step===0){
     bodyHtml='<section class="lec-sec" data-lec-sec="0">'+
       '<div class="lec-kicker">도입 · 왜 배울까</div>'+
-      '<div class="lec-lead-row"><h3>'+esc(unit.t)+'</h3><span class="pill teal">AI 쌤 칠판 수업</span></div>'+
+      '<div class="lec-lead-row"><h3>'+esc(unit.t)+'</h3><span class="pill teal">'+esc(who)+' 칠판 수업</span></div>'+
       (kwChips?'<div class="kw">'+kwChips+'</div>':'')+
-      '<div class="hint no-print">💡 칠판 옆 <b>AI 쌤</b>에게 <b>▶ 수업 시작</b>을 <b>한 번만</b> 누르면 <b>판서와 한국어 음성이 동시에</b> 시작되고, 도입 → 핵심 원리 → 단계별 예제 → 확인 퀴즈까지 <b>자동으로</b> 이어집니다. 확인 퀴즈에서는 답을 고를 수 있게 잠깐 멈춰요. 소리를 끄고 싶으면 <b>🔊 음성 켜짐</b> 버튼을 누르면 돼요(판서는 그대로 진행).</div>'+
+      '<div class="hint no-print">💡 칠판 옆 <b>'+esc(who)+'</b>에게 <b>▶ 수업 시작</b>을 <b>한 번만</b> 누르면 <b>판서와 한국어 음성이 동시에</b> 시작되고, 도입 → 핵심 원리 → 단계별 예제 → 확인 퀴즈까지 <b>자동으로</b> 이어집니다. 확인 퀴즈에서는 답을 고를 수 있게 잠깐 멈춰요. 소리를 끄고 싶으면 <b>🔊 음성 켜짐</b> 버튼을 누르면 돼요(판서는 그대로 진행).</div>'+
       '</section>';
   } else if(step===1){
     bodyHtml='<section class="lec-sec" data-lec-sec="1">'+
@@ -4323,7 +4353,7 @@ function lectureStageHtml(unit, subj, grade){
   return '<div class="lecture-stage">'+
     '<div class="lec-head">'+
       '<button type="button" class="btn sm no-print" id="lecBack">← 강의 목록</button>'+
-      '<div class="lec-title"><span class="pill blue">자체 풀강의</span> <span class="pill">AI 쌤 칠판</span> <b>'+esc(unit.t)+'</b> <span class="tiny muted">'+esc(subj.name)+' · '+esc(grade?grade.name:'')+'</span></div>'+
+      '<div class="lec-title"><span class="pill blue">자체 풀강의</span> <span class="pill">'+esc(who)+' 칠판</span> <b>'+esc(unit.t)+'</b> <span class="tiny muted">'+esc(subj.name)+' · '+esc(grade?grade.name:'')+'</span></div>'+
       '<button type="button" class="btn sm btn-print no-print" data-print-tab="video">🖨️ 강의 노트 인쇄</button>'+
     '</div>'+
     nav+
@@ -4466,7 +4496,7 @@ function renderSummary(body){
     deepTableHtml(d)+
     (d.pitfalls&&d.pitfalls.length?'<div class="pitfall-box print-keep"><div class="ph">⚠️ 오개념 주의 — 자주 헷갈리는 함정</div>'+
       d.pitfalls.map(function(p){return '<div class="pit"><b>✗ '+esc(p.w)+'</b><div>✓ '+esc(p.r)+'</div></div>';}).join('')+'</div>':'')+
-    '<div class="hint no-print" style="margin-top:14px">💡 낯선 단어를 <b>더블클릭</b>하면 7번 「사전」 탭에서 바로 찾아 줍니다. 같은 내용을 <b>강의 보기</b>로 AI 쌤이 초록 칠판에 판서하며 5단계(도입·원리·예제·퀴즈·음성)로 설명해 줍니다.</div>'+
+    '<div class="hint no-print" style="margin-top:14px">💡 낯선 단어를 <b>더블클릭</b>하면 7번 「사전」 탭에서 바로 찾아 줍니다. 같은 내용을 <b>강의 보기</b>로 '+esc(aiTeacherFor(subj).who)+'이 초록 칠판에 판서하며 5단계(도입·원리·예제·퀴즈·음성)로 설명해 줍니다.</div>'+
     '<div class="done-box no-print">'+ summaryDoneHtml(subj, cur) +'</div>'+
     '</div>';
 
@@ -4535,7 +4565,7 @@ function renderVideos(body){
 
   if(open){
     body.innerHTML='<div class="section-head no-print"><div class="grow"><h2>🎬 강의실</h2>'+
-      '<div class="sub">'+esc(g.name)+' · '+esc(subj.name)+' — AI 쌤이 초록 칠판에 판서하며 도해를 띄워 설명하는 5단계 칠판 수업입니다.</div></div></div>'+
+      '<div class="sub">'+esc(g.name)+' · '+esc(subj.name)+' — '+esc(aiTeacherFor(subj).who)+'이 초록 칠판에 판서하며 도해를 띄워 설명하는 5단계 칠판 수업입니다.</div></div></div>'+
       lectureStageHtml(open, subj, g);
     bindLecture(open, subj, g);
     return;
@@ -4553,7 +4583,7 @@ function renderVideos(body){
   var sciLink='https://www.scienceall.com/';
 
   var html='<div class="section-head"><div class="grow"><h2>🎬 강의&동영상</h2>'+
-    '<div class="sub">'+esc(g.name)+' · '+esc(subj.name)+' — <b>AI 쌤 칠판 강의</b>(도입·핵심 원리·예제·퀴즈·음성 해설 + 분필 판서)와 <b>2022 개정 EBS 정규강좌</b>로만 이어집니다. 다른 영상으로 빠지지 않도록 유튜브 연결은 두지 않았습니다.</div></div>'+
+    '<div class="sub">'+esc(g.name)+' · '+esc(subj.name)+' — <b>'+esc(aiTeacherFor(subj).who)+' 칠판 강의</b>(도입·핵심 원리·예제·퀴즈·음성 해설 + 분필 판서)와 <b>2022 개정 EBS 정규강좌</b>로만 이어집니다. 다른 영상으로 빠지지 않도록 유튜브 연결은 두지 않았습니다.</div></div>'+
     '<button class="btn sm btn-print" data-print-tab="video" type="button">🖨️ 현재 탭 인쇄</button></div>'+
     '<div class="controls no-print">'+
       '<div class="field"><span class="lbl">과목</span><select id="vSubj">'+subs.map(function(s){return '<option value="'+s.id+'"'+(s.id===v.subj?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select></div>'+
@@ -4566,7 +4596,7 @@ function renderVideos(body){
       (items.length?items.map(function(it){
         return '<div class="card lec-card" data-lec-card="'+esc(it.unitId)+'">'+
           '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px">'+
-            '<div style="min-width:0"><div class="row" style="gap:6px"><span class="pill blue">자체 풀강의</span><span class="pill teal">AI 쌤 칠판 판서</span><span class="pill">5단계</span><span class="tiny muted">약 10~15분</span></div>'+
+            '<div style="min-width:0"><div class="row" style="gap:6px"><span class="pill blue">자체 풀강의</span><span class="pill teal">'+esc(aiTeacherFor(subj).who)+' 칠판 판서</span><span class="pill">5단계</span><span class="tiny muted">약 10~15분</span></div>'+
             '<div class="lec-card-title">'+esc(it.title)+'</div>'+
             '<div class="lec-card-steps">① 도입 ② 핵심 원리 ③ 단계별 예제 ④ 확인 퀴즈 ⑤ 음성 해설 — ▶ 한 번으로 자동 연속 진행되는 분필 판서</div>'+
             '<div class="tiny muted">'+esc((it.kw||[]).slice(0,4).join(' · '))+'</div></div>'+
@@ -4619,16 +4649,16 @@ var CHALK_STEP_NAMES = ['도입', '핵심 원리', '단계별 예제', '확인 �
 var CHALK_MARKS = '①②③④⑤⑥⑦⑧';
 
 /* ── AI 쌤 캐릭터 (과목별 4명) ───────────────────
-   국어·통합 → f1(스트라이프 니트) / 수학·과학 → m1(하금테 안경)
-   영어 → f2(코랄 후드) / 사회·역사 → m2(데님 셔츠) */
+   국어·통합 → f1 서윤 쌤(스트라이프 니트) / 수학·과학 → m1 도현 쌤(하금테 안경)
+   영어 → f2 하린 쌤(코랄 후드) / 사회·역사 → m2 준우 쌤(데님 셔츠) */
 var AI_TEACHERS = {
-  kor:  {img:'assets/ai-teacher-f1.png', w:400, h:580, name:'국어 쌤', alt:'지시봉을 든 국어 AI 선생님'},
-  life: {img:'assets/ai-teacher-f1.png', w:400, h:580, name:'통합 쌤', alt:'지시봉을 든 통합교과 AI 선생님'},
-  math: {img:'assets/ai-teacher-m1.png', w:400, h:660, name:'수학 쌤', alt:'지시봉을 든 수학 AI 선생님'},
-  sci:  {img:'assets/ai-teacher-m1.png', w:400, h:660, name:'과학 쌤', alt:'지시봉을 든 과학 AI 선생님'},
-  eng:  {img:'assets/ai-teacher-f2.png', w:400, h:660, name:'영어 쌤', alt:'지시봉을 든 영어 AI 선생님'},
-  soc:  {img:'assets/ai-teacher-m2.png', w:400, h:681, name:'사회 쌤', alt:'지시봉을 든 사회 AI 선생님'},
-  his:  {img:'assets/ai-teacher-m2.png', w:400, h:681, name:'역사 쌤', alt:'지시봉을 든 역사 AI 선생님'}
+  kor:  {img:'assets/ai-teacher-f1.png', w:400, h:580, who:'서윤 쌤', name:'서윤 쌤 · 국어', alt:'지시봉을 든 국어 AI 선생님 서윤 쌤'},
+  life: {img:'assets/ai-teacher-f1.png', w:400, h:580, who:'서윤 쌤', name:'서윤 쌤 · 통합', alt:'지시봉을 든 통합교과 AI 선생님 서윤 쌤'},
+  math: {img:'assets/ai-teacher-m1.png', w:400, h:660, who:'도현 쌤', name:'도현 쌤 · 수학', alt:'지시봉을 든 수학 AI 선생님 도현 쌤'},
+  sci:  {img:'assets/ai-teacher-m1.png', w:400, h:660, who:'도현 쌤', name:'도현 쌤 · 과학', alt:'지시봉을 든 과학 AI 선생님 도현 쌤'},
+  eng:  {img:'assets/ai-teacher-f2.png', w:400, h:660, who:'하린 쌤', name:'하린 쌤 · 영어', alt:'지시봉을 든 영어 AI 선생님 하린 쌤'},
+  soc:  {img:'assets/ai-teacher-m2.png', w:400, h:681, who:'준우 쌤', name:'준우 쌤 · 사회', alt:'지시봉을 든 사회 AI 선생님 준우 쌤'},
+  his:  {img:'assets/ai-teacher-m2.png', w:400, h:681, who:'준우 쌤', name:'준우 쌤 · 역사', alt:'지시봉을 든 역사 AI 선생님 준우 쌤'}
 };
 function aiTeacherFor(subj){
   var id=(subj&&subj.id)||'';
@@ -4784,6 +4814,7 @@ function chalkSoundBtnHtml(){
 /* ── 강의실 한 판 ───────────────────────────────── */
 function lectureRoomHtml(unit, subj, grade, d, step){
   var deck=chalkDeckFor(unit, subj, grade, d, step);
+  var T=aiTeacherFor(subj);
   var greeting=[
     '안녕! 오늘은 ' + unit.t + '를 함께 공부해 보자.',
     '핵심 원리를 칠판에 하나씩 정리해 줄게.',
@@ -4795,13 +4826,13 @@ function lectureRoomHtml(unit, subj, grade, d, step){
     '<div class="ai-say">'+
       '<div class="ai-bubble" id="aiBubble" aria-live="polite">'+esc(greeting)+'</div>'+
       aiTeacherSvg(subj)+
-      '<div class="ai-tag">🧑‍🏫 '+esc(aiTeacherFor(subj).name)+'</div>'+
+      '<div class="ai-tag" aria-label="'+esc(T.name)+'">🧑‍🏫 '+esc(T.name)+'</div>'+
     '</div>'+
     '<div class="board-col">'+
       '<div class="board-frame">'+
-        '<div class="blackboard" id="chalkBoard" role="group" aria-label="AI 쌤 칠판">'+
+        '<div class="blackboard" id="chalkBoard" role="group" aria-label="'+esc(T.who)+' 칠판">'+
           '<div class="bb-top">'+
-            '<span class="bb-sub">'+esc(subj.name)+' · '+esc(grade?(grade.short||grade.name):'')+'</span>'+
+            '<span class="bb-sub">'+esc(subj.name)+' · '+esc(grade?(grade.short||grade.name):'')+' · '+esc(T.who)+'</span>'+
             '<span class="bb-step">'+esc(CHALK_STEP_NAMES[step]||'')+'</span>'+
             '<span class="bb-count" id="chalkCount">0 / 0</span>'+
           '</div>'+
