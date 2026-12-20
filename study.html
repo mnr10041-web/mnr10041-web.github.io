@@ -653,6 +653,15 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .lec-step .n{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#e8edf5;font-size:10px}
 .lec-step.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .lec-step.on .n{background:rgba(255,255,255,.25);color:#fff}
+.lec-step .st{font-size:10px;font-weight:800;margin-left:2px;line-height:1;white-space:nowrap}
+.lec-step .st.ok{color:#077a58}
+.lec-step .st.bad{color:#c2410c}
+.lec-step .st.todo{color:#a3adbb}
+.lec-step.on .st{color:#fff}
+.lec-step.done:not(.on){background:#eefcf3;border-color:#a9dfcd;color:#077a58}
+.lec-step.bad:not(.on){background:#fff7ed;border-color:#fed7aa;color:#b45309}
+.lec-gate-done{margin:-4px 0 12px;padding:8px 12px;border-radius:11px;background:#eefcf3;border:1px solid #bcebd3;color:#0b7a5a;font-size:12.5px;font-weight:700;line-height:1.55}
+.lec-gate-warn{margin:-4px 0 12px;padding:8px 12px;border-radius:11px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12.5px;font-weight:800;line-height:1.55}
 .lec-kicker{font-size:11.5px;font-weight:800;color:var(--brand);letter-spacing:.03em;margin-bottom:4px}
 .lec-sec h3{font-size:20px;margin:0 0 8px}
 .lec-lead{font-size:15px;color:var(--ink2);line-height:1.7;margin:0 0 10px}
@@ -896,22 +905,31 @@ figure.bb-fig-card,.bb-fig-card{background:#fbfdf8;border:1px solid rgba(255,225
 .ck-rag{width:34px;height:11px;border-radius:3px;background:linear-gradient(180deg,#f7f2e5,#dcd2bc);border:1px solid #c9bda1;box-shadow:0 1px 0 rgba(0,0,0,.25)}
 .ck-dust{flex:1 1 auto;height:4px;border-radius:999px;background:rgba(0,0,0,.12)}
 
-/* 칠판 전체화면 — .board-frame 자체를 fixed inset:0 오버레이로 펼쳐 모바일 WebView에서도 동일하게 동작 */
+/* 칠판 전체화면 — .lecture-room 자체를 fixed inset:0 오버레이로 펼쳐
+   선생님 말풍선 전용 띠(맨 위)와 칠판(아래)이 겹치지 않게 배치한다. */
 .bb-fs-btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);color:#eaf7ee;font-weight:700;margin-left:2px}
 .bb-fs-btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.45);color:#fff}
 .board-frame>.chalk-tools,.board-frame>.lec-speechbar{margin-top:8px;padding-bottom:2px}
 body.bb-fs-lock{overflow:hidden}
-.lecture-room.bb-fullscreen .board-frame{position:fixed;inset:0;z-index:9999;border-radius:0;padding:10px 12px 8px;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}
+.lecture-room.bb-fullscreen{position:fixed;inset:0;z-index:9999;margin:0;padding:0;display:flex;flex-direction:column;gap:0;overflow:hidden;box-sizing:border-box;
+  background:linear-gradient(180deg,#b6804b 0%,#9a6332 45%,#7d4d26 100%)}
+.lecture-room.bb-fullscreen .ai-say{order:1;flex:0 0 auto;position:static;z-index:auto;width:auto;max-width:none;flex-direction:row;align-items:center;justify-content:flex-end;gap:8px;
+  padding:5px 14px 4px;pointer-events:none;box-sizing:border-box}
+.lecture-room.bb-fullscreen .ai-bubble{order:1;max-width:min(560px,72vw);font-size:12px;line-height:1.45;padding:6px 11px;box-shadow:0 6px 14px -10px rgba(16,24,40,.55)}
+.lecture-room.bb-fullscreen .ai-bubble:after{display:none}
+.lecture-room.bb-fullscreen .ai-figure{order:2;height:56px;width:auto;max-width:56px;flex:0 0 auto;filter:drop-shadow(0 4px 8px rgba(16,24,40,.25))}
+.lecture-room.bb-fullscreen .ai-tag{display:none}
+.lecture-room.bb-fullscreen .board-col{order:2;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.lecture-room.bb-fullscreen .board-frame{position:static;flex:1 1 auto;min-height:0;border-radius:0;padding:8px 12px 8px;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;box-shadow:none}
 .lecture-room.bb-fullscreen .blackboard{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .lecture-room.bb-fullscreen .board-body{flex:1 1 auto;min-height:0;grid-template-columns:minmax(0,1fr) min(34vw,380px);overflow:hidden}
 .lecture-room.bb-fullscreen .bb-lines{max-height:none;height:100%;overflow-y:auto}
 .lecture-room.bb-fullscreen .bb-figs{max-height:100%;overflow-y:auto}
 .lecture-room.bb-fullscreen .board-tray,.lecture-room.bb-fullscreen .chalk-tools,.lecture-room.bb-fullscreen .lec-speechbar{flex:0 0 auto}
-.lecture-room.bb-fullscreen .ai-say{position:fixed;right:16px;top:62px;z-index:10000;width:auto;max-width:230px;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none}
-.lecture-room.bb-fullscreen .ai-figure{height:84px;max-width:78px}
-.lecture-room.bb-fullscreen .ai-bubble{max-width:220px;font-size:11.5px;padding:6px 9px}
-.lecture-room.bb-fullscreen .ai-bubble:after{display:none}
-.lecture-room.bb-fullscreen .ai-tag{display:none}
+/* 전체화면 하단 나무 받침 위 상태 문구 — 밝은 알약 배경 + 짙은 글씨로 대비 강화 */
+.lecture-room.bb-fullscreen .chalk-status,.lecture-room.bb-fullscreen .lec-status{display:inline-block;background:rgba(255,255,255,.96);color:#1a2735;font-weight:800;border:1px solid rgba(255,255,255,.95);border-radius:999px;padding:4px 12px;line-height:1.45;box-shadow:0 2px 6px rgba(40,22,6,.3);font-size:11.5px}
+.lecture-room.bb-fullscreen .chalk-rate-wrap{background:rgba(255,255,255,.96);border-color:rgba(255,255,255,.95);color:#1a2735;font-weight:700;box-shadow:0 2px 6px rgba(40,22,6,.3)}
+.lecture-room.bb-fullscreen .chalk-rate-wrap select{color:#1a2735}
 @media (max-width:1024px){
   .lecture-room.bb-fullscreen .board-body{grid-template-columns:minmax(0,1fr);overflow-y:auto}
   .lecture-room.bb-fullscreen .bb-lines{height:auto;max-height:none;overflow:visible}
@@ -922,7 +940,7 @@ body.bb-fs-lock{overflow:hidden}
 .chalk-rate-wrap{font-size:11.5px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:3px 6px 3px 9px}
 .chalk-rate-wrap select{border:0;background:transparent;font-weight:700;font-size:12.5px;padding:2px 0;outline:none;min-width:0}
 .chalk-rate-wrap select:focus{box-shadow:none}
-.chalk-status{font-size:11.5px;color:var(--muted)}
+.chalk-status{font-size:11.5px;color:#1a2735;background:#f4f7fb;border:1px solid #dfe5ee;border-radius:999px;padding:3px 10px;font-weight:700;line-height:1.45;display:inline-block;max-width:100%}
 /* 연속 진행 ON/OFF 토글 */
 .btn.chalk-auto{border-color:#cbd8f6;background:#f2f6ff;color:#2b4bb5;font-weight:700}
 .btn.chalk-auto.on{background:#2b4bb5;border-color:#2b4bb5;color:#fff;box-shadow:0 4px 10px -6px rgba(43,75,181,.8)}
@@ -1033,6 +1051,22 @@ body.bb-fs-lock{overflow:hidden}
 .done-box{margin-top:16px;padding-top:14px;border-top:1px solid #e3e7f0}
 .done-ask{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .done-ask .btn.primary{min-width:170px;justify-content:center}
+.sum-gate{flex-direction:column;align-items:stretch;gap:8px}
+.sum-gate-checks{display:flex;flex-wrap:wrap;gap:6px}
+.sg-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#7a8598;background:#f4f6fa;border:1px solid #dfe5ee;border-radius:999px;padding:3px 10px;line-height:1.5}
+.sg-chip.on{color:#077a58;background:#ddf7ea;border-color:#a9dfcd}
+.sum-mq{background:#f8f7ff;border:1px solid #e3ddff;border-radius:12px;padding:10px 12px}
+.sum-mq-q{font-size:12.5px;line-height:1.55;color:#2c3a4f;font-weight:700}
+.sum-mq-opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sum-mq-opt{border:1px solid #d6def0;background:#fff;border-radius:10px;padding:6px 10px;font-size:12px;font-weight:600;color:#2c3a4f;cursor:pointer;text-align:left;line-height:1.4}
+.sum-mq-opt:hover:not(:disabled){border-color:#b9c8f0;background:#f3f7ff}
+.sum-mq-opt.wrong{border-color:#f0a6a6;background:#fff1f1;color:#b23232}
+.sum-mq-opt.right{border-color:#7ad3ab;background:#e8fbf1;color:#077a58;font-weight:800}
+.sum-mq-opt.dim{opacity:.45}
+.sum-mq-fb{margin-top:7px;font-size:12px;line-height:1.5;font-weight:700}
+.sum-mq-fb.ok{color:#077a58}
+.sum-mq-fb.no{color:#c2410c}
+.sum-gate-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .done-ok{padding:10px 13px;border-radius:12px;background:#eefcf3;border:1px solid #bcebd3;color:#0b7a5a;font-weight:700;font-size:12.5px;line-height:1.6}
 /* 4단계 미션 상태 바 — 요약 ✓ · 강의 ✓ · 시험 · 오답 */
 .mission-bar{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:#f6f4ff;border:1px solid #e3ddff}
@@ -2990,6 +3024,7 @@ function setTab(id, opts){
   /* 독서 탭을 떠나면 펼쳐 두었던 선정 사설을 기본(접힌) 형태로 되돌린다 */
   if(S.tab==='reading' && id!=='reading' && typeof readSelReset==='function') readSelReset();
   if(id!=='video' && S.tab==='video'){ if(typeof boardFullscreenOff==='function') boardFullscreenOff(); if(typeof chalkReset==='function') chalkReset(); }
+  if(id!=='summary' && typeof sumgateLeave==='function') sumgateLeave();
   /* 아랫줄(5~8번) 탭으로 이동하면 메뉴를 펼쳐 현재 탭이 보이게 한다 */
   if(tabIndexById(id)>=4 && !TABS_OPEN) setTabsOpen(true);
   S.tab=id; save();
@@ -3279,6 +3314,9 @@ function bindGlobal(){
   $('#btnPack').addEventListener('click', openPackModal);
   $('#modalBack').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
   document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ if(typeof BB_FS!=='undefined' && BB_FS){ boardFullscreenSet(false); return; } closeModal(); } });
+  window.addEventListener('scroll', function(){ if(typeof SUMGATE!=='undefined' && SUMGATE.unitId && !SUMGATE.scrolled) sumgateCheckScroll(); }, {passive:true});
+  window.addEventListener('resize', function(){ if(typeof SUMGATE!=='undefined' && SUMGATE.unitId && !SUMGATE.scrolled) sumgateCheckScroll(); });
+  document.addEventListener('visibilitychange', function(){ if(typeof SUMGATE!=='undefined') SUMGATE.last=Date.now(); });
   document.addEventListener('click', function(e){
     if(e.target.closest('#comboBadge')){ openComboModal(); return; }
     var gc=e.target.closest('.grade-card[data-grade]');
@@ -4349,22 +4387,24 @@ function lecGoStep(n, opts){
   var v=view('video',{lecStep:0});
   if(S.tab!=='video' || !v.openUnit) return false;
   var step=Math.max(0,Math.min(4, +n||0));
+  var prevStep=Math.max(0,Math.min(4, v.lecStep||0));
+  /* 단계 버튼·이전/다음으로 건너뛰면 지금 단계는 완료로 인정하지 않는다 */
+  if(!opts.auto && step!==prevStep && v.openUnit){
+    try{
+      var pp=lecProgOf(v.openUnit), ps=pp.steps[prevStep];
+      if(ps && ps.state!=='done' && !pp.completed){
+        CHALK.sessValid=false;
+        if(ps.started || CHALK.idx>=0 || CHALK.state==='playing' || CHALK.state==='paused') lecGateMarkBad(v.openUnit, prevStep, LEC_GATE_WARN);
+        else lecGateSetWarn(v.openUnit, LEC_GATE_WARN);
+      }
+    }catch(e){}
+  }
   lecAutoCancel();
   LEC_AUTO.pending=opts.autoplay?step:-1;
   LEC_AUTO.quizWrite=!!opts.quizWrite;
   v.lecStep=step;
-  /* 마지막 5단계(음성 해설)까지 들어왔으면 그 단원의 ‘강의 끝까지 보기’ 단계를 마친 것으로 봅니다.
-     4단계(요약·강의·시험·오답)가 모두 끝난 단원만 스케줄러에 기록됩니다. */
-  if(step===4){
-    try{
-      var sbj = v.subj ? subjById(v.subj) : null;
-      var un = sbj ? findUnit(sbj, v.openUnit) : null;
-      if(sbj && un){
-        markMissionStep(un.id, 'lecture');
-        missionTryComplete(sbj.name, un.id, un.t, {say:''});
-      }
-    }catch(e){}
-  }
+  /* 4단계(요약·강의·시험·오답)가 모두 끝난 단원만 스케줄러에 기록됩니다.
+     강의 단계 완료는 lecGateTryComplete()가 1~5단계 정속 완료 + 확인 퀴즈 풀이를 확인한 뒤 기록합니다. */
   renderTab();
   if(!opts.noScroll) window.scrollTo({top:0,behavior:'smooth'});
   return true;
@@ -4391,7 +4431,7 @@ function lectureAutoContinue(step){
   if(typeof chalkBubble==='function') chalkBubble('좋아, 이제 '+name+' 단계로 넘어가 볼까?');
   LEC_AUTO.timer=setTimeout(function(){
     LEC_AUTO.timer=null;
-    lecGoStep(next, {autoplay:true, quizWrite:next===3, noScroll:true});
+    lecGoStep(next, {autoplay:true, auto:true, quizWrite:next===3, noScroll:true});
   }, LEC_AUTO.gap);
   return true;
 }
@@ -4403,9 +4443,11 @@ function lectureStageHtml(unit, subj, grade){
   var step=Math.max(0,Math.min(4, v.lecStep||0));
   var quiz=lectureQuizItems(unit);
   var steps=LEC_STEP_NAMES;
-  var nav='<div class="lec-stepbar no-print">'+steps.map(function(s,i){
-    return '<button type="button" class="lec-step'+(i===step?' on':'')+'" data-lec-step="'+i+'"><span class="n">'+(i+1)+'</span>'+esc(s)+'</button>';
-  }).join('')+'</div>';
+  lecProgInit(unit, subj);
+  var gateProg=lecProgOf(unit.id);
+  var nav=lecStepNavHtml(unit.id, step);
+  var gateHtml='<div class="lec-gate-done no-print" id="lecGateDone"'+(gateProg.completed?'':' hidden')+'>✅ 이 단원 강의 완료 — 1~5단계를 1.0배속으로 끝까지 듣고 확인 퀴즈까지 풀었어요.</div>'+
+    '<div class="lec-gate-warn no-print" id="lecGateWarn" role="status"'+(gateProg.warn?'':' hidden')+'>'+esc(gateProg.warn&&gateProg.warnMsg?gateProg.warnMsg:LEC_GATE_WARN)+'</div>';
   var kwChips=(unit.kw||[]).map(function(k){return '<span data-s-word="'+esc(k)+'" title="사전에서 보기">🔍 '+esc(k)+'</span>';}).join('');
   var bodyHtml='';
   if(step===0){
@@ -4457,7 +4499,7 @@ function lectureStageHtml(unit, subj, grade){
       '<button type="button" class="btn sm no-print" id="lecEbsCopy" data-copy-text="'+esc(ebsQ)+'">📋 검색어 복사</button>'+
       '<button type="button" class="btn sm btn-print no-print" data-print-tab="video">🖨️ 강의 노트 인쇄</button>'+
     '</div>'+
-    nav+
+    nav+gateHtml+
     lectureRoomHtml(unit, subj, grade, d, step)+
     bodyHtml+
     '<div class="lec-foot no-print">'+
@@ -4471,7 +4513,7 @@ function lectureStageHtml(unit, subj, grade){
 function bindLecture(unit, subj, grade, d){
   var v=view('video',{lecStep:0});
   var go=function(n){ lecGoStep(n, {noScroll:false}); };
-  if($('#lecQuizCont')) $('#lecQuizCont').addEventListener('click', function(){ lecGoStep(4, {autoplay:true}); });
+  if($('#lecQuizCont')) $('#lecQuizCont').addEventListener('click', function(){ lecGoStep(4, {autoplay:true, auto:true}); });
   if($('#lecBack')) $('#lecBack').addEventListener('click', function(){ if(typeof boardFullscreenOff==='function') boardFullscreenOff(); chalkReset(); v.openUnit=null; v.lecStep=0; renderTab(); });
   $$('[data-lec-step]').forEach(function(b){ b.addEventListener('click', function(){ go(+b.getAttribute('data-lec-step')); }); });
   if($('#lecPrev')) $('#lecPrev').addEventListener('click', function(){ go(Math.max(0,(v.lecStep||0)-1)); });
@@ -4496,7 +4538,15 @@ function bindLecture(unit, subj, grade, d){
       if(item && item.e) fb.textContent+=' '+item.e;
       quizAnswered++; if(ok) quizRight++;
       var sc=$('#lecScore'); if(sc) sc.innerHTML='맞힌 문항 <b>'+quizRight+'</b> / '+lectureQuizItems(unit).length+(quizAnswered===3?(quizRight===3?' · 완벽해요! 🎉':' · 해설을 다시 읽어 보세요 🌱'):'');
-      if(quizAnswered>=3) lecQuizDone(quizRight, 3);
+      if(quizAnswered>=3){
+        try{
+          var lp=lecProgOf(unit.id);
+          lp.quizSolved=true;
+          if(!lp.completed) lecGateTryComplete(unit.id);
+          lecGatePaintTabs(unit.id);
+        }catch(e){}
+        lecQuizDone(quizRight, 3);
+      }
       try{ careAnswer(ok, {where:'lecture'}); }catch(e){ console.error(e); }
     });
   });
@@ -4522,7 +4572,118 @@ function deepTableHtml(d){
 }
 /* 이 단원을 어디까지 했는지 알리는 자리 — 4단계(요약·강의·시험·오답)를 모두 마쳐야
    스케줄러의 오늘 미션이 자동으로 체크됩니다. */
-function summaryDoneHtml(subj, unit){
+/* ═══════════ 단원 요약 완료 잠금 — 60초 읽기 + 끝까지 스크롤 + 미니 확인 퀴즈 ═══════════
+   3조건이 모두 ✓일 때만 [✅ 이 단원 요약 마쳤어요] 버튼이 켜집니다. */
+var SUMGATE = {unitId:null, subj:null, grade:null, sec:0, last:0, scrolled:false, quizSolved:false, quizWrong:false, quiz:null, timer:null, scrollCheckAt:0};
+function summaryMiniQuiz(unit, subj){
+  var seen={}, pool=[];
+  function add(x){ x=String(x==null?'':x).trim(); if(!x || seen[x]) return; seen[x]=1; pool.push(x); }
+  var terms=(unit.f||[]).filter(function(f){ return f && f[0] && f[1]; });
+  var correct, qtext, explain;
+  if(terms.length){
+    var f=terms[0]; correct=String(f[0]);
+    qtext='다음 설명에 해당하는 핵심 용어는? — '+String(f[1]);
+    explain='‘'+correct+'’'+josaEun(correct)+' '+String(f[1])+'입니다.';
+    terms.slice(1).forEach(function(x){ if(String(x[0])!==correct) add(x[0]); });
+  } else {
+    var kw=(unit.kw||[]).map(String).filter(Boolean);
+    correct=kw[0]||String(unit.t||'단원 핵심');
+    qtext='「'+unit.t+'」단원에서 가장 중요한 핵심 낱말은?';
+    explain='이 단원의 핵심 낱말은 '+(kw.slice(0,3).join(', ')||correct)+'입니다.';
+    kw.slice(1).forEach(add);
+  }
+  (unit.kw||[]).map(String).forEach(function(k){ if(k && k!==correct) add(k); });
+  (subj?allUnits(subj):[]).forEach(function(u){
+    if(!u || u.id===unit.id) return;
+    (u.kw||[]).forEach(function(k){ if(k && String(k)!==correct) add(k); });
+    (u.f||[]).forEach(function(x){ if(x && x[0] && String(x[0])!==correct) add(x[0]); });
+  });
+  pool=pool.filter(function(x){ return x!==correct; });
+  var rng=mulberry32((hashStr(unit.id+'|sumq')>>>0)||1);
+  var wrongs=shuffle(rng, pool).slice(0,3);
+  var extra=['핵심 개념','응용 문제','단원 정리','기초 용어'];
+  for(var i=0; wrongs.length<3 && i<extra.length; i++){ if(extra[i]!==correct && wrongs.indexOf(extra[i])<0) wrongs.push(extra[i]); }
+  var choices=shuffle(mulberry32((hashStr(unit.id+'|sumq|opts')>>>0)||1), [correct].concat(wrongs));
+  return {q:qtext, c:choices, a:choices.indexOf(correct), e:explain};
+}
+function summaryGateHtml(unit, sq){
+  return '<div class="done-ask sum-gate" style="margin-top:8px" data-sum-gate="'+esc(unit.id)+'">'+
+    '<div class="sum-gate-checks" aria-live="polite">'+
+      '<span class="sg-chip" data-sg="time">⏱️ 읽기 시간 0/60초</span>'+
+      '<span class="sg-chip" data-sg="scroll">📜 끝까지 내리기</span>'+
+      '<span class="sg-chip" data-sg="quiz">🧠 확인 퀴즈 통과</span>'+
+    '</div>'+
+    '<div class="sum-mq"><div class="sum-mq-q">🧠 <b>확인 퀴즈</b> · '+esc(sq.q)+'</div>'+
+      '<div class="sum-mq-opts">'+sq.c.map(function(c,i){
+        return '<button type="button" class="sum-mq-opt" data-sq-ci="'+i+'">'+'①②③④'.charAt(i)+' '+esc(c)+'</button>';
+      }).join('')+'</div>'+
+      '<div class="sum-mq-fb" hidden></div>'+
+    '</div>'+
+    '<div class="sum-gate-act"><button type="button" class="btn primary sm" data-s-done="'+esc(unit.id)+'" disabled>✅ 이 단원 요약 마쳤어요</button>'+
+    '<span class="tiny muted">위 3가지를 모두 마치면 버튼이 켜집니다.</span></div>'+
+  '</div>';
+}
+function sumgateReset(subj, cur, sq){
+  SUMGATE.unitId=cur.id; SUMGATE.subj=subj.id; SUMGATE.grade=S.grade;
+  SUMGATE.sec=0; SUMGATE.last=0; SUMGATE.scrolled=false; SUMGATE.quizSolved=false; SUMGATE.quizWrong=false;
+  SUMGATE.quiz=sq||null; SUMGATE.scrollCheckAt=Date.now()+450;
+}
+function sumgateOnRender(subj, cur, sq){
+  if(SUMGATE.unitId!==cur.id || SUMGATE.subj!==subj.id || SUMGATE.grade!==S.grade){
+    sumgateReset(subj, cur, sq);
+  } else if(sq){ SUMGATE.quiz=sq; }
+  SUMGATE.last=Date.now();
+  SUMGATE.scrollCheckAt=Date.now()+450;
+  if(SUMGATE.scrolled) sumgateCheckScroll();
+  sumgatePaint();
+  sumgateStartTimer();
+}
+function sumgateStartTimer(){ if(SUMGATE.timer) return; SUMGATE.timer=setInterval(sumgateTick, 250); }
+function sumgateStopTimer(){ if(SUMGATE.timer){ clearInterval(SUMGATE.timer); SUMGATE.timer=null; } }
+function sumgateLeave(){ sumgateStopTimer(); SUMGATE.last=0; }
+function sumgateActive(){
+  return S.tab==='summary' && document.visibilityState==='visible' && !!document.querySelector('[data-sum-gate]');
+}
+function sumgateTick(){
+  if(!SUMGATE.unitId) return;
+  var now=Date.now();
+  if(SUMGATE.last && sumgateActive()){
+    var dt=now-SUMGATE.last;
+    if(dt>0) SUMGATE.sec += Math.min(dt, 3000)/1000;
+    if(SUMGATE.sec>600) SUMGATE.sec=600;
+  }
+  SUMGATE.last=now;
+  if(!sumgateActive()) return;
+  if(!SUMGATE.scrolled) sumgateCheckScroll();
+  sumgatePaint();
+}
+function sumgateCheckScroll(){
+  var gate=document.querySelector('[data-sum-gate]'); if(!gate) return false;
+  if(Date.now() < (SUMGATE.scrollCheckAt||0)) return SUMGATE.scrolled;
+  var btn=gate.querySelector('[data-s-done]'); if(!btn) return false;
+  var r=btn.getBoundingClientRect(), vh=window.innerHeight||document.documentElement.clientHeight||0;
+  var atBottom=(window.innerHeight + (window.scrollY||window.pageYOffset||0)) >= (document.documentElement.scrollHeight - 2);
+  if(r.width>0 && r.height>0 && r.top>=0 && r.bottom<=vh+1) SUMGATE.scrolled=true;
+  else if(atBottom && r.top<vh && r.bottom>0) SUMGATE.scrolled=true;
+  return SUMGATE.scrolled;
+}
+function sumgatePaint(){
+  var gate=document.querySelector('[data-sum-gate]'); if(!gate) return;
+  var tOk=SUMGATE.sec>=60, sOk=!!SUMGATE.scrolled, qOk=!!SUMGATE.quizSolved;
+  var cells=gate.querySelectorAll('[data-sg]');
+  for(var i=0;i<cells.length;i++){
+    var el=cells[i], k=el.getAttribute('data-sg'), ok=(k==='time'?tOk:(k==='scroll'?sOk:qOk));
+    el.classList.toggle('on', !!ok);
+    if(k==='time') el.textContent=(ok?'✓ ':'⏱️ ')+'읽기 시간 '+Math.min(60, Math.floor(SUMGATE.sec))+'/60초';
+    else if(k==='scroll') el.textContent=(ok?'✓ ':'📜 ')+'끝까지 내리기';
+    else el.textContent=(ok?'✓ ':'🧠 ')+'확인 퀴즈 통과';
+  }
+  var btn=gate.querySelector('[data-s-done]');
+  var all=tOk && sOk && qOk;
+  if(btn) btn.disabled=!all;
+  gate.classList.toggle('ready', !!all);
+}
+function summaryDoneHtml(subj, unit, sq){
   var st=missionStepsOf(unit.id);
   var extra;
   if(st.summary){
@@ -4530,8 +4691,7 @@ function summaryDoneHtml(subj, unit){
     extra='<div class="done-ok" style="margin-top:8px">✅ 단원 요약 단계 완료'+
       (left.length?' · 남은 단계: <b>'+esc(left.join(' · '))+'</b>':' · 4단계 모두 완료')+'</div>';
   } else {
-    extra='<div class="done-ask" style="margin-top:8px"><button type="button" class="btn primary sm" data-s-done="'+esc(unit.id)+'">✅ 이 단원 요약 마쳤어요</button>'+
-      '<span class="tiny muted">요약을 마치면 4단계 중 1단계 완료로 기록됩니다.</span></div>';
+    extra=summaryGateHtml(unit, sq||summaryMiniQuiz(unit, subj));
   }
   return missionBarHtml(subj.name, unit, {extra:extra});
 }
@@ -4660,6 +4820,7 @@ function renderSummary(body){
       (whyTxt?'<div class="wh">💡 왜 배울까</div><p>'+esc(whyTxt)+'</p>':(goalItems.length?'<div class="wh">💡 왜 배울까</div>':''))+
       (goalItems.length?'<div class="goal-list"><b>이 단원이 끝나면</b><ul>'+goalItems.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>':'')+'</div>':'';
 
+  var gateQuiz=missionStepsOf(cur.id).summary?null:summaryMiniQuiz(cur, subj);
   var content='<div class="card pad unit-card">'+
     '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">'+
       '<div><div class="tiny muted">'+esc(subj.name)+' · '+esc(v.sem)+'학기 · '+esc(g.short||'')+'</div>'+
@@ -4678,12 +4839,13 @@ function renderSummary(body){
     tblHtml+
     pitHtml+
     '<div class="hint no-print" style="margin-top:14px">💡 낯선 단어를 <b>더블클릭</b>하면 7번 「사전」 탭에서 바로 찾아 줍니다. 같은 내용을 <b>강의 보기</b>로 '+esc(aiTeacherFor(subj).who)+'이 초록 칠판에 판서하며 5단계(도입·원리·예제·퀴즈·음성)로 설명해 줍니다.</div>'+
-    '<div class="done-box no-print">'+ summaryDoneHtml(subj, cur) +'</div>'+
+    '<div class="done-box no-print">'+ summaryDoneHtml(subj, cur, gateQuiz) +'</div>'+
     '</div>';
 
   var firstCards=(typeof gameReviewCardHtml==='function'?gameReviewCardHtml():'')+(typeof dueReviewMiniHtml==='function'?dueReviewMiniHtml():'')+(typeof praiseCardHtml==='function'?praiseCardHtml():'');
   body.innerHTML=html+'<div class="b7-cards">'+firstCards+'</div>'+'<div class="sum-grid">'+listHtml+content+'</div>';
   bindSummaryEvents(body);
+  if(gateQuiz) sumgateOnRender(subj, cur, gateQuiz); else sumgateStopTimer();
 
   function bindSummaryEvents(root){
     $$('[data-s-subj]', root).forEach(function(b){ b.addEventListener('click', function(){ v.subj=b.getAttribute('data-s-subj'); v.unit=null; renderTab(); }); });
@@ -4701,11 +4863,36 @@ function renderSummary(body){
       setTab('video');
     }); });
     $$('[data-s-done]', root).forEach(function(b){ b.addEventListener('click', function(){
+      if(b.disabled) return;
+      if(!(SUMGATE.unitId===cur.id && SUMGATE.sec>=60 && SUMGATE.scrolled && SUMGATE.quizSolved)) return;
       markMissionStep(cur.id, 'summary');
       var done=missionTryComplete(subj.name, cur.id, cur.t, {say:''});
+      sumgateLeave(); SUMGATE.unitId=null;
       renderTab();
       toast(done ? '🎉 4단계 완료! 스케줄러의 오늘 '+subj.name+' 미션을 체크했어요.'
                  : '✅ 단원 요약 단계를 마쳤어요. 남은 단계: '+(missionMissing(cur.id).join(' · ')||'-'), 3200);
+    }); });
+    $$('.sum-mq-opt', root).forEach(function(b){ b.addEventListener('click', function(){
+      if(SUMGATE.quizSolved) return;
+      var q=SUMGATE.quiz; if(!q || SUMGATE.unitId!==cur.id) return;
+      var ci=+b.getAttribute('data-sq-ci');
+      var fb=root.querySelector('.sum-mq-fb');
+      if(ci===q.a){
+        SUMGATE.quizSolved=true; SUMGATE.quizWrong=false;
+        $$('.sum-mq-opt', root).forEach(function(x){
+          var isAns=(+x.getAttribute('data-sq-ci')===q.a);
+          x.classList.remove('wrong');
+          x.classList.add(isAns?'right':'dim');
+          x.disabled=true;
+        });
+        if(fb){ fb.hidden=false; fb.className='sum-mq-fb ok'; fb.textContent='✅ 정답이에요! '+q.e; }
+      } else {
+        SUMGATE.quizWrong=true;
+        $$('.sum-mq-opt', root).forEach(function(x){ x.classList.remove('wrong'); });
+        b.classList.add('wrong');
+        if(fb){ fb.hidden=false; fb.className='sum-mq-fb no'; fb.textContent='❌ 다시 읽어 보고 골라 보세요.'; }
+      }
+      sumgatePaint();
     }); });
   }
 }
@@ -4849,9 +5036,108 @@ function renderVideos(body){
    · Web Speech API(한국어)로 줄마다 읽어 주며, 음성이 없거나
      막힌 환경에서도 타이머로 판서가 스스로 넘어간다.
    ═══════════════════════════════════════════════════════════════ */
-var CHALK = {state:'idle', idx:-1, total:0, rate:1, tok:0, timer:null, unitId:null, step:0, nextStep:null, teacher:null, subj:null};
+var CHALK = {state:'idle', idx:-1, total:0, rate:1, tok:0, timer:null, unitId:null, unitTitle:null, subjName:null, step:0, nextStep:null, teacher:null, subj:null, sessValid:false};
 var CHALK_STEP_NAMES = ['도입', '핵심 원리', '단계별 예제', '확인 퀴즈', '음성 해설'];
 var CHALK_MARKS = '①②③④⑤⑥⑦⑧';
+
+/* ── 강의 완료 잠금 — 단원별 독립 진행(세션) ─────────────────
+   1~5단계를 순서대로 1.0배속 이하로 처음부터 끝까지 듣고, 4단계 확인 퀴즈를 직접 풀어야만 완료. */
+var LECPROG = {};
+var LEC_GATE_WARN = '⚠️ 배속(>1.0x)이나 점프로 건너뛴 단계는 완료로 인정되지 않아요. 1.0배속으로 다시 끝까지 들어 주세요.';
+var LEC_GATE_ORDER = '⚠️ 단계는 순서대로 1.0배속으로 끝까지 들어야 완료로 인정돼요. 이전 단계부터 다시 들어 주세요.';
+function lecProgOf(unitId){
+  var id=String(unitId||'');
+  if(!LECPROG[id]) LECPROG[id]={steps:[{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false}], quizSolved:false, completed:false, ctx:null, warn:false, warnMsg:''};
+  return LECPROG[id];
+}
+function lecProgInit(unit, subj){
+  if(!unit) return null;
+  var p=lecProgOf(unit.id);
+  p.ctx={subjName:(subj&&subj.name)||'', subjId:(subj&&subj.id)||'', unitTitle:unit.t||''};
+  if(!p.completed && missionStepsOf(unit.id).lecture){
+    p.completed=true; p.quizSolved=true;
+    p.steps.forEach(function(s){ s.state='done'; s.started=true; });
+  }
+  return p;
+}
+function lecGateSetWarn(unitId, msg){
+  if(!unitId) return;
+  var p=lecProgOf(unitId);
+  p.warn=true; p.warnMsg=msg||LEC_GATE_WARN;
+  var el=$('#lecGateWarn'); if(el){ el.hidden=false; el.textContent=p.warnMsg; }
+  try{ toast(p.warnMsg, 4200); }catch(e){}
+}
+function lecGateMarkBad(unitId, step, msg){
+  if(!unitId) return;
+  var p=lecProgOf(unitId);
+  if(p.completed) return;
+  var st=p.steps[step];
+  if(!st || st.state==='done') return;
+  st.state='bad';
+  lecGateSetWarn(unitId, msg||LEC_GATE_WARN);
+  lecGatePaintTabs(unitId);
+}
+function lecGateStepDone(unitId, step){
+  if(!unitId) return;
+  var p=lecProgOf(unitId);
+  if(p.completed) return;
+  var st=p.steps[step]; if(!st) return;
+  st.started=true;
+  var prevOk=true, i;
+  for(i=0;i<step;i++){ if(p.steps[i].state!=='done'){ prevOk=false; break; } }
+  if(!prevOk){ lecGateMarkBad(unitId, step, LEC_GATE_ORDER); return; }
+  st.state='done';
+  var anyBad=false;
+  for(i=0;i<5;i++){ if(p.steps[i].state==='bad') anyBad=true; }
+  if(!anyBad) p.warn=false;
+  lecGatePaintTabs(unitId);
+  lecGateTryComplete(unitId);
+}
+function lecGateTryComplete(unitId){
+  if(!unitId) return false;
+  var p=lecProgOf(unitId);
+  if(p.completed) return false;
+  var all=true, i;
+  for(i=0;i<5;i++){ if(p.steps[i].state!=='done'){ all=false; break; } }
+  if(!all || !p.quizSolved) return false;
+  p.completed=true;
+  var ctx=p.ctx||{subjName:'', unitTitle:unitId};
+  try{ markMissionStep(unitId, 'lecture'); }catch(e){}
+  var done=false;
+  try{ done=missionTryComplete(ctx.subjName||'', unitId, ctx.unitTitle||unitId, {say:''}); }catch(e){}
+  lecGatePaintTabs(unitId);
+  var msg = done ? ('🎉 4단계 완료! 스케줄러의 오늘 '+(ctx.subjName||'')+' 미션을 체크했어요.')
+                 : ('✅ 강의 단계를 마쳤어요. 남은 단계: '+(missionMissing(unitId).join(' · ')||'-'));
+  try{ toast(msg, 3600); }catch(e){}
+  try{ chalkBubble('5단계까지 모두 1.0배속으로 끝까지 들었어! 정말 잘했어 👏'); }catch(e){}
+  return true;
+}
+function lecStepNavHtml(unitId, step){
+  var p=lecProgOf(unitId), steps=LEC_STEP_NAMES;
+  return '<div class="lec-stepbar no-print">'+steps.map(function(s,i){
+    var st=(p.steps[i]||{}).state||'todo';
+    var ic=(st==='done'?'✓':(st==='bad'?'⚠️ 다시듣기':'○'));
+    var lb=(st==='done'?'완료':(st==='bad'?'다시듣기':'미완료'));
+    return '<button type="button" class="lec-step'+(i===step?' on':'')+(st==='done'?' done':'')+(st==='bad'?' bad':'')+'" data-lec-step="'+i+'" data-lec-state="'+st+'" aria-label="'+esc((i+1)+'단계 '+s+' '+lb)+'" title="'+esc(s+' · '+lb)+'"><span class="n">'+(i+1)+'</span>'+esc(s)+'<span class="st '+(st==='done'?'ok':st==='bad'?'bad':'todo')+'">'+ic+'</span></button>';
+  }).join('')+'</div>';
+}
+function lecGatePaintTabs(unitId){
+  var p=lecProgOf(unitId);
+  $$('.lec-step[data-lec-step]').forEach(function(b){
+    var i=+b.getAttribute('data-lec-step');
+    var st=(p.steps[i]||{}).state||'todo';
+    b.classList.toggle('done', st==='done');
+    b.classList.toggle('bad', st==='bad');
+    b.setAttribute('data-lec-state', st);
+    var ic=b.querySelector('.st');
+    if(ic){
+      ic.textContent=(st==='done'?'✓':(st==='bad'?'⚠️ 다시듣기':'○'));
+      ic.className='st '+(st==='done'?'ok':st==='bad'?'bad':'todo');
+    }
+  });
+  var bn=$('#lecGateDone'); if(bn) bn.hidden=!p.completed;
+  var wn=$('#lecGateWarn'); if(wn){ if(p.warn){ wn.hidden=false; wn.textContent=p.warnMsg||LEC_GATE_WARN; } else wn.hidden=true; }
+}
 
 /* ── AI 쌤 캐릭터 (과목별 4명) ───────────────────
    국어·통합 → f1 서윤 쌤(스트라이프 니트) / 수학·과학 → m1 도현 쌤(하금테 안경)
@@ -4994,7 +5280,7 @@ function chalkToolsHtml(){
     '<button type="button" class="btn sm chalk-auto on" id="chalkAuto" data-chalk-act="auto" aria-pressed="true" title="이 단계 판서가 끝나면 다음 단계로 자동으로 이어서 진행합니다">🔁 연속 진행 ON</button>'+
     chalkSoundBtnHtml()+
     '<label class="chalk-rate-wrap">속도 <select id="chalkRate" class="chalk-rate" aria-label="판서 속도">'+
-      '<option value="0.85">0.85x</option><option value="1" selected>1.0x</option><option value="1.15">1.15x</option>'+
+      '<option value="0.85">0.85x</option><option value="1" selected>1.0x</option><option value="1.15">1.15x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>'+
     '</select></label>'+
     '<span class="chalk-status" id="chalkStatus">판서 준비 · ▶ 수업 시작을 누르면 판서와 음성이 함께 시작해요</span>'+
   '</div>';
@@ -5008,7 +5294,7 @@ function chalkSpeechBarHtml(){
     '<button type="button" class="btn sm chalk-auto on" id="chalkAuto" data-chalk-act="auto" aria-pressed="true" title="음성 해설 판서도 자동으로 이어서 진행합니다">🔁 연속 진행 ON</button>'+
     chalkSoundBtnHtml()+
     '<label class="tiny muted">속도 <select id="lecRate" class="chalk-rate" aria-label="음성 속도">'+
-      '<option value="0.85">0.85배</option><option value="1" selected>1배</option><option value="1.15">1.15배</option>'+
+      '<option value="0.85">0.85배</option><option value="1" selected>1배</option><option value="1.15">1.15배</option><option value="1.25">1.25배</option><option value="1.5">1.5배</option>'+
     '</select></label>'+
     '<span class="lec-status tiny muted" id="lecStatus">준비됨 · 한국어 음성</span>'+
   '</div>';
@@ -5283,6 +5569,10 @@ function chalkFinish(){
   chalkClearTimer(); chalkCancelSpeech();
   CHALK.state='done';
   var room=$('.lecture-room'); if(room) room.classList.remove('talking');
+  /* 1.0배속 이하 정속으로 처음부터 끝까지 재생 완료된 경우에만 그 단계를 완료로 기록 */
+  if(running && CHALK.unitId && CHALK.sessValid && !(CHALK.rate>1.0001)){
+    try{ lecGateStepDone(CHALK.unitId, CHALK.step); }catch(e){}
+  }
   /* 확인 퀴즈 장 — 문제 판서가 끝나면 학생이 직접 풀 수 있게 대기한다 */
   if(CHALK.step===3 && chalkAutoOn()){
     CHALK.state='quizwait';
@@ -5304,7 +5594,7 @@ function chalkPlay(){
   if(CHALK.state==='playing') return;
   /* 확인 퀴즈 대기 중 → ▶ 를 누르면 마지막 5단계(음성 해설)로 이어 간다 */
   if(CHALK.state==='quizwait'){
-    if(typeof lecGoStep==='function') lecGoStep(4,{autoplay:true});
+    if(typeof lecGoStep==='function') lecGoStep(4,{autoplay:true, auto:true});
     return;
   }
   /* 이미 다음 단계로 넘어가는 중이면 기다린다 */
@@ -5312,7 +5602,7 @@ function chalkPlay(){
   /* 자동 진행을 멈춘 직후라면 다음 단계로 이어서 */
   if(CHALK.nextStep!=null){
     var nx=CHALK.nextStep; CHALK.nextStep=null;
-    if(typeof lecGoStep==='function'){ lecGoStep(nx,{autoplay:true}); return; }
+    if(typeof lecGoStep==='function'){ lecGoStep(nx,{autoplay:true, auto:true}); return; }
   }
   var room=$('.lecture-room');
   if(CHALK.state==='paused' && CHALK.idx>=0){
@@ -5323,8 +5613,20 @@ function chalkPlay(){
     return;
   }
   if(CHALK.state==='done' || CHALK.idx>=CHALK.total-1) chalkResetLines();
+  var fromStart=(CHALK.idx<0);
   CHALK.state='playing';
   if(room) room.classList.add('talking');
+  /* 1.0배속 이하로 처음부터 끝까지 재생됐을 때만 그 단계를 완료로 인정한다 */
+  if(fromStart){
+    CHALK.sessValid=(CHALK.rate<=1.0001);
+    if(CHALK.unitId && lecProgOf(CHALK.unitId).steps[CHALK.step]){
+      lecProgOf(CHALK.unitId).steps[CHALK.step].started=true;
+      if(!CHALK.sessValid) lecGateMarkBad(CHALK.unitId, CHALK.step, LEC_GATE_WARN);
+    }
+  } else {
+    CHALK.sessValid=false;
+    if(CHALK.unitId) lecGateMarkBad(CHALK.unitId, CHALK.step, LEC_GATE_WARN);
+  }
   if(CHALK.idx<0) chalkSetStatus(chalkSoundOn()?'판서·음성 시작 · 0 / '+CHALK.total:'판서 시작(음소거) · 0 / '+CHALK.total);
   chalkAdvance();
 }
@@ -5349,6 +5651,15 @@ function chalkPause(){
 function chalkNext(){
   var els=chalkEls();
   if(!els.length) return;
+  /* 다음 판서로 건너뛰면 그 단계는 완료로 인정하지 않는다 */
+  if(CHALK.unitId){
+    var pg=lecProgOf(CHALK.unitId), pst=pg.steps[CHALK.step];
+    if(pst && pst.state!=='done' && !pg.completed){
+      CHALK.sessValid=false;
+      if(pst.started || CHALK.idx>=0 || CHALK.state==='playing' || CHALK.state==='paused') lecGateMarkBad(CHALK.unitId, CHALK.step, LEC_GATE_WARN);
+      else lecGateSetWarn(CHALK.unitId, LEC_GATE_WARN);
+    }
+  }
   /* 다음 장으로 넘어가는 중이면 기다리지 않고 바로 넘어간다 */
   if(chalkAutoPending()){
     if(typeof lecAutoCancel==='function') lecAutoCancel();
@@ -5385,6 +5696,14 @@ function chalkNext(){
 }
 function chalkStop(){
   if(typeof lecAutoCancel==='function') lecAutoCancel();
+  if(CHALK.unitId){
+    var pg=lecProgOf(CHALK.unitId), pst=pg.steps[CHALK.step];
+    if(pst && pst.state!=='done' && !pg.completed && (pst.started || CHALK.idx>=0)){
+      CHALK.sessValid=false; pst.state='bad';
+      pg.warn=true; pg.warnMsg='⏹ 정지한 단계는 처음부터 1.0배속으로 다시 들어야 완료로 인정돼요.';
+      lecGatePaintTabs(CHALK.unitId);
+    }
+  }
   CHALK.nextStep=null;
   chalkClearTimer(); chalkCancelSpeech();
   CHALK.state='idle';
@@ -5396,6 +5715,18 @@ function chalkStop(){
 function chalkSetRate(v){
   CHALK.rate=+v||1;
   $$('.chalk-rate').forEach(function(s){ if(+s.value!==CHALK.rate) s.value=String(CHALK.rate); });
+  /* 1.0배속 초과는 복습용 — 그 속도로 들은 단계는 완료로 인정하지 않는다 */
+  if(CHALK.rate>1.0001 && CHALK.unitId){
+    var pg=lecProgOf(CHALK.unitId), pst=pg.steps[CHALK.step];
+    if(pst && pst.state!=='done' && !pg.completed){
+      if(CHALK.state==='playing' || CHALK.state==='paused' || pst.started){
+        CHALK.sessValid=false;
+        lecGateMarkBad(CHALK.unitId, CHALK.step, LEC_GATE_WARN);
+      } else {
+        lecGateSetWarn(CHALK.unitId, LEC_GATE_WARN);
+      }
+    }
+  }
   if(CHALK.state==='playing'){
     chalkCancelSpeech();
     chalkSetStatus('속도 '+CHALK.rate.toFixed(2).replace(/0$/,'')+'x · 판서 중');
@@ -5407,9 +5738,14 @@ function bindChalkRoom(unit, subj, grade, d, step){
   CHALK.state='idle';
   CHALK.step=step;
   CHALK.nextStep=null;
+  CHALK.unitId=unit?unit.id:null;
+  CHALK.unitTitle=unit?unit.t:null;
+  CHALK.subjName=subj?subj.name:null;
+  CHALK.sessValid=false;
   CHALK.subj=subj||null;
   CHALK.teacher=aiTeacherFor(subj);
   CHALK.total=chalkEls().length;
+  lecProgInit(unit, subj);
   chalkSetCount();
   chalkSetStatus('판서 준비 · '+(step===4?'▶ 재생':'▶ 수업 시작')+'을 누르면 '+
     (chalkSoundOn()?'판서와 음성이 함께 나오고 ':'판서만(음소거) 나오고 ')+
@@ -5453,6 +5789,7 @@ function bindChalkRoom(unit, subj, grade, d, step){
   boardFullscreenSync();
   chalkAutoBtn();
   chalkSoundBtn();
+  if(unit) lecGatePaintTabs(unit.id);
   /* 자동 연속 진행으로 이 단계에 도착했으면 바로 판서를 이어 간다 */
   if(typeof LEC_AUTO!=='undefined' && LEC_AUTO.pending===step){
     LEC_AUTO.pending=-1;
