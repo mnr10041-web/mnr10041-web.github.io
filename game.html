@@ -138,7 +138,7 @@
      + 집 안 문짝 열림·닫힘 모션 + 로사 공략·바이올렛 공략·설정 안내 반영 */
   /* 82차 — 가방·수납장 순서 바꾸기(포코피아 가방·수납장, 바이올렛 가방·재료 — 저장 유지)
      + 도구(잠자리채·낚싯대·새총)를 쓰고 다시 가방에 넣으면 원래 있던 칸으로 복귀 */
-  var V = 'v88';
+  var V = 'v89';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -17019,7 +17019,7 @@ window.SEEN_TODAY = (function () {
     h += '<div class="p3p-note">'
       + '· <b>빙고·칭호·오답 복수전</b> — 게임 어디서든 문제를 풀면 자동으로 쌓여요(<b>포코피아·바이올렛·뿌요&amp;테트리스·마리오</b> 문제 모두 · 4게임 공용).<br>'
       + '· <b>대성공 퀴즈</b> — 포코피아 낚시·곤충채집·바위 채굴·발굴에서 희귀한 것이 걸리면 깜짝 퀴즈가 떠요. 맞히면 보상 2배·은광석/희귀 화석 확정·반짝이 확률 UP.<br>'
-      + '· <b>주민 퀴즈 부탁</b> — 주민 포켓몬과 대화하면 하루 한 번 「🎓 퀴즈 부탁」이 보여요. 맞히면 숨은 레시피/가구, 친밀도가 오르면 단짝이 따라다니며 물 주기·채집을 도와줘요.<br>'
+      + '· <b>주민 퀴즈 부탁</b> — 주민 포켓몬과 대화하면 하루 한 번 「🎓 퀴즈 부탁」이 보여요. 맞히면 숨은 레시피/가구, 친밀도 4가 되면 단짝이 돼요. 단짝은 <b>기본으로는 자유롭게 지내고</b>, 대화에서 <b>🐾 함께 다니기</b>를 누르면 따라다니며 물 주기·채집을 도와줘요.<br>'
       + '· <b>고대 석판</b> — 섬 곳곳의 석판 5개를 과목 문제로 해독하면 전설 포켓몬이 강림해요. 해독 뒤에도 해독한 석판에서 <b>매일 1회 석판 축복(2시간 버프)</b>과 <b>주간 재도전(5/5 → 전설 재조우)</b>을 받아요.<br>'
       + '· <b>테라버스트</b> — 바이올렛 배틀에서 문제를 연속으로 맞히면 💎 게이지가 차고, 가득 차면 위력 2배+확정 급소 필살기!<br>'
       + '· <b>암호 보물상자</b> — 필드의 잠긴 상자를 문제로 열면 희귀 몬스터볼·진화의 돌·기술머신.<br>'
@@ -32954,6 +32954,7 @@ window.GLBCHAR = (function () {
       recon: [],
       /* 81차 — 석판 해독·주민 퀴즈 부탁·단짝 따라오기·전설 강림·반짝이 */
       slabs: {}, qfavor: {}, follow: {}, legend: {}, shinyCnt: 0, shinyUp: 0, slabStat: { tried: 0, ok: 0 },
+      absorbTank: 0,
       buddyStat: { watered: 0, picked: 0 }
     };
   }
@@ -33713,9 +33714,13 @@ window.GLBCHAR = (function () {
          동숲식 둥근 폭포 언덕을 세워 그 위 웅덩이에서 흘러내리게 한다.
        · 서브섬 10곳 = 20개 섬을 '가장 먼 점 고르기'로 월드맵 전체에 고르게 10개 고르고,
          섬 바깥쪽(월드 중심 반대) 넓은 해안을 골라 언덕 위 웅덩이 → 바다 폭포를 만든다. */
-  const WF_MAIN_N = 10;               /* 메인섬 폭포 10곳 */
-  const WF_SUB_N = 10;                /* 서브섬 폭포 10곳 */
+  const WF_MAIN_N = 10;               /* 메인섬 폭포 목표 수(89차부터는 아래 명당 유지 목록만 남긴다) */
+  const WF_SUB_N = 9;                 /* 서브섬 폭포 9곳 — 89차: 개수 맞추기보다 지형에 맞는 섬만(메인 6 + 서브 9 = 전체 15곳) */
   const WF_GAP = 30;                  /* 메인섬 폭포끼리 최소 간격(타일) */
+  /* 89차 — 나라님 지시: "폭포 갯수에 연연하지 말고 최적의 장소 위주로 남기고 보완, 서브섬 포함 전체 10개 이상".
+     아래 6곳은 실측(위·아래 물길 max gap < 0.25m · 묻힘 0 · 발치 오차 < 1m)을 통과한 메인섬 자연 절벽 폭포 자리다.
+     급경사 낙하·1칸 수직 낙하·겹침 자리(예전 #04·#05·#07·#10)는 억지로 언덕을 세워 채우지 않는다. */
+  const WF_MAIN_KEEP = [[336, 250], [290, 330], [134, 194], [198, 180], [302, 196], [354, 222]];
   let WF_PLAN_MS = 0;
   const WF_LOG = { main: null, sub: null, picks: [], islands: [], falls: [], hills: 0, ponds: 0, streams: 0, lowers: 0 };
 
@@ -33788,6 +33793,7 @@ window.GLBCHAR = (function () {
   function wfBadGround(x, z) {
     const i = W.at(Math.floor(x), Math.floor(z));
     if (i < 0) return true;
+    if (ISL_MASK[i]) return true;     /* 89차 — 메인섬 폭포 자리에 서브섬 땅이 섞이지 않게 */
     if (W.isWater(x, z)) return true;
     if (W.block[i]) return true;
     const t = W.type[i];
@@ -34209,11 +34215,18 @@ window.GLBCHAR = (function () {
     for (let z = 18; z < SIZE - 18; z += 2) {
       for (let x = 18; x < SIZE - 18; x += 2) {
         const i = z * SIZE + x;
+        if (ISL_MASK[i]) continue;      /* 89차 — 메인섬 폭포는 진짜 메인섬 땅에만 */
         if (W.isWater(x + 0.5, z + 0.5)) continue;
         const hh = W.h[i];
         if (hh < SEA + 1.25) continue;
         if (wfBadGround(x, z)) continue;
         if (wfBuildingHit(x, z, 6)) continue;
+        /* 89차 — 실측을 통과한 명당(±2칸)만 후보로 남긴다 */
+        let keepOk = false;
+        for (let kk = 0; kk < WF_MAIN_KEEP.length; kk++) {
+          if (Math.abs(WF_MAIN_KEEP[kk][0] - x) <= 2 && Math.abs(WF_MAIN_KEEP[kk][1] - z) <= 2) { keepOk = true; break; }
+        }
+        if (!keepOk) continue;
         const dHome = Math.hypot(x - spawnx, z - spawnz);
         if (dHome < 26) continue;
         const dw = field.dist[i];
@@ -34246,6 +34259,10 @@ window.GLBCHAR = (function () {
             /* 한 칸짜리 물구멍(절벽 안 고인 물)으로 떨어지는 자리는 피한다 */
             if (wfWaterArea(baseC.x, baseC.z, 4) < 16) continue;
           } else if (baseC.y > hh - 1.3) continue;
+          /* 89차 — 육지로 떨어지는 폭포는 턱→발치 수평 거리가 1.6m 이상이어야 한다.
+             한 칸(1m) 안에서 2m 가까이 수직 낙하하면 위 개울·아래 물길이 같은 지형 타일을
+             서로 덮어 물이 뜨거나 묻히므로(예전 #04·#07 자리) 명당에서 제외한다. */
+          if (!baseC.wet && Math.hypot(baseC.x - lipC.x, baseC.z - lipC.z) < 1.6) continue;
           const pond = wfChoosePond(x + 0.5, z + 0.5, dx, dz, hh);
           if (!pond) continue;
           /* 아래에 설 땅(폭포오르기) — 아래가 물이면 6칸 안에 물가 땅 */
@@ -34299,34 +34316,8 @@ window.GLBCHAR = (function () {
         idx: made, island: null, seed: 3.1 + made * 1.77, field: c.field });
       if (w) made++; else bySec[s] = null;
     }
-    /* 자연 절벽이 없는 방위는 동숲식 둥근 폭포 언덕으로 채운다 */
-    for (let s = 0; s < SEC && made < WF_MAIN_N; s++) {
-      if (bySec[s]) continue;
-      const hw = wfMainHillSite(s, field, made);
-      if (hw) {
-        made++; WF_LOG.hills++;
-        bySec[s] = { x: hw.x, z: hw.z, ang: (Math.atan2(hw.z - CY, hw.x - CX) + Math.PI * 2) % (Math.PI * 2), hill: true };
-      }
-    }
-    /* 그래도 모자라면 빈 자리를 '기존 폭포에서 가장 먼' 후보로 */
-    while (made < WF_MAIN_N) {
-      let best = null, bv = -1e9;
-      for (let i = 0; i < cands.length; i++) {
-        const c = cands[i];
-        if (used[c.x + ',' + c.z]) continue;
-        let md = 1e9;
-        W.waterfalls.forEach(function (w) { md = Math.min(md, Math.hypot(w.x - c.x, w.z - c.z)); });
-        if (md < WF_GAP * 0.8) continue;
-        const v = Math.min(60, md) * 2.2 + c.score * 0.5;
-        if (v > bv) { bv = v; best = c; }
-      }
-      if (!best) break;
-      used[best.x + ',' + best.z] = 1;
-      const lip = best.lip || wfFindLip(best.x + 0.5, best.z + 0.5, best.dx, best.dz, best.h);
-      const w = wfAddFall({ lip: lip, dir: { x: best.dx, z: best.dz }, topY: best.h, pond: best.pond, baseInfo: best.baseInfo,
-        idx: made, island: null, seed: 9.7 + made * 0.91, field: field });
-      if (w) made++;
-    }
+    /* 89차 — 자연 절벽이 없는 방위는 억지로 둥근 언덕·후보를 세우지 않는다(명당만 남김). */
+    WF_LOG.mainSkipped = WF_MAIN_N - made;
     WF_LOG.main = { cands: cands.length, sites: made, want: WF_MAIN_N,
       sectors: bySec.map(function (c, s) { return c ? { s: s, x: c.x, z: c.z, ang: Math.round(c.ang * 180 / Math.PI) } : { s: s, x: null }; }) };
     return WF_LOG.main;
@@ -34350,8 +34341,11 @@ window.GLBCHAR = (function () {
           const d = Math.hypot(x - CX, z - CY);
           if (d < 70 || d > 190) continue;
           const i = z * SIZE + x;
+          if (ISL_MASK[i]) continue;    /* 89차 — 서브섬 땅에는 메인섬 폭포 언덕을 세우지 않는다 */
           if (W.isWater(x + 0.5, z + 0.5) || wfBadGround(x, z) || wfBuildingHit(x, z, 7)) continue;
-          const dw = field.dist[i]; if (dw < 1 || dw > dwMax) continue;
+          /* 89차 — 메인섬 폭포 언덕은 서브섬처럼 '바다·호수로 떨어지는 해안 언덕'만 만든다.
+             물에서 멀면(7.5칸 초과) 아래 물길이 급경사를 타며 뜨던 문제 */
+          const dw = field.dist[i]; if (dw < 1 || dw > Math.min(dwMax, 7.5)) continue;
           const baseH = W.h[i];
           const topY = baseH + 2.85;
           const fs = wfFootprint(x + 0.5, z + 0.5, rFoot);
@@ -34428,21 +34422,28 @@ window.GLBCHAR = (function () {
   /* ══════════ 서브섬 10곳 ══════════ */
   function planIslandWaterfalls() {
     if (!ISL_SPOTS || !ISL_SPOTS.length) return { sites: 0 };
-    const picks = wfPickIslands();
-    let made = 0;
-    picks.forEach(function (sp, k) { if (wfIslandFallNew(sp, k + 1000)) made++; });
-    WF_LOG.sub = { islands: picks.length, sites: made, want: WF_SUB_N, ids: picks.map(function (p) { return p.id; }) };
+    /* 89차 — 서브섬 폭포는 '가장 먼 점 고르기' 순서로 20개 섬을 모두 돌며,
+       기존 폭포(메인·서브)와 22m 안에 겹치거나 해안 지형이 안 맞는 섬은 건너뛴다(개수 맞추기 강요 X). */
+    const order = wfPickIslands(true);
+    let made = 0; const ids = [];
+    order.forEach(function (sp) {
+      if (made >= WF_SUB_N) return;
+      const w = wfIslandFallNew(sp, 1000 + made);
+      if (w) { made++; ids.push(sp.id); }
+    });
+    WF_LOG.sub = { islands: order.length, sites: made, want: WF_SUB_N, ids: ids };
     return WF_LOG.sub;
   }
-  function wfPickIslands() {
+  function wfPickIslands(allOrder) {
     const all = ISL_SPOTS.slice();
-    if (all.length <= WF_SUB_N) return all;
+    const want = allOrder ? all.length : WF_SUB_N;
+    if (all.length <= want) return all;
     const chosen = [];
     /* 첫 섬은 월드 중심에서 가장 먼 섬 — 바깥 고리가 고르게 시작된다 */
     let first = all[0], fd = -1;
     all.forEach(function (s) { const d = Math.hypot(s.x - CX, s.y - CY); if (d > fd) { fd = d; first = s; } });
     chosen.push(first);
-    while (chosen.length < WF_SUB_N) {
+    while (chosen.length < want) {
       let best = null, bd = -1;
       all.forEach(function (s) {
         if (chosen.indexOf(s) >= 0) return;
@@ -34455,12 +34456,12 @@ window.GLBCHAR = (function () {
     }
     return chosen;
   }
-  /* 섬 바깥쪽(월드 중심 반대)의 넓은 해안 — 섬마다 폭포가 사방으로 흩어진다 */
-  function wfIslandAngle(spot, k) {
+  /* 섬 바깥쪽(월드 중심 반대)의 넓은 해안 — 섬마다 폭포가 사방으로 흩어진다.
+     89차 — 후보 각도를 점수순으로 모두 돌려주고, 기존 폭포와 겹치지 않는 첫 자리를 고른다. */
+  function wfIslandAngles(spot, k) {
     const outward = Math.atan2(spot.y - CY, spot.x - CX);
-    const dockA = Math.atan2(spot.r * 0.9, 0);   /* 남쪽 선착장 방향(화면 +z) */
-    const tries = [0, 0.28, -0.28, 0.55, -0.55, 0.85, -0.85, 1.15, -1.15];
-    let best = null;
+    const tries = [0, 0.28, -0.28, 0.55, -0.55, 0.85, -0.85, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, Math.PI];
+    const out = [];
     for (let t = 0; t < tries.length; t++) {
       const a = outward + tries[t];
       const dir = { x: Math.cos(a), z: Math.sin(a) };
@@ -34481,19 +34482,46 @@ window.GLBCHAR = (function () {
       }
       const frac = land / tot + beach / tot * 0.6;
       const score = frac - Math.abs(t) * 0.10;
-      if (!best || score > best.score) best = { a: a, sSea: sSea, frac: frac, score: score };
+      out.push({ a: a, sSea: sSea, frac: frac, score: score });
     }
-    return best || { a: outward, sSea: spot.r, frac: 0 };
+    out.sort(function (p, q) { return q.score - p.score; });
+    return out;
+  }
+  function wfIslandAngle(spot, k) {
+    const l = wfIslandAngles(spot, k);
+    if (l.length) return l[0];
+    const outward = Math.atan2(spot.y - CY, spot.x - CX);
+    return { a: outward, sSea: spot.r, frac: 0, score: -9 };
+  }
+  function wfFallClear(x, z, gap) {
+    let md = 1e9;
+    (W.waterfalls || []).forEach(function (w) {
+      const pts = [[w.x, w.z], [w.lip.x, w.lip.z], w.pond ? [w.pond.x, w.pond.z] : null];
+      pts.forEach(function (q) { if (q) md = Math.min(md, Math.hypot(q[0] - x, q[1] - z)); });
+      (w.up || []).forEach(function (q) { md = Math.min(md, Math.hypot(q.x - x, q.z - z)); });
+      (w.lo || []).forEach(function (q) { md = Math.min(md, Math.hypot(q.x - x, q.z - z)); });
+    });
+    return md >= gap;
   }
   function wfIslandFallNew(spot, idx) {
     const k = idx - 1000;
-    const pick = wfIslandAngle(spot, k);
-    const dir = { x: Math.cos(pick.a), z: Math.sin(pick.a) };
-    const sSea = pick.sSea || spot.r;
-    /* 언덕 중심 — 해안에서 R*0.72 만큼 안쪽 */
     const R = 8.4;
-    const hx = spot.x + dir.x * Math.max(2.2, sSea - R * 0.72);
-    const hz = spot.y + dir.z * Math.max(2.2, sSea - R * 0.72);
+    const list = wfIslandAngles(spot, k);
+    /* 89차 — 언덕 중심 후보 중 기존 폭포(메인·서브)와 22m 이상 떨어진 자리를 고른다.
+       없으면 이 섬은 폭포를 두지 않는다(억지로 겹쳐 만들지 않는다). */
+    let pick = null, hx = 0, hz = 0, dir = null;
+    const all0 = list.concat([{ a: Math.atan2(spot.y - CY, spot.x - CX), sSea: spot.r, frac: 0, score: -99 }]);
+    for (let t = 0; t < all0.length; t++) {
+      const p = all0[t];
+      const dx = Math.cos(p.a), dz = Math.sin(p.a);
+      const sSea = p.sSea || spot.r;
+      const tx = spot.x + dx * Math.max(2.2, sSea - R * 0.72);
+      const tz = spot.y + dz * Math.max(2.2, sSea - R * 0.72);
+      if (Math.hypot(tx - spot.x, tz - spot.y) > spot.r * 1.02) continue;
+      if (!wfFallClear(tx, tz, 22)) continue;
+      pick = p; hx = tx; hz = tz; dir = { x: dx, z: dz }; break;
+    }
+    if (!pick) return null;
     let baseH = SEA + 0.55;
     for (let dz = -10; dz <= 10; dz++) for (let dx = -10; dx <= 10; dx++) {
       if (Math.hypot(dx, dz) > 10) continue;
@@ -34833,24 +34861,22 @@ window.GLBCHAR = (function () {
   /* 개울 바닥 맞춤 — 물이 뜨는 곳은 흙을 채우고, 흙이 솟은 곳은 살짝 깎는다.
      (VH 는 buildVH() 로 다시 계산하고, 이미 만든 지형 청크는 wfBedFlush 에서 다시 만든다) */
   function wfBed(pts, halfW, opt) {
+    /* 89차 — 물길 바닥·물가 둑을 수면에 '정면으로' 맞춘다.
+       예전엔 연못 앞 1.2m(noDrop)·턱 앞 2.2m(tailSkip)를 건너뛰고 지형이 낮은 곳은 채우지 않아
+       물이 최대 1.35m 위로 떠 보였다. 이제 시작~끝 전체 폭을 수면 아래로 고르게 맞춘다. */
     if (!pts || pts.length < 2) return 0;
-    const depth = (opt && opt.depth != null) ? opt.depth : 0.26;
+    const depth = (opt && opt.depth != null) ? opt.depth : 0.17;
     const pad = (opt && opt.pad != null) ? opt.pad : 0.42;
-    const noDrop = (opt && opt.noDrop != null) ? opt.noDrop : 0;
-    const band = halfW + pad;
-    const tailSkip = (opt && opt.tailSkip != null) ? opt.tailSkip : 0;
-    const steps = Math.max(2, Math.ceil(band * 2 / 0.45));
+    const hw = Math.max(0.66, halfW || 0.66);
+    const band = hw + pad;
+    const bankDrop = 0.10;
+    const steps = Math.max(2, Math.ceil(band * 2 / 0.42));
     const nP = pts.length;
-    const distEnd = new Array(nP).fill(0);
-    for (let i = nP - 2; i >= 0; i--) distEnd[i] = distEnd[i + 1] + Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
-    let n = 0, acc = 0;
-    for (let k = 0; k < pts.length; k++) {
+    let n = 0;
+    for (let k = 0; k < nP; k++) {
       const p = pts[k];
-      if (k) acc += Math.hypot(p.x - pts[k - 1].x, p.z - pts[k - 1].z);
-      if (acc < noDrop) continue;
-      const nearLip = (distEnd[k] < tailSkip);
       const y = (p.y != null) ? p.y : surfaceY(p.x, p.z);
-      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(nP - 1, k + 1)];
       let tx = b.x - a.x, tz = b.z - a.z;
       const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       for (let si = 0; si <= steps; si++) {
@@ -34861,22 +34887,109 @@ window.GLBCHAR = (function () {
         if (W.isWater(x, z)) continue;
         const ty = W.type[ii];
         if (ty === T.PATH || ty === T.PLAZA || ty === T.FARM) continue;
-        const al = Math.abs(lat);
-        const h = W.h[ii];
-        if (al <= halfW * 0.92) {
-          /* 물길 바닥 — 수면 아래 depth 로 고르게 */
-          if (nearLip) { if (h > y - 0.07) { W.h[ii] = y - depth; n++; } }
-          else if (Math.abs(h - (y - depth)) > 0.05) { W.h[ii] = y - depth; n++; }
-        } else if (!nearLip) {
-          /* 68차 — 물가 둑을 수면 '아래'(y-0.07)로 낮춘다.
-             예전엔 둑을 수면과 같게(y+0.02) 맞춰, 1m 격자 지형이 물 높이를 오르내리며
-             물가에 톱니(계단)가 생겼다. 이제 물가 흙은 물 밑에 잠겨 물의 부드러운 테두리만 보인다. */
-          if (h > y - 0.07) { W.h[ii] = y - 0.07; n++; }
-        }
+        const want = (Math.abs(lat) <= hw) ? (y - depth) : (y - bankDrop);
+        if (Math.abs(W.h[ii] - want) > 0.02) { W.h[ii] = want; n++; }
       }
     }
     if (n) WF_BED_N += n;
     return n;
+  }
+  /* 89차 — 물길 바닥을 반영한 '렌더 지면 높이' 근사(buildVH 와 같은 4칸 평균 + 보간) */
+  function wfVHlike(x, z) {
+    const vh2 = function (x2, z2) {
+      let s2 = 0, n = 0;
+      for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
+        const xx = x2 + dx, zz = z2 + dy;
+        if (xx < 0 || zz < 0 || xx >= SIZE || zz >= SIZE) continue;
+        s2 += W.h[zz * SIZE + xx]; n++;
+      }
+      return n ? s2 / n : 0;
+    };
+    const x0 = Math.floor(x), z0 = Math.floor(z), fx = x - x0, fz = z - z0;
+    const a = vh2(x0, z0), b = vh2(x0 + 1, z0), c = vh2(x0, z0 + 1), d = vh2(x0 + 1, z0 + 1);
+    return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+  }
+  /* 89차 — 물길 정점(중심±0.5m) 아래 지형을 '정면으로' 최소 y-0.20 까지 채운다.
+     경사·절벽 모서리에서 VH(네 칸 평균) 보간 때문에 물이 0.3~0.7m 떠 보이던 틈을 닫는다. */
+  function wfSealPts(pts, gap) {
+    if (!pts || pts.length < 2) return 0;
+    const lim = gap == null ? 0.20 : gap;
+    let touchedAll = 0;
+    for (let it = 0; it < 9; it++) {
+      let touched = 0;
+      for (let k = 0; k < pts.length; k++) {
+        const p = pts[k];
+        if (p.y == null) continue;
+        const a2 = pts[Math.max(0, k - 1)], b2 = pts[Math.min(pts.length - 1, k + 1)];
+        let tx = b2.x - a2.x, tz = b2.z - a2.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+        for (let q = -2; q <= 2; q++) {
+          const lat = q * 0.25;
+          const x = p.x + (-tz) * lat, z = p.z + tx * lat;
+          if (W.isWater(x, z)) continue;
+          const g = wfVHlike(x, z);
+          const need = p.y - lim;
+          if (g >= need - 0.005) continue;
+          const add = Math.min(0.4, (need - g)) * 1.9;
+          /* 이 표본의 4개 코너가 쓰는 타일 중 가장 낮은 칸부터 — 이웃 물길을 덮지 않게 좁게(2×2) 채운다 */
+          const cx0 = Math.floor(x), cz0 = Math.floor(z);
+          const caps = [];
+          for (let dz = -1; dz <= 0; dz++) for (let dx = -1; dx <= 0; dx++) {
+            const j = W.at(cx0 + dx, cz0 + dz); if (j >= 0) caps.push(j);
+          }
+          caps.sort(function (a, b) { return W.h[a] - W.h[b]; });
+          for (let ci = 0; ci < Math.min(2, caps.length); ci++) {
+            const j = caps[ci];
+            const tx2 = j % SIZE, tz2 = (j - tx2) / SIZE;
+            if (W.isWater(tx2 + 0.5, tz2 + 0.5)) continue;
+            const tt = W.type[j];
+            if (tt === T.PATH || tt === T.PLAZA || tt === T.FARM) continue;
+            const cap = p.y - 0.12;
+            if (W.h[j] < cap && W.h[j] < need) { W.h[j] = Math.min(cap, W.h[j] + add); touched++; }
+          }
+        }
+      }
+      touchedAll += touched;
+      if (!touched) break;
+    }
+    if (touchedAll) { WF_BED_N += touchedAll; }
+    return touchedAll;
+  }
+  /* 89차 — 이웃 정점(높은 쪽)이 쌓은 물가 흙이 물 위로 솟아 물이 묻히는 자리를 정면으로 깎는다 */
+  function wfSinkPts(pts, depth) {
+    if (!pts || pts.length < 2) return 0;
+    const dp = depth == null ? 0.24 : depth;
+    let touchedAll = 0;
+    for (let it = 0; it < 6; it++) {
+      let touched = 0;
+      for (let k = 0; k < pts.length; k++) {
+        const p = pts[k];
+        if (p.y == null) continue;
+        const a2 = pts[Math.max(0, k - 1)], b2 = pts[Math.min(pts.length - 1, k + 1)];
+        let tx = b2.x - a2.x, tz = b2.z - a2.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+        for (let q = -2; q <= 2; q++) {
+          const lat = q * 0.25;
+          const x = p.x + (-tz) * lat, z = p.z + tx * lat;
+          if (W.isWater(x, z)) continue;
+          const g = wfVHlike(x, z);
+          if (g <= p.y - 0.045) continue;
+          const cx0 = Math.floor(x), cz0 = Math.floor(z);
+          const add = Math.min(0.35, g - (p.y - 0.10)) * 1.3;
+          for (let dz = -1; dz <= 0; dz++) for (let dx = -1; dx <= 0; dx++) {
+            const j = W.at(cx0 + dx, cz0 + dz); if (j < 0) continue;
+            const tx2 = j % SIZE, tz2 = (j - tx2) / SIZE;
+            if (W.isWater(tx2 + 0.5, tz2 + 0.5)) continue;
+            const tt = W.type[j];
+            if (tt === T.PATH || tt === T.PLAZA || tt === T.FARM) continue;
+            const floor = p.y - dp;
+            if (W.h[j] > p.y - 0.06 && W.h[j] > floor) { W.h[j] = Math.max(floor, W.h[j] - add); touched++; }
+          }
+        }
+      }
+      touchedAll += touched;
+      if (!touched) break;
+    }
+    if (touchedAll) WF_BED_N += touchedAll;
+    return touchedAll;
   }
   function wfBedFlush() {
     if (!WF_BED_N) return 0;
@@ -35212,8 +35325,10 @@ window.GLBCHAR = (function () {
         let sv = sCur[c], guard = 0;
         while (guard++ < 80) {
           const tx = EL.x + dir.x * sv + side.x * latC, tz = EL.z + dir.z * sv + side.z * latC;
+          if (W.isWater(tx, tz)) break;          /* 89차 — 바다·호수 밑 지형 때문에 물막이 바깥으로 밀려나던 문제 */
           if (surfaceY(tx, tz) <= y + lift - 0.05) break;
           sv += 0.06;
+          if (sv > 13.5) break;                  /* 89차 — 발치가 50m 밖으로 튀던 이상치 차단 */
         }
         nx[c] = sv;
       }
@@ -35226,8 +35341,10 @@ window.GLBCHAR = (function () {
           let sv = sm[c], guard = 0;
           while (guard++ < 60) {
             const tx = EL.x + dir.x * sv + side.x * latC, tz = EL.z + dir.z * sv + side.z * latC;
+            if (W.isWater(tx, tz)) break;        /* 89차 */
             if (surfaceY(tx, tz) <= y + lift - 0.05) break;
             sv += 0.05;
+            if (sv > 13.5) break;                /* 89차 */
           }
           nx[c] = sv;
         }
@@ -35643,8 +35760,8 @@ window.GLBCHAR = (function () {
         w._lip = lipEdge;
         try { w._lipY = Math.min(w.topY, surfaceY(lipEdge.x, lipEdge.z) + 0.05); } catch (e) { }
       }
-      const EL = w._lip || lipR;
-      const ELY = (w._lipY != null) ? w._lipY : w.topY;
+      let EL = w._lip || lipR;
+      let ELY = (w._lipY != null) ? w._lipY : w.topY;
       const wetBase = (w.baseY <= SEA + 0.25);
       const baseWater = wetBase ? (SEA + 0.04) : (w.baseY + 0.03);
       /* 아래 물가 좌표를 턱 기준 (흐름 방향, 옆 방향) 으로 */
@@ -35728,10 +35845,68 @@ window.GLBCHAR = (function () {
         const upA = (WFB.pond ? WFB.pond.p.length / 3 : 0);
         /* 연못색 → 턱 앞에서 물막 색으로 (한 줄기로 보이게) */
         const upTint = function (t) { return wfMixC(WF_T.one, WF_T.sheetOnPond, Math.max(0, Math.min(1, (t - 0.60) / 0.40))); };
+        /* 89차 — 물길 바닥을 먼저 맞춘 뒤, 경사·급강하 구간에서 물이 흙 위로 뜨지 않게
+           정점마다 좌우 ±0.5m 지면(+0.20m)에 맞춰 내리고 흐름 방향으로 높이가 다시 오르지 않게
+           다듬은 뒤 바닥을 다시 맞춘다(2회). 그 다음 턱 끝이 절벽·물가에 닿아 지면이 꺾이는 자리는
+           위 물길이 지면에 ±0.5m 까지 밀착하는 마지막 지점까지 끝을 되돌린다(그 앞은 물막이 감싼다). */
+        const bedUp = function () {
+          wfBed(pts, Math.max(0.68, Math.max(wA, topW) * 0.5 + 0.18), { depth: 0.17, pad: 0.62 });
+        };
+        bedUp();
+        for (let rp = 0; rp < 2; rp++) {
+          let prevY = 1e9;
+          for (let k = 0; k < pts.length; k++) {
+            const p = pts[k];
+            const a2 = pts[Math.max(0, k - 1)], b2 = pts[Math.min(pts.length - 1, k + 1)];
+            let tx = b2.x - a2.x, tz = b2.z - a2.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+            let gmin = wfVHlike(p.x, p.z);
+            for (let q = -2; q <= 2; q++) {
+              const lat = q * 0.25;
+              const gg = wfVHlike(p.x + (-tz) * lat, p.z + tx * lat);
+              if (gg < gmin) gmin = gg;
+            }
+            const yy = Math.min(p.y, gmin + 0.20, prevY);
+            if (yy < p.y) p.y = yy;
+            prevY = p.y;
+          }
+          bedUp();
+        }
+        if (!slopeMode) {
+          const okAt = function (idx) {
+            const p = pts[idx];
+            const a2 = pts[Math.max(0, idx - 1)], b2 = pts[Math.min(pts.length - 1, idx + 1)];
+            let tx = b2.x - a2.x, tz = b2.z - a2.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+            for (let q = -2; q <= 2; q++) {
+              const lat = q * 0.25;
+              const x = p.x + (-tz) * lat, z = p.z + tx * lat;
+              const d = p.y - wfVHlike(x, z);
+              if (d > 0.24 || d < -0.04) return false;
+            }
+            return true;
+          };
+          let cut = pts.length - 1;
+          while (cut > 3 && !okAt(cut)) cut--;
+          if (cut < pts.length - 1 && okAt(cut)) {
+            const tail = pts[cut];
+            pts.length = cut + 1;
+            const lipS2 = dir.x * (tail.x - (w.lip ? w.lip.x : tail.x)) + dir.z * (tail.z - (w.lip ? w.lip.z : tail.z));
+            EL = w._lip = { x: tail.x, z: tail.z, s: lipS2 };
+            ELY = tail.y - 0.012;
+            w._lipY = ELY;
+            bedUp();
+          }
+        }
+        /* 89차 — 다듬은 뒤의 마지막 점 높이를 턱 높이로 확정(물막 윗단과 정확히 맞물리게) */
+        if (pts.length) {
+          wfSealPts(pts, 0.20);
+          wfSinkPts(pts, 0.24);
+          const lEnd = pts[pts.length - 1];
+          ELY = lEnd.y - 0.012;
+          w._lipY = ELY;
+          EL = w._lip = { x: lEnd.x, z: lEnd.z, s: (w._lip && w._lip.s != null) ? w._lip.s : 0 };
+        }
         wfRibbon('stream', pts, wA, topW, 0.03, 2.2,
           function (t) { return wfWidth(Math.min(1, t / 0.26), wA, topW); }, true, upTint);
-        /* 68차 — 물길 바닥은 가장 넓은 물띠(출구 wA)보다 넓게 판다: 물가가 흙에 얹혀 보이지 않게 */
-        wfBed(pts, Math.max(wA, topW) * 0.5 + 0.18, { depth: 0.30, pad: 0.56, noDrop: 1.2, tailSkip: 2.2 });
         wfRibbon('white', pts, Math.min(Wd * 0.15, 0.24), topW * 0.20, 0.05, 2.9,
           function (t) { return wfWidth(t, Math.min(Wd * 0.20, 0.34), topW * 0.30); });
         /* ══════ 7C — 턱 이음매 마감: 윗물줄기 끝단과 곡면 립 상단을 겹쳐(오버랩) 지형보다 살짝 높게 잇고,
@@ -35861,6 +36036,14 @@ window.GLBCHAR = (function () {
           } catch (e) { }
         }
         w._geoWater = { rows: 27, cols: 11, a: wv0, b: (WFB.water ? WFB.water.p.length / 3 : 0) };
+        /* 89차 — 발치(_foot)를 실제 물막이 닿는 자리로 확정하고 폭포 기준 좌표도 그곳으로 맞춘다 */
+        if (w._foot && isFinite(w._foot.x) && isFinite(w._foot.z)) {
+          w.x = w._foot.x; w.z = w._foot.z;
+        }
+        if (w._slopeMode && w._foot && w._loDraw && w._loDraw.length) {
+          const leQ = w._loDraw[w._loDraw.length - 1];
+          if (W.isWater(leQ.x, leQ.z)) { w._foot = { x: leQ.x, z: leQ.z, y: leQ.y }; w.x = leQ.x; w.z = leQ.z; }
+        }
       }
       /* ④ 아래 물길 — 61차: 물보라 자리(아래끝)에서 곧장 흘러나가 바다·호수로.
          (예전엔 길 찾기가 턱 쪽으로 되돌아 나와 위 개울과 겹쳐 '옆으로 튀어나온 판'이 생겼다) */
@@ -35927,7 +36110,9 @@ window.GLBCHAR = (function () {
             function (t) { return wfMixC(WF_T.one, tEnd, Math.min(1, t * 1.15)); });
           wfMouthFoam(eEnd.x, eEnd.z, SEA - 0.045, topW * 0.50, dir);
         }
-        wfBed(pts, topW * 0.86 * 0.5 + 0.16, { depth: 0.26, pad: 0.50 });
+        wfBed(pts, Math.max(0.68, topW * 0.86 * 0.5 + 0.16), { depth: 0.16, pad: 0.62 });
+        wfSealPts(pts, 0.20);
+        wfSinkPts(pts, 0.22);
         w._geoLo = { n: pts.length };
         w._loDraw = pts;
       }
@@ -36092,8 +36277,18 @@ window.GLBCHAR = (function () {
           const px = w.pond.x + (q.x - w.pond.x) * r, pz = w.pond.z + (q.z - w.pond.z) * r;
           const wet = W.isWater(px, pz);
           const gy = wet ? (w.pond.y - 0.04) : surfaceY(px, pz);
+          /* 89차 — 물가 둑이 수면과 비슷한 평평한 땅일 때만 둔다. 경사·절벽면에 붙어 세로 기둥이 되던 문제 */
+          if (!wet) {
+            let mn2 = gy, mx2 = gy;
+            for (let k = 0; k < 4; k++) {
+              const an = k * Math.PI * 0.5 + Math.PI * 0.25;
+              const yy2 = surfaceY(px + Math.cos(an) * 0.34, pz + Math.sin(an) * 0.34);
+              if (yy2 < mn2) mn2 = yy2; if (yy2 > mx2) mx2 = yy2;
+            }
+            if (Math.abs(gy - w.pond.y) > 0.42 || mx2 - mn2 > 0.34) continue;
+          }
           const szc = 0.72 + rng() * 0.52;
-          clumpSpots.push({ x: px, z: pz, y: (wet ? gy : Math.max(gy, w.pond.y - 0.25)) - szc * 0.10, s: szc,
+          clumpSpots.push({ x: px, z: pz, y: gy - szc * 0.10, s: szc,
             ry: rng() * Math.PI * 2, c: rng() });
           if (j % 2 === 0) {
             const r2 = 1.13 + rng() * 0.11;
@@ -36364,7 +36559,7 @@ window.GLBCHAR = (function () {
         const y0 = wfDecoGround(x, z, yMin, yMax);
         if (y0 == null) return null;
         if (!(rad > 0.02)) return y0;
-        let mn = y0;
+        let mn = y0, mx = y0;
         for (let k = 0; k < 4; k++) {
           const a = k * Math.PI * 0.5 + Math.PI * 0.25;
           const px = x + Math.cos(a) * rad, pz = z + Math.sin(a) * rad;
@@ -36373,7 +36568,10 @@ window.GLBCHAR = (function () {
           const yy = surfaceY(px, pz);
           if (yy < SEA + 0.10) return null;
           if (yy < mn) mn = yy;
+          if (yy > mx) mx = yy;
         }
+        /* 89차 — 절벽면·급경사에는 장식을 세우지 않는다(서브섬 이끼·풀숲이 세로 기둥처럼 붙던 문제) */
+        if (mx - mn > 0.34 + rad * 0.55) return null;
         return mn;
       }
       list.forEach(function (w, wi) {
@@ -37919,6 +38117,9 @@ window.GLBCHAR = (function () {
       groundObj.name = 'groundItems'; worldRoot.add(groundObj);
       try { refreshDigSpots(true); } catch (e) { }
       buildPlayer();
+      /* 89차 — 변신 파츠 리그·링 풀을 처음 한 번 미리 만들어 둔다(첫 변신 끊김 방지) */
+      try { ensureTransformRig(playerChar); } catch (eTw) { }
+      try { ensureTfRingPool(); } catch (eTw2) { }
       buildNPCs();
       G.scene.add(groundObj);
       /* 38차 — 저장해 둔 분류 작업·모인 더미·자동 어지르기 복원 */
@@ -38128,8 +38329,8 @@ window.GLBCHAR = (function () {
     const a = vh(x0, y0), b = vh(x0 + 1, y0), c = vh(x0, y0 + 1), d = vh(x0 + 1, y0 + 1);
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
   }
-  /* 채집한 자리에서 사라졌다가 10분 뒤 돌아오는 자연물(나무·바위·꽃·풀) */
-  const RESPAWN_MS = 10 * 60 * 1000;
+  /* 채집한 자리에서 사라졌다가 3분 뒤 같은 섬의 다른 자리에 다시 나는 자연물(나무·바위·꽃·풀·바깥섬 자연물) */
+  const RESPAWN_MS = 3 * 60 * 1000;
   const PROP_INST = { t: null, tm: null, r: null, rm: null, f: [], p: [] };
   let PROP_BUSH_LIST = [];
   const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -38209,21 +38410,60 @@ window.GLBCHAR = (function () {
     });
     PCHUNKS.delete(key);
   }
+  /* 89차 — 리스폰 자리: '같은 섬'의 안전한 빈 육지(물·건물·가구·폭포 물길·연못 회피) */
+  function natSpotBlocked(x, z, arrName, selfI) {
+    for (let b = 0; b < W.buildings.length; b++) { const bb = W.buildings[b]; if (x > bb.tx - 1.0 && x < bb.tx + bb.w + 1.0 && z > bb.ty - 1.0 && z < bb.ty + bb.h + 1.0) return true; }
+    if (W.nearDoor && W.nearDoor(x, z)) return true;
+    if (W.inEntry && W.inEntry(x, z)) return true;
+    if ((PS.placed || []).some(function (pl) { return Math.hypot((pl.x + 0.5) - x, (pl.y + 0.5) - z) < 1.6; })) return true;
+    for (let w = 0; w < (W.waterfalls || []).length; w++) {
+      const wf = W.waterfalls[w];
+      if (Math.hypot(x - wf.x, z - wf.z) < 3.2) return true;
+      if (Math.hypot(x - wf.lip.x, z - wf.lip.z) < 3.0) return true;
+      if (wf.pond && Math.hypot(x - wf.pond.x, z - wf.pond.z) < wf.pond.r + 2.0) return true;
+      let near = false;
+      (wf.up || []).forEach(function (q) { if (Math.hypot(q.x - x, q.z - z) < 2.4) near = true; });
+      (wf.lo || []).forEach(function (q) { if (Math.hypot(q.x - x, q.z - z) < 2.4) near = true; });
+      if (near) return true;
+    }
+    const kinds = ['trees', 'rocks', 'flowers', 'palms', 'crops', 'mush', 'corals', 'reeds', 'tufts', 'deco', 'crystals'];
+    for (let k = 0; k < kinds.length; k++) {
+      const a2 = W[kinds[k]] || [];
+      for (let j = 0; j < a2.length; j++) {
+        if (kinds[k] === arrName && j === selfI) continue;
+        const o = a2[j]; if (o && Math.hypot(o.x - x, o.y - z) < 1.25) return true;
+      }
+    }
+    return false;
+  }
+  function sameIslandArea(x, z) {
+    const oi = W.at(Math.floor(x), Math.floor(z));
+    const mask = oi >= 0 ? ISL_MASK[oi] : 0;
+    if (mask) { const sp = ISL_SPOTS[mask - 1]; if (sp) return { mask: mask, cx: sp.x, cz: sp.y, rad: Math.max(5, sp.r * 0.82) }; }
+    return { mask: 0, cx: CX, cz: CY, rad: 232 };
+  }
   function findNodeSpot(kind, p) {
     const arr = propList(kind);
-    /* 1차: 원래 사는 지형(바위=바위 지대, 나무=숲·풀밭) → 2차: 아무 육지(바위는 풀밭까지) */
+    const area = sameIslandArea(p.x, p.y);
+    const mask = area.mask;
     const strict = kind === 'r' ? [T.ROCK] : [T.FOREST, T.MEADOW];
-    const loose = kind === 'r' ? [T.ROCK, T.MEADOW, T.GRASS] : [T.FOREST, T.MEADOW, T.GRASS];
+    const loose = kind === 'r' ? [T.ROCK, T.MEADOW, T.GRASS] : [T.FOREST, T.MEADOW, T.GRASS, T.FLOWER, T.SAND];
     const passes = [strict, loose];
+    const arrName = kind === 't' ? 'trees' : kind === 'r' ? 'rocks' : kind === 'f' ? 'flowers' : 'bushes';
     for (let pass = 0; pass < passes.length; pass++) {
       const ok = passes[pass];
-      for (let tries = 0; tries < 400; tries++) {
-        const x = 3 + Math.random() * (SIZE - 6), z = 3 + Math.random() * (SIZE - 6);
-        if (ok.indexOf(W.typeAt(x, z)) < 0) continue;
+      for (let tries = 0; tries < 500; tries++) {
+        const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * area.rad;
+        const x = area.cx + Math.cos(a) * rr, z = area.cz + Math.sin(a) * rr;
+        if (x < 3 || z < 3 || x > SIZE - 4 || z > SIZE - 4) continue;
+        const ix = Math.floor(x), iz = Math.floor(z); const ii = W.at(ix, iz); if (ii < 0) continue;
+        if (ISL_MASK[ii] !== mask) continue;
+        if (ok.indexOf(W.type[ii]) < 0) continue;
         if (W.isWater(x, z) || blockedStep(x, z)) continue;
-        if (W.block[W.at(x, z)]) continue;
-        if (dist(x, z, p.x, p.y) < 12) continue;                    // 정말 '다른 자리'
-        if (dist(x, z, P.pos.x, P.pos.z) < 7) continue;             // 눈앞에 갑자기 생기지 않게
+        if (W.block[ii]) continue;
+        if (dist(x, z, p.x, p.y) < 2.6) continue;
+        if (dist(x, z, P.pos.x, P.pos.z) < 7) continue;
+        if (natSpotBlocked(x, z, arrName, arr.indexOf(p))) continue;
         let clash = false;
         for (let j = 0; j < arr.length; j++) {
           const o = arr[j];
@@ -38241,16 +38481,20 @@ window.GLBCHAR = (function () {
     if (!p) return false;
     const spot = findNodeSpot(kind, p);
     if (!spot) return false;
+    const pk = kind === 'p' ? 'b' : kind;
     const oldKey = p.ck;
     const pre = oldKey && PRE[oldKey];
-    if (pre && pre[kind]) {
-      const at = pre[kind].indexOf(i);
-      if (at >= 0) pre[kind].splice(at, 1);
+    if (pre && pre[pk]) {
+      const at = pre[pk].indexOf(i);
+      if (at >= 0) pre[pk].splice(at, 1);
     }
     if (oldKey) dropPropChunk(oldKey);
     p.x = spot.x; p.y = spot.z;
     p.ck = pkey(p.x, p.y); p.sl = null;
-    (PRE[p.ck] || (PRE[p.ck] = { t: [], r: [], f: [], b: [] }))[kind].push(i);
+    if (pk === 't') { p.m1 = p.m2 = p.m3 = null; }
+    else if (pk === 'r') { p.m = null; }
+    else { p.m = null; }
+    (PRE[p.ck] || (PRE[p.ck] = { t: [], r: [], f: [], b: [] }))[pk].push(i);
     dropPropChunk(p.ck);
     return true;
   }
@@ -38479,10 +38723,57 @@ window.GLBCHAR = (function () {
       shardMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
       berry: new THREE.SphereGeometry(0.5, 6, 5),
       berryMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
-      pTrunk: new THREE.CylinderGeometry(0.10, 0.17, 1, 6),
-      crown: new THREE.ConeGeometry(1.0, 0.5, 7),
-      palmMat: new THREE.MeshToonMaterial({ color: 0xffffff }),
+      /* 89차 — 고퀄 야자수: 살짝 휘어진 마디 줄기 + 사방으로 처지는 부채꼴 잎 8장 + 코코넛 송이 + 모래 밑동 */
+      pTrunk: (function () {
+        const sgY = 6, sgR = 7, pos = [], idx = [];
+        for (let j = 0; j <= sgY; j++) {
+          const t = j / sgY;
+          const r = 0.150 - 0.065 * t;
+          const zc = 0.17 * t * t + 0.035 * Math.sin(t * 3.2);
+          const xc = 0.05 * Math.sin(t * 2.6);
+          for (let i = 0; i < sgR; i++) {
+            const a = (i / sgR) * Math.PI * 2;
+            pos.push(xc + Math.cos(a) * r, t, zc + Math.sin(a) * r);
+          }
+        }
+        for (let j = 0; j < sgY; j++) for (let i = 0; i < sgR; i++) {
+          const a = j * sgR + i, b = j * sgR + (i + 1) % sgR, c = a + sgR, d = b + sgR;
+          idx.push(a, c, b, b, c, d);
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setIndex(idx); g.computeVertexNormals();
+        return g;
+      })(),
+      trunkRing: new THREE.CylinderGeometry(0.150, 0.176, 0.085, 7, 1, true),
+      palmFrond: (function () {
+        const seg = 7, wMax = 0.20, L = 1.48, pos = [], uvs = [], idx = [];
+        for (let i = 0; i <= seg; i++) {
+          const t = i / seg;
+          const w = wMax * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.14)) * (1 - t * 0.42) + 0.015;
+          const y = -1.12 * t * t + 0.10 * Math.sin(t * Math.PI);
+          const z = L * t;
+          pos.push(0, y + 0.05, z, -w, y - 0.01, z, w, y - 0.01, z);
+          uvs.push(0.5, t, 0, t, 1, t);
+        }
+        for (let i = 0; i < seg; i++) {
+          const a = i * 3, b = (i + 1) * 3;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+          idx.push(a, a + 2, b, a + 2, b + 2, b);
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        g.setIndex(idx); g.computeVertexNormals();
+        return g;
+      })(),
+      palmNut: new THREE.SphereGeometry(0.135, 7, 6),
+      palmBase: new THREE.CylinderGeometry(0.30, 0.56, 0.24, 9),
+      palmMat: new THREE.MeshToonMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
       palmTrunkMat: new THREE.MeshToonMaterial({ color: 0x9a7a4a }),
+      palmRingMat: new THREE.MeshToonMaterial({ color: 0x7b5c39 }),
+      palmNutMat: new THREE.MeshToonMaterial({ color: 0x6f4a26 }),
+      palmBaseMat: new THREE.MeshToonMaterial({ color: 0xe6d3a0 }),
       stem: new THREE.CylinderGeometry(0.08, 0.10, 1, 5),
       stemMat: new THREE.MeshToonMaterial({ color: 0xf4ecdc })
     };
@@ -38651,7 +38942,7 @@ window.GLBCHAR = (function () {
         dummy.rotation.set(0, si * 1.3, e.m === 'corals' ? 0 : (si % 5 - 2) * 0.06);
         dummy.updateMatrix();
         it.sl = si; it.ck = key; it.pm = dummy.matrix.clone();   /* 83차 — 채집 후 숨김/복원용 */
-        inst.setMatrixAt(si, dummy.matrix);
+        inst.setMatrixAt(si, natGone(e.m, e.i) ? ZERO_M : dummy.matrix);
         col.setHex(it.c != null ? it.c : 0x4f9450);
         inst.setColorAt(si, col);
       });
@@ -38671,7 +38962,7 @@ window.GLBCHAR = (function () {
         dummy.rotation.set(0, si * 0.9, 0.12);
         dummy.updateMatrix();
         it.sl = si; it.ck = key; it.pm = dummy.matrix.clone();   /* 83차 */
-        inst.setMatrixAt(si, dummy.matrix);
+        inst.setMatrixAt(si, natGone(e.m, e.i) ? ZERO_M : dummy.matrix);
         col.setHex(it.c != null ? it.c : 0xbfe8ff);
         inst.setColorAt(si, col);
       });
@@ -38692,7 +38983,7 @@ window.GLBCHAR = (function () {
         dummy.rotation.set(0, si * 0.7, 0);
         dummy.updateMatrix();
         it.sl = si; it.ck = key; it.pm = dummy.matrix.clone();   /* 83차 */
-        inst.setMatrixAt(si, dummy.matrix);
+        inst.setMatrixAt(si, natGone(e.m, e.i) ? ZERO_M : dummy.matrix);
         col.setHex(it.c != null ? it.c : 0x8ad06a);
         inst.setColorAt(si, col);
       });
@@ -38712,35 +39003,98 @@ window.GLBCHAR = (function () {
         dummy.rotation.set(0, 0, 0);
         dummy.updateMatrix();
         it.sl2 = si; it.pm2 = dummy.matrix.clone();   /* 83차 — 버섯 기둥 숨김용 */
-        inst.setMatrixAt(si, dummy.matrix);
+        inst.setMatrixAt(si, natGone(e.m, e.i) ? ZERO_M : dummy.matrix);
       });
       grp.add(inst);
       slots.stems = inst;
     }
-    /* ── 야자수(기둥 + 잎 우산) ── */
+    /* ── 야자수(89차 — 휘어진 마디 줄기 + 처지는 부채꼴 잎 8장 + 코코넛 송이 + 모래 밑동) ── */
     const pl = pre.l || [];
     if (pl.length) {
       const trunk = new THREE.InstancedMesh(g.pTrunk, g.palmTrunkMat, pl.length);
-      const crown = new THREE.InstancedMesh(g.crown, g.palmMat, pl.length);
-      trunk.matrixAutoUpdate = crown.matrixAutoUpdate = false;
+      const rings = new THREE.InstancedMesh(g.trunkRing, g.palmRingMat, pl.length * 4);
+      const fronds = new THREE.InstancedMesh(g.palmFrond, g.palmMat, pl.length * 8);
+      const nuts = new THREE.InstancedMesh(g.palmNut, g.palmNutMat, pl.length * 3);
+      const bases = new THREE.InstancedMesh(g.palmBase, g.palmBaseMat, pl.length);
+      trunk.matrixAutoUpdate = rings.matrixAutoUpdate = fronds.matrixAutoUpdate = nuts.matrixAutoUpdate = bases.matrixAutoUpdate = false;
+      trunk.castShadow = fronds.castShadow = true; rings.castShadow = nuts.castShadow = bases.receiveShadow = true;
+      const eul = new THREE.Euler(0, 0, 0, 'YXZ'), vv = new THREE.Vector3();
+      const FCOL2 = [0x4fa03a, 0x42973b, 0x5cb043, 0x3c8d38];
       pl.forEach(function (e, si) {
         const it = (W.palms || [])[e.i]; if (!it) return;
         const h = surf(it.x, it.y);
-        const sc = (it.sc || 1);
-        dummy.rotation.set(it.tilt || 0, si * 1.7, (it.tilt || 0) * 0.6);
-        dummy.scale.set(sc, sc, sc);
-        dummy.position.set(it.x, h + 1.25 * sc, it.y); dummy.updateMatrix();
-        it.sl = si; it.ck = key; it.pmt = dummy.matrix.clone();   /* 83차 */
+        const sc = (it.sc || 1) * 1.12;
+        const tilt = it.tilt || 0;
+        const yaw = si * 1.7 + (it.rot || 0);
+        const tx = Math.sin(yaw) * tilt * 0.9, tz = -Math.cos(yaw) * tilt * 0.9;
+        it.sl = si; it.ck = key;
+        /* 줄기 */
+        dummy.rotation.set(tx, yaw, tz); dummy.rotation.order = 'YXZ';
+        dummy.scale.set(sc, 2.45 * sc, sc);
+        dummy.position.set(it.x, h + 0.03, it.y); dummy.updateMatrix();
+        it.pmt = dummy.matrix.clone();
         trunk.setMatrixAt(si, dummy.matrix);
-        dummy.position.set(it.x + (it.tilt || 0) * 1.6, h + 2.45 * sc, it.y + (it.tilt || 0) * 0.8); dummy.updateMatrix();
-        it.pmc = dummy.matrix.clone();   /* 83차 */
-        crown.setMatrixAt(si, dummy.matrix);
-        col.setHex(0x4fa03a);
-        crown.setColorAt(si, col);
+        /* 마디 고리 4개 — 줄기 곡선을 따라 */
+        it.pmr = [];
+        for (let k = 0; k < 4; k++) {
+          const t = 0.16 + k * 0.20;
+          const zc = 0.17 * t * t + 0.035 * Math.sin(t * 3.2), xc = 0.05 * Math.sin(t * 2.6);
+          vv.set(xc, 2.45 * t, zc).applyEuler(eul.set(tx, yaw, tz, 'YXZ')).multiplyScalar(sc);
+          dummy.rotation.set(tx, yaw, tz); dummy.rotation.order = 'YXZ';
+          const rr = sc * (1.0 - 0.30 * t);
+          dummy.scale.set(rr, sc * 1.15, rr);
+          dummy.position.set(it.x + vv.x, h + 0.03 + vv.y, it.y + vv.z); dummy.updateMatrix();
+          rings.setMatrixAt(si * 4 + k, dummy.matrix);
+          it.pmr.push(dummy.matrix.clone());
+          rings.setColorAt(si * 4 + k, col.setHex(k % 2 ? 0x8a6a44 : 0x74552f));
+        }
+        /* 꼭대기 지점 */
+        vv.set(0.02, 2.45, 0.17).applyEuler(eul.set(tx, yaw, tz, 'YXZ')).multiplyScalar(sc);
+        const topX = it.x + vv.x, topY = h + 0.03 + vv.y, topZ = it.y + vv.z;
+        /* 부채꼴 잎 8장 — 위쪽 4장은 살짝 들리고 아래 4장은 처지게 */
+        it.pmf = [];
+        for (let k = 0; k < 8; k++) {
+          const ky = yaw + k * (Math.PI * 2 / 8) + (si % 3) * 0.2;
+          const upper = (k % 2 === 0);
+          const pitch = upper ? (-0.34 + (k % 4) * 0.05) : (0.16 + (k % 3) * 0.06);
+          const fs = sc * (upper ? 0.95 : 1.05) * (0.9 + 0.1 * ((k + si) % 3));
+          dummy.rotation.set(pitch, ky, 0); dummy.rotation.order = 'YXZ';
+          dummy.scale.set(fs, fs, fs);
+          dummy.position.set(topX, topY - 0.02 * sc, topZ); dummy.updateMatrix();
+          fronds.setMatrixAt(si * 8 + k, dummy.matrix);
+          it.pmf.push(dummy.matrix.clone());
+          fronds.setColorAt(si * 8 + k, col.setHex(FCOL2[(k + si) % FCOL2.length]));
+        }
+        /* 코코넛 송이 3개 — 꼭대기 아래 */
+        it.pmn = [];
+        for (let k = 0; k < 3; k++) {
+          const a2 = yaw + k * 2.1 + 0.4;
+          const ns = sc * (0.9 + 0.18 * ((k + si) % 2));
+          dummy.rotation.set(0, a2, 0); dummy.rotation.order = 'YXZ';
+          dummy.scale.set(ns, ns * 1.05, ns);
+          dummy.position.set(topX + Math.cos(a2) * 0.19 * sc, topY - 0.27 * sc - (k === 1 ? 0.08 * sc : 0), topZ + Math.sin(a2) * 0.19 * sc);
+          dummy.updateMatrix();
+          nuts.setMatrixAt(si * 3 + k, dummy.matrix);
+          it.pmn.push(dummy.matrix.clone());
+        }
+        /* 모래 밑동 */
+        dummy.rotation.set(0, yaw, 0); dummy.rotation.order = 'YXZ';
+        dummy.scale.set(sc * 1.0, sc * 0.9, sc * 1.0);
+        dummy.position.set(it.x, h + 0.05, it.y); dummy.updateMatrix();
+        bases.setMatrixAt(si, dummy.matrix);
+        it.pmb = dummy.matrix.clone();
+        /* 숨김 상태(캐서 사라진 뒤)면 모두 0 행렬로 */
+        if (natGone('palms', e.i)) {
+          trunk.setMatrixAt(si, ZERO_M); bases.setMatrixAt(si, ZERO_M);
+          for (let k = 0; k < 4; k++) rings.setMatrixAt(si * 4 + k, ZERO_M);
+          for (let k = 0; k < 8; k++) fronds.setMatrixAt(si * 8 + k, ZERO_M);
+          for (let k = 0; k < 3; k++) nuts.setMatrixAt(si * 3 + k, ZERO_M);
+        }
       });
-      if (crown.instanceColor) crown.instanceColor.needsUpdate = true;
-      grp.add(trunk); grp.add(crown);
-      slots.palmTrunk = trunk; slots.palmCrown = crown;
+      if (fronds.instanceColor) fronds.instanceColor.needsUpdate = true;
+      if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+      grp.add(trunk); grp.add(rings); grp.add(fronds); grp.add(nuts); grp.add(bases);
+      slots.palmTrunk = trunk; slots.palmCrown = fronds; slots.palmNuts = nuts; slots.palmBase = bases; slots.palmRings = rings;
     }
     propRoot.add(grp);
     PCHUNKS.set(key, { group: grp, trunk: slots.trunk, leaves: slots.leaves, leaves2: slots.leaves2,
@@ -38748,7 +39102,8 @@ window.GLBCHAR = (function () {
       rocks: rocks, flowers: flowers, bushes: bushes,
       /* 83차 — 바깥섬 자연물(풀·갈대·산호·광물·작물·소품·버섯·야자수) 채집 후 숨김용 */
       plants: slots.plants || null, shards: slots.shards || null, berries: slots.berries || null,
-      stems: slots.stems || null, palmTrunk: slots.palmTrunk || null, palmCrown: slots.palmCrown || null });
+      stems: slots.stems || null, palmTrunk: slots.palmTrunk || null, palmCrown: slots.palmCrown || null,
+      palmNuts: slots.palmNuts || null, palmBase: slots.palmBase || null, palmRings: slots.palmRings || null });
   }
   function isGone(kind, i) {
     const G2 = PS.gone && PS.gone[kind];
@@ -40303,6 +40658,7 @@ window.GLBCHAR = (function () {
     try { updateWaterfallTick(dt); } catch (e) { }
     try { updateFires(dt); } catch (e) { }
     try { updatePropAnims(dt); } catch (eP) { }
+    try { updatePushAnim(); } catch (ePA) { }
     try { pokoFxTick(dt); } catch (eFx7) { POKO_FX.lastErr = String(eFx7 && eFx7.stack || eFx7); }
     try { updateWindTick(dt); } catch (eWd7) { }
     updateTfRings(dt);
@@ -41226,6 +41582,7 @@ window.GLBCHAR = (function () {
     const G2 = (PS.gone && PS.gone.t) || {};
     for (let i = 0; i < W.trees.length; i++) {
       if (G2[i]) continue;
+      if (P.pulledTree === i) continue;
       const t = W.trees[i];
       const d = dist(P.pos.x, P.pos.z, t.x, t.y);
       if (d < bd) { bd = d; best = t; }
@@ -41658,8 +42015,22 @@ window.GLBCHAR = (function () {
     if (nNear) return { label: '💬 ' + nNear.name + '와 대화', icon: '💬', run: function () { talkTo(nNear); } };
     const skNow = (P.swimming || P.diving) ? null : activeSkill();
     if (skNow) {
+      if (skNow === 'absorb' && absorbTank() > 0) {
+        return { label: '💦 뱉기 (' + absorbTank() + ')', icon: '💦', run: function () { spitWater(); } };
+      }
       const sd = SKILL_DEF[skNow];
-      return { label: sd.name + ' 쓰기', icon: sd.icon, run: function () { castSkill(skNow); } };
+      let labNow = sd.name + (skNow === 'absorb' ? ' 쓰기 (물 모으기)' : ' 쓰기');
+      if (skNow === 'strength') {
+        if (P.pulledTree != null) labNow = '🌳 나무 심기';
+        else {
+          const trL = nearTree(2.8), rkL = nearRock(3.2);
+          let pickTree = !!trL;
+          if (trL && rkL) pickTree = dist(P.pos.x, P.pos.z, trL.x, trL.y) <= dist(P.pos.x, P.pos.z, rkL.o.x, rkL.o.y) + 0.25;
+          if (pickTree) labNow = '💪 나무 뽑기';
+          else if (rkL) labNow = '💪 바위 밀기';
+        }
+      }
+      return { label: labNow, icon: sd.icon, run: function () { castSkill(skNow); } };
     }
     const mb = W.mailbox;
     /* 44차 — 어지르는 중인 포켓몬에게도 다가가면 말을 걸 수 있다(우편함보다 먼저) */
@@ -41855,7 +42226,7 @@ window.GLBCHAR = (function () {
       '<b>③ 기술 배우기</b><br>포켓몬마다 <b>특기</b>와 <b>타입</b>이 있어요 — 그 기술의 <b>특기와 타입을 모두</b> 가진 포켓몬과 대화하고 쓰다듬기·열매 주기로 친해지면 기술을 가르쳐 줘요.<br>' +
         Object.keys(specs).map(function (sp) { return '· <b>' + sp + '</b> → ' + specs[sp].join(' '); }).join('<br>') +
         '<br><small>괴력은 <b>폭발·건축·분쇄</b>, 자석은 <b>수납·발전·탐색·리사이클</b>, 액체흡입은 <b>먹보·급수·재배</b> 특기에서도 배울 수 있어요. 타입 조건은 그대로예요.</small><br><small>4 / 12</small>',
-      '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 바다 위에서 수상이동형으로 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. 메인섬 둘레 <b>바다</b>는 기술을 배우기 전에도 바닷가에서 걸어 들어가 자유롭게 헤엄치고 잠수할 수 있어요. <b>윗 호수·폭포·강</b>은 들어갈 수 없고 <b>낚시만</b> 할 수 있어요 — 폭포는 <b>폭포오르기</b> 기술로만 거슬러 오르내려요. 서브섬(바깥섬)은 헤엄쳐 갈 수 없고 선착장의 <b>라프라스 배</b>로만 이동해요. 물 위에는 포켓몬도 들어가거나 나타나지 않고, 물건·가구·건물도 놓을 수 없어요. <b>활공</b>·<b>자석</b> 변신 중에는 바다·강·호수 위를 <b>그대로 날아서</b> 건널 수 있어요(물에 빠지지 않아요). <b>도약</b>·<b>활공</b>은 ★단계가 오를수록 <b>더 높은 자연 고지대·고원·절벽</b>을 넘어가고(도약 1.9→6.3m · 활공 2.4→7.2m), 메인섬 10곳·서브섬 10곳, 모두 <b>폭포 20곳</b>이 있어요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
+      '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 바다 위에서 수상이동형으로 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. 메인섬 둘레 <b>바다</b>는 기술을 배우기 전에도 바닷가에서 걸어 들어가 자유롭게 헤엄치고 잠수할 수 있어요. <b>윗 호수·폭포·강</b>은 들어갈 수 없고 <b>낚시만</b> 할 수 있어요 — 폭포는 <b>폭포오르기</b> 기술로만 거슬러 오르내려요. 서브섬(바깥섬)은 헤엄쳐 갈 수 없고 선착장의 <b>라프라스 배</b>로만 이동해요. 물 위에는 포켓몬도 들어가거나 나타나지 않고, 물건·가구·건물도 놓을 수 없어요. <b>활공</b>·<b>자석</b> 변신 중에는 바다·강·호수 위를 <b>그대로 날아서</b> 건널 수 있어요(물에 빠지지 않아요). <b>도약</b>·<b>활공</b>은 ★단계가 오를수록 <b>더 높은 자연 고지대·고원·절벽</b>을 넘어가고(도약 1.9→6.3m · 활공 2.4→7.2m), 메인섬 6곳·서브섬 9곳, 모두 <b>폭포 15곳</b>이 있어요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
       '<b>⑤ 기술 진화(★)</b><br>기술을 쓸수록 사용 횟수가 쌓이고, 주인공 레벨이 오르면 <b>★2~★5</b>로 진화해요(★2=사용 5회·Lv.3, ★3=15회·Lv.6, ★4=30회·Lv.12, ★5=50회·Lv.20). 조건을 채우면 그 자리에서 바로 진화하고, 단계가 높을수록 효과가 커지는 대신 <b>쿨타임이 한 단계씩 길어져요</b>(★1 6초 → ★5 26초). 쿨타임은 <b>10번 사용할 때매다 1번</b>만 걸려요. 단, <b>이동 기술</b>(수상이동·잠수·활공·구르기·도약·폭포오르기·순간이동)은 ★와 상관없이 <b>쿨타임이 없어요</b>.<br><small>6 / 12</small>',
       '<b>⑥ 재료 가공</b><br>가공은 <b>그 포켓몬의 집(집 안·집 앞)</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요. 길에서 만난 포켓몬과의 대화로는 가공이 열리지 않아요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯, 빈병=유리블록)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥, 타이어=고무타일, 해진 신발=천, 천=밧줄)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석·재활용 철판, 철광석=철사, 구리광석=은, 쓰레기봉투=재활용 벽돌)<br>· <b>물</b> → <b>물대포</b> (점토+모래=진흙, 점토=젖은 점토, 모래=소금, 돌+풀=이끼 낀 돌 — 꾸왁스·꼬부기·라프라스 같은 물 타입의 집)<br>· 얼음·독·에스퍼·고스트·페어리 타입은 네 가공과 맞지 않아 집에서 가공을 하지 않아요.<br>· 분류로 모은 깡통·빈병·해진 신발·타이어·쓰레기봉투도 이 가공으로 <b>재활용 철판·유리블록·고무타일·재활용 벽돌·천·밧줄</b>이 되어 건축에 그대로 쓰여요.<br><small>7 / 12</small>',
       '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 1층 <b>왼쪽 → 오른쪽 → 뒤쪽 방</b>을 차례로 붙인 뒤 2·3층과 지하 창고까지 확장해요(조건을 채우면 문제를 풀고 바로 지어져요).<br><small>8 / 12</small>',
@@ -42719,12 +43090,27 @@ window.GLBCHAR = (function () {
   /* ── 채집 ── */
   /* 나무·바위는 한 번에 사라지지 않고 같은 자리에서 9번까지 캘 수 있다.
      9번을 다 캐면 사라지고, 5분 뒤 다른 자리에 새로 나타난다. */
-  const NODE_MAX = 9;
-  const NODE_RESPAWN_MS = 5 * 60 * 1000;
+  /* 89차 — 나무·바위·풀·꽃·바깥섬 자연물: 총 10회 캔 뒤 소멸 → 3분(180초) 뒤 같은 섬의 다른 자리에 리스폰 */
+  const NODE_MAX = 10;
+  const NODE_RESPAWN_MS = 3 * 60 * 1000;
   function nodeBook(kind) {
-    if (!PS.nodes) PS.nodes = { t: {}, r: {} };
+    if (!PS.nodes) PS.nodes = { t: {}, r: {}, p: {}, f: {} };
     if (!PS.nodes[kind]) PS.nodes[kind] = {};
     return PS.nodes[kind];
+  }
+  function showNodeBadge(icon, name, left) {
+    try {
+      let b = document.getElementById('p3-nodebadge');
+      if (!b) {
+        b = document.createElement('div'); b.id = 'p3-nodebadge';
+        b.style.cssText = 'position:fixed;left:50%;top:16%;transform:translate(-50%,-50%);z-index:8900;padding:7px 16px;border-radius:999px;background:rgba(18,26,40,.88);color:#fff;font-weight:800;font-size:16px;letter-spacing:.2px;pointer-events:none;opacity:0;transition:opacity .16s;box-shadow:0 4px 14px rgba(0,0,0,.28);';
+        document.body.appendChild(b);
+      }
+      b.textContent = icon + ' ' + name + ' ' + left + '/' + NODE_MAX;
+      b.style.opacity = '1';
+      clearTimeout(showNodeBadge._t);
+      showNodeBadge._t = setTimeout(function () { b.style.opacity = '0'; }, 1500);
+    } catch (e) { }
   }
   function nodeHits(kind, i) { return nodeBook(kind)[i] | 0; }
   function nodeUse(kind, i) {
@@ -42770,8 +43156,9 @@ window.GLBCHAR = (function () {
     const i = W.trees.indexOf(t);
     if (i >= 0) {
       const st = nodeUse('t', i);
-      if (st.done) toast('🌳 이 나무는 쓰러졌어요 — 5분 뒤 섬의 다른 자리에 다시 자라요');
-      else toast('🌳 같은 자리에서 ' + st.left + '번 더 캘 수 있어요');
+      showNodeBadge('🌳', '나무', st.left);
+      if (st.done) toast('🌳 0/10 — 이 나무를 다 캤어요! 3분 뒤 이 섬의 다른 자리에 다시 자라요');
+      else toast('🌳 나무 ' + st.left + '/' + NODE_MAX + ' — 같은 자리에서 ' + st.left + '번 더 캘 수 있어요');
     }
     PS.stats.gathered++; saveState(); renderPanel();
   }
@@ -42804,8 +43191,9 @@ window.GLBCHAR = (function () {
     if (r >= 0.85) setTimeout(function () { bigSuccessQuiz('mine', null); }, 260);
     if (near && near.i >= 0) {
       const st = nodeUse('r', near.i);
-      if (st.done) toast('🪨 이 바위는 부서졌어요 — 5분 뒤 섬의 다른 자리에 다시 생겨요');
-      else toast('🪨 같은 자리에서 ' + st.left + '번 더 캘 수 있어요');
+      showNodeBadge('🪨', '바위', st.left);
+      if (st.done) toast('🪨 0/10 — 이 바위를 다 캤어요! 3분 뒤 이 섬의 다른 자리에 다시 생겨요');
+      else toast('🪨 바위 ' + st.left + '/' + NODE_MAX + ' — 같은 자리에서 ' + st.left + '번 더 캘 수 있어요');
     }
     PS.stats.gathered++; saveState(); renderPanel();
   }
@@ -42831,9 +43219,10 @@ window.GLBCHAR = (function () {
       const sp = islandFlowerPick();
       addItem(sp.name, sp.icon || '🌸', 1, { cat: '꽃', key: sp.id });
       if (sp.id) PS.dex.plants[sp.id] = 1;
-      if (fi) { propHide('f', fi.i); }
-      if (sp.rarity >= 4) { toast('✨ 희귀 꽃 ' + sp.name + '을(를) 꺾었어요!'); addExp(8); }
-      else { toast(sp.name + '을(를) 꺾었어요' + (fi ? ' · 10분 뒤 다시 펴요' : '')); addExp(4); }
+      let fLeft = -1, fDone = false;
+      if (fi) { const stF = nodeUse('f', fi.i); fLeft = stF.left; fDone = stF.done; showNodeBadge('🌸', '꽃', fLeft); }
+      if (sp.rarity >= 4) { toast('✨ 희귀 꽃 ' + sp.name + '을(를) 꺾었어요!' + (fi ? (' · ' + fLeft + '/' + NODE_MAX) : '')); addExp(8); }
+      else { toast(sp.name + '을(를) 꺾었어요' + (fi ? (fDone ? ' · 0/10 — 다 꺾었어요! 3분 뒤 이 섬의 다른 자리에 다시 펴요' : ' · ' + fLeft + '/' + NODE_MAX) : '')); addExp(4); }
     } else if (t === T.FOREST) {
       const lfLv = (function () { try { return skillLv('leaf'); } catch (e) { return 1; } })();
       addItem('나뭇잎', '🍃', 1 + rnd(2) + (lfLv >= 3 ? 1 : 0), { cat: '일반' });
@@ -42852,8 +43241,11 @@ window.GLBCHAR = (function () {
     } else {
       addItem('풀', '🌿', 1 + rnd(2), { cat: '일반' });
       const bi = nearList(PROP_BUSHES, 'p', 2.2);
-      if (bi) propHide('p', bi.i);
-      toast('풀을 모았어요');
+      if (bi) {
+        const stB = nodeUse('p', bi.i);
+        showNodeBadge('🌿', '풀', stB.left);
+        toast('풀을 모았어요 · ' + stB.left + '/' + NODE_MAX + (stB.done ? ' — 다 베었어요! 3분 뒤 이 섬의 다른 자리에 다시 자라요' : ''));
+      } else toast('풀을 모았어요');
     }
     PS.stats.gathered++; saveState();
   }
@@ -42904,7 +43296,19 @@ window.GLBCHAR = (function () {
     if (!ch) return;
     const zero = function (mesh, sl) { if (mesh && sl != null) { mesh.setMatrixAt(sl, ZERO_M); mesh.instanceMatrix.needsUpdate = true; } };
     const back = function (mesh, sl, m) { if (mesh && sl != null && m) { mesh.setMatrixAt(sl, m); mesh.instanceMatrix.needsUpdate = true; } };
-    if (arrName === 'palms') { if (hidden) { zero(ch.palmTrunk, it.sl); zero(ch.palmCrown, it.sl); } else { back(ch.palmTrunk, it.sl, it.pmt); back(ch.palmCrown, it.sl, it.pmc); } return; }
+    if (arrName === 'palms') {
+      const parts = function (mesh, base, mats) {
+        if (!mesh || !mats) return;
+        for (let k = 0; k < mats.length; k++) mesh.setMatrixAt(base + k, hidden ? ZERO_M : mats[k]);
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+      parts(ch.palmTrunk, it.sl, it.pmt ? [it.pmt] : null);
+      parts(ch.palmBase, it.sl, it.pmb ? [it.pmb] : null);
+      parts(ch.palmCrown, it.sl * 8, it.pmf || null);
+      parts(ch.palmNuts, it.sl * 3, it.pmn || null);
+      parts(ch.palmRings, it.sl * 4, it.pmr || null);
+      return;
+    }
     if (arrName === 'crystals') { if (hidden) zero(ch.shards, it.sl); else back(ch.shards, it.sl, it.pm); return; }
     if (arrName === 'mush') { if (hidden) { zero(ch.berries, it.sl); zero(ch.stems, it.sl2); } else { back(ch.berries, it.sl, it.pm); back(ch.stems, it.sl2, it.pm2); } return; }
     if (arrName === 'crops' || arrName === 'deco') { if (hidden) zero(ch.berries, it.sl); else back(ch.berries, it.sl, it.pm); return; }
@@ -42915,6 +43319,64 @@ window.GLBCHAR = (function () {
     goneN()[arrName + '#' + i] = Date.now() + RESPAWN_MS;
     natShow(arrName, i, true);
     saveState();
+  }
+  /* 89차 — 바깥섬 자연물도 10회 캔 뒤 소멸 → 3분 뒤 '이 섬'의 다른 안전한 땅에 리스폰 */
+  function natBook(arrName) { if (!PS.natHits) PS.natHits = {}; if (!PS.natHits[arrName]) PS.natHits[arrName] = {}; return PS.natHits[arrName]; }
+  function natHitUse(arrName, i) {
+    const nb = natBook(arrName); const n = (nb[i] | 0) + 1;
+    if (n >= NODE_MAX) { delete nb[i]; natDeplete(arrName, i); return { left: 0, done: true }; }
+    nb[i] = n; return { left: NODE_MAX - n, done: false };
+  }
+  function natDeplete(arrName, i) {
+    const it = (W[arrName] || [])[i]; if (!it) return;
+    const spot = findNatSpot(arrName, i);
+    goneN()[arrName + '#' + i] = Date.now() + RESPAWN_MS;
+    if (spot) moveNatItem(arrName, i, spot.x, spot.z);
+    natShow(arrName, i, true);
+    saveState();
+  }
+  function findNatSpot(arrName, i) {
+    const arr = W[arrName] || []; const it = arr[i]; if (!it) return null;
+    const area = sameIslandArea(it.x, it.y);
+    const mask = area.mask;
+    const okType = [T.GRASS, T.MEADOW, T.FOREST, T.SAND, T.FLOWER, T.ROCK];
+    if (arrName === 'reeds' || arrName === 'corals') okType.push(T.SHORE);
+    for (let tries = 0; tries < 320; tries++) {
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * area.rad;
+      const x = area.cx + Math.cos(a) * rr, z = area.cz + Math.sin(a) * rr;
+      if (x < 3 || z < 3 || x > SIZE - 4 || z > SIZE - 4) continue;
+      const ix = Math.floor(x), iz = Math.floor(z); const ii = W.at(ix, iz); if (ii < 0) continue;
+      if (ISL_MASK[ii] !== mask) continue;
+      if (W.isWater(x, z)) continue;
+      if (W.block[ii] || blockedStep(x, z)) continue;
+      if (okType.indexOf(W.type[ii]) < 0) continue;
+      if (natSpotBlocked(x, z, arrName, i)) continue;
+      if (Math.hypot(x - it.x, z - it.y) < 2.6) continue;
+      if (Math.hypot(x - P.pos.x, z - P.pos.z) < 5) continue;
+      return { x: Math.floor(x) + 0.25 + Math.random() * 0.5, z: Math.floor(z) + 0.25 + Math.random() * 0.5 };
+    }
+    return null;
+  }
+  function moveNatItem(arrName, i, x, z) {
+    const it = (W[arrName] || [])[i]; if (!it) return;
+    const oldKey = it.ck;
+    if (oldKey && PRE[oldKey]) {
+      const rec = PRE[oldKey];
+      Object.keys(rec).forEach(function (kk) {
+        const list = rec[kk]; if (!Array.isArray(list)) return;
+        for (let q = list.length - 1; q >= 0; q--) { const e = list[q]; if (e && e.i === i && e.m === arrName) list.splice(q, 1); }
+      });
+    }
+    it.x = x; it.y = z; it.ck = pkey(x, z); it.sl = null; it.sl2 = null;
+    it.pm = null; it.pmt = null; it.pmc = null; it.pm2 = null;
+    const nk = it.ck;
+    const rec2 = PRE[nk] || (PRE[nk] = { t: [], r: [], f: [], b: [], w: [], o: [], b2: [], ms: [], l: [] });
+    const slot = arrName === 'palms' ? 'l' : (arrName === 'tufts' || arrName === 'reeds' || arrName === 'corals') ? 'w'
+      : arrName === 'crystals' ? 'o' : arrName === 'mush' ? 'ms' : 'b2';
+    if (!rec2[slot]) rec2[slot] = [];
+    rec2[slot].push({ m: arrName, i: i });
+    if (oldKey) dropPropChunk(oldKey);
+    dropPropChunk(nk);
   }
   function natRevive(now) {
     const g = goneN();
@@ -42979,9 +43441,9 @@ window.GLBCHAR = (function () {
     }
     addItem(sp.name, sp.icon || '🌾', 1 + rnd(2), { cat: '작물' });
     if (sp.id) PS.dex.plants[sp.id] = 1;
-    if (sp.rarity >= 4) { toast('✨ 희귀 작물 ' + sp.name + '을(를) 수확했어요!'); addExp(8); }
-    else { toast(sp.name + '을(를) 수확했어요'); addExp(2); }
-    natHide('crops', n.i);
+    const stC = natHitUse('crops', n.i); showNodeBadge('🌾', '작물', stC.left);
+    if (sp.rarity >= 4) { toast('✨ 희귀 작물 ' + sp.name + '을(를) 수확했어요! · ' + stC.left + '/' + NODE_MAX + (stC.done ? ' — 다 땄어요! 3분 뒤 이 섬의 다른 자리에 다시 자라요' : '')); addExp(8); }
+    else { toast(sp.name + '을(를) 수확했어요 · ' + stC.left + '/' + NODE_MAX + (stC.done ? ' — 다 땄어요! 3분 뒤 이 섬의 다른 자리에 다시 자라요' : '')); addExp(2); }
     PS.stats.gathered++; bumpStat('harvest'); saveState();
   }
   function shakePalmNode(n) {
@@ -42993,8 +43455,8 @@ window.GLBCHAR = (function () {
     addItem('야자열매', '🥥', 1 + rnd(2), { cat: '과일' });
     if (Math.random() < 0.55) addItem('나뭇가지', '🪵', 1 + rnd(2), { cat: '나무' });
     if (Math.random() < 0.15) addItem('별조각', '⭐', 1, {});
-    toast('🌴 야자수에서 야자열매를 얻었어요');
-    natHide('palms', n.i);
+    const stP = natHitUse('palms', n.i); showNodeBadge('🌴', '야자수', stP.left);
+    toast('🌴 야자수에서 야자열매를 얻었어요 · ' + stP.left + '/' + NODE_MAX + (stP.done ? ' — 다 캤어요! 3분 뒤 이 섬의 다른 자리에 다시 자라요' : ''));
     PS.stats.gathered++; saveState();
   }
   function mineCrystalNode(n) {
@@ -43013,7 +43475,8 @@ window.GLBCHAR = (function () {
     else if (r < 0.97) { addItem('금광석', '🪙', 1, {}); toast('금광석을 캤어요!!'); }
     else { addItem('보석', '💍', 1, {}); toast('💍 보석을 캤어요!'); }
     if (T2.oreIsle && Math.random() < 0.4) { addItem('별조각', '⭐', 1, {}); }
-    natHide('crystals', n.i);
+    const stY = natHitUse('crystals', n.i); showNodeBadge('💎', '광맥', stY.left);
+    toast('광맥 ' + stY.left + '/' + NODE_MAX + (stY.done ? ' — 다 캤어요! 3분 뒤 이 섬의 다른 자리에 다시 생겨요' : ''));
     PS.stats.gathered++; saveState();
   }
   function harvestNatureNode(n) {
@@ -43052,7 +43515,8 @@ window.GLBCHAR = (function () {
       addItem(m[0], m[1], 1, { cat: '일반' });
       toast(m[0] + '을(를) 주웠어요');
     }
-    natHide(n.arr, n.i);
+    const stNt = natHitUse(n.arr, n.i); showNodeBadge('🍃', '자연물', stNt.left);
+    toast('채집 ' + stNt.left + '/' + NODE_MAX + (stNt.done ? ' — 다 캤어요! 3분 뒤 이 섬의 다른 자리에 다시 나요' : ''));
     PS.stats.gathered++; saveState();
   }
   /* 지금 발밑에서 캘 수 있는 바깥섬 자연물 (가장 가까운 것) */
@@ -55662,7 +56126,7 @@ window.GLBCHAR = (function () {
     water: '식물에 물 주기 · 물 타입 포켓몬 집에서 가공(진흙·소금·이끼 낀 돌)',
     surf: '바다 위를 수상이동형으로 달려요 (메인섬 바다 둘레는 기술 전에도 헤엄칠 수 있어요)',
     dive: '🫧 버튼으로 심해까지 잠수 (메인섬 바다에서 기술 전에도 가능)',
-    waterfall: '폭포 아래·꼭대기에서 쓰면 물줄기를 타고 오르내려요 (메인섬 10곳·서브섬 10곳, 모두 20곳)',
+    waterfall: '폭포 아래·꼭대기에서 쓰면 물줄기를 타고 오르내려요 (메인섬 6곳·서브섬 9곳, 모두 15곳)',
     leaf: '정원·풀 가꾸기(채집량 상승)',
     cut: '나무 베기(목재)',
     till: '밭 만들기 · ★ 흔적에서 유물·화석 발굴',
@@ -55743,7 +56207,7 @@ window.GLBCHAR = (function () {
         '포켓몬마다 <b>특기</b>와 <b>타입</b>이 있어요. 그 기술의 <b>특기와 타입을 모두</b> 가진 포켓몬과 <b>대화 → 쓰다듬기 → 열매 주기</b>로 친해진 뒤, 대화창의 <b>「✨ 기술 배우기(문제 풀기)」</b>를 누르면 <b>학습 문제</b>가 나와요. 문제를 맞히면 기술을 배워요.<br><br>' +
         '<b>어떤 포켓몬이 어떤 기술을?</b><br>' +
         guideSkillTable() + '<br>' +
-        '<small>🏞️ <b>폭포오르기</b>는 섬 곳곳의 <b>폭포(메인섬 10곳·서브섬 10곳, 모두 20곳)</b> 아래에서 쓰면 물줄기를 타고 절벽 위 고원으로 올라가요. 월드맵(🗺️)의 <b>파란 폭포 표식</b>에서 위치를 확인해요.</small><br>' +
+        '<small>🏞️ <b>폭포오르기</b>는 섬 곳곳의 <b>폭포(메인섬 6곳·서브섬 9곳, 모두 15곳)</b> 아래에서 쓰면 물줄기를 타고 절벽 위 고원으로 올라가요. 월드맵(🗺️)의 <b>파란 폭포 표식</b>에서 위치를 확인해요.</small><br>' +
         '<small>🦘 <b>도약</b>·🪶 <b>활공</b>은 ★단계가 오를수록 <b>더 높은 자연 고지대·고원·절벽</b>을 넘고 올라가요(도약 1.9→6.3m · 활공 2.4→7.2m).</small><br><br>' +
         '<b>변신은 어떻게 하나요?</b><br>' +
         '기술을 배우면 오른쪽 <b>✨ 기술</b> 창에 버튼이 생겨요. 누르면 <b>그 기술을 쓰는 모습으로 변신</b>하고, <b>🟣(메타몽 버튼)</b>을 누를 때까지 유지돼요. 변신 중에는 그 기술만 쓸 수 있어요.<br><br>' +
@@ -55965,7 +56429,7 @@ window.GLBCHAR = (function () {
         '· 맞히면 <b>보상 2배 · 은광석/희귀 화석 확정 · 반짝이(이로치) 확률 UP</b>. 틀려도 도망가지 않고 기본 보상은 그대로예요.<br><br>' +
         '<b>🎓 ② 주민 퀴즈 부탁 & 단짝</b><br>' +
         '· 주민·캠핑 손님과 대화하면 <b>🎓 퀴즈 부탁</b>이 보여요(하루 한 번). 맞히면 숨은 레시피나 가구를 받아요.<br>' +
-        '· 친밀도가 <b>4</b>가 되면 단짝 — <b>🐾 함께 다니기</b>로 따라오게 하면 <b>물 주기·채집</b>을 대신 도와줘요.<br><br>' +
+        '· 친밀도가 <b>4</b>가 되면 단짝이 돼요. 단짝은 <b>기본으로는 따라오지 않고</b> 자유롭게 지내다가, 대화에서 <b>🐾 함께 다니기</b>를 누르면 그때부터 따라다니며 <b>물 주기·채집</b>을 도와줘요.<br><br>' +
         '<b>🪨 ③ 고대 석판 해독</b><br>' +
         '· 광장·안내소·상점·박물관·캠핑장 근처에 <b>석판 5개</b>가 있어요. 다가가 <b>🪨 고대 석판 해독</b>을 누르고 그 과목 문제를 맞히면 해독!<br>' +
         '· 5개를 모두 해독하면 섬에서 <b>가장 높은 곳</b>에 빛기둥이 서고 <b>환상 포켓몬 뮤</b>가 강림해요 — 만나면 특별한 선물!<br>' +
@@ -56378,6 +56842,7 @@ window.GLBCHAR = (function () {
     INT.walls = null; INT.rooms = null;          /* 77차 — 벽 감추기·방 사각형도 함께 정리 */
     INT.ambient = null; INT.wallPanes = [];      /* 83차 — 실내 밝기 손잡이 정리 */
     INT.homeWin = null;                          /* 7C — 집 창문 햇살 손잡이 정리 */
+    INT_WINS.length = 0;                         /* 89차 — 확장 방 창문 손잡이 정리 */
     try { intOutLights(null); } catch (eOL) { }  /* 바깥 조명 되돌리기 */
     if (INT.root && G) G.scene.remove(INT.root);
     INT.root = null;
@@ -57464,8 +57929,66 @@ window.GLBCHAR = (function () {
     root.add(g);
     INT.homeWin = { group: g, glassMat: glassMat, beamMats: beamMats, light: light };
   }
+  /* ══════════ 89차 — 우리 집 확장 방(1층 좌·우·뒤 방, 2층 침실, 3층 다락방) 창문 ══════════
+     기본 집 창문과 같은 틀·유리·커튼·햇살 기둥 톤으로, 문·벽지·기본 가구(낮은 것)와 겹치지 않는
+     벽면 중앙·상단(y≈3.05)에만 단다. 지하 창고(-1층)는 달지 않는다. */
+  var INT_WINS = [];
+  function intAddWindow(RG, face, px, pz, oy, room, lit) {
+    /* face: 'w'|'e'|'n'|'s' — 그 벽이 방 안쪽을 바라보는 방향. (px,pz)는 벽 안쪽 면의 창 중심. */
+    const WW2 = 1.32, WH2 = 2.2;
+    const ry = face === 'w' ? Math.PI / 2 : face === 'e' ? -Math.PI / 2 : face === 's' ? Math.PI : 0;
+    const g = new THREE.Group(); g.name = 'room-window-' + face;
+    const glassMat = new THREE.MeshBasicMaterial({ color: 0xBFE4F5, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(WW2, WH2), glassMat);
+    glass.position.set(0, 0, 0.02); glass.renderOrder = 2; g.add(glass);
+    const frameMat = E3D.toon(0xF4E8D0);
+    const bar = function (w2, h2, d2, x2, y2, z2) { const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), frameMat); m.position.set(x2, y2, z2); g.add(m); };
+    bar(WW2 + 0.34, 0.14, 0.14, 0, WH2 / 2 + 0.07, 0.05);
+    bar(WW2 + 0.34, 0.14, 0.14, 0, -WH2 / 2 - 0.07, 0.05);
+    bar(0.14, WH2 + 0.28, 0.14, -WW2 / 2 - 0.07, 0, 0.05);
+    bar(0.14, WH2 + 0.28, 0.14, WW2 / 2 + 0.07, 0, 0.05);
+    bar(0.07, WH2, 0.10, 0, 0, 0.06);
+    bar(WW2, 0.07, 0.10, 0, 0.08, 0.06);
+    bar(WW2 + 0.52, 0.10, 0.32, 0, -WH2 / 2 - 0.18, 0.12);
+    /* 커튼 — 양옆 부드러운 천 */
+    const curtMat = new THREE.MeshToonMaterial({ color: 0xFFF8EC, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+    [-WW2 / 2 - 0.24, WW2 / 2 + 0.24].forEach(function (cx2) {
+      const cm = new THREE.Mesh(new THREE.PlaneGeometry(0.34, WH2 + 0.55), curtMat);
+      cm.position.set(cx2, 0.02, 0.10); g.add(cm);
+    });
+    /* 햇살 기둥 2겹 — 창에서 방 안 바닥으로 기울어 떨어지는 반투명 빛 */
+    const bTex = homeBeamTex();
+    const beamMats = [];
+    const makeBeam = function (xA0, xA1, xF0, xF1, zF0, zF1, op) {
+      const geo = new THREE.BufferGeometry();
+      const p0 = [xA0, WH2 * 0.48, 0.06], p1 = [xA1, WH2 * 0.48, 0.06];
+      const p2 = [xF1, -oy + 0.08, zF1], p3 = [xF0, -oy + 0.08, zF0];
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]], 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeVertexNormals();
+      const mat = new THREE.MeshBasicMaterial({ map: bTex, color: 0xFFF2CC, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+      const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 5; g.add(mesh); beamMats.push(mat); return mesh;
+    };
+    makeBeam(-WW2 * 0.42, WW2 * 0.42, -WW2 * 0.55, WW2 * 0.30, 0.30, 2.15, 0.15);
+    makeBeam(-WW2 * 0.30, WW2 * 0.30, -WW2 * 0.40, WW2 * 0.20, 0.50, 1.80, 0.09);
+    /* 방마다 대표 창문 1개에만 은은한 창가 간접광을 둔다(조명 수 절약) */
+    let light = null;
+    if (lit) {
+      light = new THREE.PointLight(0xFFE4B8, 0.30, 8, 2);
+      light.position.set(0, 0.2, 1.1); g.add(light);
+    }
+    g.position.set(px, oy, pz);
+    g.rotation.y = ry;
+    RG.add(g);
+    INT_WINS.push({ group: g, glassMat: glassMat, beamMats: beamMats, light: light, room: room || 'main', face: face });
+    return g;
+  }
+  function intWinsForHome(face, px, pz, room, lit) {
+    /* 벽 안쪽 면에 붙이도록 0.12 안쪽으로 */
+    try { intAddWindow(INT.roomGroups[room] || INT.roomGroups.main, face, px, pz, 3.05, room, lit); } catch (eW89) { }
+  }
   function intHomeWinSync() {
-    const hw = INT.homeWin; if (!hw) return;
+    const hw = INT.homeWin; if (!hw) { intWinsSyncAll(); return; }
     let hour = 12; try { hour = gameHour(); } catch (e) { }
     let day = 1, warm = 0;
     if (hour < 5 || hour >= 21) day = 0.22;
@@ -57484,6 +58007,32 @@ window.GLBCHAR = (function () {
       m.color.setHex((hour >= 21 || hour < 5) ? 0xBFD2FF : (warm > 0.5 ? 0xFFD9A8 : 0xFFF2CC));
     });
     hw.glassMat.color.setHex((hour >= 21 || hour < 5) ? 0x5A6FA8 : (warm > 0.5 ? 0xFFD0A0 : 0xBFE4F5));
+    intWinsSyncAll();
+  }
+  var __winSyncHour = -1;
+  function intWinsSyncAll() {
+    if (!INT_WINS.length) return;
+    let hour = 12; try { hour = gameHour(); } catch (e) { }
+    let day = 1, warm = 0;
+    if (hour < 5 || hour >= 21) day = 0.22;
+    else if (hour < 8) { day = 0.72; warm = 0.7; }
+    else if (hour >= 17) { day = 0.80; warm = 0.85; }
+    let anyOn = true;
+    try {
+      const k = (typeof intCurRoomKey === 'function' ? intCurRoomKey() : 'main') || 'main';
+      if (INT_CEIL.rooms && INT_CEIL.rooms[k]) anyOn = intRoomLightOn(INT.id, k);
+    } catch (e2) { }
+    const bop = (anyOn ? 0.15 : 0.21) * (day < 0.3 ? 0.45 : (warm > 0.5 ? 0.95 : 1.0));
+    const gcol = (hour >= 21 || hour < 5) ? 0x5A6FA8 : (warm > 0.5 ? 0xFFD0A0 : 0xBFE4F5);
+    const bcol = (hour >= 21 || hour < 5) ? 0xBFD2FF : (warm > 0.5 ? 0xFFD9A8 : 0xFFF2CC);
+    INT_WINS.forEach(function (w) {
+      if (w.light) {
+        w.light.intensity = (anyOn ? 0.20 : 0.34) * (0.42 + 0.58 * day);
+        w.light.color.setHex((hour >= 21 || hour < 5) ? 0xB9CCFF : (warm > 0.5 ? 0xFFD4A0 : 0xFFE7BF));
+      }
+      w.beamMats.forEach(function (m, i) { m.opacity = bop * (i === 0 ? 1 : 0.62); m.color.setHex(bcol); });
+      w.glassMat.color.setHex(gcol);
+    });
   }
 
   function intCeilBuild(id, rooms, RG, WH, wingLights, mainLamp) {
@@ -57841,6 +58390,39 @@ window.GLBCHAR = (function () {
             paper(pcs3 - 0.12, WH, (DOOR_W / 2 + pcs3 / 2), WH / 2, -ROOM.d / 2 - 0.106, Math.PI, wtab);
           }
         });
+        RGC = RG.main;
+      }
+    }
+    /* ══════════ 89차 — 우리 집 확장 방 창문 배치 ══════════
+       1층 좌·우·뒤 방: 바깥 벽 3면(본채와 맞닿은 문 쪽 벽 제외) 중앙·상단 / 2·3층: 본채 서·동·북 벽.
+       지하 창고(-1층)는 달지 않는다. */
+    if (id === 'home') {
+      const FLW = (INT.floor || 1);
+      if (FLW === 1 && anyWing) {
+        ['w', 'e', 'n'].forEach(function (sd) {
+          if (!WING_ON[sd]) return;
+          const r = RWR[sd];
+          const cwx = (r.x0 + r.x1) / 2, cwz = (r.z0 + r.z1) / 2;
+          if (sd === 'w') {
+            intWinsForHome('w', r.x0 + 0.12, cwz, 'w', true);     /* 바깥(서) 벽 */
+            intWinsForHome('n', cwx, r.z0 + 0.12, 'w', false);    /* 뒤(북) 벽 */
+            intWinsForHome('s', cwx, r.z1 - 0.12, 'w', false);    /* 앞(남) 벽 */
+          } else if (sd === 'e') {
+            intWinsForHome('e', r.x1 - 0.12, cwz, 'e', true);     /* 바깥(동) 벽 */
+            intWinsForHome('n', cwx, r.z0 + 0.12, 'e', false);
+            intWinsForHome('s', cwx, r.z1 - 0.12, 'e', false);
+          } else {
+            intWinsForHome('n', cwx, r.z0 + 0.12, 'n', true);     /* 뒤(북) 벽 */
+            intWinsForHome('w', r.x0 + 0.12, cwz, 'n', false);    /* 왼(서) 벽 */
+            intWinsForHome('e', r.x1 - 0.12, cwz, 'n', false);    /* 오른(동) 벽 */
+          }
+        });
+        RGC = RG.main;
+      } else if (FLW >= 2) {
+        /* 2층 침실 · 3층 다락방 — 본채 서·동·북 벽 (1층 서쪽 창문과 같은 자리 톤) */
+        intWinsForHome('w', -ROOM.w / 2 + 0.12, -2.35, 'main', true);
+        intWinsForHome('e', ROOM.w / 2 - 0.12, -2.35, 'main', false);
+        intWinsForHome('n', 0, -ROOM.d / 2 + 0.12, 'main', false);
         RGC = RG.main;
       }
     }
@@ -61397,18 +61979,21 @@ window.GLBCHAR = (function () {
     sched(next);
   }
 
-  /* ── 변신 링 효과: 보라(#a855f7)·하늘색(#38bdf8) 이중 토러스 + 반짝이 ── */
+  /* ── 변신 링 효과: 보라(#a855f7)·하늘색(#38bdf8) 이중 토러스 + 반짝이 ──
+     89차 — 변신할 때마다 링 4개·반짝이 18개·재질 22개를 새로 만들고 버리던 비용 제거:
+     처음 한 번만 만들어 두고(풀) spawn 때는 값·visible 만 되돌린다. */
   var TF_RINGS = [];
-  function spawnTfRings(opt) {
-    if (!playerObj || !G || G.fallback) return;
-    opt = opt || {};
+  var TF_RING_POOL = null;
+  function ensureTfRingPool() {
+    if (!playerObj) return null;
+    if (TF_RING_POOL && TF_RING_POOL.parent === playerObj) return TF_RING_POOL;
+    if (TF_RING_POOL && TF_RING_POOL.parent) { try { TF_RING_POOL.parent.remove(TF_RING_POOL); } catch (e) { } }
     var grp = new THREE.Group();
     grp.position.set(0, 0.02, 0);
     var cols = [0x9B4DFF, 0x22C3FF];
     var list = [];
     cols.forEach(function (col, ci) {
       for (var k = 0; k < 2; k++) {
-        /* k=0 선명한 색 고리, k=1 부드러운 발광 고리 */
         var glow = k === 1;
         var m = new THREE.MeshBasicMaterial({
           color: col, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
@@ -61423,61 +62008,79 @@ window.GLBCHAR = (function () {
         list.push({ mesh: ring, glow: glow, delay: ci * 0.12 + k * 0.10, dur: 0.82 + k * 0.2, y0: 0.04 + ci * 0.02, rise: 1.15 + ci * 0.35, spin: (k ? 1 : -1) * (1.2 + ci * 0.6) });
       }
     });
-    /* 반짝이 — 위로 떠오르며 사라지는 작은 마름모 */
     var sparks = [];
     for (var i = 0; i < 18; i++) {
       var col2 = i % 2 ? 0x38BDF8 : 0xA855F7;
       var sm = new THREE.MeshBasicMaterial({ color: col2, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
       var sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.035 + (i % 3) * 0.012, 0), sm);
-      var a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
-      var rad = 0.32 + Math.random() * 0.22;
-      sp.position.set(Math.cos(a) * rad, 0.12 + Math.random() * 0.5, Math.sin(a) * rad);
+      sp.visible = false;
       grp.add(sp);
-      sparks.push({ mesh: sp, a: a, rad: rad, rise: 0.9 + Math.random() * 0.8, t0: Math.random() * 0.18 });
+      sparks.push({ mesh: sp, a: (i / 18) * Math.PI * 2, rad: 0.42, rise: 1.0, t0: 0 });
     }
-    grp.userData = { keep: true, t: 0, t0: performance.now(), list: list, sparks: sparks, life: opt.life || 1.45 };
+    grp.visible = false;
+    grp.userData = { keep: true, t: 0, t0: 0, list: list, sparks: sparks, life: 1.45, pool: 1 };
     playerObj.add(grp);
-    TF_RINGS.push(grp);
+    TF_RING_POOL = grp;
+    return grp;
+  }
+  function spawnTfRings(opt) {
+    if (!playerObj || !G || G.fallback) return;
+    opt = opt || {};
+    var grp = ensureTfRingPool();
+    if (!grp) return;
+    grp.userData.t0 = performance.now();
+    grp.userData.t = 0;
+    grp.userData.life = opt.life || 1.45;
+    grp.visible = true;
+    grp.position.set(0, 0.02, 0);
+    grp.userData.list.forEach(function (r) { r.mesh.visible = false; r.mesh.scale.setScalar(0.5); r.mesh.material.opacity = 0; });
+    grp.userData.sparks.forEach(function (s2, i2) {
+      s2.a = (i2 / 18) * Math.PI * 2 + Math.random() * 0.3;
+      s2.rad = 0.32 + Math.random() * 0.22;
+      s2.rise = 0.9 + Math.random() * 0.8;
+      s2.t0 = Math.random() * 0.18;
+      s2.mesh.visible = false; s2.mesh.material.opacity = 0;
+    });
+    if (TF_RINGS.indexOf(grp) < 0) TF_RINGS.push(grp);
     window.__ringprobe = function () {
-      return TF_RINGS.map(function (g) { return { t: +g.userData.t.toFixed(2), life: g.userData.life, rings: g.userData.list.map(function (r) { return { y: +r.mesh.position.y.toFixed(2), s: +r.mesh.scale.x.toFixed(2), op: +r.mesh.material.opacity.toFixed(2), vis: r.mesh.visible }; }) }; });
+      return [grp].map(function (g) { return { t: +g.userData.t.toFixed(2), life: g.userData.life, rings: g.userData.list.map(function (r) { return { y: +r.mesh.position.y.toFixed(2), s: +r.mesh.scale.x.toFixed(2), op: +r.mesh.material.opacity.toFixed(2), vis: r.mesh.visible }; }) }; });
     };
-    if (TF_RINGS.length > 4) { var old = TF_RINGS.shift(); if (old.parent) old.parent.remove(old); }
     if (window.SND && SND.tap && opt.sound !== false) { try { SND.tap(); } catch (e) { } }
   }
   function updateTfRings(dt) {
-    for (var i = TF_RINGS.length - 1; i >= 0; i--) {
-      var g = TF_RINGS[i];
-      var u = g.userData;
-      /* 프레임이 느린 기기에서도 같은 속도로 퍼지도록 실제 시간으로 센다 */
-      u.t = (performance.now() - u.t0) / 1000;
-      for (var j = 0; j < u.list.length; j++) {
-        var r = u.list[j];
-        var p = (u.t - r.delay) / r.dur;
-        if (p < 0) { r.mesh.visible = false; continue; }
-        if (p > 1) { r.mesh.visible = false; continue; }
-        r.mesh.visible = true;
-        var s = 0.5 + p * 2.3;
-        r.mesh.scale.setScalar(s);
-        r.mesh.position.y = r.y0 + p * r.rise;
-        r.mesh.rotation.z = u.t * r.spin;
-        r.mesh.material.opacity = (1 - p) * (p < 0.15 ? p / 0.15 : 1) * (r.glow ? 0.38 : 1.0);
-      }
-      for (var k = 0; k < u.sparks.length; k++) {
-        var s2 = u.sparks[k];
-        var q = (u.t - s2.t0) / Math.max(0.5, u.life - 0.2);
-        if (q < 0) { s2.mesh.visible = false; continue; }
-        if (q > 1) { s2.mesh.visible = false; continue; }
-        s2.mesh.visible = true;
-        var rr = s2.rad * (1 + q * 0.5);
-        s2.mesh.position.set(Math.cos(s2.a + u.t * 1.2) * rr, 0.12 + q * s2.rise, Math.sin(s2.a + u.t * 1.2) * rr);
-        s2.mesh.material.opacity = (1 - q) * 0.9;
-        s2.mesh.rotation.y = u.t * 4; s2.mesh.rotation.x = u.t * 3;
-      }
-      if (u.t >= u.life) {
-        if (g.parent) g.parent.remove(g);
-        try { g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } catch (e) { }
-        TF_RINGS.splice(i, 1);
-      }
+    var g = TF_RING_POOL;
+    if (!g || !g.visible) return;
+    var u = g.userData;
+    /* 프레임이 느린 기기에서도 같은 속도로 퍼지도록 실제 시간으로 센다 */
+    u.t = (performance.now() - u.t0) / 1000;
+    for (var j = 0; j < u.list.length; j++) {
+      var r = u.list[j];
+      var p = (u.t - r.delay) / r.dur;
+      if (p < 0) { r.mesh.visible = false; continue; }
+      if (p > 1) { r.mesh.visible = false; continue; }
+      r.mesh.visible = true;
+      var sc = 0.5 + p * 2.3;
+      r.mesh.scale.setScalar(sc);
+      r.mesh.position.y = r.y0 + p * r.rise;
+      r.mesh.rotation.z = u.t * r.spin;
+      r.mesh.material.opacity = (1 - p) * (p < 0.15 ? p / 0.15 : 1) * (r.glow ? 0.38 : 1.0);
+    }
+    for (var k = 0; k < u.sparks.length; k++) {
+      var s2 = u.sparks[k];
+      var q = (u.t - s2.t0) / Math.max(0.5, u.life - 0.2);
+      if (q < 0) { s2.mesh.visible = false; continue; }
+      if (q > 1) { s2.mesh.visible = false; continue; }
+      s2.mesh.visible = true;
+      var rr = s2.rad * (1 + q * 0.5);
+      s2.mesh.position.set(Math.cos(s2.a + u.t * 1.2) * rr, 0.12 + q * s2.rise, Math.sin(s2.a + u.t * 1.2) * rr);
+      s2.mesh.material.opacity = (1 - q) * 0.9;
+      s2.mesh.rotation.y = u.t * 4; s2.mesh.rotation.x = u.t * 3;
+    }
+    if (u.t >= u.life) {
+      g.visible = false;
+      u.list.forEach(function (r2) { r2.mesh.visible = false; });
+      u.sparks.forEach(function (s3) { s3.mesh.visible = false; });
+      var at = TF_RINGS.indexOf(g); if (at >= 0) TF_RINGS.splice(at, 1);
     }
   }
 
@@ -61559,23 +62162,66 @@ window.GLBCHAR = (function () {
     absorb: { label: '액체흡입', icon: '🧽' },
     waterfall: { label: '폭포오르기', icon: '🏞️' }
   };
+  /* 89차 — 변신 파츠 재질·지오메트리는 처음 한 번만 만들고(캐시), 리그가 있으면 새로 만들지 않고
+     바뀐 부모(머리·몸통·손)에 다시 붙이기만 한다(변신 시 프레임 끊김 제거). */
+  var TF_RIG_M = null;
+  function tfRigMats() {
+    if (TF_RIG_M) return TF_RIG_M;
+    TF_RIG_M = {
+      white: new THREE.MeshToonMaterial({ color: 0xFFFFFF }),
+      leafG: new THREE.MeshToonMaterial({ color: 0x5FBF4A }),
+      leafD: new THREE.MeshToonMaterial({ color: 0x3E8F38 }),
+      waterG: new THREE.MeshToonMaterial({ color: 0x5EC4F2 }),
+      waterD: new THREE.MeshToonMaterial({ color: 0x2E86C8 }),
+      rockG: new THREE.MeshToonMaterial({ color: 0x9A9488 }),
+      rockD: new THREE.MeshToonMaterial({ color: 0x7A7468 }),
+      fireG: new THREE.MeshToonMaterial({ color: 0xF2762E }),
+      fireY: new THREE.MeshToonMaterial({ color: 0xFFD44F }),
+      sparkG: new THREE.MeshBasicMaterial({ color: 0xFFE9A8 }),
+      wingG: new THREE.MeshToonMaterial({ color: 0xF6FBFF }),
+      cone5: new THREE.ConeGeometry(0.055, 0.17, 5),
+      cone7: new THREE.ConeGeometry(0.07, 0.24, 4),
+      coneF: new THREE.ConeGeometry(0.055, 1, 6),
+      rod: new THREE.BoxGeometry(0.02, 0.13, 0.02),
+      octa: new THREE.OctahedronGeometry(0.045, 0),
+      dfCone: new THREE.ConeGeometry(0.09, 0.30, 4),
+      tailCone: new THREE.ConeGeometry(0.13, 0.30, 4),
+      wingCone: new THREE.ConeGeometry(0.16, 0.62, 4),
+      ring: new THREE.TorusGeometry(0.46, 0.035, 6, 30),
+      ringMat: new THREE.MeshBasicMaterial({ color: 0xD8B0FF, transparent: true, opacity: 0.9 }),
+      auraGeo: new THREE.RingGeometry(0.30, 0.42, 26),
+      auraMat: new THREE.MeshBasicMaterial({ color: 0xFFC46A, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+      eAuraGeo: new THREE.TorusGeometry(0.34, 0.02, 5, 26),
+      fist: new THREE.DodecahedronGeometry(0.115, 0),
+      knuckle: new THREE.SphereGeometry(0.075, 8, 6),
+      web: new THREE.SphereGeometry(0.075, 10, 8),
+      vine: new THREE.TorusGeometry(0.062, 0.018, 5, 12),
+      lf2: new THREE.ConeGeometry(0.035, 0.11, 4),
+      burstGeo: new THREE.RingGeometry(0.10, 0.22, 24),
+      burstMat: new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    };
+    return TF_RIG_M;
+  }
   function ensureTransformRig(ch) {
     ch = ch || playerChar;
     if (!ch || ch !== playerChar || !ch.parts || !ch.parts.head) return TFX.rig;
-    if (TFX.rig && TFX.rig.ch === ch && TFX.rig.head && TFX.rig.head.parent) return TFX.rig;
-    var rig = { ch: ch, head: null, back: null, hands: [], items: [] };
     var P2 = ch.parts;
-    var white = new THREE.MeshToonMaterial({ color: 0xFFFFFF });
-    var leafG = new THREE.MeshToonMaterial({ color: 0x5FBF4A });
-    var leafD = new THREE.MeshToonMaterial({ color: 0x3E8F38 });
-    var waterG = new THREE.MeshToonMaterial({ color: 0x5EC4F2 });
-    var waterD = new THREE.MeshToonMaterial({ color: 0x2E86C8 });
-    var rockG = new THREE.MeshToonMaterial({ color: 0x9A9488 });
-    var rockD = new THREE.MeshToonMaterial({ color: 0x7A7468 });
-    var fireG = new THREE.MeshToonMaterial({ color: 0xF2762E });
-    var fireY = new THREE.MeshToonMaterial({ color: 0xFFD44F });
-    var sparkG = new THREE.MeshBasicMaterial({ color: 0xFFE9A8 });
-    var wingG = new THREE.MeshToonMaterial({ color: 0xF6FBFF });
+    /* 이미 만든 리그는 바뀐 부모에 다시 붙이기만 한다 */
+    if (TFX.rig && TFX.rig.ch === ch) {
+      var rg0 = TFX.rig;
+      if (rg0.head && rg0.head.parent !== P2.head) P2.head.add(rg0.head);
+      var bod0 = P2.torso ? P2.torso.parent : null;
+      if (rg0.back && bod0 && rg0.back.parent !== bod0) bod0.add(rg0.back);
+      for (var hh = 0; hh < rg0.hands.length; hh++) {
+        var hd0 = hh === 0 ? P2.handL : P2.handR;
+        if (hd0 && rg0.hands[hh].parent !== hd0) hd0.add(rg0.hands[hh]);
+      }
+      if (rg0.head && rg0.head.parent) return rg0;
+    }
+    var rig = { ch: ch, head: null, back: null, hands: [], items: [] };
+    var M = tfRigMats();
+    var white = M.white, leafG = M.leafG, leafD = M.leafD, waterG = M.waterG, waterD = M.waterD;
+    var rockG = M.rockG, rockD = M.rockD, fireG = M.fireG, fireY = M.fireY, sparkG = M.sparkG, wingG = M.wingG;
     function item(kind, parent, obj) {
       obj.userData.fxKind = kind;
       obj.userData.fxBase = obj.scale.clone();
@@ -61589,27 +62235,28 @@ window.GLBCHAR = (function () {
     var leafCrown = new THREE.Group();
     for (var i = 0; i < 5; i++) {
       var a = (i / 5) * Math.PI * 2;
-      var lf = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 5), i % 2 ? leafD : leafG);
+      var lf = new THREE.Mesh(M.cone5, i % 2 ? leafD : leafG);
       lf.position.set(Math.cos(a) * 0.14, 0.17, Math.sin(a) * 0.12 - 0.02);
       lf.rotation.z = -Math.cos(a) * 0.9; lf.rotation.x = Math.sin(a) * 0.7;
       leafCrown.add(lf);
     }
     item('leaf', head, leafCrown);
     var waterFin = new THREE.Group();
-    var fin = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 4), waterG);
+    var fin = new THREE.Mesh(M.cone7, waterG);
     fin.position.set(0, 0.20, -0.02); fin.scale.z = 0.45; waterFin.add(fin);
     item('water', head, waterFin);
     var fireCrest = new THREE.Group();
     [[-0.06, 0.16, 0.9], [0.02, 0.22, 1.15], [0.09, 0.14, 0.8]].forEach(function (f) {
-      var fl = new THREE.Mesh(new THREE.ConeGeometry(0.055, f[1], 6), f[2] > 1 ? fireY : fireG);
+      var fl = new THREE.Mesh(M.coneF, f[2] > 1 ? fireY : fireG);
+      fl.scale.set(1, f[1], 1);
       fl.position.set(f[0], 0.15 + f[1] / 2, 0.02); fireCrest.add(fl);
     });
     item('fire', head, fireCrest);
     var eAnt = new THREE.Group();
     [-1, 1].forEach(function (s) {
-      var rod = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.13, 0.02), sparkG);
+      var rod = new THREE.Mesh(M.rod, sparkG);
       rod.position.set(s * 0.08, 0.20, 0.02); rod.rotation.z = s * 0.35; eAnt.add(rod);
-      var bolt = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), sparkG);
+      var bolt = new THREE.Mesh(M.octa, sparkG);
       bolt.position.set(s * 0.11, 0.28, 0.02); eAnt.add(bolt);
     });
     item('electric', head, eAnt);
@@ -61618,24 +62265,24 @@ window.GLBCHAR = (function () {
     if (bodyG) {
       var back = new THREE.Group(); bodyG.add(back); rig.back = back;
       var dorsal = new THREE.Group();
-      var df = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.30, 4), waterD);
+      var df = new THREE.Mesh(M.dfCone, waterD);
       df.position.set(0, 1.00, -0.10); df.rotation.x = 0.5; df.scale.z = 0.35; dorsal.add(df);
-      var tail = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.30, 4), waterG);
+      var tail = new THREE.Mesh(M.tailCone, waterG);
       tail.position.set(0, 0.80, -0.13); tail.rotation.x = Math.PI / 2; tail.scale.z = 0.3; dorsal.add(tail);
       item('water', back, dorsal);
       var wings = new THREE.Group();
       [-1, 1].forEach(function (s) {
-        var w = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 4), wingG);
+        var w = new THREE.Mesh(M.wingCone, wingG);
         w.position.set(s * 0.18, 1.00, -0.12);
         w.rotation.z = s * 1.05; w.rotation.x = -0.25; w.scale.y = 1.0; w.scale.z = 0.18;
         wings.add(w);
       });
       item('wing', back, wings);
-      var ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.035, 6, 30), new THREE.MeshBasicMaterial({ color: 0xD8B0FF, transparent: true, opacity: 0.9 }));
+      var ring = new THREE.Mesh(M.ring, M.ringMat);
       ring.rotation.x = Math.PI / 2; ring.position.y = 0.60; item('spark', back, ring);
-      var aura = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.42, 26), new THREE.MeshBasicMaterial({ color: 0xFFC46A, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+      var aura = new THREE.Mesh(M.auraGeo, M.auraMat);
       aura.rotation.x = -Math.PI / 2; aura.position.y = 0.04; item('fire', back, aura);
-      var eAura = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.02, 5, 26), sparkG);
+      var eAura = new THREE.Mesh(M.eAuraGeo, sparkG);
       eAura.rotation.x = Math.PI / 2; eAura.position.y = 1.06; item('electric', back, eAura);
     }
     /* 손 — 바위 주먹·물갈퀴·덩굴 */
@@ -61643,15 +62290,15 @@ window.GLBCHAR = (function () {
       if (!hand) return;
       var s = hi === 0 ? -1 : 1;
       var hg = new THREE.Group(); hand.add(hg); rig.hands.push(hg);
-      var fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 0), rockD);
+      var fist = new THREE.Mesh(M.fist, rockD);
       fist.position.set(0, -0.02, 0.02); fist.scale.set(1.1, 1.0, 1.1); item('rock', hg, fist);
-      var knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), rockG);
+      var knuckle = new THREE.Mesh(M.knuckle, rockG);
       knuckle.position.set(0, 0.06, 0.02); item('rock', hg, knuckle);
-      var web = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), waterG);
+      var web = new THREE.Mesh(M.web, waterG);
       web.position.set(0, -0.02, 0.02); web.scale.set(1.3, 0.35, 1.0); item('water', hg, web);
-      var vine = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.018, 5, 12), leafD);
+      var vine = new THREE.Mesh(M.vine, leafD);
       vine.rotation.x = Math.PI / 2; vine.position.y = 0.02; item('leaf', hg, vine);
-      var lf2 = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 4), leafG);
+      var lf2 = new THREE.Mesh(M.lf2, leafG);
       lf2.position.set(s * 0.05, 0.06, 0.04); lf2.rotation.z = s * 0.7; item('leaf', hg, lf2);
     });
     TFX.rig = rig;
@@ -61697,9 +62344,12 @@ window.GLBCHAR = (function () {
     applyTransformScale();
     updateFxBadge();
     if (!TFX.burst) {
-      TFX.burst = new THREE.Mesh(new THREE.RingGeometry(0.10, 0.22, 24), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+      var MB = tfRigMats();
+      TFX.burst = new THREE.Mesh(MB.burstGeo, MB.burstMat);
       TFX.burst.rotation.x = -Math.PI / 2; TFX.burst.visible = false; TFX.burst.userData.keep = true;
       if (playerObj) playerObj.add(TFX.burst);
+    } else if (playerObj && TFX.burst.parent !== playerObj) {
+      playerObj.add(TFX.burst);
     }
     TFX.burst.userData.t = 0; TFX.burst.visible = true; TFX.burst.position.y = 0.05;
     /* 23차 — 변신 순간 보라·하늘색 이중 링 */
@@ -61750,15 +62400,20 @@ window.GLBCHAR = (function () {
       }
     }
   }
+  var __fxBadgeTxt = '';
   function updateFxBadge() {
     var b = document.getElementById('p3-fxbadge');
     if (!b) return;
     var d = TFX.kind ? TFX_DEF[TFX.kind] : null;
     var inWater = !!(P.swimming || P.diving);
+    var txt = '';
     if (d && !inWater) {
-      b.innerHTML = '<span class="ic">' + d.icon + '</span> 변신 · ' + d.label;
-      b.classList.add('on');
-    } else b.classList.remove('on');
+      txt = '<span class="ic">' + d.icon + '</span> 변신 · ' + d.label + (TFX.kind === 'absorb' ? (' · 💧 ' + absorbTank() + '/' + ABSORB_MAX) : '');
+    }
+    if (txt === __fxBadgeTxt) return;        /* 89차 — 같은 문구면 DOM 다시 안 씀 */
+    __fxBadgeTxt = txt;
+    if (txt) { b.innerHTML = txt; b.classList.add('on'); }
+    else b.classList.remove('on');
   }
 
   /* ── 기술 습득 ── */
@@ -61786,7 +62441,7 @@ window.GLBCHAR = (function () {
     glide: { name: '활공', use: '하늘을 날기', icon: '🪶', spec: '공중날기' },
     jump: { name: '도약', use: '높이 뛰기', icon: '🦘', spec: '공중날기' },
     crate: { name: '상자변신', use: '상자로 숨기', icon: '📦', spec: '변신' },
-    absorb: { name: '액체흡입', use: '물·액체 빨아들이기', icon: '🧽', spec: '먹보' }
+    absorb: { name: '액체흡입', use: '물·액체를 빨아들여 💦 뱉기로 앞 4칸(2×2)에 물 만들기', icon: '🧽', spec: '먹보' }
   };
   /* ══════════ 57차 — 기술별 '가르쳐 줄 수 있는 특기' 여러 개 ══════════
      사용자 지적: 괴력(폭발 2종)·자석(수납 2종)·액체흡입(먹보 1종)이 특기 하나만
@@ -62154,6 +62809,220 @@ window.GLBCHAR = (function () {
     roll: ['#C8B0FF', 'rock'], magnet: ['#B0C8FF', 'power'], glide: ['#DFF4FF', 'cut'],
     jump: ['#FFE0A8', 'rock'], crate: ['#C8A06A', 'rock'], absorb: ['#B0F0E0', 'water']
   };
+  /* ══════════ 89차 — 액체흡입 물 탱크 → 💦 뱉기 (앞 4칸 2×2 물 생성) ══════════ */
+  var ABSORB_MAX = 5;
+  function absorbTank() { return Math.max(0, (((PS && PS.absorbTank) | 0))); }
+  function pokoRedrawTileArea(x0, z0, x1, z1) {
+    try { buildVH(); } catch (e) { }
+    try {
+      const keys = {};
+      for (let z = Math.min(z0, z1) - 1; z <= Math.max(z0, z1) + 1; z++)
+        for (let x = Math.min(x0, x1) - 1; x <= Math.max(x0, x1) + 1; x++)
+          keys[Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK)] = 1;
+      Object.keys(keys).forEach(function (k) {
+        const m = TCH.get(k);
+        if (m) { try { terrainGroup.remove(m); } catch (e) { } try { if (m.geometry) m.geometry.dispose(); } catch (e) { } TCH.delete(k); }
+        const p2 = k.split(',');
+        try { makeTerrainChunk(+p2[0], +p2[1]); } catch (e) { }
+      });
+    } catch (e) { }
+  }
+  function spitWater() {
+    const tank = absorbTank();
+    if (tank <= 0) return toast('💧 물 탱크가 비었어요 — 🧽 액체흡입을 써서 물을 모아요');
+    const dx = dirX(), dz = dirZ();
+    const sx = -dz, sz = dx;                 /* 옆 방향 */
+    /* 바라보는 앞 4칸(2×2) — 앞으로 1.5·2.5칸, 좌우 ±0.5칸 */
+    const cells = [];
+    [1.55, 2.55].forEach(function (fwd) {
+      [-0.52, 0.52].forEach(function (lat) {
+        const x = Math.floor(P.pos.x + dx * fwd + sx * lat);
+        const z = Math.floor(P.pos.z + dz * fwd + sz * lat);
+        if (cells.some(function (c) { return c.x === x && c.z === z; })) return;
+        cells.push({ x: x, z: z });
+      });
+    });
+    const okCells = [];
+    cells.forEach(function (c) {
+      const i = W.at(c.x, c.z); if (i < 0) return;
+      const cx = c.x + 0.5, cz = c.z + 0.5;
+      if (cx < 3 || cz < 3 || cx > SIZE - 4 || cz > SIZE - 4) return;
+      /* 건물·NPC·가구·길·밭 위에는 물을 만들지 않는다 */
+      for (let b = 0; b < W.buildings.length; b++) { const bb = W.buildings[b]; if (cx > bb.tx - 0.2 && cx < bb.tx + bb.w + 0.2 && cz > bb.ty - 0.2 && cz < bb.ty + bb.h + 0.2) return; }
+      if (solidAt(cx, cz, 0.1)) return;
+      for (let n = 0; n < npcObjs.length; n++) { const o = npcObjs[n] && npcObjs[n].obj; if (o && Math.hypot(o.position.x - cx, o.position.z - cz) < 1.15) return; }
+      try { if (typeof wilds !== 'undefined' && wilds) { for (let w = 0; w < wilds.length; w++) { const o = wilds[w] && wilds[w].pos; if (o && Math.hypot(o.x - cx, o.z - cz) < 1.1) return; } } } catch (eW) { }
+      if ((PS.placed || []).some(function (pl) { return Math.hypot((pl.x + 0.5) - cx, (pl.y + 0.5) - cz) < 1.0; })) return;
+      if (Math.hypot(P.pos.x - cx, P.pos.z - cz) < 0.9) return;
+      const ty = W.type[i];
+      if (ty === T.PATH || ty === T.PLAZA || ty === T.FARM) return;
+      if (ty === T.DEEP || ty === T.SEA || ty === T.RIVER || ty === T.LAKE) return;
+      okCells.push(c);
+    });
+    if (!okCells.length) return toast('💦 여기엔 물을 쏟을 빈 땅이 없어요 — 건물·사람·길을 피해 다른 곳을 바라보고 쓰세요');
+    let xs = [], zs = [];
+    okCells.forEach(function (c) {
+      const i = W.at(c.x, c.z);
+      W.type[i] = T.LAKE;
+      W.h[i] = Math.min(W.h[i] - 0.12, SEA - 0.30);
+      W.block[i] = 0;
+      PS.terra = PS.terra || [];
+      PS.terra = PS.terra.filter(function (e) { return !(e.x === c.x && e.y === c.z); });
+      PS.terra.push({ x: c.x, y: c.z, t: T.LAKE, h: Math.round(W.h[i] * 100) / 100 });
+      xs.push(c.x); zs.push(c.z);
+    });
+    pokoRedrawTileArea(Math.min.apply(null, xs), Math.min.apply(null, zs), Math.max.apply(null, xs), Math.max.apply(null, zs));
+    PS.absorbTank = Math.max(0, tank - 1);
+    try { dropletFx(P.pos.x + dx * 1.8, P.pos.y + 0.4, P.pos.z + dz * 1.8, 14); } catch (e) { }
+    try { fxBurst(P.pos.x + dx * 1.8, P.pos.y + 0.3, P.pos.z + dz * 1.8, '#9EDEFF', 10, 'water'); } catch (e) { }
+    try { if (window.SND && SND.splash) SND.splash(); } catch (e) { }
+    try { window.VIB && VIB.play('poko', 'gather'); } catch (e) { }
+    bumpStat('skillUse'); addExp(4); saveState(); try { updateHUD(); } catch (e) { } try { updateFxBadge(); } catch (e) { }
+    toast('💦 뱉기! 앞 ' + okCells.length + '칸에 물을 만들었어요 (남은 물 ' + PS.absorbTank + ')');
+  }
+
+  /* ══════════ 89차 — 괴력: 나무 통째로 뽑아 옮겨 심기 · 바위 1칸씩 밀기 ══════════ */
+  var HELD_TREE = null;
+  function refreshHeldTreeMesh() {
+    if (!playerObj) return;
+    if (!HELD_TREE) {
+      const g = new THREE.Group();
+      const tm = new THREE.MeshToonMaterial({ color: 0x7a5436 }), lm = new THREE.MeshToonMaterial({ color: 0x3f8a3a });
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 1.30, 6), tm); tr.position.y = 0.65; g.add(tr);
+      const l1 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.35, 7), lm); l1.position.y = 1.75; g.add(l1);
+      const l2 = new THREE.Mesh(new THREE.ConeGeometry(0.44, 1.0, 7), lm); l2.position.y = 2.55; g.add(l2);
+      g.userData.keep = true;
+      HELD_TREE = g;
+    }
+    if (HELD_TREE.parent !== playerObj) playerObj.add(HELD_TREE);
+    HELD_TREE.visible = (P.pulledTree != null);
+    HELD_TREE.position.set(0.0, 0.25, -0.34);
+    HELD_TREE.rotation.z = 0.32;
+  }
+  function relocTreeNode(i, x, z) {
+    const t = W.trees[i]; if (!t) return;
+    const oldKey = t.ck;
+    if (oldKey && PRE[oldKey] && PRE[oldKey].t) { const at = PRE[oldKey].t.indexOf(i); if (at >= 0) PRE[oldKey].t.splice(at, 1); }
+    if (PS.gone && PS.gone.t) delete PS.gone.t[i];
+    if (PS.nodes && PS.nodes.t) delete PS.nodes.t[i];
+    if (PS.reloc && PS.reloc.t) delete PS.reloc.t[i];
+    t.x = x; t.y = z; t.ck = pkey(x, z); t.sl = null; t.m1 = t.m2 = t.m3 = null;
+    (PRE[t.ck] || (PRE[t.ck] = { t: [], r: [], f: [], b: [] })).t.push(i);
+    if (oldKey) dropPropChunk(oldKey);
+    dropPropChunk(t.ck);
+  }
+  function relocRockNode(i, x, z) {
+    const r = W.rocks[i]; if (!r) return;
+    const oldKey = r.ck;
+    if (oldKey && PRE[oldKey] && PRE[oldKey].r) { const at = PRE[oldKey].r.indexOf(i); if (at >= 0) PRE[oldKey].r.splice(at, 1); }
+    if (PS.gone && PS.gone.r) delete PS.gone.r[i];
+    if (PS.nodes && PS.nodes.r) delete PS.nodes.r[i];
+    if (PS.reloc && PS.reloc.r) delete PS.reloc.r[i];
+    r.x = x; r.y = z; r.ck = pkey(x, z); r.sl = null; r.m = null;
+    (PRE[r.ck] || (PRE[r.ck] = { t: [], r: [], f: [], b: [] })).r.push(i);
+    if (oldKey) dropPropChunk(oldKey);
+    dropPropChunk(r.ck);
+  }
+  function pullTreeAt(t) {
+    if (!t) return;
+    if (P.pulledTree != null) return plantTree();
+    const i = W.trees.indexOf(t);
+    if (i < 0) return toast('🌳 뽑을 나무를 찾지 못했어요');
+    P.pulledTree = i;
+    try { propShow('t', i, true); } catch (e) { }
+    try { refreshHeldTreeMesh(); } catch (e) { }
+    try { window.VIB && VIB.play('poko', 'gather'); } catch (e) { }
+    try { pokoHitFx(t.x, surfaceY(t.x, t.y) + 1.0, t.y, '#EAF6A8', 'tree'); } catch (e) { }
+    bumpStat('skillUse'); addExp(4); saveState(); try { updateHUD(); } catch (e) { }
+    toast('💪 괴력! 나무를 통째로 뽑아 들었어요 — 원하는 빈 육지를 바라보고 다시 누르면 심어요');
+  }
+  function plantTree() {
+    const i = P.pulledTree; const t = W.trees[i];
+    if (!t) { P.pulledTree = null; refreshHeldTreeMesh(); return; }
+    const tx = Math.floor(P.pos.x + dirX() * 1.7), tz = Math.floor(P.pos.z + dirZ() * 1.7);
+    const i2 = W.at(tx, tz);
+    if (i2 < 0) return toast('🌳 심을 수 없는 자리예요');
+    const cx = tx + 0.5, cz = tz + 0.5;
+    const ty = W.type[i2];
+    if (W.isWater(cx, cz)) return toast('🌳 물 위에는 나무를 심을 수 없어요');
+    if (W.block[i2] || solidAt(cx, cz, 0.2)) return toast('🌳 여기엔 건물·가구가 있어 나무를 심을 수 없어요');
+    if (ty === T.PATH || ty === T.PLAZA || ty === T.FARM) return toast('🌳 길·광장·밭에는 나무를 심을 수 없어요');
+    if (Math.hypot(cx - P.pos.x, cz - P.pos.z) < 0.7) return toast('🌳 조금 더 앞쪽 빈 땅을 바라보고 눌러요');
+    let mn = surfaceY(cx, cz), mx = mn;
+    [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].forEach(function (o) { const yy = surfaceY(cx + o[0], cz + o[1]); if (yy < mn) mn = yy; if (yy > mx) mx = yy; });
+    if (mx - mn > 0.75) return toast('🌳 경사가 심한 곳에는 나무를 심을 수 없어요');
+    if (mx < SEA + 0.15) return toast('🌳 물가·물속에는 나무를 심을 수 없어요');
+    for (let w = 0; w < (W.waterfalls || []).length; w++) {
+      const wf = W.waterfalls[w];
+      if (Math.hypot(cx - wf.x, cz - wf.z) < 2.8 || (wf.pond && Math.hypot(cx - wf.pond.x, cz - wf.pond.z) < wf.pond.r + 1.3)) return toast('🌳 폭포·물길 옆에는 나무를 심을 수 없어요');
+      if (Math.hypot(cx - wf.lip.x, cz - wf.lip.z) < 2.4) return toast('🌳 폭포 턱 옆에는 나무를 심을 수 없어요');
+    }
+    for (let k = 0; k < W.trees.length; k++) { if (k === i) continue; const o = W.trees[k]; if (o && Math.hypot(o.x - cx, o.y - cz) < 1.3) return toast('🌳 다른 나무와 너무 가까워요'); }
+    for (let k = 0; k < W.rocks.length; k++) { const o = W.rocks[k]; if (o && Math.hypot(o.x - cx, o.y - cz) < 1.1) return toast('🪨 바위와 너무 가까워요'); }
+    for (let b = 0; b < W.buildings.length; b++) { const bb = W.buildings[b]; if (cx > bb.tx - 0.6 && cx < bb.tx + bb.w + 0.6 && cz > bb.ty - 0.6 && cz < bb.ty + bb.h + 0.6) return toast('🏠 건물 옆에는 나무를 심을 수 없어요'); }
+    try { relocTreeNode(i, cx, cz); } catch (e) { }
+    P.pulledTree = null;
+    try { refreshHeldTreeMesh(); } catch (e) { }
+    try { pokoHitFx(cx, surfaceY(cx, cz) + 0.2, cz, '#C8E89A', 'plant'); } catch (e) { }
+    try { window.VIB && VIB.play('poko', 'gather'); } catch (e) { }
+    bumpStat('skillUse'); addExp(5); saveState(); try { updateHUD(); } catch (e) { }
+    toast('🌳 나무를 옮겨 심었어요!');
+  }
+  function pushRock(rk) {
+    if (!rk || !rk.o) return;
+    const i = rk.i, rock = rk.o;
+    const dx = Math.abs(dirX()) >= Math.abs(dirZ()) ? Math.sign(dirX() || 1) : 0;
+    const dz = dx ? 0 : Math.sign(dirZ() || 1);
+    const ox = Math.floor(rock.x), oz = Math.floor(rock.y);
+    const tx = ox + dx, tz = oz + dz;
+    const cx = tx + 0.5, cz = tz + 0.5;
+    const i2 = W.at(tx, tz);
+    if (i2 < 0) return toast('🧱 섬 밖으로는 밀 수 없어요');
+    if (W.isWater(cx, cz)) { try { window.VIB && VIB.play('poko', 'wrong'); } catch (e) { } return toast('🌊 앞이 물이라 바위를 더 밀 수 없어요'); }
+    const ty2 = W.type[i2];
+    if (ty2 === T.PATH || ty2 === T.PLAZA || ty2 === T.FARM) return toast('🧱 앞이 길·광장·밭이라 바위를 밀 수 없어요');
+    if (W.block[i2] || solidAt(cx, cz, 0.35)) return toast('🧱 앞에 건물·다른 바위가 있어 못 밀어요');
+    if ((PS.placed || []).some(function (pl) { return Math.hypot((pl.x + 0.5) - cx, (pl.y + 0.5) - cz) < 0.95; })) return toast('🪑 앞에 가구가 있어 못 밀어요');
+    for (let n = 0; n < npcObjs.length; n++) { const o = npcObjs[n] && npcObjs[n].obj; if (o && Math.hypot(o.position.x - cx, o.position.z - cz) < 1.1) return toast('💬 앞에 포켓몬이 있어 못 밀어요'); }
+    try { if (typeof wilds !== 'undefined' && wilds) { for (let w = 0; w < wilds.length; w++) { const o = wilds[w] && wilds[w].pos; if (o && Math.hypot(o.x - cx, o.z - cz) < 1.05) return toast('💬 앞에 포켓몬이 있어 못 밀어요'); } } } catch (eW) { }
+    if (Math.hypot(cx - P.pos.x, cz - P.pos.z) < 0.85) return toast('🧱 너무 가까워요 — 한 걸음 물러서서 밀어요');
+    const h0 = surfaceY(rock.x, rock.y), h1 = surfaceY(cx, cz);
+    if (Math.abs(h1 - h0) > 0.75) return toast('⛰️ 앞이 높거나 낮아서 바위를 못 밀어요');
+    for (let k = 0; k < W.rocks.length; k++) { if (k === i) continue; const o = W.rocks[k]; if (o && Math.hypot(o.x - cx, o.y - cz) < 0.95) return toast('🪨 앞에 다른 바위가 있어 못 밀어요'); }
+    for (let k = 0; k < W.trees.length; k++) { const o = W.trees[k]; if (o && Math.hypot(o.x - cx, o.y - cz) < 0.95) return toast('🌳 앞에 나무가 있어 못 밀어요'); }
+    for (let b = 0; b < W.buildings.length; b++) { const bb = W.buildings[b]; if (cx > bb.tx - 0.3 && cx < bb.tx + bb.w + 0.3 && cz > bb.ty - 0.3 && cz < bb.ty + bb.h + 0.3) return toast('🏠 앞에 건물이 있어 못 밀어요'); }
+    /* 밀기 전에 잠깐 '스르륵' 미는 애니메이션을 위해 상태 저장 */
+    P.pushAnim = { i: i, fx: rock.x, fz: rock.y, tx: rock.x + dx, tz: rock.y + dz, t0: performance.now(), dur: 260, done: false };
+    try { window.VIB && VIB.play('poko', 'gather'); } catch (e) { }
+    bumpStat('skillUse'); addExp(4); saveState(); try { updateHUD(); } catch (e) { }
+    toast('💪 괴력! 바위를 한 칸 밀었어요');
+  }
+  function updatePushAnim() {
+    const pa = P.pushAnim; if (!pa) return;
+    const now = performance.now(), f = Math.min(1, (now - pa.t0) / pa.dur);
+    const r = W.rocks[pa.i]; if (!r) { P.pushAnim = null; return; }
+    const ease = f * f * (3 - 2 * f);
+    const x = pa.fx + (pa.tx - pa.fx) * ease, z = pa.fz + (pa.tz - pa.fz) * ease;
+    if (!pa.done && f >= 1) {
+      pa.done = true; P.pushAnim = null;
+      try { relocRockNode(pa.i, pa.tx, pa.tz); } catch (e) { }
+      try { pokoHitFx(pa.tx, surfaceY(pa.tx, pa.tz) + 0.35, pa.tz, '#E6E2DA', 'rock'); } catch (e) { }
+      return;
+    }
+    /* 청크가 그려져 있으면 인스턴스 행렬을 직접 옮겨 '스르륵' 보이게 한다 */
+    try {
+      const ch = PCHUNKS.get(r.ck);
+      if (ch && ch.rocks && r.sl != null) {
+        const dummy = updatePushAnim._d || (updatePushAnim._d = new THREE.Object3D());
+        dummy.position.set(x, surfaceY(x, z) + r.s * 0.22, z);
+        dummy.scale.set(r.s, r.s * 0.8, r.s); dummy.rotation.set(pa.i, pa.i * 2, pa.i * 0.5);
+        dummy.updateMatrix();
+        ch.rocks.setMatrixAt(r.sl, dummy.matrix);
+        ch.rocks.instanceMatrix.needsUpdate = true;
+      }
+    } catch (e) { }
+  }
+
   function castSkill(k) {
     const sd = SKILL_DEF[k];
     if (!sd) return;
@@ -62311,9 +63180,18 @@ window.GLBCHAR = (function () {
     }
     if (k === 'roll') { actPose('jump', 0.7); bumpStat('skillUse'); addExp(4); saveState(); return toast('🌀 구르기! 몸을 굴려 앞으로 나아갔어요'); }
     if (k === 'strength') {
-      var rk2 = nearRock(3.4);
-      if (rk2) { mineRock(rk2); bumpStat('skillUse'); return; }
-      bumpStat('skillUse'); addExp(4); saveState(); return toast('💪 괴력! 무거운 것을 번쩍 들어 냈어요');
+      /* 89차 — 괴력: 나무 앞 → 통째로 뽑아 보관(다시 누르면 빈 육지에 심기) · 바위 앞 → 앞으로 1칸 밀기 */
+      if (P.pulledTree != null) { bumpStat('skillUse'); return plantTree(); }
+      var trS = nearTree(2.8);
+      var rk2 = nearRock(3.2);
+      /* 나무와 바위가 둘 다 가까우면 더 가까운 쪽을 먼저 */
+      if (trS && rk2) {
+        var dT = dist(P.pos.x, P.pos.z, trS.x, trS.y), dR = dist(P.pos.x, P.pos.z, rk2.o.x, rk2.o.y);
+        if (dR + 0.25 < dT) trS = null; else rk2 = null;
+      }
+      if (trS) { bumpStat('skillUse'); return pullTreeAt(trS); }
+      if (rk2) { pushRock(rk2); return; }
+      bumpStat('skillUse'); addExp(4); saveState(); return toast('💪 괴력! 무거운 것을 번쩍 들어 냈어요 — 나무 앞에서는 뽑고, 바위 앞에서는 밀어요');
     }
     if (k === 'magnet') {
       bumpStat('skillUse'); addExp(4); saveState();
@@ -62324,8 +63202,10 @@ window.GLBCHAR = (function () {
     if (k === 'absorb') {
       var tw = W.typeAt(P.pos.x + dirX() * 1.4, P.pos.z + dirZ() * 1.4);
       dropletFx(P.pos.x + dirX() * 1.2, P.pos.y + 0.4, P.pos.z + dirZ() * 1.2, 10);
-      bumpStat('skillUse'); addExp(4); saveState();
-      return toast(W.isWater(tw) ? '🧽 액체흡입! 물을 빨아들였어요' : '🧽 액체흡입! 액체를 빨아들였어요');
+      var tank0 = absorbTank();
+      if (tank0 < ABSORB_MAX) PS.absorbTank = tank0 + 1;
+      bumpStat('skillUse'); addExp(4); saveState(); try { updateFxBadge(); } catch (e) { }
+      return toast((W.isWater(tw) ? '🧽 액체흡입! 물을 빨아들였어요' : '🧽 액체흡입! 액체를 빨아들였어요') + ' — 물 탱크 ' + absorbTank() + '/' + ABSORB_MAX + ' · 행동 버튼 💦 뱉기');
     }
     if (k === 'waterfall') {
       var wfN = waterfallNear(6.0);
@@ -62936,10 +63816,11 @@ window.GLBCHAR = (function () {
   }
   function bondOf(n) { f81Ensure(); return PS.bond[quizFavorKey(n)] || 0; }
   function buddyOn(n) {
+    /* 89차 — 기본은 자유롭게 지낸다. 친밀도 4(단짝) 이상이면서 대화에서
+       「🐾 함께 다니기」를 눌러 PS.follow[k] = true 로 정한 단짝만 따라온다. */
     f81Ensure();
     var k = quizFavorKey(n);
-    if (PS.follow[k] === false) return false;      /* 사용자가 '그만 따라오기'를 누른 경우 */
-    return bondOf(n) >= 4;
+    return PS.follow[k] === true && bondOf(n) >= 4;
   }
   var F81_HIDDEN_FURN = ['빈티지 화병', '반짝이는 액자', '포근한 쿠션', '귀여운 인형', '별등', '고급 조각상', '따뜻한 러그', '예쁜 화분'];
   function villagerQuizFavor(n) {
@@ -62966,7 +63847,7 @@ window.GLBCHAR = (function () {
             }
             addExp(25); try { SND.win && SND.win(); } catch (e) { }
             try { if (window.FUN81) FUN81.bigText('정답!'); } catch (e) { }
-            if (PS.bond[k] === 4) setTimeout(function () { toast('💛 ' + n.name + '과 단짝이 됐어요! 이제 따라다니며 도와줘요'); }, 1400);
+            if (PS.bond[k] === 4) setTimeout(function () { toast('💛 ' + n.name + '과 단짝이 됐어요! 대화에서 「🐾 함께 다니기」를 누르면 따라와요'); }, 1400);
           } else {
             toast('아쉬워요! 그래도 ' + n.name + '은(는) 웃고 있어요 — 내일 다시 도전!');
           }
@@ -63470,7 +64351,7 @@ window.GLBCHAR = (function () {
         ['🪨 고대 석판 해독', slabDoneCount() + ' / 5' + (PS.legend && PS.legend.ready ? (PS.legend.met ? ' · 뮤와 만남 ✨' : ' · 뮤 강림!') : '') + ' · 주간 재도전 ' + slabWeekDone() + ' / 5 (' + slabWeek().week + ')'],
         ['✨ 석판 축복 버프', slabBlessOn() ? ('적용 중 — 남은 ' + slabBlessLeftTxt() + ' (채집·코인·경험치 1.5배 + 희귀 등장↑)') : (slabBlessReady() ? '오늘 아직 안 받음 — 해독한 석판에서 문제 1개로 받아요' : '오늘은 이미 받았어요 — 내일 다시')],
         ['🎓 주민 퀴즈 부탁', Object.keys(PS.qfavor || {}).filter(function (k) { return PS.qfavor[k] === dateKey(); }).length + '명 오늘 완료'],
-        ['🐾 단짝 포켓몬', Object.keys(PS.bond || {}).filter(function (k) { return (PS.bond[k] || 0) >= 4 && PS.follow[k] !== false; }).length + '마리'],
+        ['🐾 함께 다니는 단짝', Object.keys(PS.bond || {}).filter(function (k) { return (PS.bond[k] || 0) >= 4 && PS.follow[k] === true; }).length + '마리'],
         ['✨ 반짝이(이로치)', (PS.shinyCnt || 0) + '마리'],
         ['💧 단짝 도움', '물 주기 ' + ((PS.buddyStat || {}).watered || 0) + ' · 채집 ' + ((PS.buddyStat || {}).picked || 0)]
       ];
@@ -64926,6 +65807,130 @@ window.GLBCHAR = (function () {
           } catch (e) { return { err: String(e) }; }
         }
       },
+      /* ══════════ 89차 검증용 — 확장 방 창문 · 단짝 기본 OFF · 10회 채집 · 변신 최적화 · 뱉기 · 괴력 ══════════ */
+      d89: {
+        wins: function () {
+          return INT_WINS.map(function (w) {
+            const p = w.group.position;
+            return { room: w.room, face: w.face, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
+              ry: +w.group.rotation.y.toFixed(2), vis: !!w.group.visible, parentVis: !!(w.group.parent && w.group.parent.visible),
+              beams: w.beamMats.length, lit: !!w.light, glass: w.glassMat.color.getHexString() };
+          });
+        },
+        winsInScene: function () {
+          if (!INT.root) return 0; let n = 0;
+          INT.root.traverse(function (o) { if (o.name && o.name.indexOf('room-window-') === 0) n++; });
+          return n;
+        },
+        buddy: function (k) {
+          const n = { mon: k };
+          return { k: k, bond: PS.bond ? (PS.bond[k] | 0) : 0, follow: PS.follow ? PS.follow[k] : undefined, on: buddyOn(n) };
+        },
+        buddyTest: function (k, bond, follow) {
+          f81Ensure();
+          PS.bond[k] = bond;
+          if (follow === null) delete PS.follow[k]; else if (follow !== undefined) PS.follow[k] = follow;
+          saveState();
+          return this.buddy(k);
+        },
+        learn: function (k) { learned()[k] = Date.now(); skillRec(k); saveState(); return Object.keys(learned()); },
+        skillDbg: function (k) { return { active: activeSkill(), has: !!SKILL_DEF[k], defKeys: Object.keys(SKILL_DEF).slice(), dskill: (PS.ditto || {}).skill, learnedKeys: Object.keys(learned()), k: k }; },
+        useSkillNow: function (k) { return useSkill(k); },
+        selectSkillNow: function (k) { selectSkill(k); return { active: activeSkill(), kind: TFX.kind }; },
+        buddyAll: function () {
+          return Object.keys(PS.bond || {}).map(function (k) { return { k: k, bond: PS.bond[k], follow: PS.follow ? PS.follow[k] : undefined }; });
+        },
+        nodeHit: function (kind, i, n) {
+          const out = [];
+          for (let q = 0; q < (n || 1); q++) out.push(nodeUse(kind, i));
+          return { hits: out, gone: isGone(kind, i), book: Object.assign({}, nodeBook(kind)) };
+        },
+        nodes: function () {
+          return { max: NODE_MAX, respawnMs: NODE_RESPAWN_MS, gone: JSON.parse(JSON.stringify(PS.gone || {})), reloc: JSON.parse(JSON.stringify(PS.reloc || {})), nodes: JSON.parse(JSON.stringify(PS.nodes || {})), natHits: JSON.parse(JSON.stringify(PS.natHits || {})) };
+        },
+        forceRespawn: function (kind, i) {
+          const g = goneState()[kind]; if (!g || g[i] == null) return 'not gone';
+          g[i] = Date.now() - 1;
+          try { propRevive(); } catch (e) { return String(e); }
+          try { natRevive(); } catch (e) { }
+          return { gone: isGone(kind, i), pos: (kind === 't' ? W.trees[i] : kind === 'r' ? W.rocks[i] : kind === 'f' ? W.flowers[i] : W.bushes[i]) };
+        },
+        natForceRespawn: function (arrName, i) {
+          const g = goneN(); g[arrName + '#' + i] = Date.now() - 1;
+          try { natRevive(); } catch (e) { return String(e); }
+          const it = (W[arrName] || [])[i];
+          return { gone: natGone(arrName, i), x: it && +it.x.toFixed(2), z: it && +it.y.toFixed(2) };
+        },
+        abs: function () {
+          return { tank: absorbTank(), max: ABSORB_MAX, label: (function () { try { return contextAction().label; } catch (e) { return 'ERR ' + e; } })() };
+        },
+        spit: function () { const b = absorbTank(); spitWater(); return { before: b, after: absorbTank(), at: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2) } }; },
+        tilesAround: function (r) {
+          r = r || 3; const out = [];
+          for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+            const x = Math.floor(P.pos.x) + dx, z = Math.floor(P.pos.z) + dz; const i = W.at(x, z); if (i < 0) continue;
+            if (W.type[i] === T.LAKE) out.push({ x: x, z: z, h: +W.h[i].toFixed(2), t: W.type[i] });
+          }
+          return out;
+        },
+        strengthInfo: function () {
+          const t = nearTree(2.8), r = nearRock(3.2);
+          return { pulled: P.pulledTree, tree: t ? { x: +t.x.toFixed(2), z: +t.y.toFixed(2) } : null, rock: r ? { i: r.i, x: +r.o.x.toFixed(2), z: +r.o.y.toFixed(2) } : null,
+            label: (function () { try { return contextAction().label; } catch (e) { return 'ERR ' + e; } })() };
+        },
+        goToProp: function (kind) {
+          const arr = kind === 'r' ? W.rocks : W.trees;
+          let best = -1, bd = 1e9;
+          for (let i = 0; i < arr.length; i++) {
+            const o = arr[i]; if (!o) continue;
+            const d = Math.hypot(o.x - P.pos.x, o.y - P.pos.z);
+            if (d < bd) {
+              if (kind === 'r') {
+                let tNear = false;
+                for (let q = 0; q < W.trees.length; q++) { const tr = W.trees[q]; if (tr && Math.hypot(tr.x - o.x, tr.y - o.y) < 3.6) { tNear = true; break; } }
+                if (tNear) continue;
+              }
+              bd = d; best = i;
+            }
+          }
+          if (best < 0) return null;
+          const o = arr[best];
+          /* 물·건물 아닌 옆자리 찾기 — 8방향 1.45칸 */
+          let px = o.x + 1.45, pz = o.y + 0.05;
+          for (let k = 0; k < 8; k++) {
+            const a = k * Math.PI / 4;
+            const qx = o.x + Math.cos(a) * 1.45, qz = o.y + Math.sin(a) * 1.45;
+            if (!W.isWater(qx, qz) && W.hAt(qx, qz) > SEA + 0.1 && !blockedStep(qx, qz)) { px = qx; pz = qz; break; }
+          }
+          P.pos.x = px; P.pos.z = pz; P.y = Math.max(W.hAt(px, pz), SEA);
+          if (playerObj) { playerObj.position.set(px, P.y, pz); playerObj.rotation.y = Math.atan2(o.x - px, o.y - pz); }
+          camTarget.x = px; camTarget.z = pz;
+          try { updateCamera(0, true); } catch (e) { }
+          return { i: best, x: +o.x.toFixed(2), z: +o.y.toFixed(2), px: +px.toFixed(2), pz: +pz.toFixed(2), wasD: +bd.toFixed(1) };
+        },
+        intStand: function (x, z) {
+          P.pos.x = x; P.pos.z = z; P.pos.y = 0;
+          if (playerObj) playerObj.position.set(x, 0, z);
+          camTarget.x = x; camTarget.z = z;
+          try { intUpdateRoomVis(); } catch (e) { }
+          try { updateCamera(0, true); } catch (e) { }
+          const vis = {};
+          Object.keys(INT.roomGroups || {}).forEach(function (k) { vis[k] = !!INT.roomGroups[k].visible; });
+          return { cur: INT.curRoom, vis: vis };
+        },
+        face: function (yaw) { if (playerObj) playerObj.rotation.y = yaw; try { updateHUD(); } catch (e) { } return { yaw: +yaw.toFixed(2), label: (function () { try { return contextAction().label; } catch (e) { return 'ERR ' + e; } })() }; },
+        toast: function () { const e = document.getElementById('p3-toast') || document.getElementById('v3-toast'); return e ? e.textContent : ''; },
+        nearProps: function (r) { r = r || 8; return { trees: W.trees.map(function (t, i) { return { i: i, x: +t.x.toFixed(1), z: +t.y.toFixed(1) }; }).filter(function (t) { return Math.hypot(t.x - P.pos.x, t.z - P.pos.z) < r; }), rocks: W.rocks.map(function (t, i) { return { i: i, x: +t.x.toFixed(1), z: +t.y.toFixed(1) }; }).filter(function (t) { return Math.hypot(t.x - P.pos.x, t.z - P.pos.z) < r; }) }; },
+        trees: function () { return W.trees.map(function (t, i) { return { i: i, x: +t.x.toFixed(1), z: +t.y.toFixed(1), ck: t.ck }; }).filter(function (t) { return Math.hypot(t.x - P.pos.x, t.z - P.pos.z) < 16; }); },
+        rocks: function () { return W.rocks.map(function (t, i) { return { i: i, x: +t.x.toFixed(1), z: +t.y.toFixed(1), ck: t.ck }; }).filter(function (t) { return Math.hypot(t.x - P.pos.x, t.z - P.pos.z) < 16; }); },
+        doAct: function () { try { const a = contextAction(); if (a && a.run) { a.run(); return 'ran:' + a.label; } return 'none'; } catch (e) { return 'ERR ' + e; } },
+        ringPool: function () { return { pool: !!TF_RING_POOL, poolChildren: TF_RING_POOL ? TF_RING_POOL.children.length : 0, active: TF_RINGS.length, rig: !!TFX.rig, rigItems: TFX.rig ? TFX.rig.items.length : 0 }; },
+        transformTiming: function (k) {
+          const t0 = performance.now(); selectSkill(k); const t1 = performance.now();
+          const t2 = performance.now(); showTransform(k, 1.0); const t3 = performance.now();
+          return { selectMs: +(t1 - t0).toFixed(2), showMs: +(t3 - t2).toFixed(2), kind: TFX.kind, rig: !!TFX.rig, ringPool: !!TF_RING_POOL, geos: G && G.renderer ? G.renderer.info.memory.geometries : 0 };
+        }
+      },
       /* ══════════ 51차 검증용 — 붙박이 가구 이동/치우기·계단·잠금·3D 모양 ══════════ */
       d51: {
         enter: function (id, floor) {
@@ -65667,7 +66672,148 @@ window.GLBCHAR = (function () {
         },
         skirts: function () { return (W.waterfalls || []).map(function (w, i) { return { i: i, skirt: w._skirt ? { x: +w._skirt.x.toFixed(2), z: +w._skirt.z.toFixed(2), y: +w._skirt.y.toFixed(2), sFree: +w._skirt.sFree.toFixed(2) } : null, slope: !!w._slopeMode }; }); },
         surf: function (x, z) { return +surfaceY(x, z).toFixed(2); },
-        tile: function (x, z) { const i = W.at(Math.floor(x), Math.floor(z)); return i < 0 ? null : { t: W.type[i], h: +W.h[i].toFixed(2), water: W.isWater(x, z) }; }
+        tile: function (x, z) { const i = W.at(Math.floor(x), Math.floor(z)); return i < 0 ? null : { t: W.type[i], h: +W.h[i].toFixed(2), water: W.isWater(x, z) }; },
+        /* 89차 검증 — 폭포 위·아래 물길의 실제 정점(계획 수면 y)과 그 자리 지형 높이 */
+        upDraw: function (i) {
+          const w = (W.waterfalls || [])[i]; if (!w) return null;
+          const S = function (x, z) { try { return +surfaceY(x, z).toFixed(2); } catch (e) { return null; } };
+          const mp = function (p) { return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +(p.y != null ? p.y : 0).toFixed(2), g: S(p.x, p.z) }; };
+          return { i: i, slope: !!w._slopeMode, lip: w._lip || w.lip, lipY: w._lipY != null ? +w._lipY.toFixed(2) : null,
+            foot: w._foot ? { x: +w._foot.x.toFixed(2), z: +w._foot.z.toFixed(2), y: +(w._foot.y || 0).toFixed(2), g: S(w._foot.x, w._foot.z) } : null,
+            base: { x: +w.x.toFixed(2), z: +w.z.toFixed(2) }, baseY: +w.baseY.toFixed(2), topY: +w.topY.toFixed(2),
+            up: (w._upDraw || []).map(mp), lo: (w._loDraw || []).map(mp) };
+        },
+        /* 89차 검증 — 정점별 밀착(gap) 통계: 물면 y - 지형 g (양수=뜸, 음수=묻힘). 가장자리 ±0.5m 포함 */
+        hug: function (th) {
+          const lim = th == null ? 0.25 : th;
+          /* 89차 — 물 타일은 지형(밑바닥)이 아니라 보이는 수면(SEA-0.05)을 기준으로 잰다 */
+          const S = function (x, z) { try { return Math.max(surfaceY(x, z), SEA - 0.05); } catch (e) { return null; } };
+          const out = [];
+          (W.waterfalls || []).forEach(function (w, i) {
+            const r = { i: i, island: w.island || null, up: null, lo: null };
+            function scan(pts) {
+              if (!pts || pts.length < 2) return null;
+              let maxPos = -9, maxNeg = 0, n = 0, bad = 0, worst = null, worstB = null;
+              for (let k = 0; k < pts.length; k++) {
+                const p = pts[k];
+                const a = pts[Math.min(pts.length - 1, k + 1)], b = pts[Math.max(0, k - 1)];
+                let tx = a.x - b.x, tz = a.z - b.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+                for (let s = -2; s <= 2; s++) {
+                  const lat = s * 0.25;
+                  const x = p.x + (-tz) * lat, z = p.z + tx * lat;
+                  const g = S(x, z); if (g == null) continue;
+                  const y = (p.y != null ? p.y : g);
+                  const d = y - g; n++;
+                  if (d > maxPos) { maxPos = d; if (d > lim) { bad++; worst = { x: +x.toFixed(1), z: +z.toFixed(1), d: +d.toFixed(2) }; } }
+                  if (-d > maxNeg) { maxNeg = -d; if (d < -0.05) worstB = { x: +x.toFixed(1), z: +z.toFixed(1), d: +d.toFixed(2), k: k }; }
+                  if (d < -0.05) bad++;
+                }
+              }
+              return { n: n, maxFloat: +maxPos.toFixed(2), maxBuried: +maxNeg.toFixed(2), bad: bad, worst: worst, worstB: worstB };
+            }
+            r.up = scan(w._upDraw); r.lo = scan(w._loDraw);
+            out.push(r);
+          });
+          return out;
+        },
+        /* 89차 검증 — 어떤 좌표 (x,z) 반경 r 안에 폭포 관련 오브젝트(물막·개울·연못·거품·수증기·장식 인스턴스)가
+           몇 개 있는지 전수 계산("제거한 자리에 흔적 0" 확인용) */
+        wfRegion: function (x, z, r) {
+          r = r || 22;
+          const out = { x: x, z: z, r: r, falls: 0, nearestFall: 999, meshes: 0, instances: 0, kinds: {} };
+          (W.waterfalls || []).forEach(function (w) {
+            const d = Math.hypot(w.x - x, w.z - z);
+            if (d < out.nearestFall) out.nearestFall = +d.toFixed(1);
+            if (d < r) out.falls++;
+          });
+          if (!WF_ROOT) return out;
+          const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+          WF_ROOT.traverse(function (o) {
+            if (!o.isMesh) return;
+            if (o.isInstancedMesh) {
+              let n = 0;
+              for (let i = 0; i < o.count; i++) {
+                o.getMatrixAt(i, m4); m4.decompose(pos, q, sc);
+                if (Math.abs(sc.x) + Math.abs(sc.y) + Math.abs(sc.z) < 1e-5) continue;
+                if (Math.hypot(pos.x - x, pos.z - z) < r) n++;
+              }
+              if (n) { out.instances += n; out.meshes++; out.kinds[o.name || 'inst'] = (out.kinds[o.name || 'inst'] || 0) + n; }
+            } else {
+              /* 일반 메쉬(물막·거품·수증기·파문) — 정점을 실제로 옮겨 반경 안에 들어온 정점이 있는지 본다 */
+              try {
+                o.updateMatrixWorld(true);
+                const pa2 = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+                if (!pa2) return;
+                const vv2 = new THREE.Vector3();
+                const stride = Math.max(1, Math.floor(pa2.count / 800));
+                let hits = 0;
+                for (let q = 0; q < pa2.count; q += stride) {
+                  vv2.fromBufferAttribute(pa2, q); vv2.applyMatrix4(o.matrixWorld);
+                  if (Math.hypot(vv2.x - x, vv2.z - z) < r) hits++;
+                }
+                if (hits) { out.meshes++; out.kinds[o.name || 'mesh'] = (out.kinds[o.name || 'mesh'] || 0) + 1; }
+              } catch (e) { }
+            }
+          });
+          return out;
+        },
+        palmsNear: function (r) {
+          r = r || 30;
+          const out = [];
+          (W.palms || []).forEach(function (p, i) { if (Math.hypot(p.x - P.pos.x, p.y - P.pos.z) < r) out.push({ i: i, x: +p.x.toFixed(2), z: +p.y.toFixed(2), sc: +(p.sc || 1).toFixed(2) }); });
+          return out;
+        },
+        goToPalm: function () {
+          const arr = W.palms || []; if (!arr.length) return null;
+          let best = -1, bd = 1e9;
+          for (let i = 0; i < arr.length; i++) { const o = arr[i]; const d = Math.hypot(o.x - P.pos.x, o.y - P.pos.z); if (d < bd) { bd = d; best = i; } }
+          const o = arr[best];
+          let px = o.x + 2.3, pz = o.y + 1.4;
+          for (let k = 0; k < 8; k++) {
+            const a = k * Math.PI / 4;
+            const qx = o.x + Math.cos(a) * 2.5, qz = o.y + Math.sin(a) * 2.5;
+            if (!W.isWater(qx, qz) && W.hAt(qx, qz) > SEA + 0.05) { px = qx; pz = qz; break; }
+          }
+          P.pos.x = px; P.pos.z = pz; P.y = Math.max(W.hAt(px, pz), SEA);
+          if (playerObj) { playerObj.position.set(px, P.y, pz); playerObj.rotation.y = Math.atan2(o.x - px, o.y - pz); }
+          camTarget.x = px; camTarget.z = pz;
+          try { buildTerrainNow(px, pz); } catch (e) { }
+          try { updateProps(px, pz); } catch (e) { }
+          try { updateCamera(0, true); } catch (e) { }
+          return { i: best, x: +o.x.toFixed(2), z: +o.y.toFixed(2), px: +px.toFixed(2), pz: +pz.toFixed(2), wasD: +bd.toFixed(1), h: +W.hAt(o.x, o.y).toFixed(2) };
+        },
+        /* 89차 검증 — 폭포 장식(이끼바위·양치·풀숲·수초·꽃·연잎·덤불) 세로 기둥 점검:
+           지면 표면 높이에서 ±0.25m 밖(공중에 뜸) 장식 수와, 폭포별 장식 수 */
+        decoPillars: function () {
+          const names = ['wf-mossRocks', 'wf-ferns', 'wf-bushes', 'wf-waterPlants', 'wf-edgeFlowers', 'wf-pondLeafClumps', 'wf-pondBushes', 'wf-lilyPads', 'wf-lilyFlowers'];
+          const res = { groups: {}, float: 0, total: 0, perFall: [] };
+          if (!WF_ROOT) return res;
+          const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+          const pts = [];
+          WF_ROOT.children.forEach(function (mesh) {
+            if (!mesh || names.indexOf(mesh.name) < 0 || !mesh.geometry || !mesh.isInstancedMesh) return;
+            mesh.geometry.computeBoundingBox();
+            const bb = mesh.geometry.boundingBox;
+            const g = { n: 0, float: 0, list: [] };
+            for (let i = 0; i < mesh.count; i++) {
+              mesh.getMatrixAt(i, m4); m4.decompose(pos, q, sc);
+              if (Math.abs(sc.x) + Math.abs(sc.y) + Math.abs(sc.z) < 1e-5) continue;
+              g.n++; res.total++;
+              const bottom = pos.y + bb.min.y * sc.y;
+              const gy = surfaceY(pos.x, pos.z);
+              const exempt = (mesh.name === 'wf-lilyPads' || mesh.name === 'wf-lilyFlowers');
+              if (!exempt && bottom > gy + 0.20) { g.float++; res.float++; if (g.list.length < 4) g.list.push({ x: +pos.x.toFixed(1), z: +pos.z.toFixed(1), y: +pos.y.toFixed(2), gy: +gy.toFixed(2) }); }
+              pts.push({ n: mesh.name, x: pos.x, z: pos.z, f: bottom > gy + 0.20 });
+            }
+            res.groups[mesh.name] = g;
+          });
+          (W.waterfalls || []).forEach(function (w, i) {
+            const c = { i: i, x: +w.x.toFixed(1), z: +w.z.toFixed(1), n: 0, float: 0, kinds: {} };
+            pts.forEach(function (p) { if (Math.hypot(p.x - w.x, p.z - w.z) < 8) { c.n++; if (p.f) c.float++; c.kinds[p.n] = (c.kinds[p.n] || 0) + 1; } });
+            res.perFall.push(c);
+          });
+          return res;
+        }
       },
       d61: {
         /* 폭포 20곳의 실제 정점을 읽어 겹침·돌출·폭변화·뜬조각·끊김을 수치로 */
