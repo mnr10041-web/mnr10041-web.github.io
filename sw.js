@@ -456,7 +456,16 @@
  *     Object.assign(DEEP_CATALOG, window.DEEP_CATALOG_M123) 로 병합(키는 "학년id|단원명"). 기존 DEEP_CATALOG·e456 70단원·원본 단원 데이터는 그대로.
  *   · PRECACHE에 ./assets/deep-catalog-m123.js 추가 — 오프라인 PWA·모바일 로딩에서도 그대로 받는다.
  */
-const VERSION = 'v-20261220-1915';
+/* 2026-12-20 (공부 아지트 2단계 4차·최종 — 초1~3 빈 단원 38개 고유 예제·함정·공식·원리 보강 · v-20261220-1945)
+ *   · assets/deep-catalog-e123.js (새 파일) — 초1 9 · 초2 10 · 초3 19 = 38단원의 고유 why·goals·sections·formula·example·pitfalls·table.
+ *     초등 저·중학년 눈높이의 쉽고 다정한 해요체, 2022 개정 교육과정 수준. 수학 계산 예제는 Fraction/Decimal 스크립트로 전수 검산.
+ *   · study.html: 위 파일을 <script src>로 먼저 읽어 window.DEEP_CATALOG_E123 에 담고, 기존 DEEP_CATALOG 정의 직후
+ *     Object.assign(DEEP_CATALOG, window.DEEP_CATALOG_E123) 로 병합(키는 "학년id|단원명"). 기존 DEEP_CATALOG·e456·m123·h123·원본 단원 데이터는 그대로.
+ *   · 이로써 전 12개 학년(초1~고3) 271단원 100% DEEP_CATALOG 완성 — autoDeep 의존 0건.
+ *   · 원본 도해가 내용과 안 맞는 5단원(낱말과 문장·겪은 일을 글로 쓰기·9까지의 수·비교하기·고장의 생활 모습)은 fig:'none'으로 숨김.
+ *   · PRECACHE에 ./assets/deep-catalog-e123.js 추가 — 오프라인 PWA·모바일 로딩에서도 그대로 받는다.
+ */
+const VERSION = 'v-20261220-1945';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
@@ -551,6 +560,7 @@ const PRECACHE = [
   './assets/deep-catalog-e456.js',
   './assets/deep-catalog-m123.js',
   './assets/deep-catalog-h123.js',
+  './assets/deep-catalog-e123.js',
   './assets/ai-teacher-f1.png',
   './assets/ai-teacher-m1.png',
   './assets/ai-teacher-f2.png',
