@@ -807,20 +807,14 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .ai-say{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .ai-bubble{position:relative;background:#fff;border:1px solid #dbe3ef;border-radius:12px;padding:8px 11px;font-size:12.5px;line-height:1.5;color:#2c3a4f;box-shadow:0 8px 18px -14px rgba(16,24,40,.65);max-width:196px;overflow-wrap:anywhere}
 .ai-bubble:after{content:'';position:absolute;left:50%;bottom:-6px;width:11px;height:11px;background:#fff;border-right:1px solid #dbe3ef;border-bottom:1px solid #dbe3ef;transform:translateX(-50%) rotate(45deg)}
-.ai-figure{width:100%;max-width:184px;height:auto;display:block;filter:drop-shadow(0 8px 16px rgba(16,24,40,.12))}
+/* AI 쌤 캐릭터 (과목별 투명 배경 PNG 4명) — 국어·통합 f1 / 수학·과학 m1 / 영어 f2 / 사회·역사 m2 */
+.ai-figure{display:block;width:auto;height:290px;max-width:100%;object-fit:contain;object-position:center bottom;flex:0 0 auto;filter:drop-shadow(0 10px 16px rgba(16,24,40,.16));user-select:none;-webkit-user-drag:none;transform-origin:50% 100%;will-change:transform}
 .ai-tag{font-size:11px;font-weight:800;color:#2b4bb5;background:#eef3ff;border:1px solid #d6e0ff;border-radius:999px;padding:2px 9px;margin-top:-2px;white-space:nowrap}
 
-/* AI 쌤 움직임 — 눈 깜빡임·지시봉·입 모양 */
-.ai-figure .ai-eye{transform-box:fill-box;transform-origin:center;animation:aiBlink 6.4s infinite}
-@keyframes aiBlink{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}97%{transform:scaleY(1)}}
-.ai-bob{animation:aiBob 4.4s ease-in-out infinite}
-@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-.ai-arm-r{transform-box:fill-box;transform-origin:8% 6%}
-.talking .ai-arm-r{animation:aiPoint 1.5s ease-in-out infinite}
-@keyframes aiPoint{0%,100%{transform:rotate(0)}50%{transform:rotate(4.5deg)}}
-.ai-mouth{transform-box:fill-box;transform-origin:center}
-.talking .ai-mouth{animation:aiTalk .34s ease-in-out infinite alternate}
-@keyframes aiTalk{from{transform:scaleY(.45)}to{transform:scaleY(1.55)}}
+/* AI 쌤 움직임 — 말할 때 살짝 흔들리며 고개를 끄덕이는 느낌 */
+.talking .ai-figure{animation:aiFigTalk .9s ease-in-out infinite alternate}
+@keyframes aiFigTalk{from{transform:translateY(0) rotate(-.7deg)}to{transform:translateY(-3px) rotate(.7deg)}}
+@media (prefers-reduced-motion:reduce){.talking .ai-figure{animation:none}}
 .talking .ai-bubble{border-color:#c3d0ff;box-shadow:0 8px 18px -12px rgba(59,91,219,.55)}
 .ai-bubble.pop{animation:bubblePop .34s ease}
 @keyframes bubblePop{0%{transform:scale(.965)}62%{transform:scale(1.015)}100%{transform:scale(1)}}
@@ -864,7 +858,7 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .c-w{color:#f3f9f1}.c-y{color:#ffe17a}.c-m{color:#8ef0c6}.c-p{color:#ffb2d0}.c-b{color:#a9d8ff}
 #chalkBoard [data-chalk].now:after{content:'';position:absolute;left:-2px;bottom:0;height:2px;width:min(100%,360px);border-radius:2px;
   background:linear-gradient(90deg,rgba(255,225,122,.7),rgba(255,225,122,0))}
-.blackboard .lec-formula{background:rgba(255,255,255,.045);border:1.5px dashed rgba(255,225,122,.45);border-radius:10px;padding:8px 10px;margin:10px 0 8px}
+.blackboard .lec-formula{background:rgba(255,255,255,.045);border:1px solid rgba(255,225,122,.35);border-radius:10px;padding:12px 14px;margin:12px 0;box-sizing:border-box;overflow:hidden}
 .blackboard .lec-formula .ft{color:#ffe17a;font-size:13.5px;margin-bottom:4px}
 .blackboard .lec-formula ul{padding-left:16px;margin:0}
 .blackboard .lec-formula li{font-size:14px;color:#ffe9a3;margin:2px 0;line-height:1.55;text-shadow:0 0 1px rgba(255,255,255,.3)}
@@ -876,7 +870,7 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .blackboard .script-part p{margin:0;font-size:14px;line-height:1.6;color:#eef7ee;overflow-wrap:anywhere;word-break:keep-all}
 
 /* 칠판 속 자료 보드(도해) */
-.bb-fig-card{background:#fbfdf8;border:2px dashed rgba(255,255,255,.45);border-radius:10px;padding:7px 8px 5px;margin:0;color:#24313f;
+figure.bb-fig-card,.bb-fig-card{background:#fbfdf8;border:1px solid rgba(255,225,122,.35);border-radius:10px;padding:12px 14px 10px;margin:12px 0;color:#24313f;box-sizing:border-box;overflow:hidden;
   box-shadow:0 10px 22px -16px rgba(0,0,0,.75)}
 .bb-fig-card svg{display:block;margin:0 auto;max-width:100%;height:auto;background:#fff;border-radius:6px}
 .bb-fig-card figcaption{font-size:10.5px;color:#4e5d6c;text-align:center;margin-top:4px;line-height:1.4}
@@ -924,7 +918,7 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
   .lecture-room{grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
   .ai-say{justify-content:flex-start}
   .ai-say{flex-direction:row;align-items:flex-end;gap:9px}
-  .ai-figure{order:1;width:88px;max-width:88px;flex:0 0 88px}
+  .ai-figure{order:1;height:104px;width:auto;max-width:92px;flex:0 0 auto}
   .ai-bubble{order:2;flex:1 1 auto;max-width:none;font-size:12px}
   .ai-bubble:after{left:-6px;top:50%;bottom:auto;transform:translateY(-50%) rotate(45deg);border:0;border-left:1px solid #dbe3ef;border-top:1px solid #dbe3ef}
   .ai-tag{display:none}
@@ -4624,53 +4618,33 @@ var CHALK = {state:'idle', idx:-1, total:0, rate:1, tok:0, timer:null, unitId:nu
 var CHALK_STEP_NAMES = ['도입', '핵심 원리', '단계별 예제', '확인 퀴즈', '음성 해설'];
 var CHALK_MARKS = '①②③④⑤⑥⑦⑧';
 
-/* ── AI 쌤 캐릭터 ─────────────────────────────── */
-function aiTeacherSvg(){
-  return '<svg class="ai-figure" viewBox="0 0 210 330" role="img" aria-label="칠판 옆에서 지시봉을 들고 설명하는 AI 선생님" xmlns="http://www.w3.org/2000/svg">'+
-    '<defs>'+
-      '<linearGradient id="aiBodyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f79f5"/><stop offset="1" stop-color="#3050c4"/></linearGradient>'+
-      '<linearGradient id="aiSkinG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9d8"/><stop offset="1" stop-color="#fbd3b8"/></linearGradient>'+
-    '</defs>'+
-    '<ellipse cx="104" cy="318" rx="62" ry="9" fill="#0f1c2e" opacity=".10"/>'+
-    '<g class="ai-bob">'+
-      '<rect x="80" y="268" width="16" height="34" rx="8" fill="#2b3550"/>'+
-      '<rect x="108" y="268" width="16" height="34" rx="8" fill="#2b3550"/>'+
-      '<ellipse cx="87" cy="306" rx="16" ry="7" fill="#20293f"/>'+
-      '<ellipse cx="117" cy="306" rx="16" ry="7" fill="#20293f"/>'+
-      '<path d="M62 204 C64 190 82 182 104 182 C126 182 144 190 146 204 L152 268 C152 275 146 279 138 279 L70 279 C62 279 56 275 56 268 Z" fill="url(#aiBodyG)"/>'+
-      '<path d="M92 183 L104 206 L116 183 C110 179 98 179 92 183 Z" fill="#f5f9ff"/>'+
-      '<path d="M84 190 L104 226 L124 190" fill="none" stroke="#ffd43b" stroke-width="3" stroke-linecap="round"/>'+
-      '<rect x="95" y="224" width="18" height="22" rx="3" fill="#fff" stroke="#dbe4f0"/>'+
-      '<rect x="99" y="230" width="10" height="2.4" rx="1.2" fill="#9fb0c6"/>'+
-      '<rect x="99" y="235" width="10" height="2.4" rx="1.2" fill="#9fb0c6"/>'+
-      '<path d="M64 212 C48 232 46 252 50 266" fill="none" stroke="#3f63e0" stroke-width="15" stroke-linecap="round"/>'+
-      '<circle cx="50" cy="268" r="8.6" fill="#ffd9bd"/>'+
-      '<g class="ai-arm-r">'+
-        '<path d="M144 212 C160 219 166 226 166 232" fill="none" stroke="#3f63e0" stroke-width="15" stroke-linecap="round"/>'+
-        '<line x1="164" y1="237" x2="199" y2="150" stroke="#b17a3f" stroke-width="5" stroke-linecap="round"/>'+
-        '<line x1="164" y1="237" x2="199" y2="150" stroke="#e7bd8b" stroke-width="1.7" stroke-linecap="round"/>'+
-        '<circle cx="199" cy="149" r="3.8" fill="#f08c00"/>'+
-        '<circle cx="167" cy="234" r="9" fill="#ffd9bd"/>'+
-      '</g>'+
-      '<rect x="94" y="168" width="20" height="20" rx="9" fill="#f3c8a8"/>'+
-      '<circle cx="58" cy="130" r="8" fill="#fbd3b8"/><circle cx="150" cy="130" r="8" fill="#fbd3b8"/>'+
-      '<circle cx="104" cy="126" r="45" fill="url(#aiSkinG)" stroke="#eec0a2" stroke-width="1"/>'+
-      '<path d="M59 124 C58 84 78 70 104 70 C130 70 150 84 149 124 C145 104 136 96 126 92 C116 104 92 106 82 96 C70 98 62 106 59 124 Z" fill="#3a3150"/>'+
-      '<line x1="104" y1="72" x2="104" y2="58" stroke="#7c9bff" stroke-width="3" stroke-linecap="round"/>'+
-      '<circle cx="104" cy="53" r="6" fill="#7c9bff"/><circle cx="104" cy="53" r="2.4" fill="#fff"/>'+
-      '<g class="ai-eye"><ellipse cx="88" cy="126" rx="5.6" ry="7" fill="#26304a"/><circle cx="90" cy="123" r="2" fill="#fff"/></g>'+
-      '<g class="ai-eye"><ellipse cx="120" cy="126" rx="5.6" ry="7" fill="#26304a"/><circle cx="122" cy="123" r="2" fill="#fff"/></g>'+
-      '<g fill="none" stroke="#3358d4" stroke-width="2.3" opacity=".92">'+
-        '<rect x="77" y="114" width="24" height="22" rx="8"/><rect x="107" y="114" width="24" height="22" rx="8"/>'+
-        '<line x1="101" y1="124" x2="107" y2="124"/>'+
-      '</g>'+
-      '<ellipse cx="72" cy="142" rx="7" ry="4.2" fill="#ffb3a7" opacity=".55"/>'+
-      '<ellipse cx="136" cy="142" rx="7" ry="4.2" fill="#ffb3a7" opacity=".55"/>'+
-      '<ellipse class="ai-mouth" cx="104" cy="146" rx="7" ry="3.2" fill="#c9555a"/>'+
-    '</g>'+
-  '</svg>';
+/* ── AI 쌤 캐릭터 (과목별 4명) ───────────────────
+   국어·통합 → f1(스트라이프 니트) / 수학·과학 → m1(하금테 안경)
+   영어 → f2(코랄 후드) / 사회·역사 → m2(데님 셔츠) */
+var AI_TEACHERS = {
+  kor:  {img:'assets/ai-teacher-f1.png', w:400, h:580, name:'국어 쌤', alt:'지시봉을 든 국어 AI 선생님'},
+  life: {img:'assets/ai-teacher-f1.png', w:400, h:580, name:'통합 쌤', alt:'지시봉을 든 통합교과 AI 선생님'},
+  math: {img:'assets/ai-teacher-m1.png', w:400, h:660, name:'수학 쌤', alt:'지시봉을 든 수학 AI 선생님'},
+  sci:  {img:'assets/ai-teacher-m1.png', w:400, h:660, name:'과학 쌤', alt:'지시봉을 든 과학 AI 선생님'},
+  eng:  {img:'assets/ai-teacher-f2.png', w:400, h:660, name:'영어 쌤', alt:'지시봉을 든 영어 AI 선생님'},
+  soc:  {img:'assets/ai-teacher-m2.png', w:400, h:681, name:'사회 쌤', alt:'지시봉을 든 사회 AI 선생님'},
+  his:  {img:'assets/ai-teacher-m2.png', w:400, h:681, name:'역사 쌤', alt:'지시봉을 든 역사 AI 선생님'}
+};
+function aiTeacherFor(subj){
+  var id=(subj&&subj.id)||'';
+  if(AI_TEACHERS[id]) return AI_TEACHERS[id];
+  var nm=(subj&&subj.name)||'';
+  if(/국어|독서|논술|문학|한자/.test(nm)) return AI_TEACHERS.kor;
+  if(/수학|과학/.test(nm)) return AI_TEACHERS.math;
+  if(/영어/.test(nm)) return AI_TEACHERS.eng;
+  if(/사회|역사/.test(nm)) return AI_TEACHERS.soc;
+  if(/통합/.test(nm)) return AI_TEACHERS.life;
+  return AI_TEACHERS.kor;
 }
-
+function aiTeacherSvg(subj){
+  var t=aiTeacherFor(subj);
+  return '<img class="ai-figure" src="'+t.img+'" width="'+t.w+'" height="'+t.h+'" alt="'+esc(t.alt)+'" decoding="async" draggable="false">';
+}
 /* ── 문장 나누기(칠판 한 줄 = 한 호흡) ─────────────── */
 function chalkSentences(text){
   var t=String(text==null?'':text).replace(/\s+/g,' ').trim();
@@ -4820,8 +4794,8 @@ function lectureRoomHtml(unit, subj, grade, d, step){
   return '<div class="lecture-room" data-chalk-step="'+step+'">'+
     '<div class="ai-say">'+
       '<div class="ai-bubble" id="aiBubble" aria-live="polite">'+esc(greeting)+'</div>'+
-      aiTeacherSvg()+
-      '<div class="ai-tag">🧑‍🏫 AI 쌤</div>'+
+      aiTeacherSvg(subj)+
+      '<div class="ai-tag">🧑‍🏫 '+esc(aiTeacherFor(subj).name)+'</div>'+
     '</div>'+
     '<div class="board-col">'+
       '<div class="board-frame">'+

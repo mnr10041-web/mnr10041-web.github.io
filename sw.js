@@ -385,7 +385,14 @@
  *   · 1.2초 무음이면 안내 토스트, 네이버 앱 등 인앱 브라우저는 「크롬으로 열기(intent://) · 주소 복사」 배너
  *   · speakAny·speakEn·chalkSpeak 모두 safeSpeak 경유 (PRECACHE 목록 변경 없음)
  */
-const VERSION = 'v-20261220-1635';
+/* 2026-12-20 (공부 아지트 AI 선생님 4명 교체 · 자료보드 점선 정리 · v-20261220-1645)
+ *   · study.html: 칠판 강의실 AI 쌤을 과목별 일러스트 4명으로 교체 — 국어·통합 f1 / 수학·과학 m1 / 영어 f2 / 사회·역사 m2,
+ *     이름표도 「국어 쌤」처럼 과목에 맞게 표시, 말할 때 이미지가 살짝 흔들리는 애니메이션(.talking .ai-figure).
+ *   · study.html: 칠판 자료보드(.bb-fig-card)와 수식 상자(.blackboard .lec-formula)의 점선 테두리를 은은한 실선 +
+ *     넉넉한 안쪽 여백으로 바꿔 글자·그림이 선에 겹치지 않게 정리.
+ *   · PRECACHE: assets/ai-teacher-{f1,m1,f2,m2}.png 4장 추가.
+ */
+const VERSION = 'v-20261220-1645';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
@@ -477,6 +484,10 @@ const PRECACHE = [
   './assets/mario-game.js',
   './assets/study-sync.js',
   './assets/study-content-pack.js',
+  './assets/ai-teacher-f1.png',
+  './assets/ai-teacher-m1.png',
+  './assets/ai-teacher-f2.png',
+  './assets/ai-teacher-m2.png',
   './payroll.html',
   './accounting.html',
   './law.html',
