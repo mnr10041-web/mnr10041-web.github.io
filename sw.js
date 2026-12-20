@@ -411,7 +411,13 @@
  *     글자 아래 레이어 + 은은한 투명도로 유지, 나머지 점선 헬퍼는 연한 실선으로 정리. 글자 교차 점선 0건.
  *   · PRECACHE 목록 변경 없음.
  */
-const VERSION = 'v-20261220-1715';
+/* 2026-12-20 (공부 아지트 2단계 1차 — 초4~6 빈 단원 70개 고유 예제·함정·공식·원리 보강 · v-20261220-1730)
+ *   · assets/deep-catalog-e456.js (새 파일) — 초4 24 · 초5 28 · 초6 18 = 70단원의 고유 why·goals·sections·formula·example·pitfalls·table.
+ *   · study.html: 위 파일을 <script src>로 먼저 읽어 window.DEEP_CATALOG_E456 에 담고, 기존 DEEP_CATALOG(28단원) 정의 직후
+ *     Object.assign(DEEP_CATALOG, window.DEEP_CATALOG_E456) 로 병합(키는 "학년id|단원명"). 기존 28단원·원본 단원 데이터는 그대로.
+ *   · PRECACHE에 ./assets/deep-catalog-e456.js 추가 — 오프라인 PWA·모바일 로딩에서도 그대로 받는다.
+ */
+const VERSION = 'v-20261220-1730';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
@@ -503,6 +509,7 @@ const PRECACHE = [
   './assets/mario-game.js',
   './assets/study-sync.js',
   './assets/study-content-pack.js',
+  './assets/deep-catalog-e456.js',
   './assets/ai-teacher-f1.png',
   './assets/ai-teacher-m1.png',
   './assets/ai-teacher-f2.png',
