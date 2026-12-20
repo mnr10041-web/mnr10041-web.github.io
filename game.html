@@ -10074,9 +10074,10 @@ function sha256Hex(str){
      · 미지원 기기(아이폰·PC)에서는 navigator.vibrate?.() 를 조용히 무시한다. */
   const VIB_KEY = 'pokestudy.vib.v1';
   const VIB_PAT = {
-    poko: { gather: [15], great: [25, 40, 25], bingo: [25, 40, 25], wrong: [50] },
-    violet: { capture: [20, 50, 20, 50, 50], weak: [35], bigwin: [30, 40, 30, 40, 80], bingo: [30, 40, 30], hit: [60], wrong: [60] },
-    pz: { drop: [10], clear: [20, 35, 25], fever: [35, 35, 50], garbage: [70], bingo: [35, 35, 50] }
+    /* 2026-12-20 — 케이스 착용 기준 확정 패턴(기본 1x) */
+    poko: { gather: [45], great: [60, 75, 60, 75, 170], bingo: [60, 75, 60, 75, 170], wrong: [260] },
+    violet: { capture: [50, 120, 50, 120, 50, 120, 220], weak: [120], bigwin: [65, 65, 65, 65, 110, 65, 250], bingo: [65, 65, 65, 65, 110, 65, 250], hit: [160, 85, 160], wrong: [160, 85, 160] },
+    pz: { drop: [38], clear: [50, 60, 70, 60, 120], fever: [50, 45, 50, 45, 50, 45, 280], garbage: [320], bingo: [50, 60, 70, 60, 120], chain: [50, 60, 70, 60, 120] }
   };
   const VIB = window.VIB = {
     key: VIB_KEY, patterns: VIB_PAT,
@@ -30032,7 +30033,7 @@ window.HERO3D = (function () {
       st.shake = 500;
       /* 41차 — 보스층은 방해와 함께 얼음·시한폭탄도 올린다 */
       if (st.boss) { try { this.addBossBlock(); } catch (e) { } }
-      try { if (window.VIB) VIB.play('pz', 'garbage'); else if (navigator.vibrate) navigator.vibrate(70); } catch (e) {}
+      try { if (window.VIB) VIB.play('pz', 'garbage'); else if (navigator.vibrate) navigator.vibrate(320); } catch (e) {}
       if (st.rule === 'skill' && st.hp <= 0) { this.gameOver('lose'); return; }
       this.render();
     },
