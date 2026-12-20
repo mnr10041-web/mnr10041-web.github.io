@@ -1,9 +1,10 @@
 /* 재민이의 공부 아지트 · 공부 스케줄러 — 기기 간 자동 동기화 클라이언트 (STUDY_SYNC)
  *
  * · 게임 동기화(pokestudy)와 별도로, study.html + planner.html 이 함께 쓰는 동기화 모듈입니다.
- * · 엔드포인트 URL 상수(ENDPOINT_URL)는 비어 있는 설정 슬롯('')입니다.
- *   학습 전용 Apps Script 웹앱을 배포한 뒤 이 상수만 채우면(또는 이 기기의
- *   localStorage 'studysync.endpoint.v1' 에 주소를 넣으면) 즉시 가동됩니다.
+ * · 엔드포인트: mnr10042@gmail.com 학습 전용 Apps Script 웹앱(jaemin-study-sync-v1)의 /exec 주소를
+ *   ENDPOINT_URL 에 연결했습니다. 저장 파일은 mnr10042 드라이브의 jaemin-study-sync-v1.json 이며
+ *   게임 동기화(mnr10041 · pokestudy-cloud-sync-v1.json)와 완전히 분리돼 있습니다.
+ *   (이 기기의 localStorage 'studysync.endpoint.v1' 에 주소를 넣으면 그 주소가 우선합니다.)
  * · 연결 전/오프라인에서는 아무 요청도 보내지 않고 조용히 로컬 저장만 유지합니다(콘솔 오류 0).
  * · 전송 페이로드(buildPayload)에는
  *     ① 당일 채점 시험지 스냅샷(examSnapshot: 고른 답·직접 쓴 서술형 답·정답·점수·채점 시각)
@@ -15,7 +16,7 @@
   'use strict';
   if (typeof window === 'undefined') return;
 
-  var ENDPOINT_URL = '';                    /* 학습 동기화 전용 — 배포 직후 이 값만 채웁니다 */
+  var ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbxh5u0Ifj1Lnbt7lQJsjW0mSc89WHfrnAOaQG6OXN_JqmnSvuyoJ7mkHfcmALnUnm1n/exec';  /* 학습 동기화 전용 Apps Script 웹앱 (mnr10042 · jaemin-study-sync-v1) */
   var URL_OVERRIDE_KEY = 'studysync.endpoint.v1';
   var STATUS_KEY = 'studysync.status.v1';
   var SLOT = 'jaemin-study-main';

@@ -375,7 +375,12 @@
  *   · assets/mario-game.js MVIB_PAT: 코인·밟기/블록 깨기·정답/깃발 룰렛·피격/오답 교체
  *   · 임시 haptic-test.html 삭제(공개·비공개 양쪽) · 진동 ON/OFF 저장 키·토글 그대로
  */
-const VERSION = 'v-20261220-1550';
+/* 2026-12-20 (학습 동기화 연결 · v-20261220-1600) — 공부 아지트·스케줄러 드라이브 동기화 가동
+ *   · assets/study-sync.js: ENDPOINT_URL 에 mnr10042@gmail.com 학습 전용 Apps Script 웹앱(jaemin-study-sync-v1) /exec 주소 연결.
+ *     저장 파일 jaemin-study-sync-v1.json (mnr10042 드라이브 루트 · mnr10041@gmail.com 뷰어 공유, 게임 동기화와 완전 분리).
+ *   · study.html·planner.html: 채점·저장·앱 실행 시 STUDY_SYNC.requestPush 로 당일 시험지 스냅샷·주간 약점/칭찬·스케줄러 상태를 자동 전송.
+ */
+const VERSION = 'v-20261220-1600';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
