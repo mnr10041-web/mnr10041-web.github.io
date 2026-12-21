@@ -3375,8 +3375,47 @@ function doPrint(tab){
   setTimeout(clear, 1500);
 }
 
-/* ── 시험 제한 시간(50분) 타이머 ─────── */
-var EXAM_LIMIT_SEC = 3000;
+/* ── 시험 제한 시간(학년별 25~50분) 타이머 ─────── */
+var EXAM_LIMIT_SEC = 3000;               /* 제한 시간 정보가 없는 예전 회차의 기본값(50분) */
+/* 학년별 시험 설계 — 문항 수와 제한 시간을 학년에 맞춘다
+   · 초1~3: 객관식 12 + 주관식 3 = 15문항 · 25분
+   · 초4~6: 객관식 15 + 주관식 5 = 20문항 · 35분
+   · 중1~3: 객관식 20 + 주관식 5 = 25문항 · 40분
+   · 고1~3: 객관식 25 + 주관식 5 = 30문항 · 50분 */
+var EXAM_PLANS={
+  e1:{mc:12,sa:3,min:25}, e2:{mc:12,sa:3,min:25}, e3:{mc:12,sa:3,min:25},
+  e4:{mc:15,sa:5,min:35}, e5:{mc:15,sa:5,min:35}, e6:{mc:15,sa:5,min:35},
+  m1:{mc:20,sa:5,min:40}, m2:{mc:20,sa:5,min:40}, m3:{mc:20,sa:5,min:40},
+  h1:{mc:25,sa:5,min:50}, h2:{mc:25,sa:5,min:50}, h3:{mc:25,sa:5,min:50}
+};
+var EXAM_PLAN_DEFAULT={mc:20,sa:10,min:50};
+function examPlanFor(gradeId){ return EXAM_PLANS[gradeId]||EXAM_PLAN_DEFAULT; }
+function examLimitSecFor(gradeId){ return examPlanFor(gradeId).min*60; }
+function examMinutesOf(exam){
+  if(exam && exam.limitSec) return Math.max(1, Math.round(exam.limitSec/60));
+  return examPlanFor(exam&&exam.grade).min;
+}
+/* 100점 배분 — 객관식 60점 + 주관식 40점을 그 회차의 실제 문항 수만큼 나눈다.
+   나누어떨어지지 않으면 앞 문항부터 1점씩 더 준다.
+   20객+10주(객 3점·주 4점)이면 예전과 똑같아 기존 채점 기록·오답과 그대로 호환된다. */
+function splitExamPoints(total, n){
+  var out=[], i, base=n?Math.floor(total/n):0, rem=n?total-base*n:0;
+  for(i=0;i<n;i++) out.push(base+(i<rem?1:0));
+  return out;
+}
+function examScorePlan(exam){
+  var qs=(exam&&exam.questions)||[], mcN=0, saN=0;
+  qs.forEach(function(q){ if(q.type==='mc') mcN++; else saN++; });
+  if(exam && exam.mode==='worksheet'){
+    return {mcN:mcN, saN:saN, mc:splitExamPoints(3, mcN), sa:splitExamPoints(4, saN), mcFull:mcN*3, saFull:saN*4, total:mcN*3+saN*4};
+  }
+  var mcTotal=(mcN&&saN)?60:(mcN?100:0), saTotal=(mcN&&saN)?40:(saN?100:0);
+  return {mcN:mcN, saN:saN, mc:splitExamPoints(mcTotal, mcN), sa:splitExamPoints(saTotal, saN), mcFull:mcTotal, saFull:saTotal, total:mcTotal+saTotal};
+}
+function examCountText(exam){
+  var sp=examScorePlan(exam);
+  return sp.mcN+sp.saN+'문항(객관식 '+sp.mcN+' + 주관식 '+sp.saN+')';
+}
 var EXAM_TIMER = {handle:null, tickAt:0};
 function fmtClock(sec){
   sec=Math.max(0,Math.round(sec||0));
@@ -3444,7 +3483,7 @@ function autoSubmitExam(ex){
   saveNow();
   if(S.tab==='exam') renderTab();
   try{ openGradeResult(ex, res, false, true); }catch(e){ console.error(e); }
-  toast('⏰ 제한 시간 50분이 끝나 지금까지 적은 답안으로 자동 채점했습니다.', 5200);
+  toast('⏰ 제한 시간 '+examMinutesOf(ex)+'분이 끝나 지금까지 적은 답안으로 자동 채점했습니다.', 5200);
 }
 function examTick(){
   var ex=null;
@@ -3918,7 +3957,7 @@ function openGuideModal(){
   var rows = [
     ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. 다 읽고 확인 퀴즈까지 통과하면 「단원 학습 마침」이 켜집니다.'],
     ['🎬 ② 강의', 'AI 쌤 칠판 강의를 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계로 이어서 봅니다. 완료는 1.0배속으로 끝까지 들어야 인정됩니다.'],
-    ['📝 ③ 시험', '과목·범위·난이도를 고르고 「30문항 시험지 만들기」를 누르면 객관식 20 + 주관식 10문항이 만들어집니다. 제한 시간 50분, 같은 문제는 14일간 다시 나오지 않아요.'],
+    ['📝 ③ 시험', '과목·범위·난이도를 고르고 「시험지 만들기」를 누르면 학년에 맞는 문항이 만들어집니다. 초1~3은 15문항(객관식 12 + 주관식 3 · 25분), 초4~6은 20문항(15 + 5 · 35분), 중1~3은 25문항(20 + 5 · 40분), 고1~3은 30문항(25 + 5 · 50분)이에요. 같은 문제는 14일간 다시 나오지 않아요.'],
     ['📌 ④ 오답노트', '틀린 문제만 모입니다. 「다시 풀기」로 맞히면 오답이 해결되고 4단계 미션이 채워집니다.'],
     ['✍️ ⑤ 독서&사설&논술', '사설·기사·무료 e북을 읽고 논술을 씁니다. 첫 문장 힌트와 추천 어휘가 있습니다.'],
     ['📞 ⑥ 영어전화', '상황극마다 핵심 표현 3줄을 먼저 읽고, 문장을 말하면 발음·표현을 짚어 줍니다.'],
@@ -7205,6 +7244,7 @@ function generateQuestions(o){
   var subj=o.subj, units=o.units;
   var allFacts=collectFacts(subj);
   var pubs=subjectPublishers(subj);
+  var mcN=o.mcN||20, saN=o.saN||10;
   var mc=[], sh=[], stems={}, shortStems={};
 
   function defOpts(correctDef, unitId, n){
@@ -7353,22 +7393,22 @@ function generateQuestions(o){
     var rest=mc.filter(function(c){return c.pub!==o.publisher;});
     var nPref=Math.min(pref.length, 8);
     mcPick=quizPickWithHistory(pref, nPref, pickSpread);
-    mcPick=mcPick.concat(quizPickWithHistory(rest, 20-mcPick.length, pickSpread));
+    mcPick=mcPick.concat(quizPickWithHistory(rest, mcN-mcPick.length, pickSpread));
     var prefS=sh.filter(function(c){return c.pub===o.publisher;});
     var restS=sh.filter(function(c){return c.pub!==o.publisher;});
     var nPrefS=Math.min(prefS.length, 3);
     shPick=quizPickWithHistory(prefS, nPrefS, pickSpread);
-    shPick=shPick.concat(quizPickWithHistory(restS, 10-shPick.length, pickSpread));
+    shPick=shPick.concat(quizPickWithHistory(restS, saN-shPick.length, pickSpread));
   } else {
-    mcPick=quizPickWithHistory(mc, 20, pickSpread);
-    shPick=quizPickWithHistory(sh, 10, pickSpread);
+    mcPick=quizPickWithHistory(mc, mcN, pickSpread);
+    shPick=quizPickWithHistory(sh, saN, pickSpread);
   }
-  mcPick=withFigs(mcPick, figMcPool, 20);
-  shPick=withFigs(shPick, figShPool, 10);
-  mcPick=fill(mcPick, mcOrder.fresh.concat(mcOrder.stale), 20, 'mc');
-  shPick=fill(shPick, shOrder.fresh.concat(shOrder.stale), 10, 'short');
+  mcPick=withFigs(mcPick, figMcPool, mcN);
+  shPick=withFigs(shPick, figShPool, saN);
+  mcPick=fill(mcPick, mcOrder.fresh.concat(mcOrder.stale), mcN, 'mc');
+  shPick=fill(shPick, shOrder.fresh.concat(shOrder.stale), saN, 'short');
 
-  var merged=shuffle(rng, mcPick.slice(0,20).concat(shPick.slice(0,10)));
+  var merged=shuffle(rng, mcPick.slice(0,mcN).concat(shPick.slice(0,saN)));
   merged.forEach(function(q,i){ q.n=i+1; });
   return merged;
 }
@@ -7384,6 +7424,7 @@ function generateAdvancedQuestions(o){
   var rng=mulberry32((o.seed^0x5bf03635)>>>0);
   var subj=o.subj, units=o.units;
   var allFacts=collectFacts(subj);
+  var mcN=o.mcN||20, saN=o.saN||10;
   var mc=[], sh=[], stems={}, sstems={};
   var pubs=subjectPublishers(subj);
 
@@ -7503,9 +7544,9 @@ function generateAdvancedQuestions(o){
   }
   /* 심화도 최근 14일 안에 낸 문항은 피한다 */
   var mcOrder=quizHistoryOrder(mc), shOrder=quizHistoryOrder(sh);
-  var mcPick=withFigsAdv(fillAdv(quizPickWithHistory(mc, 20, pickSpread), mcOrder.fresh.concat(mcOrder.stale), 20, 'mc'), figMcPool, 20);
-  var shPick=withFigsAdv(fillAdv(quizPickWithHistory(sh, 10, pickSpread), shOrder.fresh.concat(shOrder.stale), 10, 'short'), figShPool, 10);
-  var merged=shuffle(rng, mcPick.slice(0,20).concat(shPick.slice(0,10)));
+  var mcPick=withFigsAdv(fillAdv(quizPickWithHistory(mc, mcN, pickSpread), mcOrder.fresh.concat(mcOrder.stale), mcN, 'mc'), figMcPool, mcN);
+  var shPick=withFigsAdv(fillAdv(quizPickWithHistory(sh, saN, pickSpread), shOrder.fresh.concat(shOrder.stale), saN, 'short'), figShPool, saN);
+  var merged=shuffle(rng, mcPick.slice(0,mcN).concat(shPick.slice(0,saN)));
   merged.forEach(function(q,i){ q.n=i+1; });
   return merged;
 }
@@ -7517,10 +7558,13 @@ function generateForDifficulty(o){
   var advAll=generateAdvancedQuestions(o);
   if(diff==='adv') return advAll;
   var basicAll=generateQuestions(o);
-  var bMc=basicAll.filter(function(q){return q.type==='mc';}).slice(0,14);
-  var bSh=basicAll.filter(function(q){return q.type==='short';}).slice(0,7);
-  var aMc=advAll.filter(function(q){return q.type==='mc';}).slice(0,6);
-  var aSh=advAll.filter(function(q){return q.type==='short';}).slice(0,3);
+  var mcN=o.mcN||20, saN=o.saN||10;
+  var bMcN=Math.round(mcN*0.7), aMcN=mcN-bMcN;   /* 20문항이면 기본 14 + 심화 6 */
+  var bShN=Math.round(saN*0.7), aShN=saN-bShN;   /* 10문항이면 기본 7 + 심화 3 */
+  var bMc=basicAll.filter(function(q){return q.type==='mc';}).slice(0,bMcN);
+  var bSh=basicAll.filter(function(q){return q.type==='short';}).slice(0,bShN);
+  var aMc=advAll.filter(function(q){return q.type==='mc';}).slice(0,aMcN);
+  var aSh=advAll.filter(function(q){return q.type==='short';}).slice(0,aShN);
   var rng=mulberry32((o.seed^0x9e3779b9)>>>0);
   var merged=shuffle(rng, bMc.concat(aMc, bSh, aSh));
   merged.forEach(function(q,i){ q.n=i+1; });
@@ -7566,7 +7610,7 @@ function matchCurriculumUnit(q, units){
    '역사'·'한국사'·'세계사' 과목은 사회 책의 '역사' 단원 문항만 쓴다(게임 27차와 같은
    단원 고정). 다만 그 '역사' 단원에는 지도 좌표·인구 밀도·예금 이자·할인처럼 역사와
    무관한 문항이 섞여 있고, 역사와 관계있는 문항은 연표 문항뿐이라 그것만으로는
-   30문항을 채울 수 없다. 그래서 ① 역사와 무관한 문항은 빼고 ② 연표 문항은 같은 틀이
+   학년별 문항 수를 채울 수 없다. 그래서 ① 역사와 무관한 문항은 빼고 ② 연표 문항은 같은 틀이
    시험을 다 덮지 않게 적게만 쓰며 ③ 모자란 자리는 앱에 들어 있는 교육과정 역사 단원의
    내장 문제(용어·사건·인물)로 채운다. */
 var HIST_SUBJECT_RE = /(역사|한국사|세계사|동아시아사)/;
@@ -7610,17 +7654,26 @@ function capHistBank(bankQs, maxAll, maxSame) {
   return out;
 }
 
-/* 은행 문항과 자동 생성 문항을 합쳐 객관식 20 + 주관식 10을 만든다(같은 문제 중복 금지) */
-function buildExamSet(bankQs, genQs, units){
+/* 은행 문항과 자동 생성 문항을 합쳐 학년별 객관식·주관식 문항을 만든다(같은 문제 중복 금지) */
+function examStemSig(q){
+  var k=q?normText(q.stem||''):'';
+  if(!k) return '';
+  /* 그림·표 자료 문항은 발문(‘다음 표의 ㉠…’)이 같아도 자료가 다르면 다른 문항이다 */
+  if(q.fig) k+='|fig:'+JSON.stringify(q.fig);
+  if(q.figTable) k+='|tbl:'+JSON.stringify(q.figTable);
+  return k;
+}
+function buildExamSet(bankQs, genQs, units, spec){
+  var mcN=(spec&&spec.mc)||20, saN=(spec&&spec.sa)||10;
   var pool=(bankQs||[]).concat(genQs||[]);
   var mc=[], sa=[], seenStem={};
-  function seenQ(q){ var k=q?normText(q.stem||''):''; return !k || !!seenStem[k]; }
+  function seenQ(q){ var k=examStemSig(q); return !k || !!seenStem[k]; }
   function push(q){
     if(!q) return false;
-    var k=normText(q.stem||'');
+    var k=examStemSig(q);
     if(!k || seenStem[k]) return false;
-    if(q.type==='mc'){ if(mc.length>=20) return false; }
-    else { if(sa.length>=10) return false; }
+    if(q.type==='mc'){ if(mc.length>=mcN) return false; }
+    else { if(sa.length>=saN) return false; }
     seenStem[k]=1;
     (q.type==='mc'?mc:sa).push(q);
     return true;
@@ -7634,7 +7687,7 @@ function buildExamSet(bankQs, genQs, units){
     });
   }
   pool.forEach(push);
-  return mc.slice(0,20).concat(sa.slice(0,10));
+  return mc.slice(0,mcN).concat(sa.slice(0,saN));
 }
 /* 학기·학년 범위 시험에서 문제가 하나도 안 들어간 단원을 채운다(같은 유형끼리 교체) */
 function fillUnitCoverage(qs, o){
@@ -7687,6 +7740,7 @@ function shuffleChoicesLive(q){
 function createExam(cfg){
   var g=curGrade(), subj=subjById(cfg.subj);
   if(!subj) return null;
+  var plan=examPlanFor(g.id), limitSec=examLimitSecFor(g.id);
   var units=examScopeUnits(subj, cfg.scope, cfg);
   if(!units.length){ toast('선택한 범위에 단원이 없습니다.'); return null; }
   var key=roundKeyOf(g.id, subj.id);
@@ -7700,7 +7754,7 @@ function createExam(cfg){
   try{
     if(window.QB && QB.ready(g.id, subj.id)){
       var bank=QB.take(g.id, subj.id, {
-        mc:(histSubj?14:20), sa:(histSubj?0:10),
+        mc:(histSubj?Math.min(plan.mc,14):plan.mc), sa:(histSubj?0:plan.sa),
         /* 30차 — 역사 과목은 사회 책 '역사' 단원만 본다(게임 27차와 같은 단원 고정) */
         units:(histSubj?['역사']:(cfg.scope==='all'?[]:units.map(function(u){ return u.t; }))),
         unitStrict: (histSubj || cfg.scope==='unit'),
@@ -7736,9 +7790,9 @@ function createExam(cfg){
       }
     }
   }catch(eBank){ bankQs=[]; }
-  var genQs=generateForDifficulty({subj:subj, units:units, publisher:cfg.publisher||'all', seed:seed, diff:diff});
+  var genQs=generateForDifficulty({subj:subj, units:units, publisher:cfg.publisher||'all', seed:seed, diff:diff, mcN:plan.mc, saN:plan.sa});
   if(bankQs.length){
-    qs=buildExamSet(bankQs, genQs, units);
+    qs=buildExamSet(bankQs, genQs, units, plan);
     var rngB=mulberry32((seed^0x85ebca6b)>>>0);
     qs=shuffle(rngB, qs);
   } else {
@@ -7746,7 +7800,7 @@ function createExam(cfg){
   }
   /* 학기·학년 범위에서 빠진 단원이 있으면 그 단원 문항으로 하나씩 바꿔 넣는다 */
   qs=fillUnitCoverage(qs, {g:g, subj:subj, units:units, scope:cfg.scope, hist:histSubj});
-  /* 모든 문항에 1~30 번호를 반드시 붙인다(라디오 이름·답안 키가 이 번호를 쓴다) */
+  /* 모든 문항에 1번부터 차례대로 번호를 반드시 붙인다(라디오 이름·답안 키가 이 번호를 쓴다) */
   qs.forEach(function(q,i){ q.n=i+1; });
   /* 46차 — 시험지가 만들어지는 순간 보기 순서를 한 번 섞는다(같은 문항도 회차마다 다르게) */
   qs.forEach(shuffleChoicesLive);
@@ -7760,7 +7814,7 @@ function createExam(cfg){
     id:uid('ex'), grade:g.id, gradeName:g.name, subject:subj.id, subjectName:subj.name,
     publisher:cfg.publisher||'all', scope:cfg.scope, sem:cfg.sem||'1', unitId:(cfg.scope==='unit'?(cfg.unitId||null):null),
     round:round, mode:cfg.mode||'regular', diff:diff, seed:seed, createdAt:nowStr(),
-    limitSec:EXAM_LIMIT_SEC, remainingSec:EXAM_LIMIT_SEC, timerAt:Date.now(), paused:false, elapsedSec:0,
+    limitSec:limitSec, remainingSec:limitSec, timerAt:Date.now(), paused:false, elapsedSec:0,
     startedAt:nowStr(), submitted:false,
     questions:qs, answers:{}, graded:null
   };
@@ -7840,7 +7894,7 @@ function showQuizHistoryModal(){
 
 /* ═══════════════ 시험 제출 빈 문제 게이트 ═══════════════
    빈칸(미응답)이 5문제 이상 남아 있으면 시험을 끝내지 않습니다.
-   (30문항이면 26문제 이상 답해야 제출 — 빈 문제가 4개 이하일 때만 통과)
+   (문항 수와 관계없이 빈 문제가 4개 이하일 때만 통과)
    채점(gradeExam)이 단원 완료·스케줄러 미션·게임 입장코드의 유일한 입구라
    여기서 막으면 어떤 화면에서 눌러도 우회할 수 없습니다. */
 var EXAM_MAX_BLANK = 5;                 /* 이 개수 이상 비면 제출 불가 */
@@ -7890,6 +7944,7 @@ function renderExam(body){
   if(!units.length){ v.sem=sems[0]||'1'; units=unitsOf(subj,v.sem); }
   if(!units.some(function(u){return u.id===v.unit;})) v.unit=units[0]?units[0].id:null;
   var pubs=subjectPublishers(subj);
+  var plan=examPlanFor(g.id);
 
   var badges=subs.map(function(s){
     var n=S.progress.rounds[roundKeyOf(g.id,s.id)]||0;
@@ -7913,7 +7968,7 @@ function renderExam(body){
       : v.scope==='term'
         ? '<div class="field"><span class="lbl">학기</span><select id="eSem">'+sems.map(function(sm){return '<option value="'+sm+'"'+(String(sm)===String(v.sem)?' selected':'')+'>'+sm+'학기</option>';}).join('')+'</select></div>'
         : '')+
-    '<div class="row" style="margin-left:auto"><button type="button" class="btn primary" id="btnMakeExam">🎲 30문항 시험지 만들기</button>'+
+    '<div class="row" style="margin-left:auto"><button type="button" class="btn primary" id="btnMakeExam">🎲 시험지 만들기</button>'+
       '<button type="button" class="btn sm" id="btnQuizHistory" title="14일 중복 방지">📚 중복방지 '+quizHistoryRecentCount()+'</button>'+
       '<button type="button" class="btn sm btn-print" data-print-tab="exam">🖨️ 현재 탭 인쇄</button>'+
       '<button type="button" class="btn sm" id="btnScanToggle">📷 인쇄물 스캔/사진 올리기</button></div>'+
@@ -7923,7 +7978,7 @@ function renderExam(body){
   var paper='';
   if(!exam){
     paper='<div class="card empty"><div style="font-size:34px">📝</div><b>아직 만든 시험지가 없습니다.</b>'+
-      '<div class="small muted" style="margin-top:4px">과목·범위를 고르고 <b>30문항 시험지 만들기</b>를 누르세요.</div></div>';
+      '<div class="small muted" style="margin-top:4px">과목·범위를 고르고 <b>시험지 만들기</b>를 누르세요.</div></div>';
   } else {
     paper=examPaperHtml(exam);
   }
@@ -7934,7 +7989,7 @@ function renderExam(body){
       '<b>📴 지금은 내장 문제로 시험지를 만들어요</b></div>';
   }
   body.innerHTML=_offBank+'<div class="section-head"><div class="grow"><h2>📝 시험문제</h2>'+
-    '<div class="sub">'+esc(g.name)+' · 30문항(객관식 20 + 주관식 10) · <b>제한 시간 50분</b> · 같은 문제는 <b>14일</b>간 다시 나오지 않아요.</div></div></div>'+
+    '<div class="sub">'+esc(g.name)+' · '+(plan.mc+plan.sa)+'문항(객관식 '+plan.mc+' + 주관식 '+plan.sa+') · <b>제한 시간 '+plan.min+'분</b> · 같은 문제는 <b>14일</b>간 다시 나오지 않아요.</div></div></div>'+
     '<div class="exam-badges"><span class="tiny muted">과목별 누적 회차</span>'+badges+'</div>'+
     controls+missionBarHtml(subj.name, units.filter(function(u){ return u.id===v.unit; })[0])+examTimerHtml(exam)+paper;
 
@@ -7952,7 +8007,7 @@ function renderExam(body){
     var cfg={subj:v.subj, publisher:$('#ePub')?$('#ePub').value:v.publisher, scope:$('#eScope')?$('#eScope').value:v.scope, diff:$('#eDiff')?$('#eDiff').value:v.diff, sem:$('#eSem')?$('#eSem').value:v.sem, unitId:$('#eUnit')?$('#eUnit').value:v.unit};
     var mk=function(){
       var ex=createExam(cfg);
-      if(ex){ renderTab(); toast('제 '+ex.round+'회 시험지를 만들었습니다. ('+diffLabel(ex.diff)+' · 객관식 20 + 주관식 10)'); }
+      if(ex){ renderTab(); toast('제 '+ex.round+'회 시험지를 만들었습니다. ('+diffLabel(ex.diff)+' · '+examCountText(ex)+')'); }
     };
     var gid=curGrade().id, subjObj=subjById(cfg.subj);
     var un=subjObj?examScopeUnits(subjObj, cfg.scope, cfg).map(function(u){return u.t;}):[];
@@ -7969,7 +8024,7 @@ function renderExam(body){
   if($('#btnQuizHistory')) $('#btnQuizHistory').addEventListener('click', showQuizHistoryModal);
   if($('#btnExamPause')) $('#btnExamPause').addEventListener('click', function(){
     var ex=currentExam(); if(!ex){ return; }
-    if(ex.graded){ toast('이미 채점한 회차입니다. 새 시험을 만들면 50분이 새로 시작됩니다.'); return; }
+    if(ex.graded){ toast('이미 채점한 회차입니다. 새 시험을 만들면 '+examMinutesOf(ex)+'분이 새로 시작됩니다.'); return; }
     if(ex.paused){
       ex.paused=false; ex.timerAt=Date.now(); save(); toast('타이머를 다시 시작했습니다.');
     } else {
@@ -7990,7 +8045,7 @@ function renderExam(body){
 }
 
 function examTimerHtml(exam){
-  if(!exam) return '';
+  if(!exam || !exam.limitSec) return '';      /* 제한 시간 없는 오답 시험지에는 타이머가 없다 */
   var rem=examRemaining(exam);
   var pct=Math.max(0,Math.min(100, rem/(exam.limitSec||EXAM_LIMIT_SEC)*100));
   var cls='exam-timer no-print'+(exam.graded?' done':'')+(!exam.graded&&rem<=60?' danger':(!exam.graded&&rem<=300?' warn':''))+(exam.paused?' paused':'');
@@ -8000,12 +8055,13 @@ function examTimerHtml(exam){
       '<div class="et-clock" id="examClock">'+fmtClock(rem)+'</div></div></div>'+
     '<div class="et-bar"><div class="et-fill" id="examTimerFill" style="width:'+pct.toFixed(1)+'%"></div></div>'+
     '<div class="et-right"><button type="button" class="btn sm" id="btnExamPause"'+(exam.graded?' disabled':'')+'>'+(exam.paused?'▶ 계속 풀기':'⏸ 일시정지')+'</button>'+
-      '<span class="tiny muted">제한 50분</span></div>'+
+      '<span class="tiny muted">제한 '+examMinutesOf(exam)+'분</span></div>'+
   '</div>';
 }
 
 function examPaperHtml(exam){
   var qs=exam.questions||[];
+  var sp=examScorePlan(exam);
   var head;
   if(exam.mode==='worksheet'){
     var wsmc=qs.filter(function(q){return q.type==='mc';}).length, wssa=qs.length-wsmc;
@@ -8017,8 +8073,8 @@ function examPaperHtml(exam){
   } else {
     head='<div class="exam-head">'+
       '<div class="eh-title">제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(scopeLabel(exam))+' · '+esc(diffLabel(exam.diff))+'</div>'+
-      '<div class="eh-meta">'+esc(exam.gradeName)+' · '+(exam.scope==='term'?exam.sem+'학기 · ':'')+'객관식 20문항(60점) + 주관식 10문항(40점) = 100점</div>'+
-      '<div class="eh-line">제한 시간 50분 · 이름 ______________ · 점수 ______ / 100</div>'+
+      '<div class="eh-meta">'+esc(exam.gradeName)+' · '+(exam.scope==='term'?exam.sem+'학기 · ':'')+'객관식 '+sp.mcN+'문항('+sp.mcFull+'점) + 주관식 '+sp.saN+'문항('+sp.saFull+'점) = 100점</div>'+
+      '<div class="eh-line">제한 시간 '+examMinutesOf(exam)+'분 · 이름 ______________ · 점수 ______ / 100</div>'+
     '</div>';
   }
   var body=qs.map(function(q){
@@ -8033,7 +8089,7 @@ function examPaperHtml(exam){
   var pubN=(exam.publisher!=='all')?(exam.questions||[]).filter(function(c){return c.pub===exam.publisher;}).length:0;
   var pubNote=(exam.publisher!=='all')?' · '+esc(exam.publisher)+' 계열 문항 '+pubN+'개(나머지는 공통 성취기준 문항)':'';
   return '<div class="exam-paper">'+head+'<div class="exam-sheet">'+body+'</div>'+
-    '<div class="exam-foot"><span>'+(exam.mode==='worksheet'?'* 틀렸던 문제만 모은 나만의 오답 시험지 · 맞히면 14일 뒤로 복습 예정일이 미뤄집니다.':'* 30문항 · 객관식 20 / 주관식 10 · 문항 순서는 매 회차 무작위로 섞이고, 최근 14일 안에 낸 문항은 빼고 새로 냅니다.'+pubNote)+'</span><span>'+esc(exam.subjectName)+' · 제 '+exam.round+'회</span></div>'+
+    '<div class="exam-foot"><span>'+(exam.mode==='worksheet'?'* 틀렸던 문제만 모은 나만의 오답 시험지 · 맞히면 14일 뒤로 복습 예정일이 미뤄집니다.':'* '+(sp.mcN+sp.saN)+'문항 · 객관식 '+sp.mcN+' / 주관식 '+sp.saN+' · 문항 순서는 매 회차 무작위로 섞이고, 최근 14일 안에 낸 문항은 빼고 새로 냅니다.'+pubNote)+'</span><span>'+esc(exam.subjectName)+' · 제 '+exam.round+'회</span></div>'+
     graded+'</div>'+
     answerPanelHtml(exam);
 }
@@ -8095,17 +8151,18 @@ function bindScanEvents(){
 }
 
 function openGradeResult(exam, res, fromScan, auto){
+  var sp=examScorePlan(exam);
   var ch=cheerFor(res.score);
   var maxRun=examMaxRun(res.per||[]);
   var msg='<h3>'+(auto?'⏰ 시간 종료 · 자동 채점 완료':(fromScan?'✅ 채점 완료 · 오답노트로 보냈습니다':'✅ 채점 완료'))+'</h3>'+
-    '<div class="m-sub">제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(diffLabel(exam.diff))+' · 소요 시간 '+fmtDur(exam.elapsedSec||0)+' / 50분</div>'+
-    (auto?'<div class="timeup">제한 시간 50분이 끝나 지금까지 적은 답안으로 채점했습니다. 남은 문제는 풀이해설에서 확인해 보세요.</div>':'')+
+    '<div class="m-sub">제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(diffLabel(exam.diff))+' · 소요 시간 '+fmtDur(exam.elapsedSec||0)+(exam.limitSec?' / '+examMinutesOf(exam)+'분':'')+'</div>'+
+    (auto?'<div class="timeup">제한 시간 '+examMinutesOf(exam)+'분이 끝나 지금까지 적은 답안으로 채점했습니다. 남은 문제는 풀이해설에서 확인해 보세요.</div>':'')+
     '<div class="cheer-line"><b>'+ch.emoji+' '+ch.title+'</b> '+esc(ch.msg)+'</div>'+
     (maxRun>=3?'<div class="small" style="margin:-4px 0 8px;color:#b35c00;font-weight:700">🔥 이번 시험 최다 <b>'+maxRun+'연속 정답</b>!'+(maxRun>=5?' 이 리듬 그대로 다음에도 가볼까요?':'')+'</div>':'')+
     '<div class="score-card"><div class="score-big"><div class="v">'+res.score+'</div><div class="u">/ 100점</div></div>'+
     '<div class="score-bars">'+
-      '<div class="sbar"><span>객관식</span><div class="track"><div class="fill" style="width:'+(res.mcScore/60*100)+'%"></div></div><span class="val">'+res.mcScore+' / 60</span></div>'+
-      '<div class="sbar"><span>주관식</span><div class="track"><div class="fill" style="width:'+(res.shScore/40*100)+'%"></div></div><span class="val">'+res.shScore+' / 40</span></div>'+
+      '<div class="sbar"><span>객관식</span><div class="track"><div class="fill" style="width:'+(sp.mcFull?res.mcScore/sp.mcFull*100:0)+'%"></div></div><span class="val">'+res.mcScore+' / '+sp.mcFull+'</span></div>'+
+      '<div class="sbar"><span>주관식</span><div class="track"><div class="fill" style="width:'+(sp.saFull?res.shScore/sp.saFull*100:0)+'%"></div></div><span class="val">'+res.shScore+' / '+sp.saFull+'</span></div>'+
     '</div></div>'+
     '<div class="small">틀린 <b>'+res.wrongCount+'문항</b>이 오답노트에 기록되었습니다. '+(res.wrongCount?'걱정 말아요, 다시 보면 내 것이 돼요! 🌱':'완벽해요! 오늘 공부 끝! 🎉')+'</div>'+
     ((exam.unitId && missionAllDone(exam.unitId))?'<div class="done-ok" style="margin-top:8px">✅ 이 단원 4단계를 모두 마쳐 스케줄러의 오늘 '+esc(exam.subjectName)+' 미션이 체크되었습니다.</div>':
@@ -9198,11 +9255,12 @@ function gradeExam(exam){
   if(exam.limitSec && !exam.graded) syncExamTimer(exam);
   exam.submitted=true;
   var mcScore=0, shScore=0, per=[], wrongQs=[];
+  var sp=examScorePlan(exam), mcIdx=0, saIdx=0;
   (exam.questions||[]).forEach(function(q){
     var mine=exam.answers[q.n];
     var ok;
-    if(q.type==='mc'){ ok=String(mine)===String(q.ans+1); if(ok) mcScore+=3; }
-    else{ ok=checkShortAnswer(mine, q); if(ok) shScore+=4; }
+    if(q.type==='mc'){ ok=String(mine)===String(q.ans+1); if(ok) mcScore+=(sp.mc[mcIdx]||0); mcIdx++; }
+    else{ ok=checkShortAnswer(mine, q); if(ok) shScore+=(sp.sa[saIdx]||0); saIdx++; }
     per.push({n:q.n, ok:ok, mine:mine==null?'':String(mine), answer:q.type==='mc'?String(q.ans+1):((q.answers||[])[0]||''), type:q.type, level:q.level||'basic'});
     if(!ok) wrongQs.push(q);
   });
@@ -9347,7 +9405,7 @@ function renderSolutions(body){
 
   if(!exam){
     body.innerHTML=html+'<div class="card empty"><div style="font-size:32px">✅</div><b>채점할 회차가 없습니다.</b>'+
-      '<div class="small muted" style="margin-top:4px">「시험문제」 탭에서 30문항 시험지를 먼저 만들어 주세요.</div>'+
+      '<div class="small muted" style="margin-top:4px">「시험문제」 탭에서 시험지를 먼저 만들어 주세요.</div>'+
       '<div style="margin-top:10px"><button type="button" class="btn primary" data-go-exam>📝 시험문제 만들기</button></div></div>';
     bindSolutionEvents(body, null);
     return;
@@ -9363,21 +9421,22 @@ function renderSolutions(body){
     '<button type="button" class="btn sm" id="btnSolToExam">📝 시험지로 돌아가기</button></div></div>';
 
   var graded=exam.graded;
+  var sp=examScorePlan(exam);
   html+='<div class="exam-badges"><span class="pill blue">제 '+exam.round+'회</span><span class="pill">'+esc(exam.subjectName)+'</span>'+
     '<span class="pill">'+esc(pubLabel(exam))+'</span><span class="pill">'+esc(scopeLabel(exam))+'</span>'+
     '<span class="pill '+(exam.diff==='adv'?'red':exam.diff==='mixed'?'amber':'teal')+'">'+esc(diffLabel(exam.diff))+'</span>'+
-    (exam.limitSec?'<span class="pill '+(exam.autoSubmitted?'amber':'')+'">소요 '+fmtDur(exam.elapsedSec||0)+' / 50분</span>':'')+
+    (exam.limitSec?'<span class="pill '+(exam.autoSubmitted?'amber':'')+'">소요 '+fmtDur(exam.elapsedSec||0)+' / '+examMinutesOf(exam)+'분</span>':'')+
     (graded?'<span class="pill violet">채점 완료</span>':'<span class="pill">채점 전</span>')+'</div>';
 
   if(graded){
     html+='<div class="score-card"><div class="score-big"><div class="v">'+graded.score+'</div><div class="u">/ 100점</div></div>'+
       '<div class="score-bars">'+
-        '<div class="sbar"><span>객관식 (20문항)</span><div class="track"><div class="fill" style="width:'+(graded.mcScore/60*100)+'%"></div></div><span class="val">'+graded.mcScore+' / 60</span></div>'+
-        '<div class="sbar"><span>주관식 (10문항)</span><div class="track"><div class="fill" style="width:'+(graded.shScore/40*100)+'%"></div></div><span class="val">'+graded.shScore+' / 40</span></div>'+
-        '<div class="sbar"><span>걸린 시간</span><div class="track"><div class="fill time" style="width:'+Math.min(100,(exam.elapsedSec||0)/50)+'%"></div></div><span class="val">'+fmtDur(exam.elapsedSec||0)+' / 50분</span></div>'+
+        '<div class="sbar"><span>객관식 ('+sp.mcN+'문항)</span><div class="track"><div class="fill" style="width:'+(sp.mcFull?graded.mcScore/sp.mcFull*100:0)+'%"></div></div><span class="val">'+graded.mcScore+' / '+sp.mcFull+'</span></div>'+
+        '<div class="sbar"><span>주관식 ('+sp.saN+'문항)</span><div class="track"><div class="fill" style="width:'+(sp.saFull?graded.shScore/sp.saFull*100:0)+'%"></div></div><span class="val">'+graded.shScore+' / '+sp.saFull+'</span></div>'+
+        '<div class="sbar"><span>걸린 시간</span><div class="track"><div class="fill time" style="width:'+Math.min(100,(exam.elapsedSec||0)/((exam.limitSec||EXAM_LIMIT_SEC))*100)+'%"></div></div><span class="val">'+fmtDur(exam.elapsedSec||0)+' / '+examMinutesOf(exam)+'분</span></div>'+
       '</div></div>'+
       '<div class="cheer-line"><b>'+cheerFor(graded.score).emoji+' '+cheerFor(graded.score).title+'</b> '+esc(cheerFor(graded.score).msg)+'</div>'+
-      (exam.autoSubmitted?'<div class="timeup">⏰ 제한 시간 50분이 끝나 자동 채점된 회차입니다. 시간 안에 푸는 연습을 해 보세요.</div>':'')+
+      (exam.autoSubmitted?'<div class="timeup">⏰ 제한 시간 '+examMinutesOf(exam)+'분이 끝나 자동 채점된 회차입니다. 시간 안에 푸는 연습을 해 보세요.</div>':'')+
       '<div class="card pad" style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><b>정오표</b><span class="tiny muted">틀린 '+graded.wrongCount+'문항 → 오답노트 저장됨</span></div>'+
       '<div class="chips" style="margin-top:8px">'+graded.per.map(function(r){
         return '<span class="chip" style="cursor:default;background:'+(r.ok?'#e6f7f1':'#fff0f0')+';border-color:'+(r.ok?'#a9dfcd':'#ffc9c9')+';color:'+(r.ok?'#077a58':'#b02525')+'">'+r.n+(r.level==='adv'?'★':'')+' '+(r.ok?'○':'×')+'</span>';
@@ -9670,7 +9729,7 @@ function makeBoostExam(){
   openModal('<h3>🎯 취약 유형 집중 1회차를 만들었습니다</h3>'+
     '<div class="m-sub">제 '+ex.round+'회 · '+esc(ex.subjectName)+' · 기본+심화 혼합 · 취약 단원 '+units.length+'개</div>'+
     '<div class="hint">'+units.map(function(u){return esc(u.t);}).join(' · ')+'</div>'+
-    '<div class="small muted" style="margin-top:8px">과목별 누적 회차는 그대로 이어집니다(제 '+ex.round+'회). 30문항(객20+주10)으로 구성했습니다.</div>'+
+    '<div class="small muted" style="margin-top:8px">과목별 누적 회차는 그대로 이어집니다(제 '+ex.round+'회). '+examCountText(ex)+'으로 구성했습니다.</div>'+
     '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">바로 풀기</button></div>');
 }
 
@@ -9704,6 +9763,17 @@ function sortEditorialsNewestFirst(list){
   });
 }
 function editorialList(){ return sortEditorialsNewestFirst(DATA.editorials||[]); }
+/* 주간 자동 업데이트로 사설이 주차(date)별로 쌓여도, 화면에는 고른 주차 5편만 보여 준다.
+   주차 목록은 date 값에서 최신순으로 자동으로 뽑는다(예: 2026.12 → 2026.11). */
+function editorialWeekOf(e){ return String((e&&e.date)||'').trim()||'기타'; }
+function editorialWeeks(){
+  var seen={}, out=[];
+  editorialList().forEach(function(e){ var d=editorialWeekOf(e); if(!seen[d]){ seen[d]=1; out.push(d); } });
+  return out.sort(function(a,b){ return b.localeCompare(a); });
+}
+function editorialsForWeek(week){
+  return editorialList().filter(function(e){ return editorialWeekOf(e)===week; });
+}
 var EDITORIAL_EXT_LINKS=[
   {name:'어린이동아', url:'https://kids.donga.com/', desc:'초등 눈높이 뉴스·눈높이 사설·어동 칼럼'},
   {name:'소년한국일보', url:'https://www.kidshankook.kr/', desc:'어린이 일간지 — 시사·문화·과학 기사와 칼럼'},
@@ -9771,9 +9841,11 @@ function srcOfBook(b){ return {id:b.id, title:b.title, keywords:b.keywords||[], 
 function renderReading(body){
   var g=curGrade();
   var v=view('reading',{level:g.band, q:'', articleId:null, writing:false, draft:null, result:null,
-    scan:false, scanText:'', checks:{}, prompt:null, src:null, selId:null, ebBand:'all', ebCat:'all', sub:'read'});
-  var sels=editorialList();
-  var sel=editorialById(v.selId) || sels[0] || null;
+    scan:false, scanText:'', checks:{}, prompt:null, src:null, selId:null, selWeek:null, ebBand:'all', ebCat:'all', sub:'read'});
+  var weeks=editorialWeeks();
+  if(!v.selWeek || weeks.indexOf(v.selWeek)<0) v.selWeek=weeks[0]||null;   /* 기본 선택 = 가장 최신 주차 */
+  var sels=editorialsForWeek(v.selWeek);
+  var sel=sels.filter(function(e){ return e.id===v.selId; })[0] || sels[0] || null;
   if(sel){
     if(READ_SEL.id && READ_SEL.id!==sel.id) READ_SEL.open=false;   /* 다른 사설로 바꾸면 접힌 채로 시작 */
     v.selId=sel.id; READ_SEL.id=sel.id;
@@ -9821,12 +9893,16 @@ function renderReading(body){
         return '<a class="col-link" target="_blank" rel="noopener" href="'+esc(l.url)+'"><b>'+esc(l.name)+' ↗</b><span class="tiny muted">'+esc(l.desc)+'</span></a>';
       }).join('')+'</div></div>';
 
-    /* ② 추천 사설·기사 5선 */
+    /* ② 추천 사설·기사 5선 — 주차 선택 칩(최신 주차가 기본) · 고른 주차 5편만 정순으로 */
     html+='<div class="sel-block" id="selBlock">'+
-      '<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:8px;gap:8px">'+
+      '<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:8px;gap:8px;flex-wrap:wrap">'+
         '<div><b style="font-size:15px">📰 추천 사설·기사 5선</b>'+
-        '<div class="tiny muted">서로 다른 주제 5편 · 제목을 누르면 본문이 펼쳐져요.</div></div>'+
-        '<span class="pill violet">'+sels.length+'편 · 주제별</span></div>'+
+        '<div class="tiny muted">서로 다른 주제 '+sels.length+'편 · 제목을 누르면 본문이 펼쳐져요.</div></div>'+
+        '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">'+
+          '<span class="tiny muted">주차</span>'+
+          weeks.map(function(w){ return '<button type="button" class="chip" data-sel-week="'+esc(w)+'" aria-pressed="'+(w===v.selWeek?'true':'false')+'">'+esc(w)+(w===weeks[0]?' 최신':'')+'</button>'; }).join('')+
+          '<span class="pill violet">'+sels.length+'편 · 주제별</span>'+
+        '</div></div>'+
       '<div class="sel-grid">'+sels.map(function(e){ return selCardHtml(e,v); }).join('')+'</div>'+
       '<div class="card pad sel-pane" id="selPane"></div></div>';
 
@@ -9865,6 +9941,17 @@ function renderReading(body){
     });
   });
 
+  $$('[data-sel-week]', body).forEach(function(b){
+    b.addEventListener('click', function(){
+      var w=b.getAttribute('data-sel-week');
+      if(v.selWeek===w) return;
+      v.selWeek=w;
+      var ws=editorialsForWeek(w);
+      v.selId=ws[0]?ws[0].id:null;       /* 주차를 바꾸면 그 주차 첫 번째 편이 기본 선택 */
+      READ_SEL.open=false; READ_SEL.id=v.selId;
+      READ_SCROLL='#selBlock'; renderTab();
+    });
+  });
   $$('[data-sel]', body).forEach(function(b){
     b.addEventListener('click', function(){
       READ_SEL.id=b.getAttribute('data-sel');
