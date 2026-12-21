@@ -1039,7 +1039,7 @@ body.bb-fs-lock{overflow:hidden}
    ═══════════════════════════════════════════════════════════ */
 .tabbar{max-width:1240px;margin:0 auto;padding:0 12px 7px;display:flex;flex-direction:column;gap:5px}
 .tabbar .tabs{display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:none;margin:0;padding:0;overflow:visible}
-.tab-row{display:grid;grid-template-columns:repeat(4,minmax(0,240px));justify-content:center;gap:6px;min-width:0}
+.tab-row{display:grid;grid-template-columns:repeat(5,minmax(0,240px));justify-content:center;gap:6px;min-width:0}
 .tab-row-b{overflow:hidden;max-height:0;opacity:0;visibility:hidden;margin-top:0;
   transition:max-height .26s ease,opacity .2s ease,margin-top .26s ease}
 .tabs.open .tab-row-b{max-height:180px;opacity:1;visibility:visible;margin-top:6px;grid-template-columns:repeat(5,minmax(0,240px))}
@@ -1055,11 +1055,12 @@ body.bb-fs-lock{overflow:hidden}
 @media (max-width:700px){
   .tabbar{padding:0 8px 6px}
   .tab-row{gap:5px}
-  .tab{flex-direction:column;gap:1px;padding:6px 3px;font-size:10.8px;font-weight:700;line-height:1.2;text-align:center;border-radius:11px}
+  .tab-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tab{flex-direction:column;gap:1px;padding:6px 2px;font-size:10.3px;font-weight:700;line-height:1.18;text-align:center;border-radius:11px}
   .tab .no{width:15px;height:15px;font-size:9.5px}
   .tab .tico{font-size:12px}
   .tab .tname{display:block;width:100%}
-  .tabs.open .tab-row-b{max-height:260px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tabs.open .tab-row-b{max-height:260px;grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 @media print{
   .tabbar,.tab-toggle{display:none !important}
@@ -1291,6 +1292,83 @@ body.bb-fs-lock{overflow:hidden}
 .cp-right{font-weight:800;color:#087f5b}
 @media (max-width:700px){.cp-ev{grid-template-columns:76px 1fr;gap:7px}.pron-block .pron{font-size:14px}.cp-spell-row{grid-template-columns:1fr;gap:2px}}
 @media print{.cp-card,.ph-key-card,.eb-prompts,.eb-extra{break-inside:avoid}}
+
+/* ═══════════════════════════════════════════════════════════
+   강의 진행바 (스크러버 · 이전/다음 · 재생/일시정지)
+   ═══════════════════════════════════════════════════════════ */
+.lec-scrub{display:flex;align-items:center;gap:6px;padding:7px 10px;margin-top:6px;background:#f7f9ff;border:1px solid #e3e9fb;border-radius:12px;flex-wrap:wrap}
+.lec-scrub-range{flex:1 1 140px;min-width:90px;accent-color:var(--brand);height:24px;cursor:pointer}
+.lec-scrub-count{font-size:11.5px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lec-scrub .btn.xs{padding:5px 9px;font-size:11.5px}
+/* ═══════════════════════════════════════════════════════════
+   ⑦ 동영상 탭 — 자체 제작 애니메이션 + 공식 임베드 플레이어
+   ═══════════════════════════════════════════════════════════ */
+.vid-filters{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin-bottom:6px}
+.vid-frow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vid-flabel{font-size:11.5px;font-weight:800;color:var(--muted);min-width:34px;letter-spacing:-.2px}
+.vid-chip{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;padding:6px 11px;font-size:12.2px;font-weight:700;cursor:pointer;line-height:1.2;white-space:nowrap;font-family:inherit}
+.vid-chip:hover{border-color:#c3d0ff;background:var(--brand-l)}
+.vid-chip[aria-pressed="true"]{background:linear-gradient(135deg,#5b6ff0,#8f7bf5);color:#fff;border-color:transparent;box-shadow:0 6px 14px -8px rgba(91,111,240,.9)}
+.vid-search{flex:1 1 190px;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:8px 11px;font:inherit;font-size:12.8px;color:var(--ink)}
+.vid-sec-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 2px 8px}
+.vid-sec-head h3{margin:0;font-size:15.5px;font-weight:800}
+.vid-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:11px}
+.vid-card{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0;overflow:hidden;cursor:pointer;font:inherit;color:inherit;transition:transform .15s,box-shadow .15s;font-family:inherit}
+.vid-card:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px rgba(30,45,90,.45)}
+.vid-thumb{position:relative;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;background:#1b2440}
+.vid-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vid-thumb .big{font-size:46px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
+.vid-badge{position:absolute;left:8px;top:8px;background:rgba(15,23,42,.8);color:#fff;font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 8px;line-height:1.3}
+.vid-badge.self{background:#1f9d6b}
+.vid-playic{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;font-size:14px;color:#1c2532;font-weight:900}
+.vid-cbody{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.vid-ctitle{font-size:13.4px;font-weight:800;line-height:1.32;color:var(--ink)}
+.vid-cmeta{font-size:11.5px;color:var(--muted);line-height:1.35}
+.vid-cpills{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.vid-pill{font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 7px;background:#eef2ff;color:#3b4fb8;line-height:1.5}
+.vid-pill.g{background:#eefaf3;color:#1f7a55}
+.vid-player-wrap{max-width:960px;margin:0 auto 10px}
+.vid-backrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.vid-player{position:relative;background:#0f1528;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(10,20,50,.7);color:#fff}
+.vid-stage{position:relative;width:100%;aspect-ratio:16/9;background:#0c1224;overflow:hidden}
+.vid-stage canvas{display:block;width:100%;height:100%;object-fit:contain;background:#0c1224}
+.vid-stage iframe{position:absolute;inset:0;width:100%!important;height:100%!important;border:0;pointer-events:none}
+#svYtHost{position:absolute;inset:0}
+#svYtHost iframe{pointer-events:none}
+.vid-cover{position:absolute;inset:0;z-index:3;cursor:pointer;background:transparent}
+.vid-bigplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:74px;height:74px;border-radius:50%;background:rgba(15,23,42,.62);display:grid;place-items:center;font-size:30px;color:#fff;pointer-events:none;z-index:4;transition:opacity .2s}
+.vid-player.playing .vid-bigplay{opacity:0}
+.vid-loading{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;color:#cdd7ff;z-index:5;background:rgba(12,18,36,.72);text-align:center;padding:16px}
+.vid-loading[hidden]{display:none}
+.vid-fallback{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px;background:rgba(12,18,36,.93)}
+.vid-fallback[hidden]{display:none}
+.vid-fallback .msg{font-size:13px;font-weight:700;line-height:1.55;color:#e6ecff;max-width:430px}
+.vid-ctrls{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#141c33}
+.vid-cbtn{border:0;border-radius:9px;background:#27355c;color:#fff;font-size:13px;font-weight:800;padding:7px 11px;cursor:pointer;line-height:1.2;white-space:nowrap;font-family:inherit}
+.vid-cbtn:hover{background:#34467a}
+.vid-cbtn.primary{background:#5b6ff0}
+.vid-range{flex:1 1 120px;min-width:70px;accent-color:#8fa2ff;height:22px;cursor:pointer}
+.vid-time{font-size:11.8px;font-weight:800;color:#c8d3f5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vid-desc{margin-top:10px}
+.vid-player:fullscreen{width:100vw;height:100vh;border-radius:0;display:flex;flex-direction:column;justify-content:center;background:#000}
+.vid-player:fullscreen .vid-stage{flex:1 1 auto;aspect-ratio:auto;height:auto;min-height:0}
+.vid-player:fullscreen .vid-ctrls{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.vid-player.sv-fs-fallback{position:fixed;inset:0;z-index:2147482500;width:100vw;height:100vh;border-radius:0;display:flex;flex-direction:column;justify-content:center;background:#000}
+.vid-player.sv-fs-fallback .vid-stage{flex:1 1 auto;aspect-ratio:auto;height:auto;min-height:0}
+body.sv-fs-lock{overflow:hidden}
+@media (max-width:640px){
+  .vid-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .vid-ctrls{flex-wrap:wrap}
+  .vid-ctrls .vid-range{order:9;flex:1 1 100%}
+  .vid-ctitle{font-size:12.2px}
+  .vid-cmeta{font-size:10.8px}
+  .vid-ctrls{gap:5px;padding:8px}
+  .vid-cbtn{padding:7px 8px;font-size:11.8px}
+  .vid-time{font-size:10.8px}
+  .vid-bigplay{width:58px;height:58px;font-size:24px}
+  .vid-chip{font-size:11.5px;padding:5px 9px}
+}
+@media print{ .vid-filters,.vid-player,.vid-backrow{display:none !important} }
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -2348,7 +2426,7 @@ function loadState(){
     try{
       var j=JSON.parse(raw);
       if(j.grade) S.grade=j.grade;
-      if(j.tab) S.tab=j.tab;
+      if(j.tab) S.tab=normalizeTabId(j.tab);
       if(j.view) S.view=j.view;
       if(j.progress) S.progress=Object.assign(blankProgress(), j.progress);
     }catch(e){}
@@ -2959,26 +3037,30 @@ function closeModal(){
 
 /* ── 학년/과목 ──────────────────────── */
 var TABS=[
-  {id:'summary', name:'단원별 핵심 요약', icon:'📖'},
-  {id:'video',   name:'강의&동영상',     icon:'🎬'},
-  {id:'exam',    name:'시험문제',         icon:'📝'},
-  {id:'solution',name:'풀이해설',         icon:'✅'},
+  {id:'summary', name:'단원별 핵심요약', icon:'📖'},
+  {id:'video',   name:'강의',             icon:'🎬'},
+  {id:'exam',    name:'시험',             icon:'📝'},
   {id:'wrong',   name:'오답노트',         icon:'📌'},
   {id:'reading', name:'독서&사설&논술',   icon:'✍️'},
-  {id:'phone',   name:'영어 전화',       icon:'📞'},
+  {id:'phone',   name:'영어전화',         icon:'📞'},
+  {id:'videos',  name:'동영상',           icon:'📺'},
   {id:'dict',    name:'사전',             icon:'🔍'},
-  {id:'cards',   name:'배움 카드',         icon:'🎒'}
+  {id:'cards',   name:'배움카드',         icon:'🎒'},
+  {id:'solution',name:'풀이해설',         icon:'✅'}
 ];
-/* ── 탭 메뉴(2줄) 접기/펼치기 ──────────
-   접었을 때는 1~4번(단원별 핵심 요약·강의&동영상·시험문제·풀이해설)만,
-   펼치면 5~8번까지 2줄로 보인다. 선택은 브라우저에 기억해 둔다. */
+/* 예전 id·링크 호환: lecture→video, read→reading, call→phone, sol→solution */
+var TAB_ALIAS={lecture:'video', read:'reading', call:'phone', sol:'solution'};
+function normalizeTabId(id){ id=String(id||''); return TAB_ALIAS[id]||id; }
+/* ── 탭 메뉴(2줄 · 5칸씩) 접기/펼치기 ──────────
+   접었을 때는 1~5번(단원별 핵심요약·강의·시험·오답노트·독서&사설&논술)만,
+   펼치면 6~10번까지 2줄로 보인다. 선택은 브라우저에 기억해 둔다. */
 var TABS_OPEN=false;
 var TABS_FOLD_KEY='studykr_tabs_fold';
 function tabIndexById(id){ var i=0; for(i=0;i<TABS.length;i++) if(TABS[i].id===id) return i; return -1; }
 function loadTabFold(){
   try{ TABS_OPEN=localStorage.getItem(TABS_FOLD_KEY)==='1'; }catch(e){ TABS_OPEN=false; }
-  /* 마지막에 보던 탭이 아랫줄(5~8번)이면 그 탭이 보이도록 펼쳐서 시작한다 */
-  if(tabIndexById(S.tab)>=4) TABS_OPEN=true;
+  /* 마지막에 보던 탭이 아랫줄(6~10번)이면 그 탭이 보이도록 펼쳐서 시작한다 */
+  if(tabIndexById(S.tab)>=5) TABS_OPEN=true;
 }
 function setTabsOpen(on){
   TABS_OPEN=!!on;
@@ -3005,7 +3087,7 @@ function view(key, defaults){
   return v;
 }
 /* 단원요약에서 학년·과목·학기·단원을 바꿀 때마다(그리고 요약 화면으로 돌아올 때마다)
-   강의&동영상·시험문제의 선택값도 함께 맞춘다. 시험지는 만들지 않고 선택값만 맞추며,
+   강의·시험의 선택값도 함께 맞춘다. 시험지는 만들지 않고 선택값만 맞추며,
    ← 강의 목록으로 다른 강의를 자유롭게 고를 수 있다. */
 function syncSummarySelectionToTabs(v, force){
   if(!v) return;
@@ -3054,7 +3136,7 @@ function renderTabs(){
       '<span class="no">'+(i+1)+'</span><span class="tico" aria-hidden="true">'+t.icon+'</span><span class="tname">'+esc(t.name)+'</span></button>';
   };
   var rowA='', rowB='';
-  TABS.forEach(function(t,i){ if(i<4) rowA+=cell(t,i); else rowB+=cell(t,i); });
+  TABS.forEach(function(t,i){ if(i<5) rowA+=cell(t,i); else rowB+=cell(t,i); });
   nav.className='tabs'+(TABS_OPEN?' open':' folded');
   nav.innerHTML='<div class="tab-row tab-row-a" role="presentation">'+rowA+'</div>'+
     '<div class="tab-row tab-row-b" id="tabRowB" role="presentation" aria-hidden="'+(TABS_OPEN?'false':'true')+'">'+rowB+'</div>';
@@ -3062,12 +3144,13 @@ function renderTabs(){
   if(tg){
     tg.setAttribute('aria-expanded', TABS_OPEN?'true':'false');
     tg.setAttribute('aria-controls','tabRowB');
-    tg.setAttribute('title', TABS_OPEN?'5~9번 탭까지 모두 접어요':'5번 오답노트~9번 배움 카드까지 펼쳐요');
+    tg.setAttribute('title', TABS_OPEN?'6~10번 탭까지 모두 접어요':'6번 독서&사설&논술~10번 풀이해설까지 펼쳐요');
     tg.innerHTML=TABS_OPEN?'▴ 탭 메뉴 접기':'▾ 탭 메뉴 펼치기 <span class="tiny">· 5개 더</span>';
   }
 }
 function setTab(id, opts){
   opts=opts||{};
+  id=normalizeTabId(id);
   if(!TABS.some(function(t){return t.id===id;})) id='summary';
   /* 풀이해설은 마스터코드 인증 전에는 열리지 않습니다. */
   if(id==='solution' && !solutionUnlocked()){ openSolutionGate(); return; }
@@ -3076,8 +3159,9 @@ function setTab(id, opts){
   if(S.tab==='reading' && id!=='reading' && typeof readSelReset==='function') readSelReset();
   if(id!=='video' && S.tab==='video'){ if(typeof boardFullscreenOff==='function') boardFullscreenOff(); if(typeof chalkReset==='function') chalkReset(); }
   if(id!=='summary' && typeof sumgateLeave==='function') sumgateLeave();
-  /* 아랫줄(5~8번) 탭으로 이동하면 메뉴를 펼쳐 현재 탭이 보이게 한다 */
-  if(tabIndexById(id)>=4 && !TABS_OPEN) setTabsOpen(true);
+  if(id!=='videos' && S.tab==='videos' && typeof StudyVideosTab!=='undefined' && StudyVideosTab.stop) StudyVideosTab.stop();
+  /* 아랫줄(6~10번) 탭으로 이동하면 메뉴를 펼쳐 현재 탭이 보이게 한다 */
+  if(tabIndexById(id)>=5 && !TABS_OPEN) setTabsOpen(true);
   S.tab=id; save();
   renderTabs(); renderTab();
   if(!opts.keepScroll) window.scrollTo({top:0, behavior:'smooth'});
@@ -3085,7 +3169,7 @@ function setTab(id, opts){
 function renderTab(){
   var body=$('#tabBody'); if(!body) return;
   if(S.tab==='solution' && !solutionUnlocked()){ S.tab='summary'; renderTabs(); }
-  var fn={summary:renderSummary, video:renderVideos, exam:renderExam, solution:renderSolutions, wrong:renderWrong, reading:renderReading, phone:renderPhone, dict:renderDict, cards:renderCards}[S.tab];
+  var fn={summary:renderSummary, video:renderVideos, exam:renderExam, solution:renderSolutions, wrong:renderWrong, reading:renderReading, phone:renderPhone, videos:renderVideoGallery, dict:renderDict, cards:renderCards}[S.tab];
   if(!fn){ body.innerHTML='<div class="empty">탭을 불러오지 못했습니다.</div>'; return; }
   try{ fn(body); }catch(e){ body.innerHTML='<div class="card pad"><b>화면을 그리는 중 문제가 발생했습니다.</b><div class="small muted">'+esc(e.message)+'</div></div>'; console.error(e); }
 }
@@ -3809,22 +3893,23 @@ function setCareTitle(id){
 /* ═══════════════ 사용법 안내 ═══════════════ */
 function openGuideModal(){
   var rows = [
-    ['📖 ① 단원별 핵심 요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. 다 읽고 확인 퀴즈까지 통과하면 「단원 학습 마침」이 켜집니다.'],
-    ['🎬 ② 강의&동영상', 'AI 쌤 판서와 음성으로 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계를 이어서 봅니다.'],
-    ['📝 ③ 시험문제', '과목·범위·난이도를 고르고 「30문항 시험지 만들기」를 누르면 객관식 20 + 주관식 10문항이 만들어집니다. 제한 시간 50분, 같은 문제는 14일간 다시 나오지 않아요.'],
-    ['✅ ④ 풀이해설', '마스터 코드를 넣으면 문항별 풀이와 오답 이유를 볼 수 있습니다.'],
-    ['📌 ⑤ 오답노트', '틀린 문제만 모입니다. 「다시 풀기」로 맞히면 오답이 해결되고 4단계 미션이 채워집니다.'],
-    ['✍️ ⑥ 독서&사설&논술', '사설·기사·무료 e북을 읽고 논술을 씁니다. 첫 문장 힌트와 추천 어휘가 있습니다.'],
-    ['📞 ⑦ 영어 전화', '상황극마다 핵심 표현 3줄을 먼저 읽고, 문장을 말하면 발음·표현을 짚어 줍니다.'],
+    ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. 다 읽고 확인 퀴즈까지 통과하면 「단원 학습 마침」이 켜집니다.'],
+    ['🎬 ② 강의', 'AI 쌤 판서와 음성으로 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계를 이어서 봅니다. 칠판 아래 진행바로 앞뒤로 왔다 갔다 하며 복습할 수 있고, 완료는 1.0배속으로 끝까지 들어야 인정됩니다.'],
+    ['📝 ③ 시험', '과목·범위·난이도를 고르고 「30문항 시험지 만들기」를 누르면 객관식 20 + 주관식 10문항이 만들어집니다. 제한 시간 50분, 같은 문제는 14일간 다시 나오지 않아요.'],
+    ['📌 ④ 오답노트', '틀린 문제만 모입니다. 「다시 풀기」로 맞히면 오답이 해결되고 4단계 미션이 채워집니다.'],
+    ['✍️ ⑤ 독서&사설&논술', '사설·기사·무료 e북을 읽고 논술을 씁니다. 첫 문장 힌트와 추천 어휘가 있습니다.'],
+    ['📞 ⑥ 영어전화', '상황극마다 핵심 표현 3줄을 먼저 읽고, 문장을 말하면 발음·표현을 짚어 줍니다.'],
+    ['📺 ⑦ 동영상', '과학(실험·자연·생물·우주)·역사(한국사·세계사·인물·사건)·영어(챈트·그래머)를 학년과 주제로 골라 앱 안에서 바로 재생합니다. 자체 제작 학습 영상은 오프라인에서도 되고, 공식 임베드 영상은 진행바·전체화면으로 봅니다.'],
     ['🔍 ⑧ 사전', '단어를 찾거나 두 번 눌러 바로 뜻을 봅니다. 발음 듣기와 예문이 함께 있습니다.'],
-    ['🎒 ⑨ 배움 카드', '역사 연표·인물 인터뷰, 생활 과학 Q&A, 수학 실생활 그림, 우리말 맞춤법·속담, 영어 발음·회화 패턴을 모은 카드입니다.']
+    ['🎒 ⑨ 배움카드', '역사 연표·인물 인터뷰, 생활 과학 Q&A, 수학 실생활 그림, 우리말 맞춤법·속담, 영어 발음·회화 패턴을 모은 카드입니다.'],
+    ['✅ ⑩ 풀이해설', '마스터 코드를 넣으면 문항별 풀이와 오답 이유를 볼 수 있습니다.']
   ];
   var guideTabs = rows.map(function(r){ return '<b>' + r[0] + '</b><div>' + esc(r[1]) + '</div>'; }).join('');
   var html = '<div class="care-head"><div><h3>❓ 공부 아지트 사용법</h3>' +
     '<button type="button" class="modal-close" data-act="close-modal">✕</button></div>' +
     '<div class="guide-sec"><h4>1. 학년을 고르세요</h4>' +
       '<p>오른쪽 위 <b>학년</b>에서 초1~고3 중 하나를 고르면 그 학년의 과목·단원이 나옵니다. 처음 한 번 고른 뒤에는 학년이 잠기고, 바꿀 때는 <b>마스터 코드</b>를 넣어야 해요. 학습 기록은 그대로 남습니다.</p></div>' +
-    '<div class="guide-sec"><h4>2. 9개 탭</h4><div class="guide-tab">' + guideTabs + '</div></div>' +
+    '<div class="guide-sec"><h4>2. 10개 탭</h4><div class="guide-tab">' + guideTabs + '</div></div>' +
     '<div class="guide-sec"><h4>3. 오늘의 4단계 미션</h4>' +
       '<p>국어·수학·영어·사회·과학은 <b>① 단원 요약 → ② 강의 끝까지 → ③ 시험 채점 → ④ 오늘 오답 해결</b> 네 단계를 모두 마치면 스케줄러의 오늘 미션이 자동으로 체크됩니다. 화면 위 막대에서 남은 단계를 확인하세요.</p></div>' +
     '<div class="guide-sec"><h4>3-1. 게임 오답 복습 · 7일 복습 · 보너스 도장</h4>' +
@@ -4608,6 +4693,18 @@ function bindLecture(unit, subj, grade, d){
   bindChalkRoom(unit, subj, grade, d||deepFor(unit, subj, grade), v.lecStep||0);
 }
 
+/* ═══════════════ 탭 7. 동영상 — 자체 제작 애니메이션 + 공식 nocookie 임베드 ═══════════════ */
+function renderVideoGallery(body){
+  if(typeof StudyVideosTab==='undefined' || !StudyVideosTab || !StudyVideosTab.render){
+    body.innerHTML='<div class="card empty">동영상 모듈을 불러오지 못했어요.</div>'; return;
+  }
+  try{ StudyVideosTab.render(body); }
+  catch(e){
+    body.innerHTML='<div class="card pad"><b>동영상 화면을 그리는 중 문제가 발생했어요.</b><div class="small muted">'+esc(e.message)+'</div></div>';
+    console.error(e);
+  }
+}
+
 /* ═══════════════ 탭 1. 단원별 핵심 요약 ═══════════════ */
 function deepFigureHtml(d, unit){
   var key=d.fig, svg=key?svgFor(key):'';
@@ -4952,7 +5049,7 @@ function renderSummary(body){
   }
 }
 
-/* ═══════════════ 탭 2. 강의&동영상 — 자체 AI 칠판 강의(메인) + EBS 단원 검색 ═══════════════ */
+/* ═══════════════ 탭 2. 강의 — 자체 AI 칠판 강의 + 진행바 + EBS 단원 검색 ═══════════════ */
 function ebsBand(grade){ return grade && grade.band ? grade.band : 'elem'; }
 function ebsGradeNum(grade){
   var m=String((grade&&grade.id)||'').match(/(\d)/);
@@ -5023,10 +5120,9 @@ function renderVideos(body){
   });
   var activeUnit=(v.unit && v.unit!=='all') ? units.filter(function(u){return u.id===v.unit;})[0] : (units[0]||null);
   var ebsQ=ebsQuery(g, subj, activeUnit), ebsUrl=ebsSearchUrl(g, subj, activeUnit);
-  var sciLink='https://www.scienceall.com/';
 
-  var html='<div class="section-head"><div class="grow"><h2>🎬 강의&동영상</h2>'+
-    '<div class="sub">'+esc(g.name)+' · '+esc(subj.name)+' — <b>'+esc(aiTeacherFor(subj).who)+' 칠판 강의</b>(도입·핵심 원리·예제·퀴즈·음성 해설 + 분필 판서)와 <b>EBS에서 이 단원 찾기 검색</b>으로만 이어집니다. 다른 영상으로 빠지지 않도록 유튜브 연결은 두지 않았습니다.</div></div>'+
+  var html='<div class="section-head"><div class="grow"><h2>🎬 강의</h2>'+
+    '<div class="sub">'+esc(g.name)+' · '+esc(subj.name)+' — <b>'+esc(aiTeacherFor(subj).who)+' 칠판 강의</b>(도입·핵심 원리·예제·퀴즈·음성 해설 + 분필 판서 + 진행바)와 <b>EBS에서 이 단원 찾기 검색</b>으로 이어집니다.</div></div>'+
     '<button class="btn sm btn-print" data-print-tab="video" type="button">🖨️ 현재 탭 인쇄</button></div>'+
     '<div class="controls no-print">'+
       '<div class="field"><span class="lbl">과목</span><select id="vSubj">'+subs.map(function(s){return '<option value="'+s.id+'"'+(s.id===v.subj?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select></div>'+
@@ -5051,7 +5147,6 @@ function renderVideos(body){
             '<button type="button" class="btn xs primary" data-open-lecture="'+esc(it.unitId)+'">🖥️ 여기서 강의 보기</button>'+
             '<a class="btn xs" target="_blank" rel="noopener" href="'+esc(itUrl)+'">📘 EBS에서 이 단원 찾기</a>'+
             '<button type="button" class="btn xs" data-copy-text="'+esc(itQ)+'">📋 검색어 복사</button>'+
-            (subj.id==='sci'?'<a class="btn xs" target="_blank" rel="noopener" href="'+sciLink+'">🔬 사이언스올</a>':'')+
           '</div></div>';
       }).join(''):'<div class="card empty">조건에 맞는 강의가 없습니다. 검색어를 바꿔 보세요.</div>')+
     '</div>'+
@@ -5070,7 +5165,7 @@ function renderVideos(body){
       '<div class="tiny muted" style="margin:4px 0 8px">버튼을 누르면 EBS 공식 검색으로 바로 연결됩니다. 다른 검색어로 찾고 싶으면 <b>📋 검색어 복사</b>를 누른 뒤 EBS 검색창에 붙여넣으세요. EBS 강좌는 <b>로그인 후 무료</b>로 수강할 수 있습니다.</div>'+
       '<div class="row" style="gap:6px"><a class="btn xs" id="vEbsSide" target="_blank" rel="noopener" href="'+esc(ebsUrl)+'">📘 EBS에서 이 단원 찾기</a>'+
         '<button type="button" class="btn xs" data-copy-text="'+esc(ebsQ)+'">📋 검색어 복사</button>'+
-        (subj.id==='sci'?'<a class="btn xs" target="_blank" rel="noopener" href="'+sciLink+'">사이언스올</a>':'')+'</div>'+
+      '</div>'+
       '<div class="divider"></div>'+
       '<div class="tiny muted">학교·기관에서 차단된 사이트는 열리지 않을 수 있습니다. 강의는 앱 안에서도 모두 볼 수 있으니 인터넷이 느릴 때는 자체 강의를 쓰세요.</div>'+
     '</div></div>';
@@ -5100,6 +5195,7 @@ var CHALK_MARKS = '①②③④⑤⑥⑦⑧';
 var LECPROG = {};
 var LEC_GATE_WARN = '⚠️ 배속(>1.0x)이나 점프로 건너뛴 단계는 완료로 인정되지 않아요. 1.0배속으로 다시 끝까지 들어 주세요.';
 var LEC_GATE_ORDER = '⚠️ 단계는 순서대로 1.0배속으로 끝까지 들어야 완료로 인정돼요. 이전 단계부터 다시 들어 주세요.';
+var LEC_GATE_SEEK_WARN = '⚠️ 진행바로 건너뛴 부분은 완료로 인정되지 않아요. 1.0배속으로 처음부터 끝까지 다시 들어 주세요.';
 function lecProgOf(unitId){
   var id=String(unitId||'');
   if(!LECPROG[id]) LECPROG[id]={steps:[{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false}], quizSolved:false, completed:false, ctx:null, warn:false, warnMsg:''};
@@ -5195,16 +5291,16 @@ function lecGatePaintTabs(unitId){
 }
 
 /* ── AI 쌤 캐릭터 (과목별 4명) ───────────────────
-   국어·통합 → f1 서윤 쌤(스트라이프 니트) / 수학·과학 → m1 도현 쌤(하금테 안경)
-   영어 → f2 하린 쌤(코랄 후드) / 사회·역사 → m2 준우 쌤(데님 셔츠) */
+   국어·통합 → f1 서윤 쌤(단발 + 뿔테 안경) / 수학·과학 → f3 채린 쌤(반묶음 + 금테 안경 + 민트 가디건)
+   영어 → f2 하린 쌤(포니테일 + 코랄 후드) / 사회·역사 → f4 지안 쌤(단발 웨이브 + 베이지 베스트) */
 var AI_TEACHERS = {
-  kor:  {img:'assets/ai-teacher-f1.png', w:400, h:580, who:'서윤 쌤', name:'서윤 쌤 · 국어', alt:'지시봉을 든 국어 AI 선생님 서윤 쌤', voice:{gender:'f', voiceSlot:0, pitch:1.04, rateMul:0.98}},
-  life: {img:'assets/ai-teacher-f1.png', w:400, h:580, who:'서윤 쌤', name:'서윤 쌤 · 통합', alt:'지시봉을 든 통합교과 AI 선생님 서윤 쌤', voice:{gender:'f', voiceSlot:0, pitch:1.04, rateMul:0.98}},
-  math: {img:'assets/ai-teacher-m1.png', w:400, h:660, who:'도현 쌤', name:'도현 쌤 · 수학', alt:'지시봉을 든 수학 AI 선생님 도현 쌤', voice:{gender:'m', voiceSlot:1, pitch:0.87, rateMul:1.02}},
-  sci:  {img:'assets/ai-teacher-m1.png', w:400, h:660, who:'도현 쌤', name:'도현 쌤 · 과학', alt:'지시봉을 든 과학 AI 선생님 도현 쌤', voice:{gender:'m', voiceSlot:1, pitch:0.87, rateMul:1.02}},
-  eng:  {img:'assets/ai-teacher-f2.png', w:400, h:660, who:'하린 쌤', name:'하린 쌤 · 영어', alt:'지시봉을 든 영어 AI 선생님 하린 쌤', voice:{gender:'f', voiceSlot:1, pitch:1.14, rateMul:1.05}},
-  soc:  {img:'assets/ai-teacher-m2.png', w:400, h:681, who:'준우 쌤', name:'준우 쌤 · 사회', alt:'지시봉을 든 사회 AI 선생님 준우 쌤', voice:{gender:'m', voiceSlot:0, pitch:0.80, rateMul:0.96}},
-  his:  {img:'assets/ai-teacher-m2.png', w:400, h:681, who:'준우 쌤', name:'준우 쌤 · 역사', alt:'지시봉을 든 역사 AI 선생님 준우 쌤', voice:{gender:'m', voiceSlot:0, pitch:0.80, rateMul:0.96}}
+  kor:  {img:'assets/ai-teacher-f1.png', w:400, h:594, who:'서윤 쌤', name:'서윤 쌤 · 국어', alt:'지시봉을 든 국어 AI 선생님 서윤 쌤', voice:{gender:'f', voiceSlot:0, pitch:1.08, rateMul:0.99}},
+  life: {img:'assets/ai-teacher-f1.png', w:400, h:594, who:'서윤 쌤', name:'서윤 쌤 · 통합', alt:'지시봉을 든 통합교과 AI 선생님 서윤 쌤', voice:{gender:'f', voiceSlot:0, pitch:1.08, rateMul:0.99}},
+  math: {img:'assets/ai-teacher-f3.png', w:400, h:631, who:'채린 쌤', name:'채린 쌤 · 수학', alt:'지시봉을 든 수학 AI 선생님 채린 쌤', voice:{gender:'f', voiceSlot:2, pitch:0.92, rateMul:1.06}},
+  sci:  {img:'assets/ai-teacher-f3.png', w:400, h:631, who:'채린 쌤', name:'채린 쌤 · 과학', alt:'지시봉을 든 과학 AI 선생님 채린 쌤', voice:{gender:'f', voiceSlot:2, pitch:0.92, rateMul:1.06}},
+  eng:  {img:'assets/ai-teacher-f2.png', w:400, h:660, who:'하린 쌤', name:'하린 쌤 · 영어', alt:'지시봉을 든 영어 AI 선생님 하린 쌤', voice:{gender:'f', voiceSlot:1, pitch:1.28, rateMul:1.09}},
+  soc:  {img:'assets/ai-teacher-f4.png', w:400, h:638, who:'지안 쌤', name:'지안 쌤 · 사회', alt:'지시봉을 든 사회 AI 선생님 지안 쌤', voice:{gender:'f', voiceSlot:3, pitch:0.78, rateMul:0.91}},
+  his:  {img:'assets/ai-teacher-f4.png', w:400, h:638, who:'지안 쌤', name:'지안 쌤 · 역사', alt:'지시봉을 든 역사 AI 선생님 지안 쌤', voice:{gender:'f', voiceSlot:3, pitch:0.78, rateMul:0.91}}
 };
 function aiTeacherFor(subj){
   var id=(subj&&subj.id)||'';
@@ -5354,6 +5450,25 @@ function chalkSpeechBarHtml(){
     '<span class="lec-status tiny muted" id="lecStatus">준비됨 · 한국어 음성</span>'+
   '</div>';
 }
+/* 진행바 — 칠판 판서(줄) 사이를 앞뒤로 자유롭게 오가며 복습.
+   단, 진행바로 건너뛴 단계는 완료로 인정하지 않는다(1.0배속 처음부터 끝까지 규칙 유지). */
+function chalkScrubHtml(){
+  return '<div class="lec-scrub no-print" id="chalkScrubBar" aria-label="강의 진행바">'+
+    '<button type="button" class="btn xs" id="chalkPrevLine" title="이전 판서로">⏮ 이전</button>'+
+    '<button type="button" class="btn xs primary" id="chalkToggle" aria-label="재생">▶</button>'+
+    '<input type="range" id="chalkScrub" class="lec-scrub-range" min="0" max="0" step="1" value="0" aria-label="강의 진행 위치">'+
+    '<span class="lec-scrub-count" id="chalkScrubLabel">0 / 0</span>'+
+    '<button type="button" class="btn xs" id="chalkNextLine" title="다음 판서로">다음 ⏭</button>'+
+  '</div>';
+}
+function chalkScrubSync(){
+  var s=$('#chalkScrub');
+  if(s && !s.dataset.drag){ s.max=String(Math.max(0,CHALK.total-1)); s.value=String(Math.max(0,Math.min(Math.max(0,CHALK.total-1),CHALK.idx))); s.disabled=!(CHALK.total>1); }
+  var l=$('#chalkScrubLabel');
+  if(l) l.textContent=Math.max(0,CHALK.idx+1)+' / '+CHALK.total;
+  var t=$('#chalkToggle');
+  if(t){ var pl=(CHALK.state==='playing'); t.textContent=pl?'⏸':'▶'; t.setAttribute('aria-label', pl?'일시정지':'재생'); }
+}
 /* 음소거 버튼 — 기본은 음성 켜짐, 원할 때만 끈다 */
 function chalkSoundBtnHtml(){
   var on=chalkSoundOn();
@@ -5362,17 +5477,17 @@ function chalkSoundBtnHtml(){
 }
 
 /* ── 🔊 선생님 목소리 직접 고르기 + ▶ 미리듣기 ───────────────────
-   강의&동영상 탭의 작은 접이식 패널. 기기에서 감지된 한국어 음성을 보여 주고,
-   선생님 4명(서윤·하린·도현·준우 쌤)별 보이스를 localStorage(키: pokestudy.teacherVoices.v1)에 저장한다.
+   강의 탭의 작은 접이식 패널. 기기에서 감지된 한국어 음성을 보여 주고,
+   선생님 4명(서윤·하린·채린·지안 쌤)별 보이스를 localStorage(키: pokestudy.teacherVoices.v1)에 저장한다.
    chalkSpeak()는 저장된 보이스가 있으면 최우선으로 쓰고, 없으면 ttsPickVoiceForTeacher() 자동 추천으로 폴백한다. */
 var VOICE_TEACHER_VOICE_KEY='pokestudy.teacherVoices.v1';
-var VOICE_TEACHER_ORDER=['서윤 쌤','하린 쌤','도현 쌤','준우 쌤'];
+var VOICE_TEACHER_ORDER=['서윤 쌤','하린 쌤','채린 쌤','지안 쌤'];
 var VOICE_PANEL_OPEN=false;
 var VOICE_PREVIEW_SAMPLES={
   '서윤 쌤':'안녕! 나는 서윤 쌤이야. 오늘은 시의 표현을 함께 감상해 보자.',
   '하린 쌤':'Hi! 나는 하린 쌤이야. 영어 문장을 같이 읽어 보자.',
-  '도현 쌤':'안녕! 나는 도현 쌤이야. 오늘은 함수의 극한을 함께 풀어 보자.',
-  '준우 쌤':'반가워! 나는 준우 쌤이야. 역사의 흐름을 차근차근 짚어 보자.'
+  '채린 쌤':'안녕! 나는 채린 쌤이야. 오늘은 물의 상태 변화를 함께 실험해 보자.',
+  '지안 쌤':'반가워! 나는 지안 쌤이야. 역사의 흐름을 차근차근 짚어 보자.'
 };
 function ttsTeacherVoiceMap(){
   try{ var raw=localStorage.getItem(VOICE_TEACHER_VOICE_KEY); var o=raw?JSON.parse(raw):{}; return (o && typeof o==='object' && !Array.isArray(o))?o:{}; }catch(e){ return {}; }
@@ -5546,6 +5661,7 @@ function lectureRoomHtml(unit, subj, grade, d, step){
           '<span class="ck-rag"></span><span class="ck-dust"></span>'+
         '</div>'+
         (step===4?chalkSpeechBarHtml():chalkToolsHtml())+
+        chalkScrubHtml()+
       '</div>'+
     '</div>'+
   '</div>';
@@ -5557,6 +5673,7 @@ function chalkSetStatus(msg){
   var a=$('#chalkStatus'), b=$('#lecStatus');
   if(a) a.textContent=msg;
   if(b) b.textContent=msg;
+  if(typeof chalkScrubSync==='function') chalkScrubSync();
 }
 function chalkBubble(msg){
   var b=$('#aiBubble');
@@ -5569,6 +5686,7 @@ function chalkBubble(msg){
 function chalkSetCount(){
   var c=$('#chalkCount');
   if(c) c.textContent=Math.max(0,CHALK.idx+1)+' / '+CHALK.total;
+  if(typeof chalkScrubSync==='function') chalkScrubSync();
 }
 function chalkCancelSpeech(){
   CHALK.tok++;
@@ -5874,6 +5992,42 @@ function chalkNext(){
     chalkSetStatus('일시정지 · '+(i+1)+' / '+CHALK.total+' — ▶ 로 이어서');
   }
 }
+/* 진행바(스크러버) 이동 — 놓친 부분을 앞뒤로 자유롭게. 건너뛰기이므로 그 단계는 다시듣기(⚠️)로 표시되고 완료로 인정되지 않는다. */
+function chalkSeek(i){
+  var els=chalkEls(); if(!els.length) return;
+  i=Math.max(0, Math.min(els.length-1, Math.round(+i||0)));
+  if(CHALK.unitId){
+    var pg=lecProgOf(CHALK.unitId), pst=pg.steps[CHALK.step];
+    if(pst && pst.state!=='done' && !pg.completed){
+      var had=(pst.started || CHALK.idx>=0 || CHALK.state==='playing' || CHALK.state==='paused' || CHALK.state==='done');
+      CHALK.sessValid=false;
+      if(had) lecGateMarkBad(CHALK.unitId, CHALK.step, LEC_GATE_SEEK_WARN);
+      else lecGateSetWarn(CHALK.unitId, LEC_GATE_SEEK_WARN);
+    }
+  }
+  if(typeof lecAutoCancel==='function') lecAutoCancel();
+  chalkClearTimer(); chalkCancelSpeech();
+  $$('#chalkBoard [data-chalk].now').forEach(function(el){ el.classList.remove('now'); });
+  els.forEach(function(el,k){ if(k<=i) el.classList.add('on'); else el.classList.remove('on'); });
+  els[i].classList.add('on','now');
+  var bd=$('#chalkBoard'); if(bd) bd.classList.add('has-chalk');
+  CHALK.idx=i; CHALK.total=els.length; chalkSetCount();
+  var box=$('#chalkLines');
+  if(box && box.scrollHeight>box.clientHeight+4){
+    var r=els[i].getBoundingClientRect(), br=box.getBoundingClientRect();
+    if(r.bottom>br.bottom-10) box.scrollTop += (r.bottom-br.bottom+14);
+    else if(r.top<br.top+6) box.scrollTop -= (br.top-r.top+10);
+  }
+  var say=els[i].getAttribute('data-say')||els[i].textContent||'';
+  if(say.length>=14) chalkBubble(say.length>56?say.slice(0,54)+'…':say);
+  if(CHALK.state==='playing'){
+    chalkSetStatus('진행바 이동 · '+(i+1)+' / '+CHALK.total+' — 복습 이동이라 이 단계는 완료로 인정되지 않아요');
+    chalkPlayCurrent(i);
+  } else {
+    CHALK.state='paused';
+    chalkSetStatus('일시정지 · '+(i+1)+' / '+CHALK.total+' — ▶ 로 이어서');
+  }
+}
 function chalkStop(){
   if(typeof lecAutoCancel==='function') lecAutoCancel();
   if(CHALK.unitId){
@@ -5962,6 +6116,22 @@ function bindChalkRoom(unit, subj, grade, d, step){
   $$('.chalk-rate', stage).forEach(function(s){
     s.addEventListener('change', function(){ chalkSetRate(this.value); });
   });
+  var sc=$('#chalkScrub');
+  if(sc){
+    sc.addEventListener('input', function(){
+      this.dataset.drag='1';
+      var lb=$('#chalkScrubLabel'); if(lb) lb.textContent=(+this.value+1)+' / '+CHALK.total;
+    });
+    sc.addEventListener('change', function(){ delete this.dataset.drag; chalkSeek(+this.value); });
+    sc.addEventListener('pointercancel', function(){ delete this.dataset.drag; chalkScrubSync(); });
+    sc.addEventListener('blur', function(){ if(this.dataset.drag){ delete this.dataset.drag; chalkScrubSync(); } });
+  }
+  var pv=$('#chalkPrevLine');
+  if(pv) pv.addEventListener('click', function(){ if(CHALK.total) chalkSeek((CHALK.idx<0?0:CHALK.idx)-1); });
+  var nx=$('#chalkNextLine');
+  if(nx) nx.addEventListener('click', function(){ if(CHALK.total) chalkSeek((CHALK.idx<0?-1:CHALK.idx)+1); });
+  var tg=$('#chalkToggle');
+  if(tg) tg.addEventListener('click', function(){ if(CHALK.state==='playing') chalkPause(); else chalkPlay(); });
   var fsBtn=$('#chalkFullscreen');
   if(fsBtn) fsBtn.addEventListener('click', function(){ boardFullscreenToggle(); });
   boardFullscreenSync();
@@ -7689,7 +7859,7 @@ function examBlankNotice(exam, blank, opts){
   if(typeof toast==='function') toast(msg, 4800);
   return false;
 }
-/* ═══════════════ 탭 3. 시험문제 ═══════════════ */
+/* ═══════════════ 탭 3. 시험 ═══════════════ */
 var MC_MARK=['①','②','③','④','⑤'];
 function renderExam(body){
   var g=curGrade(), subs=curSubjects();
@@ -9063,7 +9233,7 @@ function noteExamMissionSteps(exam){
   if(done.length) toast('🎉 '+exam.subjectName+' 4단계 완료! 스케줄러의 오늘 '+exam.subjectName+' 미션을 체크했어요.', 3600);
 }
 
-/* ═══════════════ 탭 4. 풀이해설 ═══════════════ */
+/* ═══════════════ 탭 10. 풀이해설 ═══════════════ */
 function solutionForQuestion(q, subj){
   var all=allUnits(subj), unit=null, i;
   for(i=0;i<all.length;i++){ if(all[i].id===q.unitId){ unit=all[i]; break; } }
@@ -11458,6 +11628,8 @@ function boot(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 </script>
+
+<script src="./assets/study-videos.js"></script>
 
 <!-- JMS_SPACE_PWA: 오프라인 저장 + 새 버전 자동 반영 -->
 <script>

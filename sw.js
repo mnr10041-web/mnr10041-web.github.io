@@ -505,7 +505,15 @@
  *   · NPC 퀴즈·리벤지·파이프 등 모든 Quiz.ask 진입점 + 미니게임 문제 패널(openQuiz·퀴즈 콤보·순서 기억·과녁)에 같은 가드 적용.
  *   · 답 제출 직후 중복 클릭 차단 유지(answered/disabled·퀴즈 콤보 문제 전환 가드). PRECACHE 목록 변경 없음.
  */
-const VERSION = 'v-20261221-1400';
+/* 2026-12-21 14:15 — 공부 아지트 10탭·강의 진행바·⑦ 동영상 탭·AI 선생님 4명 여성화 (study.html + assets/study-videos.js)
+ *   · 탭 10개(단원별 핵심요약·강의·시험·오답노트·독서&사설&논술·영어전화·동영상·사전·배움카드·풀이해설) 2줄×5칸, 접기/펼치기.
+ *   · 강의 탭: 칠판 아래 진행바(스크러버·이전/다음·재생/일시정지). 이동은 복습용, 완료는 1.0배속 완주+퀴즈만 인정. 사이언스올 제거.
+ *   · 동영상 탭(신규): 자체 제작 Canvas 애니메이션 15편(오프라인·외부 이동 0) + 공식 youtube-nocookie 임베드 57편(임베드 허용 확인)
+ *     — iframe pointer-events:none + 투명 터치 방지막 + 앱 자체 컨트롤바(YT IFrame API) + 진행바·전체화면·해설 ON/OFF.
+ *   · AI 선생님 4명 전원 여성: 서윤(f1)·하린(f2)·채린(f3)·지안(f4), voices pitch/rate 차별화.
+ *   · PRECACHE: assets/study-videos.js · assets/ai-teacher-f3.png · assets/ai-teacher-f4.png 추가, ai-teacher-m1.png · m2.png 제거.
+ */
+const VERSION = 'v-20261221-1415';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
@@ -597,14 +605,15 @@ const PRECACHE = [
   './assets/mario-game.js',
   './assets/study-sync.js',
   './assets/study-content-pack.js',
+  './assets/study-videos.js',
   './assets/deep-catalog-e456.js',
   './assets/deep-catalog-m123.js',
   './assets/deep-catalog-h123.js',
   './assets/deep-catalog-e123.js',
   './assets/ai-teacher-f1.png',
-  './assets/ai-teacher-m1.png',
   './assets/ai-teacher-f2.png',
-  './assets/ai-teacher-m2.png',
+  './assets/ai-teacher-f3.png',
+  './assets/ai-teacher-f4.png',
   './payroll.html',
   './accounting.html',
   './law.html',
