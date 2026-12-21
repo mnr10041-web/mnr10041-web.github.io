@@ -722,6 +722,13 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .exam-timer.paused{border-color:#d0bfff;background:#f8f5ff}
 .exam-timer.paused .et-clock{color:#7048e8}
 .exam-timer.done{border-color:#b2f2bb;background:#f4fcf7}
+.exam-timer.normal{border-color:#b2f2bb;background:linear-gradient(180deg,#f7fdf9,#f1fbf5)}
+.exam-timer.normal .et-clock{color:#087a58}
+.exam-timer.normal .et-right{margin-left:auto}
+.exam-timer.normal.done{border-color:#b2f2bb;background:#f4fcf7}
+.q.q-miss{background:#fff8e1;outline:2px solid #ffc078;outline-offset:4px;border-radius:8px;animation:missPulse 1s ease 2}
+.ans-cell.ans-miss{border-color:#ffa94d;background:#fff4e6;box-shadow:0 0 0 2px rgba(255,169,77,.35)}
+@keyframes missPulse{0%,100%{outline-color:#ffc078}50%{outline-color:#ff922b}}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(224,49,49,.18)}50%{box-shadow:0 0 0 6px rgba(224,49,49,0)}}
 .timeup{margin:8px 0;background:#fff4e6;border:1px solid #ffd8a8;color:#8a4b00;border-radius:9px;padding:8px 11px;font-size:13px}
 
@@ -3391,7 +3398,41 @@ var EXAM_PLANS={
 var EXAM_PLAN_DEFAULT={mc:20,sa:10,min:50};
 function examPlanFor(gradeId){ return EXAM_PLANS[gradeId]||EXAM_PLAN_DEFAULT; }
 function examLimitSecFor(gradeId){ return examPlanFor(gradeId).min*60; }
+/* ── 시험 모드 — normal(일반: 시간제한 없음·빈칸 1개도 제출 불가) / timed(제한시간: 00:00 자동 마감)
+   · 새 시험지는 exam.mode = 'normal' | 'timed'
+   · 오답 시험지·보충 시험지는 예전처럼 'worksheet' / 'boost'(시간제한 없음)
+   · mode가 없는 예전 회차(regular)는 제한시간 모드('timed')로 호환 */
+function examModeOf(exam){
+  if(!exam) return 'timed';
+  if(exam.mode==='normal' || exam.mode==='timed' || exam.mode==='worksheet' || exam.mode==='boost') return exam.mode;
+  return 'timed';
+}
+function examIsNormalMode(exam){ return examModeOf(exam)==='normal'; }
+function examIsTimedMode(exam){ return examModeOf(exam)==='timed'; }
+function examModeLabel(exam){
+  var m=examModeOf(exam);
+  if(m==='normal') return '일반 모드';
+  if(m==='timed') return '제한시간 모드';
+  if(m==='worksheet') return '오답 시험지';
+  return '보충';
+}
+function examModeText(exam){
+  var m=examModeOf(exam);
+  if(m==='normal') return '일반 모드 · 시간제한 없음';
+  if(m==='timed') return '제한시간 모드 · '+examMinutesOf(exam)+'분';
+  return examModeLabel(exam)+' · 시간제한 없음';
+}
+/* 예전 회차(mode 없음·regular)를 제한시간 모드로 맞춘다 — 모드·제한시간이 비어 있으면 학년 기본값으로 채움 */
+function normalizeExamMode(exam){
+  if(!exam) return exam;
+  if(exam.mode==='normal' || exam.mode==='timed' || exam.mode==='worksheet' || exam.mode==='boost') return exam;
+  exam.mode='timed';
+  if(!exam.limitSec){ exam.limitSec=examLimitSecFor(exam.grade); exam.remainingSec=exam.limitSec; }
+  if(!exam.timerAt) exam.timerAt=Date.now();
+  return exam;
+}
 function examMinutesOf(exam){
+  if(exam && exam.mode==='normal') return 0;
   if(exam && exam.limitSec) return Math.max(1, Math.round(exam.limitSec/60));
   return examPlanFor(exam&&exam.grade).min;
 }
@@ -3433,6 +3474,26 @@ function examRemaining(ex){
   if(ex.paused || !ex.timerAt) return Math.max(0, Math.round(ex.remainingSec==null?ex.limitSec:ex.remainingSec));
   return Math.max(0, Math.round(ex.remainingSec - (Date.now()-ex.timerAt)/1000));
 }
+/* 일반 모드(시간제한 없음)의 경과 시간 — 마감 없이 흐른 시간만 센다 */
+function examElapsedNow(ex){
+  if(!ex) return 0;
+  var base=ex.elapsedSec||0;
+  if(ex.graded || ex.paused || !ex.timerAt) return base;
+  return base + Math.max(0, (Date.now()-ex.timerAt)/1000);
+}
+function syncNormalElapsed(ex){
+  if(!ex || ex.graded || !examIsNormalMode(ex)) return;
+  ex.elapsedSec=examElapsedNow(ex); ex.timerAt=Date.now();
+}
+function updateNormalClock(ex, secOverride){
+  var el=$('#examClock'); if(!el) return;
+  var sec=(secOverride==null)?examElapsedNow(ex):secOverride;
+  el.textContent=fmtClock(sec);
+  var box=$('#examTimer');
+  if(box){ box.classList.remove('warn','danger'); if(ex && ex.graded) box.classList.add('done'); }
+  var st=$('#examTimerState');
+  if(st) st.textContent=(ex && ex.graded)?('채점 완료 · 소요 '+fmtDur(ex.elapsedSec||0)):'시간제한 없음 · 경과 시간';
+}
 function syncExamTimer(ex){
   if(!ex || !ex.limitSec || ex.graded) return;
   var rem=examRemaining(ex);
@@ -3466,15 +3527,7 @@ function updateExamClock(ex, remOverride){
 }
 function autoSubmitExam(ex){
   if(!ex || ex.graded || ex.autoSubmitting) return;
-  /* 시간이 끝났어도 빈 문제가 5개 이상 남아 있으면 시험을 끝내지 않는다.
-     빈 문제가 4개 이하가 되면 그때 자동으로 채점한다. */
-  if(examBlankCount(ex) >= EXAM_MAX_BLANK){
-    if(Date.now()-(ex._minGateAt||0) > 20000){
-      ex._minGateAt=Date.now();
-      try{ toast('⏰ 제한 시간이 끝났어요. 빈 문제가 '+examBlankCount(ex)+'개 남아 채점할 수 없어요. '+(EXAM_MAX_BLANK-1)+'개 이하로 남을 때까지 풀어 주세요.', 5600); }catch(e){}
-    }
-    return;
-  }
+  /* 00:00이 되면 실제 시험처럼 즉시 자동 마감·채점한다 — 빈 문제가 남아 있어도 그대로 채점 */
   ex.autoSubmitting=true;
   ex.remainingSec=0; ex.elapsedSec=ex.limitSec||EXAM_LIMIT_SEC; ex.paused=false; ex.autoSubmitted=true;
   var res=null;
@@ -3488,7 +3541,17 @@ function autoSubmitExam(ex){
 function examTick(){
   var ex=null;
   try{ ex=currentExam(); }catch(e){ ex=null; }
-  if(!ex || !ex.limitSec){ updateExamClock(null); return; }
+  if(!ex){ updateExamClock(null); return; }
+  /* 일반 모드 — 마감 없음, 경과 시간만 표시 */
+  if(examIsNormalMode(ex)){
+    updateNormalClock(ex);
+    if(!ex.graded){
+      var nnow=Date.now();
+      if(nnow-(EXAM_TIMER.tickAt||0)>5000){ EXAM_TIMER.tickAt=nnow; syncNormalElapsed(ex); save(); }
+    }
+    return;
+  }
+  if(!ex.limitSec){ updateExamClock(null); return; }
   if(ex.graded || ex.paused){ updateExamClock(ex); return; }
   var rem=examRemaining(ex);
   if(rem<=0){ updateExamClock(ex,0); autoSubmitExam(ex); return; }
@@ -3955,23 +4018,25 @@ function setCareTitle(id){
 /* ═══════════════ 사용법 안내 ═══════════════ */
 function openGuideModal(){
   var rows = [
-    ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. 다 읽고 확인 퀴즈까지 통과하면 「단원 학습 마침」이 켜집니다.'],
-    ['🎬 ② 강의', 'AI 쌤 칠판 강의를 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계로 이어서 봅니다. 완료는 1.0배속으로 끝까지 들어야 인정됩니다.'],
-    ['📝 ③ 시험', '과목·범위·난이도를 고르고 「시험지 만들기」를 누르면 학년에 맞는 문항이 만들어집니다. 초1~3은 15문항(객관식 12 + 주관식 3 · 25분), 초4~6은 20문항(15 + 5 · 35분), 중1~3은 25문항(20 + 5 · 40분), 고1~3은 30문항(25 + 5 · 50분)이에요. 같은 문제는 14일간 다시 나오지 않아요.'],
-    ['📌 ④ 오답노트', '틀린 문제만 모입니다. 「다시 풀기」로 맞히면 오답이 해결되고 4단계 미션이 채워집니다.'],
-    ['✍️ ⑤ 독서&사설&논술', '사설·기사·무료 e북을 읽고 논술을 씁니다. 첫 문장 힌트와 추천 어휘가 있습니다.'],
-    ['📞 ⑥ 영어전화', '상황극마다 핵심 표현 3줄을 먼저 읽고, 문장을 말하면 발음·표현을 짚어 줍니다.'],
-    ['📺 ⑦ 동영상', '과학·역사·영어 영상을 학년과 주제로 골라 바로 볼 수 있습니다.'],
-    ['🔍 ⑧ 사전', '단어를 찾거나 두 번 눌러 바로 뜻을 봅니다. 발음 듣기와 예문이 함께 있습니다.'],
-    ['🎒 ⑨ 배움카드', '역사 연표·인물 인터뷰, 생활 과학 Q&A, 수학 실생활 그림, 우리말 맞춤법·속담, 영어 발음·회화 패턴을 모은 카드입니다.'],
-    ['✅ ⑩ 풀이해설', '마스터 코드를 넣으면 문항별 풀이와 오답 이유를 볼 수 있습니다.']
+    ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. <b>60초 이상 보면서 끝까지 스크롤</b>하고 <b>미니 확인 퀴즈</b>까지 통과해야 「✅ 이 단원 요약 마쳤어요」가 켜집니다. 여기서 학년·과목·학기·단원을 바꾸면 ② 강의·③ 시험의 선택도 자동으로 따라갑니다.'],
+    ['🎬 ② 강의', 'AI 선생님 4명(서윤·하린·채린·지안 쌤)이 칠판 판서와 음성으로 <b>도입 → 핵심 원리 → 단계별 예제 → 확인 퀴즈 → 음성 해설</b> 5단계를 진행합니다. 진행바 하나에 <b>이전 · 재생/일시정지 · 스크러버 · 다음 · 음소거 · 속도</b>가 모여 있고, <b>1.0배속 이하로 끝까지 완주하고 확인 퀴즈 3문항</b>을 풀어야 완료로 인정됩니다(건너뛰거나 1.0배속을 넘기면 그 단계는 다시 듣기). <b>⛶ 전체화면</b>으로 칠판을 화면 가득 키우고, <b>EBS 공식 단원 검색</b>으로 EBS에서 같은 단원을 찾아볼 수 있어요(유튜브 영상 0건).'],
+    ['📝 ③ 시험', '과목·출판사·범위·난이도와 <b>시험 모드</b>를 고르고 「시험지 만들기」를 누릅니다. <b>일반 모드</b>는 시간제한이 없고 한 문제라도 빈칸이 있으면 제출(채점)되지 않으며 미풀이 번호를 안내합니다. <b>제한시간 모드</b>는 학년별 <b>25·35·40·50분</b>이 흐르고 00:00이 되면 빈칸이 있어도 즉시 자동 마감·채점됩니다(직접 제출은 빈칸 4개 이하일 때만). 문항 수는 학년에 맞춰 <b>초1~3 15문항(객관식 12+주관식 3) · 초4~6 20문항(15+5) · 중1~3 25문항(20+5) · 고1~3 30문항(25+5)</b>이고 배점 100점은 자동 분배돼요. 같은 문제는 <b>14일</b>간 다시 나오지 않습니다.'],
+    ['📌 ④ 오답노트', '틀린 문제가 모이고 7일 망각곡선에 맞춰 다시 풉니다. 「다시 풀기」로 맞히면 오답이 해결되고, 「오늘의 오답 시험지 만들기」·「전체 오답으로 시험지」로 <b>오답 시험지</b>를 만들어 다시 응시할 수 있어요.'],
+    ['✍️ ⑤ 독서&사설&논술', '위 메뉴에서 <b>📰 사설·기사 읽기</b>와 <b>📚 무료 e북</b>이 완전히 나뉩니다. 사설·기사 읽기는 <b>주차 선택</b>(기본은 최신 주차) → 고른 주차의 추천 사설·기사 <b>5편 정순</b>, <b>무료 어린이·청소년 칼럼</b> 바로가기, <b>사설·기사 자료실</b>로 되어 있어요. 무료 e북은 <b>57종</b>을 가나다·알파벳순으로 보여 주고 바로 읽습니다. 읽고 나서 논술을 쓰면 첨삭을 받아요.'],
+    ['📞 ⑥ 영어전화', '학년별 회화 시나리오를 골라 전화 통화처럼 연습합니다. 통화 상대 이름·말하기 속도·한국어 해석 표시를 정할 수 있어요.'],
+    ['📺 ⑦ 동영상', '<b>대주제(전체·과학·역사·영어) → 소주제</b> 2단 필터와 학년 칩 <b>초1~3 · 초4~6 · 중1~3 · 고1~3</b> 4단계로 골라요. <b>역사는 시대순</b>, 과학·영어는 가나다·알파벳순(시리즈는 화수순)으로 정렬되고 <b>1,135편</b>(자체 제작 15편 오프라인 가능 + 공식 채널 1,120편 온라인)이 있어요. 영어 음성으로 된 비영어 주제 영상은 영상 바로 아래 <b>한글 자막 · 핵심 요약 바</b>가 붙습니다.'],
+    ['🔍 ⑧ 사전', '국어·영어·한자·외국어·줄임말을 통합 검색하고 <b>예문 1·2번의 해석</b>, 발음 듣기, 관련어를 봅니다. 사진/스캔으로 단어 찾기와 단어 추가도 있어요.'],
+    ['🎒 ⑨ 배움카드', '역사 연표·인물 한 줄 인터뷰, 생활 과학 Q&A, 수학 실생활 그림, 우리말 헷갈리는 맞춤법·속담, 영어 학년별 필수 회화 패턴을 카드로 모았습니다.'],
+    ['✅ ⑩ 풀이해설', '<b>마스터 코드</b>를 넣어야 열리는 잠금 탭입니다. 문항별 핵심 개념·단계별 풀이·오답 선지 이유를 보고 「🔒 풀이해설 잠그기」로 다시 잠글 수 있어요.']
   ];
-  var guideTabs = rows.map(function(r){ return '<b>' + r[0] + '</b><div>' + esc(r[1]) + '</div>'; }).join('');
+  var guideTabs = rows.map(function(r){ return '<b>' + r[0] + '</b><div>' + r[1] + '</div>'; }).join('');
   var html = '<div class="care-head"><div><h3>❓ 공부 아지트 사용법</h3>' +
     '<button type="button" class="modal-close" data-act="close-modal">✕</button></div>' +
     '<div class="guide-sec"><h4>1. 학년을 고르세요</h4>' +
       '<p>오른쪽 위 <b>학년</b>에서 초1~고3 중 하나를 고르면 그 학년의 과목·단원이 나옵니다. 처음 한 번 고른 뒤에는 학년이 잠기고, 바꿀 때는 <b>마스터 코드</b>를 넣어야 해요. 학습 기록은 그대로 남습니다.</p></div>' +
-    '<div class="guide-sec"><h4>2. 10개 탭</h4><div class="guide-tab">' + guideTabs + '</div></div>' +
+    '<div class="guide-sec"><h4>2. 10개 탭 — 5×2 접기·펼치기</h4>' +
+      '<p>탭은 위 줄 <b>1~5번(①~⑤)</b> · 아래 줄 <b>6~10번(⑥~⑩)</b> 두 줄로 놓여 있어요. <b>▾ 탭 메뉴 펼치기</b>를 누르면 6~10번 탭이 열리고 <b>▴ 탭 메뉴 접기</b>로 다시 접혀요(선택은 기억됩니다). 6~10번 탭으로 이동하면 메뉴가 자동으로 펼쳐집니다.</p>' +
+      '<div class="guide-tab">' + guideTabs + '</div></div>' +
     '<div class="guide-sec"><h4>3. 오늘의 4단계 미션</h4>' +
       '<p>국어·수학·영어·사회·과학은 <b>① 단원 요약 → ② 강의 끝까지 → ③ 시험 채점 → ④ 오늘 오답 해결</b> 네 단계를 모두 마치면 스케줄러의 오늘 미션이 자동으로 체크됩니다. 화면 위 막대에서 남은 단계를 확인하세요.</p></div>' +
     '<div class="guide-sec"><h4>3-1. 게임 오답 복습 · 7일 복습 · 보너스 도장</h4>' +
@@ -3982,7 +4047,7 @@ function openGuideModal(){
       '<li>하루 목표 정답 수를 채우면 출석 달력에 <b>불꽃</b>이 켜지고 연속 일수가 이어집니다.</li>' +
       '<li>파트너를 누르면 성장 기록·스티커·칭호를 보고, 하루 목표(5·10·15·20문제)와 대표 칭호를 바꿀 수 있습니다.</li></ol></div>' +
     '<div class="guide-sec"><h4>5. 시험 채점에서 꼭 알아두세요</h4>' +
-      '<p>답을 <b>5개 이상 비우면 제출(채점)되지 않습니다</b>. 종이에 풀었다면 📷 인쇄물 스캔 패널에서 사진을 보며 답을 옮겨 적으면 똑같이 채점돼요. 채점이 끝나면 틀린 문제는 자동으로 오답노트에 들어갑니다.</p></div>' +
+      '<p><b>일반 모드</b>는 빈 문제가 <b>1개라도</b> 있으면 제출(채점)되지 않고, <b>제한시간 모드</b>에서 직접 제출할 때는 빈 문제가 <b>5개 이상</b>이면 제출되지 않습니다. 제한시간 모드는 <b>00:00</b>이 되면 빈칸이 남아 있어도 지금까지 적은 답안으로 즉시 자동 마감·채점돼요. 종이에 풀었다면 📷 인쇄물 스캔 패널에서 사진을 보며 답을 옮겨 적으면 똑같이 채점됩니다. 채점이 끝나면 틀린 문제는 자동으로 오답노트에 들어가요.</p></div>' +
     '<div class="guide-sec"><h4>6. 인쇄·내보내기</h4>' +
       '<p>각 탭의 <b>🖨 인쇄</b>를 누르면 A4 한 장으로 인쇄되고, ⚙️ 설정에서 학습 기록을 파일로 내보내거나 다시 불러올 수 있어요.</p></div>' +
     '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">알겠어요!</button></div>';
@@ -7740,13 +7805,15 @@ function shuffleChoicesLive(q){
 function createExam(cfg){
   var g=curGrade(), subj=subjById(cfg.subj);
   if(!subj) return null;
-  var plan=examPlanFor(g.id), limitSec=examLimitSecFor(g.id);
+  /* 시험 모드 — normal(일반)은 제한시간 없음(limitSec 0), timed(제한시간)은 학년별 25~50분 */
+  var mode=cfg.mode||'timed';
+  var plan=examPlanFor(g.id), limitSec=(mode==='normal')?0:examLimitSecFor(g.id);
   var units=examScopeUnits(subj, cfg.scope, cfg);
   if(!units.length){ toast('선택한 범위에 단원이 없습니다.'); return null; }
   var key=roundKeyOf(g.id, subj.id);
   var round=(S.progress.rounds[key]||0)+1;
   var diff=cfg.diff||'basic';
-  var seed=hashStr([g.id,subj.id,round,cfg.publisher||'all',cfg.scope,cfg.unitId||'',cfg.sem||'',cfg.mode||'regular',diff].join('|'));
+  var seed=hashStr([g.id,subj.id,round,cfg.publisher||'all',cfg.scope,cfg.unitId||'',cfg.sem||'',mode,diff].join('|'));
   var qs=null, bankQs=[], histSubj=isHistSubject(subj);
   /* 공용 문제 은행(2,000제)이 준비돼 있으면 그것을 먼저 쓴다.
      단원을 하나 고른 시험은 그 단원 문항만 쓰고(unitStrict), 은행 단원 이름을
@@ -7813,7 +7880,7 @@ function createExam(cfg){
   var exam={
     id:uid('ex'), grade:g.id, gradeName:g.name, subject:subj.id, subjectName:subj.name,
     publisher:cfg.publisher||'all', scope:cfg.scope, sem:cfg.sem||'1', unitId:(cfg.scope==='unit'?(cfg.unitId||null):null),
-    round:round, mode:cfg.mode||'regular', diff:diff, seed:seed, createdAt:nowStr(),
+    round:round, mode:mode, diff:diff, seed:seed, createdAt:nowStr(),
     limitSec:limitSec, remainingSec:limitSec, timerAt:Date.now(), paused:false, elapsedSec:0,
     startedAt:nowStr(), submitted:false,
     questions:qs, answers:{}, graded:null
@@ -7862,7 +7929,9 @@ function migrateBankUnitTags(){
 }
 function examById(id){
   var e=(S.progress.exams||[]).filter(function(e){return e.id===id;})[0]||null;
-  return e?ensureExamNumbering(e):null;
+  if(!e) return null;
+  normalizeExamMode(e);
+  return ensureExamNumbering(e);
 }
 function currentExam(){
   var ex=examById(S.examId);
@@ -7893,11 +7962,12 @@ function showQuizHistoryModal(){
 }
 
 /* ═══════════════ 시험 제출 빈 문제 게이트 ═══════════════
-   빈칸(미응답)이 5문제 이상 남아 있으면 시험을 끝내지 않습니다.
-   (문항 수와 관계없이 빈 문제가 4개 이하일 때만 통과)
+   · 일반 모드(normal): 빈칸이 1개라도 남아 있으면 제출하지 않습니다(미풀이 번호 안내 + 그 문제로 스크롤).
+   · 제한시간 모드(timed) 수동 제출: 빈칸이 5문제 이상 남아 있으면 제출하지 않습니다(빈칸 4개 이하일 때만 통과).
+     단, 00:00 자동 마감(autoSubmitting)은 빈칸이 남아도 즉시 채점합니다.
    채점(gradeExam)이 단원 완료·스케줄러 미션·게임 입장코드의 유일한 입구라
    여기서 막으면 어떤 화면에서 눌러도 우회할 수 없습니다. */
-var EXAM_MAX_BLANK = 5;                 /* 이 개수 이상 비면 제출 불가 */
+var EXAM_MAX_BLANK = 5;                 /* 제한시간 모드 수동 제출 — 이 개수 이상 비면 제출 불가 */
 function examAnsweredCount(exam){
   if(!exam || !exam.questions) return 0;
   var n=0;
@@ -7911,22 +7981,64 @@ function examBlankCount(exam){
   var total=(exam && exam.questions) ? exam.questions.length : 0;
   return Math.max(0, total-examAnsweredCount(exam));
 }
-/* 빈 문제가 5개 이상이면 안내를 띄우고 false */
+/* 일반 모드(normal)는 빈칸 1개만 있어도 제출 불가 · 제한시간 모드(timed)는 예전처럼 5개부터 차단 */
+function examBlankLimit(exam){ return examIsNormalMode(exam) ? 1 : EXAM_MAX_BLANK; }
+function examUnansweredNumbers(exam){
+  var out=[];
+  ((exam && exam.questions) || []).forEach(function(q){
+    var v=(exam.answers||{})[q.n];
+    if(v==null || String(v).trim()==='') out.push(q.n);
+  });
+  return out;
+}
+function scrollToExamQuestion(exam, n){
+  if(!exam || !n) return;
+  var targets=document.querySelectorAll('.exam-sheet .q[data-n="'+n+'"]');
+  var cells=document.querySelectorAll('.ans-grid [data-ans="'+n+'"], .omr-grid [data-ans="'+n+'"]');
+  var i;
+  for(i=0;i<targets.length;i++){ (function(el){ el.classList.add('q-miss'); setTimeout(function(){ el.classList.remove('q-miss'); }, 3600); })(targets[i]); }
+  for(i=0;i<cells.length;i++){ (function(inp){ var cell=inp.closest('.ans-cell')||inp; cell.classList.add('ans-miss'); setTimeout(function(){ cell.classList.remove('ans-miss'); }, 3600); try{ inp.focus({preventScroll:true}); }catch(e){} })(cells[i]); }
+  var target=targets[0] || (cells[0]&&(cells[0].closest('.ans-cell')||cells[0])) || null;
+  if(!target) return;
+  try{ scrollUnderHeader(target, 90); }catch(e){ try{ target.scrollIntoView({behavior:'smooth', block:'center'}); }catch(_e){} }
+}
+/* 빈 문제가 한도 이상이면 안내를 띄우고 false */
 function examCanSubmit(exam, opts){
   var blank=examBlankCount(exam);
-  if(blank < EXAM_MAX_BLANK) return true;
+  if(blank < examBlankLimit(exam)) return true;
   return examBlankNotice(exam, blank, opts);
 }
 function examBlankNotice(exam, blank, opts){
   opts=opts||{};
-  var need=blank-(EXAM_MAX_BLANK-1);      /* 4개 이하로 만들려면 더 풀어야 하는 수 */
-  var msg='빈 문제가 '+blank+'개 남았어요. 5개 미만으로 남을 때까지('+(EXAM_MAX_BLANK-1)+'개 이하) 풀어 주세요. '+
-    need+'문제 더 답하면 제출할 수 있어요.';
+  var normal=examIsNormalMode(exam);
+  var nums=examUnansweredNumbers(exam);
+  var numText=(nums.length>12)?(nums.slice(0,12).join(', ')+' 외 '+(nums.length-12)+'문항'):nums.join(', ');
+  var msg;
+  if(normal){
+    msg='일반 모드에서는 빈 문제가 하나라도 있으면 제출(채점)할 수 없어요. 아직 안 푼 문제: '+numText+' ('+blank+'문항)';
+  } else {
+    var need=blank-(EXAM_MAX_BLANK-1);      /* 4개 이하로 만들려면 더 풀어야 하는 수 */
+    msg='빈 문제가 '+blank+'개 남았어요. 5개 미만으로 남을 때까지('+(EXAM_MAX_BLANK-1)+'개 이하) 풀어 주세요. '+
+      need+'문제 더 답하면 제출할 수 있어요.';
+  }
   if(opts.modal && typeof openModal==='function'){
-    openModal('<h3>아직 제출할 수 없어요</h3>'+
-      '<div class="m-sub">'+esc(msg)+'</div>'+
-      '<div class="hint" style="margin-top:8px">빈 문제가 '+(EXAM_MAX_BLANK-1)+'개 이하가 되면 <b>자동채점 하기</b>를 눌러 주세요.</div>'+
-      '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">계속 풀기</button></div>');
+    if(normal){
+      openModal('<h3>아직 제출할 수 없어요</h3>'+
+        '<div class="m-sub">'+esc(msg)+'</div>'+
+        '<div class="hint" style="margin-top:8px">미풀이 문항 <b>'+esc(numText)+'</b>에 답을 채운 뒤 다시 <b>자동채점 하기</b>를 눌러 주세요.</div>'+
+        '<div class="m-foot"><button type="button" class="btn primary" id="btnBlankGo">✏️ '+(nums[0]||'')+'번 문제로 가기</button>'+
+        '<button type="button" class="btn" id="btnBlankStay">계속 풀기</button></div>');
+      var goBtn=$('#btnBlankGo'), stayBtn=$('#btnBlankStay');
+      if(goBtn) goBtn.addEventListener('click', function(){ closeModal(); setTimeout(function(){ scrollToExamQuestion(exam, nums[0]); }, 40); });
+      if(stayBtn) stayBtn.addEventListener('click', function(){ closeModal(); setTimeout(function(){ scrollToExamQuestion(exam, nums[0]); }, 40); });
+    } else {
+      openModal('<h3>아직 제출할 수 없어요</h3>'+
+        '<div class="m-sub">'+esc(msg)+'</div>'+
+        '<div class="hint" style="margin-top:8px">빈 문제가 '+(EXAM_MAX_BLANK-1)+'개 이하가 되면 <b>자동채점 하기</b>를 눌러 주세요.</div>'+
+        '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">계속 풀기</button></div>');
+    }
+  } else if(normal){
+    try{ scrollToExamQuestion(exam, nums[0]); }catch(e){}
   }
   if(typeof toast==='function') toast(msg, 4800);
   return false;
@@ -7936,7 +8048,10 @@ var MC_MARK=['①','②','③','④','⑤'];
 function renderExam(body){
   var g=curGrade(), subs=curSubjects();
   if(window.QB) QB.prime(g.id, subs.map(function(s){ return s.id; }));
-  var v=view('exam',{subj:subs[0].id, publisher:'all', scope:'unit', sem:'1', unit:null, scan:false, diff:'basic'});
+  /* 시험 모드 기본값 — 일반 모드 권장, 직전에 고른 모드를 S.progress.meta.examMode 로 기억 */
+  var lastExamMode=(S.progress && S.progress.meta && S.progress.meta.examMode==='timed')?'timed':'normal';
+  var v=view('exam',{subj:subs[0].id, publisher:'all', scope:'unit', sem:'1', unit:null, scan:false, diff:'basic', mode:lastExamMode});
+  if(v.mode!=='normal' && v.mode!=='timed') v.mode=lastExamMode;
   var subj=subjById(v.subj); v.subj=subj.id;
   var sems=Object.keys(subj.semesters||{});
   if(sems.indexOf(String(v.sem))<0) v.sem=sems[0]||'1';
@@ -7952,6 +8067,11 @@ function renderExam(body){
   }).join('');
 
   var controls='<div class="controls no-print">'+
+    '<div class="field"><span class="lbl">시험 모드</span><div class="chips" id="eModeChips" role="group" aria-label="시험 모드">'+
+      [['normal','🕊️ 일반 모드'],['timed','⏱ 제한시간 모드']].map(function(m){
+        return '<button type="button" class="chip" data-exam-mode="'+m[0]+'" aria-pressed="'+(v.mode===m[0]?'true':'false')+'">'+m[1]+'</button>';
+      }).join('')+
+    '</div><span class="tiny muted" id="eModeNote">'+(v.mode==='timed'?('제한시간 모드 · '+plan.min+'분 · 00:00 자동 마감'):'일반 모드 · 시간제한 없음 · 빈칸 1개도 제출 불가')+'</span></div>'+
     '<div class="field"><span class="lbl">과목</span><select id="eSubj">'+subs.map(function(s){return '<option value="'+s.id+'"'+(s.id===v.subj?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select></div>'+
     '<div class="field"><span class="lbl">출판사</span><select id="ePub"><option value="all">모든 출판사 통합(섞기)</option>'+
       pubs.map(function(p){return '<option value="'+esc(p)+'"'+(p===v.publisher?' selected':'')+'>'+esc(p)+'</option>';}).join('')+'</select></div>'+
@@ -7989,7 +8109,7 @@ function renderExam(body){
       '<b>📴 지금은 내장 문제로 시험지를 만들어요</b></div>';
   }
   body.innerHTML=_offBank+'<div class="section-head"><div class="grow"><h2>📝 시험문제</h2>'+
-    '<div class="sub">'+esc(g.name)+' · '+(plan.mc+plan.sa)+'문항(객관식 '+plan.mc+' + 주관식 '+plan.sa+') · <b>제한 시간 '+plan.min+'분</b> · 같은 문제는 <b>14일</b>간 다시 나오지 않아요.</div></div></div>'+
+    '<div class="sub">'+esc(g.name)+' · '+(plan.mc+plan.sa)+'문항(객관식 '+plan.mc+' + 주관식 '+plan.sa+') · <b>'+(v.mode==='timed'?('제한시간 모드 · '+plan.min+'분'):'일반 모드 · 시간제한 없음')+'</b> · 같은 문제는 <b>14일</b>간 다시 나오지 않아요.</div></div></div>'+
     '<div class="exam-badges"><span class="tiny muted">과목별 누적 회차</span>'+badges+'</div>'+
     controls+missionBarHtml(subj.name, units.filter(function(u){ return u.id===v.unit; })[0])+examTimerHtml(exam)+paper;
 
@@ -8003,11 +8123,20 @@ function renderExam(body){
   if(dfSel) dfSel.addEventListener('change', function(){ v.diff=this.value; save(); });
   if($('#eUnit')) $('#eUnit').addEventListener('change', function(){ v.unit=this.value; });
   if($('#eSem')) $('#eSem').addEventListener('change', function(){ v.sem=this.value; });
+  $$('#eModeChips [data-exam-mode]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var want=b.getAttribute('data-exam-mode');
+      if(v.mode===want) return;
+      v.mode=want;
+      try{ S.progress.meta.examMode=want; }catch(e){}
+      save(); renderTab();
+    });
+  });
   if($('#btnMakeExam')) $('#btnMakeExam').addEventListener('click', function(){
-    var cfg={subj:v.subj, publisher:$('#ePub')?$('#ePub').value:v.publisher, scope:$('#eScope')?$('#eScope').value:v.scope, diff:$('#eDiff')?$('#eDiff').value:v.diff, sem:$('#eSem')?$('#eSem').value:v.sem, unitId:$('#eUnit')?$('#eUnit').value:v.unit};
+    var cfg={subj:v.subj, publisher:$('#ePub')?$('#ePub').value:v.publisher, scope:$('#eScope')?$('#eScope').value:v.scope, diff:$('#eDiff')?$('#eDiff').value:v.diff, sem:$('#eSem')?$('#eSem').value:v.sem, unitId:$('#eUnit')?$('#eUnit').value:v.unit, mode:v.mode};
     var mk=function(){
       var ex=createExam(cfg);
-      if(ex){ renderTab(); toast('제 '+ex.round+'회 시험지를 만들었습니다. ('+diffLabel(ex.diff)+' · '+examCountText(ex)+')'); }
+      if(ex){ renderTab(); toast('제 '+ex.round+'회 시험지를 만들었습니다. ('+diffLabel(ex.diff)+' · '+examModeLabel(ex)+' · '+examCountText(ex)+')'); }
     };
     var gid=curGrade().id, subjObj=subjById(cfg.subj);
     var un=subjObj?examScopeUnits(subjObj, cfg.scope, cfg).map(function(u){return u.t;}):[];
@@ -8024,7 +8153,7 @@ function renderExam(body){
   if($('#btnQuizHistory')) $('#btnQuizHistory').addEventListener('click', showQuizHistoryModal);
   if($('#btnExamPause')) $('#btnExamPause').addEventListener('click', function(){
     var ex=currentExam(); if(!ex){ return; }
-    if(ex.graded){ toast('이미 채점한 회차입니다. 새 시험을 만들면 '+examMinutesOf(ex)+'분이 새로 시작됩니다.'); return; }
+    if(ex.graded){ toast('이미 채점한 회차입니다. 새 시험을 만들면 '+(examIsNormalMode(ex)?'새 시험지가 새로 시작됩니다.':(examMinutesOf(ex)+'분이 새로 시작됩니다.'))); return; }
     if(ex.paused){
       ex.paused=false; ex.timerAt=Date.now(); save(); toast('타이머를 다시 시작했습니다.');
     } else {
@@ -8045,7 +8174,18 @@ function renderExam(body){
 }
 
 function examTimerHtml(exam){
-  if(!exam || !exam.limitSec) return '';      /* 제한 시간 없는 오답 시험지에는 타이머가 없다 */
+  if(!exam) return '';
+  /* 일반 모드 — 마감 없음. 경과 시간만 세고 '시간제한 없음' 배지로 보여 준다 */
+  if(examIsNormalMode(exam)){
+    var eSec=examElapsedNow(exam);
+    var eState=exam.graded?('채점 완료 · 소요 '+fmtDur(exam.elapsedSec||0)):'시간제한 없음 · 경과 시간';
+    return '<div class="exam-timer normal no-print'+(exam.graded?' done':'')+'" id="examTimer">'+
+      '<div class="et-left"><span class="et-ico">🕊️</span><div><div class="et-label" id="examTimerState">'+esc(eState)+'</div>'+
+        '<div class="et-clock" id="examClock">'+fmtClock(eSec)+'</div></div></div>'+
+      '<div class="et-right"><span class="pill teal">일반 모드 · 시간제한 없음</span><span class="tiny muted">빈칸 1개도 제출 불가</span></div>'+
+    '</div>';
+  }
+  if(!exam.limitSec) return '';      /* 제한시간 모드가 아닌 오답 시험지에는 타이머가 없다 */
   var rem=examRemaining(exam);
   var pct=Math.max(0,Math.min(100, rem/(exam.limitSec||EXAM_LIMIT_SEC)*100));
   var cls='exam-timer no-print'+(exam.graded?' done':'')+(!exam.graded&&rem<=60?' danger':(!exam.graded&&rem<=300?' warn':''))+(exam.paused?' paused':'');
@@ -8074,7 +8214,7 @@ function examPaperHtml(exam){
     head='<div class="exam-head">'+
       '<div class="eh-title">제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(scopeLabel(exam))+' · '+esc(diffLabel(exam.diff))+'</div>'+
       '<div class="eh-meta">'+esc(exam.gradeName)+' · '+(exam.scope==='term'?exam.sem+'학기 · ':'')+'객관식 '+sp.mcN+'문항('+sp.mcFull+'점) + 주관식 '+sp.saN+'문항('+sp.saFull+'점) = 100점</div>'+
-      '<div class="eh-line">제한 시간 '+examMinutesOf(exam)+'분 · 이름 ______________ · 점수 ______ / 100</div>'+
+      '<div class="eh-line">'+esc(examModeText(exam))+' · 이름 ______________ · 점수 ______ / 100</div>'+
     '</div>';
   }
   var body=qs.map(function(q){
@@ -8155,7 +8295,7 @@ function openGradeResult(exam, res, fromScan, auto){
   var ch=cheerFor(res.score);
   var maxRun=examMaxRun(res.per||[]);
   var msg='<h3>'+(auto?'⏰ 시간 종료 · 자동 채점 완료':(fromScan?'✅ 채점 완료 · 오답노트로 보냈습니다':'✅ 채점 완료'))+'</h3>'+
-    '<div class="m-sub">제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(diffLabel(exam.diff))+' · 소요 시간 '+fmtDur(exam.elapsedSec||0)+(exam.limitSec?' / '+examMinutesOf(exam)+'분':'')+'</div>'+
+    '<div class="m-sub">제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(diffLabel(exam.diff))+' · 소요 시간 '+fmtDur(exam.elapsedSec||0)+(examIsNormalMode(exam)?' · '+esc(examModeText(exam)):(exam.limitSec?' / '+examMinutesOf(exam)+'분':''))+'</div>'+
     (auto?'<div class="timeup">제한 시간 '+examMinutesOf(exam)+'분이 끝나 지금까지 적은 답안으로 채점했습니다. 남은 문제는 풀이해설에서 확인해 보세요.</div>':'')+
     '<div class="cheer-line"><b>'+ch.emoji+' '+ch.title+'</b> '+esc(ch.msg)+'</div>'+
     (maxRun>=3?'<div class="small" style="margin:-4px 0 8px;color:#b35c00;font-weight:700">🔥 이번 시험 최다 <b>'+maxRun+'연속 정답</b>!'+(maxRun>=5?' 이 리듬 그대로 다음에도 가볼까요?':'')+'</div>':'')+
@@ -9249,10 +9389,12 @@ function checkShortAnswer(student, q){
 }
 function gradeExam(exam){
   if(!exam) return null;
-  /* 빈 문제 게이트 — 빈칸이 5개 이상 남아 있으면 채점하지 않습니다.
+  /* 빈 문제 게이트 — 일반 모드는 빈칸 1개부터, 제한시간 모드 수동 제출은 5개부터 차단한다.
+     다만 제한시간 모드의 00:00 자동 마감(autoSubmitting)은 빈칸이 남아도 즉시 채점한다.
      (단원 완료·스케줄러 미션·게임 입장코드가 모두 이 채점에서만 이어집니다) */
-  if(!examCanSubmit(exam, {modal:true})) return null;   /* 빈 문제 5개 이상이면 제출 불가 */
+  if(!exam.autoSubmitting && !examCanSubmit(exam, {modal:true})) return null;
   if(exam.limitSec && !exam.graded) syncExamTimer(exam);
+  else if(examIsNormalMode(exam) && !exam.graded) syncNormalElapsed(exam);
   exam.submitted=true;
   var mcScore=0, shScore=0, per=[], wrongQs=[];
   var sp=examScorePlan(exam), mcIdx=0, saIdx=0;
@@ -9295,7 +9437,8 @@ function gradeExam(exam){
    요약·강의·시험·오답 4단계가 모두 끝난 단원만 스케줄러에 기록됩니다. */
 function noteExamMissionSteps(exam){
   if(!exam) return;
-  if(examBlankCount(exam) >= EXAM_MAX_BLANK) return;   /* 빈 문제가 5개 이상이면 단원 완료로 넘기지 않는다 */
+  /* 빈 문제가 5개 이상이면 단원 완료로 넘기지 않는다 — 단, 시간 종료로 자동 채점된 회차는 예외 */
+  if(!exam.autoSubmitted && examBlankCount(exam) >= examBlankLimit(exam)) return;
   var units={};
   (exam.questions||[]).forEach(function(q){ if(q.unitId && units[q.unitId]===undefined) units[q.unitId]=q.unitTitle||''; });
   if(exam.unitId && units[exam.unitId]===undefined) units[exam.unitId]='';
@@ -9412,7 +9555,7 @@ function renderSolutions(body){
   }
 
   var opts=list.slice(0,20).map(function(e){
-    return '<option value="'+e.id+'"'+(e.id===exam.id?' selected':'')+'>제'+e.round+'회 · '+esc(e.subjectName)+' · '+esc(pubLabel(e))+' · '+esc(diffLabel(e.diff))+' · '+esc(shortScope(e))+'</option>';
+    return '<option value="'+e.id+'"'+(e.id===exam.id?' selected':'')+'>제'+e.round+'회 · '+esc(e.subjectName)+' · '+esc(pubLabel(e))+' · '+esc(diffLabel(e.diff))+' · '+esc(shortScope(e))+((examModeOf(e)==='normal'||examModeOf(e)==='timed')?(' · '+esc(examModeLabel(e))):'')+'</option>';
   }).join('');
 
   html+='<div class="controls no-print">'+
@@ -9425,6 +9568,8 @@ function renderSolutions(body){
   html+='<div class="exam-badges"><span class="pill blue">제 '+exam.round+'회</span><span class="pill">'+esc(exam.subjectName)+'</span>'+
     '<span class="pill">'+esc(pubLabel(exam))+'</span><span class="pill">'+esc(scopeLabel(exam))+'</span>'+
     '<span class="pill '+(exam.diff==='adv'?'red':exam.diff==='mixed'?'amber':'teal')+'">'+esc(diffLabel(exam.diff))+'</span>'+
+    (examIsNormalMode(exam)?'<span class="pill teal">'+esc(examModeText(exam))+'</span>':'')+
+    (examIsTimedMode(exam)?'<span class="pill">'+esc(examModeText(exam))+'</span>':'')+
     (exam.limitSec?'<span class="pill '+(exam.autoSubmitted?'amber':'')+'">소요 '+fmtDur(exam.elapsedSec||0)+' / '+examMinutesOf(exam)+'분</span>':'')+
     (graded?'<span class="pill violet">채점 완료</span>':'<span class="pill">채점 전</span>')+'</div>';
 
@@ -9433,7 +9578,7 @@ function renderSolutions(body){
       '<div class="score-bars">'+
         '<div class="sbar"><span>객관식 ('+sp.mcN+'문항)</span><div class="track"><div class="fill" style="width:'+(sp.mcFull?graded.mcScore/sp.mcFull*100:0)+'%"></div></div><span class="val">'+graded.mcScore+' / '+sp.mcFull+'</span></div>'+
         '<div class="sbar"><span>주관식 ('+sp.saN+'문항)</span><div class="track"><div class="fill" style="width:'+(sp.saFull?graded.shScore/sp.saFull*100:0)+'%"></div></div><span class="val">'+graded.shScore+' / '+sp.saFull+'</span></div>'+
-        '<div class="sbar"><span>걸린 시간</span><div class="track"><div class="fill time" style="width:'+Math.min(100,(exam.elapsedSec||0)/((exam.limitSec||EXAM_LIMIT_SEC))*100)+'%"></div></div><span class="val">'+fmtDur(exam.elapsedSec||0)+' / '+examMinutesOf(exam)+'분</span></div>'+
+        '<div class="sbar"><span>걸린 시간</span><div class="track"><div class="fill time" style="width:'+Math.min(100,(exam.elapsedSec||0)/((exam.limitSec||EXAM_LIMIT_SEC))*100)+'%"></div></div><span class="val">'+fmtDur(exam.elapsedSec||0)+(examIsNormalMode(exam)?' · 시간제한 없음':' / '+examMinutesOf(exam)+'분')+'</span></div>'+
       '</div></div>'+
       '<div class="cheer-line"><b>'+cheerFor(graded.score).emoji+' '+cheerFor(graded.score).title+'</b> '+esc(cheerFor(graded.score).msg)+'</div>'+
       (exam.autoSubmitted?'<div class="timeup">⏰ 제한 시간 '+examMinutesOf(exam)+'분이 끝나 자동 채점된 회차입니다. 시간 안에 푸는 연습을 해 보세요.</div>':'')+
