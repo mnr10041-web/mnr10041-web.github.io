@@ -31,180 +31,31 @@
     { id: 'all', label: '전체' }, { id: 'elem13', label: '초1~3' }, { id: 'elem34', label: '초3~4' }, { id: 'elem46', label: '초4~6' },
     { id: 'mid13', label: '중1~3' }, { id: 'high13', label: '고1~3' }
   ];
-  var GRADE_LABEL = { elem13: '초1~3', elem34: '초3~4', elem46: '초4~6', mid13: '중1~3', high13: '고1~3' };
+  var GRADE_LABEL = { elem13: '초1~3', elem34: '초3~4', elem46: '초4~6', elem56: '초5~6', mid13: '중1~3', high13: '고1~3' };
   var SOURCE_FILTERS = [
     { id: 'all', label: '전체' },
     { id: 'self', label: '⭐ 자체 영상 (오프라인·외부이동 0)' },
     { id: 'embed', label: '🌐 공식 임베드' }
   ];
 
-  /* ── 공식 임베드 영상 (oEmbed 200 확인 · 삭제·비공개·임베드 차단 0건) ──
+  /* ── 주제별 지연 로드 메타 ──────────────────────────────
+     · 임베드 영상(151+신규)은 assets/videos/{topic}.json 에 나눠 담고, 사용자가 주제를 고르거나 검색·전체 보기를 누를 때만 fetch 로 불러와 메모리 캐시에 둡니다.
+     · 아래 TOPIC_META 는 주제별 임베드 편수·시리즈 이름만 담은 가벼운 인덱스입니다(영상 데이터 없음).
      · 기본 재생: youtube-nocookie.com/embed/{id}?controls=0&rel=0&modestbranding=1&disablekb=1&fs=0&playsinline=1&enablejsapi=1
      · cc: true = 영어(챈트·그래머) 외 주제의 영어 음성 영상 → cc_load_policy=1&cc_lang_pref=ko&hl=ko 로 한국어 자막 기본 켜짐
        (sub: 'official' 공식 한국어 자막 트랙 · 'auto' 한국어 자동 번역 · 'cc' 자막 강제 + 아래 한글 핵심 요약(sum) 병행) */
-  var EMBEDS = [
-    /* 과학 · 실험 */
-    { id: 'yt_rueQ2moBPDQ', ytid: 'rueQ2moBPDQ', title: '과학 실험 — 물의 성질', ch: 'EBS 키즈', topic: 'sci_exp', grades: ['elem46'] },
-    { id: 'yt_9IlF62LJGFg', ytid: '9IlF62LJGFg', title: '과학 실험 — 밀도', ch: 'EBS 키즈', topic: 'sci_exp', grades: ['elem46'] },
-    { id: 'yt_s7EDCxAqMdA', ytid: 's7EDCxAqMdA', title: '과학 실험 — 표면장력', ch: 'EBS 키즈', topic: 'sci_exp', grades: ['elem34','elem46'] },
-    { id: 'yt_i91IzvhXyR8', ytid: 'i91IzvhXyR8', title: '폭발하는 화산을 직접 만들어 보자! (화산과 지진)', ch: '국립과천과학관', topic: 'sci_exp', grades: ['elem34','elem46'] },
-    { id: 'yt_svcLqNpPEl0', ytid: 'svcLqNpPEl0', title: '온라인 사이언스쇼 — 베르누이의 원리 실험편', ch: '국립과천과학관', topic: 'sci_exp', grades: ['elem46','mid13'] },
-    { id: 'yt_ke4tvdJBoPM', ytid: 'ke4tvdJBoPM', title: "자두를 일주일간 두면 생기는 일 (자연발생설 실험)", ch: "긱블 Geekble", topic: 'sci_exp', grades: ['elem46','mid13'], desc: "긱블의 직접 실험 시리즈. 자두가 썩어가는 과정을 통해 생물이 저절로 생긴다는 자연발생설이 왜 틀렸는지 살펴봐요." },
-    { id: 'yt_W_oDaNr53PQ', ytid: 'W_oDaNr53PQ', title: "삼중 진자운동 — 예측하기 힘든 물리학 실험", ch: "긱블 Geekble", topic: 'sci_exp', grades: ['mid13','high13'], desc: "혼돈과 예측 불가능성을 보여주는 물리학 실험. 삼중 진자의 움직임이 왜 예측하기 어려운지 알아봐요." },
-    { id: 'yt_oUJpHZGT4QA', ytid: 'oUJpHZGT4QA', title: "비행기에 물을 들고 탈 수 없는 진짜 이유", ch: "코코보라", topic: 'sci_exp', grades: ['elem34','elem46'], desc: "기압과 물의 끓는점을 실험으로 풀어내는 코코보라의 초등 과학. 비행기 안에서 물을 들고 갈 수 없는 이유를 알아봐요." },
-    { id: 'yt_4H3km103WC0', ytid: '4H3km103WC0', title: "물에 닿으면 폭발하는 금속, 방수 코팅해서 던지면?", ch: "코코보라", topic: 'sci_exp', grades: ['elem46','mid13'], desc: "나트륨·칼륨처럼 물과 만나면 격렬하게 반응하는 금속. 방수 코팅을 하면 어떻게 될지 실험해 봐요." },
-    { id: 'yt_4hBwgwqgXeE', ytid: '4hBwgwqgXeE', title: "배터리는 왜 폭발할까? 내부 구조를 알면 답이 보인다!", ch: "과학쿠키 [Science Cookie]", topic: 'sci_exp', grades: ['mid13','high13'], desc: "배터리 내부 구조와 폭발 원리를 하나씩 풀어 주는 과학쿠키의 해설. 안전한 배터리 사용법도 함께 알아봐요." },
-    { id: 'yt_ekUbBot8tDA', ytid: 'ekUbBot8tDA', title: "5 Easy At Home Science Experiments w/ Mark Rober (집에서 하는 쉬운 과학 실험 5가지)", ch: "CrunchLabs · Mark Rober", topic: 'sci_exp', grades: ['elem46','mid13'], cc: true, sub: 'cc', desc: "마크 로버와 크런치랩스가 집에서 해 볼 수 있는 쉬운 과학 실험 5가지를 소개해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["집에서 쉽게 구할 수 있는 재료로 하는 과학 실험 5가지를 보여줘요.", "실험마다 왜 그런 일이 일어나는지 과학 원리를 짧고 재미있게 설명해요.", "직접 따라 하기 전에 안전수칙을 꼭 확인하고 어른과 함께 해요.", "마크 로버 특유의 유머와 CG로 실험 원리를 더 쉽게 이해할 수 있어요."] },
-    { id: 'yt_I5-dI74zxPg', ytid: 'I5-dI74zxPg', title: "How To See Germs Spread Experiment (세균이 퍼지는 걸 눈으로 보기)", ch: "Mark Rober", topic: 'sci_exp', grades: ['elem46','mid13'], cc: true, sub: 'cc', desc: "마크 로버가 형광 가루로 세균이 얼마나 쉽게 퍼지는지 보여 줘요. 손 씻기가 왜 중요한지 알 수 있어요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["손에 형광 가루를 묻히고 학교와 시설을 돌며 어디까지 옮기는지 확인해요.", "가루가 문손잡이, 얼굴, 음식 등으로 쉽게 퍼지는 모습을 빛으로 보여 줘요.", "비누로 20초 이상 꼼꼼히 손을 씻으면 가루가 거의 사라진다는 걸 보여 줘요.", "기침 예절과 손 씻기가 감염병 예방에 얼마나 중요한지 알려 줘요."] },
-    { id: 'yt_rqvahvwk50E', ytid: 'rqvahvwk50E', title: "Science Experiments at Home! — Emily's Wonder Lab (집에서 하는 신기한 과학 실험)", ch: "Netflix Jr. · Emily's Wonder Lab", topic: 'sci_exp', grades: ['elem34','elem46'], cc: true, sub: 'cc', desc: "넷플릭스 주니어의 Emily's Wonder Lab에서 집에서 쉽게 따라 할 수 있는 과학 실험을 소개해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["집에 있는 재료로 할 수 있는 신기한 과학 실험들을 보여 줘요.", "실험 결과가 왜 그렇게 되는지 간단한 과학 원리로 설명해요.", "어른의 도움을 받아 안전하게 따라 해 볼 수 있어요.", "실험을 좋아하는 아이들이 과학을 놀이처럼 즐길 수 있게 해 줘요."] },
-    { id: 'yt_yJ8NCEQIRQ8', ytid: 'yJ8NCEQIRQ8', title: "DIY Lava Lamp Science Experiment (나만의 용암 램프 만들기)", ch: "Netflix Jr. · Emily's Wonder Lab", topic: 'sci_exp', grades: ['elem34','elem46'], cc: true, sub: 'cc', desc: "물과 식용유, 발포정으로 용암 램프를 만드는 짧은 실험. 밀도와 기체의 성질을 배워요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["물과 식용유를 섞으면 서로 섞이지 않고 층이 나뉘는 것을 보여 줘요.", "발포정에서 나온 작은 기포가 물을 위로 올렸다 내리며 용암 램프처럼 보여요.", "물과 기름의 밀도 차이, 기체의 힘을 실험으로 확인할 수 있어요.", "집에서 쉽게 따라 할 수 있는 안전한 실험이에요."] },
-    { id: 'yt_F2viSraBe0k', ytid: 'F2viSraBe0k', title: "Science Max | EGG DROP | Experiments (달걀 떨어뜨리기 대실험)", ch: "Science Max - Scholastic", topic: 'sci_exp', grades: ['elem46','mid13'], cc: true, sub: 'cc', desc: "스칼라스틱 Science Max가 달걀을 깨지지 않게 떨어뜨리는 방법을 대형 실험으로 보여 줘요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["달걀을 떨어뜨려도 깨지지 않게 보호하는 방법을 여러 가지로 실험해요.", "충격을 오래 버티게 하는 구조와 재료의 원리를 알려 줘요.", "작은 실험을 점점 크게 확대하며 과학 원리를 확인해요.", "직접 충격 흡수 장치를 설계해 볼 수 있는 아이디어를 줘요."] },
-    { id: 'yt_BEdfwxKCSPc', ytid: 'BEdfwxKCSPc', title: "Blippi's Cool Science Experiments! (블리피의 신기한 과학 실험)", ch: "Blippi Wonders", topic: 'sci_exp', grades: ['elem34','elem46'], cc: true, sub: 'cc', desc: "블리피가 신기한 과학 실험을 하며 과학의 즐거움을 알려 줘요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["블리피가 여러 가지 신기한 과학 실험을 직접 해 보며 원리를 알아봐요.", "재료가 어떻게 변하는지 관찰하고, 왜 그런지 쉽게 설명해요.", "어린이 눈높이의 쉬운 말과 장난감 같은 소품으로 실험을 보여 줘요.", "실험 후에는 집에서도 해 볼 수 있는 활동을 제안해요."] },
-    { id: 'yt_g20JZ2HNZaw', ytid: 'g20JZ2HNZaw', title: "The Best and Worst Prediction in Science (과학 최고·최악의 예측)", ch: "Veritasium", topic: 'sci_exp', grades: ['high13'], cc: true, sub: 'cc', desc: "베리타시엄이 과학에서 가장 성공한 예측과 가장 크게 틀린 예측을 비교해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["양자역학은 전자의 움직임을 매우 정확하게 예측하지만, 중력과 우주 팽창 계산에는 큰 오류가 있었어요.", "진공 에너지의 크기를 예측한 값과 실제 관측값이 10의 120제곱 배나 차이 나요.", "이 차이를 ‘우주 상수 문제’라고 부르며 현대 물리학의 가장 큰 수수께끼 중 하나예요.", "예측이 틀렸을 때 오히려 새로운 과학이 발견된다는 점을 영상이 강조해요."] },
-    /* 과학 · 자연 */
-    { id: 'yt_wpSdGZM881E', ytid: 'wpSdGZM881E', title: '식물 뿌리의 작용 (EBS 클립뱅크)', ch: 'EBS', topic: 'sci_nat', grades: ['elem46'] },
-    { id: 'yt_jkysjMFk1ts', ytid: 'jkysjMFk1ts', title: '지구의 밥 (EBS 클립뱅크)', ch: 'EBS', topic: 'sci_nat', grades: ['elem34','elem46'] },
-    { id: 'yt_hl65NkpEW-M', ytid: 'hl65NkpEW-M', title: '식물의 지혜 — 다큐프라임', ch: 'EBS', topic: 'sci_nat', grades: ['mid13'] },
-    { id: 'yt_EEvBV8mBG9o', ytid: 'EEvBV8mBG9o', title: '멸종위기종이 사라진다면 인간도 큰일난다고?', ch: '국립생태원', topic: 'sci_nat', grades: ['mid13'] },
-    { id: 'yt_okkCKSZeUww', ytid: 'okkCKSZeUww', title: '내일을 위한 공존 — 전국자연환경조사', ch: '국립생태원', topic: 'sci_nat', grades: ['mid13','high13'] },
-    { id: 'yt_EPIjXqR0gac', ytid: 'EPIjXqR0gac', title: "북극에서 본 기후 변화의 현장 — 아름다웠던 북극에서 무서운 변화를 보다", ch: "과학쿠키 [Science Cookie]", topic: 'sci_nat', grades: ['mid13','high13'], desc: "과학쿠키가 직접 다녀온 북극 탐방기. 빙하와 북극의 변화를 통해 기후 변화가 현실임을 보여 줘요." },
-    { id: 'yt_NVH-NFIwACo', ytid: 'NVH-NFIwACo', title: "예천곤충생태원 탐방기 — 역대급 곤충들이 한 자리에", ch: "에그박사 Egg&Bugs", topic: 'sci_nat', grades: ['elem34','elem46'], desc: "에그박사가 국내 최대 곤충생태원을 찾아가 다양한 곤충과 생물을 관찰해요." },
-    { id: 'yt_O-8HyWSUAZE', ytid: 'O-8HyWSUAZE', title: "공룡은 왜 멸종했을까?", ch: "주니토니 - 인기 동요・동화", topic: 'sci_nat', grades: ['elem13','elem34'], desc: "주니토니 동요로 공룡 멸종 이유(소행성 충돌, 화산 활동 등)를 쉽고 재미있게 배워요." },
-    /* 과학 · 생물 */
-    { id: 'yt_CqumVEwbwWI', ytid: 'CqumVEwbwWI', title: '초등 과학 개념잡기 — 동물 이야기', ch: 'EBS Learning', topic: 'sci_bio', grades: ['elem34'] },
-    { id: 'yt_NAe7ujPtuSQ', ytid: 'NAe7ujPtuSQ', title: '초등 과학 개념잡기 — 작은 생물 이야기', ch: 'EBS Learning', topic: 'sci_bio', grades: ['elem46'] },
-    { id: 'yt_ajRu2rNg1JU', ytid: 'ajRu2rNg1JU', title: '여름철 반가운 생물 (키즈 사이언스 뉴스)', ch: '국립어린이과학관', topic: 'sci_bio', grades: ['elem34'] },
-    { id: 'yt_X95Oiu9xaKc', ytid: 'X95Oiu9xaKc', title: '곤충의 생김새, 곤충마다 어떻게 다를까요?', ch: '국립어린이과학관', topic: 'sci_bio', grades: ['elem13','elem34'] },
-    { id: 'yt_E4dPOn96LPI', ytid: 'E4dPOn96LPI', title: '쏙쏙 과학이야기 — 육식을 하는 식물이 있을까?', ch: '국립어린이과학관', topic: 'sci_bio', grades: ['elem46'] },
-    { id: 'yt_jXA-7wuJgBI', ytid: 'jXA-7wuJgBI', title: '동물들의 슬기로운 겨울 생활 (KSN 13화)', ch: '국립어린이과학관', topic: 'sci_bio', grades: ['elem13','elem34'] },
-    { id: 'yt_Gh18KGCwIB4', ytid: 'Gh18KGCwIB4', title: "곤충계 최강 사냥꾼! 사마귀의 모든 것", ch: "에그박사 Egg&Bugs", topic: 'sci_bio', grades: ['elem34','elem46'], desc: "에그박사가 사마귀의 생김새와 사냥 방식을 관찰하며 알려 줘요." },
-    { id: 'yt_9vQnKO_2kKk', ytid: '9vQnKO_2kKk', title: "Giant Pacific Octopus 🐙 | Amazing Animals (큰태평양문어)", ch: "Nat Geo Kids", topic: 'sci_bio', grades: ['elem34','elem46'], cc: true, sub: 'cc', desc: "내셔널지오그래픽 키즈가 큰태평양문어의 생김새와 생태를 1분 남짓 영상으로 소개해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["큰태평양문어는 8개의 긴 팔에 수천 개의 빨판이 있어요.", "빨판으로 먹이를 잡고, 몸색을 바꿔 바위와 모래에 위장해요.", "문어는 심장이 3개이고, 피는 푸른색(구리 성분)이에요.", "영상은 문어의 크기, 서식지, 먹이를 간단히 알려 줘요."] },
-    { id: 'yt_J20eXhZTHEo', ytid: 'J20eXhZTHEo', title: "Cheetah | Amazing Animals (치타)", ch: "Nat Geo Kids", topic: 'sci_bio', grades: ['elem34','elem46'], cc: true, sub: 'cc', desc: "치타가 왜 육상 동물 중 가장 빠른지 내셔널지오그래픽 키즈가 소개해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["치타는 시속 100km가 넘는 속도로 달릴 수 있는 육상 최고의 단거리 선수예요.", "유연한 몸과 긴 꼬리, 발톱으로 방향을 빠르게 바꾸며 달려요.", "검은 눈물 자국은 햇빛을 막아 사냥에 도움을 줘요.", "하지만 오래 달리면 체온이 올라가 금방 사냥을 멈춰야 해요."] },
-    { id: 'yt__vBhyptG77I', ytid: '_vBhyptG77I', title: "아프리카왕달팽이가 아프리카를 벗어나면 벌어지는 일!", ch: "과학드림 [Science Dream]", topic: 'sci_bio', grades: ['mid13','high13'], desc: "외래종으로 퍼진 아프리카왕달팽이가 생태계에 어떤 영향을 주는지 과학드림이 이야기해요." },
-    { id: 'yt_TBCqUhSTYhE', ytid: 'TBCqUhSTYhE', title: "엄청나게 깨끗한 순수한 물에서 물고기가 살 수 있을까요?", ch: "코코보라", topic: 'sci_bio', grades: ['elem46'], desc: "증류수처럼 아주 깨끗한 물에 물고기를 넣으면 어떻게 될지 실험으로 알아봐요. (삼투압)" },
-    /* 과학 · 우주 */
-    { id: 'yt_yhsqQlJ0kac', ytid: 'yhsqQlJ0kac', title: '태양계가 뭘까? (딩동댕유치원)', ch: 'EBS 키즈', topic: 'sci_space', grades: ['elem13'] },
-    { id: 'yt_09l0VgcQ1sY', ytid: '09l0VgcQ1sY', title: '레이의 우주 대모험 — 태양계의 끝은 어디일까', ch: 'EBS 키즈', topic: 'sci_space', grades: ['elem13'] },
-    { id: 'yt_RT4OO0TFLHw', ytid: 'RT4OO0TFLHw', title: "The Solar System's Formation (태양계의 탄생)", ch: 'NASA Space Place', topic: 'sci_space', grades: ['elem46'], cc: true, sub: 'auto', desc: "NASA의 어린이 과학 채널 Space Place 영상. 태양계가 어떻게 만들어졌는지 영어로 설명해요. 한국어 자동 번역 자막이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["약 46억 년 전 거대한 가스와 먼지 구름(태양 성운)이 회전하며 가운데에 태양이 만들어졌어요.", "남은 먼지와 가스는 원반 모양으로 돌며 서로 뭉쳐 작은 천체(미행성)가 되었어요.", "이 천체들이 중력으로 충돌·합체하며 수성·금성·지구·화성 같은 행성이 되었어요.", "바깥쪽의 차가운 가스와 얼음은 목성·토성 같은 거대 행성으로 자라났답니다."] },
-    { id: 'yt_o33NZIlfKys', ytid: 'o33NZIlfKys', title: "Our Moon Isn't the Only Moon! (달만 위성이 아니라고?)", ch: 'NASA Space Place', topic: 'sci_space', grades: ['elem34','elem46'], cc: true, sub: 'auto', desc: "달 외에도 다른 행성의 위성들이 어떤 모습인지 NASA Space Place가 소개해요. 한국어 자동 번역 자막이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["우리 달처럼 다른 행성에도 여러 위성이 있어요.", "목성과 토성에는 수십~수백 개의 위성이 있고, 각자 독특한 모습을 가지고 있어요.", "화성의 작은 위성 포보스·데이모스, 토성의 타이탄처럼 흥미로운 위성들을 소개해요.", "위성은 행성 주위를 도는 천체로, 행성마다 위성의 수와 생김새가 달라요."] },
-    { id: 'yt_UDCyLAAqD9s', ytid: 'UDCyLAAqD9s', title: 'Exoplanets — Searching for Other Planets Like Ours', ch: 'NASA Space Place', topic: 'sci_space', grades: ['mid13'], cc: true, sub: 'auto', desc: "태양계 밖 다른 별 주위를 도는 외계 행성(엑소플래닛)을 찾는 방법을 NASA가 설명해요. 한국어 자동 번역 자막이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["외계 행성은 우리 태양계 밖, 다른 별 주위를 도는 행성을 말해요.", "행성이 별 앞을 지날 때 별빛이 살짝 어두워지는 방법(트랜짓)으로 찾아내요.", "행성이 별을 흔드는 정도를 측정하거나, 직접 빛을 관측하는 방법도 있어요.", "지구처럼 물이 있을 만한 환경의 외계 행성을 찾아 생명체 가능성을 연구해요."] },
-    { id: 'yt_ZSD_rq6X1dU', ytid: 'ZSD_rq6X1dU', title: '우주의 끝은 어디일까? 관측 가능한 우주 크기 비교', ch: 'EBS 컬렉션 - 사이언스', topic: 'sci_space', grades: ['mid13','high13'] },
-    { id: 'yt_vyUnzfMh-zA', ytid: 'vyUnzfMh-zA', title: 'The journey to Pluto, the farthest world ever explored', ch: 'TED-Ed', topic: 'sci_space', grades: ['high13'], cc: true, sub: 'official', desc: "TED-Ed 애니메이션. 뉴호라이즌스 호가 명왕성에 도달하기까지의 여정을 소개해요. 공식 한국어 자막 트랙이 있으며 기본으로 켜집니다.", sum: ["뉴호라이즌스 호는 2006년 발사되어 약 9년 반 동안 50억 km를 날아 2015년 명왕성에 도착했어요.", "명왕성은 1930년 발견됐지만, 카이퍼 벨트의 여러 천체가 발견되며 2006년 왜소행성으로 분류가 바뀌었어요.", "명왕성에는 질소 얼음으로 덮인 ‘하트’ 모양 평원과 3km 높이의 얼음 산이 있어요.", "뉴호라이즌스 호는 명왕성을 스쳐 지나가며 인류 최초로 가까이서 사진과 자료를 보내왔어요."] },
-    { id: 'yt_Zwio017lPUw', ytid: 'Zwio017lPUw', title: "달의 뒷면은 왜 앞면과 완전히 다를까? — 인류가 밝혀낸 달의 두 얼굴", ch: "우주아저씨", topic: 'sci_space', grades: ['mid13','high13'], desc: "달의 앞면과 뒷면이 왜 이렇게 다른지 인류의 탐사 자료로 풀어내는 우주아저씨의 다큐." },
-    { id: 'yt_tHXwKS_NQNI', ytid: 'tHXwKS_NQNI', title: "태양계의 진짜 끝은 어디일까? — 보이저 1호도 아직 벗어나지 못한 세계", ch: "우주아저씨", topic: 'sci_space', grades: ['high13'], desc: "보이저 1호와 명왕성 너머의 경계(카이퍼 벨트, 오르트 구름)까지 태양계의 진짜 크기를 알아봐요." },
-    { id: 'yt_GQ7EABNM5yE', ytid: 'GQ7EABNM5yE', title: "관측 사상 가장 밝은 별이 태양 위치에 온다면?", ch: "실감나는 우주", topic: 'sci_space', grades: ['mid13','high13'], desc: "관측된 가장 밝은 별이 태양 자리에 오면 태양계가 어떻게 되는지 시뮬레이션으로 체감해요." },
-    { id: 'yt_1R5wa3M8BuI', ytid: '1R5wa3M8BuI', title: "외계 행성들에서는 어떤 풍경이 보일까? — 우주 시뮬레이션", ch: "실감나는 우주", topic: 'sci_space', grades: ['mid13','high13'], desc: "외계 행성 표면에서 바라본 하늘과 풍경을 우주 시뮬레이션으로 상상해 봐요." },
-    { id: 'yt_uVunkEp0q9Q', ytid: 'uVunkEp0q9Q', title: "태양계 크기 비교 — 태양이 99%를 차지한다고?", ch: "코스모스웩", topic: 'sci_space', grades: ['elem46','mid13'], desc: "태양과 행성들의 크기를 비교해 보며 태양계의 질량 대부분이 태양이라는 사실을 배워요." },
-    { id: 'yt_rKzIQlMWSVY', ytid: 'rKzIQlMWSVY', title: "우주 역사를 바꾼 항법 '스윙바이' — 태양계 티키타카", ch: "코스모스웩", topic: 'sci_space', grades: ['mid13'], desc: "행성의 중력을 이용해 우주선 속도를 바꾸는 스윙바이 항법을 2분 만에 정리해요." },
-    { id: 'yt_o1RL9ajumF4', ytid: 'o1RL9ajumF4', title: "누리호 3차 발사 완벽해부! (비행 전 과정 Full 영상)", ch: "엘랑의 우주정복", topic: 'sci_space', grades: ['mid13','high13'], desc: "우리나라 발사체 누리호 3차 발사의 비행 전 과정을 단계별로 해설해요." },
-    { id: 'yt_QFQgwTc9_FY', ytid: 'QFQgwTc9_FY', title: "우주에서 가장 큰 별 R136a1 — 지구 1.3경 개가 들어가는 괴물", ch: "고구마머리 '만약' 유튜버", topic: 'sci_space', grades: ['mid13','high13'], desc: "고구마머리가 지금까지 발견된 가장 큰 별 R136a1의 크기와 특징을 비교하며 소개해요." },
-    { id: 'yt_nU5LeOQO-Qk', ytid: 'nU5LeOQO-Qk', title: "만약 안드로메다 은하와 우리 은하가 충돌한다면?", ch: "고구마머리 '만약' 유튜버", topic: 'sci_space', grades: ['elem46','mid13'], desc: "약 45억 년 뒤로 예상되는 안드로메다 은하와 우리 은하의 충돌을 상상해 봐요." },
-    { id: 'yt_9fAyGx6R7HA', ytid: '9fAyGx6R7HA', title: "우리 태양계 안쪽까지 들어왔었던 외계의 항성 '숄츠의 별'", ch: "신박과학", topic: 'sci_space', grades: ['mid13','high13'], desc: "태양계 곁을 지나간 것으로 추정되는 숄츠의 별 이야기로 태양계의 이웃을 알아봐요." },
-    { id: 'yt_Vur832hIn0k', ytid: 'Vur832hIn0k', title: "우주 끝을 촬영하면 보이는 것", ch: "1분과학 이재범", topic: 'sci_space', grades: ['mid13','high13'], desc: "관측 가능한 우주의 끝을 촬영하면 무엇이 보이는지 1분과학 특유의 스토리텔링으로 이야기해요." },
-    { id: 'yt_X8Q00f5xbgs', ytid: 'X8Q00f5xbgs', title: "우주에는 어떤 행성들이 있을까요? — 주니토니와 우주 탐험", ch: "주니토니 - 인기 동요・동화", topic: 'sci_space', grades: ['elem13'], desc: "주니토니와 함께 태양계의 8개 행성을 동요와 함께 탐험해요." },
-    { id: 'yt_uwXEbWpvRlw', ytid: 'uwXEbWpvRlw', title: "태양계 행성 — 수성부터 해왕성까지 (The Eight Planets)", ch: "주니토니 - 인기 동요・동화", topic: 'sci_space', grades: ['elem13'], desc: "수성·금성·지구·화성·목성·토성·천왕성·해왕성을 노래로 외워요." },
-    { id: 'yt_mQrlgH97v94', ytid: 'mQrlgH97v94', title: "The Planet Song - 8 Planets of the Solar System Song for Kids", ch: "KLT", topic: 'sci_space', grades: ['elem13','elem34'], cc: true, sub: 'cc', desc: "KLT의 태양계 8개 행성 노래. 영어로 행성 이름과 특징을 신나게 배워요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["수성, 금성, 지구, 화성, 목성, 토성, 천왕성, 해왕성 8개 행성을 노래로 소개해요.", "각 행성의 크기 순서와 특징(가장 뜨거운 금성, 고리가 있는 토성 등)을 알려 줘요.", "영어 행성 이름의 발음을 노래로 자연스럽게 익힐 수 있어요.", "반복되는 후렴으로 행성 순서를 외우기 좋아요."] },
-    { id: 'yt_KsF_hdjWJjo', ytid: 'KsF_hdjWJjo', title: "The Solar System — our home in space (우리 집, 태양계)", ch: "Kurzgesagt – In a Nutshell", topic: 'sci_space', grades: ['mid13','high13'], cc: true, sub: 'cc', desc: "쿠르츠게작트가 태양계의 탄생과 구성을 아름다운 애니메이션으로 정리해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["약 46억 년 전 거대한 가스와 먼지 구름이 수축하며 태양과 행성들이 만들어졌어요.", "태양계에는 8개의 행성과 왜소행성, 달, 소행성, 혜성 등이 있어요.", "안쪽은 작고 단단한 행성, 바깥쪽은 거대한 가스·얼음 행성으로 나뉘어요.", "태양계는 은하수에 있는 수천억 개의 행성계 중 하나에 불과해요."] },
-    { id: 'yt_isdLel273rQ', ytid: 'isdLel273rQ', title: "The Paradox of an Infinite Universe (무한 우주의 역설)", ch: "Kurzgesagt – In a Nutshell", topic: 'sci_space', grades: ['high13'], cc: true, sub: 'cc', desc: "우주가 무한하다면 어떤 일이 생길지, 무한의 역설을 쿠르츠게작트가 설명해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["우주의 크기가 무한하다면 같은 모습의 지구와 우리가 어딘가에 또 존재할 수 있어요.", "관측 가능한 우주는 유한하지만, 그 바깥까지 우주가 이어지는지는 아직 모릅니다.", "무한과 유한의 개념을 비교하며 우주의 형태를 어떻게 상상할 수 있는지 이야기해요.", "우주의 크기와 끝에 대한 과학자들의 생각을 애니메이션으로 쉽게 풀어 줘요."] },
-    { id: 'yt_LrS1uze8vbE', ytid: 'LrS1uze8vbE', title: "지구의 자전 — 낮과 밤은 왜 생길까? (별별실험실)", ch: "YTN 사이언스", topic: 'sci_space', grades: ['elem46','mid13'], desc: "YTN 사이언스 별별실험실이 지구의 자전과 낮과 밤이 생기는 이유를 실험과 모형으로 설명해요." },
-    { id: 'yt_joq-IUFNkrw', ytid: 'joq-IUFNkrw', title: "Explore the Solar System: The Rocky Planets (태양계의 암석 행성)", ch: "SciShow Kids", topic: 'sci_space', grades: ['elem46'], cc: true, sub: 'cc', desc: "SciShow Kids가 수성·금성·지구·화성 같은 암석 행성들의 특징을 소개해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["태양에 가까운 네 행성(수성·금성·지구·화성)은 단단한 표면을 가진 암석 행성이에요.", "수성은 태양에 가장 가깝고 크기가 작으며, 낮과 밤의 온도 차가 매우 커요.", "금성은 두꺼운 이산화탄소 대기로 가장 뜨거운 행성이에요.", "화성은 붉은 흙과 산화철 때문에 빨갛게 보이고, 탐사선이 활발히 탐사해요."] },
-    { id: 'yt_0b3GcLE4Vlg', ytid: '0b3GcLE4Vlg', title: "What Is the Sun? (태양은 무엇일까?)", ch: "SciShow Kids", topic: 'sci_space', grades: ['elem34','elem46'], cc: true, sub: 'cc', desc: "SciShow Kids가 태양이 무엇으로 이루어졌고 왜 빛과 열을 내는지 알려 줘요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["태양은 지구보다 훨씬 큰, 뜨거운 가스로 이루어진 별이에요.", "태양 중심부에서 수소가 헬륨으로 바뀌는 핵융합으로 빛과 열을 만들어요.", "태양의 에너지가 지구에 도달해 낮이 밝아지고 날씨와 생명 활동이 가능해요.", "태양은 지구에서 가장 가까운 별이고, 태양계의 중심이에요."] },
-    { id: 'yt_Hx9TwM4Pmhc', ytid: 'Hx9TwM4Pmhc', title: "The Science of Jetpacks and Rockets! (제트팩과 로켓의 과학)", ch: "Veritasium", topic: 'sci_space', grades: ['elem46','mid13'], cc: true, sub: 'cc', desc: "베리타시엄이 제트팩과 로켓이 어떻게 하늘을 나는지, 뉴턴의 운동 법칙으로 설명해요. 한국어 자막(cc_load_policy=1·cc_lang_pref=ko·hl=ko)이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["로켓은 아래로 가스를 뿜어내고, 그 반작용으로 위로 올라가요(뉴턴의 제3법칙).", "제트팩도 같은 원리지만 연료를 조금씩 내뿜어 사람을 띄워요.", "무게와 추력의 균형, 연료의 양이 로켓 비행을 결정해요.", "우주에서는 공기가 없어도 로켓은 자기 연료를 뿜으며 계속 날아갈 수 있어요."] },
-    /* 역사 · 한국사 */
-    { id: 'yt_VOvU0X0GGzQ', ytid: 'VOvU0X0GGzQ', title: '한국사 시간여행 — 세종대왕, 백성을 춤추게 하다 (상)', ch: 'EBS 키즈', topic: 'his_kr', grades: ['elem34','elem46'] },
-    { id: 'yt_jGGz0DKgU5Q', ytid: 'jGGz0DKgU5Q', title: '한국사 시간여행 — 세종대왕, 백성을 춤추게 하다 (하)', ch: 'EBS 키즈', topic: 'his_kr', grades: ['elem46'] },
-    { id: 'yt_eZYMG70K_U8', ytid: 'eZYMG70K_U8', title: '역사가 술술 — 최치원 · 후삼국을 통일한 왕건', ch: 'EBS 키즈', topic: 'his_kr', grades: ['elem46'] },
-    { id: 'yt_D_PcSM4WUOk', ytid: 'D_PcSM4WUOk', title: '역사가 술술 — 의자왕 · 삼국통일의 주역 김유신', ch: 'EBS 키즈', topic: 'his_kr', grades: ['elem46'] },
-    { id: 'yt_dnqAvRZnrU0', ytid: 'dnqAvRZnrU0', title: '남한산성, 세계유산이 된 까닭은?', ch: '국가유산채널', topic: 'his_kr', grades: ['mid13'] },
-    { id: 'yt_evExpvpOS0s', ytid: 'evExpvpOS0s', title: '한국의 세계유산 시리즈 — 불국사편', ch: '국가유산청', topic: 'his_kr', grades: ['elem46','mid13'] },
-    { id: 'yt_P3eG68iRa1k', ytid: 'P3eG68iRa1k', title: "8.15 광복과 분단 — 백범 김구, 카이로 회담과 포츠담 선언", ch: "지니스쿨 역사 GeniSchool History", topic: 'his_kr', grades: ['elem46','mid13'], desc: "지니스쿨 역사 스토리 애니메이션. 1945년 광복과 분단 과정을 김구 선생의 이야기를 중심으로 배워요." },
-    { id: 'yt_c1gqwZNxgN4', ytid: 'c1gqwZNxgN4', title: "철의 왕국 가야 — 해상무역의 중심지 금관가야", ch: "지니스쿨 역사 GeniSchool History", topic: 'his_kr', grades: ['elem46'], desc: "철과 해상 무역으로 번성한 가야의 역사를 애니메이션으로 배워요." },
-    { id: 'yt_1s2nlls-OnM', ytid: '1s2nlls-OnM', title: "살수대첩의 영웅 을지문덕 — 고구려 vs 수나라", ch: "지니스쿨 역사 GeniSchool History", topic: 'his_kr', grades: ['elem46'], desc: "을지문덕 장군이 이끈 살수대첩과 고구려의 승리를 이야기로 배워요." },
-    { id: 'yt_mYuPAXxEJpM', ytid: 'mYuPAXxEJpM', title: "한국사 대모험 애니메이션 1~7화 이어보기 — 세종대왕·이순신·안중근", ch: "설쌤TV", topic: 'his_kr', grades: ['elem34','elem46'], desc: "설민석 선생님과 함께하는 초등 한국사 애니메이션 1~7화를 이어서 시청해요. 세종대왕, 이순신, 안중근, 허준, 단군왕검, 선덕여왕, 정약용 이야기." },
-    { id: 'yt_8upt2ZSrn3U', ytid: '8upt2ZSrn3U', title: "설쌤과 함께라면 한국사도 재미있게! — 초등 한국사 첫걸음", ch: "상상과 지식을 싣는 단꿈e", topic: 'his_kr', grades: ['elem46'], desc: "단꿈e의 설쌤 한국사 맛보기. 초등학생이 한국사를 처음 만날 때 알아둘 핵심을 이야기로 풀어 줘요." },
-    { id: 'yt_KiEvXgXvVxg', ytid: 'KiEvXgXvVxg', title: "[초등별개념1] 2강 최초의 국가 고조선", ch: "최태성 초등TV", topic: 'his_kr', grades: ['elem46'], desc: "큰별쌤 최태성 선생님의 초등 한국사 개념 강의. 우리 역사의 시작인 고조선을 판서와 함께 배워요." },
-    { id: 'yt_7Uq28sVFHG4', ytid: '7Uq28sVFHG4', title: "[초등별개념1] 10강 조선의 탄생", ch: "최태성 초등TV", topic: 'his_kr', grades: ['elem46'], desc: "최태성 선생님의 초등 한국사 개념 강의. 조선이 건국되어 나라의 틀을 잡아 가는 과정을 배워요." },
-    { id: 'yt_VeP0rusSeY0', ytid: 'VeP0rusSeY0', title: "중3역사 — 삼국의 성립과 발전", ch: "빡공시대TV", topic: 'his_kr', grades: ['mid13'], desc: "빡공시대 람보쌤의 중3 역사 강의. 고구려·백제·신라 삼국의 성립과 전성기를 정리해요." },
-    { id: 'yt_vNPZi1q7iLs', ytid: 'vNPZi1q7iLs', title: "중3역사 — 선사문화와 고조선", ch: "빡공시대TV", topic: 'his_kr', grades: ['mid13'], desc: "빡공시대 람보쌤의 중3 역사 강의. 구석기·신석기 시대의 생활과 고조선의 성립을 정리해요." },
-    { id: 'yt_JGoAAhPOZFw', ytid: 'JGoAAhPOZFw', title: "[기본별개념] 3강 고대(삼국) — 고구려", ch: "최태성TV", topic: 'his_kr', grades: ['mid13','high13'], desc: "최태성 선생님의 한국사능력검정시험 기본 개념 강의. 고구려의 성장과 발전을 판서로 정리해요." },
-    { id: 'yt_KcPuXtK2KNk', ytid: 'KcPuXtK2KNk', title: "[심화별개념] 03강 여러 나라의 성장", ch: "최태성TV", topic: 'his_kr', grades: ['high13'], desc: "최태성 선생님의 한능검 심화 개념 강의. 고조선과 여러 초기 국가들의 성장을 정리해요." },
-    { id: 'yt_7yK4RGYFvIw', ytid: '7yK4RGYFvIw', title: "사도세자의 아들 정조는 조선을 어떻게 바꾸려 했을까?", ch: "로빈의 역사 기록", topic: 'his_kr', grades: ['mid13'], desc: "정조가 즉위 후 어떤 개혁을 펼쳤는지 5분 안에 정리하는 역사 이야기." },
-    { id: 'yt_ja5Kw9B7szM', ytid: 'ja5Kw9B7szM', title: "영조는 어떻게 신하들의 싸움을 멈췄을까? — 탕평책의 진실", ch: "로빈의 역사 기록", topic: 'his_kr', grades: ['mid13'], desc: "영조가 당파 싸움을 다스리기 위해 펼친 탕평책을 짧고 명쾌하게 정리해요." },
-    { id: 'yt_yLm2Dgf7I08', ytid: 'yLm2Dgf7I08', title: "조선시대에도 병역기피가 있었을까? — 조선시대 군생활", ch: "퍄퍄킴 역사", topic: 'his_kr', grades: ['mid13','high13'], desc: "조선시대 군역 제도와 병역기피를 재미있는 이야기로 풀어내는 역사 영상." },
-    { id: 'yt_18zrSx3G6sg', ytid: '18zrSx3G6sg', title: "공부를 가장 싫어했던 왕", ch: "퍄퍄킴 역사", topic: 'his_kr', grades: ['mid13','high13'], desc: "조선 왕들 중 공부를 가장 싫어했던 왕은 누구였는지, 숨은 이야기를 재미있게 풀어 줘요." },
-    { id: 'yt_sAiBzwBZ5Rk', ytid: 'sAiBzwBZ5Rk', title: "조선 왕들이 공주의 결혼에 집착하는 속사정", ch: "역사노트", topic: 'his_kr', grades: ['mid13','high13'], desc: "조선시대 공주의 혼인 제도와 그 배경에 숨은 왕실의 속사정을 알아봐요." },
-    { id: 'yt_oh8SuaV0MR0', ytid: 'oh8SuaV0MR0', title: "[한능검 개념강의] 12강 조선2 — 세종~단종", ch: "원유철한국사TV", topic: 'his_kr', grades: ['high13'], desc: "원유철 선생님의 한국사능력검정시험 개념 강의. 세종부터 단종까지 조선 전기를 핵심만 정리해요." },
-    /* 역사 · 세계사 */
-    { id: 'yt_XF9Biyga_9U', ytid: 'XF9Biyga_9U', title: '시간을 달리는 세계사 — 알렉산드로스 대왕 · 한니발', ch: 'EBS 키즈', topic: 'his_world', grades: ['elem46','mid13'] },
-    { id: 'yt_YndAdOyRLU8', ytid: 'YndAdOyRLU8', title: '시간을 달리는 세계사 — 카이사르 · 옥타비아누스', ch: 'EBS 키즈', topic: 'his_world', grades: ['mid13'] },
-    { id: 'yt_0LsrkWDCvxg', ytid: '0LsrkWDCvxg', title: 'Alexander the Great — Crash Course World History #8', ch: 'CrashCourse', topic: 'his_world', grades: ['high13'], cc: true, sub: 'auto', desc: "Crash Course 세계사 8강. 알렉산드로스 대왕의 생애와 제국을 빠르고 유쾌하게 정리해요. 한국어 자동 번역 자막이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["마케도니아의 알렉산드로스는 20살에 왕이 되어 그리스에서 페르시아·이집트·인도까지 진출한 제국을 세웠어요.", "그는 전투에서 한 번도 지지 않았고, 정복지 곳곳에 그리스 문화와 도시를 퍼뜨렸어요.", "하지만 32살이란 젊은 나이에 세상을 떠나며 제국은 여러 장군에게 나뉘어요.", "영상은 ‘위대함’이 무엇인지—정복인지, 영향인지, 후대의 평가인지—함께 생각해 보게 해요."] },
-    { id: 'yt_mP5p4QbvPtc', ytid: 'mP5p4QbvPtc', title: "The incredible history of China's terracotta warriors", ch: 'TED-Ed', topic: 'his_world', grades: ['mid13','high13'], cc: true, sub: 'official', desc: "TED-Ed. 1974년 발견된 중국 병마용(진시황릉 토용)의 역사를 소개해요. 공식 한국어 자막 트랙이 있으며 기본으로 켜집니다.", sum: ["1974년 중국 시안 근처 우물을 파던 농민들이 진시황릉을 지키는 거대한 병마용 갱도를 발견했어요.", "실물 크기의 흙 인형 병사 8천여 개가 갑옷·무기·표정까지 저마다 다르게 만들어졌어요.", "병마용은 기원전 3세기 진시황이 사후 세계를 위해 만든 무덤의 일부로, 말과 전차도 함께 묻혔어요.", "1987년 유네스코 세계유산이 되었고, 지금도 발굴과 보존 연구가 이어지고 있어요."] },
-    { id: 'yt_QSey4S4ZDX0', ytid: 'QSey4S4ZDX0', title: "아테네 vs 스파르타 — 고대 그리스 도시국가 폴리스", ch: "지니스쿨 역사 GeniSchool History", topic: 'his_world', grades: ['elem46'], desc: "아테네와 스파르타의 차이를 통해 고대 그리스 도시국가를 배워요." },
-    { id: 'yt_NghK953RqMo', ytid: 'NghK953RqMo', title: "진시황제의 중국 통일 — 화폐·도량형·글자 통일", ch: "지니스쿨 역사 GeniSchool History", topic: 'his_world', grades: ['elem46'], desc: "진시황제가 최초로 중국을 통일하고 나라의 기틀을 잡은 과정을 애니메이션으로 배워요." },
-    { id: 'yt_Bk-RV3xtTBM', ytid: 'Bk-RV3xtTBM', title: "진격의 나폴레옹 — 프랑스 대혁명과 근대 유럽", ch: "지니스쿨 역사 GeniSchool History", topic: 'his_world', grades: ['elem46'], desc: "프랑스 대혁명과 나폴레옹이 유럽에 남긴 영향을 스토리 애니메이션으로 배워요." },
-    { id: 'yt_YBX3-6vEEO8', ytid: 'YBX3-6vEEO8', title: "설민석의 세계사 리뷰 1시간 — 히틀러·프랑스 혁명·베르사유", ch: "설쌤TV", topic: 'his_world', grades: ['mid13','high13'], desc: "설민석 선생님이 세계사 핵심 사건들을 1시간으로 정리해 주는 세계사 총정리." },
-    { id: 'yt_nRUCOMD34uU', ytid: 'nRUCOMD34uU', title: "중2역사 — 제1차 세계대전", ch: "빡공시대TV", topic: 'his_world', grades: ['mid13'], desc: "빡공시대 람보쌤의 중2 역사 강의. 제1차 세계대전의 원인과 전개, 결과를 정리해요." },
-    { id: 'yt__hwoG3dfyBk', ytid: '_hwoG3dfyBk', title: "갈리아부터 2차대전까지 프랑스 역사 총정리", ch: "로빈의 역사 기록", topic: 'his_world', grades: ['mid13','high13'], desc: "프랑스 영화를 이해하기 위해 꼭 알아야 할 프랑스 역사를 한 번에 정리해요." },
-    { id: 'yt_fJBlEPOj4Fk', ytid: 'fJBlEPOj4Fk', title: "How did they build the Great Pyramid of Giza? (기자의 대피라미드는 어떻게 지었을까?)", ch: "TED-Ed", topic: 'his_world', grades: ['mid13','high13'], cc: true, sub: 'cc', desc: "TED-Ed가 고대 이집트 기자의 대피라미드를 어떻게 쌓았는지 설명해요. 한국어 자막이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["기자의 대피라미리는 높이 약 146m, 약 230만 개의 돌 블록으로 만들어졌어요.", "건설 노동자들은 계단식 경사로와 밧줄·썰매를 이용해 돌을 운반했을 것으로 보여요.", "약 2만 명의 숙련 노동자가 농사철이 아닌 시기에 모여 일했고, 마을을 이루고 살았어요.", "정확한 목적은 무덤이지만, 건설 기술과 노동 조직은 아직도 연구 주제로 남아 있어요."] },
-    { id: 'yt_ar8S6virCwM', ytid: 'ar8S6virCwM', title: "A day in the life of an ancient Athenian (고대 아테네 사람의 하루)", ch: "TED-Ed", topic: 'his_world', grades: ['mid13','high13'], cc: true, sub: 'cc', desc: "TED-Ed가 고대 아테네의 평범한 시민이 하루를 어떻게 보냈는지 따라가요. 한국어 자막이 기본으로 켜지며, 아래 한글 핵심 요약으로 내용을 확인할 수 있어요.", sum: ["고대 아테네의 시민은 아침에 집안일과 시장 일을 보고 낮에 광장(아고라)에 모여요.", "남성 시민은 민회에 참여해 투표하고, 연극·체육 경기·철학 토론을 즐겼어요.", "여성과 노예, 외국인은 시민권이 없어 정치 참여에 제한을 받았어요.", "영상은 아테네 민주주의의 특징과 그 한계를 함께 보여 줘요."] },
-    { id: 'yt_NiIMOokuBcU', ytid: 'NiIMOokuBcU', title: "시간을 달리는 세계사 — 백 년 전쟁 · 잔 다르크 이야기", ch: "EBS 키즈", topic: 'his_world', grades: ['elem46','mid13'], desc: "EBS 놀이터 역사 애니메이션. 백 년 전쟁과 잔 다르크의 이야기를 따라가며 중세 유럽을 배워요." },
-    { id: 'yt_WBGXIEU70C0', ytid: 'WBGXIEU70C0', title: "시간을 달리는 세계사 — 칭기즈 칸 · 몽골 제국과 원나라", ch: "EBS 키즈", topic: 'his_world', grades: ['elem46','mid13'], desc: "칭기즈 칸이 세운 몽골 제국과 원나라의 역사를 애니메이션으로 배워요." },
-    { id: 'yt_T-clXQF1MJU', ytid: 'T-clXQF1MJU', title: "시간을 달리는 세계사 — 카노사의 굴욕 · 아비뇽 유수", ch: "EBS 키즈", topic: 'his_world', grades: ['elem46','mid13'], desc: "교황과 황제의 권력 다툼인 카노사의 굴욕과 아비뇽 유수를 이야기로 배워요." },
-    { id: 'yt_hIM-iCDCx3M', ytid: 'hIM-iCDCx3M', title: "시간을 달리는 세계사 — 이사벨 1세 · 콜럼버스 이야기", ch: "EBS 키즈", topic: 'his_world', grades: ['elem46','mid13'], desc: "이사벨 1세와 콜럼버스의 신대륙 항해 이야기로 대항해 시대를 배워요." },
-    { id: 'yt_FGWw_R5GclI', ytid: 'FGWw_R5GclI', title: "시간을 달리는 세계사 — 표트르 1세 · 대북방 전쟁", ch: "EBS 키즈", topic: 'his_world', grades: ['elem46','mid13'], desc: "러시아를 근대 국가로 바꾼 표트르 1세와 대북방 전쟁 이야기를 배워요." },
-    { id: 'yt_pQli50SNkhQ', ytid: 'pQli50SNkhQ', title: "시간을 달리는 세계사 — 마리아 테레지아 · 프리드리히 2세", ch: "EBS 키즈", topic: 'his_world', grades: ['elem46','mid13'], desc: "오스트리아의 마리아 테레지아와 프로이센의 프리드리히 2세 이야기로 18세기 유럽을 배워요." },
-    { id: 'yt_ccD8bz1NF2o', ytid: 'ccD8bz1NF2o', title: "시간을 달리는 세계사 — 장미 전쟁 · 헨리 7세와 튜더 왕조", ch: "EBS 키즈", topic: 'his_world', grades: ['elem46','mid13'], desc: "장미 전쟁과 헨리 7세가 세운 튜더 왕조의 이야기를 애니메이션으로 배워요." },
-    { id: 'yt_XvVY39YUcvE', ytid: 'XvVY39YUcvE', title: "시간을 달리는 세계사 — 나폴레옹 보나파르트 이야기", ch: "EBS 키즈", topic: 'his_world', grades: ['elem46','mid13'], desc: "나폴레옹 보나파르트의 생애와 유럽 정복을 애니메이션으로 배워요." },
-    /* 역사 · 인물·사건 */
-    { id: 'yt_mLbJJHt1wJU', ytid: 'mLbJJHt1wJU', title: '역사가 술술 — 대한 독립을 위하여! 김구', ch: 'EBS 키즈', topic: 'his_fig', grades: ['elem46'] },
-    { id: 'yt_fAXfdW7NTFk', ytid: 'fAXfdW7NTFk', title: '처음 만나는 인물 한국사 — 의적 임꺽정', ch: 'KBSKids', topic: 'his_fig', grades: ['elem46'] },
-    { id: 'yt_AGayUEVdUz8', ytid: 'AGayUEVdUz8', title: '처음 만나는 인물 한국사 — 장사의 신, 장보고', ch: 'KBSKids', topic: 'his_fig', grades: ['elem46'] },
-    { id: 'yt_IFLIM3dj9cA', ytid: 'IFLIM3dj9cA', title: '역사가 술술 — 세종대왕, 조선의 달력을 만들다!', ch: 'EBS 키즈', topic: 'his_fig', grades: ['elem46'] },
-    { id: 'yt_6wfXZIbujeo', ytid: '6wfXZIbujeo', title: "삼국 건국신화 — 알에서 태어난 왕들", ch: "지니스쿨 역사 GeniSchool History", topic: 'his_fig', grades: ['elem34','elem46'], desc: "고구려·백제·신라의 건국 이야기와 알에서 태어난 왕들의 신화를 애니메이션으로 배워요." },
-    { id: 'yt_T80BKQbIMt4', ytid: 'T80BKQbIMt4', title: "비운의 소년왕 단종과 세조의 진실", ch: "설쌤TV", topic: 'his_fig', grades: ['mid13'], desc: "설민석 선생님이 계유정난과 단종·세조의 이야기를 짧고 강렬하게 들려줘요." },
-    { id: 'yt_HjDbX7nsL4g', ytid: 'HjDbX7nsL4g', title: "[3월의 설쌤] 민족의 영웅 안중근 이야기", ch: "상상과 지식을 싣는 단꿈e", topic: 'his_fig', grades: ['mid13'], desc: "설쌤이 안중근 의사의 생애와 하얼빈 의거를 라이브 강의로 이야기해요." },
-    { id: 'yt_7Xcp9lnQums', ytid: '7Xcp9lnQums', title: "황제가 정신이상자가 된다면? — 역사 속 최악의 폭군", ch: "퍄퍄킴 역사", topic: 'his_fig', grades: ['mid13','high13'], desc: "로마의 칼리굴라 등 역사 속 폭군들의 이야기로 통치와 권력을 돌아봐요." },
-    { id: 'yt_7OlFnPwoYnE', ytid: '7OlFnPwoYnE', title: "조선의 왕자 순화군 — 살인·방화도 처벌받지 않는 법?", ch: "퍄퍄킴 역사", topic: 'his_fig', grades: ['mid13','high13'], desc: "조선 왕자 순화군의 사건을 통해 조선시대 왕족의 법과 처벌을 알아봐요." },
-    { id: 'yt_ajw0jKhAuiE', ytid: 'ajw0jKhAuiE', title: "66살 할아버지에게 시집간 15살 소녀 정순왕후", ch: "역사노트", topic: 'his_fig', grades: ['mid13','high13'], desc: "영조의 계비 정순왕후의 결혼 이야기로 조선 왕실의 혼인과 정치를 살펴봐요." },
-    { id: 'yt_BEwzBwKFc90', ytid: 'BEwzBwKFc90', title: "[예고] 덩이랑 쾡이랑 인물 한국사 — 세종대왕 편", ch: "EBS", topic: 'his_fig', grades: ['elem34','elem46'], desc: "EBS 역사 애니메이션 <덩이랑 쾡이랑 인물 한국사> 세종대왕 편 예고. (본편은 현재 유튜브에 전체 공개되지 않아 EBS 방송·EBS Play에서 볼 수 있어요.)" },
-    /* 영어 · 챈트 */
-    { id: 'yt_tVlcKp3bWH8', ytid: 'tVlcKp3bWH8', title: 'Hello! — 인사·기분 노래', ch: 'Super Simple Songs', topic: 'eng_chant', grades: ['elem13'] },
-    { id: 'yt_gtc4c1JlAEM', ytid: 'gtc4c1JlAEM', title: 'The Months Chant — 12개월 챈트', ch: 'Super Simple Songs', topic: 'eng_chant', grades: ['elem13','elem46'] },
-    { id: 'yt_Fw0rdSHzWFY', ytid: 'Fw0rdSHzWFY', title: 'Theme 1. Greeting — Good morning! Good bye!', ch: 'English Singsing', topic: 'eng_chant', grades: ['elem13','elem34'] },
-    { id: 'yt_cs81UdOc9TU', ytid: 'cs81UdOc9TU', title: 'Theme 2. Time — What time is it?', ch: 'English Singsing', topic: 'eng_chant', grades: ['elem34'] },
-    { id: 'yt_5cYMu3RTMJU', ytid: '5cYMu3RTMJU', title: 'Theme 3. Day — What day is it?', ch: 'English Singsing', topic: 'eng_chant', grades: ['elem34'] },
-    { id: 'yt_334CSiKQsuM', ytid: '334CSiKQsuM', title: "If you're happy and you know it — 기분 챈트", ch: 'British Council', topic: 'eng_chant', grades: ['elem13'] },
-    { id: 'yt_4jn2-Jv7DoE', ytid: '4jn2-Jv7DoE', title: 'How to tell the time — 시각 말하기', ch: 'British Council', topic: 'eng_chant', grades: ['elem34'] },
-    { id: 'yt_xg4_gWt8N_Q', ytid: 'xg4_gWt8N_Q', title: "The Alphabet From A to Z — Phonics For Kids", ch: "Alphablocks", topic: 'eng_chant', grades: ['elem13'], desc: "알파블록스와 함께 A부터 Z까지 알파벳 글자와 소리를 배워요." },
-    { id: 'yt_BklThKpkEpo', ytid: 'BklThKpkEpo', title: "Phonic Songs 🎵 — 알파블록스 파닉스 송 모음", ch: "Alphablocks", topic: 'eng_chant', grades: ['elem13'], desc: "알파블록스 파닉스 노래로 글자 소리를 신나게 익혀요." },
-    { id: 'yt_fN1Cyr0ZK9M', ytid: 'fN1Cyr0ZK9M', title: "Hello Hello! Can You Clap Your Hands?", ch: "Super Simple Songs - Kids Songs", topic: 'eng_chant', grades: ['elem13'], desc: "슈퍼 심플 송의 인사 노래. Hello Hello와 박수·손 흔들기 동작을 영어로 배워요." },
-    { id: 'yt_OBsW0vQvjcw', ytid: 'OBsW0vQvjcw', title: "Master Balancing Numbers: Higher or Lower (수 비교하며 배우는 영어)", ch: "Numberblocks", topic: 'eng_chant', grades: ['elem13','elem34'], desc: "넘버블록스와 함께 크고 작은 수를 비교하며 숫자를 영어로 익혀요." },
-    { id: 'yt_hWdLhB2okqA', ytid: 'hWdLhB2okqA', title: "Peppa Pig Minisodes — Swimming with Peppa and George", ch: "Peppa Pig - Official Channel", topic: 'eng_chant', grades: ['elem13'], desc: "페파 피그 미니소. 물놀이하며 쓰는 짧은 영국식 일상 영어 표현을 들어 봐요." },
-    /* 영어 · 그래머 */
-    { id: 'yt_0Wrv_ZviMEc', ytid: '0Wrv_ZviMEc', title: 'The Sentence Song — 문장 만들기', ch: 'Scratch Garden', topic: 'eng_gram', grades: ['elem34'] },
-    { id: 'yt_LdCOswMeXFQ', ytid: 'LdCOswMeXFQ', title: 'Punctuation Explained — 문장 부호', ch: 'Scratch Garden', topic: 'eng_gram', grades: ['elem46'] },
-    { id: 'yt_xyMrLQ4ZI-4', ytid: 'xyMrLQ4ZI-4', title: 'The Prepositions Song — 전치사', ch: 'Scratch Garden', topic: 'eng_gram', grades: ['elem34','elem46'] },
-    { id: 'yt_gubPH3WEurg', ytid: 'gubPH3WEurg', title: 'Contractions! — 줄임말 축약형', ch: 'Scratch Garden', topic: 'eng_gram', grades: ['elem46'] },
-    { id: 'yt_9bDbIgv5ruM', ytid: '9bDbIgv5ruM', title: 'On, In, Under — 전치사 송', ch: 'Maple Leaf Learning', topic: 'eng_gram', grades: ['elem13'] },
-    { id: 'yt_3JZi2oDvPs4', ytid: '3JZi2oDvPs4', title: 'Big, Big, Big — 형용사 송', ch: 'Maple Leaf Learning', topic: 'eng_gram', grades: ['elem13'] },
-    { id: 'yt_1JdRn2HdAx8', ytid: '1JdRn2HdAx8', title: 'Learn Singular and Plural — 단수와 복수', ch: 'Maple Leaf Learning', topic: 'eng_gram', grades: ['elem13'] },
-    { id: 'yt_du381yRR8tM', ytid: 'du381yRR8tM', title: '인칭대명사 (1인칭·2인칭·3인칭) — EBS 초목달', ch: 'EBSlang', topic: 'eng_gram', grades: ['elem46'] },
-    { id: 'yt_0GyYXOqcCy8', ytid: '0GyYXOqcCy8', title: '영어문법특강 — 형용사 (EBS 초목달)', ch: 'EBSlang', topic: 'eng_gram', grades: ['elem46'] },
-    { id: 'yt_LtPLd3cOn_A', ytid: 'LtPLd3cOn_A', title: 'EBS초목달 필수영문법 — be동사·일반동사', ch: 'EBSlang', topic: 'eng_gram', grades: ['elem46'] },
-    { id: 'yt_xFsYrTIndhI', ytid: 'xFsYrTIndhI', title: 'Present Simple and Present Continuous — 6 Minute Grammar', ch: 'BBC Learning English', topic: 'eng_gram', grades: ['mid13','high13'] },
-    { id: 'yt_ryRu8zFCKZE', ytid: 'ryRu8zFCKZE', title: 'Articles a / an / the — 6 Minute Grammar', ch: 'BBC Learning English', topic: 'eng_gram', grades: ['mid13','high13'] },
-    { id: 'yt_HUXXgVElADg', ytid: 'HUXXgVElADg', title: "'Have to' and 'must' — 6 Minute Grammar", ch: 'BBC Learning English', topic: 'eng_gram', grades: ['mid13','high13'] },
-    { id: 'yt_uTB5I8V9Eog', ytid: 'uTB5I8V9Eog', title: "Past simple and past continuous — 6 Minute Grammar", ch: "BBC Learning English", topic: 'eng_gram', grades: ['mid13','high13'], desc: "BBC Learning English가 과거시제(simple past)와 과거진행형(past continuous)의 차이를 6분에 정리해요." },
-    { id: 'yt_3dA7P5arkyc', ytid: '3dA7P5arkyc', title: "Used to — 6 Minute Grammar", ch: "BBC Learning English", topic: 'eng_gram', grades: ['mid13','high13'], desc: "과거의 습관을 말할 때 쓰는 used to 표현을 BBC Learning English가 알려 줘요." },
-    { id: 'yt_WBDX7RJJkYc', ytid: 'WBDX7RJJkYc', title: "Learn English with THE LION KING — Rafiki & Simba", ch: "Learn English With TV Series", topic: 'eng_gram', grades: ['elem46','mid13'], desc: "라이온 킹 명장면으로 실전 영어 표현과 발음을 익혀요." },
-    { id: 'yt_YMjRwF8FPSg', ytid: 'YMjRwF8FPSg', title: "Learn English with Home Alone — Kevin Defends His House", ch: "Learn English With TV Series", topic: 'eng_gram', grades: ['mid13','high13'], desc: "홈 알론 명장면으로 실전에서 쓰는 영어 표현을 배워요." },
-    { id: 'yt_vXp0ETWXbWo', ytid: 'vXp0ETWXbWo', title: "THE CONDITIONALS — 0, 1, 2 & 3 Conditionals", ch: "English with Lucy", topic: 'eng_gram', grades: ['high13'], desc: "English with Lucy가 영어의 4가지 가정법(0·1·2·3 Conditionals)을 한 번에 정리해요." },
-    { id: 'yt_gXbz6e--R_A', ytid: 'gXbz6e--R_A', title: "If you know these 10 English grammar rules, your English is amazing!", ch: "English with Lucy", topic: 'eng_gram', grades: ['high13'], desc: "알아 두면 영어가 확 좋아지는 문법 규칙 10가지를 퀴즈와 함께 짚어요." },
-    { id: 'yt_kWerqwqcNVU', ytid: 'kWerqwqcNVU', title: "올리버쌤 영어꿀팁 — Excuse me, 실례한다는 뜻만 있을까?", ch: "EBS", topic: 'eng_gram', grades: ['elem46','mid13'], desc: "한국어로 설명해 주는 올리버쌤의 영어 꿀팁. Excuse me의 다양한 쓰임을 배워요." },
-    { id: 'yt_ssz3QaGjtsc', ytid: 'ssz3QaGjtsc', title: "올리버쌤 영어 꿀팁 — 영어로 잔소리하기, 진짜 원어민 표현", ch: "EBS ENGLISH", topic: 'eng_gram', grades: ['mid13','high13'], desc: "원어민이 실제로 쓰는 잔소리 표현을 올리버쌤이 한국어로 쉽게 해설해요." },
-    { id: 'yt_4PW3_LErVZk', ytid: '4PW3_LErVZk', title: "Rhyming Words — Monsters Learn English", ch: "Scratch Garden", topic: 'eng_gram', grades: ['elem34'], desc: "스크래치 가든 몬스터들과 함께 라임(운이 맞는 단어)을 배워요." },
-  ];
-
+  var TOPIC_META = {
+    sci_exp: { count: 76, series: [] },
+    sci_nat: { count: 156, series: [] },
+    sci_bio: { count: 121, series: ["명탐정 피트"] },
+    sci_space: { count: 165, series: [] },
+    his_kr: { count: 215, series: ["한국사 대모험 애니메이션", "최태성 초등 한국사 별개념4", "초등 한국사 근현대", "5대 궁궐 어드벤처", "무빙툰 조선왕조실록"] },
+    his_world: { count: 126, series: ["시간을 달리는 세계사", "이야기 세계사", "2026 중2 역사①"] },
+    his_fig: { count: 68, series: ["역사가 술술"] },
+    eng_chant: { count: 94, series: [] },
+    eng_gram: { count: 99, series: [] }
+  };
+  var EMBED_TOTAL = 1120;
   /* ═══════════════════════════════════════════════════════════════════════
      Canvas 애니메이션 도우미
      ═══════════════════════════════════════════════════════════════════════ */
@@ -1270,20 +1121,120 @@
     VIDEO_DAYS_CHANT, VIDEO_GREET_CHANT, videoBeVerb(), videoPrepositions()
   ];
 
-  /* ── 전체 목록 · 등록 ───────────────────────────────── */
+
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     주제별 지연 로드(lazy-load) · 대주제/소주제 2단 주제 필터
+     · 첫 진입: 자체 제작 15편 + 주제 카드만 표시(임베드 JSON 요청 0)
+     · 대주제(과학·역사·영어) 선택 → 소주제 줄 표시 + 그 대주제의 주제 JSON만 병렬로 불러오기
+     · 소주제 선택 → 해당 주제 JSON만 불러오기(이미 불러온 주제는 메모리 캐시로 즉시 표시)
+     · 검색·전체 보기 → 9개 주제 JSON을 진행률 표시와 함께 병렬로 불러오기
+     ═══════════════════════════════════════════════════════════════════════ */
+  var SUBJECT_META = {
+    sci: { label: '🔬 과학', short: '과학' },
+    his: { label: '🏛️ 역사', short: '역사' },
+    eng: { label: '🔤 영어', short: '영어' }
+  };
+  var SUBJECT_ORDER = ['sci', 'his', 'eng'];
+  var SUBJECT_TOPICS = {
+    sci: ['sci_exp', 'sci_nat', 'sci_bio', 'sci_space'],
+    his: ['his_kr', 'his_world', 'his_fig'],
+    eng: ['eng_chant', 'eng_gram']
+  };
+  var VIDEOS_BASE = './assets/videos/';
+
+  var EMBED_CACHE = {};     /* topic -> [video,...] 메모리 캐시 */
+  var loadPromises = {};    /* topic -> Promise (진행 중 중복 요청 방지) */
+  var loadErrors = {};      /* topic -> 오류 메시지 */
+  var allLoaded = false;
+  var loading = { active: false, done: 0, total: 0, failed: 0 };
+  var loadGen = 0;
+
   var ALL = {};
+  var selfByTopic = {}, selfBySub = {};
   SELF.forEach(function (v) {
     v.kind = 'self';
     v.dur = v.scenes.reduce(function (a, s) { return a + s.dur; }, 0);
     v.ch = '공부 아지트 자체 제작';
     ALL[v.id] = v;
+    selfByTopic[v.topic] = (selfByTopic[v.topic] || 0) + 1;
+    selfBySub[TOPICS[v.topic].sub] = (selfBySub[TOPICS[v.topic].sub] || 0) + 1;
   });
-  EMBEDS.forEach(function (v) {
+
+  function prepEmbed(v) {
     v.kind = 'embed';
     v.yt = 'https://www.youtube-nocookie.com/embed/' + v.ytid + '?controls=0&rel=0&modestbranding=1&disablekb=1&fs=0&playsinline=1&enablejsapi=1' +
       (v.cc ? '&cc_load_policy=1&cc_lang_pref=ko&hl=ko' : '');
     ALL[v.id] = v;
-  });
+    return v;
+  }
+
+  function loadTopic(topic) {
+    if (EMBED_CACHE[topic]) return Promise.resolve(EMBED_CACHE[topic]);
+    if (loadPromises[topic]) return loadPromises[topic];
+    delete loadErrors[topic];
+    var p = fetch(VIDEOS_BASE + topic + '.json', { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      var list = (j.videos || []).map(prepEmbed);
+      EMBED_CACHE[topic] = list;
+      return list;
+    }).catch(function (err) {
+      loadErrors[topic] = (err && err.message) || '불러오기 실패';
+      delete loadPromises[topic];
+      throw err;
+    });
+    loadPromises[topic] = p;
+    return p;
+  }
+
+  function loadedEmbeds() {
+    var out = [];
+    TOPIC_ORDER.forEach(function (t) { if (EMBED_CACHE[t]) out = out.concat(EMBED_CACHE[t]); });
+    return out;
+  }
+  function embedsForTopic(t) { return EMBED_CACHE[t] || []; }
+  function embedsForSubject(sub) {
+    var out = [];
+    (SUBJECT_TOPICS[sub] || []).forEach(function (t) { out = out.concat(EMBED_CACHE[t] || []); });
+    return out;
+  }
+  function subjectTotal(sub) {
+    var n = selfBySub[sub] || 0;
+    (SUBJECT_TOPICS[sub] || []).forEach(function (t) { n += (TOPIC_META[t] ? TOPIC_META[t].count : 0); });
+    return n;
+  }
+  function topicTotal(t) {
+    return (TOPIC_META[t] ? TOPIC_META[t].count : 0) + (selfByTopic[t] || 0);
+  }
+
+  function ensureStyle() {
+    if (document.getElementById('svLazyCss')) return;
+    var st = document.createElement('style');
+    st.id = 'svLazyCss';
+    st.textContent = [
+      '.sv-chip-n{font-size:10.5px;font-weight:800;opacity:.62;margin-left:3px;font-variant-numeric:tabular-nums}',
+      '.vid-chip[aria-pressed="true"] .sv-chip-n{opacity:.9}',
+      '.sv-topic-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:4px}',
+      '.sv-topic-group{border:1px solid var(--line);border-radius:14px;background:#fff;padding:10px 10px 11px}',
+      '.sv-topic-group h4{margin:2px 2px 8px;font-size:13.5px;font-weight:900;color:var(--ink)}',
+      '.sv-topic-list{display:flex;flex-direction:column;gap:6px}',
+      '.sv-topic-card{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);border-radius:11px;background:#fbfcff;padding:8px 10px;cursor:pointer;font:inherit;color:inherit}',
+      '.sv-topic-card:hover{border-color:#c3d0ff;background:var(--brand-l)}',
+      '.sv-topic-card .ico{font-size:20px;line-height:1}',
+      '.sv-topic-card .nm{display:block;font-size:12.8px;font-weight:800;color:var(--ink)}',
+      '.sv-topic-card .sub{display:block;font-size:10.8px;color:var(--muted);font-weight:600;line-height:1.35}',
+      '.sv-topic-card .cnt{margin-left:auto;font-size:11px;font-weight:800;color:#3b4fb8;white-space:nowrap}',
+      '.sv-progress{display:flex;align-items:center;gap:9px;margin:8px 0 4px;padding:9px 12px;border:1px solid #dbe6ff;border-radius:12px;background:#f5f8ff;font-size:12.4px;font-weight:800;color:#1e3a8a}',
+      '.sv-progress .bar{flex:1 1 120px;height:7px;border-radius:999px;background:#dbe6ff;overflow:hidden}',
+      '.sv-progress .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5b6ff0,#8f7bf5);border-radius:999px;transition:width .18s}',
+      '.vid-pill.series{background:#fff4e0;color:#9a5a00}',
+      '.sv-loadall-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px}',
+      '@media(max-width:640px){.sv-topic-groups{grid-template-columns:1fr;gap:8px}.sv-topic-card{padding:7px 9px}}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
 
   /* ── 유틸 ─────────────────────────────────────────── */
   function esc(s) {
@@ -1298,7 +1249,7 @@
   function $(sel) { return document.querySelector(sel); }
 
   /* ── 상태 · 플레이어 ───────────────────────────────── */
-  var state = { source: 'all', grade: 'all', topic: 'all', q: '', open: null };
+  var state = { source: 'all', grade: 'all', subject: 'all', topic: 'all', q: '', open: null, loadAll: false };
   var activePlayer = null;
   var bodyRef = null;
 
@@ -1333,8 +1284,9 @@
     if (state.source !== 'all' && v.kind !== state.source) return false;
     if (state.grade !== 'all' && v.grades.indexOf(state.grade) < 0) return false;
     if (state.topic !== 'all') {
-      if (state.topic.length === 3) { if (TOPICS[v.topic].sub !== state.topic) return false; }
-      else if (v.topic !== state.topic) return false;
+      if (v.topic !== state.topic) return false;
+    } else if (state.subject !== 'all') {
+      if (TOPICS[v.topic].sub !== state.subject) return false;
     }
     if (state.q) {
       var hay = (v.title + ' ' + (v.ch || '') + ' ' + (v.desc || '') + ' ' + TOPICS[v.topic].label).toLowerCase();
@@ -1343,9 +1295,11 @@
     return true;
   }
 
+
   function cardHtml(v) {
     var t = TOPICS[v.topic];
     var grades = v.grades.map(function (g) { return '<span class="vid-pill g">' + esc(GRADE_LABEL[g] || g) + '</span>'; }).join('');
+    var seriesPill = v.series ? '<span class="vid-pill series">📺 ' + esc(v.series) + (v.epLabel ? ' ' + esc(v.epLabel) : (v.ep ? ' ' + v.ep + '화' : '')) + '</span>' : '';
     var thumb;
     if (v.kind === 'self') {
       thumb = '<div class="vid-thumb" style="background:linear-gradient(135deg,' + v.c1 + ',' + v.c2 + ')">' +
@@ -1356,73 +1310,234 @@
       thumb = '<div class="vid-thumb" style="background:linear-gradient(135deg,#28345c,#4a3b7a)">' +
         '<span class="big">' + t.icon + '</span>' +
         '<img loading="lazy" src="https://i.ytimg.com/vi/' + esc(v.ytid) + '/hqdefault.jpg" alt="" onerror="this.style.display=\'none\'">' +
-        '<span class="vid-badge">공식 임베드</span>' +
+        '<span class="vid-badge">유튜브</span>' +
         '<span class="vid-playic">▶</span></div>';
     }
     return '<button type="button" class="vid-card" data-vid-id="' + esc(v.id) + '">' + thumb +
       '<div class="vid-cbody"><div class="vid-ctitle">' + esc(v.title) + '</div>' +
       '<div class="vid-cmeta">' + esc(v.ch) + '</div>' +
-      '<div class="vid-cpills"><span class="vid-pill">' + t.icon + ' ' + esc(t.short) + '</span>' + grades +
+      '<div class="vid-cpills"><span class="vid-pill">' + t.icon + ' ' + esc(t.short) + '</span>' + grades + seriesPill +
       (v.cc ? '<span class="vid-pill sub" style="background:#e8f1ff;color:#1d4ed8">🇰🇷 한국어 자막</span>' : '') + '</div>' +
       '</div></button>';
   }
 
-  function renderList(body, refocus) {
+  /* 시리즈 묶음 · 회차(ep) 순 정렬 — 시리즈는 첫 등장 자리에 모아서 회차 순으로 */
+  function orderEmbeds(list) {
+    var groups = {}, slots = [];
+    list.forEach(function (v) {
+      if (v.series) {
+        if (!groups[v.series]) { groups[v.series] = []; slots.push({ series: v.series }); }
+        groups[v.series].push(v);
+      } else slots.push({ v: v });
+    });
+    var out = [];
+    slots.forEach(function (sl) {
+      if (sl.series) {
+        var items = groups[sl.series].slice().sort(function (a, b) {
+          var ea = (a.ep == null ? 99999 : a.ep), eb = (b.ep == null ? 99999 : b.ep);
+          return ea - eb;
+        });
+        out = out.concat(items);
+      } else out.push(sl.v);
+    });
+    return out;
+  }
+
+  function progressHtml() {
+    var pct = loading.total ? Math.round((loading.done / loading.total) * 100) : 0;
+    var label = state.topic !== 'all' ? (TOPICS[state.topic].label + ' 영상 불러오는 중…')
+      : state.subject !== 'all' ? (SUBJECT_META[state.subject].short + ' 주제 영상 불러오는 중…')
+      : '전체 주제 영상 불러오는 중…';
+    return '<div class="sv-progress" id="svProgress"><span>' + esc(label) + ' ' + loading.done + '/' + loading.total + '</span>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+  }
+
+  function topicCardHtml(t) {
+    var tp = TOPICS[t], m = TOPIC_META[t] || {};
+    var series = (m.series && m.series.length) ? ('📺 ' + m.series.slice(0, 2).join(' · ') + (m.series.length > 2 ? ' 외' : '')) : esc(tp.label);
+    return '<button type="button" class="sv-topic-card" data-topic-open="' + t + '">' +
+      '<span class="ico">' + tp.icon + '</span><span style="min-width:0"><span class="nm">' + esc(tp.label) + '</span>' +
+      '<span class="sub">' + series + '</span></span>' +
+      '<span class="cnt">' + topicTotal(t) + '편</span></button>';
+  }
+
+  function landingHtml() {
+    var groups = SUBJECT_ORDER.map(function (sub) {
+      return '<div class="sv-topic-group"><h4>' + SUBJECT_META[sub].label + ' <span class="tiny muted" style="font-weight:700">' + subjectTotal(sub) + '편</span></h4>' +
+        '<div class="sv-topic-list">' + SUBJECT_TOPICS[sub].map(topicCardHtml).join('') + '</div></div>';
+    }).join('');
+    return '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3><span class="tiny muted">총 ' + EMBED_TOTAL + '편</span></div>' +
+      '<div class="card pad" style="margin-bottom:8px">' +
+        '<div class="sv-loadall-row"><button type="button" class="btn sm primary" id="svLoadAll">전체 영상 보기 (' + EMBED_TOTAL + '편)</button>' +
+        '<span class="tiny muted">주제를 고르면 그 주제 영상이 열려요</span></div>' +
+      '</div>' +
+      '<div class="sv-topic-groups">' + groups + '</div>';
+  }
+
+  function afterChunk() {
+    if (!bodyRef || state.open != null || !document.body.contains(bodyRef)) return;
+    if (!(state.loadAll || state.subject !== 'all' || state.topic !== 'all')) return;
+    var keepSearch = !!(document.activeElement && document.activeElement.id === 'svSearch');
+    renderList(bodyRef, keepSearch, true);
+  }
+
+  function loadTopics(topics) {
+    var gen = ++loadGen;
+    var list = topics.slice();
+    loading.active = true; loading.total = list.length;
+    loading.done = list.filter(function (t) { return !!EMBED_CACHE[t]; }).length;
+    loading.failed = 0;
+    if (loading.done >= loading.total) { loading.active = false; return Promise.resolve(); }
+    return Promise.all(list.map(function (t) {
+      return loadTopic(t).then(function () {
+        if (gen === loadGen) { loading.done++; afterChunk(); }
+      }, function () {
+        if (gen === loadGen) { loading.done++; loading.failed++; afterChunk(); }
+      });
+    })).then(function () {
+      if (gen !== loadGen) return;
+      loading.active = false;
+      allLoaded = TOPIC_ORDER.every(function (t) { return !!EMBED_CACHE[t]; });
+      afterChunk();
+    });
+  }
+
+  function renderList(body, refocus, keepScroll) {
     state.open = null;
     bodyRef = body;
     stopPlayer();
-    var selfList = SELF.filter(matches), embList = EMBEDS.filter(matches);
-    var showSelf = (state.source === 'all' || state.source === 'self');
-    var showEmb = (state.source === 'all' || state.source === 'embed');
-    var srcChips = SOURCE_FILTERS.map(function (s) {
-      return '<button type="button" class="vid-chip" data-fset="source" data-fval="' + s.id + '" aria-pressed="' + (state.source === s.id) + '">' + esc(s.label) + '</button>';
-    }).join('');
+    ensureStyle();
+    var showSelf = true, showEmb = true;   /* '방식' 필터 제거 — 자체 제작 15편 + 공식 임베드를 항상 함께 표시 */
+    var selfList = SELF.filter(matches);
+
+    var embMode = 'none', embList = [], topicErrs = [];
+    if (showEmb) {
+      if (state.topic !== 'all') {
+        if (EMBED_CACHE[state.topic]) { embMode = 'list'; embList = embedsForTopic(state.topic); }
+        else if (loadErrors[state.topic] && !loadPromises[state.topic]) { embMode = 'error'; topicErrs = [state.topic]; }
+        else {
+          embMode = 'loading';
+          loading = { active: true, done: 0, total: 1, failed: 0 };
+          loadTopic(state.topic).then(afterChunk, afterChunk);
+        }
+      } else if (state.subject !== 'all') {
+        var need = SUBJECT_TOPICS[state.subject];
+        var missing = need.filter(function (t) { return !EMBED_CACHE[t]; });
+        if (missing.length) {
+          embMode = 'loading';
+          if (!loading.active) loadTopics(need);
+        } else { embMode = 'list'; embList = embedsForSubject(state.subject); }
+      } else if (state.loadAll) {
+        if (!allLoaded) {
+          embMode = 'loading';
+          if (!loading.active) loadTopics(TOPIC_ORDER.slice());
+        } else { embMode = 'list'; embList = loadedEmbeds(); }
+      } else {
+        embMode = 'landing';
+      }
+    }
+    if (embMode === 'list') embList = orderEmbeds(embList.filter(matches));
+
     var gradeChips = GRADE_FILTERS.map(function (g) {
       return '<button type="button" class="vid-chip" data-fset="grade" data-fval="' + g.id + '" aria-pressed="' + (state.grade === g.id) + '">' + esc(g.label) + '</button>';
     }).join('');
-    var topicChips = '<button type="button" class="vid-chip" data-fset="topic" data-fval="all" aria-pressed="' + (state.topic === 'all') + '">전체</button>' +
-      TOPIC_ORDER.map(function (k) {
-        var t = TOPICS[k];
-        return '<button type="button" class="vid-chip" data-fset="topic" data-fval="' + k + '" aria-pressed="' + (state.topic === k) + '">' + t.icon + ' ' + esc(t.short) + '</button>';
+    /* 1줄 — 대주제 4개만 (전체 · 과학 · 역사 · 영어) */
+    var subjectChips = '<button type="button" class="vid-chip" data-fsub="all" aria-pressed="' + (state.subject === 'all') + '">전체</button>' +
+      SUBJECT_ORDER.map(function (sub) {
+        return '<button type="button" class="vid-chip" data-fsub="' + sub + '" aria-pressed="' + (state.subject === sub) + '">' + SUBJECT_META[sub].label + '</button>';
       }).join('');
+    /* 2줄 — 소주제 (대주제를 골랐을 때만 표시) */
+    var subChipsRow = '';
+    if (state.subject !== 'all') {
+      var subChips = '<button type="button" class="vid-chip" data-fsubtopic="all" aria-pressed="' + (state.topic === 'all') + '">전체</button>' +
+        SUBJECT_TOPICS[state.subject].map(function (k) {
+          var t = TOPICS[k];
+          return '<button type="button" class="vid-chip" data-fsubtopic="' + k + '" aria-pressed="' + (state.topic === k) + '">' + t.icon + ' ' + esc(t.short) +
+            '<span class="sv-chip-n">' + topicTotal(k) + '</span></button>';
+        }).join('');
+      subChipsRow = '<div class="vid-frow sv-subrow"><span class="vid-flabel">소주제</span>' + subChips + '</div>';
+    }
 
-    var html = '<div class="section-head"><div class="grow"><h2>📺 동영상</h2>' +
-      '<div class="sub">학년과 주제로 골라 앱 안에서 바로 재생해요. <b>자체 제작 학습 영상</b>은 오프라인에서도 외부 이동 없이 재생되고, <b>공식 임베드</b>는 공식 채널 중 앱 내 재생이 허용된 영상만 담았어요. 🇰🇷 <b>한국어 자막</b> 표시가 있는 영어 음성 영상은 한국어 자막이 기본으로 켜지고 아래에 한글 핵심 요약이 함께 나와요.</div></div></div>' +
+    var html = '<div class="section-head"><div class="grow"><h2>📺 동영상</h2></div></div>' +
       '<div class="card pad vid-filters no-print">' +
-        '<div class="vid-frow"><span class="vid-flabel">방식</span>' + srcChips + '</div>' +
         '<div class="vid-frow"><span class="vid-flabel">학년</span>' + gradeChips + '</div>' +
-        '<div class="vid-frow"><span class="vid-flabel">주제</span>' + topicChips + '</div>' +
+        '<div class="vid-frow"><span class="vid-flabel">주제</span>' + subjectChips + '</div>' +
+        subChipsRow +
         '<div class="vid-frow"><span class="vid-flabel">찾기</span><input type="search" class="vid-search" id="svSearch" placeholder="예: 물의 순환, 세종대왕, 전치사, NASA" value="' + esc(state.q) + '"></div>' +
       '</div>';
 
     if (showSelf) {
-      html += '<div class="vid-sec-head"><h3>⭐ 자체 제작 학습 영상</h3><span class="pill teal">앱 안 재생 · 오프라인 OK · 외부 이동 0</span><span class="tiny muted">' + selfList.length + '편</span></div>';
+      html += '<div class="vid-sec-head"><h3>⭐ 자체 제작 학습 영상</h3><span class="tiny muted">' + selfList.length + '편</span></div>';
       html += selfList.length ? '<div class="vid-grid">' + selfList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 자체 제작 영상이 없어요.</div>';
     }
     if (showEmb) {
-      html += '<div class="vid-sec-head"><h3>🌐 공식 임베드 영상</h3><span class="pill blue">youtube-nocookie · 임베드 허용 확인</span><span class="tiny muted">' + embList.length + '편</span></div>';
-      html += embList.length ? '<div class="vid-grid">' + embList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 공식 임베드 영상이 없어요.</div>';
+      if (embMode === 'landing') {
+        html += landingHtml();
+      } else if (embMode === 'loading') {
+        var headLabel = state.topic !== 'all' ? (TOPICS[state.topic].icon + ' ' + esc(TOPICS[state.topic].label))
+          : state.subject !== 'all' ? (SUBJECT_META[state.subject].short + ' 전체') : '전체 주제';
+        html += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3><span class="tiny muted">' + headLabel + '</span></div>' + progressHtml() +
+          '<div class="card empty">영상을 불러오는 중이에요…</div>';
+      } else if (embMode === 'error') {
+        html += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3></div>' +
+          '<div class="card empty">영상을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. <div style="margin-top:8px"><button type="button" class="btn sm" id="svRetry">다시 시도</button></div></div>';
+      } else {
+        var listLabel = state.topic !== 'all' ? (TOPICS[state.topic].icon + ' ' + esc(TOPICS[state.topic].label))
+          : state.subject !== 'all' ? (SUBJECT_META[state.subject].short + ' 전체') : '전체 주제';
+        html += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3><span class="tiny muted">' + listLabel + ' · ' + embList.length + '편</span></div>';
+        html += embList.length ? '<div class="vid-grid">' + embList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 영상이 없어요. 검색어나 필터를 바꿔 보세요.</div>';
+      }
     }
-    if (!(showSelf && selfList.length) && !(showEmb && embList.length)) html += '<div class="card empty">조건에 맞는 영상이 없어요. 검색어나 필터를 바꿔 보세요.</div>';
+    if (!(showSelf && selfList.length) && embMode !== 'list' && embMode !== 'landing' && embMode !== 'loading') {
+      if (!(showEmb && embList.length)) html += '<div class="card empty">조건에 맞는 영상이 없어요. 검색어나 필터를 바꿔 보세요.</div>';
+    }
 
     body.innerHTML = html;
 
     Array.prototype.forEach.call(body.querySelectorAll('[data-fset]'), function (b) {
       b.addEventListener('click', function () {
-        var k = b.getAttribute('data-fset'), val = b.getAttribute('data-fval');
-        if (k === 'topic' && val === state.topic) state.topic = 'all'; else state[k] = val;
+        state[b.getAttribute('data-fset')] = b.getAttribute('data-fval');
         renderList(body, false);
       });
     });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-fsub]'), function (b) {
+      b.addEventListener('click', function () {
+        var sub = b.getAttribute('data-fsub');
+        state.subject = sub; state.topic = 'all';
+        if (sub === 'all') state.loadAll = true; else state.loadAll = false;
+        renderList(body, false);
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-fsubtopic]'), function (b) {
+      b.addEventListener('click', function () {
+        state.topic = b.getAttribute('data-fsubtopic');
+        renderList(body, false);
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-topic-open]'), function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-topic-open');
+        state.subject = TOPICS[t].sub; state.topic = t; state.loadAll = false;
+        renderList(body, false);
+      });
+    });
+    var la = body.querySelector('#svLoadAll');
+    if (la) la.addEventListener('click', function () { state.subject = 'all'; state.topic = 'all'; state.loadAll = true; renderList(body, false); });
+    var rt = body.querySelector('#svRetry');
+    if (rt) rt.addEventListener('click', function () { delete loadErrors[state.topic]; delete loadPromises[state.topic]; renderList(body, false); });
     var si = body.querySelector('#svSearch');
     if (si) {
-      si.addEventListener('input', function () { state.q = this.value.trim(); renderList(body, true); });
+      si.addEventListener('input', function () {
+        state.q = this.value.trim();
+        if (state.q && state.subject === 'all' && !state.loadAll) state.loadAll = true;
+        renderList(body, true);
+      });
     }
     Array.prototype.forEach.call(body.querySelectorAll('[data-vid-id]'), function (b) {
       b.addEventListener('click', function () { openPlayer(body, b.getAttribute('data-vid-id')); });
     });
     if (refocus) { var s2 = body.querySelector('#svSearch'); if (s2) { s2.focus(); try { s2.setSelectionRange(s2.value.length, s2.value.length); } catch (e) {} } }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (!keepScroll) window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   /* ── 플레이어 화면 열기 ───────────────────────────── */
@@ -1439,7 +1554,7 @@
 
   function relatedHtml(v) {
     var rel = [];
-    var same = SELF.concat(EMBEDS).filter(function (x) { return x.id !== v.id && x.topic === v.topic; }).slice(0, 4);
+    var same = SELF.concat(loadedEmbeds()).filter(function (x) { return x.id !== v.id && x.topic === v.topic; }).slice(0, 4);
     if (!same.length) return '';
     return '<div class="vid-sec-head" style="margin-top:18px"><h3>같은 주제 영상</h3></div><div class="vid-grid">' + same.map(cardHtml).join('') + '</div>';
   }
@@ -1452,20 +1567,21 @@
     var t = TOPICS[v.topic];
     var grades = v.grades.map(function (g) { return '<span class="vid-pill g">' + esc(GRADE_LABEL[g] || g) + '</span>'; }).join('');
     var subPill = v.cc ? '<span class="vid-pill sub" style="background:#e8f1ff;color:#1d4ed8">🇰🇷 한국어 자막</span>' : '';
+    var serPill = v.series ? '<span class="vid-pill series">📺 ' + esc(v.series) + (v.epLabel ? ' ' + esc(v.epLabel) : (v.ep ? ' ' + v.ep + '화' : '')) + '</span>' : '';
     var subNote = v.cc ? '<div class="small" style="margin-top:6px;color:#1d4ed8;font-weight:700">' +
-      (v.sub === 'official' ? '공식 한국어 자막 트랙을 기본으로 켭니다.' : (v.sub === 'auto' ? '한국어 자동 번역 자막을 기본으로 켭니다.' : '한국어 자막(cc_load_policy)을 기본으로 켭니다.')) + '</div>' : '';
+      (v.sub === 'official' ? '공식 한국어 자막이 기본으로 켜집니다.' : (v.sub === 'auto' ? '한국어 자동 번역 자막이 기본으로 켜집니다.' : '한국어 자막이 기본으로 켜집니다.')) + '</div>' : '';
     var sumHtml = (v.sum && v.sum.length) ? '<div class="vid-sum" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#f5f8ff;border:1px solid #dbe6ff">' +
       '<div style="font-weight:900;font-size:13.5px;color:#1e3a8a;margin-bottom:4px">🇰🇷 한글 핵심 요약</div>' +
       '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:#24324a">' + v.sum.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' : '';
     return '<div class="card pad vid-desc">' +
-      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><span class="vid-pill">' + t.icon + ' ' + esc(t.label) + '</span>' + grades + subPill +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><span class="vid-pill">' + t.icon + ' ' + esc(t.label) + '</span>' + grades + subPill + serPill +
       (v.kind === 'self' ? '<span class="pill teal">자체 제작 · ' + fmtTime(v.dur) + '</span>' : '<span class="pill blue">' + esc(v.ch) + '</span>') + '</div>' +
       '<b style="font-size:15px">' + esc(v.title) + '</b>' +
       '<div class="small muted" style="margin-top:4px">' + esc(v.desc || '') + '</div>' + subNote + sumHtml + (extra || '') + '</div>';
   }
   function backRowHtml(v) {
     return '<div class="vid-backrow"><button type="button" class="btn sm" id="svBack">← 동영상 목록</button><div class="grow"></div>' +
-      (v.kind === 'self' ? '<span class="pill teal">자체 제작 · 오프라인 재생 · 외부 이동 0</span>' : '<span class="pill blue">공식 임베드 · youtube-nocookie</span>') + '</div>';
+      (v.kind === 'self' ? '<span class="pill teal">자체 제작 · ' + fmtTime(v.dur) + '</span>' : '<span class="pill blue">' + esc(v.ch) + '</span>') + '</div>';
   }
   function controlBarHtml() {
     return '<div class="vid-ctrls">' +
@@ -1720,7 +1836,7 @@
       paint();
     }
     function failMsg() {
-      return '이 영상은 지금 앱 안에서 재생할 수 없어요. 대신 앱 안에서 바로 재생되고 외부로 이동하지 않는 자체 제작 학습 영상을 추천해요!';
+      return '이 영상은 지금 앱 안에서 재생할 수 없어요. 대신 앱에서 바로 재생되는 자체 제작 학습 영상을 추천해요!';
     }
     function toggle() {
       if (st.failed) return;
@@ -1730,7 +1846,10 @@
       } catch (e) {}
     }
     fbBtn.addEventListener('click', function () {
-      state.source = 'self'; state.open = null; renderList(bodyRef || body, false);
+      var host = bodyRef || body;
+      state.open = null; renderList(host, false);
+      var sc = host.querySelector('.vid-badge.self');
+      if (sc) { var card = sc.closest ? sc.closest('.vid-card') : null; if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center' }); }
     });
     cover.addEventListener('click', toggle);
     cover.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
@@ -1809,14 +1928,25 @@
 
   /* ── 공개 API ─────────────────────────────────────── */
   function render(body) {
+    ensureStyle();
+    bodyRef = body;
     if (state.open && ALL[state.open]) { openPlayer(body, state.open); return; }
     renderList(body, false);
   }
-  function stop() { stopPlayer(); }
+  function stop() { stopPlayer(); bodyRef = null; }
 
   window.StudyVideosTab = {
     render: render, stop: stop,
     _state: state,
-    _data: { self: SELF, embeds: EMBEDS, topics: TOPICS, all: ALL }
+    _data: {
+      self: SELF, topics: TOPICS, topicMeta: TOPIC_META, subjectTopics: SUBJECT_TOPICS,
+      cache: EMBED_CACHE, errors: loadErrors,
+      embeds: loadedEmbeds, loadTopic: loadTopic,
+      get all() { return ALL; }
+    },
+    _debug: {
+      get loading() { return loading; },
+      isAllLoaded: function () { return allLoaded; }
+    }
   };
 })();
