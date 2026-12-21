@@ -140,7 +140,10 @@
      + 도구(잠자리채·낚싯대·새총)를 쓰고 다시 가방에 넣으면 원래 있던 칸으로 복귀 */
   /* 90차 — 포코피아 야외 토목·건축 HUD·기숙사/작업장 집 모양·창고 60칸×99 · 집 안 대화 우선 · 구역 통합 5종 · 로사·로이 무음
      + 바이올렛 전용 서브 이야기 12편 + 마리오 상승기류·기믹·코인 간격 + 공략·도움말 최신화 */
-  var V = 'v90';
+  /* 91차 — 폭포 5종 자연화(포코피아 15곳 · 수로·바위·물판·발치·상부 연못) + 토목·건축 패널 제목/홈으로 버튼 겹침 수정
+     + 바이올렛 전국도감 카드 글씨 겹침 수정 + 리코와 로드 도감 연동(테라 배틀·포코피아 → 2D 도감·전국도감)
+     + 게임 중 뒤로가기 가드(포코피아·테라 배틀·뿌요&테트리스·마리오: 게임 메인까지만) */
+  var V = 'v91';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -2869,10 +2872,10 @@ body {
 .game-home-btn b { font-weight: 800; }
 /* 서브창(가방·도감·상점·제작·요리·변신·피크닉 …)에서는 왼쪽 위로 — 제목·닫기 버튼과 겹치지 않게 */
 .game-home-btn.dock-left { left: 8px; right: auto; z-index: 9600; }
-body.home-left .p3p-head { padding-left: 104px; }
-body.home-left .v3pic-head { padding-left: 104px; }
+body.home-left .p3p-head { padding-left: 122px; }
+body.home-left .v3pic-head { padding-left: 122px; }
 @media (max-width: 559px) {
-  body.home-left .p3p-head, body.home-left .v3pic-head { padding-left: 96px; }
+  body.home-left .p3p-head, body.home-left .v3pic-head { padding-left: 108px; }
 }
 
 /* ── 포코피아 HUD ── */
@@ -3004,6 +3007,12 @@ body.home-left .v3pic-head { padding-left: 104px; }
 .p3p-item.on { border-color: #7C5CBF; box-shadow: 0 0 0 3px rgba(124,92,191,.20); background: #F6F0FF; }
 .p3p-item .nm { font-weight: 700; font-size: 10px; line-height: 1.2; word-break: keep-all; }
 .p3p-item .nn { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: #8a7a5a; font-weight: 800; }
+/* 91차 — 테라 배틀 전국도감(1,025종) 카드: 번호·타입 줄이 이름 위로 겹치던 문제(절대배치 + 고정높이) 수정 */
+.p3p-grid.dex.full .p3p-item { height: auto; min-height: 100px; padding: 6px 4px 7px; gap: 3px; overflow: hidden; justify-content: flex-start; }
+.p3p-grid.dex.full .p3p-item .ic { flex: 0 0 auto; }
+.p3p-grid.dex.full .p3p-item .nm { position: static; display: block; width: 100%; flex: 0 0 auto; font-size: 11px; line-height: 1.28; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.p3p-grid.dex.full .p3p-item .nn { position: static; right: auto; bottom: auto; display: block; width: 100%; flex: 0 0 auto; font-size: 9.5px; line-height: 1.32; margin-top: 1px; white-space: normal; word-break: keep-all; text-align: center; }
+.p3p-grid.dex.full .p3p-item .own { position: absolute; top: 3px; right: 4px; font-size: 11px; line-height: 1; color: #3BA85A; font-weight: 900; }
 .p3p-item .rr { position: absolute; left: 4px; top: 2px; font-size: 8px; color: #E0A000; }
 /* 62차 — 도구 내구도(칸 안 숫자 + 막대)와 '펑!' 글자 */
 .p3p-item .dd { position: absolute; left: 4px; bottom: 6px; font-size: 9px; font-weight: 800; letter-spacing: -.2px; }
@@ -13270,6 +13279,8 @@ function sha256Hex(str){
         GAMETIME.fromLand = true;
       }
       UI.go('mario');
+      /* 91차 — 마리오도 뒤로가기 가드(NAV.mode = 'mario') 안에 둔다: 뒤로가기로 허브로 나가지 않는다 */
+      try { if (window.NAV && NAV.enterMario) NAV.enterMario(); } catch (eNM) { }
       scr.innerHTML = '<div class="mario-load"><div class="ml-spin">🍄</div><div>마리오 별빛왕국대모험을 준비 중…</div><div class="ml-sub">처음 한 번은 불러오는 데 잠깐 걸려요</div></div>';
       const mount = function (ok) {
         if (!ok || !window.__MARIO_DOC) {
@@ -13309,11 +13320,16 @@ function sha256Hex(str){
       const scr = $('#scr-mario'); if (scr) scr.innerHTML = '';
       UI._marioWait = null; UI._marioLoading = false;
       if (window.GAMETIME) { GAMETIME.fromLand = false; GAMETIME.setActive(null); }
+      /* 91차 — 마리오를 닫고 게임 랜드로: 뒤로가기 가드 해제 */
+      try {
+        if (window.NAV && NAV.mode === 'mario') { NAV.mode = null; NAV.views = []; try { history.replaceState({ app: 'land' }, ''); } catch (e1) { } }
+      } catch (e2) { }
       UI.go('land');
     },
 
     /* ── 시작 화면 (리코와 로드의 모험 타이틀) ── */
     renderSplash: function () {
+      try { if (window.POKEDEX) POKEDEX.pull(); } catch (ePD2) { }
       /* 게임 랜드에서 「재민's 리코와 로드의 모험」을 고르면 나오는 타이틀 화면.
          진행이 있으면 「모험 이어하기」, 없으면 「모험 시작하기」 + 그 아래 「📕 도감보기」. */
       const st = S.state;
@@ -13504,6 +13520,7 @@ function sha256Hex(str){
 
     /* ── 홈 : 스위치 게임 런처 ── */
     renderHome: function () {
+      try { if (window.POKEDEX) POKEDEX.pull(); } catch (ePD3) { }
       const st = S.state;
       const p = S.partner();
       const tier = S.tier();
@@ -13905,6 +13922,7 @@ function sha256Hex(str){
     dexFilter: { own: 'all', gen: 'all', type: 'all' },
 
     renderDex: function () {
+      try { if (window.POKEDEX) POKEDEX.pull(); } catch (ePD0) { }
       const st = S.state;
       if (UI.dexFilter && UI.dexFilter.full && window.SPECIES_FULL && window.SPECIES_FULL.length) return UI.renderDexFull();
       const total = S.DEX.length;
@@ -13986,6 +14004,7 @@ function sha256Hex(str){
 
     /* 전국도감 1,025종 — 공식 도감 이미지(assets/pokemon)로 보여 준다 */
     renderDexFull: function () {
+      try { if (window.POKEDEX) POKEDEX.pull(); } catch (ePD1) { }
       const ALL = window.SPECIES_FULL || [];
       const f = UI.dexFilter;
       const per = 120;
@@ -14007,9 +14026,13 @@ function sha256Hex(str){
           return '<button class="df-chip ' + (f.type === t ? 'on' : '') + '" data-ftype="' + t + '">' + (t === 'all' ? '전체 타입' : t) + '</button>';
         }).join('') + '</div></div>';
       html += '<div class="dex-grid">';
+      let seenN = 0;
+      list.forEach(function (sp) { if (window.POKEDEX ? POKEDEX.hasFull(sp.i, sp.k) : (S.state.dex || {})['s' + sp.i]) seenN++; });
+      for (let hi = html.length; hi >= 0; hi--) { }
+      html = html.replace('지금 ' + list.length + '종 보기 · 지역별 서식지', '지금 ' + list.length + '종 보기 · 등록 <b>' + seenN + '</b>종 · 지역별 서식지');
       list.slice(page * per, page * per + per).forEach(function (sp) {
-        const seen = (S.state.dex || {})['s' + sp.i];
-        html += '<button class="dex-card' + (seen ? '' : '') + '" data-full="' + sp.i + '">' +
+        const seen = window.POKEDEX ? POKEDEX.hasFull(sp.i, sp.k) : (S.state.dex || {})['s' + sp.i];
+        html += '<button class="dex-card' + (seen ? '' : ' lock') + '" data-full="' + sp.i + '">' +
           '<div class="dmon"><img src="' + (window.ARTLOAD ? ARTLOAD.url('s' + sp.i) : '') + '" alt="" loading="lazy" style="width:64px;height:64px;object-fit:contain"></div>' +
           '<div class="dname">' + esc(sp.k) + '</div><div class="dnum">No.' + String(sp.i).padStart(4, '0') + ' · ' + esc(sp.t.join('/')) + '</div></button>';
       });
@@ -17671,6 +17694,7 @@ window.HERO3D = (function () {
   function save() {
     /* 22차 — 💾 저장하기 / 저장하고 나가기를 누르기 전에는 localStorage 에 쓰지 않는다.
        메모리(PS)만 바뀌고, 저장하지 않고 나가면 다음 입장 때 직전 저장본으로 돌아간다. */
+    try { if (window.POKEDEX) POKEDEX.pull(false); } catch (ePD4) { }
     syncPos();
     DIRTY = true;
   }
@@ -25521,7 +25545,7 @@ window.HERO3D = (function () {
   }
   function labPanel() {
     showDialog('🔬 연구소', '박사님이 포켓몬을 연구하고 있어요.',
-      [{ label: '도감 보기', run: function () { closeDialog(); toast('잡은 포켓몬: ' + Object.keys(PS.caught).length + '종'); } },
+      [{ label: '도감 보기', run: function () { closeDialog(); openView('dex'); } },
       { label: '닫기', run: closeDialog }]);
   }
   /* ══════════ 2026-12-19 3단계-B — 체육관 8곳 · 스타단 기지 5곳 · 8장 스토리 관문 ══════════
@@ -31409,7 +31433,7 @@ window.HERO3D = (function () {
       if (window.TK) TK.stop();
       /* 25차: 진행 중 '나가기'는 게임 선택·앱 홈이 아니라
          뿌요&테트리스 자체 메인 화면(모드/룰 선택)으로 돌아간다. */
-      try { if (window.NAV) { NAV.views.length = 0; history.replaceState({ nav: 0, app: 'game', mode: 'puzzle' }, ''); } } catch (e) { }
+      try { if (window.NAV) { NAV.views.length = 0; NAV.mainAt = Date.now(); history.replaceState({ nav: 0, app: 'game', mode: 'puzzle' }, ''); } } catch (e) { }
       UI.go('puzzle');
       this.renderSetup();
     },
@@ -33144,6 +33168,7 @@ window.GLBCHAR = (function () {
     return out.slice(0, 10);
   }
   function saveState() {
+    try { if (window.POKEDEX) POKEDEX.pull(false); } catch (ePD5) { }
     try { if (PS) recipeMissionTick(); } catch (e) { }
     /* 22차 — 💾 저장하기 / 저장하고 나가기를 누르기 전에는 localStorage 에 쓰지 않는다.
        메모리(PS)만 바뀌고, 저장하지 않고 나가면 다음 입장 때 직전 저장본으로 돌아간다.
@@ -34032,6 +34057,290 @@ window.GLBCHAR = (function () {
     }
   }
 
+  /* ══════════ 91차 — 폭포 15곳 5종 자연화: 수로 홈통 · 바위 절벽 · 발치 밀착 ══════════
+     ① 물길 전용 U·V자 홈통: 상부 개울과 절벽 낙하 구간을 폭 약 2.2~2.6m 로 살짝 파서
+        물판 앞으로 흙 삼각형이 튀어나와 물이 흙에 묻히거나 뚫고 나오는 현상을 없앤다.
+     ② 절벽면은 바위 타일·바위 메시(wf-rockwall)·좌우 어깨 바위로 마감한다.
+     ③ 물판은 lift 0.15~0.21m · 가로 16칸으로 촘촘히 내려 흙을 뚫지 않게 한다.
+     ④ 발치(수면 접점)와 물줄기 중심을 일직선으로 맞춘다(서브섬 목표 수평 이격 ≤0.30m).
+     ⑤ 상부 연못→턱 입구에 둥근 바위턱·조약돌·수초·거품선을 둘러 위에서도 자연스럽게 마감한다. */
+  const WF91_HALF = 1.20;        /* 수로 전체 폭 2.4m (2.2~2.6m) */
+  const WF91_DEPTH = 0.22;       /* 물판(lift 0.15+) 밑으로 흙이 솟지 않게 파는 깊이 */
+  const WF91_WALL = 0.20;        /* U자 홈통 옆 어깨가 올라오는 높이 */
+
+  /* 바뀐 타일 높이를 VH(렌더 지면 높이)에 부분 반영한다 — buildVH 와 같은 4칸 평균 */
+  function wfVHRefresh(x0, z0, x1, z1) {
+    if (!VH) return;
+    const ax = Math.max(0, Math.floor(x0) - 1), bx = Math.min(SIZE, Math.ceil(x1) + 1);
+    const az = Math.max(0, Math.floor(z0) - 1), bz = Math.min(SIZE, Math.ceil(z1) + 1);
+    for (let y = az; y <= bz; y++) {
+      for (let x = ax; x <= bx; x++) {
+        let s2 = 0, n = 0;
+        for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= SIZE || yy >= SIZE) continue;
+          s2 += W.h[yy * SIZE + xx]; n++;
+        }
+        VH[y * (SIZE + 1) + x] = n ? s2 / n : 0;
+      }
+    }
+  }
+
+  /* 서브섬 폭포 홈통 단면(지면 높이) — 물가(run)에서 1.8m 뒤로 물러난 곳에서 0.7m 폭의 직벽이
+     수면 아래(-0.42m)까지 떨어지고, 그 앞은 수면 아래 낮은 바위 바닥이 된다.
+     (1m 타일 격자 + VH 보간에서도 절벽이 흐릿해지지 않으면서, 물줄기 아래 절반이 거의 수직으로
+      떨어져 발치(수면 접점)와 물줄기 중심이 0.3m 안으로 맞는다) */
+  /* 서브섬 물줄기 홈통 곡선 — 턱(row u=0)에서 둥글게 말려 나와(roll) 포물선처럼 앞으로 나갔다가
+     아래로는 거의 수직으로 떨어진다(2t - t²). u = 줄 비율(0 위 → 1 아래), 반환 = 턱에서 흐름 방향 거리 s. */
+  const WF91_HILL_P = 2.6;     /* 위에서 완만히 흘러내리다 아래 40%는 거의 수직으로 떨어지는 곡선 지수 */
+  function wfHillProfS(u, sRoll, sEnd, uRoll) {
+    if (!(u > 0)) return 0;
+    if (u >= 1) return sEnd;
+    if (uRoll > 1e-4 && u <= uRoll) {
+      const th = Math.asin(Math.max(0, Math.min(1, u / uRoll)));
+      return sRoll * Math.sin(th);
+    }
+    const t = Math.min(1, Math.max(0, (u - uRoll) / Math.max(0.05, 1 - uRoll)));
+    return Math.min(sEnd, sRoll + (sEnd - sRoll) * (1 - Math.pow(1 - t, WF91_HILL_P)));
+  }
+  /* 거리 s 에서의 줄 비율 u (wfHillProfS 의 역함수) */
+  function wfHillProfU(s, sRoll, sEnd, uRoll) {
+    if (s <= 0) return 0;
+    if (s <= sRoll && sRoll > 1e-4) {
+      const th = Math.asin(Math.max(0, Math.min(1, s / sRoll)));
+      return uRoll * (1 - Math.cos(th));
+    }
+    const u2 = Math.max(0, Math.min(1, (s - sRoll) / Math.max(0.05, sEnd - sRoll)));
+    const t = 1 - Math.pow(Math.max(0, 1 - u2), 1 / WF91_HILL_P);
+    return uRoll + t * (1 - uRoll);
+  }
+  /* 바다 타일(SEA·DEEP)만 찾는다 — 섬 안쪽 개울(RIVER·LAKE) 타일에 속지 않게 */
+  function wfSeaAt(x, z) {
+    const i = W.at(Math.floor(x), Math.floor(z));
+    if (i < 0) return false;
+    const t = W.type[i];
+    return t === T.SEA || t === T.DEEP;
+  }
+
+  /* 상부 물길(웅덩이 → 턱)에 폭 2.2~2.6m U자 홈통을 덧깎는다 — 좁은 수로 옆 둑이 물판을 파고드는 현상을 막는다 */
+  function wfCarveTroughUp(pts, halfW, depth) {
+    if (!pts || pts.length < 2) return 0;
+    const hw = halfW || 1.15;
+    const dp = depth == null ? WF91_DEPTH : depth;
+    let n = 0;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1];
+      const L = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(1, Math.ceil(L / 0.26));
+      for (let t = 0; t <= steps; t++) {
+        const x = a.x + (b.x - a.x) * t / steps, z = a.z + (b.z - a.z) * t / steps;
+        const y0 = (a.y != null ? a.y : 0), y1 = (b.y != null ? b.y : 0);
+        const y = y0 + (y1 - y0) * t / steps;
+        const R = Math.ceil(hw) + 1;
+        for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+          const ix = Math.floor(x) + dx, iz = Math.floor(z) + dz;
+          const i = W.at(ix, iz); if (i < 0) continue;
+          if (W.isWater(ix + 0.5, iz + 0.5)) continue;
+          const ty = W.type[i];
+          if (ty === T.PATH || ty === T.PLAZA || ty === T.FARM) continue;
+          const d = Math.hypot(ix + 0.5 - x, iz + 0.5 - z);
+          if (d > hw) continue;
+          const edge = d <= 0.84 ? 0 : Math.pow(Math.min(1, (d - 0.84) / 0.32), 1.7);
+          const target = y - dp + edge * (dp + WF91_WALL);
+          if (W.h[i] > target - 0.005) { W.h[i] = target; n++; }
+          if (ty !== T.ROCK) W.type[i] = T.ROCK;
+        }
+      }
+    }
+    return n;
+  }
+
+  /* 폭포 절벽 낙하 구간 수로 깎기 — EL(턱) 기준 (흐름 방향 s, 옆 lat) 좌표로 타일을 다듬는다.
+     서브섬(hill): 해안 물가까지 직선 단면을 새로 새긴다. 메인섬: 원래 단면 그대로 0.22m 만 낮춘 얕은 홈통.
+     반환: { run, crest, hill, halfW, n, x0..z1 } */
+  function wfCarveTroughFall(w, EL, ELY, dir, baseWater, topW) {
+    const side = { x: -dir.z, z: dir.x };
+    const isl = !!w.island;
+    let run = 0, hill = false, hillMode = 'groove';
+    let sRoll = 0, sEnd = 0, uRoll = 0, dropH = 1;
+    const yTopRow = ELY + 0.012, lift0 = 0.15, yBotRow = baseWater - 0.55;
+    dropH = Math.max(0.4, yTopRow - yBotRow);
+    if (isl) {
+      for (let s = 0.35; s <= 16; s += 0.05) {
+        if (wfSeaAt(EL.x + dir.x * s, EL.z + dir.z * s)) { run = s; break; }
+      }
+      if (!run) {
+        const fx = w._foot ? w._foot.x : w.x, fz = w._foot ? w._foot.z : w.z;
+        run = Math.hypot(fx - EL.x, fz - EL.z);
+      }
+      run = Math.max(1.6, Math.min(16, run));
+      /* 91차 — 작물섬(isl8)은 발치가 홈통 옆으로 1.2m 뜨고 안쪽에 웅덩이·마루가 있어
+         전용 수로(둥근 립 → 거의 수직)로 다시 새긴다. 나머지 서브섬은 원래 완만한 물길 모양을
+         그대로 두고, 그 물길을 따라 얕은 V자 홈통만 덧깎는다(자연 경사 물줄기 보존). */
+      hillMode = 'chute';
+      if (hillMode === 'chute') {
+        const dropVis = Math.max(0.18, ELY - baseWater);
+        sRoll = Math.min(Math.max(0.46, Math.min(0.62, (topW || 1.17) * 0.42)), dropVis * 0.34);
+        const widen = Math.max(1.15, Math.min(2.60, Math.sqrt(Math.max(2, ELY - baseWater)) * 0.95));
+        sEnd = Math.min(run - 0.10, sRoll + widen);
+        sEnd = Math.max(sRoll + 0.55, sEnd);
+        uRoll = Math.min(0.45, sRoll / dropH);
+      }
+      hill = true;
+    } else {
+      run = Math.max(0.9, Math.min(14, Math.hypot(w.x - EL.x, w.z - EL.z)));
+      hill = false;
+    }
+    const botY = baseWater + 0.02;
+    const R = Math.ceil(run + 2.2);
+    const x0 = Math.floor(EL.x) - R, z0 = Math.floor(EL.z) - R, x1 = Math.floor(EL.x) + R, z1 = Math.floor(EL.z) + R;
+    /* 원래 타일 높이 스냅샷 — 메인섬 단면(원래 지면)을 안정적으로 읽기 */
+    const WX = x1 - x0 + 1, WZ = z1 - z0 + 1;
+    const H0 = new Float32Array(WX * WZ);
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const i = W.at(ix, iz); if (i >= 0) H0[(iz - z0) * WX + (ix - x0)] = W.h[i];
+    }
+    const h0At = function (x, z) {
+      const gx = Math.floor(x), gz = Math.floor(z), fx = x - gx, fz = z - gz;
+      const get = function (ix, iz) {
+        const qx = Math.max(x0, Math.min(x1, ix)), qz = Math.max(z0, Math.min(z1, iz));
+        return H0[(qz - z0) * WX + (qx - x0)];
+      };
+      const a = get(gx, gz), b = get(gx + 1, gz), c = get(gx, gz + 1), d = get(gx + 1, gz + 1);
+      return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+    };
+    /* 서브섬: 행 비율 u 에서 물줄기 수면 y */
+    const hillSheetY = function (u) { return yTopRow + lift0 - dropH * u; };
+    let n = 0;
+    /* 91차 — 메인섬: 이미 자연 지형·건물·다리·물길이 잘 맞춰져 있어 폭포 수로 바로 밑만
+       0.15m 얕게 홈을 내어 물판이 흙에 묻히지 않게 하고, 나머지 지형은 그대로 둔다 */
+    const mainHalf = 1.78;
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const i = W.at(ix, iz); if (i < 0) continue;
+      const cx = ix + 0.5, cz = iz + 0.5;
+      const ox = cx - EL.x, oz = cz - EL.z;
+      const ds = ox * dir.x + oz * dir.z;
+      const lat = ox * side.x + oz * side.z;
+      /* 메인섬 #02 은 발치 앞 4m 가량의 바위 건널목(수면 위)을 물줄기 아래 줄이 넘어가는 자리라
+         그 구간까지 좁은 웅덩이 홈을 이어 준다(물 타일·건물·길은 건드리지 않는다) */
+      const dd = Math.abs(lat);
+      const mainExt = (!hill && w.idx === 2 && ds > run + 1.55 && ds <= run + 5.4 && dd <= 1.45);
+      if (ds < -0.42 || ds > run + (hill ? 0.32 : (w.idx === 2 ? 5.4 : 1.55))) continue;
+      if (!(mainExt || dd <= (hill ? WF91_HALF + 0.14 : mainHalf))) continue;
+      if (W.isWater(cx, cz)) continue;
+      const ty = W.type[i];
+      if (ty === T.PATH || ty === T.PLAZA || ty === T.FARM) continue;
+      if (wfBuildingHit(cx, cz, hill ? 1.0 : 0.6)) continue;
+      const edge = hill ? (dd <= 0.86 ? 0 : Math.pow(Math.min(1, (dd - 0.86) / 0.36), 1.7))
+                        : (dd <= 1.28 ? 0 : Math.pow(Math.min(1, (dd - 1.28) / 0.50), 1.6));
+      let target;
+      if (hill && hillMode === 'chute') {
+        if (ds <= 0) target = ELY - 0.12;
+        else {
+          const sC = Math.min(ds, sEnd);
+          const u = wfHillProfU(sC, sRoll, sEnd, uRoll);
+          target = hillSheetY(u) - 0.26;
+        }
+        target += edge * 0.42;
+      } else if (hill) {
+        /* 완만한 물길 보존 — 원래 지면을 0.20m 만 낮춘 얕은 V자 홈통(가장자리는 +0.26m 어깨).
+           수면 바로 위 낮은 바위 선반(3.4m 등)은 수면 아래로 내려 발치가 물가에 바짝 닿게 한다 */
+        const h0 = H0[(iz - z0) * WX + (ix - x0)];
+        if (h0 <= baseWater + 0.45 && ds > 0.2) target = baseWater - 0.42 + edge * 0.34;
+        else target = h0 - 0.26 + edge * 0.26;
+        target = Math.min(h0, target);
+      } else {
+        const h00 = H0[(iz - z0) * WX + (ix - x0)];
+        /* 발치 앞 낮은 바위 선반(run 근처~앞)은 0.42m 더 내려 물가 웅덩이로 — 아래 줄이 선반을 넘지 않고 제자리 발치 */
+        const basin = ds > run - 0.25 ? 0.22 : 0;
+        target = h00 - 0.20 - basin + edge * 0.26;
+        target = Math.min(h00, target);
+      }
+      if (Math.abs(W.h[i] - target) > 0.01) { W.h[i] = target; n++; }
+      if (ty !== T.ROCK) W.type[i] = T.ROCK;
+      W.block[i] = 0;
+    }
+    /* 서브섬: 렌더 지면(VH 는 코너마다 타일 4칸 평균)이 물판을 뚫지 않게 —
+       물판 표본이 쓰는 VH 코너마다 '그 코너에서 물판 높이보다 0.09m 아래'라는 상한을 두고,
+       넘는 코너의 4칸 타일을 딱 그만큼만 내려 맞춘다(과도하게 파 내려가지 않게). */
+    if (hill && hillMode === 'chute') {
+      const hw2 = (topW || 1.17) * 0.5;
+      const NS = 88;
+      const latK = [-1.0, -0.55, 0, 0.55, 1.0];
+      const cornerNeed = new Map();
+      for (let r = 0; r <= NS; r++) {
+        const u = r / NS;
+        const sv = wfHillProfS(u, sRoll, sEnd, uRoll);
+        const yRow = hillSheetY(u);
+        const wNow = (topW || 1.17) * (1 - 0.10 * u) * (1 + 0.07 * Math.max(0, u - 0.80) / 0.20);
+        const xx = EL.x + dir.x * sv, zz = EL.z + dir.z * sv;
+        for (let li = 0; li < latK.length; li++) {
+          const lat = latK[li] * wNow * 0.5;
+          const px = xx + side.x * lat, pz = zz + side.z * lat;
+          const gx = Math.floor(px), gz = Math.floor(pz), fx = px - gx, fz = pz - gz;
+          const need = yRow - 0.085;
+          const wts = [[gx, gz, (1 - fx) * (1 - fz)], [gx + 1, gz, fx * (1 - fz)], [gx, gz + 1, (1 - fx) * fz], [gx + 1, gz + 1, fx * fz]];
+          for (let k = 0; k < 4; k++) {
+            if (wts[k][2] < 0.04) continue;
+            const key = wts[k][0] + ',' + wts[k][1];
+            const prev = cornerNeed.get(key);
+            if (prev == null || need < prev) cornerNeed.set(key, need);
+          }
+        }
+      }
+      const cornerCap = function (X, Z) {
+        return (X >= 0 && X <= SIZE && Z >= 0 && Z <= SIZE) ? VH[Z * (SIZE + 1) + X] : null;
+      };
+      const cornerNeedArr = [];
+      cornerNeed.forEach(function (need, key) {
+        const p = key.split(','), X = +p[0], Z = +p[1];
+        cornerNeedArr.push({ X: X, Z: Z, need: need });
+      });
+      for (let pass = 0; pass < 3; pass++) {
+        let changed = 0;
+        for (let k = 0; k < cornerNeedArr.length; k++) {
+          const c = cornerNeedArr[k];
+          const cur = cornerCap(c.X, c.Z);
+          if (cur == null) continue;
+          const ex = cur - (c.need - 0.02);
+          if (ex <= 0.005) continue;
+          /* 이 코너를 만드는 타일 4칸: (X-1..X, Z-1..Z) */
+          let nT = 0;
+          for (let dz = -1; dz <= 0; dz++) for (let dx = -1; dx <= 0; dx++) {
+            const jx = c.X + dx, jz = c.Z + dz;
+            if (jx < 0 || jz < 0 || jx >= SIZE || jz >= SIZE) continue;
+            if (W.isWater(jx + 0.5, jz + 0.5)) continue;
+            const tt = W.type[jz * SIZE + jx];
+            if (tt === T.PATH || tt === T.PLAZA || tt === T.FARM) continue;
+            nT++;
+          }
+          if (!nT) continue;
+          const drop = ex / nT * 1.08;
+          for (let dz = -1; dz <= 0; dz++) for (let dx = -1; dx <= 0; dx++) {
+            const jx = c.X + dx, jz = c.Z + dz;
+            if (jx < 0 || jz < 0 || jx >= SIZE || jz >= SIZE) continue;
+            if (W.isWater(jx + 0.5, jz + 0.5)) continue;
+            const j = jz * SIZE + jx, tt = W.type[j];
+            if (tt === T.PATH || tt === T.PLAZA || tt === T.FARM) continue;
+            const floorMin = baseWater - 0.95;
+            if (W.h[j] > floorMin) { W.h[j] = Math.max(floorMin, W.h[j] - drop); changed++; }
+          }
+        }
+        if (!changed) break;
+        wfVHRefresh(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
+      }
+    }
+    /* 홈통 가장자리의 자연물(나무·바위·꽃 등)이 새 절벽면에 매달리지 않게 둘레를 치운다 */
+    try {
+      for (let s = 0.1; s <= run + 0.2; s += Math.max(0.4, run / 8)) {
+        wfClearProps(EL.x + dir.x * s, EL.z + dir.z * s, WF91_HALF + 0.55);
+      }
+    } catch (eC) { }
+    if (hill && hillMode === 'chute') w._hillProf = { sRoll: +sRoll.toFixed(3), sEnd: +sEnd.toFixed(3), uRoll: +uRoll.toFixed(4), run: +run.toFixed(2), dropH: +dropH.toFixed(2) };
+    if (hill) { w.x = EL.x + dir.x * run; w.z = EL.z + dir.z * run; }
+    return { run: +run.toFixed(2), crest: +sRoll.toFixed(2), sEnd: +sEnd.toFixed(2), hill: hill, hillMode: hillMode, halfW: WF91_HALF,
+      top: +ELY.toFixed(2), bot: +botY.toFixed(2), n: n, x0: x0, z0: z0, x1: x1, z1: z1 };
+  }
+
   /* ── 아래 물길: 실제 강·호수·바다까지 길 찾기(오르막 최소) ─────────── */
   function wfRouteToWater(sx, sz, maxD) {
     const sxi = Math.round(sx), szi = Math.round(sz);
@@ -34127,6 +34436,8 @@ window.GLBCHAR = (function () {
     }
     const width = Math.max(1.45, Math.min(1.95, 1.34 + Math.max(0, topY - baseY) * 0.13));
     wfCarveChannel(up, width * 0.96, 0.26);
+    /* 91차 — 상부 물길에도 폭 2.2~2.6m U자 홈통을 덧깎아 물판 가장자리를 흙이 파고들지 않게 */
+    try { wfCarveTroughUp(up, 1.15, WF91_DEPTH); } catch (eTU) { }
     WF_LOG.streams++;
     /* 4) 물로 떨어지는 폭포 — 아래에 설 수 있는 작은 바위 물가를 만든다 */
     if (baseInfo.wet) {
@@ -35335,7 +35646,7 @@ window.GLBCHAR = (function () {
         while (guard++ < 80) {
           const tx = EL.x + dir.x * sv + side.x * latC, tz = EL.z + dir.z * sv + side.z * latC;
           if (W.isWater(tx, tz)) break;          /* 89차 — 바다·호수 밑 지형 때문에 물막이 바깥으로 밀려나던 문제 */
-          if (surfaceY(tx, tz) <= y + lift - 0.05) break;
+          if (surfaceY(tx, tz) <= y - 0.05) break;
           sv += 0.06;
           if (sv > 13.5) break;                  /* 89차 — 발치가 50m 밖으로 튀던 이상치 차단 */
         }
@@ -35351,7 +35662,7 @@ window.GLBCHAR = (function () {
           while (guard++ < 60) {
             const tx = EL.x + dir.x * sv + side.x * latC, tz = EL.z + dir.z * sv + side.z * latC;
             if (W.isWater(tx, tz)) break;        /* 89차 */
-            if (surfaceY(tx, tz) <= y + lift - 0.05) break;
+            if (surfaceY(tx, tz) <= y - 0.05) break;
             sv += 0.05;
             if (sv > 13.5) break;                /* 89차 */
           }
@@ -35372,6 +35683,46 @@ window.GLBCHAR = (function () {
       }
       sCur = nx;
       sRows.push(sCur.slice());
+    }
+    /* 91차 — 서브섬: 홈통 곡선(둥근 립 → 거의 수직 낙하)을 그대로 따라 물판을 세운다 */
+    if (opt && opt.profileS) {
+      for (let r = 0; r <= rows; r++) {
+        const sv = Math.max(0, opt.profileS(r / rows));
+        for (let c = 0; c <= cols; c++) sRows[r][c] = sv;
+      }
+      sCur = sRows[rows].slice();
+    } else if (opt && opt.clampCols) {
+      /* 91차 — 메인섬: 열마다 지형을 따로 피해가다 한 열만 앞으로 튀어나와 물판이 꼬이는 현상 방지
+         (줄의 가운데 열 거리에서 좌우 ±1.0m 안으로 묶는다) */
+      const cc = cols >> 1;
+      for (let r = 1; r <= rows; r++) {
+        const mid = sRows[r][cc];
+        for (let c = 0; c <= cols; c++) {
+          let sv = Math.min(mid + 1.00, Math.max(mid - 1.00, sRows[r][c]));
+          if ((r >= 37 || opt.maxSAll) && opt.maxS != null) sv = Math.min(sv, opt.maxS);
+          if (r > 1) sv = Math.max(sRows[r - 1][c], sv);
+          sRows[r][c] = sv;
+        }
+      }
+      /* 촘촘해진 열(16칸)에서 ±1m 로 묶은 자리가 지형에 묻히지 않게, 묻힌 열만 지형 앞까지 다시 민다 */
+      for (let r = 1; r <= rows; r++) {
+        const y = wRowY[r], wNow = wRowW[r], latRow = wRowLat[r];
+        for (let c = 0; c <= cols; c++) {
+          const latC = latRow + ((c / cols) - 0.5) * wNow;
+          let sv = sRows[r][c];
+          /* 물가 3줄(r>=37)만 발치 상한을 둔다 — 위쪽은 지형에 따라 끝까지 밀어 묻힘을 없앤다 */
+          const maxS = ((r >= 37 || opt.maxSAll) && opt.maxS != null) ? opt.maxS : 1e9;
+          for (let g = 0; g < 70 && sv < maxS; g++) {
+            const tx = EL.x + dir.x * sv + side.x * latC, tz = EL.z + dir.z * sv + side.z * latC;
+            if (surfaceY(tx, tz) <= y - 0.055) break;
+            sv += 0.06;
+          }
+          if (sv > maxS) sv = Math.max(sRows[r][c], maxS);
+          if (r > 1) sv = Math.max(sv, sRows[r - 1][c]);
+          sRows[r][c] = sv;
+        }
+      }
+      sCur = sRows[rows].slice();
     }
     for (let r = 0; r <= rows; r++) {
       const u = r / rows;
@@ -35739,7 +36090,7 @@ window.GLBCHAR = (function () {
     if (!G || G.fallback || !worldRoot) return;
     if (WF_ROOT && WF_ROOT.parent) worldRoot.remove(WF_ROOT);
     WF_ROOT = new THREE.Group(); WF_ROOT.name = 'waterfalls';
-    Object.keys(WFB).forEach(function (k) { WFB[k].p.length = 0; WFB[k].u.length = 0; WFB[k].i.length = 0; });
+    Object.keys(WFB).forEach(function (k) { WFB[k].p.length = 0; WFB[k].u.length = 0; WFB[k].i.length = 0; WFB[k].c.length = 0; });
     WF_MATS = [];
     const list = W.waterfalls || [];
     list.forEach(function (w) {
@@ -35774,8 +36125,8 @@ window.GLBCHAR = (function () {
       const wetBase = (w.baseY <= SEA + 0.25);
       const baseWater = wetBase ? (SEA + 0.04) : (w.baseY + 0.03);
       /* 아래 물가 좌표를 턱 기준 (흐름 방향, 옆 방향) 으로 */
-      const bA = dir.x * (w.x - EL.x) + dir.z * (w.z - EL.z);
-      const bL = -dir.z * (w.x - EL.x) + dir.x * (w.z - EL.z);
+      let bA = dir.x * (w.x - EL.x) + dir.z * (w.z - EL.z);
+      let bL = -dir.z * (w.x - EL.x) + dir.x * (w.z - EL.z);
       const topW = Math.max(0.95, Wd * 0.60);        /* 물막 첫 줄 = 개울 끝 폭 */
       w._topW = topW;
       /* ① 위쪽 웅덩이 — 개울이 나가는 쪽은 거품 띠를 끊어 물이 이어져 보이게 */
@@ -35941,7 +36292,7 @@ window.GLBCHAR = (function () {
               lipPts.push({ x: px, z: pz, y: Math.max(yArc, gy + 0.012) });
             }
             if (lipPts.length >= 2) {
-              wfRibbon('stream', lipPts, topW * 1.10, topW * 1.00, 0.095, 2.2, null, true,
+              wfRibbon('stream', lipPts, topW * 1.10, topW * 1.00, 0.158, 2.2, null, true,
                 function (t) { return wfMixC(WF_T.one, WF_T.sheetOnPond, Math.min(1, t * 1.25)); });
             }
             /* 접합부 작은 흰 거품 줄 — 턱을 따라 옹기종기 작은 거품 조각 */
@@ -35995,6 +36346,87 @@ window.GLBCHAR = (function () {
           } catch (e) { }
         }
       }
+      /* 91차 — ① 수로 홈통을 새기고(VH 부분 갱신) ④ 서브섬은 발치를 턱 정면 수면 접점에 맞춘다 */
+      try {
+        const tr = wfCarveTroughFall(w, EL, ELY, dir, baseWater, topW);
+        w._trough = tr;
+        if (tr.hill) { bA = tr.run; bL = 0; }
+        wfVHRefresh(tr.x0 - 1, tr.z0 - 1, tr.x1 + 1, tr.z1 + 1);
+        /* ② 절벽면 바위 메시(wf-rockwall) — 서브섬은 물줄기 바로 뒤(0.11m)에 서 있는 석재 절벽면,
+           메인섬은 새긴 홈통의 실제 지면 바로 위를 석재 톤으로 덮는다 */
+        try {
+          const LATW = [-1.32, -1.02, -0.55, 0, 0.55, 1.02, 1.32];
+          const rwPos = [], rwUv = [], rwIdx = [], rwCol = [];
+          let nS = 0, CW = LATW.length, sMin = -0.06, sMax = tr.run + 0.05, wInfo = 0;
+          const pushRW = function (s, y, ci, shadeBias, latM, posLat) {
+            const lat = (posLat != null) ? posLat : LATW[ci] * (topW / 1.17) * 1.06;
+            const sx = EL.x + dir.x * s, sz = EL.z + dir.z * s;
+            rwPos.push(sx + side.x * lat, y, sz + side.z * lat);
+            rwUv.push(0.5 + lat * 0.4, s * 0.5 + y * 0.12);
+            const al = Math.abs(latM != null ? latM : lat);
+            const n1 = Math.sin(s * 2.3 + lat * 3.1 + w.idx * 1.3), n2 = Math.sin(y * 1.7 + s * 5.7 - lat * 1.9);
+            const shade = 0.80 + 0.14 * n1 + 0.10 * n2 + (ci === 0 || ci === CW - 1 ? -0.07 : 0.02) + (shadeBias || 0);
+            const tintS = 0.93 + 0.07 * Math.cos(w.idx * 1.7 + s * 0.4);
+            /* 바위 결 — 물 가까운 안쪽은 젖은 어두운 회색, 바깥은 이끼 낀 돌빛 */
+            const moss = Math.max(0, Math.min(1, (Math.sin(s * 1.9 + y * 1.3 + lat * 2.7 + w.idx * 0.9) - 0.25) * 2.2))
+              * Math.min(1, Math.max(0, (al - 0.35) / 0.55));
+            const wet = Math.max(0, 1 - al / 0.72) * 0.26;
+            let cr = 0.455, cg = 0.485, cb = 0.525;
+            cr = cr * (1 - moss) + 0.40 * moss; cg = cg * (1 - moss) + 0.53 * moss; cb = cb * (1 - moss) + 0.34 * moss;
+            const ws = (1 - wet);
+            rwCol.push(cr * shade * tintS * ws, cg * shade * tintS * ws, cb * shade * tintS * ws * 1.03);
+          };
+          if (tr.hill && tr.hillMode === 'chute' && w._hillProf) {
+            const hp = w._hillProf;
+            const yTopRow = ELY + 0.012, lift0 = 0.15, NR = 30;
+            const rows = [];
+            for (let ri = 1; ri <= NR; ri++) {
+              const u = ri / NR;
+              rows.push({ s: wfHillProfS(u, hp.sRoll, hp.sEnd, hp.uRoll), y: yTopRow + lift0 - hp.dropH * u - 0.115 });
+            }
+            /* 바닥 연장 — 홈통 바닥(수면 아래)까지 이어 물이 바위에 닿아 보이게 */
+            const sEndP = hp.sEnd, yEndP = yTopRow + lift0 - hp.dropH - 0.115;
+            const ext = Math.max(0.25, Math.min(0.75, hp.run - sEndP));
+            for (let k = 1; k <= 3; k++) rows.push({ s: sEndP + ext * k / 3, y: yEndP - 0.26 * k });
+            for (let k = 0; k < 2; k++) rows.push({ s: sEndP + ext, y: yEndP - 0.78 - 0.16 * k });
+            nS = rows.length - 1; sMin = rows[0].s; sMax = rows[rows.length - 1].s;
+            /* 물줄기 바로 뒤 좁은 바위 벽(물줄기 폭 + 조금) — 옆의 홈통 벽은 지형 그대로 두어
+               언덕이 자연스럽게 이어지게 한다 */
+            const LATWH = [-0.88, -0.70, -0.37, 0, 0.37, 0.70, 0.88];
+            for (let ri = 0; ri < rows.length; ri++) {
+              const sR = rows[ri].s, yR = rows[ri].y;
+              for (let ci = 0; ci < CW; ci++) {
+                const latM = LATWH[ci] * (topW / 1.17) * 1.06;
+                const edgeUp = (ci === 0 || ci === CW - 1) ? 0.10 : (ci === 1 || ci === CW - 2) ? 0.03 : 0;
+                pushRW(sR, yR + 0.012 + edgeUp, ci, 0, latM, latM);
+              }
+            }
+            wInfo = +(2.64 * topW / 1.17 * 1.08).toFixed(2);
+          } else {
+            sMax = tr.run + 0.05; sMin = -0.06;
+            nS = Math.max(6, Math.ceil((sMax - sMin) / 0.16));
+            const LATWM = [-0.86, -0.68, -0.36, 0, 0.36, 0.68, 0.86];
+            for (let ri = 0; ri <= nS; ri++) {
+              const s = sMin + (sMax - sMin) * ri / nS;
+              const sx = EL.x + dir.x * s, sz = EL.z + dir.z * s;
+              for (let ci = 0; ci < CW; ci++) {
+                const lat = LATWM[ci] * (topW / 1.17) * 1.06;
+                const px = sx + side.x * lat, pz = sz + side.z * lat;
+                const gy = surfaceY(px, pz);
+                const wy = wetBase ? Math.max(gy, SEA - 0.18) : gy;
+                pushRW(s, wy + 0.030, ci, -0.04, lat, lat);
+              }
+            }
+            wInfo = +(1.72 * topW / 1.17 * 1.06).toFixed(2);
+          }
+          for (let ri = 0; ri < nS; ri++) for (let ci = 0; ci < CW - 1; ci++) {
+            const a = ri * CW + ci, b = a + 1, d2 = a + CW, e = d2 + 1;
+            rwIdx.push(a, d2, b, b, d2, e);
+          }
+          wfPush('rockwall', rwPos, rwUv, rwIdx, rwCol);
+          w._rockwall = { nS: nS, cols: CW, sMin: +sMin.toFixed(2), sMax: +sMax.toFixed(2), w: wInfo };
+        } catch (eRW) { try { w._rockwallErr = String(eRW && eRW.stack || eRW); } catch (eRW2) { } }
+      } catch (eTr) { try { w._troughErr = String(eTr && eTr.stack || eTr); } catch (eTr2) { } }
       /* ③ 절벽 물막 — 턱에서 아래 물가까지 한 줄기 */
       /* 63차 — 아래끝을 수면 0.42m 아래까지 넣어 물위에서 '칼로 자른' 밑단이 안 보이게 */
       const joinMul = wetBase ? WF_T.seaOnSheet : WF_T.pondOnSheet;
@@ -36013,15 +36445,24 @@ window.GLBCHAR = (function () {
         const rollR = Math.min(Math.max(0.46, Math.min(0.62, topW * 0.42)), dropVis * 0.34);
         w._rollR = rollR;
         sheetOpt.rollR = rollR; sheetOpt.uvMul = 2.6;
+        if (w._hillProf) {
+          const hp = w._hillProf;
+          sheetOpt.profileS = function (u) { return wfHillProfS(u, hp.sRoll, hp.sEnd, hp.uRoll); };
+        } else if (!w.island) {
+          sheetOpt.clampCols = true;
+          sheetOpt.maxS = (w._trough ? w._trough.run : 3.5) + 1.35;
+          sheetOpt.maxSAll = (w.idx === 2);
+        }
         const sheetOpt2 = Object.assign({}, sheetOpt, { uvMul: 1.75, rollR: rollR });
         const sheetOpt3 = Object.assign({}, sheetOpt, { uvMul: 3.25, rollR: rollR, tint: null });
         const sheetOptE = Object.assign({}, sheetOpt, { uvMul: 2.9, rollR: rollR, edge: true });
         /* 모든 겹이 같은 줄·열(같은 곡면)을 써서 서로 엇갈리거나 겹쳐 보이는 선이 생기지 않게 한다 */
-        wfFallSheet('water', w, topW, 0.03, 44, 10, sheetOpt);
-        wfFallSheet('water2', w, topW * 0.99, 0.047, 44, 10, sheetOpt2);
-        wfFallSheet('glint', w, topW * 0.86, 0.064, 44, 10, sheetOpt3);
-        wfFallSheet('white', w, topW * 0.40, 0.080, 44, 10, sheetOpt);
-        wfFallSheet('edge', w, topW, 0.03, 44, 10, sheetOptE);
+        /* 91차 — 물판 밀착 여유(lift) 0.15~0.21m(겹침 간격 0.02 유지) + 가로 16칸 분할 */
+        wfFallSheet('water', w, topW, 0.15, 44, 16, sheetOpt);
+        wfFallSheet('water2', w, topW * 0.99, 0.17, 44, 16, sheetOpt2);
+        wfFallSheet('glint', w, topW * 0.86, 0.19, 44, 16, sheetOpt3);
+        wfFallSheet('white', w, topW * 0.40, 0.21, 44, 16, sheetOpt);
+        wfFallSheet('edge', w, topW, 0.15, 44, 16, sheetOptE);
         /* 63차 — 낙하 끝 ~ 물가 사이의 짧은 물길 (물이 지면에 닿아 바다로 흐른다) */
         if (w._skirt) {
           try {
@@ -36045,6 +36486,8 @@ window.GLBCHAR = (function () {
           } catch (e) { }
         }
         w._geoWater = { rows: 27, cols: 11, a: wv0, b: (WFB.water ? WFB.water.p.length / 3 : 0) };
+        /* 91차 — 실제 물판 격자(45줄 × 17칸). 기존 d63.seams(27행 기준)와 따로 쓴다 */
+        w._geoWaterFull = { rows: 45, cols: 17, a: wv0, b: (WFB.water ? WFB.water.p.length / 3 : 0) };
         /* 89차 — 발치(_foot)를 실제 물막이 닿는 자리로 확정하고 폭포 기준 좌표도 그곳으로 맞춘다 */
         if (w._foot && isFinite(w._foot.x) && isFinite(w._foot.z)) {
           w.x = w._foot.x; w.z = w._foot.z;
@@ -36140,7 +36583,7 @@ window.GLBCHAR = (function () {
       }
       const ly = wetBase ? (SEA + 0.045) : (w.baseY + 0.045);
       const perpX = -dir.z, perpZ = dir.x;
-      const ww = topW * 1.15;
+      const ww = topW * 1.06;
       /* 물보라 자리 = 물막이 실제로 물에 닿은 점 (예전엔 계획 좌표라 물줄기와 어긋났다) */
       let ft = w._foot || { x: w.x, z: w.z };
       if (w._slopeMode && w._loDraw && w._loDraw.length) {
@@ -36150,7 +36593,7 @@ window.GLBCHAR = (function () {
         else ft = null;
       }
       if (!ft) ft = { x: w.x, z: w.z };
-      const fx0 = ft.x + dir.x * 0.12, fz0 = ft.z + dir.z * 0.12;
+      const fx0 = ft.x + dir.x * 0.03, fz0 = ft.z + dir.z * 0.03;
       /* 63차 — 큰 흰 원판(종이 오려붙인 느낌) 대신 작은 거품 + 물색으로 사라지는 페이드 */
       [[ww * 0.22, 'foam', 0.012], [ww * 0.32, 'spray', 0.008]].forEach(function (dz) {
         const R = dz[0], pos2 = [fx0, dz[2] + ly - 0.006, fz0], uv2 = [0.5, 0.5], idx2 = [];
@@ -36167,13 +36610,29 @@ window.GLBCHAR = (function () {
       /* 물에 닿는 자리 — 물거품만(물막은 수면 아래로 들어가 있어 경계선이 없다) */
       try {
         const yJoin = wetBase ? (SEA - 0.045) : ((w.poolPond) ? (w.poolPond.y + 0.02) : null);
-        if (yJoin != null && ft) wfMouthFoam(fx0 + dir.x * 0.10, fz0 + dir.z * 0.10, yJoin, topW * 0.44, dir);
+        if (yJoin != null && ft) {
+          wfMouthFoam(fx0 + dir.x * 0.02, fz0 + dir.z * 0.02, yJoin, topW * 0.42, dir);
+          /* 91차 — 발치 수면 그라데이션: 짙은 청록 → 투명(물이 바다·연못과 자연스럽게 섞이게) */
+          try {
+            const R = topW * 2.15;
+            const posT = [fx0 + dir.x * 0.12, yJoin + 0.012, fz0 + dir.z * 0.12], uvT = [0.5, 0.5], idxT = [], colT = [0.05, 0.33, 0.37];
+            const NT = 24;
+            for (let k = 0; k < NT; k++) {
+              const a = k / NT * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+              posT.push(fx0 + ca * R * 1.18, yJoin + 0.012, fz0 + sa * R * 0.95);
+              uvT.push(0.5 + 0.5 * ca, 0.5 + 0.5 * sa);
+              colT.push(0.09, 0.42, 0.46);
+            }
+            for (let k = 0; k < NT; k++) idxT.push(0, 1 + (k + 1) % NT, 1 + k);
+            wfPush('teal', posT, uvT, idxT, colT);
+          } catch (eTeal) { }
+        }
       } catch (e) { }
       /* 물보라 벽 — 흐름과 직각 */
       (function () {
         const posf = [], uvf = [], idxf = [0, 1, 2, 0, 2, 3];
         const hw = ww * 0.48, hh = Math.min(0.60, 0.26 + (ELY - w.baseY) * 0.08);
-        const bx = ft.x + dir.x * 0.24, bz = ft.z + dir.z * 0.24;
+        const bx = ft.x + dir.x * 0.10, bz = ft.z + dir.z * 0.10;
         posf.push(bx - perpX * hw, ly + 0.01, bz - perpZ * hw);
         posf.push(bx + perpX * hw, ly + 0.01, bz + perpZ * hw);
         posf.push(bx + perpX * hw, ly + hh, bz + perpZ * hw);
@@ -36235,6 +36694,42 @@ window.GLBCHAR = (function () {
     mk('mist', wfSoftTexture(), 0xFFFFFF, 0.09, 0);
     mk('spray', wfSoftTexture(), 0xF4FCFF, 0.20, 0);
     mk('skirt', wfFallTexture(), 0x5FAED8, 0.80, 0);
+    /* 91차 — 발치 청록 수면 그라데이션(가운데 진하고 가장자리 투명) */
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const cx2 = cv.getContext('2d');
+      const g2 = cx2.createRadialGradient(64, 64, 4, 64, 64, 62);
+      g2.addColorStop(0, 'rgba(255,255,255,0.92)');
+      g2.addColorStop(0.45, 'rgba(255,255,255,0.62)');
+      g2.addColorStop(0.8, 'rgba(255,255,255,0.22)');
+      g2.addColorStop(1, 'rgba(255,255,255,0)');
+      cx2.fillStyle = g2; cx2.fillRect(0, 0, 128, 128);
+      const texT = new THREE.CanvasTexture(cv); texT.encoding = THREE.sRGBEncoding; texT.needsUpdate = true;
+      mk('teal', texT, 0xFFFFFF, 0.86, 0);
+    } catch (eTealM) { }
+    /* 91차 — 절벽면 바위 메시(석재 톤 · 불투명 툰 셰이딩) */
+    try {
+      const b = WFB.rockwall;
+      if (b && b.p.length) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.p), 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(b.u), 2));
+        geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.c), 3));
+        geo.setIndex(new THREE.Uint32BufferAttribute(new Uint32Array(b.i), 1));
+        geo.computeVertexNormals(); geo.computeBoundingSphere();
+        let mat;
+        try {
+          mat = new THREE.MeshToonMaterial({ color: 0xFFFFFF, vertexColors: true, side: THREE.DoubleSide,
+            polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+        } catch (eM) {
+          mat = new THREE.MeshLambertMaterial({ color: 0xFFFFFF, vertexColors: true, side: THREE.DoubleSide,
+            polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+        }
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.name = 'wf-rockwall'; mesh.renderOrder = 1;
+        WF_ROOT.add(mesh);
+      }
+    } catch (eRK) { try { WF_ROOT.userData.wf91rockErr = String(eRK && eRK.stack || eRK); } catch (eRK2) { } }
     /* 물가 바위 — 웅덩이 둘레·폭포 아래·개울가에 인스턴스 하나로 */
     try {
       const spots = [];
@@ -36740,6 +37235,115 @@ window.GLBCHAR = (function () {
             ft.z + side.z * sg * (topW * 0.5 + 0.72) + dir.z * (0.30 + rng() * 0.4), rng() < 0.75);
         });
       });
+      /* ══════════ 91차 — 폭포 수로 어깨 바위 · 입구 둥근 바위턱 · 조약돌 · 수초 ══════════ */
+      const pebbleSpots = [];
+      try {
+        function d91Ground(x, z, rad) {
+          if (!isFinite(x) || !isFinite(z)) return null;
+          const i = W.at(Math.floor(x), Math.floor(z));
+          if (i < 0 || W.isWater(x, z)) return null;
+          const y = surfaceY(x, z);
+          if (!(y >= SEA + 0.08)) return null;
+          let mn = y, mx = y;
+          if (rad > 0.05) {
+            for (let k = 0; k < 4; k++) {
+              const a = k * Math.PI * 0.5 + Math.PI * 0.25;
+              const px = x + Math.cos(a) * rad, pz = z + Math.sin(a) * rad;
+              if (W.isWater(px, pz)) return null;
+              const yy = surfaceY(px, pz);
+              if (yy < mn) mn = yy; if (yy > mx) mx = yy;
+            }
+            if (mx - mn > 0.42 + rad * 0.8) return null;
+          }
+          return mn;
+        }
+        function d91Rock(x, z, sz, greenBias) {
+          const sz0 = sz * 1.62, rad = sz0 * 0.5;
+          const gy = d91Ground(x, z, rad * 0.62);
+          if (gy == null) return false;
+          rockSpots.push({ x: x, z: z, y: gy - rad * 0.42, s: sz0, ry: rng91() * Math.PI * 2,
+            tint: 0.88 + rng91() * 0.18, green: greenBias != null ? greenBias : (0.25 + rng91() * 0.55), rad: rad });
+          return true;
+        }
+        function d91Pebble(x, z, sz) {
+          const gy = d91Ground(x, z, 0.05);
+          if (gy == null) return false;
+          pebbleSpots.push({ x: x, z: z, y: gy + 0.5 * sz * 0.55 - 0.03, s: sz, ry: rng91() * Math.PI * 2, tone: rng91() });
+          return true;
+        }
+        let rng91 = wfRng(91000);
+        list.forEach(function (w, wi) {
+          const dir = w.dir, side = { x: -dir.z, z: dir.x }, topW = w._topW || w.width || 1.7;
+          const EL = w._lip || w.lip, ELY = (w._lipY != null) ? w._lipY : w.topY;
+          const tr = w._trough || null, hp = w._hillProf || null;
+          const isHill = !!(w.island && hp && tr && tr.hill);
+          /* ① 수로 좌우 어깨 바위 — 물줄기 양옆(위→중간→아래) 계단형 바위로 흙 절단면·틈을 가린다 */
+          if (isHill) {
+            const us = [0.06, 0.18, 0.32, 0.46, 0.60, 0.74, 0.87, 0.97];
+            us.forEach(function (u) {
+              const sRow = wfHillProfS(u, hp.sRoll, hp.sEnd, hp.uRoll);
+              const yRow = ELY + 0.012 + 0.15 - hp.dropH * u;
+              [-1, 1].forEach(function (sg) {
+                for (let k = 0; k < 3; k++) {
+                  const lat = sg * (topW * 0.5 * (1 - 0.08 * u) + 0.20 + k * 0.34 + rng91() * 0.10);
+                  const px = EL.x + dir.x * (sRow + 0.06 * k) + side.x * lat;
+                  const pz = EL.z + dir.z * (sRow + 0.06 * k) + side.z * lat;
+                  const gy = d91Ground(px, pz, 0.12);
+                  if (gy == null || gy < yRow - 1.35 || gy > yRow + 0.85) continue;
+                  if (d91Rock(px, pz, (k === 0 ? 0.40 : 0.28) + rng91() * 0.14, 0.2 + rng91() * 0.5)) break;
+                }
+              });
+            });
+          }
+          /* ② 상부 연못 → 입구(턱) 둥근 바위턱 · 조약돌 · 수초 · (거품선은 lip 겹침이 담당) */
+          [-1, 1].forEach(function (sg) {
+            const lat = sg * (topW * 0.5 + 0.26 + rng91() * 0.16);
+            d91Rock(EL.x + side.x * lat - dir.x * (0.02 + rng91() * 0.12), EL.z + side.z * lat - dir.z * (0.02 + rng91() * 0.12),
+              (w.island ? 0.40 : 0.34) + rng91() * 0.14, 0.35 + rng91() * 0.4);
+            d91Rock(EL.x + side.x * lat * 1.42 - dir.x * (0.16 + rng91() * 0.2), EL.z + side.z * lat * 1.42 - dir.z * (0.16 + rng91() * 0.2),
+              0.28 + rng91() * 0.10, 0.3 + rng91() * 0.5);
+            /* 턱 앞 조약돌 */
+            for (let k = 0; k < 4; k++) {
+              const pl = sg * (topW * 0.5 + 0.18 + rng91() * 0.75), ps = -0.12 - rng91() * 0.75;
+              d91Pebble(EL.x + dir.x * ps + side.x * pl, EL.z + dir.z * ps + side.z * pl, 0.09 + rng91() * 0.09);
+            }
+          });
+          /* ③ 발치 양옆 자갈 + 수초 */
+          const ftP = w._foot || { x: w.x, z: w.z };
+          [-1, 1].forEach(function (sg) {
+            for (let k = 0; k < 5; k++) {
+              const pl = sg * (topW * 0.5 + 0.26 + rng91() * 0.95), ps = -0.15 + rng91() * 0.55;
+              d91Pebble(ftP.x + dir.x * ps + side.x * pl, ftP.z + dir.z * ps + side.z * pl, 0.10 + rng91() * 0.11);
+            }
+            const bx = ftP.x + side.x * sg * (topW * 0.5 + 0.5 + rng91() * 0.2) - dir.x * 0.1;
+            const bz = ftP.z + side.z * sg * (topW * 0.5 + 0.5 + rng91() * 0.2) - dir.z * 0.1;
+            if (d91Ground(bx, bz, 0.1) != null) {
+              for (let k = 0; k < 3; k++) {
+                const a = k / 3 * Math.PI * 2 + rng91() * 0.6;
+                bladeSpots.push({ x: bx + Math.cos(a) * 0.09, z: bz + Math.sin(a) * 0.09, y: d91Ground(bx, bz, 0.05) - 0.05,
+                  s: 0.7 + rng91() * 0.45, ry: rng91() * Math.PI * 2, tilt: (rng91() - 0.5) * 0.4 });
+              }
+            }
+          });
+          /* ④ 상부 물길 가장자리 수초(연못→턱) */
+          if (w._upDraw && w._upDraw.length > 3) {
+            const upP = w._upDraw;
+            for (let k = 1; k < upP.length - 1; k += 2) {
+              const sg = (k % 4 === 1) ? 1 : -1;
+              const px = upP[k].x + side.x * sg * (topW * 0.5 + 0.34 + rng91() * 0.2);
+              const pz = upP[k].z + side.z * sg * (topW * 0.5 + 0.34 + rng91() * 0.2);
+              const gy = d91Ground(px, pz, 0.08);
+              if (gy == null) continue;
+              if (rng91() < 0.65) {
+                for (let q = 0; q < 2; q++) bladeSpots.push({ x: px + (rng91() - 0.5) * 0.18, z: pz + (rng91() - 0.5) * 0.18,
+                  y: gy - 0.05, s: 0.72 + rng91() * 0.4, ry: rng91() * Math.PI * 2, tilt: (rng91() - 0.5) * 0.4 });
+              } else if (rng91() < 0.5) {
+                pebbleSpots.push({ x: px, z: pz, y: gy + 0.5 * 0.16 * 0.55 - 0.03, s: 0.12 + rng91() * 0.08, ry: rng91() * Math.PI * 2, tone: rng91() });
+              }
+            }
+          }
+        });
+      } catch (eD91) { try { WF_ROOT.userData.wf91decoErr = String(eD91 && eD91.stack || eD91); } catch (eD91b) { } }
       /* 이끼 바위 — 둥근 구 모양, 이끼 낀 초록빛 돌 */
       if (rockSpots.length) {
         const rg = new THREE.SphereGeometry(0.5, 9, 7);
@@ -36754,6 +37358,25 @@ window.GLBCHAR = (function () {
           m4.compose(v3, q, s3); inst.setMatrixAt(i, m4);
           const gg = 0.56 + p.green * 0.18, rr = 0.30 + (1 - p.green) * 0.16, bb = 0.24 + p.green * 0.08;
           cc.setRGB(rr * p.tint, gg * p.tint, bb * p.tint); inst.setColorAt(i, cc);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        WF_ROOT.add(inst);
+      }
+      /* 91차 — 조약돌(작은 자갈) 인스턴스 */
+      if (typeof pebbleSpots !== 'undefined' && pebbleSpots.length) {
+        const pg2 = new THREE.SphereGeometry(0.5, 6, 5);
+        pg2.scale(1, 0.55, 1);
+        const pm2 = new THREE.MeshToonMaterial({ color: 0xFFFFFF });
+        const inst = new THREE.InstancedMesh(pg2, pm2, pebbleSpots.length);
+        inst.name = 'wf-pebbles'; inst.userData.noHalo = 1;
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), cc = new THREE.Color();
+        pebbleSpots.forEach(function (p, i) {
+          eu.set(0, p.ry, 0); q.setFromEuler(eu);
+          v3.set(p.x, p.y, p.z); s3.set(p.s * 1.25, p.s, p.s);
+          m4.compose(v3, q, s3); inst.setMatrixAt(i, m4);
+          const g = 0.44 + p.tone * 0.24;
+          cc.setRGB(g * 1.04, g * 0.98, g * 0.90); inst.setColorAt(i, cc);
         });
         inst.instanceMatrix.needsUpdate = true;
         if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
@@ -65508,7 +66131,140 @@ window.GLBCHAR = (function () {
     },
     leave: function () { leaveInterior(); },
     debug: {
-      /* ══════════ 7C 검증용 ══════════ */
+      /* ══════════ 91차 검증용 — 폭포 15곳 5종 자연화 수치 ══════════ */
+      d91: {
+        falls: function () {
+          const out = [];
+          const list = W.waterfalls || [];
+          let mesh = null;
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) { if (m.name === 'wf-water' && !mesh) mesh = m; });
+          const wa = mesh && mesh.geometry && mesh.geometry.attributes.position ? mesh.geometry.attributes.position.array : null;
+          list.forEach(function (w, i) {
+            const EL = w._lip || w.lip, ELY = (w._lipY != null) ? w._lipY : w.topY;
+            const dir = w.dir, side = { x: -dir.z, z: dir.x };
+            const wet = (w.baseY <= SEA + 0.25);
+            const baseW = wet ? SEA : (w.baseY + 0.02);
+            const gf = w._geoWaterFull || w._geoWater;
+            const r = { i: i, island: w.island || null, trough: w._trough || null,
+              troughErr: w._troughErr || null, rockwallErr: w._rockwallErr || null,
+              rockwall: w._rockwall || null, topW: +(w._topW || 0).toFixed(2) };
+            let legacy = null, fullEnd = null, row26 = null;
+            if (w._dbgS && w._dbgS.s) {
+              const d = w._dbgS, col = d.cols >> 1;
+              const rr = 26;
+              if (rr < d.rows) {
+                const s26 = d.s[rr][col], lat26 = d.lat[rr] || 0;
+                const x = EL.x + dir.x * s26 + side.x * lat26, z = EL.z + dir.z * s26 + side.z * lat26;
+                row26 = { x: +x.toFixed(2), z: +z.toFixed(2), y: +(d.y[rr] + d.lift).toFixed(2), s: +s26.toFixed(2), lat: +lat26.toFixed(2) };
+                if (w._foot) legacy = +Math.hypot(x - w._foot.x, z - w._foot.z).toFixed(2);
+              }
+              const rl = d.rows, sl = d.s[rl][col], latl = d.lat[rl] || 0;
+              const xe = EL.x + dir.x * sl + side.x * latl, ze = EL.z + dir.z * sl + side.z * latl;
+              if (w._foot) fullEnd = +Math.hypot(xe - w._foot.x, ze - w._foot.z).toFixed(2);
+            }
+            r.legacyFootGap = legacy; r.row26 = row26; r.fullEndGap = fullEnd;
+            r.foot = w._foot ? { x: +w._foot.x.toFixed(2), z: +w._foot.z.toFixed(2), y: +w._foot.y.toFixed(2) } : null;
+            if (wa && gf && gf.rows) {
+              const R = gf.rows, C = gf.cols;
+              let n = 0, buried = 0, poke = 0, flt = 0, maxBur = 0, minMar = 9, maxFlt = 0, worstB = null, worstP = null, worstF = null, under = 0;
+              for (let rr = 0; rr < R; rr++) for (let cc = 0; cc < C; cc++) {
+                const o = (gf.a + rr * C + cc) * 3;
+                const x = wa[o], y = wa[o + 1], z = wa[o + 2];
+                if (!isFinite(x)) continue;
+                /* 수면 근처(수면 위 0.22m 아래)는 물보라·물거품 띠가 덮는 자리라 제외하고 센다 */
+                if (y < baseW + 0.22) { under++; continue; }
+                const gy = surfaceY(x, z);
+                const d = y - gy; n++;
+                if (d < -0.05) buried++;
+                if (d < 0.03) { poke++; if (d < minMar) { minMar = d; worstP = { r: rr, c: cc, d: +d.toFixed(2), x: +x.toFixed(1), z: +z.toFixed(1) }; } }
+                if (d > 0.62) { flt++; if (d > maxFlt) { maxFlt = d; worstF = { r: rr, c: cc, d: +d.toFixed(2), x: +x.toFixed(1), z: +z.toFixed(1) }; } }
+                if (-d > maxBur) { maxBur = -d; worstB = { r: rr, c: cc, d: +d.toFixed(2), x: +x.toFixed(1), z: +z.toFixed(1) }; }
+              }
+              r.sheet = { n: n, buried: buried, poke: poke, float: flt, maxBuried: +maxBur.toFixed(2), minMargin: +minMar.toFixed(2),
+                maxFloat: +maxFlt.toFixed(2), worstP: worstP, worstB: worstB, worstF: worstF, under: under };
+            }
+            out.push(r);
+          });
+          return out;
+        },
+        hideRW: function (on) {
+          let n = 0;
+          if (WF_ROOT) WF_ROOT.children.forEach(function (m) { if (m.name === 'wf-rockwall') { m.visible = !on; n++; } });
+          return n;
+        },
+        ud: function () {
+          const o = { root: null, kids: [] };
+          try { o.ud = WF_ROOT ? WF_ROOT.userData : null; } catch (e) { o.e = '' + e; }
+          try { o.wfb = Object.keys(WFB).map(function (k) { return k + ':' + (WFB[k].p.length / 3); }); } catch (e2) {}
+          try { o.kids = WF_ROOT ? WF_ROOT.children.map(function (m) { return m.name + '/' + (m.isMesh ? (m.geometry.attributes.position ? m.geometry.attributes.position.count : -1) : 'grp'); }) : []; } catch (e3) {}
+          return o;
+        },
+        dbgS: function (i) {
+          const w = (W.waterfalls || [])[i || 0]; if (!w || !w._dbgS) return null;
+          const d = w._dbgS, EL = w._lip || w.lip, dir = w.dir, side = { x: -dir.z, z: dir.x };
+          const col = d.cols >> 1, out = [];
+          for (let r = 0; r < d.rows; r++) {
+            const s = d.s[r][col], lat = d.lat[r] || 0;
+            const x = EL.x + dir.x * s + side.x * lat, z = EL.z + dir.z * s + side.z * lat;
+            const y = d.y[r] + d.lift;
+            out.push({ r: r, s: +s.toFixed(2), lat: +lat.toFixed(2), y: +y.toFixed(2), x: +x.toFixed(2), z: +z.toFixed(2),
+              gy: +surfaceY(x, z).toFixed(2), d: +(y - surfaceY(x, z)).toFixed(2), wet: !!W.isWater(x, z) });
+          }
+          return { rows: d.rows, cols: d.cols, lift: d.lift, rowsData: out };
+        },
+        rockwall: function () {
+          let mesh = null;
+          (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) { if (m.name === 'wf-rockwall') mesh = m; });
+          if (!mesh) return null;
+          const a = mesh.geometry.attributes.position.array;
+          const colA = mesh.geometry.attributes.color.array;
+          let flt = 0, maxFlt = -9, maxBur = -9;
+          for (let k = 0; k < a.length; k += 3) {
+            const gy = surfaceY(a[k], a[k + 2]);
+            const d = a[k + 1] - gy;
+            if (d > maxFlt) maxFlt = d;
+            if (d > 0.22) flt++;
+            if (-d > maxBur) maxBur = -d;
+          }
+          return { n: a.length / 3, float: flt, maxFloat: +maxFlt.toFixed(2), maxBuried: +maxBur.toFixed(2),
+            hasColor: colA.length === a.length, matColor: '#' + mesh.material.color.getHexString(), vertColors: !!mesh.material.vertexColors };
+        },
+        info: function () {
+          return {
+            ver: (typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : null),
+            troughs: (W.waterfalls || []).map(function (w) { return w._trough || null; }),
+            errs: (W.waterfalls || []).map(function (w) { return { te: w._troughErr || null, re: w._rockwallErr || null, le: w._lipErr || null, tu: w._troughErr || null }; }),
+            decoData: (WF_ROOT ? WF_ROOT.userData.wf91deco : null)
+          };
+        },
+        deco: function () {
+          const names = ['wf-mossRocks', 'wf-ferns', 'wf-bushes', 'wf-waterPlants', 'wf-edgeFlowers', 'wf-pondLeafClumps', 'wf-pondBushes', 'wf-lilyPads', 'wf-lilyFlowers', 'wf-shoulders', 'wf-pebbles', 'wf-lipRocks', 'wf-lipPebbles'];
+          const res = { groups: {}, float: 0, total: 0, maxGap: -9, worst: null };
+          if (!WF_ROOT) return res;
+          const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+          WF_ROOT.children.forEach(function (mesh) {
+            if (!mesh || names.indexOf(mesh.name) < 0 || !mesh.geometry || !mesh.isInstancedMesh) return;
+            mesh.geometry.computeBoundingBox();
+            const bb = mesh.geometry.boundingBox;
+            const g = { n: 0, float: 0, list: [] };
+            for (let i = 0; i < mesh.count; i++) {
+              mesh.getMatrixAt(i, m4); m4.decompose(pos, q, sc);
+              if (Math.abs(sc.x) + Math.abs(sc.y) + Math.abs(sc.z) < 1e-5) continue;
+              g.n++; res.total++;
+              const bottom = pos.y + bb.min.y * sc.y;
+              const gy = surfaceY(pos.x, pos.z);
+              const gapv = +(bottom - gy).toFixed(3);
+              const fy = (mesh.name === 'wf-lilyPads' || mesh.name === 'wf-lilyFlowers' || mesh.name === 'wf-pebbles' || mesh.name === 'wf-lipPebbles');
+              const floated = !fy && gapv > 0.20;
+              if (gapv > res.maxGap) { res.maxGap = gapv; res.worst = { n: mesh.name, x: +pos.x.toFixed(1), z: +pos.z.toFixed(1), gap: gapv }; }
+              if (floated) { g.float++; res.float++; if (g.list.length < 4) g.list.push({ x: +pos.x.toFixed(1), z: +pos.z.toFixed(1), gap: gapv }); }
+            }
+            res.groups[mesh.name] = g;
+          });
+          return res;
+        }
+      },
+      /* ══════════════ 7C 검증용      /* ══════════ 7C 검증용 ══════════ */
       d7c: {
         fxState: function () {
           return { hitstop: +(POKO_FX.hitstop || 0).toFixed(3), shake: +(POKO_FX.shake || 0).toFixed(3),
@@ -66926,7 +67682,17 @@ window.GLBCHAR = (function () {
             }
             let sheet0 = null, sheetN = null;
             const gw = w._geoWater;
-            if (gw) {
+            /* 91차 — 열 수가 16칸으로 바뀌어 _geoWater(옛 11칸 안내) 대신 실제 줄 표(_dbgS)에서
+               같은 자리(위 끝·아래에서 26번째 줄 = 기존 27행의 가운데)를 읽는다 */
+            if (w._dbgS && w._dbgS.s) {
+              const dirW = w.dir, sideW = { x: -dirW.z, z: dirW.x }, dS = w._dbgS, colC = dS.cols >> 1;
+              const ptOf = function (r) {
+                const sv = dS.s[r][colC], lat = dS.lat[r] || 0;
+                return { x: EL.x + dirW.x * sv + sideW.x * lat, y: dS.y[r] + dS.lift, z: EL.z + dirW.z * sv + sideW.z * lat, w: dS.w[r] };
+              };
+              sheet0 = ptOf(0);
+              sheetN = ptOf(Math.min(26, dS.rows));
+            } else if (gw) {
               let mesh = null;
               (WF_ROOT ? WF_ROOT.children : []).forEach(function (m) { if (m.name === 'wf-water' && !mesh) mesh = m; });
               if (mesh) {
@@ -71534,6 +72300,7 @@ window.GLBCHAR = (function () {
     views: [],
     expected: [],            // 우리가 부른 history.back() 이 만든 popstate 시각(모달 닫기 → 뒤로가기 기록 맞추기)
     resume: {},
+    mainAt: 0,               // 91차 — 게임 메인(뿌요&테트리스 모드 선택)에 막 돌아온 시각(연속 뒤로가기 흡수)
 
     game: function (mode) {
       if (mode === 'poko') return window.POKO;
@@ -71541,7 +72308,25 @@ window.GLBCHAR = (function () {
       if (mode === 'puzzle') return window.PUZZLE;
       return null;
     },
-    label: function (mode) { return { poko: '포코피아', violet: '테라 배틀', puzzle: '퍼즐' }[mode] || mode; },
+    label: function (mode) { return { poko: '포코피아', violet: '테라 배틀', puzzle: '퍼즐', mario: '마리오' }[mode] || mode; },
+    /* 91차 — 마리오(iframe)도 같은 뒤로가기 가드 안에 둔다: 뒤로가기는 마리오 화면 안에서만 머물고
+       허브(게임 랜드)나 바깥 페이지로 나가지 않는다. 나가기는 🏠 홈으로/나가기 버튼으로만. */
+    enterMario: function () {
+      this.mode = 'mario'; this.views = []; this.mainAt = Date.now();
+      try { history.pushState({ nav: 0, app: 'game', mode: 'mario' }, ''); } catch (e) { }
+      syncHomeBtn();
+    },
+    marioBack: function () {
+      /* iframe 안쪽에 뒤로가기 신호를 보낸다(마리오 쪽이 듣고 있으면 하위 메뉴를 닫는다) */
+      try {
+        const fr = document.getElementById('mario-frame');
+        if (fr && fr.contentWindow) {
+          try { fr.contentWindow.postMessage({ type: 'pickle-back' }, '*'); } catch (e1) { }
+          try { fr.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true })); } catch (e2) { }
+        }
+      } catch (e) { }
+      return true;
+    },
 
     begin: function (mode) {
       this.mode = mode;
@@ -71618,6 +72403,8 @@ window.GLBCHAR = (function () {
        모두 닫고 지금 플레이 화면으로 돌아가 계속 플레이한다. 게임은 끄지 않는다. */
     onBack: function () {
       if (!this.mode) return false;
+      /* 91차 — 마리오: 뒤로가기는 마리오 화면 안에서만 머문다(허브·바깥으로 절대 나가지 않음) */
+      if (this.mode === 'mario') { this.marioBack(); return true; }
       /* 22차 — 설정창·모달이 열려 있으면 그것만 닫고 지금 화면(플레이/게임 메인)에 머문다.
          (예전에는 퍼즐 메인에서 설정창을 연 채 뒤로가기를 누르면 설정창이 뜬 채 3게임 선택으로 나갔다) */
       if (window.PUZZLE && PUZZLE.closeTop) {
@@ -71626,8 +72413,10 @@ window.GLBCHAR = (function () {
         if (had) { this.views.length = 0; anchor(); return true; }
       }
       /* 25차: 뿌요&테트리스 '자체 메인'(모드 선택)에서 뒤로가기는 3게임 선택으로 나간다.
-         진행 중인 판에서는 이탈하지 않고 일시정지/모드 선택으로만 돌아간다(PUZZLE.closeAll). */
+         진행 중인 판에서는 이탈하지 않고 일시정지/모드 선택으로만 돌아간다(PUZZLE.closeAll).
+         91차 — 방금 플레이에서 메인으로 돌아온 직후의 연속 뒤로가기는 흡수해 허브로 바로 튕기지 않게 한다 */
       if (this.mode === 'puzzle' && window.PUZZLE && PUZZLE.atSetup && PUZZLE.atSetup()) {
+        if (Date.now() - (this.mainAt || 0) < 650) { anchor(); return true; }
         this.quitToModes();
         return true;
       }
@@ -71638,13 +72427,118 @@ window.GLBCHAR = (function () {
         else if (g && g.closeTop) closed = g.closeTop();
       } catch (e) { closed = false; }
       this.views.length = 0;                   // 화면 기록을 플레이 화면 깊이로 맞춘다
-      if (closed) return true;
+      if (closed) {
+        /* 플레이 → 게임 메인으로 막 돌아왔을 때: 연속 뒤로가기 흡수 시각을 남긴다 */
+        if (this.mode === 'puzzle' && window.PUZZLE && PUZZLE.atSetup && PUZZLE.atSetup()) this.mainAt = Date.now();
+        return true;
+      }
       /* 이미 플레이 화면 — 뒤로가기로 게임을 끄거나 홈으로 나가지 않는다 */
       UI.toast && UI.toast('⏎ 하던 곳에서 계속해요 — 그만하려면 🏠 홈으로');
       return true;
     }
   };
   window.NAV = NAV;
+
+  /* ══════ 91차 — 도감 연동 다리(POKEDEX): 포코피아 주민·친밀도, 테라 배틀(바이올렛) 잡은 포켓몬을
+     '리코와 로드의 모험' 도감(STORE.state.dex)과 전국도감(fullSeen)으로 모은다. ══════ */
+  window.POKEDEX = (function () {
+    const S = window.STORE;
+    if (!S) return null;
+    let nmNo = null, idCache = {};
+    function nameNo() {
+      if (nmNo) return nmNo;
+      nmNo = {};
+      (window.SPECIES_FULL || []).forEach(function (sp) { if (sp && sp.k) nmNo[sp.k] = sp.i; });
+      return nmNo;
+    }
+    function noOfKey(k) {
+      if (k == null) return 0;
+      const m = /^s(\d+)$/.exec(String(k)); if (m) return +m[1];
+      const dsp = S.DEX.find(function (x) { return x.id === k; });
+      if (dsp) { const n = nameNo()[dsp.name]; return n || dsp.no || 0; }
+      const pk = (window.POKOPIA_BY_ID || {})[k];
+      if (pk && pk.k) { const n = nameNo()[pk.k]; if (n) return n; }
+      const fs = (window.SPECIES_FULL || []).find(function (x) { return x.id === k || x.n === k; });
+      if (fs) return fs.i;
+      return 0;
+    }
+    function idOfNo(no) {
+      if (!no) return null;
+      if (idCache[no] !== undefined) return idCache[no];
+      let sp = S.DEX.find(function (x) { return x.no === no; });
+      if (!sp) {
+        const f = (window.SPECIES_FULL_BY_NO || {})[no];
+        if (f && f.k) sp = S.DEX.find(function (x) { return x.name === f.k; });
+      }
+      idCache[no] = sp ? sp.id : null;
+      return idCache[no];
+    }
+    function ensure() {
+      const st = S.state;
+      if (!st.dex) st.dex = {};
+      if (!st.fullSeen) st.fullSeen = {};
+      return st;
+    }
+    let dirty = false;
+    function addNo(no) {
+      if (!no) return;
+      const st = ensure();
+      if (!st.fullSeen['s' + no]) { st.fullSeen['s' + no] = true; dirty = true; }
+      const id = idOfNo(no);
+      if (id && !st.dex[id]) {
+        st.dex[id] = true;
+        if (!Array.isArray(st.newDex)) st.newDex = [];
+        st.newDex.push(id);
+        if (st.newDex.length > 40) st.newDex.shift();
+        dirty = true;
+      }
+    }
+    function pull(save) {
+      try {
+        const st = ensure();
+        /* 2D 에서 이미 잡은 종 → 전국도감 표시도 켠다 */
+        Object.keys(st.dex).forEach(function (k) {
+          if (!st.dex[k]) return;
+          const sp = S.DEX.find(function (x) { return x.id === k; });
+          if (sp && sp.no && !st.fullSeen['s' + sp.no]) { st.fullSeen['s' + sp.no] = true; dirty = true; }
+        });
+        /* 테라 배틀(바이올렛): 잡은 포켓몬 */
+        try {
+          const b = window.BATTLE && window.BATTLE.state ? window.BATTLE.state() : null;
+          if (b && b.caught) Object.keys(b.caught).forEach(function (k) {
+            if (b.caught[k]) addNo(noOfKey(k));
+          });
+        } catch (eB) { }
+        /* 포코피아: 주민 · 친밀도(friends) · 친구 목록 */
+        try {
+          const p = window.POKO && window.POKO.state ? window.POKO.state() : null;
+          if (p) {
+            (p.villagers || []).forEach(function (k) { addNo(noOfKey(k)); });
+            Object.keys(p.bond || {}).forEach(function (k) { if (p.bond[k] > 0) addNo(noOfKey(k)); });
+            if (Array.isArray(p.friends)) p.friends.forEach(function (f) { addNo(noOfKey(f && (f.id || f))); });
+            else if (p.friends && typeof p.friends === 'object') Object.keys(p.friends).forEach(function (k) { if (p.friends[k]) addNo(noOfKey(k)); });
+          }
+        } catch (eP) { }
+        if (dirty && (save !== false)) {
+          dirty = false;
+          try { S.save && S.save(); } catch (eS) { }
+          try { if (window.POKO && POKO.state && window.STORE === S) { } } catch (eS2) { }
+        }
+      } catch (e) { }
+    }
+    function hasFull(no, ko) {
+      const st = S.state; if (!st) return false;
+      if (st.fullSeen && st.fullSeen['s' + no]) return true;
+      let id = idOfNo(no);
+      if (!id && ko) { const sp = S.DEX.find(function (x) { return x.name === ko; }); id = sp ? sp.id : null; }
+      return !!(id && st.dex && st.dex[id]);
+    }
+    function fullCount() {
+      const st = S.state; if (!st || !st.fullSeen) return 0;
+      return Object.keys(st.fullSeen).filter(function (k) { return st.fullSeen[k]; }).length;
+    }
+    return { pull: pull, hasFull: hasFull, fullCount: fullCount, idOfNo: idOfNo, noOfKey: noOfKey };
+  })();
 
   /* 기록 고정(anchor) — 뒤로가기가 일어나면 지금 깊이의 상태를 다시 밀어 넣는다.
      이렇게 하지 않으면 모달을 몇 번 닫는 사이 기록이 게임 입장 지점 아래로 흘러내려
