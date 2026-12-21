@@ -863,7 +863,7 @@ body.gate-open{overflow:hidden}
   <div class="tb-right">
     <span class="streak-chip zero" id="streakChip">🔥 <b>0</b>일</span>
     <span class="save-state" id="saveState"></span>
-    <button class="btn sm" data-act="guide" title="이 스케줄러 사용법을 한눈에 보기">❓ 사용법</button>
+    <button class="btn sm" data-act="guide">❓ 사용법</button>
     <button class="btn sm" data-act="print">🖨 인쇄</button>
   </div>
 </header>
@@ -990,7 +990,7 @@ body.gate-open{overflow:hidden}
       <div class="memo-box">
         <label for="memoInput">📝 오늘의 메모 <span class="tag" id="memoSavedTag" hidden>저장됨</span></label>
         <textarea id="memoInput" placeholder="오늘 공부하면서 느낀 점, 내일 보완할 부분, 칭찬 한마디를 적어두세요."></textarea>
-        <div class="memo-hint" id="memoHint">입력하면 자동으로 저장됩니다.</div>
+        <div class="memo-hint" id="memoHint"></div>
       </div>
     </div>
     <div class="panel no-print" id="dayQuickPanel"></div>
@@ -1122,17 +1122,6 @@ body.gate-open{overflow:hidden}
         </div>
       </div>
     </div>
-    <div class="panel">
-      <div class="guide">
-        <b>이렇게 쓰면 됩니다</b>
-        <ol>
-          <li><b>자동 진도표 복사</b>를 누르면 지금 자동으로 만들어진 계획이 편집 가능한 항목으로 옮겨집니다. 그중 일부만 고쳐도 됩니다.</li>
-          <li>과목과 단원을 적고 <b>요일 반복</b>을 고르면 그 요일마다 자동으로 체크리스트가 생깁니다. (특정일을 고르면 아래 요일 칸에서 직접 선택)</li>
-          <li>오른쪽 목록에서 <b>▲▼로 순서</b>를 바꾸고, ✏️로 수정하고, 🗑으로 삭제할 수 있습니다.</li>
-          <li>일간 체크리스트 탭에서도 그날 항목을 바로 추가할 수 있습니다.</li>
-        </ol>
-      </div>
-    </div>
   </section>
 
   <!-- ═══════ 방학 집중 ═══════ -->
@@ -1144,15 +1133,15 @@ body.gate-open{overflow:hidden}
   <section class="view" id="view-data">
     <div class="split-2">
       <div class="panel">
-        <div class="panel-head"><div><h2>💾 저장 상태</h2><p class="hint">모든 입력은 이 브라우저에 자동 저장됩니다</p></div></div>
+        <div class="panel-head"><div><h2>💾 저장 상태</h2></div></div>
         <dl class="kv" id="dataStats"></dl>
       </div>
       <div class="panel">
-        <div class="panel-head"><div><h2>☁️ 기기 간 자동 동기화</h2><p class="hint">공부 아지트·스케줄러 기록을 다른 기기와 자동으로 맞춰 줘요</p></div></div>
+        <div class="panel-head"><div><h2>☁️ 기기 간 자동 동기화</h2></div></div>
         <div id="syncPanelBody"></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><div><h2>🔁 JSON 내보내기 / 가져오기</h2><p class="hint">백업·다른 기기 이동·교육과정 업데이트</p></div></div>
+        <div class="panel-head"><div><h2>🔁 JSON 내보내기 / 가져오기</h2></div></div>
         <div class="form-actions" style="margin-top:0">
           <button type="button" class="btn primary" data-act="export-json">⬇ 전체 내보내기</button>
           <button type="button" class="btn" data-act="export-curriculum">📚 교육과정만 내보내기</button>
@@ -1160,11 +1149,11 @@ body.gate-open{overflow:hidden}
         </div>
         <div class="file-drop mt12" id="fileDrop">
           <b>불러올 JSON 파일</b><br>
-          내보낸 파일을 끌어다 놓거나 <b>JSON 가져오기</b> 버튼을 누르세요.<br>
+          내보낸 파일을 끌어다 놓으세요.<br>
           <span style="font-size:11px">가져오면 현재 계획·체크 기록은 파일 내용으로 바뀝니다.</span>
         </div>
         <div class="radio-row" style="margin-top:10px">
-          <label style="font-size:11.5px"><input type="checkbox" id="chkCurrImport" checked> 교육과정 데이터도 함께 가져오기 (매년 3월 업데이트용)</label>
+          <label style="font-size:11.5px"><input type="checkbox" id="chkCurrImport" checked> 교육과정 데이터도 함께 가져오기</label>
         </div>
         <input type="file" id="fileInput" accept="application/json,.json" hidden>
       </div>
@@ -1179,19 +1168,9 @@ body.gate-open{overflow:hidden}
       <div class="scroll-x" id="currTable"></div>
     </div>
     <div class="panel">
-      <div class="panel-head"><div><h2>🧭 사용 안내</h2></div></div>
-      <div class="guide">
-        <b>① 자동 추천</b> — 학년·학기·월과 하루 목표 시간만 고르면 2022 개정 교육과정의 과목·단원을 그 달 평일과 주말에 맞춰 자동으로 배분합니다. 진도는 평일에, 주말에는 주간 복습과 오답 정리로 구성됩니다. 하루 목표 시간을 바꾸면 화면 위쪽에 <b>🔄 지금 바로 진도표에 반영</b> 버튼이 떠서, 어느 화면에 있든 한 번에 적용할 수 있습니다. (체크한 기록이 있으면 먼저 확인을 받아요)
-        <br><b>② 스스로 짜기</b> — 자동 계획을 복사해 일부만 고치거나, 과목·단원·반복 요일을 직접 정해 내 계획을 만듭니다.
-        <br><b>③ 방학 집중</b> — 여름·겨울방학을 고르면 오전 핵심과목 선행·심화 블록, 오후 취약단원 오답·독서논술·영어 블록으로 짜인 집중 루틴과 시간표가 생성됩니다. 예습·복습 비율도 조절할 수 있습니다.
-        <br><b>④ 인쇄</b> — 각 화면의 🖨 인쇄 버튼을 누르면 현재 화면이 A4 한 장에 맞게 인쇄됩니다.
-        <br><b>⑤ 공부 아지트 연동</b> — 오늘 미션의 <b>국어·수학·영어·사회·과학</b>은 「재민이의 공부 아지트」에서 그 과목 학습(단원 학습 마침·강의·시험 채점·독서 논술·영어 전화)을 마치면 <b>자동으로 체크</b>됩니다. 오늘 미션을 100% 마치면 게임 입장 코드가 팝업으로 열립니다. 음악·미술·체육·도덕·자기주도처럼 아지트에 없는 과목은 직접 체크할 수 있어요.
-      </div>
-    </div>
-    <div class="panel">
       <div class="danger-zone">
         <h3>⚠️ 데이터 초기화</h3>
-        <p>계획·체크 기록·메모가 모두 지워집니다. 되돌릴 수 없으니 먼저 JSON으로 내보내 두세요.</p>
+        <p>계획·체크 기록·메모가 모두 지워지고 되돌릴 수 없습니다.</p>
         <button type="button" class="btn danger" data-act="reset-all">모든 데이터 삭제</button>
       </div>
     </div>
@@ -2703,7 +2682,7 @@ function renderReward(){
         (info.issued ? '' : `<div class="cp-form"><input type="text" id="couponLabel" maxlength="40" placeholder="이번 주 보상 내용 (비우면 ‘자유시간 30분’)" aria-label="이번 주 보상 내용"><button type="button" class="btn sm primary" data-act="coupon-issue">🎁 이번 주 쿠폰 받기</button></div>`)
       : `<div class="rw-lock">🔒 이번 주 ${info.need || 8}개 이상을 마치고 오늘까지 미션의 ${REWARD_GOAL}%를 넘으면 보상 쿠폰이 열려요. (지금 ${info.done}개 · ${info.pct}%)</div>`;
     week.innerHTML = `<div class="panel-head"><div><h2>🎁 주간 달성 게이지 · 보상 쿠폰함</h2>
-        <p class="hint">할 일을 체크할 때마다 게이지가 올라가요. 받은 쿠폰은 실제로 보상을 줬을 때 ‘사용’을 눌러 주세요.</p></div></div>` +
+        <p class="hint">받은 쿠폰은 보상을 줬을 때 ‘사용’을 누르세요.</p></div></div>` +
       gauge + box +
       `<div style="margin-top:12px"><b class="small">🎁 보상 쿠폰함</b>${couponsHtml()}${couponFormHtml()}</div>`;
   }
@@ -2806,7 +2785,7 @@ function renderTimer(){
   const f = (t.focus && t.focus.day === todayISO()) ? t.focus : null;
   const focusLink = f && isAizitSubject(f.subject) ? `<a class="btn sm no-print" href="./study.html?subject=${encodeURIComponent(subjectFamily(f.subject))}" target="_blank" rel="noopener">📚 아지트에서 ${esc(subjectFamily(f.subject))} 보기</a>` : '';
   el.innerHTML = `<div class="panel-head" style="margin-bottom:9px"><div><h2>⏱ 집중 타이머</h2>
-      <p class="hint">${f ? `🎯 <b>${esc(f.subject)}${f.unit?' · '+esc(shortUnit(f.unit)):''}</b> 미션에 맞춘 25분 집중 · 끝나면 5분 쉬어 가요.` : '미션 옆 ⏱ 버튼으로 바로 시작하거나 20분·25분을 골라 집중해요. 끝나면 5분 쉬어 가요.'}</p></div></div>
+      <p class="hint">${f ? `🎯 <b>${esc(f.subject)}${f.unit?' · '+esc(shortUnit(f.unit)):''}</b> 미션에 맞춘 25분 집중 · 끝나면 5분 쉬어 가요.` : '미션 옆 ⏱ 버튼으로 바로 시작하거나 20·25분을 고르세요.'}</p></div></div>
     <div class="tm-card">
       <div class="tm-face" id="tmFace" style="--p:${pct}%"><div class="in"><div>
         <div class="tm-clock" id="tmClock">${fmtSec(rem)}</div>
@@ -2814,7 +2793,7 @@ function renderTimer(){
       </div></div></div>
       <div class="tm-body">
         <div class="tm-title">${t.running ? (f ? '🎯 ' + esc(f.subject) + ' 집중 중 — 파트너가 함께하고 있어요' : '🦉 파트너가 옆에서 조용히 같이 공부 중') : (f ? '🎯 ' + esc(f.subject) + ' 집중을 이어서 해 볼까요?' : '집중할 시간을 골라 주세요')}</div>
-        <div class="tm-sub">${t.running ? '끝날 때까지 화면을 다른 곳에 두어도 시간은 계속 가요.' : (rem === total ? '시작을 누르면 파트너가 조용히 옆자리에 앉아 함께합니다.' : '다시 시작을 누르면 멈춘 곳부터 이어집니다.')}</div>
+        <div class="tm-sub">${t.running ? '끝날 때까지 화면을 다른 곳에 두어도 시간은 계속 가요.' : (rem === total ? '' : '다시 시작을 누르면 멈춘 곳부터 이어집니다.')}</div>
         <div class="tm-chips">
           ${TIMER_CHOICES.map(m => `<button type="button" data-act="tm-dur" data-min="${m}" class="${t.dur===m?'on':''}"${t.running?' disabled':''}>${m}분</button>`).join('')}
           <span class="tm-mini" style="margin-left:4px">오늘 <b>${t.today || 0}</b>번 집중</span>
@@ -3122,11 +3101,11 @@ function renderDday(){
     return `<div class="dd-item ${cls}"><div class="dd-badge">${examDdayText(d)}</div><div class="dd-main"><b>${esc(ex.name)}</b>`+
       `<div class="tiny muted">${fmtDateKo(ex.date, true)} · ${esc((ex.subjects||[]).join('·'))}${ex.units?' · '+esc(ex.units):''} · 자동 배분 ${n}개</div></div>`+
       `<button type="button" class="btn sm no-print" data-act="exam-del" data-id="${esc(ex.id)}">삭제</button></div>`;
-  }).join('') : '<div class="hint">아직 등록한 시험이 없어요. 시험 이름과 날짜, 대상 과목·단원을 넣으면 남은 날에 맞춰 하루 공부량을 자동으로 배분해요!</div>';
+  }).join('') : '<div class="hint">아직 등록한 시험이 없어요.</div>';
   el.innerHTML=`
     <div class="panel dd-panel">
       <div class="panel-head"><div><h2>🎯 시험 · 단원평가 D-day &amp; 자동 분배</h2>
-        <p class="hint">시험 이름 + 날짜 + 대상 과목/단원을 넣으면 남은 일수에 맞춰 하루 공부량을 스케줄러에 자동으로 배분해요.</p></div></div>
+        <p class="hint">시험을 등록하면 남은 날에 맞춰 하루 공부량을 자동으로 배분해요.</p></div></div>
       <form id="examAddForm" class="dd-form no-print" autocomplete="off">
         <div class="field"><label for="examName">시험 이름</label><input type="text" id="examName" maxlength="40" placeholder="예: 2학기 중간고사 / 3단원 단원평가"></div>
         <div class="field"><label for="examDate">시험 날짜</label><input type="date" id="examDate" min="${todayISO()}"></div>
@@ -3205,7 +3184,7 @@ function renderTenMin(){
   el.innerHTML=`
     <div class="panel ten-panel">
       <div class="panel-head"><div><h2>⏰ 시험 전날 「10분 요약 카드」</h2>
-        <p class="hint">${ex?fmtDateKo(ex.date,true)+' '+esc(ex.name)+' · '+examDdayText(d)+' — 그동안 틀렸던 문제·오답 메모·핵심 개념만 카드로 넘기며 초집중 복습!' : '시험을 등록하면 전날·당일에 이 카드로 초집중 복습을 해요. 언제든 미리보기도 할 수 있어요!'}</p></div>
+        <p class="hint">${ex?fmtDateKo(ex.date,true)+' '+esc(ex.name)+' · '+examDdayText(d)+' — 그동안 틀렸던 문제·오답 메모·핵심 개념만 카드로 넘기며 초집중 복습!' : '시험을 등록하면 전날·당일에 이 카드로 복습해요. 언제든 미리보기도 할 수 있어요!'}</p></div>
         <div class="panel-tools no-print">${linkHtml}</div></div>
       ${alertHtml}
       ${cardHtml}
@@ -3256,7 +3235,7 @@ function renderMomPanel(){
           <div class="mom-lock-ico">🔒</div>
           <div style="flex:1 1 220px;min-width:0">
             <h2>👩‍👦 엄마용 「주간 약점 · 칭찬판」</h2>
-            <p class="hint">보호자 전용 공간이에요. 마스터 코드를 넣으면 이번 주 약점과 칭찬 한 줄을 볼 수 있어요.</p>
+            <p class="hint">마스터 코드를 넣으면 이번 주 약점과 칭찬 한 줄을 볼 수 있어요.</p>
             <form id="momForm" class="mom-form" autocomplete="off">
               <input type="password" id="momCode" placeholder="마스터 코드" aria-label="마스터 코드" autocomplete="off">
               <button type="submit" class="btn primary sm">열기</button>
@@ -3322,12 +3301,12 @@ function weeklyForSync(){
 function renderSyncPanel(){
   var el=$('#syncPanelBody'); if(!el) return;
   if(!window.STUDY_SYNC){
-    el.innerHTML='<div class="sync-box off"><div class="sync-ico">☁️</div><div><b>이 기기에 자동 저장 중</b><div class="small muted" style="margin-top:3px">공부 아지트와 스케줄러 기록은 이 기기에 자동 저장돼요.</div></div></div>';
+    el.innerHTML='<div class="sync-box off"><div class="sync-ico">☁️</div><div><b>이 기기에 자동 저장 중</b></div></div>';
     return;
   }
   var st=STUDY_SYNC.status();
   if(!st.configured){
-    el.innerHTML='<div class="sync-box off"><div class="sync-ico">☁️</div><div><b>자동 동기화 연결 준비 중</b><div class="small muted" style="margin-top:3px">공부 아지트와 스케줄러 기록을 다른 기기와 저절로 맞춰 주는 기능이에요. 연결되면 이곳에서 상태를 확인할 수 있어요. 지금은 이 기기에 자동 저장돼요.</div></div></div>';
+    el.innerHTML='<div class="sync-box off"><div class="sync-ico">☁️</div><div><b>자동 동기화 연결 준비 중</b></div></div>';
     return;
   }
   var last=st.last;
@@ -3395,7 +3374,6 @@ function openGuide(){
   const body = $('#infoBody');
   if (!body) return;
   body.innerHTML = `<h3 id="infoTitle">❓ 공부 스케줄러 사용법</h3>
-    <div class="ip-sub">처음 열어도 바로 일정을 짜고, 체크·타이머·보상 쿠폰까지 쓸 수 있게 정리했어요.</div>
     <div class="ip-sec"><h4>1. 학년 · 학기 · 월 정하기</h4><p>위쪽에서 <b>학년 · 학기 · 월 · 연도</b>를 고르면 그 달의 학습 계획(진도표)이 만들어집니다. <b>하루 목표</b> 시간을 바꾸면 화면 위에 <b>🔄 지금 바로 진도표에 반영</b> 버튼이 떠요.</p></div>
     <div class="ip-sec"><h4>2. 자동 추천 · 스스로 짜기</h4><div class="ip-row">
       <b>① 자동 추천</b><div>2022 개정 교육과정의 과목·단원을 평일 진도와 주말 복습으로 알아서 배분합니다.</div>
@@ -3412,8 +3390,7 @@ function openGuide(){
     <div class="ip-sec"><h4>8. 주간 공부 · 게임 균형 리포트</h4><p><b>📊 주간 리포트</b> 탭에서 과목별 달성률, 연속 공부일, 가장 많이 오른 과목, <b>공부 vs 게임 시간 균형</b>을 한눈에 봅니다. <b>엄마용 요약 인쇄</b>로 이번 주 요약을 A4로 뽑을 수 있어요.</p></div>
     <div class="ip-sec"><h4>9. 시험 · 단원평가 D-day 자동 분배</h4><p>시험 날짜와 범위만 넣으면 남은 날에 맞춰 하루 공부량을 알아서 나눠 줍니다. 시험 전날에는 그동안 틀린 문제와 핵심 개념만 휙휙 넘겨 보는 <b>10분 요약 카드</b>가 열립니다.</p></div>
     <div class="ip-sec"><h4>10. 엄마용 「주간 약점 · 칭찬판」</h4><p><b>마스터 코드</b>를 넣으면 열리는 보호자 전용 화면입니다. 이번 주 많이 틀린 유형 3가지, 제일 많이 오른 과목, 재민이에게 건네면 좋은 <b>칭찬 한 줄</b>을 자동으로 정리해 보여 줍니다.</p></div>
-    <div class="ip-sec"><h4>11. 기기 간 자동 동기화</h4><p>공부 아지트와 스케줄러 기록을 한 번 연결해 두면 폰·태블릿·PC 어디서 체크해도 자동으로 맞춰집니다. 연결 상태와 마지막 동기화 시각은 <b>☁️ 기기 간 자동 동기화</b> 칸에서 확인하고, 필요할 때 <b>지금 동기화</b>를 누르세요.</p></div>
-    <div class="ip-sec"><h4>12. 보관함 · 인쇄</h4><p>모든 기록은 이 브라우저에 자동 저장되고, 보관함의 JSON 백업으로 안전하게 옮길 수 있어요. 각 탭의 🖨 인쇄는 A4 한 장에 맞춰 나옵니다.</p></div>`;
+    <div class="ip-sec"><h4>11. 보관함 · 인쇄</h4><p>보관함에서 JSON으로 백업하거나 다른 기기로 옮길 수 있고, 각 탭의 🖨 인쇄는 A4 한 장에 맞춰 나옵니다.</p></div>`;
   document.getElementById('infoPopup').classList.add('show');
   document.body.classList.add('gate-open');
 }
@@ -3790,7 +3767,7 @@ function renderDay(keepMemo){
   renderGameGate(date, st);
   if (keepMemo !== false){
     $('#memoInput').value = state.memos[date] || '';
-    $('#memoHint').textContent = state.memos[date] ? '저장된 메모를 불러왔어요.' : '입력하면 자동으로 저장됩니다.';
+    $('#memoHint').textContent = state.memos[date] ? '저장된 메모를 불러왔어요.' : '';
     $('#memoSavedTag').hidden = true;
   }
   renderQuickAdd(plan);
@@ -3906,7 +3883,7 @@ function renderQuickAdd(plan){
   const el = $('#dayQuickPanel');
   if (plan.source !== 'manual'){
     el.innerHTML = `<div class="panel-head" style="margin-bottom:6px"><div><h2>➕ 이 날에 항목 추가</h2>
-      <p class="hint">지금은 자동 진도표 모드예요. 직접 고치려면 <b>스스로 짜기</b>로 바꾸면 자동 계획이 편집용으로 복사됩니다.</p></div>
+      <p class="hint">직접 고치려면 스스로 짜기로 전환하세요.</p></div>
       <div class="panel-tools"><button type="button" class="btn sm primary" data-act="set-mode" data-mode="manual">스스로 짜기로 전환</button></div></div>`;
     return;
   }
@@ -4029,7 +4006,7 @@ function renderBuild(){
   const totalMin = sum(tasks.map(t=>Number(t.minutes)||0));
   const activeDays = new Set(tasks.map(t=>t.date)).size;
   $('#buildHint').textContent = plan.source === 'auto'
-    ? '지금은 자동 진도표를 쓰고 있어요. 아래 목록은 스스로 짜기용으로 따로 보관됩니다.'
+    ? '자동 진도표 사용 중 — 아래 목록은 스스로 짜기용입니다.'
     : `${gradeLabel(plan.grade)} · ${TERM_LABEL[plan.term]} · ${b.y}년 ${b.m}월`;
   $('#buildSummary').innerHTML = `
     <span>내 항목 <b>${groups.length}</b>개</span>
@@ -4157,7 +4134,7 @@ function renderVacation(){
 
   <div class="panel no-print">
     <div class="panel-head" style="margin-bottom:0">
-      <div><h2>⚙️ 방학 집중 설정</h2><p class="hint">비율을 바꾸면 오전·오후 블록 구성이 달라집니다.</p></div>
+      <div><h2>⚙️ 방학 집중 설정</h2></div>
       <div class="panel-tools">
         <label class="set-field"><span>예습·복습</span>
           <select id="selRatio2">
@@ -4304,7 +4281,6 @@ function renderData(){
   try { bytes = new TextEncoder().encode(JSON.stringify(state)).length; } catch(e){ bytes = 0; }
   const cur = curriculum();
   $('#dataStats').innerHTML = `
-    <dt>저장 위치</dt><dd>이 브라우저 localStorage</dd>
     <dt>마지막 저장</dt><dd>${state.savedAt ? new Date(state.savedAt).toLocaleString('ko-KR') : '아직 없음'}</dd>
     <dt>저장 크기</dt><dd>${(bytes/1024).toFixed(1)} KB ${storageOK ? '' : '<span style="color:#be123c">⚠ 저장 실패</span>'}</dd>
     <dt>계획(월)</dt><dd>${planKeys.length}개</dd>
@@ -5051,12 +5027,6 @@ function init(){
   renderAll();
   startTimerLoop();
   try{ if (window.STUDY_SYNC && STUDY_SYNC.requestPush) STUDY_SYNC.requestPush({source:'planner', reason:'boot', weeklyFn:weeklyForSync}); }catch(e){}
-  try{
-    if (!localStorage.getItem('scheduler_guide_seen')){
-      localStorage.setItem('scheduler_guide_seen', '1');
-      setTimeout(() => toast('❓ 사용법 버튼을 누르면 일정 짜기·타이머·보상 쿠폰 쓰는 법을 한 번에 볼 수 있어요.', 'ok'), 1800);
-    }
-  }catch(e){}
   if (dayWasStale) save();
   if (!storageOK) toast('이 브라우저에서는 자동 저장이 막혀 있어요. JSON으로 백업해 주세요.', 'err');
   else if (dayWasStale) toast(`오늘(${fmtShort(todayISO())}) 날짜로 맞췄어요. 오늘 미션을 확인해 보세요!`, 'ok');
