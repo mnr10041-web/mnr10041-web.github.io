@@ -138,7 +138,9 @@
      + 집 안 문짝 열림·닫힘 모션 + 로사 공략·바이올렛 공략·설정 안내 반영 */
   /* 82차 — 가방·수납장 순서 바꾸기(포코피아 가방·수납장, 바이올렛 가방·재료 — 저장 유지)
      + 도구(잠자리채·낚싯대·새총)를 쓰고 다시 가방에 넣으면 원래 있던 칸으로 복귀 */
-  var V = 'v89';
+  /* 90차 — 포코피아 야외 토목·건축 HUD·기숙사/작업장 집 모양·창고 60칸×99 · 집 안 대화 우선 · 구역 통합 5종 · 로사·로이 무음
+     + 바이올렛 전용 서브 이야기 12편 + 마리오 상승기류·기믹·코인 간격 + 공략·도움말 최신화 */
+  var V = 'v90';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -25375,7 +25377,7 @@ window.HERO3D = (function () {
         '<b>상성(18타입)</b><br>· 불꽃→풀·벌레·얼음·강철 / 물→불꽃·땅·바위 / 풀→물·땅·바위 / 전기→물·비행<br>· 얼음→풀·땅·비행·드래곤 / 격투→노말·얼음·바위·악·강철 / 독→풀·페어리<br>· 땅→불꽃·전기·독·바위·강철 / 비행→풀·격투·벌레 / 에스퍼→격투·독<br>· 벌레→풀·에스퍼·악 / 바위→불꽃·얼음·비행·벌레 / 고스트→에스퍼·고스트<br>· 드래곤→드래곤 / 악→에스퍼·고스트 / 강철→얼음·바위·페어리 / 페어리→격투·드래곤·악<br>' +
         '· 효과가 굉장하면 데미지 <b>2배</b>, 별로면 <b>0.5배</b>, 무효는 <b>0</b>이에요. 배틀 화면에 <b>효과 표시</b>가 나와요.<br><br>' +
         '<b>테라스탈</b><br>· 18타입 중 하나로 <b>결정화</b>해 그 타입 기술의 위력이 올라가요.<br>· <b>아카데미 테라스탈 실습 미션</b>(학습 문제 2개 연속 정답 → 실습 배틀 승리)을 마치면 배틀에서 쓸 수 있어요. 📘 <b>이야기</b> 버튼에서 실습을 시작해요.<br>· 배틀 중 <b>💎 테라 버튼</b>으로 1회 사용, 배틀이 끝나면 풀려요. 관장·두목·레이드도 체력이 줄면 테라스탈해요.<br>· <b>나보다 강한 상대</b>는 경험치 1.3~2.0배, 약한 상대는 0.4~0.7배예요.<br><br>' +
-        '<b>📘 서브 이야기 12편 · 오늘의 도전</b><br>· 오른쪽 <b>📘 이야기</b> 버튼에서 서브 이야기 12편(각 2~3단계)을 열 수 있어요. 단계마다 학습 문제를 연속으로 맞히면 칭호·기념품·포코피아 가구를 받아요.<br>· <b>👑 오늘의 특급 레이드</b>(매일 바뀜)·<b>🗼 연승 배틀 타워</b>·<b>🎯 주간 팀 조합 미션</b>도 같은 창에 있어요.<br><br>' +
+        '<b>📘 서브 이야기 12편 · 오늘의 도전</b><br>· 오른쪽 <b>📘 이야기</b> 버튼에서 서브 이야기 12편(각 2~3단계)을 열 수 있어요. 단계마다 학습 문제를 연속으로 맞히면 코인·경험치와 바이올렛 전용 보상(칭호·몬스터볼·슈퍼볼·하이퍼볼·상처약)을 받아요. 이야기 12편은 오렌지 아카데미·라이벌 네모·체육관 8곳·스타단·주인 포켓몬·테라스탈·에리어 제로를 다뤄요.<br>· <b>👑 오늘의 특급 레이드</b>(매일 바뀜)·<b>🗼 연승 배틀 타워</b>·<b>🎯 주간 팀 조합 미션</b>도 같은 창에 있어요.<br><br>' +
         '<b>이기면</b><br>· 경험치·코인, 트레이너전은 추가 보상. 경험치가 차면 레벨업하고 기술을 배워요.' +
         '<br><br><b>배틀 자주 묻는 질문</b><br>· 기술이 4개뿐이에요 → 레벨이 오르면 새 기술을 배워요.<br>· 상대가 너무 강해요 → 파티를 3~5마리로 채우고 레벨 +3 뒤 도전하세요.<br>· 도망이 안 돼요 → 트레이너전은 도망칠 수 없어요.'
     },
@@ -26934,85 +26936,89 @@ window.HERO3D = (function () {
   }
 
   /* ── 서브 이야기 12편 (각 2~3단계 · 단계마다 학습 문제 연속 정답 + 고유 보상) ── */
+  /* ── 바이올렛 서브 이야기 12편 (v90 — 팔데아 전용 · 각 2~3단계 · 단계마다 학습 문제 연속 정답 + 바이올렛 고유 보상) ──
+     · 아카데미 · 라이벌 네모 · 체육관 · 스타단 · 주인 포켓몬 · 테라스탈 · 에리어 제로
+     · 보상은 바이올렛에서 실제로 쓰는 코인 · 경험치 · 칭호 · 볼(몬스터볼·슈퍼볼·하이퍼볼) · 상처약
+     · 진행 키(vs1~vs12)는 그대로라 기존 저장본의 진행 단계가 이어진다 */
   const V3_SUBS = [
-    { id: 'vs1', icon: '👗', who: '님피아', title: '님피아의 사계절 패션쇼', sid: 'kor', desc: '사계절 무대 의상을 준비하는 님피아의 패션쇼를 도와요.',
+    { id: 'vs1', icon: '🎓', who: '교장 클라벨', title: '오렌지 아카데미 입학 첫걸음', sid: 'kor', desc: '교장 클라벨과 함께 오렌지 아카데미 첫 등교를 시작해요.',
       st: [
-        { name: '봄 무대 의상', desc: '봄꽃 리본과 스카프를 고르는 님피아의 문제를 풀어요.', n: 2, coins: 400, exp: 30, gift: { label: '🎀 봄꽃 리본 (가방)', bag: '봄꽃 리본' } },
-        { name: '여름 바다 무대', desc: '여름 컬렉션의 색과 소재를 맞혀요.', n: 2, coins: 500, exp: 40, gift: { label: '👒 여름 밀짚모자 (가방)', bag: '여름 밀짚모자' } },
-        { name: '사계절 피날레', desc: '네 계절이 어우러진 피날레 무대를 완성해요.', n: 3, coins: 800, exp: 60, gift: { label: '칭호 「패션 큐레이터」 · 포코피아 가구 「무대 조명 스탠드」', title: '패션 큐레이터', poko: '무대 조명 스탠드', pokoIcon: '💡' } }
+        { name: '첫 등교 · 교복과 시간표', desc: '아카데미 안내문의 낱말과 맞춤법을 맞혀요.', n: 2, coins: 400, exp: 30, gift: { label: '🔴 몬스터볼 ×3 (가방)', bag: '몬스터볼', bagN: 3 } },
+        { name: '도서관 과제', desc: '국어 수업 과제 문장을 풀어요.', n: 2, coins: 500, exp: 40, gift: { label: '🩹 상처약 ×2 (가방)', bag: '상처약', bagN: 2 } },
+        { name: '입학 첫 시험', desc: '아카데미 첫 시험 문제를 연속으로 통과해요.', n: 3, coins: 800, exp: 60, gift: { label: '칭호 「아카데미 신입생」 · 🔵 슈퍼볼 ×2 (가방)', title: '아카데미 신입생', bag: '슈퍼볼', bagN: 2 } }
       ] },
-    { id: 'vs2', icon: '📮', who: '두르보', title: '두르보의 분실된 우체통 & 비밀 펜팔', sid: 'kor', desc: '사라진 우체통과 오래된 편지 속 비밀 펜팔의 정체를 찾아요.',
+    { id: 'vs2', icon: '🤜', who: '라이벌 네모', title: '라이벌 네모의 뜨거운 승부', sid: 'math', desc: '배틀을 사랑하는 라이벌 네모와 수학 실력으로 세 번 승부해요.',
       st: [
-        { name: '사라진 우체통', desc: '동네 곳곳에 남은 단서를 읽고 우체통의 행방을 쫓아요.', n: 2, coins: 450, exp: 32, gift: { label: '✉️ 빈티지 편지지 (가방)', bag: '빈티지 편지지' } },
-        { name: '봉인이 다른 편지들', desc: '편지 봉인의 차이를 맞혀요.', n: 2, coins: 550, exp: 42, gift: { label: '🏤 빨간 우체통 모형 (포코피아)', poko: '빨간 우체통 모형', pokoIcon: '📮' } },
-        { name: '비밀 펜팔의 정체', desc: '마지막 편지를 읽고 펜팔의 정체를 밝혀요.', n: 3, coins: 850, exp: 65, gift: { label: '칭호 「편지 친구」', title: '편지 친구' } }
+        { name: '첫 승부 · 기초 다지기', desc: '수와 계산으로 네모의 첫 문제를 풀어요.', n: 2, coins: 450, exp: 32, gift: { label: '🔴 몬스터볼 ×3 (가방)', bag: '몬스터볼', bagN: 3 } },
+        { name: '두 번째 승부 · 전략 읽기', desc: '규칙과 확률을 찾아 네모의 수를 읽어요.', n: 2, coins: 550, exp: 42, gift: { label: '🩹 상처약 ×2 (가방)', bag: '상처약', bagN: 2 } },
+        { name: '리벤지 매치', desc: '마지막 승부를 연속 정답으로 가져가요.', n: 3, coins: 850, exp: 65, gift: { label: '칭호 「라이벌의 벽」 · 🔵 슈퍼볼 ×2 (가방)', title: '라이벌의 벽', bag: '슈퍼볼', bagN: 2 } }
       ] },
-    { id: 'vs3', icon: '🎨', who: '루브도', title: '루브도의 사라진 벽화 4조각', sid: 'kor', desc: '박물관 벽화에서 떨어져 나간 4조각을 맞춰 원래 그림을 복원해요.',
+    { id: 'vs3', icon: '🌿', who: '풀 체육관 관장 단풍', title: '체육관 도전 · 리프 배지', sid: 'sci', desc: '풀 체육관 관장 단풍의 관문을 통과하고 리프 배지를 노려요.',
       st: [
-        { name: '첫 번째 조각 · 하늘', desc: '벽화 윗부분에 남은 색과 문양을 맞혀요.', n: 2, coins: 400, exp: 30, gift: { label: '🖌️ 붓 붂음 (가방)', bag: '붓 붂음' } },
-        { name: '두 번째 조각 · 숲', desc: '벽화 속 숲과 동물을 알아봐요.', n: 2, coins: 500, exp: 40, gift: { label: '🏛️ 벽화 액자 (포코피아)', poko: '벽화 액자', pokoIcon: '🖼️' } },
-        { name: '세 번째 · 네 번째 조각', desc: '마지막 두 조각을 맞춰 벽화를 완성해요.', n: 3, coins: 900, exp: 70, gift: { label: '칭호 「벽화 복원가」', title: '벽화 복원가' } }
+        { name: '관문 · 단풍의 퀴즈', desc: '식물과 자연에 대한 과학 문제를 풀어요.', n: 2, coins: 450, exp: 34, gift: { label: '🔴 몬스터볼 ×4 (가방)', bag: '몬스터볼', bagN: 4 } },
+        { name: '풀 타입 상성 연구', desc: '식물의 구조와 성장 원리를 맞혀요.', n: 2, coins: 580, exp: 44, gift: { label: '🩹 상처약 ×3 (가방)', bag: '상처약', bagN: 3 } },
+        { name: '리프 배지 쟁취', desc: '마지막 관문 문제를 연속으로 맞혀요.', n: 3, coins: 900, exp: 70, gift: { label: '칭호 「체육관 도전자」 · 🔵 슈퍼볼 ×3 (가방)', title: '체육관 도전자', bag: '슈퍼볼', bagN: 3 } }
       ] },
-    { id: 'vs4', icon: '🍾', who: '라프라스', title: '라프라스와 7개의 표류병 (수학 암호)', sid: 'math', desc: '바다를 떠다니던 표류병 7개의 수학 암호를 풀어요.',
+    { id: 'vs4', icon: '💎', who: '테라스탈 교관', title: '테라스탈 결정의 비밀', sid: 'sci', desc: '아카데미 테라스탈 실습과 팔데아의 결정 에너지를 파헤쳐요.',
       st: [
-        { name: '표류병 1·2·3', desc: '암호 숫자 사이의 규칙을 찾아요.', n: 2, coins: 450, exp: 32, gift: { label: '🍾 파란 표류병 (가방)', bag: '파란 표류병' } },
-        { name: '표류병 4·5·6', desc: '조금 더 어려운 수학 암호에 도전해요.', n: 2, coins: 600, exp: 46, gift: { label: '🧭 나침반 조각 (가방)', bag: '나침반 조각' } },
-        { name: '마지막 표류병 7', desc: '7번째 병의 보물 좌표를 완성해요.', n: 3, coins: 1000, exp: 80, gift: { label: '칭호 「암호 해독가」 · 포코피아 「조개 분수대」', title: '암호 해독가', poko: '조개 분수대', pokoIcon: '⛲' } }
+        { name: '결정 에너지 관찰', desc: '빛과 결정에 관한 과학 문제를 풀어요.', n: 2, coins: 450, exp: 34, gift: { label: '🔴 몬스터볼 ×4 (가방)', bag: '몬스터볼', bagN: 4 } },
+        { name: '테라스탈 실전', desc: '타입과 상성에 대한 문제를 맞혀요.', n: 2, coins: 600, exp: 46, gift: { label: '🩹 상처약 ×2 (가방)', bag: '상처약', bagN: 2 } },
+        { name: '무지개빛 결정화', desc: '마지막 문제를 연속으로 맞혀요.', n: 3, coins: 950, exp: 74, gift: { label: '칭호 「테라스탈 마스터」 · 🟡 하이퍼볼 ×1 (가방)', title: '테라스탈 마스터', bag: '하이퍼볼', bagN: 1 } }
       ] },
-    { id: 'vs5', icon: '🏕️', who: '캠핑장 단골 5인', title: '주 1회 캠핑장 단골 5인의 사연', sid: 'soc', desc: '캠핑장에 매주 찾아오는 다섯 단골의 이야기를 들어요.',
+    { id: 'vs5', icon: '⭐', who: '스타단과의 전투', title: '스타단 기지 해방 작전', sid: 'soc', desc: '불꽃·독·격투 부대가 차지한 기지를 하나씩 되찾아요.',
       st: [
-        { name: '첫 번째 · 두 번째 단골', desc: '캠핑 요리와 자리 배치에 얽힌 사연을 알아봐요.', n: 2, coins: 450, exp: 34, gift: { label: '🔥 캠핑 랜턴 (가방)', bag: '캠핑 랜턴' } },
-        { name: '세 번째 · 네 번째 단골', desc: '단골들이 아끼는 물건의 유래를 맞혀요.', n: 2, coins: 550, exp: 44, gift: { label: '⛺ 캠핑 의자 (포코피아)', poko: '캠핑 의자', pokoIcon: '🪑' } },
-        { name: '다섯 번째 단골의 비밀', desc: '마지막 단골이 매주 캠핑장을 찾는 이유를 밝혀요.', n: 3, coins: 850, exp: 66, gift: { label: '칭호 「캠핑장 지기」', title: '캠핑장 지기' } }
+        { name: '불꽃 부대 기지', desc: '멜라의 불꽃 부대에 맞서 사회 문제를 풀어요.', n: 2, coins: 450, exp: 34, gift: { label: '🔴 몬스터볼 ×4 (가방)', bag: '몬스터볼', bagN: 4 } },
+        { name: '독 부대 기지', desc: '아티쿠스의 독 부대 기지를 살펴요.', n: 2, coins: 600, exp: 46, gift: { label: '🩹 상처약 ×2 (가방)', bag: '상처약', bagN: 2 } },
+        { name: '격투 부대 최후의 기지', desc: '에리의 격투 부대와 마지막 문제를 풀어요.', n: 3, coins: 950, exp: 74, gift: { label: '칭호 「스타단 해방자」 · 🔵 슈퍼볼 ×3 (가방)', title: '스타단 해방자', bag: '슈퍼볼', bagN: 3 } }
       ] },
-    { id: 'vs6', icon: '🌙', who: '기숙사 친구들', title: '기숙사 밤참 소동', sid: 'sci', desc: '한밤중 기숙사에서 사라진 밤참의 범인을 과학 지식으로 찾아요.',
+    { id: 'vs6', icon: '🔮', who: '주인 포켓몬', title: '주인 포켓몬의 옛 이야기', sid: 'kor', desc: '상자에 봉인된 주인 포켓몬의 전설을 따라가요.',
       st: [
-        { name: '사라진 푸딩', desc: '부엌의 흔적을 보고 냉장고 속 과학을 알아봐요.', n: 2, coins: 400, exp: 30, gift: { label: '🍮 푸딩 컵 (가방)', bag: '푸딩 컵' } },
-        { name: '층별 소음 지도', desc: '소리가 퍼지는 원리를 맞혀요.', n: 2, coins: 520, exp: 42, gift: { label: '🧊 미니 냉장고 (포코피아)', poko: '미니 냉장고', pokoIcon: '🧊' } },
-        { name: '밤참 재회', desc: '범인과 화해하고 다 같이 밤참을 나눠요.', n: 3, coins: 820, exp: 62, gift: { label: '칭호 「기숙사 요리사」', title: '기숙사 요리사' } }
+        { name: '봉인된 상자의 전설', desc: '옛이야기 속 낱말과 뜻을 맞혀요.', n: 2, coins: 460, exp: 35, gift: { label: '🔴 몬스터볼 ×4 (가방)', bag: '몬스터볼', bagN: 4 } },
+        { name: '주인 포켓몬의 경고', desc: '전설 문장의 앞뒤를 이어 읽어요.', n: 2, coins: 620, exp: 48, gift: { label: '🩹 상처약 ×3 (가방)', bag: '상처약', bagN: 3 } },
+        { name: '네 주인 포켓몬의 시험', desc: '마지막 문제를 연속으로 맞혀요.', n: 3, coins: 1000, exp: 80, gift: { label: '칭호 「전설의 해결사」 · 🟡 하이퍼볼 ×2 (가방)', title: '전설의 해결사', bag: '하이퍼볼', bagN: 2 } }
       ] },
-    { id: 'vs7', icon: '🔨', who: '작업장 반장들', title: '작업장 5종 반장 승급전', sid: 'sci', desc: '채집·요리·제작·건축·수리의 반장이 되기 위한 승급 시험을 통과해요.',
+    { id: 'vs7', icon: '🏅', who: '체육관 관장 연합', title: '체육관 관장 퀴즈 릴레이', sid: 'math', desc: '콜사·그루샤·하이다이 관장과 수학으로 겨뤄요.',
       st: [
-        { name: '채집·요리 반장 시험', desc: '재료와 조리법에 대한 문제를 풀어요.', n: 2, coins: 450, exp: 34, gift: { label: '🥄 나무 국자 (가방)', bag: '나무 국자' } },
-        { name: '제작·건축 반장 시험', desc: '도구와 구조물의 원리를 맞혀요.', n: 2, coins: 580, exp: 45, gift: { label: '🧱 반장 완장 (가방)', bag: '반장 완장' } },
-        { name: '수리 반장 최종 시험', desc: '가장 어려운 수리 문제를 통과해요.', n: 3, coins: 950, exp: 74, gift: { label: '칭호 「작업장 반장」 · 포코피아 「작업대 선반」', title: '작업장 반장', poko: '작업대 선반', pokoIcon: '🛠️' } }
+        { name: '바위 관장 콜사', desc: '바위 체육관의 수학 문제를 풀어요.', n: 2, coins: 460, exp: 36, gift: { label: '🔴 몬스터볼 ×4 (가방)', bag: '몬스터볼', bagN: 4 } },
+        { name: '얼음 관장 그루샤', desc: '얼음과 온도에 관한 계산을 해요.', n: 2, coins: 620, exp: 48, gift: { label: '🩹 상처약 ×3 (가방)', bag: '상처약', bagN: 3 } },
+        { name: '물 관장 하이다이', desc: '물 체육관 마지막 문제를 연속으로 맞혀요.', n: 3, coins: 1000, exp: 80, gift: { label: '칭호 「체육관 정복자」 · 🔵 슈퍼볼 ×4 (가방)', title: '체육관 정복자', bag: '슈퍼볼', bagN: 4 } }
       ] },
-    { id: 'vs8', icon: '🦉', who: '박물관장', title: '박물관 야간 전시 미스터리', sid: 'soc', desc: '밤마다 전시품의 자리가 바뀌는 박물관의 비밀을 풀어요.',
+    { id: 'vs8', icon: '🃏', who: '스타단 두목들', title: '스타단 두목들의 진짜 사연', sid: 'eng', desc: '멜라·아티쿠스·에리·오르테가·지아코의 사연을 영어로 풀어요.',
       st: [
-        { name: '첫날 밤 · 화석실', desc: '화석 전시대의 단서를 살펴요.', n: 2, coins: 450, exp: 34, gift: { label: '🦴 미니 화석 (가방)', bag: '미니 화석' } },
-        { name: '둘째 밤 · 유물실', desc: '유물의 연대와 쓰임을 맞혀요.', n: 2, coins: 600, exp: 46, gift: { label: '🏺 고대 항아리 (포코피아)', poko: '고대 항아리', pokoIcon: '🏺' } },
-        { name: '셋째 밤 · 진실', desc: '전시품이 움직인 진짜 이유를 밝혀요.', n: 3, coins: 900, exp: 70, gift: { label: '칭호 「야간 박물관 탐정」', title: '야간 박물관 탐정' } }
+        { name: '두목들의 첫 만남', desc: '영어 낱말의 뜻을 맞혀요.', n: 2, coins: 460, exp: 36, gift: { label: '🔴 몬스터볼 ×4 (가방)', bag: '몬스터볼', bagN: 4 } },
+        { name: '숨겨진 진심', desc: '영어 문장의 빈칸을 채워요.', n: 2, coins: 640, exp: 50, gift: { label: '🩹 상처약 ×3 (가방)', bag: '상처약', bagN: 3 } },
+        { name: '드래곤 두목 지아코', desc: '마지막 영어 문제를 연속으로 맞혀요.', n: 3, coins: 1000, exp: 82, gift: { label: '칭호 「스타단의 친구」 · 🟡 하이퍼볼 ×1 (가방)', title: '스타단의 친구', bag: '하이퍼볼', bagN: 1 } }
       ] },
-    { id: 'vs9', icon: '🗺️', who: '꼬마 포켓몬들', title: '꼬마 포켓몬의 보물지도', sid: 'math', desc: '꼬마 포켓몬들이 그린 보물지도를 따라 진짜 보물을 찾아요.',
+    { id: 'vs9', icon: '👑', who: '상급 체육관 관장들', title: '상급 체육관 4연전', sid: 'soc', desc: '라임·립·청목·모야모 관장의 상급 관문에 도전해요.',
       st: [
-        { name: '지도 첫 구간 · 수수께끼 숲', desc: '방향과 거리 문제를 풀어 길을 찾아요.', n: 2, coins: 420, exp: 32, gift: { label: '🧩 지도 퍼즐 조각 (가방)', bag: '지도 퍼즐 조각' } },
-        { name: '지도 둘째 구간 · 돌미로', desc: '입구와 출구의 규칙을 찾아요.', n: 2, coins: 560, exp: 44, gift: { label: '📜 보물지도 두루마리 (가방)', bag: '보물지도 두루마리' } },
-        { name: '보물 상자 앞', desc: '마지막 암호를 풀어 보물을 열어요.', n: 3, coins: 900, exp: 72, gift: { label: '칭호 「꼬마 탐험대장」 · 포코피아 「보물 상자」', title: '꼬마 탐험대장', poko: '보물 상자', pokoIcon: '🧰' } }
+        { name: '고스트 관장 라임', desc: '사회 과목 문제로 첫 관문을 풀어요.', n: 2, coins: 480, exp: 38, gift: { label: '🔴 몬스터볼 ×5 (가방)', bag: '몬스터볼', bagN: 5 } },
+        { name: '에스퍼 관장 립', desc: '지역과 문화에 관한 문제를 맞혀요.', n: 2, coins: 660, exp: 52, gift: { label: '🩹 상처약 ×3 (가방)', bag: '상처약', bagN: 3 } },
+        { name: '노말·전기 관장 청목과 모야모', desc: '마지막 관문을 연속으로 맞혀요.', n: 3, coins: 1100, exp: 86, gift: { label: '칭호 「배지 수집가」 · 🟡 하이퍼볼 ×2 (가방)', title: '배지 수집가', bag: '하이퍼볼', bagN: 2 } }
       ] },
-    { id: 'vs10', icon: '🎶', who: '합창단', title: '비 오는 날의 합창단', sid: 'eng', desc: '비 오는 날 우산 밑에서 부르는 합창단의 노래를 완성해요.',
+    { id: 'vs10', icon: '🔐', who: '아카데미 연구반', title: '잠긴 보물상자와 기술 각성', sid: 'eng', desc: '보물상자 암호와 기술 각성 퀴즈를 영어로 풀어요.',
       st: [
-        { name: '가사 첫 소절', desc: '영어 가사의 알맞은 낱말을 골라요.', n: 2, coins: 450, exp: 34, gift: { label: '🎼 노래 악보 (가방)', bag: '노래 악보' } },
-        { name: '화음 맞추기', desc: '영어 단어의 뜻을 맞히며 화음을 쌓아요.', n: 2, coins: 580, exp: 46, gift: { label: '🎙️ 합창 마이크 (포코피아)', poko: '합창 마이크', pokoIcon: '🎤' } },
-        { name: '빗소리 피날레', desc: '마지막 소절을 완성해 합창을 마쳐요.', n: 3, coins: 900, exp: 74, gift: { label: '칭호 「합창단 지휘자」', title: '합창단 지휘자' } }
+        { name: '보물상자 암호 읽기', desc: '영어 암호 문장을 해독해요.', n: 2, coins: 480, exp: 38, gift: { label: '🔴 몬스터볼 ×5 (가방)', bag: '몬스터볼', bagN: 5 } },
+        { name: '기술 각성 퀴즈', desc: '영어 단어의 뜻을 맞혀요.', n: 2, coins: 680, exp: 54, gift: { label: '🩹 상처약 ×4 (가방)', bag: '상처약', bagN: 4 } },
+        { name: '보물상자 최종 암호', desc: '마지막 암호 문제를 연속으로 맞혀요.', n: 3, coins: 1100, exp: 88, gift: { label: '칭호 「보물상자 해독가」 · 🟡 하이퍼볼 ×2 (가방)', title: '보물상자 해독가', bag: '하이퍼볼', bagN: 2 } }
       ] },
-    { id: 'vs11', icon: '🌷', who: '꽃섬 정령', title: '꽃섬 전설의 무지개 튤립', sid: 'sci', desc: '일곱 빛깔로 피는 전설의 무지개 튤립을 피워요.',
+    { id: 'vs11', icon: '🗼', who: '배틀 타워 도전자', title: '별빛 챌린지 · 배틀 타워 등반', sid: 'math', desc: '연승 배틀 타워와 별빛 챌린지를 향한 수학 승부예요.',
       st: [
-        { name: '씨앗을 심어요', desc: '식물이 자라는 데 필요한 것을 맞혀요.', n: 2, coins: 450, exp: 34, gift: { label: '🌷 무지개 씨앗 (가방)', bag: '무지개 씨앗' } },
-        { name: '빛을 받아요', desc: '빛과 색깔에 대한 과학 문제를 풀어요.', n: 2, coins: 600, exp: 48, gift: { label: '🌈 무지개 화분 (포코피아)', poko: '무지개 화분', pokoIcon: '🌈' } },
-        { name: '무지개 튤립 개화', desc: '마지막 문제를 통과해 무지개 튤립을 피워요.', n: 3, coins: 1000, exp: 80, gift: { label: '칭호 「무지개 정원사」', title: '무지개 정원사' } }
+        { name: '탑 1~3층 계산 문제', desc: '수와 연산 문제를 풀어요.', n: 2, coins: 480, exp: 38, gift: { label: '🔴 몬스터볼 ×5 (가방)', bag: '몬스터볼', bagN: 5 } },
+        { name: '탑 4~6층 함정', desc: '규칙 찾기 문제를 맞혀요.', n: 2, coins: 700, exp: 56, gift: { label: '🩹 상처약 ×4 (가방)', bag: '상처약', bagN: 4 } },
+        { name: '별빛 챌린지 관문', desc: '마지막 문제를 연속으로 맞혀요.', n: 3, coins: 1200, exp: 90, gift: { label: '칭호 「별빛 도전자」 · 🟡 하이퍼볼 ×2 (가방)', title: '별빛 도전자', bag: '하이퍼볼', bagN: 2 } }
       ] },
-    { id: 'vs12', icon: '🎆', who: '섬 친구들 모두', title: '섬 축제 전야제 총출동', sid: 'kor', desc: '섬 축제 전야제 준비에 모두가 모여 마지막 문제를 풀어요.',
+    { id: 'vs12', icon: '🌌', who: '에리어 제로 탐험대', title: '에리어 제로 최심부 결전', sid: 'sci', desc: '팔데아의 최심부 에리어 제로에서 마지막 문제를 풀어요.',
       st: [
-        { name: '축제 준비물 점검', desc: '축제 준비물 목록을 꼼꼼히 확인해요.', n: 2, coins: 500, exp: 38, gift: { label: '🎈 축제 풍선 (가방)', bag: '축제 풍선' } },
-        { name: '불꽃놀이 준비', desc: '안전한 불꽃놀이 규칙을 맞혀요.', n: 2, coins: 650, exp: 50, gift: { label: '🎆 불꽃놀이 발사대 (포코피아)', poko: '불꽃놀이 발사대', pokoIcon: '🎆' } },
-        { name: '전야제 총출동', desc: '모두와 함께 전야제의 마지막 문제를 풀어요.', n: 3, coins: 1200, exp: 90, gift: { label: '칭호 「축제 총감독」', title: '축제 총감독' } }
+        { name: '에리어 제로 진입', desc: '깊은 땅속과 에너지의 과학 문제를 풀어요.', n: 2, coins: 500, exp: 40, gift: { label: '🔴 몬스터볼 ×6 (가방)', bag: '몬스터볼', bagN: 6 } },
+        { name: '패러독스 포켓몬 관찰', desc: '생태와 진화에 관한 문제를 맞혀요.', n: 2, coins: 750, exp: 58, gift: { label: '🩹 상처약 ×4 (가방)', bag: '상처약', bagN: 4 } },
+        { name: '최심부의 전설', desc: '마지막 문제를 연속으로 풀고 팔데아의 진실에 닿아요.', n: 3, coins: 1400, exp: 100, gift: { label: '칭호 「에리어 제로의 영웅」 · 🟡 하이퍼볼 ×3 (가방)', title: '에리어 제로의 영웅', bag: '하이퍼볼', bagN: 3 } }
       ] }
   ];
   function v3SubProg(id) { v3Ensure5(); return Math.max(0, Math.min(V3_SUBS.find(function (x) { return x.id === id; }).st.length, (PS.subStory[id] | 0))); }
   function v3GiveGift(g) {
     if (!g) return '';
     try {
-      if (g.bag) PS.bag[g.bag] = (PS.bag[g.bag] || 0) + 1;
+      if (g.bag) PS.bag[g.bag] = (PS.bag[g.bag] || 0) + (g.bagN || 1);
       if (g.title && PS.subTitles.indexOf(g.title) < 0) PS.subTitles.push(g.title);
       if (g.poko && window.POKO && POKO.grant) POKO.grant(0, [{ name: g.poko, icon: g.pokoIcon || '🎁', n: 1 }]);
     } catch (e) { }
@@ -30638,6 +30644,7 @@ window.HERO3D = (function () {
         '<h4>🏅 7단계 티어 · 승급전</h4><p>대전·기록 플레이로 <b>LP</b>를 모아 <b>브론즈 → 실버 → 골드 → 플래티넘 → 다이아 → 마스터 → 그랜드마스터</b>로 올라가요. LP가 가득 차면 설정 화면에서 <b>승급전</b>(목표 점수·연쇄 + 문제 연속 3정답)에 도전해요.</p>' +
         '<h4>🥊 AI 라이벌 10명 · 랭킹 · 스킨</h4><p>성격과 패턴이 다른 라이벌 10명을 이기면 <b>격파 도장</b>을 받아요. 모드별 <b>TOP 10 랭킹</b>과 티어·연쇄로 여는 <b>블록 스킨</b>(별빛·보석·사탕)도 있어요.</p>' +
         '<h4>⚡ 오늘의 특수 룰</h4><p>매일 바뀌어요 — <b>1.5배속 데이</b> · <b>정답 반사 데이</b> · <b>집중 과목 데이</b>. 점수 500 이상 또는 승리하면 보상을 받아요.</p>' +
+        '<h4>🏁 페이스 바 · 스킨</h4><p>플레이 중 <b>내 최고 기록까지 남은 점수</b>와 <b>진행 막대(페이스 바)</b>가 보이고, 티어·오늘의 룰·라이벌·승급전 진행도 칩으로 함께 보여요. 티어와 연쇄로 여는 <b>블록 스킨</b>(기본·별빛·보석·사탕)은 설정에서 골라요.</p>' +
         '<h4>🎖️ 모드</h4><p><b>자유 대전</b>은 캐릭터 AI와 방해 블록 공방, <b>1인 기록</b>은 최고 점수 도전, <b>2분 타임어택</b>은 제한 시간 점수전, <b>20층 스토리</b>는 층마다 다른 룰과 이야기가 있어요.</p>' +
         '</div></div>';
       (document.querySelector('.pz2-wrap') || document.body).appendChild(box);
@@ -33104,6 +33111,7 @@ window.GLBCHAR = (function () {
         delete PS.hp; delete PS.maxHp;
         try { migrateBagStacks(); } catch (e) { }
         try { migrateToolItems(); } catch (e) { }
+        try { stockMigrateAll(); } catch (eS0) { }
         // 캐릭터 만들기 화면이 생기기 전의 저장은 이미 주인공이 있으니 다시 만들지 않는다
         if (o.charCreated === undefined) PS.charCreated = !!(o.tutorial || (o.level || 1) > 1 || (o.islandDay || 1) > 1);
         /* 예전 기본 머리색(자줏빛)은 새 기본값(갈색)으로 — 꾸미기에서 직접 고른 색은 그대로 둔다 */
@@ -33118,6 +33126,7 @@ window.GLBCHAR = (function () {
     PS.maxStamina = 200;
     try { migrateBagStacks(); } catch (e) { }
     try { migrateToolItems(); } catch (e) { }
+    try { stockMigrateAll(); } catch (eS0) { }
     try { blessCoinsHook(PS); } catch (eB0) { }
   }
   /* 주민은 같은 포켓몬이 두 번 들어가지 않게(집도 한 채씩) — 저장된 목록·초대 모두 여기를 거친다.
@@ -38044,7 +38053,8 @@ window.GLBCHAR = (function () {
       const cid = npcCryId(n);
       if (cid && window.CRY) { CRY.play(cid, { mood: mood || 'happy' }); return; }
       const nm = String((n && n.name) || '');
-      if (window.SND && SND.voiceOn && /로이|로사|직원|감독|장인/.test(nm + String((n && n.kind) || ''))) {
+      /* 90차 — 안내소의 로사·로이는 TTS 음성 없이 대화 창만 뜬다. 다른 사람 NPC(직원·감독·장인)는 그대로 말한다. */
+      if (!/로이|로사/.test(nm) && window.SND && SND.voiceOn && /직원|감독|장인/.test(nm + String((n && n.kind) || ''))) {
         SND.speak(nm.replace(/\s.*$/, ''), '어서 오세요!');
       }
     } catch (e) { }
@@ -42198,14 +42208,14 @@ window.GLBCHAR = (function () {
 
   /* ── 26차 · 안내소 로이(임무 안내) ─────────────────────────── */
   function talkRoy() {
-    try { if (window.SND && SND.speak) SND.speak('로이', '어서 오세요! 접수 담당 로이입니다.'); } catch (e) { }
+    /* 90차 — 로이는 소리(TTS) 없이 대화 창만 뜬다 */
     const m = PS.missions || {};
     const done = (houseWingCount() >= 1 ? 1 : 0) + (m.bridge >= 1 ? 1 : 0) + (PS.facilities.length >= 1 ? 1 : 0);
     showDialog('🏛️ 로이 — 안내소 접수', 
       '어서 오세요, ' + esc(PS.playerName) + '님! 저는 안내소 접수 담당 <b>로이</b>예요.<br>' +
-      '오늘 안내할 일은 <b>' + done + '/3</b> 진행 중이에요.<br><small>집 확장 · 다리 건설 · 섬 시설 설치를 도와드릴게요.</small>',
+      '오늘 안내할 일은 <b>' + done + '/3</b> 진행 중이에요.<br><small>집 확장 · 다리 건설 · 섬 시설 설치를 도와드릴게요. 토목·건축은 <b>메인섬 야외</b>에서 해요 — 「🚪 밖으로 나가서 공사하기」를 누르면 밖으로 나가 공사 창을 열어 드려요.</small>',
       [{ label: '🏛️ 안내소 열기', run: function () { closeDialog(); openPanel('info'); } },
-       { label: '🧱 토목·건축', run: function () { closeDialog(); openPanel('build'); } },
+       { label: '🚪 밖으로 나가서 공사하기', run: function () { openOutdoorBuild(); } },
        { label: '닫기', run: closeDialog }]);
   }
   /* ── 안내소 로사(기술 습득·게임 공략 안내) ───────────────
@@ -42229,15 +42239,15 @@ window.GLBCHAR = (function () {
       '<b>④ 기술 활용</b><br><b>수상이동</b>을 배우면 바다 위에서 수상이동형으로 달리고, <b>잠수</b>를 배우면 🫧로 심해까지 내려가요. 메인섬 둘레 <b>바다</b>는 기술을 배우기 전에도 바닷가에서 걸어 들어가 자유롭게 헤엄치고 잠수할 수 있어요. <b>윗 호수·폭포·강</b>은 들어갈 수 없고 <b>낚시만</b> 할 수 있어요 — 폭포는 <b>폭포오르기</b> 기술로만 거슬러 오르내려요. 서브섬(바깥섬)은 헤엄쳐 갈 수 없고 선착장의 <b>라프라스 배</b>로만 이동해요. 물 위에는 포켓몬도 들어가거나 나타나지 않고, 물건·가구·건물도 놓을 수 없어요. <b>활공</b>·<b>자석</b> 변신 중에는 바다·강·호수 위를 <b>그대로 날아서</b> 건널 수 있어요(물에 빠지지 않아요). <b>도약</b>·<b>활공</b>은 ★단계가 오를수록 <b>더 높은 자연 고지대·고원·절벽</b>을 넘어가고(도약 1.9→6.3m · 활공 2.4→7.2m), 메인섬 6곳·서브섬 9곳, 모두 <b>폭포 15곳</b>이 있어요. 절벽은 <b>사다리</b>나 <b>폭포오르기</b>, 굴러가기는 <b>구르기</b>, 숨기는 <b>상자변신</b>이에요.<br><small>5 / 12</small>',
       '<b>⑤ 기술 진화(★)</b><br>기술을 쓸수록 사용 횟수가 쌓이고, 주인공 레벨이 오르면 <b>★2~★5</b>로 진화해요(★2=사용 5회·Lv.3, ★3=15회·Lv.6, ★4=30회·Lv.12, ★5=50회·Lv.20). 조건을 채우면 그 자리에서 바로 진화하고, 단계가 높을수록 효과가 커지는 대신 <b>쿨타임이 한 단계씩 길어져요</b>(★1 6초 → ★5 26초). 쿨타임은 <b>10번 사용할 때매다 1번</b>만 걸려요. 단, <b>이동 기술</b>(수상이동·잠수·활공·구르기·도약·폭포오르기·순간이동)은 ★와 상관없이 <b>쿨타임이 없어요</b>.<br><small>6 / 12</small>',
       '<b>⑥ 재료 가공</b><br>가공은 <b>그 포켓몬의 집(집 안·집 앞)</b>에서만, 그 집 주인의 <b>타입</b>에 맞는 가공만 해요. 길에서 만난 포켓몬과의 대화로는 가공이 열리지 않아요.<br>· 불꽃·전기·드래곤 → <b>점화</b> (점토=벽돌, 모래=유리, 나뭇가지=숯, 빈병=유리블록)<br>· 풀·벌레·노말·악·비행 → <b>풀베기</b> (나무=목재, 나뭇가지=톱밥, 타이어=고무타일, 해진 신발=천, 천=밧줄)<br>· 바위·땅·강철·격투 → <b>바위깨기</b> (돌=석재, 깡통=철광석·재활용 철판, 철광석=철사, 구리광석=은, 쓰레기봉투=재활용 벽돌)<br>· <b>물</b> → <b>물대포</b> (점토+모래=진흙, 점토=젖은 점토, 모래=소금, 돌+풀=이끼 낀 돌 — 꾸왁스·꼬부기·라프라스 같은 물 타입의 집)<br>· 얼음·독·에스퍼·고스트·페어리 타입은 네 가공과 맞지 않아 집에서 가공을 하지 않아요.<br>· 분류로 모은 깡통·빈병·해진 신발·타이어·쓰레기봉투도 이 가공으로 <b>재활용 철판·유리블록·고무타일·재활용 벽돌·천·밧줄</b>이 되어 건축에 그대로 쓰여요.<br><small>7 / 12</small>',
-      '<b>⑦ 건축·토목</b><br>안내소의 <b>토목·건축</b>에서 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 지어요. 집은 1층 <b>왼쪽 → 오른쪽 → 뒤쪽 방</b>을 차례로 붙인 뒤 2·3층과 지하 창고까지 확장해요(조건을 채우면 문제를 풀고 바로 지어져요).<br><small>8 / 12</small>',
+      '<b>⑦ 건축·토목</b><br>메인섬 <b>야외</b> 오른쪽 HUD의 <b>🧱 토목·건축</b> 버튼에서 <b>⛰️ 토목공사 · 🏠 건축 · 🛏️ 기숙사 · 🏭 작업장</b> 공사를 해요. 물↔땅, 절벽·평지, 바닥재를 바꾸고 별·하트·버섯·구름 같은 모양의 집을 짓고(기숙사·작업장도 건축의 집 모양 중에서 고름), 가까운 건물을 증축·외형·색칠해요. 집은 1층 <b>왼쪽 → 오른쪽 → 뒤쪽 방</b>을 차례로 붙인 뒤 2·3층과 지하 창고까지 확장해요(조건을 채우면 문제를 풀고 바로 지어져요). 안내소의 로이는 <b>「🚪 밖으로 나가서 공사하기」</b>로 밖으로 안내하고, <b>실내·서브섬에서는 공사할 수 없어요</b>(서브섬은 「메인섬에서만 이용할 수 있어요」 안내). 작업장 보관함은 <b>60칸</b>·같은 재료 1칸당 <b>99개</b>까지 쌓여요.<br><small>8 / 12</small>',
       '<b>⑧ 박물관·도감</b><br>잡은 곤충·물고기·화석과 <b>꽃·식물</b>을 박물관에 <b>기증</b>하면 전시관이 채워지고 해설을 읽을 수 있어요. 도감(📖)은 곤충 200·식물 200·해양 200·나무 50종이에요.<br><small>9 / 12</small>',
       '<b>⑨ 생활</b><br>밭을 고르고 씨앗을 심어 물을 주면 시간이 지나 수확해요. 요리는 Lv.10부터, 재료로 만든 음식은 <b>기력(⚡) 회복</b>과 버프를 주고, 약을 먹어도 기력이 회복되고 상태이상이 낳아요. 상점은 매주 5종씩 새로 들어와요.<br><small>10 / 12</small>',
-      '<b>⑩ 시설·주민</b><br>광장·해변에 시설 300종을 세우고, 캠핑장 손님(게임 날 7일마다 한 번 랜덤)을 영입해 주민 10명까지 함께 살 수 있어요. 주민에게 부탁을 들어주면 코인과 친밀도가 올라요. 채용한 친구는 이제 <b>섬에 머물며 작업장에서 일하고 기숙사에서 쉬어요</b> — 친구마다 <b>일·구역·무엇을·보관처</b>를 정하고, 특기별 <b>채용 한도</b> 안에서 맡겨요. 자세한 것은 <b>📖 게임 공략 ⑩ 친구 채용 · 작업장 · 기숙사</b>에 있어요.<br><small>11 / 12</small>',
-      '<b>⑪ 배와 서브섬</b><br>Lv.20부터 선착장에서 <b>라프라스의 배</b>로 바깥섬 20곳을 오가요(하루 2회 · 뱃삯 500코인 · 출항 전 학습 문제 1개). <b>서브섬은 헤엄·수상이동으로는 갈 수 없고 라프라스 배로만</b> 갈 수 있어요. <b>어느 섬에 도착할지는 출현 확률표대로 매번 랜덤</b>이에요. 섬마다 특산 재료와 특별한 포켓몬이 있어요. 준비됐다면 지금 바로 떠나요!<br><small>12 / 12</small>'
+      '<b>⑩ 시설·주민</b><br>광장·해변에 시설 300종을 세우고, 캠핑장 손님(게임 날 7일마다 한 번 랜덤)을 영입해 주민 10명까지 함께 살 수 있어요. 주민에게 부탁을 들어주면 코인과 친밀도가 올라요. 채용한 친구는 이제 <b>섬에 머물며 작업장에서 일하고 기숙사에서 쉬어요</b> — 친구마다 <b>일·구역·무엇을·보관처</b>를 정하고, 특기별 <b>채용 한도</b> 안에서 맡겨요. 작업장 보관함은 <b>60칸</b>·같은 재료 1칸당 <b>99개</b>까지이고, 일할 구역은 <b>🌐 섬 전체 + 5가지 구역(🏘️ 마을 · 🌳 숲·들판 · ⛏️ 광산 언덕 · 🏖️ 해변·물가 · 🏭 작업장)</b>이에요. 자세한 것은 <b>📖 게임 공략 ⑩ 친구 채용 · 작업장 · 기숙사</b>에 있어요.<br><small>11 / 12</small>',
+      '<b>⑪ 배와 서브섬</b><br>Lv.20부터 선착장에서 <b>라프라스의 배</b>로 바깥섬 20곳을 오가요(하루 2회 · 뱃삯 500코인 · 출항 전 학습 문제 1개). <b>서브섬은 헤엄·수상이동으로는 갈 수 없고 라프라스 배로만</b> 갈 수 있어요. <b>어느 섬에 도착할지는 출현 확률표대로 매번 랜덤</b>이에요. 섬마다 특산 재료와 특별한 포켓몬이 있어요. <b>서브섬에서는 토목·건축·기숙사·작업장 짓기를 할 수 없어요</b>(메인섬에서만). 준비됐다면 지금 바로 떠나요!<br><small>12 / 12</small>'
     ];
   }
   function talkRosa() {
-    try { if (window.SND && SND.speak) SND.speak('로사', '안녕하세요! 기술과 공략을 알려 드릴게요.'); } catch (e) { }
+    /* 90차 — 로사는 소리(TTS) 없이 대화 창만 뜬다 */
     const lines = rosaPages();
     let i = 0;
     const draw = function () {
@@ -46981,6 +46991,8 @@ window.GLBCHAR = (function () {
       '<button class="p3-mini" data-g="y" data-panel="bag" title="가방"><i>🎒</i><span class="lab">가방</span></button>' +
       /* 84차 — 「👥 친구」 창을 HUD에서 바로 열 수 있게(예전에는 안내소 안에만 있었다) */
       '<button class="p3-mini" data-g="y" data-panel="friend" id="p3-friend" title="포켓몬 친구 (채용·구역·작업장·기숙사)"><i>👥</i><span class="lab">친구</span></button>' +
+      /* 90차 — 🧱 토목·건축: 메인섬 야외 HUD 버튼 (토목공사·건축·기숙사·작업장) */
+      '<button class="p3-mini" id="p3-build" data-g="m" title="토목·건축 (메인섬 야외에서 토목공사·건축·기숙사·작업장)"><i>🧱</i><span class="lab" style="font-size:8px;letter-spacing:-.4px">토목·건축</span></button>' +
       '<button class="p3-mini" data-g="y" data-panel="mission" title="오늘의 미션"><i>📋</i><span class="lab">미션</span></button>' +
       '<button class="p3-mini" data-g="y" data-panel="p5story" id="p3-p5story" title="서브 이야기 12편 · 오늘의 돌발 이벤트 · 주간 테마"><i>📘</i><span class="lab">이야기</span></button>' +
       '<button class="p3-mini" data-g="y" data-panel="learn" title="학습 빙고·칭호"><i>🎯</i><span class="lab">빙고</span></button>' +
@@ -47028,6 +47040,13 @@ window.GLBCHAR = (function () {
     }
     hud.querySelectorAll('[data-panel]').forEach(function (b) {
       bindBtn(b, function () { SND.tap && SND.tap(); togglePanel(b.dataset.panel); });
+    });
+    /* 90차 — 🧱 토목·건축: 메인섬 야외에서만 열린다 (실내·서브섬은 안내만) */
+    bindBtn(hud.querySelector('#p3-build'), function () {
+      SND.tap && SND.tap();
+      if (INT.open) { toast('🏠 실내에서는 토목·건축을 할 수 없어요 — 밖으로 나가서 공사해요'); return; }
+      if (PS.currentIsland) { toast('🏝️ 토목·건축은 메인섬에서만 이용할 수 있어요'); return; }
+      togglePanel('build');
     });
     bindBtn(hud.querySelector('#p3-run'), function () {
       P.sprint = !P.sprint;
@@ -47109,6 +47128,16 @@ window.GLBCHAR = (function () {
     }
     const runB = $('#p3-run');
     if (runB) runB.classList.toggle('on', !!P.sprint);
+    /* 90차 — 🧱 토목·건축 버튼: 메인섬 야외에서만 활성, 실내·서브섬은 흐리게 */
+    const buildB = $('#p3-build');
+    if (buildB) {
+      const canBuild = !INT.open && !PS.currentIsland;
+      buildB.style.opacity = canBuild ? '' : '.5';
+      buildB.style.filter = canBuild ? '' : 'grayscale(.75)';
+      buildB.classList.toggle('on', curPanel === 'build');
+      buildB.title = canBuild ? '토목·건축 — 토목공사·건축·기숙사·작업장 (메인섬 야외)'
+        : (INT.open ? '토목·건축 — 실내에서는 할 수 없어요 (밖으로 나가세요)' : '토목·건축 — 메인섬에서만 이용할 수 있어요');
+    }
     /* ✋ 버튼 — 손에 든 것(도구·아이템)의 아이콘을 보여 준다 */
     const handB = $('#p3-tools .p3-tool');
     if (handB) {
@@ -47629,7 +47658,8 @@ window.GLBCHAR = (function () {
   function terraform(brushId) {
     const br = TERRA_BRUSH[brushId]; if (!br) return;
     if ((PS.level || 1) < br.lv) return toast('🔒 이 공사는 Lv.' + br.lv + '부터 할 수 있어요');
-    if (INT.open) return toast('실내에서는 토목공사를 할 수 없어요');
+    if (INT.open) return toast('실내에서는 토목공사를 할 수 없어요 — 메인섬 밖으로 나가서 해 주세요');
+    if (PS.currentIsland) return toast('🏝️ 토목·건축은 메인섬에서만 이용할 수 있어요');
     const bx = Math.floor(P.pos.x), bz = Math.floor(P.pos.z);
     let n = 0;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
@@ -47764,18 +47794,85 @@ window.GLBCHAR = (function () {
     if (!PS.buildJob) return;
     if (Date.now() >= (PS.buildJob.endAt || 0)) applyBuildJob();
   }
+  /* ══════════ 90차 — 🧱 토목·건축 (메인섬 야외 HUD) ══════════
+     · 26차에 안내소 로이 대화창에만 있던 토목공사·건축을 메인섬 야외 HUD 버튼으로 꺼내고,
+       기숙사 짓기·작업장 짓기까지 한 창(토목공사 · 건축 · 기숙사 · 작업장)에서 한다.
+     · 실내에서는 「🚪 밖으로 나가서 공사하기」로만 안내하고, 서브섬(바깥섬)에서는 할 수 없다.
+     · 기숙사·작업장은 건축의 집 모양(BUILD_STYLES) 중에서 외관을 고르고, 재료·코인·제한 조건은 그대로다. */
+  function buildOutdoorOk(quiet) {
+    if (INT.open) { if (!quiet) toast('🏠 실내에서는 토목·건축을 할 수 없어요 — 메인섬 밖으로 나가서 해 주세요'); return false; }
+    if (PS.currentIsland) { if (!quiet) toast('🏝️ 토목·건축은 메인섬에서만 이용할 수 있어요'); return false; }
+    return true;
+  }
+  function facilityStyleOf(styleId) { return BUILD_STYLES.find(function (x) { return x.id === styleId; }) || null; }
+  function openOutdoorBuild() {
+    /* 로이 「🚪 밖으로 나가서 공사하기」 — 대화창·패널을 닫고 실내면 밖으로 나가 공사 창을 연다 */
+    try { if (dlgEl) closeDialog(true); } catch (e) { }
+    try { if (curPanel) closePanel(true); } catch (e) { }
+    if (INT.open) { try { leaveInterior(true); } catch (e) { } }
+    if (PS.currentIsland) { toast('🏝️ 토목·건축은 메인섬에서만 이용할 수 있어요'); return false; }
+    if (!G || G.fallback) { toast('섬이 아직 준비되지 않았어요'); return false; }
+    openPanel('build');
+    toast('🧱 메인섬 야외 — 토목·건축 창을 열었어요');
+    return true;
+  }
+  function askFacilityStyle(kind, job, cb) {
+    /* 기숙사·작업장을 지을 때 건축에 있는 집 모양(스타일) 중에서 고른다 */
+    const nm = kind === 'dorm' ? '🛏️ 기숙사' : '🏭 ' + jobDef(job).name + ' 작업장';
+    const acts = BUILD_STYLES.map(function (st) {
+      return { label: st.name + ' 스타일', run: function () { closeDialog(true); cb(st.id); } };
+    });
+    acts.push({ label: '닫기', run: closeDialog });
+    showDialog(nm + ' — 집 모양 고르기',
+      '건축에 있는 <b>집 모양(스타일)</b> 중에서 고르세요. 외관(모양·지붕·색)만 정하고 <b>재료·코인 조건은 그대로</b>예요.', acts);
+  }
   function panelBuild(body) {
     body.innerHTML = '';
+    if (INT.open) {
+      body.appendChild(el('div', 'p3p-empty', '🏠 <b>실내에서는 토목·건축을 할 수 없어요.</b><br>토목·건축은 <b>메인섬 야외</b>에서만 할 수 있어요 — 밖으로 나가 <b>🧱 토목·건축</b> 버튼을 눌러 주세요.'));
+      const bo = el('button', 'btn primary wide', '🚪 밖으로 나가서 공사하기');
+      bo.id = 'p3-build-out';
+      bo.onclick = openOutdoorBuild;
+      body.appendChild(bo);
+      return;
+    }
+    if (PS.currentIsland) {
+      const isl = CAT.islands.find(function (x) { return x.id === PS.currentIsland; }) || { name: '바깥섬' };
+      body.appendChild(el('div', 'p3p-empty', '🏝️ <b>' + esc(isl.name) + '</b>에서는 토목·건축을 할 수 없어요.<br><b>메인섬에서만 이용할 수 있어요</b> — 선착장의 라프라스 배로 포코피아 섬에 돌아가서 해 주세요.'));
+      return;
+    }
     let tab = 'terra';
+    let pickDormStyle = (facilityStyleOf('cottage') || BUILD_STYLES[0]).id;
+    let pickWsStyle = (facilityStyleOf('brick') || BUILD_STYLES[0]).id;
+    let pickWsJob = '';
+    const drawStyleGrid = function (which) {
+      const g = el('div', 'p3p-tools');
+      g.style.cssText = 'flex-wrap:wrap;gap:4px';
+      g.dataset.stylegrid = which;
+      BUILD_STYLES.forEach(function (st) {
+        const cur = which === 'dorm' ? pickDormStyle : pickWsStyle;
+        const b = el('button', 'p3p-tab' + (cur === st.id ? ' on' : ''), st.name);
+        b.style.cssText = 'font-size:11px;padding:4px 8px';
+        b.dataset.style = st.id;
+        b.onclick = function () { if (which === 'dorm') pickDormStyle = st.id; else pickWsStyle = st.id; draw(); };
+        g.appendChild(b);
+      });
+      body.appendChild(g);
+      return g;
+    };
     const draw = function () {
       body.innerHTML = '';
       const bar = el('div', 'p3p-tools');
+      bar.id = 'p3-build-tabs';
       bar.innerHTML = '<button class="p3p-tab' + (tab === 'terra' ? ' on' : '') + '" data-t="terra">⛰️ 토목공사</button>' +
-        '<button class="p3p-tab' + (tab === 'bld' ? ' on' : '') + '" data-t="bld">🏠 건축</button>';
+        '<button class="p3p-tab' + (tab === 'bld' ? ' on' : '') + '" data-t="bld">🏠 건축</button>' +
+        '<button class="p3p-tab' + (tab === 'dorm' ? ' on' : '') + '" data-t="dorm">🛏️ 기숙사</button>' +
+        '<button class="p3p-tab' + (tab === 'ws' ? ' on' : '') + '" data-t="ws">🏭 작업장</button>';
       bar.querySelectorAll('[data-t]').forEach(function (b) {
         b.onclick = function () { tab = b.dataset.t; draw(); };
       });
       body.appendChild(bar);
+      body.appendChild(el('div', 'p3p-note', '🧱 <b>메인섬 야외 전용</b> — 실내와 서브섬에서는 공사할 수 없어요. 바닥(격자)을 보며 자리를 잡아요.'));
       const jb = buildJobLeft();
       if (jb) {
         const box = el('div', 'p3p-info');
@@ -47791,13 +47888,14 @@ window.GLBCHAR = (function () {
         Object.keys(TERRA_BRUSH).forEach(function (k) {
           const br = TERRA_BRUSH[k];
           const can = (PS.level || 1) >= br.lv;
-          const b = el('button', 'p3p-tab' + (can ? '' : ''), br.name + (can ? '' : ' 🔒Lv.' + br.lv));
+          const b = el('button', 'p3p-tab', br.name + (can ? '' : ' 🔒Lv.' + br.lv));
+          b.dataset.terra = k;
           b.onclick = function () { if (!can) return toast('🔒 Lv.' + br.lv + '부터 열려요'); terraform(k); };
           g.appendChild(b);
         });
         body.appendChild(g);
         body.appendChild(el('div', 'p3p-note', '공사한 칸은 저장돼요. 물로 바꾸면 헤엄쳐 건너거나 다리를 놓아야 해요.'));
-      } else {
+      } else if (tab === 'bld') {
         /* 신축 */
         body.appendChild(el('div', 'p3p-sec', '🆕 새로 짓기 — 내 앞 빈 땅'));
         const g0 = el('div', 'p3p-list');
@@ -47839,7 +47937,6 @@ window.GLBCHAR = (function () {
           const info = el('div', 'p3p-info', '지금 가까운 건물: <b>' + esc(b.name) + '</b> · 크기 ' + b.w + '×' + b.h + ' · 색 ' + (b.color || '기본'));
           body.appendChild(info);
           const g1 = el('div', 'p3p-tools');
-          const lvOK = (PS.level || 1) >= 3;
           const ex = el('button', 'p3p-tab', '➕ 증축 (+1칸)');
           ex.onclick = function () {
             askQuiz(function (ok) {
@@ -47909,6 +48006,71 @@ window.GLBCHAR = (function () {
           body.appendChild(ib);
         }
         body.appendChild(el('div', 'p3p-note', '재료는 기술 가공(점화·풀베기·바위깨기·물대포 — 포켓몬 타입별)으로 만든 벽돌·목재·석재·유리·진흙이 쓰여요.'));
+      } else if (tab === 'dorm') {
+        const dorms = PS.dorms || [];
+        const full = dorms.length >= FACILITY_DEF.dormMax;
+        body.appendChild(el('div', 'p3p-info', '🛏️ <b>기숙사</b> — 침대 <b>' + FACILITY_DEF.dormBeds + '개</b> · 지금 <b>' + dorms.length + ' / ' + FACILITY_DEF.dormMax + '채</b> (최대 ' + (FACILITY_DEF.dormBeds * FACILITY_DEF.dormMax) + '침대)'));
+        body.appendChild(el('div', 'p3p-note', '필요한 것: ' + facilityCostTxt('dorm') + ' · <b>학습 문제 1개</b>를 맞히면 <b>도면 배치 모드</b>(초록/빨간 격자)에서 자리를 정해 지어요.<br>밤(19:30~06:30)이 되면 채용한 친구들이 기숙사로 돌아가 쉬어요.'));
+        body.appendChild(el('div', 'p3p-sec', '🏠 집 모양 고르기 — 건축에 있는 집 모양 중에서'));
+        drawStyleGrid('dorm');
+        const stD = facilityStyleOf(pickDormStyle);
+        body.appendChild(el('div', 'p3p-note', '고른 모양: <b>' + (stD ? stD.name : '-') + '</b> · 외관만 정해요(재료·코인 조건은 그대로).'));
+        const bd = el('button', 'btn primary wide', full ? '🛏️ 기숙사는 ' + FACILITY_DEF.dormMax + '채까지 지을 수 있어요' : ('🛏️ ' + (stD ? stD.name + ' 스타일로 ' : '') + '기숙사 짓기 — 도면 배치'));
+        bd.id = 'p3-dorm-build';
+        if (full) bd.disabled = true;
+        bd.onclick = function () { buildFacility('dorm', null, null, pickDormStyle); };
+        body.appendChild(bd);
+        if (dorms.length) {
+          body.appendChild(el('div', 'p3p-sec', '🛏️ 지은 기숙사 ' + dorms.length + '채'));
+          const dl = el('div', 'p3p-list');
+          dorms.forEach(function (d) {
+            const row = el('div', 'p3p-row');
+            row.innerHTML = '<span class="ic">🛏️</span><div class="tx"><b>' + esc(d.name) + (d.styleName ? ' <span style="font-size:11px;color:#7A6A8A">' + esc(d.styleName) + '</span>' : '') + '</b><small>침대 ' + FACILITY_DEF.dormBeds + '개 · 위치 ' + d.tx + ',' + d.ty + '</small></div>';
+            dl.appendChild(row);
+          });
+          body.appendChild(dl);
+        }
+      } else {
+        const wss = PS.workshops || [];
+        const JOBS = ['sort', 'gather', 'mine', 'craft', 'cook', 'fish', 'water', 'care'];
+        body.appendChild(el('div', 'p3p-info', '🏭 <b>작업장</b> — 특기마다 1채 · 지금 <b>' + wss.length + '채</b> · 보관함은 작업장마다 <b>' + WS_STOCK_CAP + '칸</b>(같은 재료 1칸당 최대 <b>' + WS_STOCK_STACK + '개</b>)'));
+        body.appendChild(el('div', 'p3p-note', '필요한 것: ' + facilityCostTxt('workshop') + ' · <b>학습 문제 1개</b>를 맞히면 <b>도면 배치 모드</b>(초록/빨간 격자)에서 자리를 정해 지어요.'));
+        body.appendChild(el('div', 'p3p-sec', '① 어떤 특기의 작업장인지 고르기'));
+        const jw = el('div', 'p3p-tools');
+        jw.style.cssText = 'flex-wrap:wrap;gap:4px';
+        JOBS.forEach(function (j) {
+          const d = jobDef(j);
+          const has = wss.some(function (w) { return w.job === j; });
+          const b = el('button', 'p3p-tab' + (pickWsJob === j ? ' on' : ''), d.icon + ' ' + d.name + (has ? ' ✅' : ''));
+          b.style.cssText = 'font-size:11px;padding:5px 8px' + (has ? ';opacity:.55' : '');
+          b.dataset.wsjob = j;
+          b.onclick = function () {
+            if (has) return toast(d.name + ' 작업장은 이미 있어요 — 친구 창에서 「친구 모으기」를 누르면 돼요');
+            pickWsJob = j; draw();
+          };
+          jw.appendChild(b);
+        });
+        body.appendChild(jw);
+        body.appendChild(el('div', 'p3p-sec', '② 집 모양 고르기 — 건축에 있는 집 모양 중에서'));
+        drawStyleGrid('ws');
+        const stW = facilityStyleOf(pickWsStyle);
+        body.appendChild(el('div', 'p3p-note', '고른 모양: <b>' + (stW ? stW.name : '-') + '</b>' + (pickWsJob ? ' · 작업장: <b>' + jobDef(pickWsJob).icon + ' ' + jobDef(pickWsJob).name + ' 작업장</b>' : ' · 먼저 위에서 특기를 골라요.')));
+        const bw = el('button', 'btn primary wide', pickWsJob ? ('🏭 ' + jobDef(pickWsJob).name + ' 작업장 짓기 — 도면 배치') : '🏭 먼저 어떤 특기의 작업장인지 골라요');
+        bw.id = 'p3-ws-build';
+        bw.disabled = !pickWsJob;
+        bw.onclick = function () { if (!pickWsJob) return toast('어떤 특기의 작업장인지 골라 주세요'); buildFacility('workshop', pickWsJob, null, pickWsStyle); };
+        body.appendChild(bw);
+        if (wss.length) {
+          body.appendChild(el('div', 'p3p-sec', '🏭 지은 작업장 ' + wss.length + '채'));
+          const wl = el('div', 'p3p-list');
+          wss.forEach(function (w) {
+            const slots = (((PS.stock || {})['ws:' + w.id]) || []).length;
+            const row = el('div', 'p3p-row');
+            row.innerHTML = '<span class="ic">🏭</span><div class="tx"><b>' + esc(w.name) + (w.styleName ? ' <span style="font-size:11px;color:#7A6A8A">' + esc(w.styleName) + '</span>' : '') + '</b><small>' + (w.job ? jobDef(w.job).icon + ' ' + jobDef(w.job).name : '') + ' · 위치 ' + w.tx + ',' + w.ty + ' · 보관함 ' + slots + '/' + WS_STOCK_CAP + '칸</small></div>';
+            wl.appendChild(row);
+          });
+          body.appendChild(wl);
+        }
       }
     };
     draw();
@@ -48281,7 +48443,7 @@ window.GLBCHAR = (function () {
     /* ③ 특기별 작업장 */
     body.appendChild(el('div', 'p3p-sec', '🏭 특기별 작업장 (공장·사무실)'));
     const wss = PS.workshops || [];
-    if (!wss.length) body.appendChild(el('div', 'p3p-note', '아직 작업장이 없어요 — 같은 특기 친구들이 <b>모여 일할 공간</b>을 지어 주세요. (나무·돌·코인 + 문제 1개 → 도면 배치로 지어요)'));
+    if (!wss.length) body.appendChild(el('div', 'p3p-note', '아직 작업장이 없어요 — 같은 특기 친구들이 <b>모여 일할 공간</b>을 지어 주세요. 아래 「🏭 ○○ 작업장 짓기」 또는 메인섬 야외 <b>🧱 토목·건축 → 작업장</b>에서 집 모양을 고르고 지어요(나무·돌·코인 + 문제 1개 → 도면 배치).'));
     const wl = el('div', 'p3p-list');
     wss.forEach(function (w) {
       const mates = list.filter(function (f) { return f.job === w.job; });
@@ -48326,7 +48488,7 @@ window.GLBCHAR = (function () {
     });
     body.appendChild(dl);
     if (dorms.length < FACILITY_DEF.dormMax) {
-      const bd = el('button', 'btn wide', '🛏️ 기숙사 짓기 (+' + FACILITY_DEF.dormBeds + '침대)');
+      const bd = el('button', 'btn wide', '🛏️ 기숙사 짓기 (+' + FACILITY_DEF.dormBeds + '침대) — 집 모양 고르기');
       bd.onclick = function () { buildFacility('dorm'); };
       body.appendChild(bd);
     }
@@ -48334,14 +48496,18 @@ window.GLBCHAR = (function () {
     /* ⑤ 작업장·기숙사 보관함 */
     body.appendChild(el('div', 'p3p-sec', '📦 작업장·기숙사 보관함'));
     const st = stockList();
-    if (!st.length) body.appendChild(el('div', 'p3p-note', '아직 모아 둔 물건이 없어요 — 친구가 일하면 여기에 쌓여요.'));
+    if (!st.length) body.appendChild(el('div', 'p3p-note', '아직 모아 둔 물건이 없어요 — 친구가 일하면 여기에 쌓여요. 🏭 작업장 보관함은 <b>60칸</b>이고 같은 재료는 <b>1칸당 최대 99개</b>까지 쌓여요(60칸이 가득 차면 그 자리에 더미로 쌓여요).'));
     else {
+      body.appendChild(el('div', 'p3p-note', '🏭 작업장 보관함은 <b>60칸</b> · 같은 재료는 <b>1칸당 최대 99개</b>까지 쌓여요. 「가져오기」를 누르면 한꺼번에 가방에 들어와요.'));
       const sl = el('div', 'p3p-list');
       st.forEach(function (s) {
         const row = el('div', 'p3p-row');
         row.dataset.stock = s.key;
-        const names = s.items.slice(0, 6).map(function (x) { return x.icon + x.name + ' ' + x.n; }).join(' · ');
-        row.innerHTML = '<span class="ic">📦</span><div class="tx"><b>' + esc(s.label) + ' ' + s.total + '개</b><small>' + esc(names) + '</small></div><button class="p3p-buy">가져오기</button>';
+        const agg = {}, order = [];
+        s.items.forEach(function (x) { if (!agg[x.name]) { agg[x.name] = { icon: x.icon, n: 0 }; order.push(x.name); } agg[x.name].n += (x.n || 0); });
+        const names = order.slice(0, 6).map(function (nm) { return agg[nm].icon + nm + ' ' + agg[nm].n; }).join(' · ');
+        const capTxt = s.cap ? (s.slots + '/' + s.cap + '칸') : '';
+        row.innerHTML = '<span class="ic">📦</span><div class="tx"><b>' + esc(s.label) + ' ' + s.total + '개' + (s.cap ? ' <span style="font-size:11px;color:#7A6A8A">(' + capTxt + ')</span>' : '') + '</b><small>' + esc(names) + '</small></div><button class="p3p-buy">가져오기</button>';
         row.querySelector('button').addEventListener('click', function () {
           const got = stockTake(s.key);
           renderPanel();
@@ -48425,17 +48591,21 @@ window.GLBCHAR = (function () {
     body.appendChild(jw);
     body.appendChild(el('div', 'p3p-note', '회색은 이 친구의 특기·타입으로 할 수 없는 일이에요. <b>' + jobDef(f.job).icon + ' ' + jobDef(f.job).name + '</b> — ' + jobDef(f.job).why));
 
-    /* ② 구역 */
-    body.appendChild(el('div', 'p3p-sec', '② 어디서 일할까요 — 구역'));
+    /* ② 구역 — 90차: 5가지 구역 + 🌐 섬 전체로 통합 */
+    body.appendChild(el('div', 'p3p-sec', '② 어디서 일할까요 — 구역 (5가지 + 섬 전체)'));
     const zw = el('div', 'p3p-tools');
+    zw.id = 'p3-zone-btns';
     zw.style.cssText = 'flex-wrap:wrap;gap:4px';
+    const curZone = zoneNormId(f.zone);
     zoneList().forEach(function (z) {
-      const b = el('button', 'p3p-tab' + (f.zone === z.id ? ' on' : ''), z.icon + ' ' + z.label);
+      const b = el('button', 'p3p-tab' + (curZone === z.id ? ' on' : ''), z.icon + ' ' + z.label);
       b.style.cssText = 'font-size:11px;padding:4px 8px';
+      b.dataset.zone = z.id;
       b.onclick = function () { f.zone = z.id; saveState(); renderPanel(); };
       zw.appendChild(b);
     });
     body.appendChild(zw);
+    body.appendChild(el('div', 'p3p-note', '구역은 <b>5가지 + 🌐 섬 전체</b>로 묶었어요 — 🏘️ <b>마을</b>(집 앞 마당·광장·상점 앞·박물관 앞·캠핑장·내 밭) · 🌳 <b>숲·들판</b> · ⛏️ <b>광산 언덕</b> · 🏖️ <b>해변·물가</b>(해변·강·호수) · 🏭 <b>작업장</b>. 예전 저장의 구역도 새 구역으로 자동 이어져요.'));
 
     /* ③ 무엇을 */
     body.appendChild(el('div', 'p3p-sec', '③ 무엇을 모을까요'));
@@ -48664,13 +48834,18 @@ window.GLBCHAR = (function () {
     if (!f) return null;
     if (!f.job) f.job = 'rest';
     if (!f.what || (JOB_WHAT[f.job] && JOB_WHAT[f.job].indexOf(f.what) < 0)) f.what = defaultWhat(f.job);
-    if (!f.zone) f.zone = 'home';
+    if (!f.zone) f.zone = 'town';
+    else f.zone = zoneNormId(f.zone);
     if (!f.dest) f.dest = 'home';
     if (f.ws === undefined) f.ws = '';
     return f;
   }
 
-  /* ── 구역(어디서 일할까) — 섬의 실제 위치로 만든다 ── */
+  /* ── 구역(어디서 일할까) — 섬의 실제 위치로 만든다 ──
+     90차 — 너무 잘게 나뉘어 있던 구역(집 앞 마당·마을 광장·나모상점 앞·박물관 앞·캠핑장·해변·숲·광산 언덕·강·호수·내 밭·작업장…)을
+     **5가지 구역(🏘️ 마을 · 🌳 숲·들판 · ⛏️ 광산 언덕 · 🏖️ 해변·물가 · 🏭 작업장) + 🌐 섬 전체**로 통합했다.
+     옛 저장본의 구역 id(home·plaza·shop·museum·camp·forest·beach·mine·lake·farm·ws:<id>)는
+     ZONE_OLD_MAP 으로 새 구역에 그대로 이어져 저장된 진행·분류 작업이 사라지지 않는다. */
   const ZCACHE = { sig: '', list: [] };
   function zoneSig() {
     return (PS.workshops || []).length + '/' + (PS.dorms || []).length + '/' + (PS.farm || []).length + '/' + (W.buildings || []).length;
@@ -48688,6 +48863,19 @@ window.GLBCHAR = (function () {
     }
     return best;
   }
+  const ZONE_OLD_MAP = {
+    all: 'all', town: 'town', field: 'field', mine: 'mine', water: 'water', ws: 'ws',
+    home: 'town', plaza: 'town', shop: 'town', museum: 'town', camp: 'town', farm: 'town', yard: 'town', village: 'town',
+    forest: 'field', wild: 'field', grass: 'field', meadow: 'field',
+    beach: 'water', lake: 'water', river: 'water', pond: 'water', sea: 'water',
+    cliff: 'mine', rock: 'mine', mountain: 'mine'
+  };
+  function zoneNormId(id) {
+    const s0 = String(id == null ? '' : id);
+    if (!s0) return 'town';
+    if (s0.indexOf('ws:') === 0 || s0 === 'workshop' || s0 === 'ws') return 'ws';
+    return ZONE_OLD_MAP[s0] || 'town';
+  }
   function zoneList() {
     const sig = zoneSig();
     if (ZCACHE.sig === sig && ZCACHE.list.length) return ZCACHE.list;
@@ -48698,33 +48886,46 @@ window.GLBCHAR = (function () {
     try { hp = homeDoorPos(); } catch (e) { }
     /* 84차 — 「🌐 섬 전체」: 특정 구역 반경에 묶이지 않고 섬 곳곳에서 자기 특기에 맞는 일을 찾아 한다 */
     out.push({ id: 'all', label: '섬 전체', icon: '🌐', x: cx0, z: cz0, r: 999 });
-    out.push({ id: 'home', label: '집 앞 마당', icon: '🏠', x: hp.x, z: hp.z + 1.2, r: 14 });
-    if (pz) out.push({ id: 'plaza', label: '마을 광장', icon: '🎪', x: pz.cx, z: pz.cy, r: 15 });
+    /* 옛 구역 후보들의 자리를 모아 5가지 구역으로 묶는다 */
+    const mem = { town: [], field: [], mine: [], water: [], ws: [] };
+    mem.town.push({ x: hp.x, z: hp.z + 1.2, r: 14 });
+    if (pz) mem.town.push({ x: pz.cx, z: pz.cy, r: 15 });
     const shop = W.buildings.find(function (b) { return b.kind === 'shop'; });
-    if (shop) out.push({ id: 'shop', label: '나모상점 앞', icon: '🏪', x: shop.cx, z: shop.ty + shop.h + 3, r: 12 });
+    if (shop) mem.town.push({ x: shop.cx, z: shop.ty + shop.h + 3, r: 12 });
     const mu = W.buildings.find(function (b) { return b.kind === 'museum'; });
-    if (mu) out.push({ id: 'museum', label: '박물관 앞', icon: '🏛️', x: mu.cx, z: mu.ty + mu.h + 3, r: 12 });
+    if (mu) mem.town.push({ x: mu.cx, z: mu.ty + mu.h + 3, r: 12 });
     const camp = W.buildings.find(function (b) { return b.kind === 'camp'; });
-    if (camp) out.push({ id: 'camp', label: '캠핑장', icon: '🏕️', x: camp.cx, z: camp.ty + camp.h + 3, r: 12 });
-    const beach = tileNear([T.SAND, T.SHORE], cx0, cz0, 220);
-    if (beach) out.push({ id: 'beach', label: '해변', icon: '🏖️', x: beach.x + 0.5, z: beach.z + 0.5, r: 18 });
-    const forest = tileNear([T.FOREST, T.GRASS, T.MEADOW], cx0, cz0, 220);
-    if (forest) out.push({ id: 'forest', label: '숲', icon: '🌳', x: forest.x + 0.5, z: forest.z + 0.5, r: 18 });
-    const mine = tileNear([T.ROCK, T.CLIFF], cx0, cz0, 220);
-    if (mine) out.push({ id: 'mine', label: '광산 언덕', icon: '⛏️', x: mine.x + 0.5, z: mine.z + 0.5, r: 18 });
-    const lake = tileNear([T.LAKE, T.RIVER], cx0, cz0, 220);
-    if (lake) out.push({ id: 'lake', label: '강·호수', icon: '🌊', x: lake.x + 0.5, z: lake.z + 0.5, r: 16 });
+    if (camp) mem.town.push({ x: camp.cx, z: camp.ty + camp.h + 3, r: 12 });
     const fp = (PS.farm || [])[0];
-    if (fp) out.push({ id: 'farm', label: '내 밭', icon: '🌾', x: fp.x + 0.5, z: fp.y + 0.5, r: 14 });
+    if (fp) mem.town.push({ x: fp.x + 0.5, z: fp.y + 0.5, r: 14 });
+    const forest = tileNear([T.FOREST, T.GRASS, T.MEADOW], cx0, cz0, 220);
+    if (forest) mem.field.push({ x: forest.x + 0.5, z: forest.z + 0.5, r: 18 });
+    const mine = tileNear([T.ROCK, T.CLIFF], cx0, cz0, 220);
+    if (mine) mem.mine.push({ x: mine.x + 0.5, z: mine.z + 0.5, r: 18 });
+    const beach = tileNear([T.SAND, T.SHORE], cx0, cz0, 220);
+    if (beach) mem.water.push({ x: beach.x + 0.5, z: beach.z + 0.5, r: 18 });
+    const lake = tileNear([T.LAKE, T.RIVER], cx0, cz0, 220);
+    if (lake) mem.water.push({ x: lake.x + 0.5, z: lake.z + 0.5, r: 16 });
     (PS.workshops || []).forEach(function (w) {
-      out.push({ id: 'ws:' + w.id, label: w.name, icon: '🏭', x: w.tx + w.w / 2, z: w.ty + w.h / 2, r: Math.max(9, w.w * 1.8) });
+      mem.ws.push({ x: w.tx + w.w / 2, z: w.ty + w.h / 2, r: Math.max(9, w.w * 1.8) });
+    });
+    [['town', '마을', '🏘️'], ['field', '숲·들판', '🌳'], ['mine', '광산 언덕', '⛏️'], ['water', '해변·물가', '🏖️'], ['ws', '작업장', '🏭']].forEach(function (z) {
+      const ms = mem[z[0]];
+      if (!ms.length) return;
+      let sx = 0, sz = 0;
+      ms.forEach(function (m) { sx += m.x; sz += m.z; });
+      const mx = sx / ms.length, mz = sz / ms.length;
+      let rr = 12;
+      ms.forEach(function (m) { rr = Math.max(rr, Math.hypot(m.x - mx, m.z - mz) + m.r); });
+      out.push({ id: z[0], label: z[1], icon: z[2], x: Math.round(mx * 10) / 10, z: Math.round(mz * 10) / 10, r: Math.round(rr * 10) / 10, members: ms.length });
     });
     ZCACHE.sig = sig; ZCACHE.list = out;
     return out;
   }
   function zoneOf(id) {
     const l = zoneList();
-    return l.find(function (z) { return z.id === id; }) || l[0];
+    const want = zoneNormId(id);
+    return l.find(function (z) { return z.id === want; }) || l[0];
   }
 
   /* 보관처(어디에 모을까) — 기존 sortDestList 를 넓혀 쓴다.
@@ -48751,6 +48952,44 @@ window.GLBCHAR = (function () {
   }
 
   /* ── 보관함(작업장·기숙사) ── */
+  /* 90차 — 작업장 보관함(창고)을 60칸으로 늘리고, 같은 재료는 1칸당 최대 99개까지(스택) 쌓는다.
+     기존 저장본(칸 제한 없이 이름별로 합쳐 둔 재고)은 버리지 않고 99개씩 칸으로 나눠 자동 이전한다. */
+  const WS_STOCK_CAP = 60, WS_STOCK_STACK = 99;
+  function wsStockOf(store) { return typeof store === 'string' && store.indexOf('ws:') === 0; }
+  function wsStockMigrate(arr) {
+    if (!Array.isArray(arr)) return [];
+    /* 이미 99개 이하 칸으로 나뉘어 60칸 안이면 그대로 둔다(칸 순서 유지) */
+    if (arr.length <= WS_STOCK_CAP && arr.every(function (it) { return it && it.name && (it.n | 0) >= 1 && (it.n | 0) <= WS_STOCK_STACK; })) {
+      return arr.map(function (it) { return { name: it.name, icon: it.icon || '📦', cat: it.cat || '일반', n: it.n | 0 }; });
+    }
+    const order = [], sum = {};
+    arr.forEach(function (it) {
+      if (!it || !it.name) return;
+      const n = Math.max(0, it.n == null ? 1 : (it.n | 0));
+      if (!n) return;
+      if (!sum[it.name]) { sum[it.name] = { name: it.name, icon: it.icon || '📦', cat: it.cat || '일반', total: 0 }; order.push(it.name); }
+      sum[it.name].total += n;
+      if (it.icon && it.icon !== '📦') sum[it.name].icon = it.icon;
+    });
+    const out = [];
+    order.forEach(function (nm) {
+      const s0 = sum[nm]; let left = s0.total;
+      while (left > 0) { const take = Math.min(WS_STOCK_STACK, left); out.push({ name: s0.name, icon: s0.icon, cat: s0.cat, n: take }); left -= take; }
+    });
+    return out;   /* 옛 저장본이 60칸을 넘는 양이어도 버리지 않고 모두 옮긴다(손실 0) */
+  }
+  function stockMigrateAll() {
+    if (!PS || !PS.stock || typeof PS.stock !== 'object') return 0;
+    let n = 0;
+    Object.keys(PS.stock).forEach(function (k) {
+      if (!wsStockOf(k)) return;
+      const before = Array.isArray(PS.stock[k]) ? PS.stock[k] : [];
+      const after = wsStockMigrate(before);
+      const same = before.length === after.length && before.every(function (it, i) { return it && it.name === after[i].name && (it.n | 0) === after[i].n; });
+      if (!same) { PS.stock[k] = after; n++; }
+    });
+    return n;
+  }
   function stockAdd(store, item) {
     if (!item) return false;
     if (store === 'storage') {
@@ -48758,25 +48997,50 @@ window.GLBCHAR = (function () {
     }
     if (!PS.stock) PS.stock = {};
     if (!PS.stock[store]) PS.stock[store] = [];
+    const addN = Math.max(1, item.n || 1);
+    if (wsStockOf(store)) {
+      /* 작업장 보관함 — 60칸 · 같은 재료 1칸당 최대 99개 */
+      PS.stock[store] = wsStockMigrate(PS.stock[store]);
+      const arr = PS.stock[store];
+      const room = [];
+      let left = addN;
+      for (let i = 0; i < arr.length && left > 0; i++) {
+        const sl = arr[i];
+        if (sl.name !== item.name || (sl.n || 0) >= WS_STOCK_STACK) continue;
+        const put = Math.min(WS_STOCK_STACK - (sl.n || 0), left);
+        room.push([sl, put]); left -= put;
+      }
+      const needNew = left > 0 ? Math.ceil(left / WS_STOCK_STACK) : 0;
+      if (arr.length + needNew > WS_STOCK_CAP) return false;   /* 60칸이 가득 — 호출한 쪽이 바닥에 더미로 쌓는다 */
+      room.forEach(function (r) { r[0].n = (r[0].n || 0) + r[1]; });
+      while (left > 0) {
+        const take = Math.min(WS_STOCK_STACK, left);
+        arr.push({ name: item.name, icon: item.icon || '📦', cat: item.cat || '일반', n: take });
+        left -= take;
+      }
+      return true;
+    }
     const arr = PS.stock[store];
     const hit = arr.find(function (x) { return x.name === item.name; });
-    if (hit) hit.n += (item.n || 1);
-    else arr.push({ name: item.name, icon: item.icon || '📦', cat: item.cat || '일반', n: item.n || 1 });
+    if (hit) hit.n += addN;
+    else arr.push({ name: item.name, icon: item.icon || '📦', cat: item.cat || '일반', n: addN });
     return true;
   }
   function stockList() {
+    stockMigrateAll();
     const out = [];
-    const add = function (key, label) {
+    const add = function (key, label, cap) {
       const arr = (PS.stock || {})[key] || [];
       if (!arr.length) return;
       const total = arr.reduce(function (a, x) { return a + (x.n || 0); }, 0);
-      out.push({ key: key, label: label, items: arr, total: total });
+      out.push({ key: key, label: label, items: arr, total: total, slots: arr.length, cap: cap || 0, stackMax: WS_STOCK_STACK });
     };
-    add('dorm', '🛏️ 기숙사 창고');
-    (PS.workshops || []).forEach(function (w) { add('ws:' + w.id, '🏭 ' + w.name + ' 보관함'); });
+    add('dorm', '🛏️ 기숙사 창고', 0);
+    (PS.workshops || []).forEach(function (w) { add('ws:' + w.id, '🏭 ' + w.name + ' 보관함', WS_STOCK_CAP); });
     return out;
   }
   function stockTake(key) {
+    stockMigrateAll();
     if (!PS.stock || !PS.stock[key]) return 0;
     const arr = PS.stock[key];
     let got = 0;
@@ -48859,12 +49123,16 @@ window.GLBCHAR = (function () {
     try { clearEntryProps(b); } catch (e) { }
     try { W.doors = W.buildings.map(function (bb) { return { x: bb.cx, z: bb.ty + bb.h + 1.6, r: 4.0 }; }); } catch (e) { }
   }
-  function makeFacilityAt(kind, job, bx, by) {
+  function makeFacilityAt(kind, job, bx, by, styleId) {
     const w = kind === 'dorm' ? FACILITY_DEF.dormW : FACILITY_DEF.w;
     const h = kind === 'dorm' ? FACILITY_DEF.dormH : FACILITY_DEF.h;
+    /* 90차 — 건축 집 모양(BUILD_STYLES) 중 고른 스타일로 외관(모양·지붕·색)을 정한다 */
+    const st = facilityStyleOf(styleId);
     const rec = (kind === 'dorm')
-      ? { id: 'dorm' + Date.now(), kind: 'dorm', name: '기숙사 ' + ((PS.dorms || []).length + 1) + '호', tx: bx, ty: by, w: w, h: h, color: '#EFE8F7', roof: '#7C6BB0', shape: 'gable' }
-      : { id: 'ws' + Date.now(), kind: 'workshop', job: job, name: jobDef(job).name + ' 작업장', tx: bx, ty: by, w: w, h: h, color: '#F0E6D2', roof: '#8A6A4A', shape: 'box' };
+      ? { id: 'dorm' + Date.now(), kind: 'dorm', name: '기숙사 ' + ((PS.dorms || []).length + 1) + '호', tx: bx, ty: by, w: w, h: h,
+          color: st ? st.color : '#EFE8F7', roof: st ? st.roof : '#7C6BB0', shape: st ? st.shape : 'gable', style: st ? st.id : '', styleName: st ? st.name : '' }
+      : { id: 'ws' + Date.now(), kind: 'workshop', job: job, name: jobDef(job).name + ' 작업장', tx: bx, ty: by, w: w, h: h,
+          color: st ? st.color : '#F0E6D2', roof: st ? st.roof : '#8A6A4A', shape: st ? st.shape : 'box', style: st ? st.id : '', styleName: st ? st.name : '' };
     if (kind === 'dorm') { if (!PS.dorms) PS.dorms = []; PS.dorms.push(rec); }
     else { if (!PS.workshops) PS.workshops = []; PS.workshops.push(rec); }
     facilityApply(rec);
@@ -48875,13 +49143,13 @@ window.GLBCHAR = (function () {
     try { if (curPanel === 'friend') renderPanel(); } catch (e) { }
     return rec;
   }
-  function makeFacilityNow(kind, job) {
+  function makeFacilityNow(kind, job, styleId) {
     const want = { x: P.pos.x + dirX() * 8, z: P.pos.z + dirZ() * 8 };
     const w = kind === 'dorm' ? FACILITY_DEF.dormW : FACILITY_DEF.w;
     const h = kind === 'dorm' ? FACILITY_DEF.dormH : FACILITY_DEF.h;
     const spot = facilityFreeRect(want.x, want.z, w, h);
     if (!spot) return null;
-    return makeFacilityAt(kind, job, spot.x, spot.z);
+    return makeFacilityAt(kind, job, spot.x, spot.z, styleId);
   }
   /* ══════════ 84차 — 건축 재료·코인 + 도면 배치 모드 ══════════ */
   const FACILITY_COST = {
@@ -48907,8 +49175,9 @@ window.GLBCHAR = (function () {
     const c = facilityCostOf(kind);
     return c.items.map(function (it) { return (it[0] === '나무' ? '🪵 ' : it[0] === '돌' ? '🪨 ' : '') + it[0] + ' ' + Math.min(countItem(it[0]), it[1]) + '/' + it[1]; }).join(' · ') + ' · 🪙 ' + Math.min(PS.coins || 0, c.coins) + '/' + c.coins;
   }
-  function buildFacility(kind, job, cb) {
-    if (INT.open) return toast('실내에서는 지을 수 없어요 — 섬 밖에서 지어 주세요');
+  function buildFacility(kind, job, cb, styleId) {
+    if (INT.open) return toast('🏠 실내에서는 지을 수 없어요 — 메인섬 밖으로 나가서 지어 주세요');
+    if (PS.currentIsland) return toast('🏝️ 토목·건축은 메인섬에서만 이용할 수 있어요');
     if (!G || G.fallback || !worldRoot) return toast('섬이 아직 준비되지 않았어요');
     if (kind === 'dorm') {
       if ((PS.dorms || []).length >= FACILITY_DEF.dormMax) return toast('기숙사는 ' + FACILITY_DEF.dormMax + '채까지 지을 수 있어요');
@@ -48916,6 +49185,11 @@ window.GLBCHAR = (function () {
       if (!job || job === 'rest') return toast('어떤 특기의 작업장인지 골라 주세요');
       if ((PS.workshops || []).some(function (w) { return w.job === job; }))
         return toast(jobDef(job).name + ' 작업장은 이미 있어요 — 친구를 그 작업장에 모으면 돼요');
+    }
+    /* 90차 — 집 모양(스타일)을 아직 고르지 않았으면 먼저 고르게 한다 */
+    if (!styleId) {
+      askFacilityStyle(kind, job, function (sid) { buildFacility(kind, job, cb, sid); });
+      return;
     }
     const chk = facilityCostCheck(kind);
     if (!chk.ok) {
@@ -48928,17 +49202,18 @@ window.GLBCHAR = (function () {
         [{ label: '닫기', run: closeDialog }]);
       return;
     }
+    const st = facilityStyleOf(styleId);
     askQuiz(function (ok) {
       if (!ok) { toast('📚 문제를 틀려 공사가 취소됐어요 — 다시 도전!'); return; }
       const w = kind === 'dorm' ? FACILITY_DEF.dormW : FACILITY_DEF.w;
       const h = kind === 'dorm' ? FACILITY_DEF.dormH : FACILITY_DEF.h;
-      bpEnter({ kind: 'build', facilityKind: kind, job: job, w: w, h: h, cb: cb,
-        title: (kind === 'dorm' ? '🛏️ 기숙사' : '🏭 ' + jobDef(job).name + ' 작업장') + ' — 건축 도면' });
-    }, (kind === 'dorm' ? '🛏️ 기숙사 짓기' : '🏭 ' + jobDef(job).name + ' 작업장 짓기'));
+      bpEnter({ kind: 'build', facilityKind: kind, job: job, styleId: styleId, w: w, h: h, cb: cb,
+        title: (kind === 'dorm' ? '🛏️ 기숙사' : '🏭 ' + jobDef(job).name + ' 작업장') + ' (' + (st ? st.name + ' 스타일' : '고른 모양') + ') — 건축 도면' });
+    }, (kind === 'dorm' ? '🛏️ 기숙사 짓기' : '🏭 ' + jobDef(job).name + ' 작업장 짓기') + (st ? ' · ' + st.name : ''));
   }
 
   /* ══════════ 84차 — 도면 배치 모드(짓기·이동 공통) ══════════ */
-  const BP = { on: false, kind: '', facilityKind: '', job: '', buildId: '', w: 5, h: 4, x: 0, z: 0, valid: false, ghost: null, ui: null, mat: null, cb: null };
+  const BP = { on: false, kind: '', facilityKind: '', job: '', styleId: '', buildId: '', w: 5, h: 4, x: 0, z: 0, valid: false, ghost: null, ui: null, mat: null, cb: null };
   function bpRectOk(bx, bz, w, h, ignore) {
     if (bx < 3 || bz < 3 || bx + w > SIZE - 4 || bz + h > SIZE - 4) return false;
     for (let z = bz - 1; z <= bz + h; z++) for (let x = bx - 1; x <= bx + w; x++) {
@@ -49048,6 +49323,7 @@ window.GLBCHAR = (function () {
     BP.on = true; BP.kind = opt.kind || 'build';
     BP.facilityKind = opt.facilityKind || '';
     BP.job = opt.job || '';
+    BP.styleId = opt.styleId || '';
     BP.buildId = opt.buildId || '';
     BP.w = opt.w || FACILITY_DEF.w; BP.h = opt.h || FACILITY_DEF.h;
     BP.cb = opt.cb || null;
@@ -49129,7 +49405,7 @@ window.GLBCHAR = (function () {
         toast(jobDef(job).name + ' 작업장은 이미 있어요'); return;
       }
       facilityCostPay(fk);
-      const rec = makeFacilityAt(fk, job, bx, bz);
+      const rec = makeFacilityAt(fk, job, bx, bz, BP.styleId);
       const cb = BP.cb; bpExit(true);
       if (rec && cb) { try { cb(rec); } catch (e) { } }
       return;
@@ -50888,7 +51164,7 @@ window.GLBCHAR = (function () {
         const start = { x: dest.x + 2.2, z: dest.z + 2.2 };
         spawn.pos.x = start.x; spawn.pos.z = start.z;
         if (spawn.obj) spawn.obj.position.set(start.x, Math.max(W.hAt(start.x, start.z), SEA), start.z);
-        const w = { mon: j.mon, name: j.name, kind: j.kind, zone: j.zone || '', dest: dest, obj: spawn.obj, spawnRef: spawn,
+        const w = { mon: j.mon, name: j.name, kind: j.kind, zone: (j.zone ? zoneNormId(j.zone) : ''), dest: dest, obj: spawn.obj, spawnRef: spawn,
           pos: spawn.pos, y: 0, state: 'idle', target: null, scanT: 0, carried: 0, delivered: j.delivered || 0,
           total: 0, t: 0, done: false, side: 1 };
         spawn.work = w;
@@ -50944,7 +51220,7 @@ window.GLBCHAR = (function () {
 
     /* ── 분류하기: 지금 섬에 스폰된 분류 친구에게 따로 맡기기 ── */
     body.appendChild(el('div', 'p3p-sec', '🧺 분류하기 — 지금 섬에 스폰된 분류 친구에게 맡기기'));
-    body.appendChild(el('div', 'p3p-note', '분류 포켓몬은 섬에 <b>한 번에 3마리</b>까지 있어요. 포켓몬마다 <b>모을 물건(전체·묶음·곤충·꽃까지)</b> · <b>일할 구역</b> · <b>모을 장소(집 수납장·기숙사 창고·작업장 보관함 포함)</b>를 각각 정할 수 있고, <b>지금 섬에 실제로 스폰된 이 친구들에게만</b> 맡길 수 있어요. 맡길 때는 학습문제가 하나 나와요.'));
+    body.appendChild(el('div', 'p3p-note', '분류 포켓몬은 섬에 <b>한 번에 3마리</b>까지 있어요. 포켓몬마다 <b>모을 물건(전체·묶음·곤충·꽃까지)</b> · <b>일할 구역(🌐 섬 전체 + 🏘️ 마을 · 🌳 숲·들판 · ⛏️ 광산 언덕 · 🏖️ 해변·물가 · 🏭 작업장 5가지)</b> · <b>모을 장소(집 수납장·기숙사 창고·작업장 보관함 포함)</b>를 각각 정할 수 있고, <b>지금 섬에 실제로 스폰된 이 친구들에게만</b> 맡길 수 있어요. 맡길 때는 학습문제가 하나 나와요.'));
     /* 53차 — 맡길 수 있는 대상은 '지금 섬에 실제로 서 있는 분류 특기 개체'뿐이다.
        스폰(3시간 야생 조합·개체 등장/퇴장)이 바뀌면 이 목록도 1.5초 안에 따라 바뀐다. */
     let sh = sortSpawnEnsure().map(function (s) { return { mon: s.mon, name: s.name }; });
@@ -50987,14 +51263,18 @@ window.GLBCHAR = (function () {
         kd.appendChild(b);
       });
       card.appendChild(kd);
-      /* 83차 — 어느 구역에서 주울지 / 84차 — zoneList의 「🌐 섬 전체」로 통일(중복 버튼 제거) */
+      /* 83차 — 어느 구역에서 주울지 / 84차 — 「🌐 섬 전체」 / 90차 — 5가지 구역 + 섬 전체로 통합 */
       const zd = el('div', 'p3p-tools');
       zd.style.cssText = 'flex-wrap:wrap;gap:4px;margin-bottom:4px';
+      zd.dataset.zonebtns = h.mon;
+      const curZ = sel.z ? zoneNormId(sel.z) : 'all';
       zoneList().forEach(function (z) {
         const isAll = (z.id === 'all');
-        const on = isAll ? (!sel.z || sel.z === 'all') : (sel.z === z.id);
+        const on = isAll ? (curZ === 'all') : (curZ === z.id);
         const b = el('button', 'p3p-tab' + (on ? ' on' : ''), z.icon + ' ' + z.label);
         b.style.cssText = 'font-size:11px;padding:4px 7px';
+        b.dataset.zone = z.id;
+        b.title = (isAll ? '섬 전체 — 반경 제한 없이' : (z.label + ' 구역 안의 물건만'));
         b.onclick = function () { sel.z = isAll ? 'all' : z.id; saveState(); renderPanel(); };
         zd.appendChild(b);
       });
@@ -54076,9 +54356,13 @@ window.GLBCHAR = (function () {
       body.appendChild(el('div', 'p3p-note', '✅ 초반 도구 꾸러미를 받았어요 — 🔨 제작에서 다시 만들 수 있어요'));
     }
     const shortcuts = el('div', 'p3p-tools');
-    [['🛠️ 재료 가공', 'process'], ['👥 포켓몬 친구', 'friend'], ['🏗️ 토목·건축', 'build'], ['🏗️ 건물 옮기기 (Lv.30)', 'move']].forEach(function (x) {
+    [['🛠️ 재료 가공', 'process'], ['👥 포켓몬 친구', 'friend'], ['🚪 밖으로 나가서 공사하기', 'outbuild'], ['🏗️ 건물 옮기기 (Lv.30)', 'move']].forEach(function (x) {
       const b = el('button', 'btn wide', x[0]);
-      b.addEventListener('click', function () { if (x[1] === 'move') { closePanel(true); openMoveBuildingPicker(); } else openPanel(x[1]); });
+      b.addEventListener('click', function () {
+        if (x[1] === 'move') { closePanel(true); openMoveBuildingPicker(); }
+        else if (x[1] === 'outbuild') openOutdoorBuild();
+        else openPanel(x[1]);
+      });
       shortcuts.appendChild(b);
     });
     body.appendChild(shortcuts);
@@ -56180,7 +56464,7 @@ window.GLBCHAR = (function () {
         '· 지금 발밑·눈앞 상황에 맞는 행동이 자동으로 바뀌어요 — <b>줍기 / 채집하기 / 대화하기 / 앉기 / 눕기 / 문 열기</b> 등.<br>' +
         '· 컴퓨터에서는 <b>Space 또는 E</b>.<br><br>' +
         '<b>④ 오른쪽 세로 버튼들(위 → 아래)</b><br>' +
-        '<b>2열 젤리 버튼</b>: 📊 상태 · 🎒 가방 · 👥 친구 · 📋 미션 · 🎯 빙고 · 🗺️ 지도 · 🔨 제작 · ✨ 기술 · 🏃 달리기 · 📷 찰칵 · 🖼️ 앨범 · 📕 도감 · ⚙️ 설정 (상황에 따라 💊 약 · 🫧 잠수 · 🟣 변신 버튼이 끼어들어요).<br>' +
+        '<b>2열 젤리 버튼</b>: 📊 상태 · 🎒 가방 · 👥 친구 · 🧱 토목·건축 · 📋 미션 · 📘 이야기 · 🎯 빙고 · 🗺️ 지도 · 🔨 제작 · ✨ 기술 · 🏃 달리기 · 📷 찰칵 · 🖼️ 앨범 · 📕 도감 · ⚙️ 설정 (상황에 따라 💊 약 · 🫧 잠수 · 🟣 변신 버튼이 끼어들어요).<br>' +
         '· 가방·수납장은 위의 <b>↕️ 순서 바꾸기</b>로 물건 칸 순서를 원하는 대로 바꿔요(칸을 눌러 고른 뒤 다른 칸 누르기 · 컴퓨터는 끌어다 놓기 · 칸 아래 ◀ ▶). 바꾼 순서는 저장하면 그대로예요.<br>' +
         '· 손에 든 도구를 <b>🎒 가방에 넣기</b>로 다시 넣으면 <b>원래 있던 그 칸</b>으로 돌아가요(그 칸이 차 있으면 옆으로 밀려 나고, 자리가 없으면 맨 뒤).<br>' +
         '· <b>가방류</b>(힙색·백팩·토트백·캐리어…)는 가방에서 <b>「👕 입기」</b>로 등에 멜 수 있어요(가방 창에서 <b>벗기</b>).<br><br>' +
@@ -56330,9 +56614,13 @@ window.GLBCHAR = (function () {
         '· 불을 끈 방은 <b>어둡게</b> 가라앉고, 그 방에 놓은 <b>스탠드·무드등</b>을 켜면 그 주변만 은은하게 밝아져요.<br>' +
         '· 방마다 따로 저장돼서 <b>다른 방을 갔다 와도, 새로고침·재입장해도</b> 그대로예요.<br>' +
         '· 실외의 전등(스탠드·가로등·랜턴 등)은 <b>다가가서 행동 버튼</b>으로 켜고 꺼요. 실내에 놓은 전등은 <b>가구 메뉴</b>에서도 켜고 끌 수 있어요.<br><br>' +
-        '<b>토목·건축(안내소)</b><br>' +
-        '· 물↔땅, 절벽↔평지, 바닥재 바꾸기.<br>' +
-        '· 별·하트·버섯·구름 같은 모양의 집을 짓고, 집은 <b>확장</b>해 계단으로 2·3층, 지하 창고까지 써요.<br><br>' +
+        '<b>🧱 토목·건축 — 메인섬 야외 HUD 버튼</b><br>' +
+        '· 화면 오른쪽 <b>🧱 토목·건축</b> 버튼을 누르면 <b>⛰️ 토목공사 · 🏠 건축 · 🛏️ 기숙사 · 🏭 작업장</b> 네 탭이 있는 공사 창이 열려요.<br>' +
+        '· <b>메인섬 야외에서만</b> 할 수 있어요 — <b>실내</b>에서는 안내소의 로이가 <b>「🚪 밖으로 나가서 공사하기」</b>로 밖으로 안내하고(누르면 밖으로 나가 공사 창이 열려요), <b>서브섬(바깥섬)</b>에서는 「메인섬에서만 이용할 수 있어요」라고 알려 줘요.<br>' +
+        '· ⛰️ <b>토목공사</b> — 내 앞 3×3칸의 물↔땅, 절벽↔평지, 바닥재(잔디·흙·모래·돌길)를 바꿔요(레벨 해금).<br>' +
+        '· 🏠 <b>건축</b> — 별·하트·버섯·구름 같은 모양의 집을 짓고(재료+문제 1개), 가까운 건물의 증축·외형·색·염료 칠을 해요. 집은 <b>확장</b>해 계단으로 2·3층, 지하 창고까지 써요.<br>' +
+        '· 🛏️ <b>기숙사</b>(나무 8·돌 4·코인 300 · 침대 8개 · 최대 3채) · 🏭 <b>작업장</b>(나무 6·돌 6·코인 300 · 특기마다 1채) — <b>건축에 있는 집 모양(스타일) 27종 중에서</b> 외관을 고르고, <b>학습 문제 1개</b>를 맞히면 열리는 <b>도면 배치 모드</b>(초록/빨간 격자)에서 방향 버튼으로 자리를 잡아 「✅ 여기에 짓기」로 지어요. 재료·코인·제한 조건은 그대로예요.<br>' +
+        '· 🏠 꾸밀 수 있는 집(우리 집·포켓몬 이웃 집) 안에서는 포켓몬이 가까이 있으면 가구 옮기기·방 꾸미기보다 <b>포켓몬 대화</b>가 먼저 잡혀요.<br><br>' +
         '<b>🏗️ 건물 옮기기 · 철거 (Lv.30)</b><br>' +
         '· <b>Lv.30</b>부터 안내소·지도(🗺️)의 <b>「🏗️ 건물 옮기기」</b>로 메인섬 건물을 <b>한 번에 하나씩</b> 옮길 수 있어요.<br>' +
         '· 옮길 건물을 고르고 <b>학습 문제 1개</b>를 맞히면 <b>도면 배치 모드</b>가 열려요 — <b>초록 바닥(지을 수 있음) / 빨간 바닥(못 지음)</b>을 보며 위치를 정하고 <b>「✅ 여기로 옮기기」</b>로 확정해요.<br>' +
@@ -56464,38 +56752,38 @@ window.GLBCHAR = (function () {
 
         '<b>③ 친구마다 세부 설정 — 「세부 설정」 버튼</b><br>' +
         '· <b>① 맡길 일</b> — 분류하기 · 채집 · 물주기 · 낚시 · 채굴 · 제작·가공 · 요리 · 돌봄 · 쉬기. 회색은 그 친구의 특기·타입으로 할 수 없는 일이에요.<br>' +
-        '· <b>② 일할 구역</b> — <b>🌐 섬 전체</b> · 집 앞 마당 · 마을 광장 · 나모상점 앞 · 박물관 앞 · 캠핑장 · 해변 · 숲 · 광산 언덕 · 강·호수 · 내 밭 · 내 작업장.<br>' +
+        '· <b>② 일할 구역</b> — <b>🌐 섬 전체</b> · 🏘️ 마을(집 앞 마당·광장·상점 앞·박물관 앞·캠핑장·내 밭) · 🌳 숲·들판 · ⛏️ 광산 언덕 · 🏖️ 해변·물가(해변·강·호수) · 🏭 작업장 — <b>5가지 구역 + 섬 전체</b>예요. 예전 저장의 구역도 새 구역으로 자동 이어져요.<br>' +
         '   <b>🌐 섬 전체</b>를 고르면 특기별 대상을 섬 전체에서 찾아다녀요(채집=숲·풀밭, 채굴=광산·절벽, 낚시=물가, 물주기=밭 전체, 분류=반경 제한 없음, 어지르기=섬 전체를 배회).<br>' +
         '· <b>③ 무엇을</b> — 일마다 다르게 골라요(예: 채집 → 나뭇가지·돌·풀·점토·모래·열매·버섯, 채굴 → 돌·철광석·은광석·금광석, 낚시 → 붕어·잉어·고등어…).<br>' +
         '· <b>④ 어디에 모을지</b> — 집 수납장(🗃️) · 기숙사 창고(🗃️) · 작업장 보관함(🗃️) · 집 앞·상점 앞·광장·박물관 앞(📍, 바닥에 더미로).<br>' +
         '· <b>⑤ 어느 작업장에 모일지</b> — 같은 특기 친구들이 함께 일할 작업장을 고르면 그 앞으로 모여요.<br><br>' +
 
-        '<b>④ 작업장(공장·사무실) 만들기 — 재료+문제+도면 배치</b><br>' +
-        '1. 친구 창 → 아래쪽 <b>🏭 특기별 작업장</b>에서 <b>「🏭 ○○ 작업장 짓기」</b>를 눌러요.<br>' +
+        '<b>④ 작업장(공장·사무실) 만들기 — 집 모양 고르기 + 재료 + 문제 + 도면 배치</b><br>' +
+        '1. 메인섬 야외 <b>🧱 토목·건축 → 🏭 작업장</b> 탭(또는 친구 창의 <b>「🏭 ○○ 작업장 짓기」</b>)에서 <b>특기</b>와 <b>건축에 있는 집 모양(스타일)</b>을 골라요. 작업장은 <b>메인섬 야외에서만</b> 지을 수 있어요.<br>' +
         '2. <b>재료</b>를 확인해요 — 🪵 나무 <b>6</b> + 🪨 돌 <b>6</b> + 🪙 <b>300</b> (나무=나무 흔들기·베기, 돌=바위 캐기).<br>' +
-        '3. <b>학습문제</b>를 맞히면 <b>건축 도면 모드</b>가 열려요 — <b>초록 바닥(지을 수 있음) / 빨간 바닥(못 지음)</b>을 보며 방향 버튼·탭으로 자리를 옮기고 <b>「✅ 여기에 짓기」</b>로 확정해요.<br>' +
+        '3. <b>학습문제</b>를 맞히면 <b>도면 배치 모드</b>가 열려요 — <b>초록 바닥(지을 수 있음) / 빨간 바닥(못 지음)</b>을 보며 방향 버튼·탭으로 자리를 옮기고 <b>「✅ 여기에 짓기」</b>로 확정해요.<br>' +
         '4. <b>「친구 모으기」</b>를 누르면 그 특기 친구들이 모두 그 작업장으로 모여요.<br>' +
-        '· 문제를 틀리거나 재료가 부족하면 공사가 시작되지 않아요. 작업장은 특기마다 1채예요. <b>보관함</b>이 함께 생겨요.<br><br>' +
+        '· 문제를 틀리거나 재료가 부족하면 공사가 시작되지 않아요. 작업장은 특기마다 1채예요. <b>보관함</b>이 함께 생기고 <b>60칸 · 같은 재료 1칸당 최대 99개</b>까지 쌓여요(60칸이 가득 차면 그 자리에 더미).<br><br>' +
 
-        '<b>⑤ 기숙사(쉬는 숙소) 만들기 — 재료+문제+도면 배치</b><br>' +
-        '· 친구 창의 <b>「🛏️ 기숙사 짓기」</b> — 🪵 나무 <b>8</b> + 🪨 돌 <b>4</b> + 🪙 <b>300</b>을 내고 <b>학습문제</b>를 맞히면 <b>도면 배치 모드</b>에서 원하는 자리에 지어요(침대 8개 · 3채까지 · 24침대).<br>' +
+        '<b>⑤ 기숙사(쉬는 숙소) 만들기 — 집 모양 고르기 + 재료 + 문제 + 도면 배치</b><br>' +
+        '· 메인섬 야외 <b>🧱 토목·건축 → 🛏️ 기숙사</b> 탭(또는 친구 창의 <b>「🛏️ 기숙사 짓기」</b>) — 🪵 나무 <b>8</b> + 🪨 돌 <b>4</b> + 🪙 <b>300</b>을 내고 <b>집 모양(스타일)</b>을 고른 뒤 <b>학습문제</b>를 맞히면 <b>도면 배치 모드</b>에서 원하는 자리에 지어요(침대 8개 · 3채까지 · 24침대 · 메인섬 야외 전용).<br>' +
         '· <b>밤(19:30 ~ 06:30)</b>이 되거나 일을 <b>쉬기</b>로 두면 친구들이 <b>기숙사로 돌아가 쉬어요</b>(머리 위 💤).<br>' +
         '· 낮에는 각자 고른 <b>작업장·구역으로 걸어가 일하고</b>, 다 모으면 보관처로 옮겨요.<br>' +
         '· 지은 작업장·기숙사는 <b>Lv.30 건물 옮기기</b>로 옮기거나 <b>철거</b>할 수 있어요.<br><br>' +
 
         '<b>⑥ 친구가 모은 물건 꺼내기</b><br>' +
-        '· 친구 창의 <b>📦 작업장·기숙사 보관함</b>에서 <b>「가져오기」</b>를 누르면 한꺼번에 가방에 들어와요.<br>' +
+        '· 친구 창의 <b>📦 작업장·기숙사 보관함</b>에서 <b>「가져오기」</b>를 누르면 한꺼번에 가방에 들어와요. 🏭 <b>작업장 보관함은 60칸 · 같은 재료 1칸당 최대 99개</b>까지 쌓여요(예전 저장본의 재고는 99개씩 칸으로 나눠 손실 없이 자동 이전).<br>' +
         '· <b>집 수납장</b>으로 보내 두면 친구가 모은 물건이 바로 수납장에 차곡차곡 쌓여요(수납장이 가득 차면 그 자리에 더미).<br><br>' +
 
         '<b>⑦ 분류하기 — 종류 · 구역 · 보관처</b><br>' +
         '· 「🗑️ 어지르기 · 🧺 분류하기」 판에서 분류 친구마다 <b>종류(전체 · 깡통 · 빈병 · 신발 · 타이어 · 봉투 · 과일 · 재료 · 곤충 · 꽃 · 쓰레기 전체)</b>를 고를 수 있어요.<br>' +
-        '· <b>일할 구역</b>을 고르면 그 구역 안의 물건만 주워요(「🌐 섬 전체」도 가능).<br>' +
+        '· <b>일할 구역</b>을 고르면 그 구역 안의 물건만 주워요 — <b>🌐 섬 전체</b> + <b>🏘️ 마을 · 🌳 숲·들판 · ⛏️ 광산 언덕 · 🏖️ 해변·물가 · 🏭 작업장</b> 5가지.<br>' +
         '· <b>보관처</b>를 집 수납장·기숙사 창고·작업장 보관함으로 고르면 바닥 더미 대신 그 안에 모여요.<br>' +
         '· 분류 친구는 섬에 <b>한 번에 3마리</b>까지예요.<br><br>' +
 
         '<b>⑧ 하루 동선 예시</b><br>' +
-        '· 🌿 채집 친구 2마리 → <b>숲</b> 구역, 나뭇가지·열매 → <b>집 수납장</b><br>' +
-        '· ⛏️ 채굴 친구 1마리 → <b>광산 언덕</b>, 철광석 → <b>채굴 작업장 보관함</b><br>' +
+        '· 🌿 채집 친구 2마리 → <b>🌳 숲·들판</b> 구역, 나뭇가지·열매 → <b>집 수납장</b><br>' +
+        '· ⛏️ 채굴 친구 1마리 → <b>⛏️ 광산 언덕</b>, 철광석 → <b>채굴 작업장 보관함</b><br>' +
         '· 🧺 분류 친구 1마리 → <b>섬 전체</b>, 쓰레기 전체 → <b>분류 작업장 보관함</b><br>' +
         '· 밤이 되면 모두 기숙사로 돌아가 자요.<br><br>' +
 
@@ -56708,7 +56996,7 @@ window.GLBCHAR = (function () {
         'bench2:-3.3:1.4', 'bench2:3.3:1.4',
         'plantbig:-4.9:3.6', 'plantbig:4.9:3.6', 'plant:-4.9:-0.6', 'plant:4.9:-0.6'],
       npcs: [
-        { kind: 'human', char: 'staff_m', name: '로이', role: '시설·임무', x: -1.35, z: -3.25, rot: 0, lines: ['어서 오세요! 안내소 접수 담당 로이입니다.', '집 확장·다리 건설·시설 설치·토목공사는 제가 도와드려요.'] },
+        { kind: 'human', char: 'staff_m', name: '로이', role: '시설·임무', x: -1.35, z: -3.25, rot: 0, lines: ['어서 오세요! 안내소 접수 담당 로이입니다.', '토목·건축은 메인섬 야외에서 해요 — 「🚪 밖으로 나가서 공사하기」를 눌러 주세요.'] },
         { kind: 'human', char: 'staff_f', name: '로사', role: '기술·공략 안내', x: 1.35, z: -3.25, rot: 0, lines: ['안녕하세요! 기술·공략 안내 담당 로사예요.', '포켓몬 기술을 배우는 방법과 모험 공략을 알려 드릴게요.'] }
       ]
     }
@@ -59614,6 +59902,8 @@ window.GLBCHAR = (function () {
         acts.push({ label: '🏕️ 캠핑장 손님 · 주민 보기', run: function () { closeDialog(); openPanel('camp'); } });
         acts.push({ label: '🗺️ 섬 지도 보기', run: function () { closeDialog(); openPanel('map'); } });
       } else {
+        /* 90차 — 토목·건축은 메인섬 야외에서만 — 로이는 밖으로 나가 공사 창을 열어 준다 */
+        acts.push({ label: '🚪 밖으로 나가서 공사하기', run: function () { openOutdoorBuild(); } });
         acts.push({ label: '🏗️ 집 확장 · 다리 건설', run: function () { closeDialog(); openPanel('info'); } });
         acts.push({ label: '🎪 시설 설치', run: function () { closeDialog(); openPanel('facility'); } });
       }
@@ -59658,15 +59948,6 @@ window.GLBCHAR = (function () {
     const id = INT.id;
     /* 39차 — 가구 위에 앉아/누워 있으면 행동하기가 '벗어나기'가 된다 */
     if (P.sitOn) return { label: '🧍 일어나기·벗어나기', icon: '🧍', run: function () { standUpFromSeat(); } };
-    /* 82차 — 가까이에 전등(붙박이 스탠드·천장등·놓은 램프)이 있으면 불 켜기/끄기가 먼저 */
-    try {
-      const lp = interiorLampNear(2.4);
-      if (lp) {
-        const on0 = lampOnOf(lp);
-        return { label: (on0 ? '🌙 ' : '💡 ') + lp.name + ' 불 ' + (on0 ? '끄기' : '켜기'), icon: '💡',
-          run: function () { toggleLampRec(lp); } };
-      }
-    } catch (eL) { }
     /* 74차 — 박물관에서 나갈 수 없던 원인: 문 앞(남쪽 통로)에 서도 전시대가 더 가까우면
        '전시 둘러보기'가 먼저 떠서 '나가기'가 영영 나오지 않았다(사용자 신고).
        문 앞 구역이면 다른 무엇보다 '나가기'를 먼저 준다. */
@@ -59687,6 +59968,22 @@ window.GLBCHAR = (function () {
         showDialog('🪜 계단 — ' + houseFloorText(), '어디로 갈까요?', acts);
       } };
     }
+    /* 90차 — 꾸밀 수 있는 집(우리 집 · 포켓몬 이웃 집)에서는 가구·방 꾸미기보다 포켓몬 대화가 먼저.
+       포켓몬이 상호작용 범위(1.9m) 안에 있으면 행동 버튼·A/E 동작이 대화를 먼저 실행하고,
+       전등·주방기구·놓은 가구(옮기기/돌리기)·방꾸미기보다 우선한다. */
+    if (canDecorate(id)) {
+      const tn = nearestInteriorThing();
+      if (tn) return { label: '💬 ' + tn.name + '와 대화', icon: '💬', run: function () { talkInteriorNPC(id, tn); } };
+    }
+    /* 82차 — 가까이에 전등(붙박이 스탠드·천장등·놓은 램프)이 있으면 불 켜기/끄기가 먼저 */
+    try {
+      const lp = interiorLampNear(2.4);
+      if (lp) {
+        const on0 = lampOnOf(lp);
+        return { label: (on0 ? '🌙 ' : '💡 ') + lp.name + ' 불 ' + (on0 ? '끄기' : '켜기'), icon: '💡',
+          run: function () { toggleLampRec(lp); } };
+      }
+    } catch (eL) { }
     /* 50차 — 집 안에 놓은 주방기구(에어프라이어·가스레인지·도마·냄비…) 앞이면 '🍳 요리하기'가 먼저 */
     const cookIn = cookStationNear(2.4);
     const n0 = nearestInteriorThing();
@@ -64575,7 +64872,7 @@ window.GLBCHAR = (function () {
       ] },
     { id: 'ps3', icon: '🎨', who: '루브도', title: '루브도의 사라진 벽화 4조각', sid: 'kor', desc: '박물관 벽화에서 떨어져 나간 4조각을 맞춰 원래 그림을 복원해요.',
       st: [
-        { name: '첫 번째 조각 · 하늘', desc: '벽화 윗부분에 남은 색과 문양을 맞혀요.', n: 2, coins: 400, exp: 30, gift: { item: ['붓 붂음', '🖌️', '기념품'] } },
+        { name: '첫 번째 조각 · 하늘', desc: '벽화 윗부분에 남은 색과 문양을 맞혀요.', n: 2, coins: 400, exp: 30, gift: { item: ['붓 묶음', '🖌️', '기념품'] } },
         { name: '두 번째 조각 · 숲', desc: '벽화 속 숲과 동물을 알아봐요.', n: 2, coins: 500, exp: 40, gift: { item: ['벽화 액자', '🖼️', '가구'], recipe: 'craft' } },
         { name: '세 번째 · 네 번째 조각', desc: '마지막 두 조각을 맞춰 벽화를 완성해요.', n: 3, coins: 900, exp: 70, gift: { title: '벽화 복원가' } }
       ] },
@@ -65340,7 +65637,7 @@ window.GLBCHAR = (function () {
         sailRandom: function () { return sailTo(); },
         cost: function (kind) { const c = facilityCostCheck(kind); return { ok: c.ok, miss: c.miss, cost: c.cost, wood: countItem('나무'), stone: countItem('돌'), coins: PS.coins || 0 }; },
         giveMats: function () { addItem('나무', '🪵', 20, { cat: '나무' }); addItem('돌', '🪨', 20, {}); PS.coins = (PS.coins || 0) + 2000; return { wood: countItem('나무'), stone: countItem('돌'), coins: PS.coins }; },
-        bpStartBuild: function (kind, job) { return bpEnter({ kind: 'build', facilityKind: kind, job: job || 'gather', w: kind === 'dorm' ? FACILITY_DEF.dormW : FACILITY_DEF.w, h: kind === 'dorm' ? FACILITY_DEF.dormH : FACILITY_DEF.h, title: 'TEST ' + kind }); },
+        bpStartBuild: function (kind, job, style) { return bpEnter({ kind: 'build', facilityKind: kind, job: job || 'gather', styleId: style || '', w: kind === 'dorm' ? FACILITY_DEF.dormW : FACILITY_DEF.w, h: kind === 'dorm' ? FACILITY_DEF.dormH : FACILITY_DEF.h, title: 'TEST ' + kind }); },
         bpStartMove: function (id) { const b = buildingById(id); if (!b) return 'no-building'; return bpEnter({ kind: 'move', buildId: id, w: b.w, h: b.h, title: 'TEST move ' + b.name }); },
         bpState: function () { return { on: BP.on, kind: BP.kind, x: BP.x, z: BP.z, w: BP.w, h: BP.h, valid: BP.valid,
           ghost: !!(BP.ghost && BP.ghost.parent), ghostColor: BP.mat ? BP.mat.color.getHexString() : null, ui: !!BP.ui, title: BP.title,
@@ -65400,6 +65697,58 @@ window.GLBCHAR = (function () {
         sortStep: function (sec) { const n = Math.max(1, Math.round((sec || 10) * 10)); for (let i = 0; i < n; i++) SORT_WORKS.slice().forEach(function (w) { try { sortTickOne(w, 0.1); } catch (e) { } }); return this.sortWork(); },
         scatterStep: function (sec) { const n = Math.max(1, Math.round((sec || 10) * 10)); for (let i = 0; i < n; i++) { try { scatterTick(0.1); } catch (e) { } } const w = SCAT.list[0]; return { on: SCAT.on, workers: SCAT.list.length, worker: w ? { mon: w.mon, x: +w.pos.x.toFixed(1), z: +w.pos.z.toFixed(1), tx: +w.tx.toFixed(1), tz: +w.tz.toFixed(1) } : null }; },
         scatterWorkerInfo: function () { const w = SCAT.list[0]; return w ? { mon: w.mon, x: +w.pos.x.toFixed(1), z: +w.pos.z.toFixed(1), tx: +w.tx.toFixed(1), tz: +w.tz.toFixed(1) } : null; }
+      },
+      /* ══════════ 90차 검증용 — 야외 토목·건축 · 집 모양 · 창고 60칸×99 · 구역 통합 · 실내 대화 우선 · 로사·로이 무음 ══════════ */
+      d90: {
+        ui: function () {
+          const p = $('#p3-panel');
+          return {
+            cur: curPanel || '', int: !!INT.open, island: PS.currentIsland || null, panelOn: !!(p && p.classList.contains('on')),
+            panelText: p ? p.textContent.replace(/\s+/g, ' ').slice(0, 1600) : '',
+            buildBtn: (function () { const b = $('#p3-build'); return b ? { txt: b.textContent, title: b.title, op: b.style.opacity } : null; })(),
+            dlgText: dlgEl ? dlgEl.textContent.replace(/\s+/g, ' ').slice(0, 800) : '',
+            tabs: Array.prototype.map.call(document.querySelectorAll('#p3-build-tabs [data-t]'), function (b) { return b.textContent; }),
+            styles: document.querySelectorAll('[data-stylegrid] [data-style]').length,
+            selStyles: Array.prototype.map.call(document.querySelectorAll('[data-stylegrid] [data-style].on'), function (b) { return b.dataset.style; }),
+            dormBtn: !!document.getElementById('p3-dorm-build'), wsBtn: !!document.getElementById('p3-ws-build'),
+            wsBtnDisabled: !!(document.getElementById('p3-ws-build') && document.getElementById('p3-ws-build').disabled),
+            jobs: Array.prototype.map.call(document.querySelectorAll('[data-wsjob]'), function (b) { return b.dataset.wsjob; }),
+            zoneBtns: Array.prototype.map.call(document.querySelectorAll('#p3-zone-btns [data-zone]'), function (b) { return b.dataset.zone + (b.classList.contains('on') ? '*' : ''); }),
+            stockRows: Array.prototype.map.call(document.querySelectorAll('[data-stock]'), function (r) { return r.textContent.replace(/\s+/g, ' ').trim(); })
+          };
+        },
+        clickTab: function (t) { const b = document.querySelector('#p3-build-tabs [data-t="' + t + '"]'); if (!b) return false; b.click(); return true; },
+        clickStyle: function (id) { const b = document.querySelector('[data-stylegrid] [data-style="' + id + '"]'); if (!b) return false; b.click(); return true; },
+        clickJob: function (j) { const b = document.querySelector('[data-wsjob="' + j + '"]'); if (!b) return false; b.click(); return true; },
+        clickDormBuild: function () { const b = document.getElementById('p3-dorm-build'); if (!b) return false; b.click(); return true; },
+        clickWsBuild: function () { const b = document.getElementById('p3-ws-build'); if (!b) return false; b.click(); return true; },
+        zoneInfo: function () { return zoneList().map(function (z) { return { id: z.id, label: z.label, icon: z.icon, x: Math.round(z.x), z: Math.round(z.z), r: z.r }; }); },
+        zoneNorm: function (id) { return zoneNormId(id); },
+        zonesOf: function (ids) { return ids.map(function (id) { const z = zoneOf(id); return { id: id, norm: z.id, r: z.r }; }); },
+        stock: function () { return stockList().map(function (s) { return { key: s.key, total: s.total, slots: s.slots, cap: s.cap, stackMax: s.stackMax, items: s.items.map(function (i) { return i.name + ' ' + i.n; }) }; }); },
+        stockAdd: function (store, name, n, icon, cat) { return stockAdd(store, { name: name, icon: icon || '📦', n: n || 1, cat: cat || '일반' }); },
+        stockSet: function (store, arr) { PS.stock = PS.stock || {}; PS.stock[store] = arr; return true; },
+        stockTake: function (key) { return stockTake(key); },
+        stockCaps: function () { return { cap: WS_STOCK_CAP, stack: WS_STOCK_STACK }; },
+        makeFacilityAt: function (kind, job, bx, by, style) { return makeFacilityAt(kind, job, bx, by, style); },
+        facilities: function () { return (PS.dorms || []).concat(PS.workshops || []).map(function (f) { return { id: f.id, kind: f.kind, name: f.name, job: f.job || '', style: f.style || '', styleName: f.styleName || '', shape: f.shape, color: f.color, roof: f.roof, tx: f.tx, ty: f.ty }; }); },
+        buildingShape: function (id) { const b = buildingById(id); return b ? { id: b.id, kind: b.kind, shape: b.shape, color: b.color, roof: b.roof, obj: !!b.obj } : null; },
+        styles: function () { return BUILD_STYLES.map(function (s) { return { id: s.id, name: s.name }; }); },
+        interiorProbe: function () {
+          const id = INT.id, tn = nearestInteriorThing(), dc = decorRecNear(2.0);
+          const a = (function () { try { return contextAction(); } catch (e) { return { label: 'ERR ' + e }; } })();
+          return { id: id, open: INT.open, px: +P.pos.x.toFixed(2), pz: +P.pos.z.toFixed(2),
+            npc: tn ? { name: tn.name, d: +Math.hypot(P.pos.x - tn.x, P.pos.z - tn.z).toFixed(2) } : null,
+            decor: dc ? { name: dc.name, d: +Math.hypot(P.pos.x - dc.x, P.pos.z - dc.z).toFixed(2) } : null,
+            canDecorate: canDecorate(id), label: a ? a.label : '' };
+        },
+        talkInterior: function (name) { try { const n = (INT.npcs || []).find(function (x) { return (x.name || '').indexOf(name) >= 0; }); if (!n) return false; talkInteriorNPC(INT.id, n); return true; } catch (e) { return '' + e; } },
+        openOutdoorBuild: function () { return openOutdoorBuild(); },
+        friendCfg: function (mon) { FRIEND_TAB.mon = mon; if (curPanel !== 'friend') openPanel('friend'); else renderPanel(); return true; },
+        friendBack: function () { FRIEND_TAB.mon = null; renderPanel(); return true; },
+        closePanel: function () { try { closePanel(true); } catch (e) { } return true; },
+        closeDlg: function () { try { closeDialog(true); } catch (e) { } return true; },
+        setIsland: function (id) { PS.currentIsland = id || null; try { updateCamera(0, true); } catch (e) { } try { saveState(); } catch (e) { } try { updateHUD(); } catch (e) { } return { island: PS.currentIsland || null }; }
       },
       /* ══════════ 83차 검증용 — 친구 채용 세분화 · 작업장·기숙사 · 방 천장 불 ══════════ */
       d83: {
