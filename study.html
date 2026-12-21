@@ -922,6 +922,7 @@ body.bb-fs-lock{overflow:hidden}
 .lecture-room.bb-fullscreen .bb-figs{max-height:100%;overflow-y:auto}
 .lecture-room.bb-fullscreen .board-tray{order:3;flex:0 0 auto}
 .lecture-room.bb-fullscreen .chalk-tools,.lecture-room.bb-fullscreen .lec-speechbar{order:4;flex:0 0 auto}
+.lecture-room.bb-fullscreen .lec-scrub{order:5;flex:0 0 auto;box-shadow:0 2px 8px -2px rgba(40,22,6,.35)}
 /* 선생님 + 말풍선 — 하단 컨트롤 바 바로 위 오른쪽 아래 전용 띠(자료 보드·판서와 겹치지 않음) */
 .lecture-room.bb-fullscreen .ai-say{order:2;flex:0 0 auto;position:static;z-index:auto;width:auto;max-width:none;display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:10px;
   padding:5px 2px 3px;pointer-events:none;box-sizing:border-box}
@@ -1294,12 +1295,22 @@ body.bb-fs-lock{overflow:hidden}
 @media print{.cp-card,.ph-key-card,.eb-prompts,.eb-extra{break-inside:avoid}}
 
 /* ═══════════════════════════════════════════════════════════
-   강의 진행바 (스크러버 · 이전/다음 · 재생/일시정지)
+   강의 진행바 (스크러버 · 이전/다음 · 재생/일시정지 · 음소거 · 속도)
    ═══════════════════════════════════════════════════════════ */
-.lec-scrub{display:flex;align-items:center;gap:6px;padding:7px 10px;margin-top:6px;background:#f7f9ff;border:1px solid #e3e9fb;border-radius:12px;flex-wrap:wrap}
-.lec-scrub-range{flex:1 1 140px;min-width:90px;accent-color:var(--brand);height:24px;cursor:pointer}
+.lec-scrub{display:flex;align-items:center;gap:6px;padding:7px 10px;margin-top:6px;background:#f7f9ff;border:1px solid #e3e9fb;border-radius:12px;flex-wrap:nowrap}
+.lec-scrub-main{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0}
+.lec-scrub-ctl{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
+.lec-scrub-range{flex:1 1 120px;min-width:70px;accent-color:var(--brand);height:24px;cursor:pointer}
 .lec-scrub-count{font-size:11.5px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .lec-scrub .btn.xs{padding:5px 9px;font-size:11.5px}
+.lec-scrub .chalk-rate-wrap{background:#fff;padding:3px 6px 3px 8px;font-size:11.5px;white-space:nowrap}
+.lec-scrub .chalk-rate-wrap select{font-size:12px}
+@media (max-width:700px){
+  .lec-scrub{flex-wrap:wrap;gap:6px;padding:6px 8px}
+  .lec-scrub-main{flex:1 1 100%}
+  .lec-scrub-ctl{flex:1 1 100%;justify-content:flex-end}
+  .lec-scrub .btn.xs{padding:5px 8px}
+}
 /* ═══════════════════════════════════════════════════════════
    ⑦ 동영상 탭 — 자체 제작 애니메이션 + 공식 임베드 플레이어
    ═══════════════════════════════════════════════════════════ */
@@ -3894,7 +3905,7 @@ function setCareTitle(id){
 function openGuideModal(){
   var rows = [
     ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. 다 읽고 확인 퀴즈까지 통과하면 「단원 학습 마침」이 켜집니다.'],
-    ['🎬 ② 강의', 'AI 쌤 판서와 음성으로 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계를 이어서 봅니다. 칠판 아래 진행바로 앞뒤로 왔다 갔다 하며 복습할 수 있고, 완료는 1.0배속으로 끝까지 들어야 인정됩니다.'],
+    ['🎬 ② 강의', 'AI 쌤 판서와 음성으로 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계를 이어서 봅니다. 칠판 아래 진행바 한 줄로 이전·재생/일시정지·다음·음소거·속도를 모두 조절하며 앞뒤로 왔다 갔다 복습할 수 있고, 완료는 1.0배속으로 끝까지 들어야 인정됩니다.'],
     ['📝 ③ 시험', '과목·범위·난이도를 고르고 「30문항 시험지 만들기」를 누르면 객관식 20 + 주관식 10문항이 만들어집니다. 제한 시간 50분, 같은 문제는 14일간 다시 나오지 않아요.'],
     ['📌 ④ 오답노트', '틀린 문제만 모입니다. 「다시 풀기」로 맞히면 오답이 해결되고 4단계 미션이 채워집니다.'],
     ['✍️ ⑤ 독서&사설&논술', '사설·기사·무료 e북을 읽고 논술을 씁니다. 첫 문장 힌트와 추천 어휘가 있습니다.'],
@@ -5158,7 +5169,7 @@ function renderVideos(body){
         '<li><b>핵심 원리</b> — 분필 판서와 칠판 속 「자료 보드」 도해를 함께 보기</li>'+
         '<li><b>단계별 예제</b> — ①②③ 풀이가 차례로 써지며 따라가기</li>'+
         '<li><b>확인 퀴즈</b> — 칠판 아래 카드를 눌러 바로 채점하고, 다 풀면 「5단계 음성 해설로 이어서」</li>'+
-        '<li><b>조절</b> — 🔊 음성 켜짐/음소거 · ⏸ 일시정지 · ⏭ 다음 판서 · 🔁 연속 진행 ON/OFF · 속도 0.85x/1.0x/1.15x</li>'+
+        '<li><b>조절</b> — 칠판 아래 진행바 한 줄에 ⏮ 이전 · ▶/⏸ 재생·일시정지 · 진행 슬라이더 · 다음 ⏭ · 🔊 음성 켜짐/🔇 음소거 · 속도 0.85x~1.5x가 있고, 그 위 조작 막대에 🔁 연속 진행 ON/OFF가 있어요</li>'+
       '</ol>'+
       '<div class="divider"></div>'+
       '<b style="font-size:13.5px">📘 '+ebsLabel(g)+'에서 이 단원 찾기</b>'+
@@ -5424,29 +5435,19 @@ function boardFigureHtml(d, unit, step){
 
 /* ── 조작 막대 ──────────────────────────────────── */
 function chalkToolsHtml(){
+  /* 일시정지·다음 판서·음소거·속도는 아래 진행바(chalkScrubHtml) 한 줄로 통합 — 여기에는 시작·연속 진행·상태만 둔다 */
   return '<div class="chalk-tools no-print">'+
     '<button type="button" class="btn primary sm" id="chalkPlay" data-chalk-act="play">▶ 수업 시작(판서+음성)</button>'+
-    '<button type="button" class="btn sm" id="chalkPause" data-chalk-act="pause">⏸ 일시정지</button>'+
-    '<button type="button" class="btn sm" id="chalkNext" data-chalk-act="next">⏭ 다음 판서</button>'+
     '<button type="button" class="btn sm chalk-auto on" id="chalkAuto" data-chalk-act="auto" aria-pressed="true" title="이 단계 판서가 끝나면 다음 단계로 자동으로 이어서 진행합니다">🔁 연속 진행 ON</button>'+
-    chalkSoundBtnHtml()+
-    '<label class="chalk-rate-wrap">속도 <select id="chalkRate" class="chalk-rate" aria-label="판서 속도">'+
-      '<option value="0.85">0.85x</option><option value="1" selected>1.0x</option><option value="1.15">1.15x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>'+
-    '</select></label>'+
     '<span class="chalk-status" id="chalkStatus">판서 준비 · ▶ 수업 시작</span>'+
   '</div>';
 }
 function chalkSpeechBarHtml(){
+  /* 일시정지·다음 판서·음소거·속도는 아래 진행바(chalkScrubHtml) 한 줄로 통합 — 여기에는 재생·정지·연속 진행·상태만 둔다 */
   return '<div class="lec-speechbar no-print">'+
     '<button type="button" class="btn primary sm" id="lecPlay" data-chalk-act="play">▶ 재생(판서+음성)</button>'+
-    '<button type="button" class="btn sm" id="lecPause" data-chalk-act="pause">⏸ 일시정지</button>'+
     '<button type="button" class="btn sm" id="lecStop" data-chalk-act="stop">⏹ 정지</button>'+
-    '<button type="button" class="btn sm" id="chalkNext" data-chalk-act="next">⏭ 다음 판서</button>'+
     '<button type="button" class="btn sm chalk-auto on" id="chalkAuto" data-chalk-act="auto" aria-pressed="true" title="음성 해설 판서도 자동으로 이어서 진행합니다">🔁 연속 진행 ON</button>'+
-    chalkSoundBtnHtml()+
-    '<label class="tiny muted">속도 <select id="lecRate" class="chalk-rate" aria-label="음성 속도">'+
-      '<option value="0.85">0.85배</option><option value="1" selected>1배</option><option value="1.15">1.15배</option><option value="1.25">1.25배</option><option value="1.5">1.5배</option>'+
-    '</select></label>'+
     '<span class="lec-status tiny muted" id="lecStatus">준비됨 · 한국어 음성</span>'+
   '</div>';
 }
@@ -5454,11 +5455,19 @@ function chalkSpeechBarHtml(){
    단, 진행바로 건너뛴 단계는 완료로 인정하지 않는다(1.0배속 처음부터 끝까지 규칙 유지). */
 function chalkScrubHtml(){
   return '<div class="lec-scrub no-print" id="chalkScrubBar" aria-label="강의 진행바">'+
-    '<button type="button" class="btn xs" id="chalkPrevLine" title="이전 판서로">⏮ 이전</button>'+
-    '<button type="button" class="btn xs primary" id="chalkToggle" aria-label="재생">▶</button>'+
-    '<input type="range" id="chalkScrub" class="lec-scrub-range" min="0" max="0" step="1" value="0" aria-label="강의 진행 위치">'+
-    '<span class="lec-scrub-count" id="chalkScrubLabel">0 / 0</span>'+
-    '<button type="button" class="btn xs" id="chalkNextLine" title="다음 판서로">다음 ⏭</button>'+
+    '<div class="lec-scrub-main">'+
+      '<button type="button" class="btn xs" id="chalkPrevLine" title="이전 판서로" aria-label="이전 판서">⏮ 이전</button>'+
+      '<button type="button" class="btn xs primary" id="chalkToggle" aria-label="재생">▶</button>'+
+      '<input type="range" id="chalkScrub" class="lec-scrub-range" min="0" max="0" step="1" value="0" aria-label="강의 진행 위치">'+
+      '<span class="lec-scrub-count" id="chalkScrubLabel">0 / 0</span>'+
+      '<button type="button" class="btn xs" id="chalkNextLine" title="다음 판서로" aria-label="다음 판서">다음 ⏭</button>'+
+    '</div>'+
+    '<div class="lec-scrub-ctl">'+
+      chalkSoundBtnHtml()+
+      '<label class="chalk-rate-wrap" title="판서·음성 속도">속도 <select id="chalkRate" class="chalk-rate" aria-label="판서 속도">'+
+        '<option value="0.85">0.85x</option><option value="1" selected>1.0x</option><option value="1.15">1.15x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>'+
+      '</select></label>'+
+    '</div>'+
   '</div>';
 }
 function chalkScrubSync(){
@@ -5472,7 +5481,7 @@ function chalkScrubSync(){
 /* 음소거 버튼 — 기본은 음성 켜짐, 원할 때만 끈다 */
 function chalkSoundBtnHtml(){
   var on=chalkSoundOn();
-  return '<button type="button" class="btn sm chalk-snd'+(on?' on':'')+'" id="chalkSound" data-chalk-act="sound" aria-pressed="'+(on?'true':'false')+'" title="수업 음성(TTS)을 끄거나 켭니다">'+
+  return '<button type="button" class="btn xs chalk-snd'+(on?' on':'')+'" id="chalkSound" data-chalk-act="sound" aria-pressed="'+(on?'true':'false')+'" title="수업 음성(TTS)을 끄거나 켭니다(음소거)">'+
     (on?'🔊 음성 켜짐':'🔇 음소거')+'</button>';
 }
 
