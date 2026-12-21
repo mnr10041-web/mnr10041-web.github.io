@@ -49,9 +49,9 @@
     sci_nat: { count: 156, series: [] },
     sci_bio: { count: 121, series: ["명탐정 피트"] },
     sci_space: { count: 165, series: [] },
-    his_kr: { count: 215, series: ["한국사 대모험 애니메이션", "최태성 초등 한국사 별개념4", "초등 한국사 근현대", "5대 궁궐 어드벤처", "무빙툰 조선왕조실록"] },
+    his_kr: { count: 215, series: ["한국사 대모험 애니메이션", "최태성 초등 한국사 별개념4", "초등 한국사 근현대", "5대 궁궐 어드벤처", "무빙툰 조선왕조실록", "백제코드: 사리함의 주인"] },
     his_world: { count: 126, series: ["시간을 달리는 세계사", "이야기 세계사", "2026 중2 역사①"] },
-    his_fig: { count: 68, series: ["역사가 술술"] },
+    his_fig: { count: 68, series: ["역사가 술술", "백제코드: 사리함의 주인"] },
     eng_chant: { count: 94, series: [] },
     eng_gram: { count: 99, series: [] }
   };
