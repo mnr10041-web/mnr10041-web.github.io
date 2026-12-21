@@ -521,7 +521,20 @@
  *   · 전체화면에서 진행바가 맨 위로 튀던 order 문제 수정(조작 막대 아래·맨 끝 order:5).
  *   · 완료 잠금 규칙(1.0배속 완주 + 확인 퀴즈) 변경 없음. PRECACHE 목록 변경 없음.
  */
-const VERSION = 'v-20261221-1520';
+/* 2026-12-21 15:35 — ⑦ 동영상 탭: 비영어 주제 영어 음성 영상 한국어 자막 기본 적용 + 추천 교육 채널 94편 보강 (assets/study-videos.js · sw v-20261221-1535)
+ *   · 비영어 주제(과학·역사)의 영어 음성 영상 23편에 cc_load_policy=1 · cc_lang_pref=ko · hl=ko 적용
+ *     — embed URL·IFrame API playerVars + onReady/onStateChange에서 loadModule('captions')·setOption('captions','track',{languageCode:'ko'}) 안전 호출.
+ *     — 기존 NASA Space Place 3편 · TED-Ed 2편 · CrashCourse 1편 보강(공식 한국어 자막 2편/자동 번역 4편 실측) + 한글 핵심 요약 3~4줄.
+ *   · 영어 음성 영상 카드·플레이어 메타에 🇰🇷 한국어 자막 배지 + 한글 핵심 요약 상자 표시(descHtml).
+ *   · 추천 채널·비슷한 결의 교육 채널 영상 94편 추가(oEmbed 200 전수 검증) — 긱블·1분과학·코코보라·고구마머리·신박과학·과학쿠키,
+ *     Mark Rober·SciShow Kids·Emily's Wonder Lab·Science Max·Veritasium·Kurzgesagt·KLT·Blippi·Nat Geo Kids,
+ *     지니스쿨 역사·설쌤TV·단꿈e·최태성 초등TV·빡공시대TV·최태성TV·로빈의 역사 기록·퍄퍄킴 역사·역사노트·원유철한국사TV,
+ *     EBS 키즈「시간을 달리는 세계사」8편·「덩이랑 쾡이랑 인물 한국사」예고편, 우주아저씨·실감나는 우주·코스모스웩·엘랑의 우주정복·주니토니,
+ *     에그박사·과학드림·YTN 사이언스, Alphablocks·Super Simple Songs·Numberblocks·Peppa Pig·BBC Learning English·Learn English With TV Series·English with Lucy·올리버쌤.
+ *   · 등급 라벨에 elem34('초3~4') 추가(기존 임베드 카드의 raw 'elem34' 표기 수정) + 필터 칩 추가.
+ *   · PRECACHE 목록 변경 없음(assets/study-videos.js 기존 포함). study.html·game.html 등 다른 파일 수정 없음.
+ */
+const VERSION = 'v-20261221-1535';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
