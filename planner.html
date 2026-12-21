@@ -845,6 +845,44 @@ body.gate-open{overflow:hidden}
   .ten-card{min-height:0}
 }
 
+/* ───────── 2026-12-21 스케줄 배분 · 방학/시험 기간 배지 ───────── */
+.sched-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:900;white-space:nowrap;border:1.5px solid var(--line);background:#fff;color:var(--ink-2)}
+.sched-pill.exam{background:#fff3d6;border-color:#ffd98a;color:#8a5a06}
+.sched-pill.vacation{background:var(--mint-soft);border-color:var(--mint-line);color:#0c7d68}
+.sched-pill.rest{background:var(--sky-soft);border-color:var(--sky-line);color:#2f6fd8}
+.sched-pill.weekday{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand)}
+.sched-tag{font-weight:900}
+.sched-tag.exam{background:#fff3d6;color:#8a5a06}
+.sched-tag.vacation{background:var(--mint-soft);color:#0c7d68}
+.sched-tag.rest{background:var(--sky-soft);color:#2f6fd8}
+.sched-tag.weekday{background:var(--brand-soft);color:var(--brand)}
+.cal-cell.mode-exam{box-shadow:inset 0 0 0 1.5px #ffcf70}
+.cal-cell.mode-vacation{box-shadow:inset 0 0 0 1.5px #8fe0cc}
+.cal-mode{margin-top:2px;font-size:9px;font-weight:900;padding:0 5px;border-radius:999px;background:#fff3d6;color:#8a5a06;display:inline-block;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cal-mode.vac{background:var(--mint-soft);color:#0c7d68}
+.period-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.period-form{display:grid;grid-template-columns:1.1fr .9fr .9fr .7fr auto;gap:8px;align-items:end;border:1px dashed #e2d8fb;border-radius:16px;padding:12px;background:#fbf9ff;margin-bottom:12px}
+.period-form label{font-size:11px;font-weight:800;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.period-form input,.period-form select{width:100%;border:1px solid #e1d8f5;border-radius:10px;padding:7px 9px;font:inherit;font-size:12.5px;background:#fff;color:var(--ink)}
+.period-form.exam-form{grid-template-columns:1.2fr 1fr;margin-bottom:8px}
+.ep-days{display:grid;gap:8px;margin-top:10px}
+.ep-day-row{border:1px solid var(--line);border-radius:12px;padding:9px 10px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.ep-day-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ep-day-top input[type=date]{width:150px;border:1px solid #e1d8f5;border-radius:10px;padding:5px 8px;font:inherit;font-size:12px}
+.ep-day-row .dd-chips{display:flex;flex-wrap:wrap;gap:5px}
+.ep-day-del{margin-left:auto}
+.period-list{display:grid;gap:7px}
+.period-item{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:14px;padding:9px 11px;background:#fff;flex-wrap:wrap}
+.period-item.active{border-color:#ffd98a;background:#fffdf5}
+.period-item.vac-active{border-color:var(--mint-line);background:#f5fdfa}
+.period-item .pi-main{flex:1 1 200px;min-width:0}
+.period-item .pi-sub{font-size:11px;color:var(--muted);font-weight:650;margin-top:3px;line-height:1.6}
+.period-item .pi-days{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.period-item .pi-day{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#fff3d6;color:#8a5a06}
+.period-empty{font-size:12px;color:var(--muted);font-weight:650;padding:4px 2px}
+.priority-note{border:1px dashed var(--brand-line);background:var(--brand-soft);border-radius:14px;padding:10px 13px;font-size:12px;font-weight:700;color:var(--ink-2);line-height:1.7;margin-bottom:12px}
+@media(max-width:760px){.period-grid{grid-template-columns:1fr}.period-form,.period-form.exam-form{grid-template-columns:1fr}}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -905,6 +943,7 @@ body.gate-open{overflow:hidden}
       </select>
     </label>
     <span class="set-note" id="modeNote"></span>
+    <span class="sched-pill" id="schedTodayBadge" style="margin-left:6px" hidden></span>
   </div>
   <div class="apply-bar" id="applyBar" hidden role="status" aria-live="polite">
     <span class="ab-ico" aria-hidden="true">⚡</span>
@@ -920,6 +959,7 @@ body.gate-open{overflow:hidden}
   <button type="button" class="tab" data-act="tab" data-view="week">🗓 주간 체크</button>
   <button type="button" class="tab" data-act="tab" data-view="report">📊 주간 리포트</button>
   <button type="button" class="tab" data-act="tab" data-view="build">✍️ 스스로 짜기</button>
+  <button type="button" class="tab" data-act="tab" data-view="period">🗓️ 방학·시험 기간</button>
   <button type="button" class="tab" data-act="tab" data-view="vacation">🏖️ 방학 집중</button>
   <button type="button" class="tab" data-act="tab" data-view="data">💾 보관함</button>
 </nav>
@@ -1124,6 +1164,11 @@ body.gate-open{overflow:hidden}
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- ═══════ 방학 · 시험 기간 설정 ═══════ -->
+  <section class="view" id="view-period">
+    <div id="periodBody"></div>
   </section>
 
   <!-- ═══════ 방학 집중 ═══════ -->
@@ -1591,13 +1636,13 @@ function defaultGrade(year){
 function gradeLevel(grade){ const g = String(grade || ''); return g.startsWith('초') ? 'elem' : g.startsWith('중') ? 'mid' : 'high'; }
 function isElemGrade(grade){ return gradeLevel(grade) === 'elem'; }
 const LEVEL_PRESET = {
-  elem: { label:'초등', weekdayMinutes:60,  weekdaySlots:2, restMinutes:150, restSubjects:3, restSubjectMinutes:35, readingMinutes:45 },
-  mid:  { label:'중등', weekdayMinutes:105, weekdaySlots:3, restMinutes:210, restSubjects:3, restSubjectMinutes:50, readingMinutes:60 },
-  high: { label:'고등', weekdayMinutes:165, weekdaySlots:3, restMinutes:270, restSubjects:4, restSubjectMinutes:50, readingMinutes:70 }
+  elem: { label:'초등', weekdayMinutes:60,  weekdaySlots:2, restMinutes:150, restSubjects:2, restSubjectMinutes:35, readingMinutes:45, vacationMinutes:90 },
+  mid:  { label:'중등', weekdayMinutes:105, weekdaySlots:2, restMinutes:210, restSubjects:2, restSubjectMinutes:50, readingMinutes:60, vacationMinutes:150 },
+  high: { label:'고등', weekdayMinutes:165, weekdaySlots:2, restMinutes:270, restSubjects:2, restSubjectMinutes:65, readingMinutes:70, vacationMinutes:210 }
 };
 function presetFor(grade){ return LEVEL_PRESET[gradeLevel(grade)] || LEVEL_PRESET.elem; }
-function presetLine(P){ return `평일 ${fmtMin(P.weekdayMinutes)}(${P.weekdaySlots}과목) · 주말·휴일 ${fmtMin(P.restMinutes)}(${P.restSubjects}과목+독서·논술)`; }
-const PRESET_VERSION = 'v1-20261221';
+function presetLine(P){ return `평일 ${fmtMin(P.weekdayMinutes)}(${P.weekdaySlots}과목: 영·수 격일 + 국·사·과 순환) · 주말·휴일 ${fmtMin(P.restMinutes)}(2과목+독서·사설·논술+취약 1과목)`; }
+const PRESET_VERSION = 'v2-20261221-sched';
 function defaultPrefs(){
   const now = new Date();
   const month = now.getMonth()+1;
@@ -1618,6 +1663,8 @@ function defaultState(){
     rewards: { coupons: [], issued: {} },
     timer: { dur: 25, running: false, endAt: 0, left: 1500, sessions: 0, breakEnd: 0, day: '', today: 0, focus: null },
     exams: [],
+    vacations: [],
+    examPeriods: [],
     gameDaily: {},
     savedAt: null,
     createdAt: new Date().toISOString()
@@ -1636,6 +1683,8 @@ function loadState(){
     state.plans = data.plans && typeof data.plans === 'object' ? data.plans : {};
     state.memos = data.memos && typeof data.memos === 'object' ? data.memos : {};
     state.currOverride = data.currOverride && data.currOverride.grades ? data.currOverride : null;
+    state.vacations = Array.isArray(data.vacations) ? data.vacations : [];
+    state.examPeriods = Array.isArray(data.examPeriods) ? data.examPeriods : [];
   }catch(e){
     console.warn('저장된 데이터를 읽지 못했습니다.', e);
   }
@@ -1651,6 +1700,7 @@ function save(){
     console.warn('저장 실패', e);
   }
   updateSaveState();
+  try{ if (typeof writeScheduleShare === 'function') writeScheduleShare(); }catch(e){}
   try{ if (window.STUDY_SYNC && STUDY_SYNC.requestPush) STUDY_SYNC.requestPush({source:'planner', reason:'save', weeklyFn:(typeof weeklyForSync==='function'?weeklyForSync:null)}); }catch(e){}
 }
 function updateSaveState(){
@@ -1683,6 +1733,14 @@ state.timer.today = Number(state.timer.today) || 0;
 if (state.timer.focus && typeof state.timer.focus !== 'object') state.timer.focus = null;
 if (!Array.isArray(state.exams)) state.exams = [];
 state.exams = state.exams.filter(e => e && typeof e === 'object' && e.id && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ''));
+/* 2026-12-21: 방학 기간 · 시험 기간(일자별 과목) — 기존 저장본에는 없으므로 기본 빈 배열로 호환 */
+if (!Array.isArray(state.vacations)) state.vacations = [];
+state.vacations = state.vacations.filter(v => v && typeof v === 'object' && v.id && /^\d{4}-\d{2}-\d{2}$/.test(v.start || '') && /^\d{4}-\d{2}-\d{2}$/.test(v.end || ''));
+if (!Array.isArray(state.examPeriods)) state.examPeriods = [];
+state.examPeriods = state.examPeriods.filter(ep => ep && typeof ep === 'object' && ep.id && /^\d{4}-\d{2}-\d{2}$/.test(ep.prepStart || '') && /^\d{4}-\d{2}-\d{2}$/.test(ep.endDate || '') && Array.isArray(ep.days)).map(ep => {
+  const days = ep.days.filter(dd => dd && /^\d{4}-\d{2}-\d{2}$/.test(dd.date || '') && Array.isArray(dd.subjects)).map(dd => ({ date: dd.date, subjects: dd.subjects.filter(x => typeof x === 'string' && x) }));
+  return Object.assign({}, ep, { days });
+}).filter(ep => ep.days.length);
 if (!state.exams.some(e => e.id)) { /* keep */ }
 if (!state.gameDaily || typeof state.gameDaily !== 'object') state.gameDaily = {};
 if (!/^\d{4}-\d{2}-\d{2}$/.test(state.prefs.day || '')) state.prefs.day = todayISO();
@@ -2272,9 +2330,572 @@ function buildVacation(grade, term, year, month, minutes, ratioKey){
   return { tasks, preset:P, reviewSem, previewGrade, previewSem };
 }
 
+
+/* =========================================================================
+   3-1. 2026-12-21 스케줄 배분 엔진
+   · 주중(월~금): 2과목 — ① 영어↔수학 격일  ② 국어→사회→과학 순환
+   · 주말·휴일(토·일·공휴일): 위 2과목 + 독서·사설·논술 + 그 주 취약 1과목
+   · 방학 기간(등록): 🏖 방학 스케줄 (공부 아지트와 연동)
+   · 시험 기간(등록, 일자별 과목): 📝 시험 대비 스케줄 D-N (공부 아지트와 연동)
+   우선순위: 시험 기간 > 방학 > 휴일·주말 > 일반 주중
+   ========================================================================= */
+const SCHEDULE_ROTATION = ['국어','사회','과학'];
+const SCHEDULE_ALT = ['영어','수학'];
+const FAMILY_SUBJECT_ORDER = {
+  '국어': ['국어','공통국어','문학','독서','화법과 작문','언어와 매체','매체','독서와 작문'],
+  '수학': ['수학','공통수학','대수','미적분Ⅰ','미적분Ⅱ','기하','확률과 통계'],
+  '영어': ['영어','공통영어','영어Ⅰ','영어Ⅱ','영어 독해와 작문'],
+  '사회': ['사회','통합사회','한국사','역사','사회·문화','세계사','한국지리','세계지리','경제','정치와 법','동아시아사','생활과 윤리','윤리와 사상'],
+  '과학': ['과학','통합과학','화학Ⅰ','생명과학Ⅰ','물리학Ⅰ','지구과학Ⅰ','과학탐구실험','물리학Ⅱ','화학Ⅱ','생명과학Ⅱ','지구과학Ⅱ']
+};
+const SCHEDULE_SHARE_KEY = 'jaemin_schedule_today_v1';
+function schedDayIndex(dateISO){
+  const d = parseISO(dateISO);
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+}
+function schedWeekdayOrdinal(dateISO){
+  /* 1970-01-05(월)을 0으로 세는 평일 순번 — 주 경계를 넘어 국·사·과 순환이 이어집니다. */
+  const k = schedDayIndex(dateISO) - 4;
+  const w = ((k % 7) + 7) % 7;
+  return Math.floor(k / 7) * 5 + Math.min(w, 5);
+}
+function schedAlternateFamily(dateISO){ return SCHEDULE_ALT[((schedDayIndex(dateISO) % 2) + 2) % 2]; }
+function schedRotationFamily(dateISO, step){
+  /* 하루마다 국어→사회→과학 순환 — 주중은 물론 주말·휴일에도 이어지고, 금→월(3일 차이)도 같은 순서로 이어집니다. */
+  const n = SCHEDULE_ROTATION.length;
+  return SCHEDULE_ROTATION[(((schedDayIndex(dateISO) + (step || 0)) % n) + n) % n];
+}
+function schedSemOf(term){ return (term === '2학기' || term === '겨울방학') ? 2 : 1; }
+function schedFamilyOfName(name){
+  if (!name) return '';
+  if (isCoreSubject(name)) return coreFamilyOf(name);
+  return subjectFamily(name);
+}
+function pickFamilyFromSubs(subs, family, excludeName){
+  const order = FAMILY_SUBJECT_ORDER[family] || [];
+  for (const n of order){ const hit = subs.find(s => s.name === n && s.name !== excludeName); if (hit) return hit.name; }
+  for (const s of subs){
+    if (excludeName && s.name === excludeName) continue;
+    if (isCoreSubject(s.name) && coreFamilyOf(s.name) === family) return s.name;
+  }
+  return '';
+}
+function resolveScheduleSubject(grade, sem, family, excludeName){
+  const subs = subjectsFor(grade, sem);
+  if (!subs.length) return null;
+  const exact = pickFamilyFromSubs(subs, family, excludeName);
+  if (exact) return { name:exact, family:family, mapped:false };
+  /* 초1~2처럼 사회·과학·영어가 따로 없는 학년 → 통합교과로 안전 매핑 */
+  if (family === '영어' || family === '사회' || family === '과학'){
+    const integ = subs.find(s => /^통합교과/.test(s.name) && s.name !== excludeName) || subs.find(s => /^통합교과/.test(s.name));
+    if (integ) return { name:integ.name, family:family, mapped:true, note:'통합교과' };
+  }
+  for (const f of ['국어','수학','영어','사회','과학']){
+    if (f === family) continue;
+    const alt = pickFamilyFromSubs(subs, f, excludeName);
+    if (alt) return { name:alt, family:family, mapped:true, note:f };
+  }
+  const any = subs.find(s => !isArts(s.name) && s.name !== excludeName) || subs[0];
+  return any ? { name:any.name, family:family, mapped:true, note:'대체 과목' } : null;
+}
+
+/* ── 해당 주 취약 1과목 자동 선정 ────────────────────────────────────────
+   공부 아지트 기록(오답 수·시험 점수) + 스케줄러 미완료 기록을 읽어 고릅니다.
+   기록이 없으면 로테이션 다음 과목으로 안전하게 채우고 그 이유를 표시합니다. */
+function weeklyWeakInfo(dateISO, grade, sem){
+  const ws = mondayOf(dateISO), we = addDays(ws, 6);
+  const fams = ['국어','수학','영어','사회','과학'];
+  const stat = {}; fams.forEach(f => stat[f] = { family:f, wrongs:0, missed:0, exams:0, scoreSum:0, avg:null });
+  const study = readStudyState();
+  const gid = studyGradeIdOf(grade);
+  const wrongs = (study && study.progress && Array.isArray(study.progress.wrongs)) ? study.progress.wrongs : [];
+  wrongs.forEach(w => {
+    if (!w) return;
+    if (gid && w.grade && w.grade !== gid) return;
+    const fam = subjectFamily(w.subjectName || w.subject || '');
+    if (!stat[fam]) return;
+    let cnt = 0;
+    if (Array.isArray(w.history) && w.history.length){
+      w.history.forEach(h => { const dd = dayOfLocalISO(h && (h.at || h.time || h.date)); if (dd && dd >= ws && dd <= we) cnt++; });
+    } else {
+      const ld = dayOfLocalISO(w.lastWrong || w.firstWrong || '');
+      if (ld && ld >= ws && ld <= we) cnt = Math.max(1, Number(w.count) || 1);
+    }
+    if (cnt) stat[fam].wrongs += cnt;
+  });
+  const exams = (study && study.progress && Array.isArray(study.progress.exams)) ? study.progress.exams : [];
+  exams.forEach(ex => {
+    if (!ex || !ex.graded) return;
+    if (gid && ex.grade && ex.grade !== gid) return;
+    const fam = subjectFamily(ex.subjectName || ex.subject || '');
+    if (!stat[fam]) return;
+    const at = dayOfLocalISO((ex.graded && (ex.graded.at || ex.graded.gradedAt)) || ex.submittedAt || ex.createdAt || '');
+    if (!at || at < ws || at > we) return;
+    const score = Number(ex.graded.score);
+    if (!isFinite(score)) return;
+    stat[fam].exams++; stat[fam].scoreSum += score;
+  });
+  const today = todayISO();
+  Object.keys(state.plans || {}).forEach(k => {
+    const pl = state.plans[k];
+    if (!pl || !Array.isArray(pl.auto)) return;
+    pl.auto.forEach(t => {
+      if (!t || t.date < ws || t.date > we) return;
+      if (t.date >= today) return;
+      if (t.kind === 'reading' || t.kind === 'exam' || t.kind === 'exam-review' || t.kind === 'exam-done') return;
+      const fam = subjectFamily(t.subject);
+      if (!stat[fam]) return;
+      if (!(pl.done && pl.done[t.id])) stat[fam].missed++;
+    });
+  });
+  let best = null, bestScore = 0;
+  fams.forEach(f => {
+    const st = stat[f];
+    const avg = st.exams ? st.scoreSum / st.exams : null;
+    st.avg = avg;
+    const score = st.wrongs * 10 + (avg != null ? Math.max(0, 100 - avg) / 10 : 0) + st.missed * 2;
+    if (score > bestScore + 1e-9){ bestScore = score; best = st; }
+  });
+  if (best){
+    let why = '';
+    if (best.wrongs) why = '오답 ' + best.wrongs;
+    else if (best.avg != null && best.avg < 100) why = '시험 ' + Math.round(best.avg) + '점';
+    else why = '미완료 ' + best.missed;
+    const pick = resolveScheduleSubject(grade, sem, best.family);
+    if (pick) return { family:best.family, name:pick.name, why:why, hasRecord:true, stat:best };
+  }
+  /* 이번 주 기록 없음 → 직전 로테이션 다음 과목으로 안전하게 자동 선정 */
+  const fam = schedRotationFamily(dateISO, 1);
+  const pick = resolveScheduleSubject(grade, sem, fam) || resolveScheduleSubject(grade, sem, '국어');
+  return { family:fam, name:pick ? pick.name : '국어', why:'이번 주 기록 없음 → 자동 선정', hasRecord:false };
+}
+
+/* ── 방학 · 시험 기간 판정 ─────────────────────────────────────────────── */
+function activeVacationForDate(dateISO){
+  const list = (state.vacations || []).filter(v => v && v.start <= dateISO && dateISO <= v.end);
+  if (!list.length) return null;
+  return list.slice().sort((a,b) => String(a.start).localeCompare(String(b.start)) || String(a.end).localeCompare(String(b.end)))[0];
+}
+function activeExamForDate(dateISO){
+  const list = (state.examPeriods || []).filter(ep => ep && ep.prepStart && ep.endDate && ep.prepStart <= dateISO && dateISO <= ep.endDate && Array.isArray(ep.days) && ep.days.length);
+  if (!list.length) return null;
+  let best = null;
+  list.forEach(ep => {
+    const days = ep.days.filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d.date || '')).slice().sort((a,b) => a.date.localeCompare(b.date));
+    if (!days.length) return;
+    const examDay = days.find(d => d.date === dateISO) || null;
+    const nextDay = days.find(d => d.date >= dateISO) || null;
+    /* 보조 과목은 ‘다음 시험일 다음 시험일’(모레 이후 시험)에서 가져옵니다. */
+    const afterDay = nextDay ? (days.find(d => d.date > nextDay.date) || null) : null;
+    const dday = nextDay ? Math.round((parseISO(nextDay.date) - parseISO(dateISO)) / 86400000) : 0;
+    const cand = { key: examDay ? -1 : (nextDay ? dday : 9999), exam:ep, days:days, examDay:examDay, nextDay:nextDay, afterDay:afterDay, dday:dday, isLastExamDay: !!(examDay && !afterDay) };
+    if (!best || cand.key < best.key) best = cand;
+  });
+  return best;
+}
+function scheduleModeForDate(dateISO){
+  const ex = activeExamForDate(dateISO);
+  if (ex){
+    let badge;
+    if (ex.isLastExamDay) badge = '📝 시험 완료 · ' + ex.exam.name;
+    else if (ex.examDay) badge = '📝 시험 대비 스케줄 (D-DAY) · ' + ex.exam.name;
+    else badge = '📝 시험 대비 스케줄 (D-' + ex.dday + ') · ' + ex.exam.name;
+    return { mode:'exam', priority:1, badge:badge, examContext:ex, name:ex.exam.name };
+  }
+  const vac = activeVacationForDate(dateISO);
+  if (vac) return { mode:'vacation', priority:2, badge:'🏖 방학 스케줄 · ' + vac.name, vacation:vac, name:vac.name };
+  if (isRestDateISO(dateISO)){
+    const h = holidayName(dateISO);
+    return { mode:'rest', priority:3, badge:'🌤 ' + (h ? '휴일(' + h + ')' : '주말') + ' 스케줄', name:'' };
+  }
+  return { mode:'weekday', priority:4, badge:'📚 주중 스케줄', name:'' };
+}
+function schedBadgeTagHtml(dateISO){
+  const m = scheduleModeForDate(dateISO);
+  return `<span class="tag sched-tag ${m.mode}" data-sched-mode="${m.mode}">${esc(m.badge)}</span>`;
+}
+
+/* ── 하루 계획 만들기 (규칙 일: 주중·주말·휴일·방학) ─────────────────── */
+function schedWeightedMinutes(total, weights){
+  const n = weights.length;
+  if (!n) return [];
+  const W = sum(weights) || 1;
+  const total5 = Math.max(5 * n, Math.round(total / 5) * 5);
+  let out = weights.map(w => Math.max(5, Math.round(total5 * w / W / 5) * 5));
+  let diff = total5 - sum(out);
+  let guard = 0;
+  while (diff !== 0 && guard++ < 200){
+    const step = diff > 0 ? 5 : -5;
+    const order = weights.map((w,i)=>i).sort((a,b)=> weights[b] - weights[a]);
+    for (const i of order){
+      if (diff === 0) break;
+      if (out[i] + step < 5) continue;
+      out[i] += step; diff -= step;
+    }
+  }
+  return out;
+}
+function buildRuleDayItems(date, grade, sem, P, opt){
+  const items = [];
+  const wkNo = opt.weekNo || 1;
+  const isVac = !!opt.vacation;
+  const rest = !!opt.rest;
+  const altFam = schedAlternateFamily(date);
+  const rotFam = schedRotationFamily(date, 0);
+  let s1 = resolveScheduleSubject(grade, sem, altFam);
+  if (!s1) return items;
+  let s2 = resolveScheduleSubject(grade, sem, rotFam, s1.name);
+  for (let step = 1; step <= 3 && (!s2 || s2.name === s1.name); step++){
+    s2 = resolveScheduleSubject(grade, sem, schedRotationFamily(date, step), s1.name);
+  }
+  if (!s2) s2 = resolveScheduleSubject(grade, sem, '국어', s1.name) || s1;
+  const slots = [s1, s2];
+  const totalMin = isVac ? (opt.vacMinutes || P.vacationMinutes) : (rest ? P.restMinutes : P.weekdayMinutes);
+  const hasReading = rest || isVac;
+  const readMin = hasReading ? (isVac ? Math.max(20, Math.round(totalMin * 0.3 / 5) * 5) : P.readingMinutes) : 0;
+  const subjCount = rest ? 3 : 2;
+  const subjMins = evenMinutes(Math.max(10 * subjCount, totalMin - readMin), subjCount);
+  const firstKind = rest ? 'review' : (isVac ? 'vacation' : 'new');
+  slots.forEach((s, i) => {
+    items.push({
+      subject:s.name, family:s.family, mapped:!!s.mapped,
+      kind:firstKind, usesUnit: !rest,
+      minutes: subjMins[i] || subjMins[0],
+      amount: rest ? `이번 주 ${s.name} 핵심 개념·문제 정리` : (isVac ? '방학 스케줄 · 다음 학기 예습·심화' : ''),
+      unitFixed: rest ? `${wkNo}주차 주간 복습` : ''
+    });
+  });
+  if (hasReading){
+    items.push({
+      subject:'독서·논술', kind:'reading', usesUnit:false, minutes: readMin,
+      unitFixed:`${wkNo}주차 독서·사설·논술`, amount: restReadingAmount(opt.lvl)
+    });
+  }
+  if (rest){
+    const weak = weeklyWeakInfo(date, grade, sem);
+    items.push({
+      subject: weak.name, family: weak.family, mapped:false, kind:'drill', usesUnit:false,
+      minutes: subjMins[2] || subjMins[1] || 20,
+      unitFixed:`${wkNo}주차 취약 보강 — ${weak.name}`,
+      amount:`취약 보강: ${weak.name} (${weak.why})`,
+      weakInfo:{ family:weak.family, name:weak.name, why:weak.why, hasRecord:!!weak.hasRecord }
+    });
+  }
+  return items;
+}
+
+/* ── 시험 기간 하루 계획 (D-N 준비 · 시험일 · 마지막 날) ─────────────── */
+function buildExamDayItems(exCtx, date, grade, sem, P){
+  const exam = exCtx.exam;
+  const items = [];
+  const toActual = (name) => {
+    const fam = subjectFamily(name);
+    if (['국어','수학','영어','사회','과학'].includes(fam)){
+      const pick = resolveScheduleSubject(grade, sem, fam);
+      if (pick) return { name:pick.name, family:fam, mapped: pick.name !== name };
+    }
+    return { name:String(name || ''), family:fam || '', mapped:false };
+  };
+  const dedupe = arr => {
+    const seen = new Set(), out = [];
+    arr.forEach(x => { const k = normSubjectName(x.name); if (x.name && !seen.has(k)){ seen.add(k); out.push(x); } });
+    return out;
+  };
+  if (exCtx.examDay && exCtx.isLastExamDay){
+    items.push({ subject:'시험 완료', family:'', mapped:false, kind:'exam-done', usesUnit:false,
+      minutes:10, unitFixed:`🎯 ${exam.name} 시험 완료! 수고했어요`, amount:'시험 기간 종료 · 오늘은 가볍게 쉬어요' });
+    return items;
+  }
+  const total = P.weekdayMinutes;
+  if (exCtx.examDay && exCtx.afterDay){
+    const nextSubs = dedupe((exCtx.afterDay.subjects || []).map(toActual));
+    const weights = nextSubs.map(() => 3).concat([1]);
+    const mins = schedWeightedMinutes(total, weights);
+    nextSubs.forEach((s, i) => {
+      items.push({ subject:s.name, family:s.family, mapped:false, kind:'exam', usesUnit:false,
+        minutes:mins[i], unitFixed:`🎯 ${exam.name} 시험일 · 내일(${fmtShort(exCtx.afterDay.date)}) ${s.name} 대비 핵심 정리`,
+        amount:`다음 날 시험 과목 · ${s.name}`, priority:'next-day' });
+    });
+    const weak = weeklyWeakInfo(date, grade, sem);
+    items.push({ subject:weak.name, family:weak.family, mapped:false, kind:'exam-review', usesUnit:false,
+      minutes:mins[mins.length-1], unitFixed:`🎯 ${exam.name} 시험일 · 오답·취약 단원 복습`,
+      amount:`취약 보강: ${weak.name} (${weak.why})`, weakInfo:{ family:weak.family, name:weak.name, why:weak.why, hasRecord:!!weak.hasRecord } });
+    return items;
+  }
+  const primary = dedupe((exCtx.nextDay ? exCtx.nextDay.subjects : []).map(toActual));
+  const secondary = dedupe((exCtx.afterDay ? exCtx.afterDay.subjects : []).map(toActual)).filter(s => !primary.some(p => p.name === s.name));
+  const tasks = [];
+  primary.forEach(s => tasks.push({ s:s, weight:3, priority:'primary', tip:'최우선 집중', examDate: exCtx.nextDay ? exCtx.nextDay.date : date }));
+  secondary.forEach(s => tasks.push({ s:s, weight:1.5, priority:'secondary', tip:'보조 정리', examDate: exCtx.afterDay ? exCtx.afterDay.date : (exCtx.nextDay ? exCtx.nextDay.date : date) }));
+  const weak = weeklyWeakInfo(date, grade, sem);
+  const weakAlready = primary.concat(secondary).some(s => s.name === weak.name);
+  if (!weakAlready || tasks.length < 2){
+    tasks.push({ s:{ name:weak.name, family:weak.family }, weight:1, priority:'review', tip:'취약·오답 복습', weak:weak });
+  }
+  if (!tasks.length){
+    const fallback = resolveScheduleSubject(grade, sem, '국어');
+    if (fallback) tasks.push({ s:fallback, weight:1, priority:'primary', tip:'기본 정리' });
+  }
+  const mins = schedWeightedMinutes(total, tasks.map(t => t.weight));
+  tasks.forEach((t, i) => {
+    const isRev = t.priority === 'review';
+    const label = exCtx.dday === 1 ? '시험 전날 최종 점검' : `시험 ${exCtx.dday}일 전`;
+    items.push({
+      subject:t.s.name, family:t.s.family || subjectFamily(t.s.name), mapped:false,
+      kind: isRev ? 'exam-review' : 'exam', usesUnit:false,
+      minutes: mins[i],
+      unitFixed: isRev ? `🎯 ${exam.name} · 오답·취약 단원 복습` : `🎯 ${exam.name} ${label} — ${t.s.name} 핵심·오답 정리`,
+      amount: isRev ? `취약 보강: ${t.s.name} (${weak.why})` : `${t.tip} · ${fmtDateKo(t.examDate || (exCtx.nextDay ? exCtx.nextDay.date : date))} 시험`,
+      priority: t.priority,
+      weakInfo: t.weak ? { family:weak.family, name:weak.name, why:weak.why, hasRecord:!!weak.hasRecord } : undefined
+    });
+  });
+  return items;
+}
+
+function materializeScheduleMonth(dayPlans, grade, term, year, month){
+  const P = presetFor(grade), sem = schedSemOf(term);
+  const subs = subjectsFor(grade, sem);
+  const counts = {};
+  dayPlans.forEach(dp => dp.items.forEach(it => { if (it.usesUnit) counts[it.subject] = (counts[it.subject] || 0) + 1; }));
+  const labelsBySubject = {};
+  Object.keys(counts).forEach(name => {
+    const sub = subs.find(s => s.name === name);
+    labelsBySubject[name] = sub ? splitSessions(sub.units, counts[name]) : [];
+  });
+  const cursor = {};
+  const tasks = [];
+  dayPlans.forEach(dp => {
+    dp.items.forEach((it, k) => {
+      let unit = it.unitFixed || '';
+      if (it.usesUnit){
+        const arr = labelsBySubject[it.subject] || [];
+        if (cursor[it.subject] == null) cursor[it.subject] = 0;
+        const sub = subs.find(s => s.name === it.subject);
+        unit = arr[cursor[it.subject]] || (sub && sub.units.length ? sub.units[sub.units.length - 1] : '');
+        cursor[it.subject]++;
+      }
+      const t = {
+        id:`a2:${dp.date}:${k}`, date:dp.date, subject:it.subject, unit:unit,
+        amount:it.amount || '', minutes:Number(it.minutes) || 0, block:'day', order:k,
+        kind:it.kind || 'new', schedMode:dp.mode
+      };
+      if (it.family) t.family = it.family;
+      if (it.mapped) t.mapped = true;
+      if (it.priority) t.priority = it.priority;
+      if (it.weakInfo) t.weakInfo = it.weakInfo;
+      tasks.push(t);
+    });
+  });
+  tasks.sort((a,b) => a.date.localeCompare(b.date) || a.order - b.order);
+  return { tasks: tasks, preset: P };
+}
+
+function buildScheduleMonth(grade, term, year, month, ratio){
+  const P = presetFor(grade), lvl = gradeLevel(grade), sem = schedSemOf(term);
+  const subs = subjectsFor(grade, sem);
+  const days = daysOfMonth(year, month);
+  const firstDow = new Date(year, month-1, 1).getDay();
+  const dayPlans = [];
+  if (!subs.length) return { tasks:[], empty:true, preset:P };
+  days.forEach(d => {
+    const date = d.date;
+    const exCtx = activeExamForDate(date);
+    if (exCtx){
+      dayPlans.push({ date:date, mode:'exam', items: buildExamDayItems(exCtx, date, grade, sem, P) });
+      return;
+    }
+    const vac = activeVacationForDate(date);
+    const legacyVac = !vac && isVacation(term);
+    if (vac || legacyVac){
+      const vacMin = vac && Number(vac.minutes) ? clamp(Number(vac.minutes), 30, 480) : P.vacationMinutes;
+      const rest = isRestDateISO(date);
+      dayPlans.push({ date:date, mode:'vacation', items: buildRuleDayItems(date, grade, sem, P, { rest:rest, vacation:true, vacMinutes:vacMin, weekNo:weekNoOf(d.day, firstDow), lvl:lvl }) });
+      return;
+    }
+    const rest = isRestDateISO(date);
+    dayPlans.push({ date:date, mode: rest ? 'rest' : 'weekday', items: buildRuleDayItems(date, grade, sem, P, { rest:rest, vacation:false, weekNo:weekNoOf(d.day, firstDow), lvl:lvl }) });
+  });
+  return materializeScheduleMonth(dayPlans, grade, term, year, month);
+}
+
+/* ── 오늘 스케줄 스냅샷 (공부 아지트 study.html 연동용) ─────────────── */
+function buildScheduleShare(dateISO){
+  dateISO = dateISO || todayISO();
+  const mode = scheduleModeForDate(dateISO);
+  const plan = planForDate(dateISO, false);
+  const tasks = plan ? tasksFor(plan, dateISO).map(t => ({
+    id:t.id, subject:t.subject, unit:t.unit, amount:t.amount || '', minutes:Number(t.minutes) || 0,
+    kind:t.kind || 'new', priority:t.priority || '', done:!!t.done, weakInfo:t.weakInfo || null
+  })) : [];
+  const focus = [];
+  const famMap = { '국어':'국어', '수학':'수학', '영어':'영어', '사회':'사회', '과학':'과학' };
+  tasks.forEach(t => {
+    if ((t.kind === 'exam' || t.kind === 'exam-review') && t.subject){
+      const f = schedFamilyOfName(t.subject);
+      if (famMap[f] && focus.indexOf(f) < 0) focus.push(f);
+    }
+  });
+  return {
+    v:1, date:dateISO, mode:mode.mode, badge:mode.badge, name:mode.name || '',
+    dday: mode.examContext ? mode.examContext.dday : null,
+    isExamDay: !!(mode.examContext && mode.examContext.examDay),
+    isLastExamDay: !!(mode.examContext && mode.examContext.isLastExamDay),
+    examDays: mode.examContext ? mode.examContext.days.map(dd => ({ date:dd.date, subjects:dd.subjects })) : null,
+    vacationStart: mode.vacation ? mode.vacation.start : null,
+    vacationEnd: mode.vacation ? mode.vacation.end : null,
+    focusSubjects: focus, tasks: tasks,
+    grade: state.prefs.grade, term: state.prefs.term,
+    updatedAt: new Date().toISOString()
+  };
+}
+function writeScheduleShare(){
+  try{
+    if (!state || !state.prefs || !state.prefs.grade) return;
+    localStorage.setItem(SCHEDULE_SHARE_KEY, JSON.stringify(buildScheduleShare(todayISO())));
+  }catch(e){}
+}
+
+/* ── 취약 1과목 동적 갱신 · 기간 변경 시 해당 달 자동 진도표 다시 만들기 ── */
+function refreshWeakAutoTasks(){
+  let changed = false;
+  const curWeekStart = mondayOf(todayISO());
+  Object.keys(state.plans || {}).forEach(k => {
+    const plan = state.plans[k];
+    if (!plan || plan.source !== 'auto' || !Array.isArray(plan.auto)) return;
+    const sem = schedSemOf(plan.term);
+    const firstDow = new Date(plan.year, plan.month - 1, 1).getDay();
+    plan.auto.forEach(t => {
+      if (!t || t.kind !== 'drill' || !t.weakInfo) return;
+      if (t.date < curWeekStart) return;
+      const weak = weeklyWeakInfo(t.date, plan.grade, sem);
+      const wkNo = weekNoOf(parseISO(t.date).getDate(), firstDow);
+      const amt = `취약 보강: ${weak.name} (${weak.why})`;
+      const unit = `${wkNo}주차 취약 보강 — ${weak.name}`;
+      if (t.subject !== weak.name || t.amount !== amt || t.unit !== unit || !t.family || t.family !== weak.family){
+        t.subject = weak.name; t.family = weak.family; t.amount = amt; t.unit = unit;
+        t.weakInfo = { family:weak.family, name:weak.name, why:weak.why, hasRecord:!!weak.hasRecord };
+        changed = true;
+      }
+      if (weak.hasRecord && t.amount === amt) { /* 이미 반영 */ }
+    });
+  });
+  return changed;
+}
+function refreshAutoPlansInRange(startISO, endISO){
+  if (!startISO || !endISO) return;
+  let changed = false;
+  Object.keys(state.plans || {}).forEach(k => {
+    const plan = state.plans[k];
+    if (!plan || plan.source !== 'auto') return;
+    const b = planBounds(plan);
+    if (b.end < startISO || b.start > endISO) return;
+    regenerateAuto(plan, true);
+    changed = true;
+  });
+  return changed;
+}
+
+/* ── 방학 · 시험 기간 추가 / 삭제 ─────────────────────────────────────── */
+function examSubjectChoices(){
+  const grade = state.prefs.grade, gi = gradeInfo(grade);
+  const names = [];
+  const add = n => { n = String(n || '').trim(); if (n && !names.includes(n)) names.push(n); };
+  ['국어','수학','영어','사회','과학'].forEach(f => {
+    const p = resolveScheduleSubject(grade, 1, f) || resolveScheduleSubject(grade, 2, f);
+    if (p) add(p.name);
+  });
+  gi.subjects.forEach(s => { if (isCoreFor(grade, s.name)) add(s.name); });
+  if (gradeLevel(grade) === 'elem' && /^초[12]$/.test(grade)){
+    gi.subjects.forEach(s => { if (/^통합교과/.test(s.name)) add(s.name); });
+    add('국어'); add('수학');
+  }
+  return names;
+}
+function examDayRowHtml(date, selected){
+  const choices = examSubjectChoices();
+  const sel = selected || [];
+  const chips = choices.map(n => `<label class="dd-chip${sel.includes(n) ? ' on' : ''}"><input type="checkbox" class="ep-day-subj" value="${esc(n)}"${sel.includes(n) ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('');
+  return `<div class="ep-day-row"><div class="ep-day-top"><b style="font-size:11.5px;color:var(--muted)">시험 날짜</b><input type="date" class="ep-day-date" value="${esc(date || '')}" aria-label="시험 날짜"><button type="button" class="btn sm ep-day-del" data-act="ep-row-del">🗑 날짜 삭제</button></div><div class="dd-chips">${chips}</div></div>`;
+}
+function addExamDayRow(){
+  const box = document.getElementById('epDays');
+  if (!box) return;
+  const dates = Array.from(box.querySelectorAll('.ep-day-date')).map(i => i.value).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v)).sort();
+  const next = dates.length ? addDays(dates[dates.length - 1], 1) : addDays(todayISO(), 7);
+  box.insertAdjacentHTML('beforeend', examDayRowHtml(next, []));
+}
+function resetExamDayRows(){
+  const box = document.getElementById('epDays');
+  if (box) box.innerHTML = examDayRowHtml(addDays(todayISO(), 7), []);
+}
+function addVacationFromForm(){
+  const nameEl = document.getElementById('vacName'), startEl = document.getElementById('vacStart'), endEl = document.getElementById('vacEnd'), minEl = document.getElementById('vacMin');
+  const name = nameEl ? nameEl.value.trim() : '';
+  let start = startEl ? startEl.value : '', end = endEl ? endEl.value : '';
+  if (!name){ toast('방학 이름을 적어 주세요. 예: 겨울방학', 'warn'); if (nameEl) nameEl.focus(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)){ toast('방학 시작일과 종료일을 골라 주세요.', 'warn'); return; }
+  if (start > end){ const tmp = start; start = end; end = tmp; }
+  const PS = presetFor(state.prefs.grade);
+  const minutes = minEl && minEl.value ? clamp(Number(minEl.value) || PS.vacationMinutes, 30, 480) : PS.vacationMinutes;
+  const vac = { id: uid('vac'), name: name.slice(0,30), start: start, end: end, minutes: minutes, createdAt: new Date().toISOString() };
+  state.vacations = state.vacations || [];
+  state.vacations.push(vac);
+  refreshAutoPlansInRange(start, end);
+  save();
+  if (nameEl) nameEl.value = '';
+  renderAll();
+  toast(`🏖 ${vac.name} 등록! ${fmtDateKo(start)}~${fmtDateKo(end)} 동안 방학 스케줄로 진행돼요.`, 'ok');
+}
+function deleteVacation(id){
+  const v = (state.vacations || []).filter(x => x.id === id)[0];
+  if (!v) return;
+  state.vacations = (state.vacations || []).filter(x => x.id !== id);
+  refreshAutoPlansInRange(v.start, v.end);
+  save(); renderAll();
+  toast(`방학 「${v.name}」을(를) 지웠어요.`, 'ok');
+}
+function addExamPeriodFromForm(){
+  const nameEl = document.getElementById('epName'), prepEl = document.getElementById('epPrepStart');
+  const name = nameEl ? nameEl.value.trim() : '';
+  if (!name){ toast('시험 이름을 적어 주세요. 예: 2학기 기말고사', 'warn'); if (nameEl) nameEl.focus(); return; }
+  const rows = [];
+  document.querySelectorAll('#epDays .ep-day-row').forEach(row => {
+    const dateEl = row.querySelector('.ep-day-date');
+    const date = dateEl ? dateEl.value : '';
+    const subjects = [];
+    row.querySelectorAll('.ep-day-subj:checked').forEach(c => subjects.push(c.value));
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && subjects.length) rows.push({ date:date, subjects:subjects });
+  });
+  if (!rows.length){ toast('시험 날짜와 시험 과목을 하나 이상 골라 주세요.', 'warn'); return; }
+  rows.sort((a,b) => a.date.localeCompare(b.date));
+  let prepStart = prepEl ? prepEl.value : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(prepStart) || prepStart > rows[0].date) prepStart = rows[0].date;
+  const ep = { id: uid('ep'), name: name.slice(0,40), prepStart: prepStart, startDate: rows[0].date, endDate: rows[rows.length - 1].date, days: rows, createdAt: new Date().toISOString() };
+  state.examPeriods = state.examPeriods || [];
+  state.examPeriods.push(ep);
+  refreshAutoPlansInRange(prepStart, ep.endDate);
+  save();
+  if (nameEl) nameEl.value = '';
+  resetExamDayRows();
+  renderAll();
+  const span = Math.round((parseISO(ep.endDate) - parseISO(prepStart)) / 86400000) + 1;
+  toast(`📝 ${ep.name} 등록! ${fmtDateKo(prepStart)}~${fmtDateKo(ep.endDate)} (${span}일) 시험 대비 스케줄이 만들어졌어요.`, 'ok');
+}
+function deleteExamPeriod(id){
+  const ep = (state.examPeriods || []).filter(x => x.id === id)[0];
+  if (!ep) return;
+  state.examPeriods = (state.examPeriods || []).filter(x => x.id !== id);
+  refreshAutoPlansInRange(ep.prepStart, ep.endDate);
+  save(); renderAll();
+  toast(`시험 기간 「${ep.name}」을(를) 지웠어요.`, 'ok');
+}
+
 function buildAutoPlan(grade, term, year, month, minutes, ratio){
-  if (isVacation(term)) return buildVacation(grade, term, year, month, minutes, ratio);
-  return buildSemester(grade, term, year, month, minutes);
+  const days = daysOfMonth(year, month);
+  const hasPeriod = days.some(d => activeExamForDate(d.date) || activeVacationForDate(d.date));
+  if (isVacation(term) && !hasPeriod) return buildVacation(grade, term, year, month, minutes, ratio);
+  return buildScheduleMonth(grade, term, year, month, ratio);
 }
 
 /* =========================================================================
@@ -2428,6 +3049,7 @@ function syncStudyMissions(opts){
   }
   const complete = (() => { const st = dayStats(plan, today); return !!(st.total && st.pct >= 100); })();
   if (!newly.length) return { checked:0, complete, joined: map.size > 0 };
+  try{ refreshWeakAutoTasks(); }catch(e){}
   save();
   if (!opts.deferRender){ refreshStudyViews(); renderHeader(); updateSaveState(); }
   if (opts.toast !== false){
@@ -2482,7 +3104,7 @@ function hideGatePopup(){
    ========================================================================= */
 const $ = sel => document.querySelector(sel);
 const $$ = sel => Array.from(document.querySelectorAll(sel));
-const VIEW_LABEL = { month:'월간 진도표', day:'일간 체크리스트', week:'주간 체크리스트', report:'주간 리포트', build:'스스로 짜기', vacation:'방학 집중 시간표', data:'데이터 관리' };
+const VIEW_LABEL = { month:'월간 진도표', day:'일간 체크리스트', week:'주간 체크리스트', report:'주간 리포트', build:'스스로 짜기', period:'방학·시험 기간 설정', vacation:'방학 집중 시간표', data:'데이터 관리' };
 let editingGid = null;
 let memoTimer = null;
 
@@ -2504,6 +3126,7 @@ function renderAll(){
   renderDay(true);
   renderWeek();
   renderBuild();
+  renderPeriod();
   renderVacation();
   renderData();
   renderGameBanners();
@@ -2517,6 +3140,7 @@ function refreshStudyViews(){
   renderMonth();
   renderDay(false);
   renderWeek();
+  renderPeriod();
   renderVacation();
   renderBuild();
   renderGameBanners();
@@ -3060,7 +3684,17 @@ function renderWeeklyReport(){
 function examDday(exam){ return Math.round((parseISO(exam.date)-parseISO(todayISO()))/86400000); }
 function examDdayText(d){ if(d===0) return 'D-DAY'; if(d>0) return 'D-'+d; return 'D+'+(-d); }
 function upcomingExam(){
-  return (state.exams||[]).filter(function(e){ return e && e.date>=todayISO(); }).sort(function(a,b){ return String(a.date).localeCompare(String(b.date)); })[0]||null;
+  const list = (state.exams||[]).filter(function(e){ return e && e.date>=todayISO(); }).map(function(e){ return Object.assign({}, e); });
+  (state.examPeriods||[]).forEach(function(ep){
+    if (!ep || !Array.isArray(ep.days)) return;
+    const days = ep.days.filter(d => d && d.date >= todayISO()).sort((a,b) => a.date.localeCompare(b.date));
+    if (!days.length) return;
+    const nextDay = days[0];
+    const allSubs = [];
+    ep.days.forEach(d => (d.subjects || []).forEach(x => { if (!allSubs.includes(x)) allSubs.push(x); }));
+    list.push({ id:ep.id, name:ep.name, date:nextDay.date, subjects:(nextDay.subjects || []).slice(), units:'', dailyMinutes:presetFor(state.prefs.grade).weekdayMinutes, fromPeriod:true });
+  });
+  return list.sort(function(a,b){ return String(a.date).localeCompare(String(b.date)); })[0]||null;
 }
 function distributeExamTasks(exam){
   Object.keys(state.plans||{}).forEach(function(k){
@@ -3154,6 +3788,7 @@ function renderDday(){
         <div class="dd-submit"><button type="submit" class="btn primary">➕ 등록하고 자동 분배</button></div>
       </form>
       <div class="dd-list">${listHtml}</div>
+      ${(state.examPeriods||[]).length ? `<div class="hint no-print" style="margin-top:8px">📝 날짜별 과목이 있는 시험 기간은 <button type="button" class="btn sm" data-act="tab" data-view="period">🗓️ 방학·시험 기간</button> 탭에서 등록·관리해요.</div>` : ''}
     </div>`;
 }
 
@@ -3415,24 +4050,32 @@ function openGuide(){
   body.innerHTML = `<h3 id="infoTitle">❓ 공부 스케줄러 사용법</h3>
     <div class="ip-sec"><h4>1. 학년 · 학기 · 월 정하기</h4><p>위쪽에서 <b>학년 · 학기 · 월 · 연도</b>를 고르면 그 달의 학습 계획(진도표)이 만들어집니다. <b>하루 목표</b> 시간을 바꾸면 화면 위에 <b>🔄 지금 바로 진도표에 반영</b> 버튼이 떠요.</p></div>
     <div class="ip-sec"><h4>2. 자동 추천 · 스스로 짜기</h4><div class="ip-row">
-      <b>① 자동 추천</b><div>2022 개정 교육과정의 과목·단원을 평일 진도와 주말 복습으로 알아서 배분합니다.</div>
+      <b>① 자동 추천</b><div>아래 배분 규칙으로 평일과 주말·휴일 진도표를 알아서 만듭니다.</div>
       <b>② 스스로 짜기</b><div>과목·단원·반복 요일을 직접 정해 체크리스트를 만듭니다. 자동 진도표를 복사해 일부만 고칠 수도 있어요.</div></div></div>
-    <div class="ip-sec"><h4>3. 학교급별 최신 자동 추천 시간표</h4>
-      <p>2026~2027년 <b>공휴일·대체공휴일</b>까지 휴일로 계산해 <b>평일</b>과 <b>주말·휴일</b>로 나눠 배분합니다.</p>
+    <div class="ip-sec"><h4>3. 배분 규칙 (2026-12-21 개편)</h4>
       <div class="ip-row">
-        <b>초등 (초1~6)</b><div>평일 <b>1시간(2과목)</b> · 주말·휴일 <b>2시간 30분(3과목+독서·논술)</b></div>
-        <b>중등 (중1~3)</b><div>평일 <b>1시간 45분(3과목)</b> · 주말·휴일 <b>3시간 30분(3과목+독서·논술)</b></div>
-        <b>고등 (고1~3)</b><div>평일 <b>2시간 45분(3과목)</b> · 주말·휴일 <b>4시간 30분(4과목+독서·논술)</b></div>
+        <b>주중(월~금) · 2과목</b><div>① <b>영어 ↔ 수학 격일</b>(날짜 기준, 주 경계를 넘어 계속 교대) ② <b>국어 → 사회 → 과학</b> 순환. 초1~2처럼 사회·과학·영어가 따로 없는 학년은 <b>통합교과</b>로 안전하게 매핑해요.</div>
+        <b>주말 · 휴일</b><div>토·일 + 2026~2027 <b>공휴일·대체공휴일</b>에는 위 순환으로 섞은 <b>2과목 + 독서·사설·논술 + 그 주 취약 1과목</b>을 넣어요. 취약 과목은 공부 아지트의 <b>오답 수 · 시험 점수 · 미완료 기록</b>으로 자동 선정하고 <b>‘취약 보강: 수학 (오답 4)’</b>처럼 이유를 표시해요. 이번 주 기록이 없으면 다음 순환 과목으로 자동 선정해요.</div>
+        <b>초등 (초1~6)</b><div>평일 <b>1시간(2과목)</b> · 주말·휴일 <b>2시간 30분(2과목+독서·사설·논술+취약 1과목)</b></div>
+        <b>중등 (중1~3)</b><div>평일 <b>1시간 45분(2과목)</b> · 주말·휴일 <b>3시간 30분(2과목+독서·사설·논술+취약 1과목)</b></div>
+        <b>고등 (고1~3)</b><div>평일 <b>2시간 45분(2과목)</b> · 주말·휴일 <b>4시간 30분(2과목+독서·사설·논술+취약 1과목)</b></div>
       </div></div>
-    <div class="ip-sec"><h4>4. 오늘의 미션 체크 · 완료 도장 · 게임 입장 코드</h4><p><b>오늘의 미션</b> 탭에서 할 일을 끝내면 체크하세요. 체크할 때마다 그 자리에 <b>‘완료!’ 도장</b>이 찍히고 진척률이 올라갑니다. 오늘 미션을 <b>100%</b> 채우면 오늘의 <b>게임 입장 코드</b>(JM-MMDD-XXXX)가 열립니다.</p></div>
-    <div class="ip-sec"><h4>5. 주간 체크 · 보상 쿠폰함</h4><ol>
+    <div class="ip-sec"><h4>4. 🗓️ 방학 기간 · 📝 시험 기간 모드</h4>
+      <p><b>🗓️ 방학·시험 기간</b> 탭에서 기간을 등록하면 그 기간의 날짜는 자동으로 별도 스케줄로 바뀌고 <b>공부 아지트</b>와 연동돼요.</p>
+      <div class="ip-row">
+        <b>🏖 방학 기간</b><div>방학 이름·시작일~종료일·하루 분량을 등록(여러 개 가능). 기간 안에는 <b>🏖 방학 스케줄</b> 배지가 뜨고, 주중은 영·수 격일+국·사·과 순환 2과목+독서·사설·논술, 주말은 여기에 취약 1과목까지 들어가요.</div>
+        <b>📝 시험 기간</b><div>시험 이름·대비 시작일과 <b>시험 날짜별 과목</b>을 등록해요. D-N~D-1은 <b>다음 시험일 과목 최우선 + 그다음 시험일 과목 보조 + 취약·오답 복습</b>으로 배치되고, 시험 당일은 다음 날 시험 과목 위주로 정리해요. 마지막 시험일은 <b>시험 완료</b>로 표시돼요.</div>
+        <b>우선순위</b><div><b>시험 기간 &gt; 방학 &gt; 휴일·주말 &gt; 일반 주중</b>. 날짜가 겹치면 시험 기간이 먼저 적용돼요.</div>
+      </div></div>
+    <div class="ip-sec"><h4>5. 오늘의 미션 체크 · 완료 도장 · 게임 입장 코드</h4><p><b>오늘의 미션</b> 탭에서 할 일을 끝내면 체크하세요. 체크할 때마다 그 자리에 <b>‘완료!’ 도장</b>이 찍히고 진척률이 올라갑니다. 오늘 미션을 <b>100%</b> 채우면 오늘의 <b>게임 입장 코드</b>(JM-MMDD-XXXX)가 열립니다.</p></div>
+    <div class="ip-sec"><h4>6. 주간 체크 · 보상 쿠폰함</h4><ol>
       <li><b>주간 체크</b> 탭의 🎁 게이지는 이번 주 미션 완료율입니다.</li>
       <li><b>80%</b>와 <b>이번 주 8개</b>를 넘으면 이번 주 <b>보상 쿠폰</b>을 받을 수 있어요. 쿠폰 내용은 엄마가 직접 정합니다(예: 자유시간 30분, 원하는 간식).</li>
       <li>받은 쿠폰은 실제로 보상을 줬을 때 <b>사용</b>을 누르고, 필요하면 <b>되돌리기</b>로 취소할 수 있어요.</li></ol></div>
-    <div class="ip-sec"><h4>6. 집중 타이머(뽀모도로)</h4><p><b>오늘의 미션</b> 화면의 ⏱ 집중 타이머에서 <b>20분·25분</b>을 고르고 시작하세요. 미션 옆 <b>⏱</b> 버튼을 누르면 그 미션의 집중 타이머가 바로 켜지고 공부 아지트 해당 과목으로 이어집니다. 끝나면 <b>5분 휴식 · 눈 스트레칭</b> 안내가 뜨고, 화면을 닫아도 시간은 계속 흘러요.</p></div>
-    <div class="ip-sec"><h4>7. 공부 아지트 연동</h4><p>국어·수학·영어·사회·과학은 「재민이의 공부 아지트」에서 <b>요약 → 강의 → 시험 → 오답</b> 4단계를 마치면 오늘 미션이 <b>자동 체크</b>됩니다. 시험은 <b>일반 모드</b>·<b>제한시간 모드</b> 어느 쪽으로 채점해도 인정돼요. 음악·미술·체육처럼 아지트에 없는 과목은 직접 체크하세요.</p></div>
-    <div class="ip-sec"><h4>8. 주간 리포트 · 시험 D-day · 방학 · 보관함</h4><p><b>📊 주간 리포트</b>에서 과목별 달성률·연속 공부일·<b>공부 vs 게임 시간 균형</b>을 보고 <b>엄마용 요약 인쇄</b>로 A4 한 장을 뽑아요. <b>시험·단원평가 D-day</b>는 날짜와 범위만 넣으면 남은 날에 맞춰 하루 공부량을 나눠 주고, 전날에는 <b>10분 요약 카드</b>가 열립니다. <b>방학 집중</b>은 오전·오후 블록 시간표, <b>보관함</b>은 백업·다른 기기로 옮기기·인쇄를 맡아요.</p></div>
-    <div class="ip-sec"><h4>9. 엄마용 「주간 약점 · 칭찬판」</h4><p><b>마스터 코드</b>를 넣으면 열리는 보호자 전용 화면입니다. 이번 주 많이 틀린 유형 3가지, 제일 많이 오른 과목, 재민이에게 건네면 좋은 <b>칭찬 한 줄</b>을 자동으로 정리해 보여 줍니다.</p></div>
+    <div class="ip-sec"><h4>7. 집중 타이머(뽀모도로)</h4><p><b>오늘의 미션</b> 화면의 ⏱ 집중 타이머에서 <b>20분·25분</b>을 고르고 시작하세요. 미션 옆 <b>⏱</b> 버튼을 누르면 그 미션의 집중 타이머가 바로 켜지고 공부 아지트 해당 과목으로 이어집니다. 끝나면 <b>5분 휴식 · 눈 스트레칭</b> 안내가 뜨고, 화면을 닫아도 시간은 계속 흘러요.</p></div>
+    <div class="ip-sec"><h4>8. 공부 아지트 연동</h4><p>국어·수학·영어·사회·과학은 「재민이의 공부 아지트」에서 <b>요약 → 강의 → 시험 → 오답</b> 4단계를 마치면 오늘 미션이 <b>자동 체크</b>됩니다. 시험은 <b>일반 모드</b>·<b>제한시간 모드</b> 어느 쪽으로 채점해도 인정돼요. 방학·시험 기간에는 공부 아지트 상단 배지·오늘 학습 카드·시험 탭 안내도 같은 스케줄로 바뀝니다.</p></div>
+    <div class="ip-sec"><h4>9. 주간 리포트 · 시험 D-day · 방학 · 보관함</h4><p><b>📊 주간 리포트</b>에서 과목별 달성률·연속 공부일·<b>공부 vs 게임 시간 균형</b>을 보고 <b>엄마용 요약 인쇄</b>로 A4 한 장을 뽑아요. <b>시험·단원평가 D-day</b>는 날짜와 범위만 넣으면 남은 날에 맞춰 하루 공부량을 나눠 주고, 전날에는 <b>10분 요약 카드</b>가 열립니다. <b>방학 집중</b>은 오전·오후 블록 시간표, <b>보관함</b>은 백업·다른 기기로 옮기기·인쇄를 맡아요.</p></div>
+    <div class="ip-sec"><h4>10. 엄마용 「주간 약점 · 칭찬판」</h4><p><b>마스터 코드</b>를 넣으면 열리는 보호자 전용 화면입니다. 이번 주 많이 틀린 유형 3가지, 제일 많이 오른 과목, 재민이에게 건네면 좋은 <b>칭찬 한 줄</b>을 자동으로 정리해 보여 줍니다.</p></div>
 `;
 
   document.getElementById('infoPopup').classList.add('show');
@@ -3450,6 +4093,13 @@ function renderHeader(){
   const plan = state.plans[planKeyFor(p)];
   const streak = plan ? planStreak(plan) : 0;
   $('#hdrSub').textContent = `${gradeLabel(p.grade)} · ${TERM_LABEL[p.term]} · ${p.year}년 ${p.month}월 · ${p.mode === 'auto' ? '자동 추천' : '스스로 짜기'}`;
+  const tb = document.getElementById('schedTodayBadge');
+  if (tb){
+    const mm = scheduleModeForDate(todayISO());
+    tb.hidden = false;
+    tb.className = 'sched-pill ' + mm.mode;
+    tb.textContent = '오늘 · ' + mm.badge;
+  }
   const chip = $('#streakChip');
   if (chip){
     chip.innerHTML = `🔥 <b>${streak}</b>일`;
@@ -3568,7 +4218,7 @@ function renderMonth(){
     ? `${gradeLabel(p.grade)} · ${TERM_LABEL[p.term]} · ${presetLine(presetFor(plan.grade))} · 항목 ${stats.total}개`
     : `${gradeLabel(p.grade)} · ${TERM_LABEL[p.term]} · 직접 만든 항목 ${(plan.groups||[]).length}개 · 하루 평균 ${avgDayMinutes(plan)}`;
 
-  $('#monthBanner').innerHTML = bannerHtml(plan);
+  $('#monthBanner').innerHTML = periodBannerHtml(plan) + bannerHtml(plan);
 
   // 오늘 응원 배너
   const hour = new Date().getHours();
@@ -3689,7 +4339,9 @@ function calendarHtml(plan, b){
     const isToday = d.date === today;
     const isSel = d.date === sel;
     const st0 = st && st.total ? Math.round(st.done/st.total*100) : -1;
-    const cls = ['cal-cell', d.dow===0?'sun':'', d.dow===6?'sat':'', d.holi?'holi':'', isToday?'today':'', isSel?'sel':'', st0===100?'full':'', st0>0&&st0<100?'some':''].join(' ');
+    const mm = scheduleModeForDate(d.date);
+    const modeCls = mm.mode === 'exam' ? ' mode-exam' : mm.mode === 'vacation' ? ' mode-vacation' : '';
+    const cls = ['cal-cell', d.dow===0?'sun':'', d.dow===6?'sat':'', d.holi?'holi':'', isToday?'today':'', isSel?'sel':'', st0===100?'full':'', st0>0&&st0<100?'some':''].join(' ') + modeCls;
     let badge = '', chips = '', dots = '', mins = '';
     if (st && st.total){
       const pct = Math.round(st.done/st.total*100);
@@ -3705,8 +4357,11 @@ function calendarHtml(plan, b){
       mins = '<div class="cal-min">쉬는 날</div>';
     }
     const htxt = d.holi ? ` (${d.holi})` : '';
+    const modeTag = mm.mode === 'exam'
+      ? `<span class="cal-mode">📝${mm.examContext && mm.examContext.isLastExamDay ? '완료' : (mm.examContext && mm.examContext.examDay ? 'D-DAY' : 'D-' + (mm.examContext ? mm.examContext.dday : ''))}</span>`
+      : (mm.mode === 'vacation' ? '<span class="cal-mode vac">🏖 방학</span>' : '');
     const tip = st && st.total ? `${fmtDateKo(d.date)}${htxt} · ${st.done}/${st.total}개 완료 · ${fmtMin(st.minutes)}` : `${fmtDateKo(d.date)}${htxt} · 계획 없음`;    html += `<div class="${cls}" role="button" tabindex="0" data-act="open-day" data-date="${d.date}" title="${esc(tip)}" aria-label="${esc(tip)}">
-      <div class="cal-date"><span>${d.day}</span><span class="dow">${DOW_KO[d.dow]}</span></div>
+      <div class="cal-date"><span>${d.day}</span><span class="dow">${DOW_KO[d.dow]}</span></div>${modeTag}
       ${badge}${chips}${dots}${mins}</div>`;
   });
   html += '</div>';
@@ -3796,6 +4451,7 @@ function renderDay(keepMemo){
       <span class="dnum">${d.getMonth()+1}월 ${d.getDate()}일</span>
       <span class="dow-badge ${dowCls}">${DOW_FULL[d.getDay()]}</span>
       <span class="tag ${isVacation(plan.term) ? 'vac' : 'brand'}">${esc(TERM_LABEL[plan.term])} · ${plan.source === 'auto' ? '자동 추천' : '스스로 짜기'}</span>
+      ${schedBadgeTagHtml(date)}
       ${date === todayISO() ? '<span class="tag done">오늘</span>' : ''}
     </div>
     <div class="day-meta">
@@ -3981,6 +4637,11 @@ function taskListHtml(tasks, plan, opts){
       if (t.kind === 'drill') extra.push('<span>오답·보완</span>');
       if (t.kind === 'preview') extra.push('<span>예습·심화</span>');
       if (t.kind === 'exam') extra.push('<span>🎯 시험 대비</span>');
+      if (t.kind === 'exam-review') extra.push('<span>🎯 오답·취약 복습</span>');
+      if (t.kind === 'exam-done') extra.push('<span>✅ 시험 완료</span>');
+      if (t.kind === 'vacation') extra.push('<span>🏖 방학 스케줄</span>');
+      if (t.kind === 'reading') extra.push('<span>📚 독서·사설·논술</span>');
+      if (t.weakInfo) extra.push('<span>🩹 취약 보강</span>');
       const tfocus = state.timer && state.timer.focus && state.timer.focus.taskId === t.id && state.timer.focus.day === todayISO();
       const focusOn = !!(tfocus && state.timer.running);
       const canStudy = isAizitSubject(t.subject);
@@ -4134,6 +4795,83 @@ function fillGroupForm(g){
   $('#formNote').textContent = g.repeat === 'dates' ? '복사된 항목은 날짜가 고정되어 있어요. 기간을 바꾸려면 삭제 후 다시 추가하세요.' : '수정 중이에요.';
   $('#pane-build')?.scrollIntoView?.({behavior:'smooth', block:'start'});
   document.getElementById('view-build').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+
+/* ── 방학 · 시험 기간 설정 화면 ────────────────────────────── */
+function periodBannerHtml(plan){
+  const b = planBounds(plan);
+  const out = [];
+  const eps = (state.examPeriods || []).filter(ep => !(ep.endDate < b.start || ep.prepStart > b.end));
+  const vacs = (state.vacations || []).filter(v => !(v.end < b.start || v.start > b.end));
+  eps.forEach(ep => {
+    out.push(`<div class="panel" style="border-color:#ffd98a;background:#fffdf5"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:#8a5a06">📝 시험 기간: ${esc(ep.name)} · ${fmtDateKo(ep.prepStart)}~${fmtDateKo(ep.endDate)} — 이 기간은 시험 대비 스케줄(<b>시험 기간 &gt; 방학 &gt; 주말·휴일 &gt; 주중</b>)로 진행돼요.</span><button type="button" class="btn sm no-print" data-act="tab" data-view="period">기간 설정 보기</button></div></div>`);
+  });
+  vacs.forEach(v => {
+    out.push(`<div class="panel" style="border-color:var(--mint-line);background:#f5fdfa"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:#0c7d68">🏖 방학 기간: ${esc(v.name)} · ${fmtDateKo(v.start)}~${fmtDateKo(v.end)} — 이 기간은 방학 스케줄로 진행돼요.</span><button type="button" class="btn sm no-print" data-act="tab" data-view="period">기간 설정 보기</button></div></div>`);
+  });
+  return out.join('');
+}
+function renderPeriod(){
+  const el = document.getElementById('periodBody');
+  if (!el) return;
+  const today = todayISO();
+  const vacs = (state.vacations || []).slice().sort((a,b) => String(a.start).localeCompare(String(b.start)));
+  const eps = (state.examPeriods || []).slice().sort((a,b) => String(a.prepStart).localeCompare(String(b.prepStart)));
+  const PS = presetFor(state.prefs.grade);
+  const todayMode = scheduleModeForDate(today);
+  const vacListHtml = vacs.length ? vacs.map(v => {
+    const on = v.start <= today && today <= v.end;
+    const future = v.start > today;
+    const days = Math.round((parseISO(v.end) - parseISO(v.start)) / 86400000) + 1;
+    return `<div class="period-item${on ? ' vac-active' : ''}"><span class="dd-badge"${on ? ' style="background:var(--mint-soft);color:#0c7d68"' : ''}>${on ? '진행 중' : future ? '예정' : '종료'}</span><div class="pi-main"><b>🏖 ${esc(v.name)}</b><div class="pi-sub">${fmtDateKo(v.start, true)} ~ ${fmtDateKo(v.end, true)} · ${days}일 · 하루 ${fmtMin(v.minutes || PS.vacationMinutes)}</div></div><button type="button" class="btn sm no-print" data-act="vac-del" data-id="${esc(v.id)}">삭제</button></div>`;
+  }).join('') : '<div class="period-empty">아직 등록한 방학 기간이 없어요. 기간을 등록하면 그동안 🏖 방학 스케줄로 진행돼요.</div>';
+  const epListHtml = eps.length ? eps.map(ep => {
+    const on = ep.prepStart <= today && today <= ep.endDate;
+    const future = ep.prepStart > today;
+    const dayChips = (ep.days || []).map(dd => `<span class="pi-day">${fmtShort(dd.date)} · ${esc((dd.subjects || []).join('·'))}</span>`).join('');
+    return `<div class="period-item${on ? ' active' : ''}"><span class="dd-badge">${on ? '진행 중' : future ? '예정' : '종료'}</span><div class="pi-main"><b>📝 ${esc(ep.name)}</b><div class="pi-sub">${fmtDateKo(ep.prepStart, true)} ~ ${fmtDateKo(ep.endDate, true)} · 시험 ${(ep.days || []).length}일</div><div class="pi-days">${dayChips}</div></div><button type="button" class="btn sm no-print" data-act="ep-del" data-id="${esc(ep.id)}">삭제</button></div>`;
+  }).join('') : '<div class="period-empty">아직 등록한 시험 기간이 없어요. 시험 날짜별 과목을 넣으면 그 날짜에 맞춰 시험 대비 스케줄이 만들어져요.</div>';
+  const overlap = vacs.some(v => eps.some(ep => !(v.end < ep.prepStart || v.start > ep.endDate)));
+  el.innerHTML = `
+    <div class="vac-hero">
+      <h2>🗓️ 방학 · 시험 기간 설정</h2>
+      <p>기간을 등록하면 그동안 스케줄러와 공부 아지트가 같은 스케줄로 자동 전환돼요. 오늘은 <b>${esc(todayMode.badge)}</b>이에요.</p>
+      <div class="hero-tags"><span>🏖 방학 기간 → 방학 스케줄</span><span>📝 시험 기간 → 시험 대비 D-N</span><span>공부 아지트 자동 연동</span></div>
+    </div>
+    <div class="priority-note">우선순위: <b>시험 기간 &gt; 방학 &gt; 휴일·주말 &gt; 일반 주중</b>. 날짜가 겹치면 시험 기간이 먼저 적용되고, 그다음 방학 기간이 적용돼요.${overlap ? ' <b style="color:#b45309">⚠ 지금 방학 기간과 시험 기간이 겹치는 날이 있어요 — 겹치는 날은 시험 대비 스케줄로 진행돼요.</b>' : ''}</div>
+    <div class="period-grid">
+      <div class="panel" id="vacPeriodPanel">
+        <div class="panel-head"><div><h2>🏖️ 방학 기간</h2><p class="hint">여러 개 등록할 수 있어요. 기간 안의 날은 자동으로 🏖 방학 스케줄이 돼요.</p></div></div>
+        <form id="vacForm" class="period-form no-print" autocomplete="off">
+          <label>방학 이름<input type="text" id="vacName" maxlength="30" placeholder="예: 겨울방학"></label>
+          <label>시작일<input type="date" id="vacStart" value="${todayISO()}"></label>
+          <label>종료일<input type="date" id="vacEnd" value="${addDays(todayISO(), 14)}"></label>
+          <label>하루 분량(분)<input type="number" id="vacMin" min="30" max="480" step="10" value="${PS.vacationMinutes}"></label>
+          <button type="submit" class="btn primary">➕ 방학 등록</button>
+        </form>
+        <div class="period-list">${vacListHtml}</div>
+      </div>
+      <div class="panel" id="examPeriodPanel">
+        <div class="panel-head"><div><h2>📝 시험 기간</h2><p class="hint">시험 날짜별로 칠 과목을 고르면 D-N 자동 집중 스케줄이 만들어져요.</p></div></div>
+        <form id="examPeriodForm" autocomplete="off">
+          <div class="period-form exam-form no-print">
+            <label>시험 이름<input type="text" id="epName" maxlength="40" placeholder="예: 2학기 기말고사"></label>
+            <label>대비 시작일<input type="date" id="epPrepStart" value="${todayISO()}"></label>
+          </div>
+          <div class="ep-days" id="epDays">${examDayRowHtml(addDays(todayISO(), 7), [])}</div>
+          <div class="form-actions no-print">
+            <button type="button" class="btn sm" data-act="ep-row-add">➕ 시험 날짜 추가</button>
+            <button type="submit" class="btn primary">➕ 시험 기간 등록</button>
+          </div>
+        </form>
+        <div class="period-list" style="margin-top:12px">${epListHtml}</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><h2>⚙️ 방학·시험 기간과 학습 프로그램 연동</h2></div></div>
+      <p class="hint" style="line-height:1.75">기간이 적용되는 날에는 스케줄러의 오늘 미션과 <b>공부 아지트</b> 상단 배지·오늘 학습 카드·시험 탭 안내가 같은 스케줄(<b>🏖 방학 스케줄</b> 또는 <b>📝 시험 대비 스케줄 D-N</b>)로 함께 바뀝니다. 공부 아지트에서 4단계 학습을 마치면 그 과목 오늘 미션이 그대로 자동 체크돼요.</p>
+    </div>`;
 }
 
 /* ── 방학 집중 ────────────────────────────────────────────── */
@@ -4842,6 +5580,15 @@ document.addEventListener('click', async (e) => {
     case 'coupon-quick': addCoupon(el.dataset.label); break;
     case 'coupon-use': toggleCouponUse(el.dataset.id); break;
     case 'coupon-del': await deleteCoupon(el.dataset.id); break;
+    case 'vac-del': deleteVacation(el.dataset.id); break;
+    case 'ep-del': deleteExamPeriod(el.dataset.id); break;
+    case 'ep-row-add': addExamDayRow(); break;
+    case 'ep-row-del': {
+      const row = el.closest('.ep-day-row');
+      if (row) row.remove();
+      if (!document.querySelectorAll('#epDays .ep-day-row').length) resetExamDayRows();
+      break;
+    }
     case 'set-term': setTerm(el.dataset.term); break;
     case 'set-mode': setMode(el.dataset.mode); break;
     case 'set-min': {
@@ -5011,6 +5758,11 @@ document.addEventListener('change', (e) => {
     $('#dowRow').hidden = t.value !== 'custom';
     return;
   }
+  if (t.classList && t.classList.contains('ep-day-subj')){
+    const lab = t.closest('.dd-chip');
+    if (lab) lab.classList.toggle('on', t.checked);
+    return;
+  }
   if (t.dataset && t.dataset.act === 'toggle'){
     const r = t.getBoundingClientRect();
     toggleTask(t.dataset.id, t.dataset.date, t.checked, r.left + r.width/2, r.top);
@@ -5022,6 +5774,8 @@ document.addEventListener('submit', (e) => {
   if (e.target.id === 'groupForm'){ e.preventDefault(); saveGroupFromForm(); }
   if (e.target.id === 'quickForm'){ e.preventDefault(); saveQuickAdd(); }
   if (e.target.id === 'examAddForm'){ e.preventDefault(); addExamFromForm(); }
+  if (e.target.id === 'vacForm'){ e.preventDefault(); addVacationFromForm(); }
+  if (e.target.id === 'examPeriodForm'){ e.preventDefault(); addExamPeriodFromForm(); }
   if (e.target.id === 'momForm'){ e.preventDefault(); submitMomCode(); }
 });
 
@@ -5099,6 +5853,7 @@ document.addEventListener('visibilitychange', () => {
 /* 공부 아지트에서 학습을 마치면(다른 탭·앱에서 저장) 바로 반영합니다. */
 window.addEventListener('focus', () => scheduleSyncStudyMissions({ toast:false }));
 window.addEventListener('storage', (e) => {
+  if (e.key === 'studykr_v2'){ if (refreshWeakAutoTasks()){ save(); refreshStudyViews(); } return; }
   if (e.key !== STUDY_SHARE_KEY) return;
   scheduleSyncStudyMissions({ toast:true });
 });
@@ -5124,11 +5879,9 @@ function migratePresetPlans(){
     const plan = state.plans[k];
     if (!plan || plan.source !== 'auto') return;
     if (plan.cfg && plan.cfg.preset === PRESET_VERSION) return;
+    /* 기존 완료 체크 기록은 legacyDone에 그대로 보관하고, plan.done도 지우지 않습니다. */
+    plan.legacyDone = Object.assign({}, plan.done || {}, plan.legacyDone || {});
     regenerateAuto(plan, true);
-    const alive = new Set([...(plan.auto || []).map(t => t.id), ...((plan.examTasks || []).map(t => t.id))]);
-    const nd = {};
-    Object.keys(plan.done || {}).forEach(id => { if (alive.has(id)) nd[id] = plan.done[id]; });
-    plan.done = nd;
     changed = true;
   });
   return changed;
@@ -5141,8 +5894,10 @@ function init(){
   resetGroupForm();
   /* 공부 아지트에 오늘 기록이 있으면 미션을 먼저 체크한 뒤 그립니다. */
   const synced = syncStudyMissions({ deferRender:true });
+  try{ if (refreshWeakAutoTasks()) save(); }catch(e){}
   captureGameTimeSnapshot();
   renderAll();
+  try{ writeScheduleShare(); }catch(e){}
   startTimerLoop();
   try{ if (window.STUDY_SYNC && STUDY_SYNC.requestPush) STUDY_SYNC.requestPush({source:'planner', reason:'boot', weeklyFn:weeklyForSync}); }catch(e){}
   if (dayWasStale) save();
