@@ -1405,12 +1405,11 @@ body.sv-fs-lock{overflow:hidden}
         <span class="ce" id="careEmoji" aria-hidden="true">🥚</span><span class="cs">파트너</span><span id="careStageName">알</span><span class="cf" id="careComboTag" hidden>⚡0</span><span class="cf" id="careStreakTag" hidden>🔥0</span>
       </button>
       <button class="btn ghost" id="btnGuide" type="button" data-act="guide" aria-label="사용법">❓<span class="gt"> 사용법</span></button>
-      <span class="cur-badge" id="curBadge" title="기준팩 버전">2022 개정 교육과정 · 기준팩 v2026.11</span>
       <label class="grade-select-wrap">
         <span>학년</span>
         <select id="gradeSelect" aria-label="학년 선택"></select>
       </label>
-      <button class="btn ghost" id="btnPack" type="button">⚙️ 기준팩</button>
+      <button class="btn ghost" id="btnPack" type="button">⚙️ 설정</button>
     </div>
   </div>
   <div class="tabbar">
@@ -3195,7 +3194,7 @@ function render(){
 /* ── 학년 선택 모달 ─────────────────── */
 function showGradeModal(first){
   var html='<div class="row" style="justify-content:space-between"><div><h3>몇 학년 공부를 시작할까요? 🌟</h3>'+
-    '<div class="m-sub">2022 개정 교육과정 기준 · 초1~고3 12개 학년. 언제든 상단에서 바꿀 수 있어요.</div></div>'+
+    '<div class="m-sub">공부할 학년을 골라 주세요.</div></div>'+
     (first?'':'<button type="button" class="modal-close" data-act="close-modal" aria-label="닫기">✕</button>')+'</div>'+
     '<div class="grade-grid">';
   (DATA.grades||[]).forEach(function(g){
@@ -3261,38 +3260,37 @@ function countUnits(){
   return n;
 }
 function openPackModal(){
-  var html='<div class="row" style="justify-content:space-between"><div><h3>⚙️ 교육과정 기준팩</h3>'+
+  var html='<div class="row" style="justify-content:space-between"><div><h3>⚙️ 설정</h3>'+
     '</div>'+
     '<button type="button" class="modal-close" data-act="close-modal" aria-label="닫기">✕</button></div>'+
     '<table class="tbl"><tbody>'+
       '<tr><th style="width:36%">교육과정</th><td>'+esc(DATA.curriculumName||'2022 개정 교육과정')+'</td></tr>'+
-      '<tr><th>기준팩 버전</th><td><b>'+esc(DATA.version||'v2026.11')+'</b></td></tr>'+
       '<tr><th>학년 / 과목 / 단원</th><td>'+(DATA.grades||[]).length+'개 학년 · '+countUnits()+'개 단원</td></tr>'+
-      '<tr><th>내장 사전</th><td>'+((DATA.dictionary||[]).length)+'개 표제어</td></tr>'+
+      '<tr><th>사전</th><td>'+((DATA.dictionary||[]).length)+'개 표제어</td></tr>'+
       '<tr><th>내 기록</th><td>'+S.progress.exams.length+'개 회차 · 오답 '+S.progress.wrongs.length+'개 · 논술 '+S.progress.essays.length+'편</td></tr>'+
     '</tbody></table>'+
     '<div class="divider"></div>'+
     '<div class="row" style="gap:10px;align-items:flex-start">'+
       '<div style="flex:1 1 220px"><b class="small">내보내기</b></div>'+
-      '<button type="button" class="btn primary" data-act="pack-export">⬇️ JSON 내보내기</button>'+
+      '<button type="button" class="btn primary" data-act="pack-export">⬇️ 내보내기</button>'+
     '</div>'+
     '<div class="divider"></div>'+
     '<div class="row" style="gap:10px;align-items:flex-start">'+
       '<div style="flex:1 1 220px"><b class="small">가져오기</b></div>'+
-      '<div><input type="file" id="packFile" accept=".json,application/json" aria-label="기준팩 JSON 파일"><label class="check-item"><input type="checkbox" id="packWithProgress"> 진행 기록도 함께 가져오기(덮어쓰기)</label>'+
+      '<div><input type="file" id="packFile" accept=".json,application/json" aria-label="학습 기록 파일"><label class="check-item"><input type="checkbox" id="packWithProgress"> 진행 기록도 함께 가져오기(덮어쓰기)</label>'+
       '<button type="button" class="btn teal" data-act="pack-import">⬆️ 불러오기</button></div>'+
     '</div>'+
     '<div class="divider"></div>'+
     '<div class="row" style="gap:10px;align-items:flex-start">'+
-      '<div style="flex:1 1 240px"><b class="small">📶 오프라인 문제 저장 (Wi-Fi 권장)</b>'+
+      '<div style="flex:1 1 240px"><b class="small">📶 문제 미리 받아 두기 (Wi-Fi 권장)</b>'+
         ''+
         '<div id="oqStatus" class="tiny muted" style="margin-top:4px"></div>'+
         '<div id="oqBarWrap" style="display:none;margin-top:6px"><div style="height:10px;background:#eef3fb;border-radius:99px;overflow:hidden"><div id="oqBar" style="height:100%;width:0%;background:linear-gradient(90deg,#4A6BFF,#21B7D6)"></div></div><div id="oqText" class="tiny muted" style="margin-top:2px">0 / 0</div></div>'+
       '</div>'+
       '<div style="display:flex;flex-direction:column;gap:6px;min-width:230px">'+
-        '<button type="button" class="btn primary" id="oqSave">📶 오프라인용 문제 전체 저장 (Wi-Fi 권장)</button>'+
+        '<button type="button" class="btn primary" id="oqSave">📶 문제 전체 미리 받기 (Wi-Fi 권장)</button>'+
         '<div class="row" style="gap:6px"><button type="button" class="btn" id="oqStop" hidden>중지</button>'+
-        '<button type="button" class="btn" id="oqClear">저장 비우기</button></div>'+
+        '<button type="button" class="btn" id="oqClear">미리 받은 문제 비우기</button></div>'+
       '</div>'+
     '</div>'+
     '<div class="divider"></div>'+
@@ -3311,17 +3309,17 @@ function exportPack(){
     progress:S.progress
   };
   var name='교육과정_기준팩_'+(DATA.version||'v2026.11')+'_'+todayStr()+'.json';
-  if(downloadText(name, JSON.stringify(pack, null, 1))) toast('기준팩 JSON을 내보냈습니다.');
+  if(downloadText(name, JSON.stringify(pack, null, 1))) toast('학습 기록을 내보냈습니다.');
 }
 function importPack(){
   var f=$('#packFile'), withP=$('#packWithProgress');
-  if(!f || !f.files || !f.files[0]){ toast('가져올 JSON 파일을 먼저 선택해 주세요.'); return; }
+  if(!f || !f.files || !f.files[0]){ toast('불러올 파일을 먼저 선택해 주세요.'); return; }
   var reader=new FileReader();
   reader.onload=function(){
     try{
       var j=JSON.parse(String(reader.result));
       var cur=j.curriculum || (j.grades?{grades:j.grades}:null);
-      if(!cur || !Array.isArray(cur.grades) || !cur.grades.length) throw new Error('교육과정 데이터(grades)를 찾지 못했습니다.');
+      if(!cur || !Array.isArray(cur.grades) || !cur.grades.length) throw new Error('교육과정 데이터를 찾지 못했습니다.');
       var before=countUnits();
       DATA.grades=cur.grades;
       if(cur.dictionary && cur.dictionary.length) DATA.dictionary=cur.dictionary;
@@ -3338,7 +3336,7 @@ function importPack(){
       S.view={}; S.examId=null;
       var after=countUnits();
       saveNow(); render(); closeModal();
-      openModal('<h3>✅ 기준팩을 가져왔습니다</h3><div class="m-sub">'+
+      openModal('<h3>✅ 불러왔습니다</h3><div class="m-sub">'+
         esc(DATA.curriculumName||'')+' · '+esc(DATA.version||'')+' · 단원 '+before+' → <b>'+after+'</b>개</div>'+
         '<div class="hint">'+(withP&&withP.checked?'진행 기록도 함께 교체했습니다.':'회차·오답노트·논술 이력은 그대로 보존했습니다.')+'</div>'+
         '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">확인</button></div>');
@@ -3905,12 +3903,12 @@ function setCareTitle(id){
 function openGuideModal(){
   var rows = [
     ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. 다 읽고 확인 퀴즈까지 통과하면 「단원 학습 마침」이 켜집니다.'],
-    ['🎬 ② 강의', 'AI 쌤 판서와 음성으로 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계를 이어서 봅니다. 칠판 아래 진행바 한 줄로 이전·재생/일시정지·다음·음소거·속도를 모두 조절하며 앞뒤로 왔다 갔다 복습할 수 있고, 완료는 1.0배속으로 끝까지 들어야 인정됩니다.'],
+    ['🎬 ② 강의', 'AI 쌤 칠판 강의를 도입 → 핵심 원리 → 예제 → 확인 퀴즈 → 음성 해설 5단계로 이어서 봅니다. 완료는 1.0배속으로 끝까지 들어야 인정됩니다.'],
     ['📝 ③ 시험', '과목·범위·난이도를 고르고 「30문항 시험지 만들기」를 누르면 객관식 20 + 주관식 10문항이 만들어집니다. 제한 시간 50분, 같은 문제는 14일간 다시 나오지 않아요.'],
     ['📌 ④ 오답노트', '틀린 문제만 모입니다. 「다시 풀기」로 맞히면 오답이 해결되고 4단계 미션이 채워집니다.'],
     ['✍️ ⑤ 독서&사설&논술', '사설·기사·무료 e북을 읽고 논술을 씁니다. 첫 문장 힌트와 추천 어휘가 있습니다.'],
     ['📞 ⑥ 영어전화', '상황극마다 핵심 표현 3줄을 먼저 읽고, 문장을 말하면 발음·표현을 짚어 줍니다.'],
-    ['📺 ⑦ 동영상', '과학(실험·자연·생물·우주)·역사(한국사·세계사·인물·사건)·영어(챈트·그래머)를 학년과 주제로 골라 앱 안에서 바로 재생합니다. 자체 제작 학습 영상은 오프라인에서도 되고, 공식 임베드 영상은 진행바·전체화면으로 봅니다.'],
+    ['📺 ⑦ 동영상', '과학·역사·영어 영상을 학년과 주제로 골라 바로 볼 수 있습니다.'],
     ['🔍 ⑧ 사전', '단어를 찾거나 두 번 눌러 바로 뜻을 봅니다. 발음 듣기와 예문이 함께 있습니다.'],
     ['🎒 ⑨ 배움카드', '역사 연표·인물 인터뷰, 생활 과학 Q&A, 수학 실생활 그림, 우리말 맞춤법·속담, 영어 발음·회화 패턴을 모은 카드입니다.'],
     ['✅ ⑩ 풀이해설', '마스터 코드를 넣으면 문항별 풀이와 오답 이유를 볼 수 있습니다.']
@@ -3933,7 +3931,7 @@ function openGuideModal(){
     '<div class="guide-sec"><h4>5. 시험 채점에서 꼭 알아두세요</h4>' +
       '<p>답을 <b>5개 이상 비우면 제출(채점)되지 않습니다</b>. 종이에 풀었다면 📷 인쇄물 스캔 패널에서 사진을 보며 답을 옮겨 적으면 똑같이 채점돼요. 채점이 끝나면 틀린 문제는 자동으로 오답노트에 들어갑니다.</p></div>' +
     '<div class="guide-sec"><h4>6. 인쇄·내보내기</h4>' +
-      '<p>각 탭의 <b>🖨 인쇄</b>를 누르면 A4 한 장으로 인쇄되고, ⚙️ 기준팩에서 학습 기록을 JSON 파일로 내보내거나 다시 불러올 수 있어요.</p></div>' +
+      '<p>각 탭의 <b>🖨 인쇄</b>를 누르면 A4 한 장으로 인쇄되고, ⚙️ 설정에서 학습 기록을 파일로 내보내거나 다시 불러올 수 있어요.</p></div>' +
     '<div class="m-foot"><button type="button" class="btn primary" data-act="close-modal">알겠어요!</button></div>';
   openModal(html, {wide:true});
 }
@@ -4498,7 +4496,7 @@ function lecturePrintHtml(unit, subj, grade, d){
   var script=lectureScript(d, unit);
   return '<div class="print-only lec-print">'+
     '<h2 style="font-size:16pt;margin:0 0 2mm">'+esc(unit.t)+' — 강의 노트</h2>'+
-    '<div class="small" style="margin-bottom:3mm">'+esc(subj.name)+' · '+esc(grade?grade.name:'')+' · 5단계 자체 풀강의</div>'+
+    '<div class="small" style="margin-bottom:3mm">'+esc(subj.name)+' · '+esc(grade?grade.name:'')+' · 5단계 강의</div>'+
     '<h3>1. 도입 — 왜 배울까</h3><p>'+esc(d.why)+'</p>'+
     '<div class="goal-list"><b>학습 목표</b><ul>'+d.goals.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>'+
     '<h3>2. 핵심 원리</h3>'+
@@ -4636,14 +4634,13 @@ function lectureStageHtml(unit, subj, grade){
       '</section>';
   } else {
     bodyHtml='<section class="lec-sec" data-lec-sec="4"><div class="lec-kicker">음성 해설 · 전체 대본</div>'+
-      '<div class="hint no-print">💡 소리가 나지 않으면 기기 설정에서 한국어 음성을 확인해 주세요.</div>'+
       '</section>';
   }
   var ebsQ=ebsQuery(grade, subj, unit), ebsUrl=ebsSearchUrl(grade, subj, unit);
   return '<div class="lecture-stage">'+
     '<div class="lec-head">'+
       '<button type="button" class="btn sm no-print" id="lecBack">← 강의 목록</button>'+
-      '<div class="lec-title"><span class="pill blue">자체 풀강의</span> <span class="pill">'+esc(who)+' 칠판</span> <b>'+esc(unit.t)+'</b> <span class="tiny muted">'+esc(subj.name)+' · '+esc(grade?grade.name:'')+'</span></div>'+
+      '<div class="lec-title"><span class="pill">'+esc(who)+' 칠판</span> <b>'+esc(unit.t)+'</b> <span class="tiny muted">'+esc(subj.name)+' · '+esc(grade?grade.name:'')+'</span></div>'+
       '<a class="btn sm no-print" id="lecEbs" target="_blank" rel="noopener" href="'+esc(ebsUrl)+'">📘 EBS에서 이 단원 찾기</a>'+
       '<button type="button" class="btn sm no-print" id="lecEbsCopy" data-copy-text="'+esc(ebsQ)+'">📋 검색어 복사</button>'+
       '<button type="button" class="btn sm btn-print no-print" data-print-tab="video">🖨️ 강의 노트 인쇄</button>'+
@@ -4913,7 +4910,7 @@ function renderSummary(body){
     '</div>';
 
   if(!cur){
-    body.innerHTML=html+'<div class="card empty">이 과목의 단원 정보가 아직 없습니다. 기준팩 JSON을 가져와 채울 수 있습니다.</div>';
+    body.innerHTML=html+'<div class="card empty">이 과목의 단원 정보가 아직 없습니다.</div>';
     bindSummaryEvents(body); return;
   }
 
@@ -5101,7 +5098,7 @@ function copySearchText(text){
   done(typeof ttsCopyFallback==='function' ? ttsCopyFallback(q) : false);
 }
 function lectureItemsFor(subj, units){
-  return units.map(function(u){ return {unitId:u.id, unit:u.t, title:u.t+' · 자체 풀강의', kw:u.kw||[]}; });
+  return units.map(function(u){ return {unitId:u.id, unit:u.t, title:u.t, kw:u.kw||[]}; });
 }
 function renderVideos(body){
   if(typeof chalkReset==='function') chalkReset();
@@ -5133,7 +5130,7 @@ function renderVideos(body){
   var ebsQ=ebsQuery(g, subj, activeUnit), ebsUrl=ebsSearchUrl(g, subj, activeUnit);
 
   var html='<div class="section-head"><div class="grow"><h2>🎬 강의</h2>'+
-    '<div class="sub">'+esc(g.name)+' · '+esc(subj.name)+' — <b>'+esc(aiTeacherFor(subj).who)+' 칠판 강의</b>(도입·핵심 원리·예제·퀴즈·음성 해설 + 분필 판서 + 진행바)와 <b>EBS에서 이 단원 찾기 검색</b>으로 이어집니다.</div></div>'+
+    '<div class="sub">'+esc(g.name)+' · '+esc(subj.name)+'</div></div>'+
     '<button class="btn sm btn-print" data-print-tab="video" type="button">🖨️ 현재 탭 인쇄</button></div>'+
     '<div class="controls no-print">'+
       '<div class="field"><span class="lbl">과목</span><select id="vSubj">'+subs.map(function(s){return '<option value="'+s.id+'"'+(s.id===v.subj?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select></div>'+
@@ -5149,9 +5146,9 @@ function renderVideos(body){
         var itQ=ebsQuery(g, subj, itUnit), itUrl=ebsSearchUrl(g, subj, itUnit);
         return '<div class="card lec-card" data-lec-card="'+esc(it.unitId)+'">'+
           '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px">'+
-            '<div style="min-width:0"><div class="row" style="gap:6px"><span class="pill blue">자체 풀강의</span><span class="pill teal">'+esc(aiTeacherFor(subj).who)+' 칠판 판서</span><span class="pill">5단계</span><span class="tiny muted">약 10~15분</span></div>'+
+            '<div style="min-width:0"><div class="row" style="gap:6px"><span class="pill teal">'+esc(aiTeacherFor(subj).who)+' 칠판</span><span class="pill">5단계</span><span class="tiny muted">약 10~15분</span></div>'+
             '<div class="lec-card-title">'+esc(it.title)+'</div>'+
-            '<div class="lec-card-steps">① 도입 ② 핵심 원리 ③ 단계별 예제 ④ 확인 퀴즈 ⑤ 음성 해설 — ▶ 한 번으로 자동 연속 진행되는 분필 판서</div>'+
+            '<div class="lec-card-steps">① 도입 ② 핵심 원리 ③ 단계별 예제 ④ 확인 퀴즈 ⑤ 음성 해설</div>'+
             '<div class="tiny muted">'+esc((it.kw||[]).slice(0,4).join(' · '))+'</div></div>'+
           '</div>'+
           '<div class="row" style="margin-top:9px">'+
@@ -5162,23 +5159,21 @@ function renderVideos(body){
       }).join(''):'<div class="card empty">조건에 맞는 강의가 없습니다. 검색어를 바꿔 보세요.</div>')+
     '</div>'+
     '<div class="card pad video-side" style="align-self:start;position:sticky;top:120px">'+
-      '<div class="row" style="justify-content:space-between"><b style="font-size:14px">🎬 강의실 사용법</b><span class="pill teal">자체 제작</span></div>'+
+      '<div class="row" style="justify-content:space-between"><b style="font-size:14px">🎬 강의실 사용법</b></div>'+
       '<ol class="lec-howto">'+
-        '<li><b>수업 시작</b> — ▶ 를 <b>한 번만</b> 누르면 칠판 판서와 <b>같은 순간에 한국어 음성</b>이 나오고, 장이 끝나면 <b>다음 단계로 자동으로</b> 넘어가요</li>'+
-        '<li><b>도입</b> — 왜 배우는지, 목표가 무엇인지 칠판에 정리</li>'+
-        '<li><b>핵심 원리</b> — 분필 판서와 칠판 속 「자료 보드」 도해를 함께 보기</li>'+
-        '<li><b>단계별 예제</b> — ①②③ 풀이가 차례로 써지며 따라가기</li>'+
-        '<li><b>확인 퀴즈</b> — 칠판 아래 카드를 눌러 바로 채점하고, 다 풀면 「5단계 음성 해설로 이어서」</li>'+
-        '<li><b>조절</b> — 칠판 아래 진행바 한 줄에 ⏮ 이전 · ▶/⏸ 재생·일시정지 · 진행 슬라이더 · 다음 ⏭ · 🔊 음성 켜짐/🔇 음소거 · 속도 0.85x~1.5x가 있고, 그 위 조작 막대에 🔁 연속 진행 ON/OFF가 있어요</li>'+
+        '<li><b>수업 시작</b> — ▶ 를 한 번 누르면 판서와 음성이 함께 시작되고 다음 단계로 이어져요</li>'+
+        '<li><b>도입</b> — 왜 배우는지, 목표가 무엇인지 정리</li>'+
+        '<li><b>핵심 원리</b> — 판서와 자료 그림을 함께 보기</li>'+
+        '<li><b>단계별 예제</b> — ①②③ 풀이를 따라가기</li>'+
+        '<li><b>확인 퀴즈</b> — 보기를 눌러 바로 채점하고, 다 풀면 음성 해설로 이어서</li>'+
+        '<li><b>조절</b> — 진행바에서 이전·재생/일시정지·다음·음소거·속도를 조절해요</li>'+
       '</ol>'+
       '<div class="divider"></div>'+
       '<b style="font-size:13.5px">📘 '+ebsLabel(g)+'에서 이 단원 찾기</b>'+
-      '<div class="tiny muted" style="margin:4px 0 8px">버튼을 누르면 EBS 공식 검색으로 바로 연결됩니다. 다른 검색어로 찾고 싶으면 <b>📋 검색어 복사</b>를 누른 뒤 EBS 검색창에 붙여넣으세요. EBS 강좌는 <b>로그인 후 무료</b>로 수강할 수 있습니다.</div>'+
+      '<div class="tiny muted" style="margin:4px 0 8px">EBS에서 이 단원 강의를 찾아볼 수 있어요.</div>'+
       '<div class="row" style="gap:6px"><a class="btn xs" id="vEbsSide" target="_blank" rel="noopener" href="'+esc(ebsUrl)+'">📘 EBS에서 이 단원 찾기</a>'+
         '<button type="button" class="btn xs" data-copy-text="'+esc(ebsQ)+'">📋 검색어 복사</button>'+
       '</div>'+
-      '<div class="divider"></div>'+
-      '<div class="tiny muted">학교·기관에서 차단된 사이트는 열리지 않을 수 있습니다. 강의는 앱 안에서도 모두 볼 수 있으니 인터넷이 느릴 때는 자체 강의를 쓰세요.</div>'+
     '</div></div>';
 
   body.innerHTML=html;
@@ -5481,7 +5476,7 @@ function chalkScrubSync(){
 /* 음소거 버튼 — 기본은 음성 켜짐, 원할 때만 끈다 */
 function chalkSoundBtnHtml(){
   var on=chalkSoundOn();
-  return '<button type="button" class="btn xs chalk-snd'+(on?' on':'')+'" id="chalkSound" data-chalk-act="sound" aria-pressed="'+(on?'true':'false')+'" title="수업 음성(TTS)을 끄거나 켭니다(음소거)">'+
+  return '<button type="button" class="btn xs chalk-snd'+(on?' on':'')+'" id="chalkSound" data-chalk-act="sound" aria-pressed="'+(on?'true':'false')+'" title="수업 음성을 끄거나 켭니다(음소거)">'+
     (on?'🔊 음성 켜짐':'🔇 음소거')+'</button>';
 }
 
@@ -5739,7 +5734,7 @@ function chalkSetSound(on){
   save();
   if(!on) chalkCancelSpeech();
   chalkSoundBtn();
-  if(!chalkSpeechSupported()) toast('이 브라우저/기기에서는 음성(TTS)을 지원하지 않아 판서만 진행됩니다.', 4200);
+  if(!chalkSpeechSupported()) toast('이 기기에서는 음성을 지원하지 않아 판서만 진행됩니다.', 4200);
   else chalkSetStatus(on?'🔊 음성 켜짐 · 판서와 함께 읽어 줍니다':'🔇 음소거 · 판서만 진행합니다');
   if(CHALK.state==='playing' && CHALK.idx>=0){
     if(on) chalkBubble('이제부터 소리로도 설명해 줄게! 🔊');
@@ -7814,11 +7809,11 @@ function showQuizHistoryModal(){
   var latest=times.length?fmtDateTime(new Date(times[0]).toISOString()):'-';
   var html='<div class="row" style="justify-content:space-between"><h3>📚 최근 2주 문제 다시 내지 않기</h3>'+
     '<button type="button" class="modal-close" data-act="close-modal" aria-label="닫기">✕</button></div>'+
-    '<div class="small muted" style="margin:4px 0 10px">14일 동안 같은 학년·과목·단원 문항은 다시 내지 않습니다. 모자라면 <b>가장 오래전에 낸 문항</b>부터 다시 씁니다.</div>'+
-    '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill blue">기억 중인 문항 <b>'+n+'</b>개</span>'+
+    '<div class="small muted" style="margin:4px 0 10px">14일 안에 낸 같은 문제는 다시 나오지 않아요.</div>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill blue">최근 14일 문항 <b>'+n+'</b>개</span>'+
     (latest!=='-'?'<span class="pill">최근 출제 '+esc(latest)+'</span>':'')+
-    '<span class="pill">보관 '+QUIZ_HISTORY_DAYS+'일</span></div>'+
-    '<div class="hint" style="margin-top:10px">14일이 지난 문항은 자동으로 지워집니다. 기록을 비우면 지난 회차에 낸 문항도 다시 나올 수 있어요.</div>'+
+    '</div>'+
+    '<div class="hint" style="margin-top:10px">기록을 비우면 지난 회차에 낸 문항도 다시 나올 수 있어요.</div>'+
     '<div class="m-foot"><button type="button" class="btn" data-act="close-modal">닫기</button>'+
     '<button type="button" class="btn" id="btnQuizHistoryClear">기록 비우기</button></div>';
   openModal(html);
@@ -7922,8 +7917,7 @@ function renderExam(body){
   var _offBank='';
   if(!navigator.onLine && window.QB && !QB.ready(g.id, v.subj)){
     _offBank='<div class="card pad" id="offlineBankNote" style="border:1px solid #f0b46a;background:#fff7ea;margin-bottom:10px">'+
-      '<b>📴 오프라인이라 아직 받지 않은 과목 문제 파일이 없어요</b>'+
-      '<div class="small muted" style="margin-top:4px">지금은 내장 문제로 시험지를 만들어요. (⚙️ 기준팩 → 「📶 오프라인용 문제 전체 저장」)</div></div>';
+      '<b>📴 지금은 내장 문제로 시험지를 만들어요</b></div>';
   }
   body.innerHTML=_offBank+'<div class="section-head"><div class="grow"><h2>📝 시험문제</h2>'+
     '<div class="sub">'+esc(g.name)+' · 30문항(객관식 20 + 주관식 10) · <b>제한 시간 50분</b> · 같은 문제는 <b>14일</b>간 다시 나오지 않아요.</div></div></div>'+
@@ -7952,7 +7946,7 @@ function renderExam(body){
     if(window.QB && !QB.ready(gid, cfg.subj) && navigator.onLine) toast('문제 은행을 불러오는 중…');
     var _mkAfter = function(){
       mk();
-      if(_offMiss) setTimeout(function(){ toast('📴 인터넷 연결 시 한 번만 열어 두면 오프라인에서도 풀 수 있어요 — 지금은 내장 문제로 시험지를 만들었어요', 4800); }, 60);
+      if(_offMiss) setTimeout(function(){ toast('지금은 내장 문제로 시험지를 만들었어요', 3600); }, 60);
     };
     if(window.QB) QB.ensure(gid, cfg.subj, cfg.scope==='unit'?un:null).then(_mkAfter).catch(_mkAfter);
     else _mkAfter();
@@ -7992,7 +7986,7 @@ function examTimerHtml(exam){
       '<div class="et-clock" id="examClock">'+fmtClock(rem)+'</div></div></div>'+
     '<div class="et-bar"><div class="et-fill" id="examTimerFill" style="width:'+pct.toFixed(1)+'%"></div></div>'+
     '<div class="et-right"><button type="button" class="btn sm" id="btnExamPause"'+(exam.graded?' disabled':'')+'>'+(exam.paused?'▶ 계속 풀기':'⏸ 일시정지')+'</button>'+
-      '<span class="tiny muted">제한 50분 · 회차마다 50:00에서 시작</span></div>'+
+      '<span class="tiny muted">제한 50분</span></div>'+
   '</div>';
 }
 
@@ -8058,8 +8052,8 @@ function scanPanelHtml(exam){
   }).join('');
   return '<div class="scan-panel card pad" id="scanPanel" style="margin-top:16px">'+
     '<div class="row" style="justify-content:space-between"><b>📷 인쇄물 스캔/사진 올리기</b><span class="pill">제 '+exam.round+'회</span></div>'+
-    '<div class="hint" style="margin:6px 0 10px">종이에 푼 시험지를 올린 뒤 <b>오른쪽 답안칸에 옮겨 적으세요</b>. ※ 사진 속 글자는 자동으로 읽지 않습니다.</div>'+
-    '<div class="row"><input type="file" id="scanExamFile" accept="image/*" aria-label="시험지 사진 올리기"><span class="tiny muted">JPG·PNG·HEIC</span></div>'+
+    '<div class="hint" style="margin:6px 0 10px">종이에 푼 시험지를 올린 뒤 <b>오른쪽 답안칸에 옮겨 적으세요</b>.</div>'+
+    '<div class="row"><input type="file" id="scanExamFile" accept="image/*" aria-label="시험지 사진 올리기"></div>'+
     '<div class="dict-scan">'+
       '<div id="examViewerHost"><div class="img-viewer" id="examViewerEmpty"><div class="ph">올린 시험지 사진이 여기에 크게 표시됩니다.<br>확대·회전하며 답을 옮겨 적으세요.</div></div></div>'+
       '<div><div class="omr-grid" id="scanGrid">'+grid+'</div>'+
@@ -8908,7 +8902,7 @@ function quizHistorySeedFromExams(){
     save: function (onProgress) {
       var self = this;
       if (self.running) return Promise.resolve({ ok: false, busy: true });
-      if (!self.supported()) return Promise.resolve({ ok: false, error: '이 브라우저는 오프라인 저장을 지원하지 않아요' });
+      if (!self.supported()) return Promise.resolve({ ok: false, error: '이 브라우저에서는 미리 받기를 지원하지 않아요' });
       self.running = true; self.stopFlag = false; self.done = 0; self.total = 0; self.saved = 0; self.lastErr = '';
       var cache = null;
       var report = function (extra) { try { if (onProgress) onProgress({ done: self.done, total: self.total, saved: self.saved, stop: self.stopFlag, combo: extra && extra.combo, file: extra && extra.file }); } catch (e) { } };
@@ -8986,8 +8980,8 @@ function quizHistorySeedFromExams(){
     o.cacheChunks().then(function (n) {
       var el = document.getElementById('oqStatus'); if (!el) return;
       var meta = o.meta();
-      if (n > 0) el.innerHTML = '저장됨: 문제 파일 <b>' + n + '개</b>' + (meta && meta.at ? ' · ' + new Date(meta.at).toLocaleString('ko-KR') + ' 저장' : '') + ' — 인터넷이 없어도 문제은행으로 시험지를 만들 수 있어요.';
-      else el.textContent = '아직 저장된 문제 파일이 없어요.';
+      if (n > 0) el.innerHTML = '미리 받은 문제 <b>' + n + '개</b>' + (meta && meta.at ? ' · ' + new Date(meta.at).toLocaleString('ko-KR') + ' 받음' : '') + ' — 인터넷 없이도 시험지를 만들 수 있어요.';
+      else el.textContent = '아직 미리 받은 문제가 없어요.';
     });
   };
   window.bindOfflineQControls = function () {
@@ -8999,26 +8993,26 @@ function quizHistorySeedFromExams(){
       if (barWrap) barWrap.style.display = '';
       var pct = p.total ? Math.round(p.done / p.total * 100) : 0;
       if (bar) bar.style.width = pct + '%';
-      if (txt) txt.textContent = p.done + ' / ' + p.total + ' 문제 파일 (' + pct + '%)' + (p.combo ? (' · ' + p.combo + ' ' + p.file) : '');
+      if (txt) txt.textContent = p.done + ' / ' + p.total + '개 (' + pct + '%)' + (p.combo ? (' · ' + p.combo + ' ' + p.file) : '');
     };
     save.addEventListener('click', function () {
-      if (!navigator.onLine) { toast('📴 지금은 오프라인이라 저장할 수 없어요 — 인터넷(Wi-Fi)에 연결한 뒤 눌러 주세요.', 3600); return; }
+      if (!navigator.onLine) { toast('📴 인터넷에 연결한 뒤 다시 눌러 주세요.', 3600); return; }
       if (save.disabled) return;
       save.disabled = true; if (stop) stop.hidden = false;
-      toast('📶 오프라인용 문제를 저장하기 시작했어요 — Wi-Fi에서 진행해 주세요.');
+      toast('📶 문제를 미리 받기 시작했어요.');
       OFFLINE_Q.save(onProg).then(function (r) {
         save.disabled = false; if (stop) stop.hidden = true;
         if (r && r.busy) return;
-        if (r && r.ok) toast('✅ 오프라인용 문제 저장 완료 — ' + r.saved + '개 문제 파일을 저장했어요.', 3600);
-        else if (r && r.stopped) toast('저장을 중지했어요 — ' + r.done + ' / ' + r.total + '까지 저장했어요.', 3600);
-        else toast('저장을 마치지 못했어요' + (r && r.error ? (': ' + r.error) : '') + ' — 인터넷 연결을 확인해 주세요.', 4200);
+        if (r && r.ok) toast('✅ 문제 미리 받기 완료 — ' + r.saved + '개를 받았어요.', 3600);
+        else if (r && r.stopped) toast('멈췄어요 — ' + r.done + ' / ' + r.total + '개까지 받았어요.', 3600);
+        else toast('문제를 다 받지 못했어요' + (r && r.error ? (': ' + r.error) : '') + ' — 인터넷 연결을 확인해 주세요.', 4200);
         window.offlineQStatusText();
       });
     });
-    if (stop) stop.addEventListener('click', function () { if (window.OFFLINE_Q) OFFLINE_Q.stop(); toast('저장을 멈추는 중…'); });
+    if (stop) stop.addEventListener('click', function () { if (window.OFFLINE_Q) OFFLINE_Q.stop(); toast('멈추는 중…'); });
     if (clear) clear.addEventListener('click', function () {
-      if (!window.confirm('오프라인용으로 저장한 문제 파일을 모두 비울까요?')) return;
-      OFFLINE_Q.clear().then(function () { toast('저장한 오프라인 문제 파일을 비웠어요.'); if (barWrap) barWrap.style.display = 'none'; window.offlineQStatusText(); });
+      if (!window.confirm('미리 받은 문제를 모두 비울까요?')) return;
+      OFFLINE_Q.clear().then(function () { toast('미리 받은 문제를 비웠어요.'); if (barWrap) barWrap.style.display = 'none'; window.offlineQStatusText(); });
     });
   };
 
@@ -9333,7 +9327,7 @@ function renderSolutions(body){
   if(exam) v.examId=exam.id;
 
   var html='<div class="section-head"><div class="grow"><h2>✅ 풀이해설</h2>'+
-    '<div class="sub">'+esc(g.name)+' — 회차를 고르면 30문항 전체를 <b>핵심 개념 → 단계별 풀이 → 오답 이유</b>까지 자세히 풀어 줍니다.</div></div>'+
+    '<div class="sub">'+esc(g.name)+'</div></div>'+
     '<button class="btn sm" id="btnSolLock" type="button" title="풀이해설을 다시 잠그고 학습 화면으로 돌아갑니다">🔒 풀이해설 잠그기</button>'+
     '<button class="btn sm btn-print" data-print-tab="solution" type="button">🖨️ 현재 탭 인쇄</button></div>';
 
@@ -9375,11 +9369,11 @@ function renderSolutions(body){
         return '<span class="chip" style="cursor:default;background:'+(r.ok?'#e6f7f1':'#fff0f0')+';border-color:'+(r.ok?'#a9dfcd':'#ffc9c9')+';color:'+(r.ok?'#077a58':'#b02525')+'">'+r.n+(r.level==='adv'?'★':'')+' '+(r.ok?'○':'×')+'</span>';
       }).join('')+'</div></div>';
   } else {
-    html+='<div class="card pad" style="margin-bottom:14px"><div class="row"><b>아직 채점하지 않았습니다.</b><span class="tiny muted">시험지의 답안을 입력했거나 인쇄물 사진을 올렸다면 아래 버튼으로 채점하세요.</span>'+
+    html+='<div class="card pad" style="margin-bottom:14px"><div class="row"><b>아직 채점하지 않았습니다.</b>'+
       '<span class="spacer"></span><button type="button" class="btn primary sm" id="btnGradeExam2">✅ 자동채점 하기</button></div></div>';
   }
 
-  html+='<div class="sol-tip no-print">📖 각 문항은 <b>① 핵심 개념 → ② 단계별 풀이 → ③ 오답 선지 이유</b> 순서로 되어 있습니다. 답이 맞아도 ③을 읽으면 비슷한 문제에서 실수하지 않습니다.</div>';
+  html+='<div class="sol-tip no-print">📖 각 문항은 <b>① 핵심 개념 → ② 단계별 풀이 → ③ 오답 선지 이유</b> 순서로 되어 있습니다.</div>';
   html+='<div class="small muted" style="margin:4px 0 10px">총 '+exam.questions.length+'문항 · 상세 풀이</div>';
   html+=exam.questions.map(function(q){
     var r=graded?graded.per.filter(function(x){return x.n===q.n;})[0]:null;
@@ -9756,7 +9750,7 @@ function renderReading(body){
         }).join('')+
       '</div>'+
       '<span class="tiny muted rsub-hint">'+(sub==='ebook'
-        ? '무료 공유저작물 '+ebookList().length+'종'
+        ? '무료 e북 '+ebookList().length+'종'
         : '무료 e북 '+ebookList().length+'종')+'</span>'+
     '</div>';
 
@@ -9773,7 +9767,7 @@ function renderReading(body){
     /* ①-2 합법 무료 어린이·청소년 칼럼 바로가기 */
     html+='<div class="card pad col-links no-print" id="freeColumnLinks">'+
       '<div class="row" style="justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap"><div><b>🆓 무료 어린이·청소년 칼럼 바로가기</b>'+
-      '<div class="tiny muted">신문사가 공개한 어린이·청소년 눈높이 기사와 칼럼을 무료로 읽을 수 있어요.</div></div></div>'+
+      '<div class="tiny muted">어린이·청소년 눈높이 기사와 칼럼을 무료로 볼 수 있어요.</div></div></div>'+
       '<div class="col-link-grid">'+EDITORIAL_EXT_LINKS.map(function(l){
         return '<a class="col-link" target="_blank" rel="noopener" href="'+esc(l.url)+'"><b>'+esc(l.name)+' ↗</b><span class="tiny muted">'+esc(l.desc)+'</span></a>';
       }).join('')+'</div></div>';
@@ -9782,7 +9776,7 @@ function renderReading(body){
     html+='<div class="sel-block" id="selBlock">'+
       '<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:8px;gap:8px">'+
         '<div><b style="font-size:15px">📰 추천 사설·기사 5선</b>'+
-        '<div class="tiny muted">서로 다른 주제 5편. 제목을 누르면 본문이 펼쳐지고, 그 자리에서 논술로 이어집니다.</div></div>'+
+        '<div class="tiny muted">서로 다른 주제 5편 · 제목을 누르면 본문이 펼쳐져요.</div></div>'+
         '<span class="pill violet">'+sels.length+'편 · 주제별</span></div>'+
       '<div class="sel-grid">'+sels.map(function(e){ return selCardHtml(e,v); }).join('')+'</div>'+
       '<div class="card pad sel-pane" id="selPane"></div></div>';
@@ -9916,8 +9910,7 @@ function renderSelPane(body, e, v){
     (e.keywords?'<div class="kw">'+e.keywords.map(function(k){return '<span data-r-word="'+esc(k)+'">🔍 '+esc(k)+'</span>';}).join('')+'</div>':'')+
     '<div class="row" style="margin-top:12px"><button type="button" class="btn primary" id="btnSelWrite">✍️ 이 주제로 논술 쓰기</button>'+
       '<button type="button" class="btn" id="btnSelNews">📰 관련 기사 더 찾기</button>'+
-      '</div>'+
-    '<div class="sel-note tiny muted">이 글은 학습을 위해 아지트 논설실이 직접 쓴 사설입니다. 특정 신문의 사설 원문이 아닙니다.</div>';
+      '</div>';
 
   /* 제목·본문·접기 버튼을 두 번(또는 한 번) 누르면 기본(접힌) 형태로 돌아간다 */
   var fold=function(){
@@ -9983,7 +9976,7 @@ function renderArticlePane(host, art, v){
     '<div class="ext-links"><a target="_blank" rel="noopener" href="'+links.hani+'">한겨레 사설 검색</a><a target="_blank" rel="noopener" href="'+links.chosun+'">조선일보 사설</a><a target="_blank" rel="noopener" href="'+links.khan+'">경향신문 사설</a><a target="_blank" rel="noopener" href="'+links.news+'">구글 뉴스</a></div>'+
     '<div class="row" style="margin-top:14px"><button type="button" class="btn primary" id="btnWriteEssay">✍️ 논술 작성하기</button>'+
     '<button type="button" class="btn" id="btnEssayScan">📷 인쇄물 논술 스캔/사진</button></div>'+
-    '<div class="tiny muted" style="margin-top:8px">본문 전체가 담긴 읽기 자료는 위 ‘추천 사설·기사 5선’에서 바로 읽을 수 있어요.</div></div>';
+    '</div>';
   $$('[data-r-word]', host).forEach(function(b){ b.addEventListener('click', function(){ openDict(b.getAttribute('data-r-word')); }); });
   $('#btnWriteEssay').addEventListener('click', function(){
     v.src=srcOfArticle(art); v.prompt={topic:art.theme+' · '+art.title, question:(art.points&&art.points[0])||'이 글의 쟁점에 대해 자신의 주장을 써 보세요.', points:art.points||[]};
@@ -10028,10 +10021,10 @@ function ebookBlockHtml(v){
   });
   var pos=(S.progress.meta||{}).ebPos||{};
   return '<div class="eb-block" id="ebBlock">'+
-    '<div class="read-sub"><b>📚 무료 e북 · 고전문학 바로 읽기</b><span class="tiny muted">저작권이 만료된 공유저작물 '+all.length+'종 · 모두 전문(전체 내용) 수록 · 앱 안에서 바로 펼쳐 읽어요</span></div>'+
+    '<div class="read-sub"><b>📚 무료 e북 · 고전문학 바로 읽기</b><span class="tiny muted">고전문학 '+all.length+'종 · 전문 수록</span></div>'+
     '<div class="card pad eb-lib-top no-print" id="ebookLibraryLinks">'+
-      '<div class="row" style="justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap"><div><b>🏛️ 합법 무료 전자도서관 바로가기</b>'+
-      '<div class="tiny muted">공공 전자도서관에서 무료로 책을 빌려 읽을 수 있어요.</div></div></div>'+
+      '<div class="row" style="justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap"><div><b>🏛️ 무료 전자도서관</b>'+
+      '<div class="tiny muted">무료로 책을 빌려 읽을 수 있어요.</div></div></div>'+
       '<div class="col-link-grid">'+EBOOK_LIB_LINKS.map(function(l){
         return '<a class="col-link" target="_blank" rel="noopener" href="'+esc(l.url)+'"><b>'+esc(l.name)+' ↗'+(l.pause?'<span class="lib-pause">'+esc(l.pause)+'</span>':'')+'</b>'+
           '<span class="tiny muted">'+esc(l.org)+' · '+esc(l.desc)+'</span></a>';
@@ -10060,7 +10053,7 @@ function ebookBlockHtml(v){
         '</span></button>';
     }).join('') || '<div class="card empty">조건에 맞는 작품이 없습니다. 필터나 검색어를 바꿔 보세요.</div>')+'</div>'+
     '<div class="card pad free-src"><div class="row" style="justify-content:space-between;align-items:flex-end"><div><b>🔓 무료 공공 e북 플랫폼</b>'+
-      '<div class="tiny muted">여기 있는 작품 말고 더 찾고 싶을 때 — 모두 100% 무료 공공 서비스입니다. (유료 구매처 링크는 두지 않았습니다.)</div></div></div>'+
+      '<div class="tiny muted">더 찾고 싶을 때 이용하는 무료 공공 서비스예요.</div></div></div>'+
       '<div class="free-grid">'+freePlatforms().map(function(f){
         return '<a class="free-item" target="_blank" rel="noopener" href="'+esc(f.url)+'">'+
           '<b>'+esc(f.name)+'</b><span class="tiny muted">'+esc(f.org)+'</span><span class="tiny">'+esc(f.desc)+'</span></a>';
@@ -10170,7 +10163,7 @@ function renderEbookReader(){
       (multi?'<label class="eb-toc"><span class="tiny muted">목차</span><select id="ebToc" aria-label="목차 이동">'+
         (b.chapters||[]).map(function(c,i){
           return '<option value="'+i+'"'+(((pages[EB.page]||{}).ch===i)?' selected':'')+'>'+esc(c.t)+'</option>';}).join('')+'</select></label>'
-        :'<span class="tiny muted">한 편을 쪽 단위로 나누어 읽습니다.</span>')+
+        :'')+
       '<span class="spacer"></span>'+
       '<button type="button" class="btn primary sm" id="ebWrite">✍️ 독후감·논술 쓰기</button>'+
     '</div>'+
@@ -10324,7 +10317,7 @@ function updateCounters(v){
 }
 function essayScanHtml(art, v){
   return '<div class="card pad" style="margin-top:12px" id="essayScanPanel"><div class="row" style="justify-content:space-between"><b>📷 인쇄물 논술 스캔/사진</b><span class="pill">손글씨 첨삭</span></div>'+
-    '<div class="hint" style="margin:6px 0 10px">원고지·사설에 손으로 쓴 논술을 찍어 올리세요. 사진을 보며 <b>옮겨 적은 내용</b>으로 온라인과 같은 첨삭을 받습니다. (사진 글자를 자동 인식하지는 않습니다.)</div>'+
+    '<div class="hint" style="margin:6px 0 10px">원고지·사설에 손으로 쓴 논술을 찍어 올리고, 사진을 보며 <b>옮겨 적은 내용</b>으로 첨삭을 받으세요.</div>'+
     '<div class="row"><input type="file" id="essayScanFile" accept="image/*" aria-label="논술 사진 올리기"></div>'+
     '<div class="dict-scan"><div id="essayViewerHost"><div class="img-viewer" id="essayViewerEmpty"><div class="ph">올린 논술 사진이 여기에 표시됩니다.</div></div></div>'+
     '<div><textarea id="essayScanText" rows="6" style="width:100%" placeholder="사진을 보며 논술 내용을 옮겨 적으세요">'+esc(v.scanText||'')+'</textarea>'+
@@ -10705,7 +10698,7 @@ function renderDict(body){
   if(sel) v.sel=sel.w;
 
   var html='<div class="section-head"><div class="grow"><h2>🔍 사전</h2>'+
-    '<div class="sub">국어·영어·한자·외국어·줄임말 — 어느 탭에서든 단어를 <b>더블클릭</b>하면 여기서 열립니다.</div></div>'+
+    '<div class="sub">국어·영어·한자·외국어·줄임말</div></div>'+
     '<button class="btn sm btn-print" data-print-tab="dict" type="button">🖨️ 현재 탭 인쇄</button></div>'+
     '<div class="controls no-print">'+
       '<div class="field" style="flex:1 1 260px"><span class="lbl">통합 검색</span><input type="search" id="dictQ" placeholder="단어를 입력하세요 (예: 광합성, photosynthesis, 溫故知新, AI)" value="'+esc(v.q)+'" autocomplete="off"></div>'+
@@ -10828,9 +10821,8 @@ function renderDictScan(body, v){
   host.innerHTML='<div class="card pad" style="margin-bottom:14px" id="dictScanPanel">'+
     '<div class="row" style="justify-content:space-between"><b>📷 사진/스캔으로 단어 찾기</b>'+
       '<button type="button" class="modal-close no-print" id="btnDictScanClose" aria-label="닫기">✕</button></div>'+
-    '<div class="hint" style="margin:6px 0 10px">교과서·책·프린트를 찍어 올리고, 사진을 보며 <b>찾고 싶은 단어를 입력</b>하세요.<br>'+
-      '※ 사진 속 글자는 자동으로 읽지 않습니다(OCR 없음).</div>'+
-    '<div class="row"><input type="file" id="dictScanFile" accept="image/*" aria-label="사전 검색용 사진 올리기"><span class="tiny muted">JPG·PNG·HEIC</span></div>'+
+    '<div class="hint" style="margin:6px 0 10px">교과서·책·프린트를 찍어 올리고, 사진을 보며 <b>찾고 싶은 단어를 입력</b>하세요.</div>'+
+    '<div class="row"><input type="file" id="dictScanFile" accept="image/*" aria-label="사전 검색용 사진 올리기"></div>'+
     '<div class="dict-scan">'+
       '<div id="dictViewerHost"><div class="img-viewer" id="dictViewerEmpty"><div class="ph">올린 사진이 여기에 크게 표시됩니다.<br>확대·회전하며 단어를 찾아보세요.</div></div></div>'+
       '<div><div class="row" style="gap:6px"><input type="text" id="dictScanQ" placeholder="사진에서 찾은 단어 입력" style="flex:1 1 140px">'+
@@ -10870,7 +10862,6 @@ function renderDictScan(body, v){
 }
 function openAddWord(){
   openModal('<div class="row" style="justify-content:space-between"><h3>＋ 단어 추가</h3><button type="button" class="modal-close" data-act="close-modal">✕</button></div>'+
-    '<div class="m-sub">내가 추가한 단어는 검색·더블클릭에 함께 쓰입니다.</div>'+
     '<div class="field" style="margin-bottom:8px"><span class="lbl">단어</span><input type="text" id="awWord" placeholder="예: 성취기준"></div>'+
     '<div class="field" style="margin-bottom:8px"><span class="lbl">구분</span><select id="awType">'+DICT_TYPES.map(function(t){return '<option>'+t+'</option>';}).join('')+'</select></div>'+
     '<div class="field" style="margin-bottom:8px"><span class="lbl">뜻·설명</span><textarea id="awDef" rows="3" placeholder="쉬운 설명을 적어 주세요"></textarea></div>'+
@@ -11215,7 +11206,7 @@ function renderPhone(body){
   var partner=phonePartnerName();
 
   var html='<div class="section-head"><div class="grow"><h2>📞 영어 전화</h2>'+
-    '<div class="sub">'+esc(g.name)+' 수준의 영어 회화 시나리오로 통화를 연습합니다.</div></div>'+
+    '<div class="sub">'+esc(g.name)+' · 영어 회화 연습</div></div>'+
     '<button class="btn sm btn-print" data-print-tab="phone" type="button">🖨️ 현재 탭 인쇄</button></div>';
 
   html+='<div class="controls no-print">'+
@@ -11257,14 +11248,14 @@ function renderPhone(body){
     '<div class="card pad phone-side">'+
       phoneKeyCardHtml(sc)+
       '<b style="font-size:14px">이렇게 말해 보세요</b>'+
-      '<div class="tiny muted" style="margin:4px 0 8px">누르면 모범 발음이 재생됩니다.</div>'+
+      '<div style="margin:4px 0 8px"></div>'+
       '<div class="chips" id="phoneReplies" style="flex-direction:column;align-items:stretch">'+
         phoneRepliesHtml(v, sc)+
       '</div>'+
       '<div class="divider"></div>'+
-      '<div class="tiny muted">🎤 마이크가 안 되면 아래 입력창이나 추천 문장으로 연습하세요.</div>'+
+      '<div class="tiny muted">🎤 마이크가 안 되면 입력창이나 추천 문장으로 연습하세요.</div>'+
       '<div class="divider"></div>'+
-      '<div class="small"><b>발음 포인트</b><div class="tiny muted" style="margin-top:4px">th · r/l · f/p · v/b · 장단모음은 한국어 화자가 특히 주의할 소리입니다. 교정 패널에서 문장별로 확인하세요.</div></div>'+
+      '<div class="small"><b>발음 포인트</b><div class="tiny muted" style="margin-top:4px">th · r/l · f/p · v/b · 장단모음은 한국어 화자가 특히 주의할 소리예요.</div></div>'+
       '<div class="divider"></div>'+
       '<div class="row"><button type="button" class="btn xs" id="phReport">🖨️ 교정 리포트 인쇄</button>'+
         '<button type="button" class="btn xs" id="phReset">↺ 대화 초기화</button></div>'+
@@ -11325,7 +11316,7 @@ function phoneControlsHtml(v, sc){
       '<button type="button" class="btn primary" id="phSend">보내기</button>'+
       '<button type="button" class="btn '+(micOK?'':'')+'" id="phMic">🎤 말하기</button>'+
     '</div>'+
-    '<div class="row" style="margin-top:6px"><span class="tiny muted">'+(micOK?'마이크로 말하면 영어 문장이 실시간으로 인식됩니다.':'음성 인식을 지원하지 않아 입력·추천 문장으로 연습합니다.')+'</span>'+
+    '<div class="row" style="margin-top:6px"><span class="tiny muted">'+(micOK?'🎤 마이크로 말해 보세요.':'입력·추천 문장으로 연습해요.')+'</span>'+
       '<span class="spacer"></span><span class="tiny muted" id="phMicState"></span></div>'+
   '</div>';
 }
@@ -11341,10 +11332,10 @@ function phoneFeedbackHtml(f){
     (f.mode==='speech'
       ? '<div class="score-card" style="margin:10px 0"><div class="score-big"><div class="v">'+f.score+'</div><div class="u">/ 100 발음</div></div>'+
         '<div class="score-bars"><div class="sbar"><span>단어 일치</span><div class="track"><div class="fill" style="width:'+f.score+'%"></div></div><span class="val">'+f.matched+' / '+f.total+'</span></div>'+
-        '<div class="tiny muted" style="margin-top:4px">목표 문장과 인식된 문장을 단어 단위로 비교했습니다.</div></div></div>'+
+        '</div></div>'+
         (words?'<div class="wordmatch">'+words+'</div>':'')+
         (f.missing&&f.missing.length?'<div class="tiny muted" style="margin-top:4px">놓친 단어: <b>'+f.missing.map(function(w){return esc(phoneScriptText(w));}).join(', ')+'</b></div>':'<div class="tiny muted" style="margin-top:4px">모든 단어를 인식했습니다. 👏</div>')
-      : '<div class="hint" style="margin:8px 0">입력한 답변의 문법·표현을 점검했습니다. 발음 점수는 🎤 마이크로 말할 때 측정됩니다.</div>')+
+      : '<div class="hint" style="margin:8px 0">입력한 답변은 문법·표현을 점검했어요. 발음 점수는 🎤 마이크로 말할 때 나와요.</div>')+
     (f.heard?'<div class="tiny muted" style="margin-top:6px">인식된 문장: “'+esc(f.heard)+'”</div>':'')+
     (f.tips&&f.tips.length?'<div style="margin-top:8px"><b class="small">발음 팁</b><ul class="fb-list">'+f.tips.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul></div>':'')+
     (f.stress?'<div class="tiny muted" style="margin-top:6px">강세 가이드: <b>'+esc(phoneScriptText(f.stress))+'</b> (대문자 부분을 세게)</div>':'')+
