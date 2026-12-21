@@ -1361,6 +1361,20 @@ body.bb-fs-lock{overflow:hidden}
 .vid-range{flex:1 1 120px;min-width:70px;accent-color:#8fa2ff;height:22px;cursor:pointer}
 .vid-time{font-size:11.8px;font-weight:800;color:#c8d3f5;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vid-desc{margin-top:10px}
+.sv-subbar{margin:8px 0 0;padding:14px 16px 13px;border-radius:14px;background:#f2f7ff;border:1px solid #c9dcff;border-left:6px solid #5b6ff0;box-shadow:0 10px 22px -20px rgba(30,45,90,.45);color:#17233d}
+.sv-subbar-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.sv-subbar-title{font-size:16.5px;font-weight:900;color:#1e3a8a;letter-spacing:-.2px}
+.sv-subbar-pill{font-size:12px;font-weight:800;background:#e0ebff;color:#1d4ed8;border-radius:999px;padding:4px 10px;line-height:1.3}
+.sv-subbar-list{margin:0;padding-left:22px;font-size:17.5px;line-height:1.75;font-weight:700;color:#18243f}
+.sv-subbar-list li{margin:3px 0}
+.sv-subbar-list li::marker{color:#5b6ff0}
+.sv-subbar-foot{margin-top:8px;font-size:12.6px;font-weight:700;color:#3b5b9a}
+@media (max-width:640px){
+  .sv-subbar{padding:12px 13px;border-radius:12px;border-left-width:5px}
+  .sv-subbar-title{font-size:15px}
+  .sv-subbar-list{font-size:16px;line-height:1.68;padding-left:20px}
+  .sv-subbar-foot{font-size:11.8px}
+}
 .vid-player:fullscreen{width:100vw;height:100vh;border-radius:0;display:flex;flex-direction:column;justify-content:center;background:#000}
 .vid-player:fullscreen .vid-stage{flex:1 1 auto;aspect-ratio:auto;height:auto;min-height:0}
 .vid-player:fullscreen .vid-ctrls{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
@@ -9676,13 +9690,16 @@ function editorialSeqNum(e){
   var m=String((e&&e.id)||'').match(/(\d+)\s*$/);
   return m?parseInt(m[1],10):-1;
 }
-/* 매주 일요일 21:00 자동 업데이트가 sel-{N+1}, sel-{N+2}처럼 뒤에 붙여도 최신 사설이 맨 위에 오도록 정렬 */
+/* 매주 일요일 21:00 자동 업데이트가 sel-{N+1}, sel-{N+2}처럼 뒤에 붙여도 최신 주차 사설이 맨 위에 오도록 정렬
+   · 날짜(date)가 다르면 최신 날짜가 먼저(내림차순)
+   · 같은 날짜 안에서는 sel-1 → sel-2 → sel-3 → sel-4 → sel-5 정순(번호 오름차순) */
 function sortEditorialsNewestFirst(list){
   return (list||[]).slice().sort(function(a,b){
-    var na=editorialSeqNum(a), nb=editorialSeqNum(b);
-    if(na>=0 && nb>=0 && na!==nb) return nb-na;
     var da=String((a&&a.date)||''), db=String((b&&b.date)||'');
     if(da!==db) return db.localeCompare(da);
+    var na=editorialSeqNum(a), nb=editorialSeqNum(b);
+    if(na>=0 && nb>=0 && na!==nb) return na-nb;
+    if(na<0 !== (nb<0)) return na>=0 ? -1 : 1;   /* 번호가 없는 항목은 같은 날짜 안에서 뒤로 */
     return 0;
   });
 }
@@ -9698,7 +9715,39 @@ var EBOOK_LIB_LINKS=[
   {name:'공유마당', org:'한국저작권위원회', desc:'저작권 만료·자유이용 자료 무료 다운로드', url:'https://gongu.copyright.or.kr/gongu/main/main.do'}
 ];
 function editorialById(id){ return editorialList().filter(function(e){return e.id===id;})[0]||null; }
-function ebookList(){ return DATA.ebooks||[]; }
+/* 무료 e북 정렬 — 제목 기준 한글 가나다순 → 영문 알파벳순 → 숫자 자연 정렬(공백·기호 트림) */
+function bookSortKey(b){
+  var t=String((b&&b.title)||'');
+  try{ if(t.normalize) t=t.normalize('NFC'); }catch(e){}
+  t=t.trim();
+  var i=0;
+  while(i<t.length){
+    var c=t.charCodeAt(i);
+    var hangul=(c>=0xAC00&&c<=0xD7A3)||(c>=0x1100&&c<=0x11FF)||(c>=0x3130&&c<=0x318F);
+    var latin=(c>=65&&c<=90)||(c>=97&&c<=122);
+    var digit=c>=48&&c<=57;
+    if(hangul||latin||digit) break;
+    i++;
+  }
+  return t.slice(i).replace(/\s+/g,' ');
+}
+function bookSortRank(t){
+  if(!t) return 4;
+  var c=t.charCodeAt(0);
+  if((c>=0xAC00&&c<=0xD7A3)||(c>=0x1100&&c<=0x11FF)||(c>=0x3130&&c<=0x318F)) return 0;
+  if((c>=65&&c<=90)||(c>=97&&c<=122)) return 1;
+  if(c>=48&&c<=57) return 2;
+  return 3;
+}
+function compareEbookTitles(a,b){
+  var ta=bookSortKey(a), tb=bookSortKey(b);
+  var ra=bookSortRank(ta), rb=bookSortRank(tb);
+  if(ra!==rb) return ra-rb;
+  var c=ta.localeCompare(tb,'ko',{numeric:true,sensitivity:'base'});
+  if(c!==0) return c;
+  return String((a&&a.id)||'').localeCompare(String((b&&b.id)||''));
+}
+function ebookList(){ return (DATA.ebooks||[]).slice().sort(compareEbookTitles); }
 function ebookById(id){ return ebookList().filter(function(b){return b.id===id;})[0]||null; }
 function freePlatforms(){ return DATA.freePlatforms||[]; }
 function externalNews(q){
@@ -9751,7 +9800,7 @@ function renderReading(body){
       '</div>'+
       '<span class="tiny muted rsub-hint">'+(sub==='ebook'
         ? '무료 e북 '+ebookList().length+'종'
-        : '무료 e북 '+ebookList().length+'종')+'</span>'+
+        : '사설 '+sels.length+'편 · 자료실 '+arts.length+'편')+'</span>'+
     '</div>';
 
   if(sub==='read'){
@@ -9793,11 +9842,9 @@ function renderReading(body){
       '<div class="art-grid"><div style="display:grid;gap:10px">'+cards+'</div><div id="artPane"></div></div>';
   }
 
-  /* ④ 무료 e북·고전문학 — 상단 메뉴에서 '무료 e북'을 고르면 여기가 맨 위에 뜨다 */
+  /* ④ 무료 e북·고전문학 — '무료 e북'을 고를 때만 표시(사설·기사 읽기 탭에는 e북을 섞지 않는다) */
   if(sub==='ebook'){
     html+='<div class="eb-first">'+ebookBlockHtml(v)+'</div>';
-  } else {
-    html+=ebookBlockHtml(v);
   }
 
   body.innerHTML=html;

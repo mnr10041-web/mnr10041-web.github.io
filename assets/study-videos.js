@@ -1321,25 +1321,168 @@
       '</div></button>';
   }
 
-  /* 시리즈 묶음 · 회차(ep) 순 정렬 — 시리즈는 첫 등장 자리에 모아서 회차 순으로 */
-  function orderEmbeds(list) {
-    var groups = {}, slots = [];
-    list.forEach(function (v) {
+  /* ── 정렬 규칙 ────────────────────────────────────────
+     · 역사 주제(한국사·세계사·인물·사건): 시대순
+         한국사 — 선사·고조선 → 삼국·가야 → 남북국·통일신라·발해 → 고려 → 조선 → 일제강점기·근대 → 현대·대한민국
+         세계사 — 고대 문명·제국 → 그리스·로마 → 중세 → 근대 → 현대·근현대
+       시대 키워드가 없으면 맨 뒤로 보내 가나다순·알파벳순으로 정렬.
+     · 과학·영어 등 그 외 주제: 제목(시리즈는 시리즈명) 기준 한글 가나다순 → 영문 알파벳순 → 숫자 자연순.
+     · 시리즈 묶음은 한 덩어리로 모으고, 안에서는 화수·번호 오름차순(1→2→3…).
+  */
+  var KR_ERA_WORDS = [
+    ['고조선', '고조선', '단군', '선사 문화', '선사문화', '선사 시대', '선사시대', '구석기', '신석기', '청동기', '고인돌', '빗살무늬', '뗀석기', '간석기', '최초의 국가', '여러 나라의 성장', '부여', '옥저', '동예', '삼한', '8조법', '홍익인간', '마한', '진한', '변한', '영고', '무천', '계루부', '8개 조항'],
+    ['삼국·가야', '삼국시대', '삼국 시대', '삼국의', '(삼국)', '삼국 건국', '고구려', '백제', '신라', '가야', '금관가야', '대가야', '광개토', '을지문덕', '살수', '안시성', '계백', '황산벌', '의자왕', '김유신', '삼국통일', '박혁거세', '석탈해', '선덕여왕', '첨성대', '이차돈', '불교 전래', '무령왕', '근초고왕', '미천왕', '소서노', '온달', '장수왕', '이사부', '내물', '지증왕', '석빙고', '법흥왕', '진흥왕', '화랑', '원효', '연개소문', '수나라', '당나라', '매소성', '기벌포', '안승', '검모잠', '부여태후', '명림답부', '을파소', '칠지도', '송산리', '웅진', '사비', '한성', '아차산', '한강 유역', '신라 왕', '건국신화', '알에서 태어난 왕들', '진덕여왕', '무열왕', '문무왕', '신문왕', '경덕왕', '혜공왕', '원성왕', '백제코드', '사리함', '불국사', '석굴암', '고대문화사', '고대 문화사'],
+    ['남북국·통일신라·발해', '남북국', '통일신라', '발해', '대조영', '대무예', '대흠무', '대인수', '장보고', '청해진', '완도', '최치원', '마의태자', '견훤', '궁예', '후백제', '태봉', '후삼국'],
+    ['고려', '고려', '왕건', '광종', '거란', '여진', '팔만대장경', '고려청자', '무신', '최씨 정권', '몽골', '삼별초', '공민왕', '신돈', '최영', '지눌', '의천', '별무반', '윤관', '서희', '강감찬', '귀주', '처인성', '김윤후', '문익점', '최무선', '정몽주', '이색', '묘청', '김부식', '삼국사기', '삼국유사', '일연', '만적', '망이', '망소이', '고려시대', '고려 문화', '고려문화', '태조 왕건', '고려 왕', '고려의'],
+    ['조선', '조선', '세종', '훈민정음', '한글', '이순신', '임진왜란', '병자호란', '정묘호란', '정조', '영조', '사도세자', '성종', '세조', '단종', '연산군', '중종', '조광조', '명종', '인종', '문종', '예종', '효종', '현종', '숙종', '경종', '인조', '선조', '광해군', '태종', '태조', '이성계', '정도전', '왕조실록', '궁궐', '경복궁', '창덕궁', '창경궁', '덕수궁', '경희궁', '수라상', '수라간', '어좌', '궁녀', '양반', '붕당', '사림', '사화', '기묘사화', '을사사화', '실학', '정약용', '수원화성', '정약전', '박지원', '홍대용', '박제가', '김홍도', '신윤복', '김정호', '대동여지도', '장영실', '허준', '유성룡', '곽재우', '김시민', '율곡', '허난설헌', '황희', '신빈 김씨', '안평대군', '한명회', '경혜공주', '임꺽정', '박문수', '김만덕', '홍경래', '임상옥', '김정희', '전란 이후', '조선 전기', '조선 후기', '조선시대', '조선사', '조선 왕', '조선왕', '왕과사는남자', '장희빈', '인현왕후', '영의정', '암행어사', '세종대왕', '충무공', '남한산성', '고산자', '목민심서', '유배', '6조직계제', '의정부서사제', '정순왕후', '왕릉'],
+    ['일제강점기·근대', '개항', '개항기', '개화', '강화도 조약', '강화도조약', '갑신정변', '갑오', '을미', '임오군란', '동학', '농민운동', '대한제국', '흥선대원군', '대원군', '고종', '순종', '국권 피탈', '을사조약', '을사늑약', '경술국치', '외교권', '아관파천', '독립협회', '만민공동회', '서재필', '독립신문', '1880년대', '1894', '1897', '임시정부', '1910년대', '1920년대', '1930년대', '일제', '일제강점기', '식민지', '식민 통치', '식민지배', '항일', '의열단', '한인애국단', '3.1운동', '3·1운동', '삼일운동', '만세운동', '유관순', '안중근', '윤봉길', '김구', '백범', '이회영', '홍범도', '봉오동', '청산리', '광복군', '독립운동', '국채보상운동', '헤이그', '특사', '주시경', '나운규', '안창호', '신민회', '애국계몽', '근대 문물', '동도서기', '하얼빈', '러일전쟁', '청일전쟁', '갑오개혁', '대한 독립 만세', '의사와 열사', '을사', '광무', '대한매일신보', '독립문', '독립관', '서대문형무소', '유관순 열사'],
+    ['현대·대한민국', '광복 후', '광복절', '광복과', '8.15', '8·15', '815', '해방', '6.25', '6·25', '한국전쟁', '한국 전쟁', '분단', '대한민국 정부', '정부 수립', '이승만', '박정희', '전두환', '민주주의', '민주화', '5.18', '5·18', '광주', '택시운전사', '야간통행금지', '제4땅굴', '땅굴', '한국은행', '서울의 봄', '서울 점령', '흥남', '크리스마스의 기적', '연평해전', '남북', '통일 정책', '경제 발전', '새마을', '한강의 기적', '올림픽', '88서울', '노벨평화상', '김대중', '남북단일팀', '지바 세계탁구', '박종철', '고문치사', '6월 민주항쟁', '유신', '민주항쟁', '대통령', '북한', '남침', '정전', '휴전', '새마을운동', '수출', '중화학', '경제 개발', '5공화국', '6공화국', '노태우', '김영삼', '전쟁 범죄', '평화 유지', '민주주의의 발전']
+  ];
+  var WORLD_ERA_WORDS = [
+    ['고대 문명·고대 제국', '4대 문명', '4대문명', '문명의 탄생', '이집트', '메소포타미아', '티그리스', '유프라테스', '나일', '피라미드', '파라오', '투탕카멘', '황금마스크', '황금 마스크', '미라', '인더스', '아리아', '카스트', '부처', '불교의 탄생', '불교', '굽타', '마우리아', '아소카', '쿠샨', '간다라', '진시황', '중국 최초의 통일', '중국 통일', '통일 이야기', '항우', '유방', '전한', '한 제국', '춘추전국', '위진남북조', '상나라', '주나라', '고대 동아시아', '고대 문명', '페르시아 제국', '사산 왕조', '고대 인도', '고대 이집트', '고대 중국', 'ancient civilizations', 'ancient egypt', 'ancient china', 'ancient india', 'pyramid', 'giza', 'egypt', 'terracotta', 'mesopotamia', 'indus', 'sumer', '중국 문명', '황하', '선사 문화', '선사문화'],
+    ['고대 그리스·로마', '그리스', '아테네', '스파르타', '폴리스', '알렉산드로스', '헬레니즘', '로마', '카이사르', '옥타비아누스', '트로이', '오디세이', '오디세우스', '올림피아', '한니발', '포에니', '스파르타쿠스', '콜로세움', '판테온', '고대 로마', '로마 제국', '로마 공화정', 'athenian', 'alexander the great', 'roman', 'greek', 'greece', 'julius caesar', 'caesar', 'trojan'],
+    ['중세', '중세', '십자군', '봉건', '장원', '비잔틴', '동로마', '콘스탄티노폴리스', '콘스탄티노플', '이슬람', '크리스트교', '크리스천', '기독교', '교황', '성직', '수도사', '아라비아', '칼리프', '셀주크', '튀르크', '카노사', '아비뇽', '잔 다르크', '백년 전쟁', '백년전쟁', '장미 전쟁', '장미전쟁', '튜더', '칭기즈 칸', '칭기즈칸', '몽골', '바이킹', '마르코 폴로', '예수', '부활', '유대', '유스티니아누스', '피사의 사탑', '피사', '교역', '송, 원', '송·원', '원나라', '수, 당', '수·당', '당나라', '고대 일본', '중세 서유럽', '유럽 사회의 위기', '크리스트교 문화', '이슬람 문화', '중세 유럽', '봉건 사회', '비잔티움', '이슬람교'],
+    ['근대', '르네상스', '종교 개혁', '종교개혁', '루터', '신항로', '대항해', '콜럼버스', '이사벨', '엘리자베스', '청교도', '명예혁명', '영국혁명', '절대왕정', '표트르', '마리아 테레지아', '프리드리히', '계몽', '미국 독립', '미국 혁명', '미국혁명', '독립 전쟁', '남북 전쟁', '남북전쟁', '링컨', '프랑스 혁명', '프랑스혁명', '나폴레옹', '루이16세', '루이 16세', '비스마르크', '독일 통일', '산업 혁명', '산업혁명', '산업화', '제국주의', '아편 전쟁', '아편전쟁', '크림 전쟁', '크림전쟁', '라틴 아메리카', '라틴아메리카', '국민 국가', '국민국가', '무굴 제국', '무굴제국', '인도 무굴', '북인도', '타지마할', '오스만', '빈 체제', '자유주의', '민족주의', '이탈리아 통일', '러시아 개혁', '19세기', '프랑스 대혁명', '명나라', '청나라', '주원장', '명·청', '명,청', '증기기관', 'napoleon', 'french revolution', 'industrial revolution', 'renaissance', 'columbus', 'lincoln', 'mughal'],
+    ['현대·근현대', '제1차 세계대전', '제1차 세계 대전', '1차 세계대전', '제2차 세계대전', '제2차 세계 대전', '2차 세계대전', '2차대전', '1차대전', '세계대전', '세계 대전', '러시아 혁명', '베르사유 체제', '베르사유 조약', '전체주의', '히틀러', '냉전', '제3세계', '세계화', '민주주의의 확산', '민주주의 발전', '인권 회복', '아시아와 아프리카의 민족 운동', '아프리카의 민족 운동', '민족 운동', '민족운동', '동남아시아의 민족운동', '국민 국가 건설 운동', '국민국가 건설', '근대화 운동', '제국주의 질서', '일제의 식민통치', '카미카제', '나토', '칼리닌그라드', '반차오댐', '댐 붕괴', '인권의 의미', '민주주의', '참정권', '파리 카타콤', 'catacombs', 'world war', 'cold war', 'hitler', 'nazi']
+  ];
+  function foldText(s) {
+    s = String(s == null ? '' : s);
+    try { if (s.normalize) s = s.normalize('NFC'); } catch (e) {}
+    return s.toLowerCase();
+  }
+  function eraRankOfText(text, rules, isKr) {
+    var low = foldText(text);
+    if (isKr && low.indexOf('예비문화유산') >= 0) return 7;
+    if (!isKr && low.indexOf('근대화') >= 0) return 4;   /* 이집트·오스만 등 '근대화 운동'은 근대 */
+    for (var i = 0; i < rules.length; i++) {
+      var ws = rules[i];
+      for (var j = 0; j < ws.length; j++) if (low.indexOf(ws[j]) >= 0) return i + 1;
+    }
+    return 99;
+  }
+  function historyEra(v) {
+    var txt = String(v.title || '') + ' ' + String(v.desc || '');
+    if (v.topic === 'his_kr' || v.topic === 'his_fig') return { domain: 0, era: eraRankOfText(txt, KR_ERA_WORDS, true) };
+    if (v.topic === 'his_world') return { domain: 1, era: eraRankOfText(txt, WORLD_ERA_WORDS, false) };
+    return null;
+  }
+  function subjectRankOf(v) {
+    var sub = TOPICS[v.topic] ? TOPICS[v.topic].sub : 'sci';
+    return sub === 'sci' ? 0 : (sub === 'his' ? 1 : 2);
+  }
+  function alphaKeyOf(s) {
+    s = String(s == null ? '' : s);
+    try { if (s.normalize) s = s.normalize('NFC'); } catch (e) {}
+    s = s.trim();
+    var i = 0;
+    while (i < s.length) {
+      var c = s.charCodeAt(i);
+      var hangul = (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x1100 && c <= 0x11FF) || (c >= 0x3130 && c <= 0x318F);
+      var latin = (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+      var digit = c >= 48 && c <= 57;
+      if (hangul || latin || digit) break;
+      i++;
+    }
+    return s.slice(i).replace(/\s+/g, ' ');
+  }
+  function alphaRankOf(key) {
+    if (!key) return 4;
+    var c = key.charCodeAt(0);
+    if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x1100 && c <= 0x11FF) || (c >= 0x3130 && c <= 0x318F)) return 0;
+    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) return 1;
+    if (c >= 48 && c <= 57) return 2;
+    return 3;
+  }
+  var KO_COLLATOR = null;
+  function koCollator() {
+    if (KO_COLLATOR) return KO_COLLATOR;
+    try { KO_COLLATOR = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' }); } catch (e) { KO_COLLATOR = null; }
+    return KO_COLLATOR;
+  }
+  function cmpAlpha(a, b) {
+    var ka = alphaKeyOf(a), kb = alphaKeyOf(b);
+    var ra = alphaRankOf(ka), rb = alphaRankOf(kb);
+    if (ra !== rb) return ra - rb;
+    var col = koCollator();
+    var c = col ? col.compare(ka, kb) : (ka < kb ? -1 : ka > kb ? 1 : 0);
+    return c;
+  }
+  var JOSEON_KINGS = ['태조', '정종', '태종', '세종', '문종', '단종', '세조', '예종', '성종', '연산군', '중종', '인종', '명종', '선조', '광해군', '인조', '효종', '현종', '숙종', '경종', '영조', '정조', '순조', '헌종', '철종', '고종', '순종'];
+  function kingOrderIn(text) {
+    var t = foldText(text);
+    if (t.indexOf('완결') >= 0) return 999;
+    for (var i = 0; i < JOSEON_KINGS.length; i++) if (t.indexOf(foldText(JOSEON_KINGS[i])) >= 0) return i;
+    return 999;
+  }
+  function lessonNumsOf(title) {
+    var t = foldText(title).replace(/^2026\s*/, '');
+    t = t.replace(/^\[?중2\s*역사\s*[①1]?\]?\s*\|?\s*/, '');
+    var m = t.match(/\d+/g);
+    if (!m || !m.length) return null;
+    return m.slice(0, 6).map(function (x) { return Number(x); });
+  }
+  function cmpNumArr(a, b) {
+    var n = Math.min(a.length, b.length);
+    for (var i = 0; i < n; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+  }
+  function seriesInnerCompare(seriesName, a, b, ia, ib) {
+    var ea = (a.ep == null ? null : Number(a.ep)), eb = (b.ep == null ? null : Number(b.ep));
+    var hasEa = ea != null && isFinite(ea), hasEb = eb != null && isFinite(eb);
+    if (hasEa || hasEb) {
+      if (hasEa && hasEb && ea !== eb) return ea - eb;
+      if (hasEa !== hasEb) return hasEa ? -1 : 1;
+    }
+    var sname = foldText(seriesName || '');
+    if (sname.indexOf('무빙툰') >= 0 || foldText(a.title).indexOf('무빙툰') >= 0 || foldText(b.title).indexOf('무빙툰') >= 0) {
+      var ka = kingOrderIn(a.title), kb = kingOrderIn(b.title);
+      if (ka !== kb) return ka - kb;
+    }
+    if (sname.indexOf('역사') >= 0) {
+      var la = lessonNumsOf(a.title), lb = lessonNumsOf(b.title);
+      if (la && lb) { var c = cmpNumArr(la, lb); if (c !== 0) return c; }
+    }
+    return ia - ib;
+  }
+  function sortVideoList(list) {
+    var arr = (list || []).slice();
+    var groups = [], gmap = {};
+    arr.forEach(function (v, idx) {
+      var g;
       if (v.series) {
-        if (!groups[v.series]) { groups[v.series] = []; slots.push({ series: v.series }); }
-        groups[v.series].push(v);
-      } else slots.push({ v: v });
+        g = gmap[v.series];
+        if (!g) { g = gmap[v.series] = { series: v.series, items: [], idx: idx }; groups.push(g); }
+      } else {
+        g = { series: null, items: [], idx: idx };
+        groups.push(g);
+      }
+      g.items.push({ v: v, idx: idx });
+    });
+    groups.forEach(function (g) {
+      var first = g.items[0].v;
+      g.subj = subjectRankOf(first);
+      g.key = g.series ? g.series : first.title;
+      var hist = historyEra(first);
+      if (hist) {
+        g.domain = hist.domain;
+        var minEra = 99;
+        g.items.forEach(function (it) { var h = historyEra(it.v); if (h && h.domain === hist.domain && h.era < minEra) minEra = h.era; });
+        g.era = minEra;
+      } else { g.domain = 0; g.era = 0; }
+      if (g.series && g.items.length > 1) {
+        g.items.sort(function (a, b) { return seriesInnerCompare(g.series, a.v, b.v, a.idx, b.idx); });
+      }
+    });
+    groups.sort(function (ga, gb) {
+      if (ga.subj !== gb.subj) return ga.subj - gb.subj;
+      if (ga.domain !== gb.domain) return ga.domain - gb.domain;
+      if (ga.era !== gb.era) return ga.era - gb.era;
+      var c = cmpAlpha(ga.key, gb.key);
+      if (c !== 0) return c;
+      return ga.idx - gb.idx;
     });
     var out = [];
-    slots.forEach(function (sl) {
-      if (sl.series) {
-        var items = groups[sl.series].slice().sort(function (a, b) {
-          var ea = (a.ep == null ? 99999 : a.ep), eb = (b.ep == null ? 99999 : b.ep);
-          return ea - eb;
-        });
-        out = out.concat(items);
-      } else out.push(sl.v);
-    });
+    groups.forEach(function (g) { g.items.forEach(function (it) { out.push(it.v); }); });
     return out;
   }
 
@@ -1408,7 +1551,7 @@
     stopPlayer();
     ensureStyle();
     var showSelf = true, showEmb = true;   /* '방식' 필터 제거 — 자체 제작 15편 + 공식 임베드를 항상 함께 표시 */
-    var selfList = SELF.filter(matches);
+    var selfList = sortVideoList(SELF.filter(matches));
 
     var embMode = 'none', embList = [], topicErrs = [];
     if (showEmb) {
@@ -1436,7 +1579,7 @@
         embMode = 'landing';
       }
     }
-    if (embMode === 'list') embList = orderEmbeds(embList.filter(matches));
+    if (embMode === 'list') embList = sortVideoList(embList.filter(matches));
 
     var gradeChips = GRADE_FILTERS.map(function (g) {
       return '<button type="button" class="vid-chip" data-fset="grade" data-fval="' + g.id + '" aria-pressed="' + (state.grade === g.id) + '">' + esc(g.label) + '</button>';
@@ -1554,7 +1697,7 @@
 
   function relatedHtml(v) {
     var rel = [];
-    var same = SELF.concat(loadedEmbeds()).filter(function (x) { return x.id !== v.id && x.topic === v.topic; }).slice(0, 4);
+    var same = sortVideoList(SELF.concat(loadedEmbeds()).filter(function (x) { return x.id !== v.id && x.topic === v.topic; })).slice(0, 4);
     if (!same.length) return '';
     return '<div class="vid-sec-head" style="margin-top:18px"><h3>같은 주제 영상</h3></div><div class="vid-grid">' + same.map(cardHtml).join('') + '</div>';
   }
@@ -1563,21 +1706,29 @@
       b.addEventListener('click', function () { openPlayer(body, b.getAttribute('data-vid-id')); });
     });
   }
+  /* 영어 음성 영상 바로 아래 고정 — '한글 자막 · 핵심 요약' 박스(접기/펼치기 없이 기본 펼침) */
+  function subBarHtml(v) {
+    if (!v || !(v.cc || (v.sum && v.sum.length))) return '';
+    var lines = (v.sum && v.sum.length) ? v.sum : (v.desc ? [v.desc] : []);
+    if (!lines.length) return '';
+    var subLabel = v.sub === 'official' ? '공식 한국어 자막' : (v.sub === 'auto' ? '한국어 자동 번역 자막' : '한국어 자막 기본 켜짐');
+    return '<section class="sv-subbar" id="svSubBar" aria-label="한글 자막 · 핵심 요약">' +
+      '<div class="sv-subbar-head"><span class="sv-subbar-title">🇰🇷 한글 자막 · 핵심 요약</span>' +
+        '<span class="sv-subbar-pill">🔤 ' + esc(subLabel) + '</span></div>' +
+      '<ul class="sv-subbar-list">' + lines.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
+      '<div class="sv-subbar-foot">영어 음성 영상이라 유튜브 한국어 자막과 함께 아래 요약을 바로 읽을 수 있어요.</div>' +
+      '</section>';
+  }
   function descHtml(v, extra) {
     var t = TOPICS[v.topic];
     var grades = v.grades.map(function (g) { return '<span class="vid-pill g">' + esc(GRADE_LABEL[g] || g) + '</span>'; }).join('');
     var subPill = v.cc ? '<span class="vid-pill sub" style="background:#e8f1ff;color:#1d4ed8">🇰🇷 한국어 자막</span>' : '';
     var serPill = v.series ? '<span class="vid-pill series">📺 ' + esc(v.series) + (v.epLabel ? ' ' + esc(v.epLabel) : (v.ep ? ' ' + v.ep + '화' : '')) + '</span>' : '';
-    var subNote = v.cc ? '<div class="small" style="margin-top:6px;color:#1d4ed8;font-weight:700">' +
-      (v.sub === 'official' ? '공식 한국어 자막이 기본으로 켜집니다.' : (v.sub === 'auto' ? '한국어 자동 번역 자막이 기본으로 켜집니다.' : '한국어 자막이 기본으로 켜집니다.')) + '</div>' : '';
-    var sumHtml = (v.sum && v.sum.length) ? '<div class="vid-sum" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#f5f8ff;border:1px solid #dbe6ff">' +
-      '<div style="font-weight:900;font-size:13.5px;color:#1e3a8a;margin-bottom:4px">🇰🇷 한글 핵심 요약</div>' +
-      '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:#24324a">' + v.sum.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' : '';
     return '<div class="card pad vid-desc">' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><span class="vid-pill">' + t.icon + ' ' + esc(t.label) + '</span>' + grades + subPill + serPill +
       (v.kind === 'self' ? '<span class="pill teal">자체 제작 · ' + fmtTime(v.dur) + '</span>' : '<span class="pill blue">' + esc(v.ch) + '</span>') + '</div>' +
       '<b style="font-size:15px">' + esc(v.title) + '</b>' +
-      '<div class="small muted" style="margin-top:4px">' + esc(v.desc || '') + '</div>' + subNote + sumHtml + (extra || '') + '</div>';
+      '<div class="small muted" style="margin-top:4px">' + esc(v.desc || '') + '</div>' + (extra || '') + '</div>';
   }
   function backRowHtml(v) {
     return '<div class="vid-backrow"><button type="button" class="btn sm" id="svBack">← 동영상 목록</button><div class="grow"></div>' +
@@ -1625,7 +1776,7 @@
           '<div class="vid-cover" id="svCover" role="button" tabindex="0" aria-label="재생 또는 일시정지"></div>' +
           '<div class="vid-bigplay" id="svBigPlay" aria-hidden="true">▶</div>' +
         '</div>' + controlBarHtml() +
-      '</div>' + descHtml(v) +
+      '</div>' + subBarHtml(v) + descHtml(v) +
       '<div id="svRelated">' + relatedHtml(v) + '</div></div>';
     body.innerHTML = html;
     bindRelated(body);
@@ -1798,7 +1949,7 @@
           '<div class="vid-fallback" id="svFallback" hidden><div class="msg" id="svFallbackMsg"></div>' +
             '<button class="vid-cbtn primary" id="svFallbackBtn" type="button">⭐ 자체 제작 학습 영상 보기</button></div>' +
         '</div>' + controlBarHtml() +
-      '</div>' + descHtml(v) +
+      '</div>' + subBarHtml(v) + descHtml(v) +
       '<div id="svRelated">' + relatedHtml(v) + '</div></div>';
     body.innerHTML = html;
     bindRelated(body);
