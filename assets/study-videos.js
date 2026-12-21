@@ -28,10 +28,10 @@
   };
   var TOPIC_ORDER = ['sci_exp','sci_nat','sci_bio','sci_space','his_kr','his_world','his_fig','eng_chant','eng_gram'];
   var GRADE_FILTERS = [
-    { id: 'all', label: '전체' }, { id: 'elem13', label: '초1~3' }, { id: 'elem34', label: '초3~4' }, { id: 'elem46', label: '초4~6' },
+    { id: 'all', label: '전체' }, { id: 'elem13', label: '초1~3' }, { id: 'elem46', label: '초4~6' },
     { id: 'mid13', label: '중1~3' }, { id: 'high13', label: '고1~3' }
   ];
-  var GRADE_LABEL = { elem13: '초1~3', elem34: '초3~4', elem46: '초4~6', elem56: '초5~6', mid13: '중1~3', high13: '고1~3' };
+  var GRADE_LABEL = { elem13: '초1~3', elem46: '초4~6', mid13: '중1~3', high13: '고1~3' };
   var SOURCE_FILTERS = [
     { id: 'all', label: '전체' },
     { id: 'self', label: '⭐ 자체 영상 (오프라인·외부이동 0)' },
@@ -381,7 +381,7 @@
   function videoSolution() {
     var c1 = '#eef7ff', c2 = '#f5f0ff', accent = '#7c5cff';
     return {
-      id: 'sv_solution', title: '용해와 용액 — 설탕은 물에 어디로 갔을까?', topic: 'sci_exp', grades: ['elem56', 'elem46'],
+      id: 'sv_solution', title: '용해와 용액 — 설탕은 물에 어디로 갔을까?', topic: 'sci_exp', grades: ['elem46'],
       desc: '설탕이 물에 녹는 용해 현상과 용질·용매·용액, 따뜻한 물과 차가운 물의 차이를 실험해요.', emoji: '🥄', c1: c1, c2: c2, lang: 'ko-KR',
       scenes: [
         titleScene('🥄', '용해와 용액', '설탕은 물에 어디로 갔을까?', { c1: c1, c2: c2, accent: accent, say: '설탕을 물에 넣으면 어떻게 될까요? 용해와 용액에 대해 함께 실험해 봐요.' }),
@@ -470,7 +470,7 @@
       c.beginPath(); c.moveTo(520, 420); c.lineTo(560, 400); c.lineTo(920, 400); c.lineTo(960, 540); c.lineTo(500, 540); c.closePath(); c.fillStyle = '#cfe7b8'; c.fill();
     }
     return {
-      id: 'sv_water_cycle', title: '물의 순환 — 바다에서 하늘을 거쳐 다시 바다로', topic: 'sci_nat', grades: ['elem34', 'elem46'],
+      id: 'sv_water_cycle', title: '물의 순환 — 바다에서 하늘을 거쳐 다시 바다로', topic: 'sci_nat', grades: ['elem46'],
       desc: '증발 → 응결 → 강수 → 지표 유출까지, 물이 끊임없이 돌아오는 순환을 따라가요.', emoji: '🌧️', c1: c1, c2: c2, lang: 'ko-KR',
       scenes: [
         titleScene('🌧️', '물의 순환', '바다에서 하늘을 거쳐 다시 바다로', { c1: c1, c2: c2, accent: accent, say: '비는 어디에서 오고, 바닷물은 왜 줄어들지 않을까요? 물의 순환을 함께 따라가 봐요.' }),
@@ -594,7 +594,7 @@
     var c1 = '#f0fdf4', c2 = '#ecfeff', accent = '#16a34a';
     function soil(c) { RR(c, 0, 430, W, 110, 0, '#92613a'); RR(c, 0, 430, W, 22, 0, '#a9744a'); for (var i = 0; i < 12; i++) CI(c, 60 + i * 78, 460 + (i % 3) * 18, 5, '#7a4e2c'); }
     return {
-      id: 'sv_plant_cycle', title: '식물의 한살이 — 씨앗에서 꽃과 열매까지', topic: 'sci_bio', grades: ['elem34', 'elem46'],
+      id: 'sv_plant_cycle', title: '식물의 한살이 — 씨앗에서 꽃과 열매까지', topic: 'sci_bio', grades: ['elem46'],
       desc: '씨앗이 싹을 틔우고 자라서 꽃을 피우고 열매를 맺는 과정을 순서대로 따라가요.', emoji: '🌱', c1: c1, c2: c2, lang: 'ko-KR',
       scenes: [
         titleScene('🌱', '식물의 한살이', '씨앗에서 꽃과 열매까지', { c1: c1, c2: c2, accent: accent, say: '작은 씨앗 하나가 어떻게 꽃을 피울까요? 식물의 한살이를 함께 따라가 봐요.' }),
@@ -661,7 +661,7 @@
       LN(c, 10, 6, 220, 14, '#16a34a', 3); c.restore();
     }
     return {
-      id: 'sv_butterfly', title: '배추흰나비의 한살이 — 알·애벌레·번데기·나비', topic: 'sci_bio', grades: ['elem34', 'elem46'],
+      id: 'sv_butterfly', title: '배추흰나비의 한살이 — 알·애벌레·번데기·나비', topic: 'sci_bio', grades: ['elem46'],
       desc: '배추흰나비가 알 → 애벌레 → 번데기 → 나비로 변하는 과정을 따라가요.', emoji: '🦋', c1: c1, c2: c2, lang: 'ko-KR',
       scenes: [
         titleScene('🦋', '배추흰나비의 한살이', '알 · 애벌레 · 번데기 · 나비', { c1: c1, c2: c2, accent: accent, say: '작은 알 하나가 어떻게 예쁜 나비가 될까요? 배추흰나비의 한살이를 함께 보아요.' }),
@@ -759,7 +759,7 @@
       T(c, '공부 아지트 자체 제작', W - 24, 24, 14, '#94a3b8', 700, 'right');
     }
     return {
-      id: 'sv_solar', title: '태양계 8개 행성 여행', topic: 'sci_space', grades: ['elem34', 'elem46'],
+      id: 'sv_solar', title: '태양계 8개 행성 여행', topic: 'sci_space', grades: ['elem46'],
       desc: '태양을 중심으로 수성·금성·지구·화성, 그리고 목성·토성·천왕성·해왕성이 도는 모습을 보며 순서를 익혀요.', emoji: '🪐', c1: '#141b3a', c2: '#1e1b4b', dark: true, lang: 'ko-KR',
       scenes: [
         titleScene('🪐', '태양계 8개 행성 여행', '수 · 금 · 지 · 화 · 목 · 토 · 천 · 해', { c1: '#141b3a', c2: '#1e1b4b', accent: accent, dark: true, say: '태양계에는 여덟 개의 행성이 태양 주위를 돌고 있어요. 함께 여행해 볼까요?' }),
@@ -946,7 +946,7 @@
   /* ⑫ 요일 챈트 (영어·챈트) */
   var VIDEO_DAYS_CHANT = chantVideo({
     id: 'sv_chant_days', title: 'Days of the Week Chant — 요일 챈트', sub: '일요일부터 토요일까지 따라 불러요', emoji: '🎵',
-    topic: 'eng_chant', grades: ['elem13', 'elem34', 'elem46'],
+    topic: 'eng_chant', grades: ['elem13', 'elem46'],
     desc: 'Sunday부터 Saturday까지, 일주일 요일을 리듬에 맞춰 반복하며 익혀요.',
     c1: '#eef4ff', c2: '#f6efff', accent: '#7c5cff',
     sayIntro: 'Let us sing the days of the week together! 요일 챈트를 함께 불러 봐요.',
@@ -965,7 +965,7 @@
   /* ⑬ 인사 챈트 (영어·챈트) */
   var VIDEO_GREET_CHANT = chantVideo({
     id: 'sv_chant_greet', title: 'Hello! Greetings Chant — 인사 챈트', sub: '만났을 때 · 헤어질 때 인사 표현', emoji: '👋',
-    topic: 'eng_chant', grades: ['elem13', 'elem34', 'elem46'],
+    topic: 'eng_chant', grades: ['elem13', 'elem46'],
     desc: 'Hello, Good morning, How are you?, Thank you, Goodbye — 하루 인사 표현을 챈트로 익혀요.',
     c1: '#fff7e6', c2: '#eefaff', accent: '#e07b00',
     sayIntro: 'Hello! Let us chant our greetings together. 인사 챈트를 함께 불러 봐요.',
@@ -1090,7 +1090,7 @@
       };
     }
     return {
-      id: 'sv_grammar_prep', title: '전치사 in · on · under — 위치 말하기', topic: 'eng_gram', grades: ['elem34', 'elem46'],
+      id: 'sv_grammar_prep', title: '전치사 in · on · under — 위치 말하기', topic: 'eng_gram', grades: ['elem46'],
       desc: 'in(안에) · on(위에) · under(아래에)를 고양이 그림과 문장으로 익혀요.', emoji: '🐱', c1: c1, c2: c2, lang: 'ko-KR',
       scenes: [
         titleScene('🐱', '전치사 in · on · under', '위치를 말하는 세 가지 전치사', { c1: c1, c2: c2, accent: accent, say: '고양이가 상자 안에, 위에, 아래에 있어요. 위치를 말하는 in, on, under를 배워 봐요.' }),
