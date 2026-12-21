@@ -896,7 +896,7 @@ body.gate-open{overflow:hidden}
   <div class="tb-left">
     <div class="logo">🦉</div>
     <div style="min-width:0">
-      <h1>재민이의 공부 스케줄러 <span class="ver-badge"><span class="dot"></span>2022 개정</span></h1>
+      <h1>재민이의 공부 스케줄러</h1>
       <p class="sub" id="hdrSub">불러오는 중…</p>
     </div>
   </div>
@@ -1030,9 +1030,8 @@ body.gate-open{overflow:hidden}
       <div id="dayTasks"></div>
       <div class="panel no-print" id="dayTimer"></div>
       <div class="memo-box">
-        <label for="memoInput">📝 오늘의 메모 <span class="tag" id="memoSavedTag" hidden>저장됨</span></label>
+        <label for="memoInput">📝 오늘의 메모</label>
         <textarea id="memoInput" placeholder="오늘 공부하면서 느낀 점, 내일 보완할 부분, 칭찬 한마디를 적어두세요."></textarea>
-        <div class="memo-hint" id="memoHint"></div>
       </div>
     </div>
     <div class="panel no-print" id="dayQuickPanel"></div>
@@ -1180,45 +1179,27 @@ body.gate-open{overflow:hidden}
   <section class="view" id="view-data">
     <div class="split-2">
       <div class="panel">
-        <div class="panel-head"><div><h2>💾 저장 상태</h2></div></div>
-        <dl class="kv" id="dataStats"></dl>
-      </div>
-      <div class="panel">
-        <div class="panel-head"><div><h2>☁️ 기기 간 동기화</h2></div></div>
+        <div class="panel-head"><div><h2>☁️ 기록 저장</h2></div></div>
         <div id="syncPanelBody"></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><div><h2>🔁 백업 · 가져오기</h2></div></div>
+        <div class="panel-head"><div><h2>🔁 기록 내보내기 · 불러오기</h2></div></div>
         <div class="form-actions" style="margin-top:0">
-          <button type="button" class="btn primary" data-act="export-json">⬇ 전체 내보내기</button>
-          <button type="button" class="btn" data-act="export-curriculum">📚 교육과정만 내보내기</button>
-          <button type="button" class="btn" data-act="import-json">⬆ 파일 가져오기</button>
+          <button type="button" class="btn primary" data-act="export-json">⬇ 내 기록 내보내기</button>
+          <button type="button" class="btn" data-act="import-json">⬆ 내 기록 불러오기</button>
         </div>
         <div class="file-drop mt12" id="fileDrop">
-          <b>불러올 파일</b><br>
-          내보낸 파일을 끌어다 놓으세요.<br>
-          <span style="font-size:11px">가져오면 현재 계획·체크 기록은 파일 내용으로 바뀝니다.</span>
-        </div>
-        <div class="radio-row" style="margin-top:10px">
-          <label style="font-size:11.5px"><input type="checkbox" id="chkCurrImport" checked> 교육과정 데이터도 함께 가져오기</label>
+          <b>기록 불러오기</b><br>
+          여기에 기록 파일을 끌어다 놓아도 돼요.
         </div>
         <input type="file" id="fileInput" accept="application/json,.json" hidden>
       </div>
     </div>
     <div class="panel">
-      <div class="panel-head">
-        <div><h2>📚 교육과정 데이터</h2><p class="hint" id="currHint"></p></div>
-        <div class="panel-tools no-print">
-          <button type="button" class="btn sm" data-act="reset-curriculum">↺ 기본 교육과정으로</button>
-        </div>
-      </div>
-      <div class="scroll-x" id="currTable"></div>
-    </div>
-    <div class="panel">
       <div class="danger-zone">
-        <h3>⚠️ 데이터 초기화</h3>
-        <p>계획·체크 기록·메모가 모두 지워지고 되돌릴 수 없습니다.</p>
-        <button type="button" class="btn danger" data-act="reset-all">모든 데이터 삭제</button>
+        <h3>⚠️ 기록 초기화</h3>
+        <p>학습 계획·체크 기록·메모가 모두 지워지고 되돌릴 수 없어요.</p>
+        <button type="button" class="btn danger" data-act="reset-all">모든 기록 지우기</button>
       </div>
     </div>
   </section>
@@ -1641,7 +1622,7 @@ const LEVEL_PRESET = {
   high: { label:'고등', weekdayMinutes:165, weekdaySlots:2, restMinutes:270, restSubjects:2, restSubjectMinutes:65, readingMinutes:70, vacationMinutes:210 }
 };
 function presetFor(grade){ return LEVEL_PRESET[gradeLevel(grade)] || LEVEL_PRESET.elem; }
-function presetLine(P){ return `평일 ${fmtMin(P.weekdayMinutes)}(${P.weekdaySlots}과목: 영·수 격일 + 국·사·과 순환) · 주말·휴일 ${fmtMin(P.restMinutes)}(2과목+독서·사설·논술+취약 1과목)`; }
+function presetLine(P){ return `평일 ${fmtMin(P.weekdayMinutes)} · 주말·휴일 ${fmtMin(P.restMinutes)}`; }
 const PRESET_VERSION = 'v2-20261221-sched';
 function defaultPrefs(){
   const now = new Date();
@@ -1706,7 +1687,7 @@ function save(){
 function updateSaveState(){
   const el = document.getElementById('saveState');
   if (!el) return;
-  if (!storageOK){ el.textContent = '⚠ 저장 공간 부족'; return; }
+  if (!storageOK){ el.textContent = '⚠ 기록을 저장할 수 없어요'; return; }
   const t = state.savedAt ? new Date(state.savedAt) : null;
   el.textContent = '';
 }
@@ -2467,7 +2448,7 @@ function weeklyWeakInfo(dateISO, grade, sem){
   /* 이번 주 기록 없음 → 직전 로테이션 다음 과목으로 안전하게 자동 선정 */
   const fam = schedRotationFamily(dateISO, 1);
   const pick = resolveScheduleSubject(grade, sem, fam) || resolveScheduleSubject(grade, sem, '국어');
-  return { family:fam, name:pick ? pick.name : '국어', why:'이번 주 기록 없음 → 자동 선정', hasRecord:false };
+  return { family:fam, name:pick ? pick.name : '국어', why:'이번 주 기록 없음', hasRecord:false };
 }
 
 /* ── 방학 · 시험 기간 판정 ─────────────────────────────────────────────── */
@@ -3104,7 +3085,7 @@ function hideGatePopup(){
    ========================================================================= */
 const $ = sel => document.querySelector(sel);
 const $$ = sel => Array.from(document.querySelectorAll(sel));
-const VIEW_LABEL = { month:'월간 진도표', day:'일간 체크리스트', week:'주간 체크리스트', report:'주간 리포트', build:'스스로 짜기', period:'방학·시험 기간 설정', vacation:'방학 집중 시간표', data:'데이터 관리' };
+const VIEW_LABEL = { month:'월간 진도표', day:'일간 체크리스트', week:'주간 체크리스트', report:'주간 리포트', build:'스스로 짜기', period:'방학·시험 기간 설정', vacation:'방학 집중 시간표', data:'보관함' };
 let editingGid = null;
 let memoTimer = null;
 
@@ -3980,19 +3961,17 @@ function renderSyncPanel(){
   }
   var st=STUDY_SYNC.status();
   if(!st.configured){
-    el.innerHTML='<div class="sync-box off"><div class="sync-ico">☁️</div><div><b>동기화 준비 중</b></div></div>';
+    el.innerHTML='<div class="sync-box off"><div class="sync-ico">☁️</div><div><b>저장 연결을 준비하고 있어요</b></div></div>';
     return;
   }
-  var last=st.last;
-  var lastTxt=last ? ((last.ok?'마지막 동기화 성공 · ':'마지막 동기화 대기 · ')+new Date(last.at).toLocaleString('ko-KR')) : '아직 동기화 기록이 없어요';
-  el.innerHTML=`<div class="sync-box on"><div class="sync-ico">☁️</div><div style="flex:1 1 auto;min-width:0"><b>기기 간 동기화 연결됨</b><div class="small muted" style="margin-top:3px">${esc(lastTxt)}</div></div><button type="button" class="btn sm primary no-print" data-act="sync-now">지금 동기화</button></div>`;
+  el.innerHTML=`<div class="sync-box on"><div class="sync-ico">☁️</div><div style="flex:1 1 auto;min-width:0"><b>다른 기기와 기록을 함께 써요</b></div><button type="button" class="btn sm primary no-print" data-act="sync-now">지금 저장</button></div>`;
 }
 function syncNowNow(){
   if(!window.STUDY_SYNC) return;
   captureGameTimeSnapshot();
   STUDY_SYNC.syncNow({source:'planner', weeklyFn:weeklyForSync}).then(function(res){
-    if(res && res.skipped) toast('동기화는 아직 준비 중이에요.', 'warn');
-    else if(res && res.ok) toast('☁️ 기기 간 동기화를 마쳤어요!', 'ok');
+    if(res && res.skipped) toast('지금은 저장 연결을 준비하고 있어요.', 'warn');
+    else if(res && res.ok) toast('☁️ 기록을 저장했어요!', 'ok');
     else toast('지금은 연결할 수 없어 이 기기에만 저장할게요.', 'warn');
     renderSyncPanel();
   });
@@ -4048,34 +4027,24 @@ function openGuide(){
   const body = $('#infoBody');
   if (!body) return;
   body.innerHTML = `<h3 id="infoTitle">❓ 공부 스케줄러 사용법</h3>
-    <div class="ip-sec"><h4>1. 학년 · 학기 · 월 정하기</h4><p>위쪽에서 <b>학년 · 학기 · 월 · 연도</b>를 고르면 그 달의 학습 계획(진도표)이 만들어집니다. <b>하루 목표</b> 시간을 바꾸면 화면 위에 <b>🔄 지금 바로 진도표에 반영</b> 버튼이 떠요.</p></div>
+    <div class="ip-sec"><h4>1. 학년 · 학기 · 월 정하기</h4><p>위쪽에서 <b>학년 · 학기 · 월 · 연도</b>를 고르면 그 달의 진도표가 만들어져요. <b>하루 목표</b> 시간을 바꾸면 화면 위에서 바로 반영할 수 있어요.</p></div>
     <div class="ip-sec"><h4>2. 자동 추천 · 스스로 짜기</h4><div class="ip-row">
-      <b>① 자동 추천</b><div>아래 배분 규칙으로 평일과 주말·휴일 진도표를 알아서 만듭니다.</div>
-      <b>② 스스로 짜기</b><div>과목·단원·반복 요일을 직접 정해 체크리스트를 만듭니다. 자동 진도표를 복사해 일부만 고칠 수도 있어요.</div></div></div>
-    <div class="ip-sec"><h4>3. 배분 규칙 (2026-12-21 개편)</h4>
-      <div class="ip-row">
-        <b>주중(월~금) · 2과목</b><div>① <b>영어 ↔ 수학 격일</b>(날짜 기준, 주 경계를 넘어 계속 교대) ② <b>국어 → 사회 → 과학</b> 순환. 초1~2처럼 사회·과학·영어가 따로 없는 학년은 <b>통합교과</b>로 안전하게 매핑해요.</div>
-        <b>주말 · 휴일</b><div>토·일 + 2026~2027 <b>공휴일·대체공휴일</b>에는 위 순환으로 섞은 <b>2과목 + 독서·사설·논술 + 그 주 취약 1과목</b>을 넣어요. 취약 과목은 공부 아지트의 <b>오답 수 · 시험 점수 · 미완료 기록</b>으로 자동 선정하고 <b>‘취약 보강: 수학 (오답 4)’</b>처럼 이유를 표시해요. 이번 주 기록이 없으면 다음 순환 과목으로 자동 선정해요.</div>
-        <b>초등 (초1~6)</b><div>평일 <b>1시간(2과목)</b> · 주말·휴일 <b>2시간 30분(2과목+독서·사설·논술+취약 1과목)</b></div>
-        <b>중등 (중1~3)</b><div>평일 <b>1시간 45분(2과목)</b> · 주말·휴일 <b>3시간 30분(2과목+독서·사설·논술+취약 1과목)</b></div>
-        <b>고등 (고1~3)</b><div>평일 <b>2시간 45분(2과목)</b> · 주말·휴일 <b>4시간 30분(2과목+독서·사설·논술+취약 1과목)</b></div>
-      </div></div>
-    <div class="ip-sec"><h4>4. 🗓️ 방학 기간 · 📝 시험 기간 모드</h4>
-      <p><b>🗓️ 방학·시험 기간</b> 탭에서 기간을 등록하면 그 기간의 날짜는 자동으로 별도 스케줄로 바뀌고 <b>공부 아지트</b>와 연동돼요.</p>
-      <div class="ip-row">
-        <b>🏖 방학 기간</b><div>방학 이름·시작일~종료일·하루 분량을 등록(여러 개 가능). 기간 안에는 <b>🏖 방학 스케줄</b> 배지가 뜨고, 주중은 영·수 격일+국·사·과 순환 2과목+독서·사설·논술, 주말은 여기에 취약 1과목까지 들어가요.</div>
-        <b>📝 시험 기간</b><div>시험 이름·대비 시작일과 <b>시험 날짜별 과목</b>을 등록해요. D-N~D-1은 <b>다음 시험일 과목 최우선 + 그다음 시험일 과목 보조 + 취약·오답 복습</b>으로 배치되고, 시험 당일은 다음 날 시험 과목 위주로 정리해요. 마지막 시험일은 <b>시험 완료</b>로 표시돼요.</div>
-        <b>우선순위</b><div><b>시험 기간 &gt; 방학 &gt; 휴일·주말 &gt; 일반 주중</b>. 날짜가 겹치면 시험 기간이 먼저 적용돼요.</div>
-      </div></div>
-    <div class="ip-sec"><h4>5. 오늘의 미션 체크 · 완료 도장 · 게임 입장 코드</h4><p><b>오늘의 미션</b> 탭에서 할 일을 끝내면 체크하세요. 체크할 때마다 그 자리에 <b>‘완료!’ 도장</b>이 찍히고 진척률이 올라갑니다. 오늘 미션을 <b>100%</b> 채우면 오늘의 <b>게임 입장 코드</b>(JM-MMDD-XXXX)가 열립니다.</p></div>
-    <div class="ip-sec"><h4>6. 주간 체크 · 보상 쿠폰함</h4><ol>
-      <li><b>주간 체크</b> 탭의 🎁 게이지는 이번 주 미션 완료율입니다.</li>
-      <li><b>80%</b>와 <b>이번 주 8개</b>를 넘으면 이번 주 <b>보상 쿠폰</b>을 받을 수 있어요. 쿠폰 내용은 엄마가 직접 정합니다(예: 자유시간 30분, 원하는 간식).</li>
-      <li>받은 쿠폰은 실제로 보상을 줬을 때 <b>사용</b>을 누르고, 필요하면 <b>되돌리기</b>로 취소할 수 있어요.</li></ol></div>
-    <div class="ip-sec"><h4>7. 집중 타이머(뽀모도로)</h4><p><b>오늘의 미션</b> 화면의 ⏱ 집중 타이머에서 <b>20분·25분</b>을 고르고 시작하세요. 미션 옆 <b>⏱</b> 버튼을 누르면 그 미션의 집중 타이머가 바로 켜지고 공부 아지트 해당 과목으로 이어집니다. 끝나면 <b>5분 휴식 · 눈 스트레칭</b> 안내가 뜨고, 화면을 닫아도 시간은 계속 흘러요.</p></div>
-    <div class="ip-sec"><h4>8. 공부 아지트 연동</h4><p>국어·수학·영어·사회·과학은 「재민이의 공부 아지트」에서 <b>요약 → 강의 → 시험 → 오답</b> 4단계를 마치면 오늘 미션이 <b>자동 체크</b>됩니다. 시험은 <b>일반 모드</b>·<b>제한시간 모드</b> 어느 쪽으로 채점해도 인정돼요. 방학·시험 기간에는 공부 아지트 상단 배지·오늘 학습 카드·시험 탭 안내도 같은 스케줄로 바뀝니다.</p></div>
-    <div class="ip-sec"><h4>9. 주간 리포트 · 시험 D-day · 방학 · 보관함</h4><p><b>📊 주간 리포트</b>에서 과목별 달성률·연속 공부일·<b>공부 vs 게임 시간 균형</b>을 보고 <b>엄마용 요약 인쇄</b>로 A4 한 장을 뽑아요. <b>시험·단원평가 D-day</b>는 날짜와 범위만 넣으면 남은 날에 맞춰 하루 공부량을 나눠 주고, 전날에는 <b>10분 요약 카드</b>가 열립니다. <b>방학 집중</b>은 오전·오후 블록 시간표, <b>보관함</b>은 백업·다른 기기로 옮기기·인쇄를 맡아요.</p></div>
-    <div class="ip-sec"><h4>10. 엄마용 「주간 약점 · 칭찬판」</h4><p><b>마스터 코드</b>를 넣으면 열리는 보호자 전용 화면입니다. 이번 주 많이 틀린 유형 3가지, 제일 많이 오른 과목, 재민이에게 건네면 좋은 <b>칭찬 한 줄</b>을 자동으로 정리해 보여 줍니다.</p></div>
+      <b>① 자동 추천</b><div>평일과 주말·휴일 계획을 알아서 만들어 줘요.</div>
+      <b>② 스스로 짜기</b><div>과목·단원·반복 요일을 직접 정해 체크리스트를 만들어요.</div></div></div>
+    <div class="ip-sec"><h4>3. 공부 배분</h4><div class="ip-row">
+      <b>주중</b><div>2과목 — <b>영어 ↔ 수학 격일</b>, <b>국어 → 사회 → 과학 순환</b></div>
+      <b>주말 · 휴일</b><div>2과목 + <b>독서·사설·논술</b> + 이번 주 <b>취약 1과목</b></div>
+      <b>초등</b><div>평일 <b>1시간</b> · 주말·휴일 <b>2시간 30분</b></div>
+      <b>중등</b><div>평일 <b>1시간 45분</b> · 주말·휴일 <b>3시간 30분</b></div>
+      <b>고등</b><div>평일 <b>2시간 45분</b> · 주말·휴일 <b>4시간 30분</b></div>
+    </div></div>
+    <div class="ip-sec"><h4>4. 방학 · 시험 기간</h4><p><b>🗓️ 방학·시험 기간</b> 탭에서 기간을 등록하면 그동안 그 일정대로 공부해요. 시험 기간이 방학·주말·휴일보다 먼저 적용돼요.</p></div>
+    <div class="ip-sec"><h4>5. 오늘의 미션 · 게임 입장 코드</h4><p><b>오늘의 미션</b> 탭에서 할 일을 끝내면 체크해요. 오늘 미션을 <b>100%</b> 채우면 오늘의 <b>게임 입장 코드</b>(JM-MMDD-XXXX)가 열려요.</p></div>
+    <div class="ip-sec"><h4>6. 주간 체크 · 보상 쿠폰</h4><p>이번 주 미션을 <b>80%·8개</b> 넘게 마치면 보상 쿠폰을 받을 수 있어요. 받은 쿠폰은 보상을 줬을 때 <b>사용</b>을 눌러요.</p></div>
+    <div class="ip-sec"><h4>7. 집중 타이머</h4><p><b>오늘의 미션</b> 화면에서 <b>20분·25분</b>을 골라 시작해요. 미션 옆 <b>⏱</b>을 누르면 바로 시작되고 공부 아지트로 이어져요.</p></div>
+    <div class="ip-sec"><h4>8. 공부 아지트 연동</h4><p>공부 아지트에서 <b>요약 → 강의 → 시험 → 오답</b> 4단계를 마치면 오늘 미션이 자동으로 체크돼요.</p></div>
+    <div class="ip-sec"><h4>9. 주간 리포트 · 시험 D-day</h4><p><b>📊 주간 리포트</b>에서 과목별 달성률과 공부·게임 시간 균형을 볼 수 있어요. <b>시험·단원평가 D-day</b>에 날짜와 범위를 넣으면 하루 공부량을 나눠 주고, 전날에는 <b>10분 요약 카드</b>가 열려요.</p></div>
+    <div class="ip-sec"><h4>10. 엄마용 「주간 약점 · 칭찬판」</h4><p><b>마스터 코드</b>를 넣으면 이번 주 많이 틀린 유형과 재민이에게 건네면 좋은 <b>칭찬 한 줄</b>을 볼 수 있어요.</p></div>
 `;
 
   document.getElementById('infoPopup').classList.add('show');
@@ -4471,8 +4440,6 @@ function renderDay(keepMemo){
   renderGameGate(date, st);
   if (keepMemo !== false){
     $('#memoInput').value = state.memos[date] || '';
-    $('#memoHint').textContent = state.memos[date] ? '저장된 메모를 불러왔어요.' : '';
-    $('#memoSavedTag').hidden = true;
   }
   renderQuickAdd(plan);
 }
@@ -4543,7 +4510,7 @@ function renderGameGate(date, st){
     <div class="gg-icon">📅</div>
     <div class="gg-body">
       <div class="gg-title">지금은 ${fmtShort(date)} 화면이에요. 게임 입장 코드는 <b>오늘(${fmtShort(today)})</b> 미션을 100% 완료하면 열려요.</div>
-      <div class="gg-sub">${tg.st.total ? `오늘 미션 ${tg.st.done}/${tg.st.total} 완료 · ${tg.st.pct}%` : '오늘은 아직 미션이 없어요. 미션을 추가하거나 마스터 코드으로 게임을 열 수 있어요.'}</div>
+      <div class="gg-sub">${tg.st.total ? `오늘 미션 ${tg.st.done}/${tg.st.total} 완료 · ${tg.st.pct}%` : '오늘은 아직 미션이 없어요. 미션을 추가하거나 마스터 코드로 게임을 열 수 있어요.'}</div>
       <div class="gg-actions"><button type="button" class="btn sm primary" data-act="today">오늘(${fmtShort(today)}) 미션 보기</button></div>
     </div>
   </div>`;
@@ -4805,7 +4772,7 @@ function periodBannerHtml(plan){
   const eps = (state.examPeriods || []).filter(ep => !(ep.endDate < b.start || ep.prepStart > b.end));
   const vacs = (state.vacations || []).filter(v => !(v.end < b.start || v.start > b.end));
   eps.forEach(ep => {
-    out.push(`<div class="panel" style="border-color:#ffd98a;background:#fffdf5"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:#8a5a06">📝 시험 기간: ${esc(ep.name)} · ${fmtDateKo(ep.prepStart)}~${fmtDateKo(ep.endDate)} — 이 기간은 시험 대비 스케줄(<b>시험 기간 &gt; 방학 &gt; 주말·휴일 &gt; 주중</b>)로 진행돼요.</span><button type="button" class="btn sm no-print" data-act="tab" data-view="period">기간 설정 보기</button></div></div>`);
+    out.push(`<div class="panel" style="border-color:#ffd98a;background:#fffdf5"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:#8a5a06">📝 시험 기간: ${esc(ep.name)} · ${fmtDateKo(ep.prepStart)}~${fmtDateKo(ep.endDate)} — 이 기간은 시험 대비 스케줄로 진행돼요.</span><button type="button" class="btn sm no-print" data-act="tab" data-view="period">기간 설정 보기</button></div></div>`);
   });
   vacs.forEach(v => {
     out.push(`<div class="panel" style="border-color:var(--mint-line);background:#f5fdfa"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:#0c7d68">🏖 방학 기간: ${esc(v.name)} · ${fmtDateKo(v.start)}~${fmtDateKo(v.end)} — 이 기간은 방학 스케줄로 진행돼요.</span><button type="button" class="btn sm no-print" data-act="tab" data-view="period">기간 설정 보기</button></div></div>`);
@@ -4836,13 +4803,13 @@ function renderPeriod(){
   el.innerHTML = `
     <div class="vac-hero">
       <h2>🗓️ 방학 · 시험 기간 설정</h2>
-      <p>기간을 등록하면 그동안 스케줄러와 공부 아지트가 같은 스케줄로 자동 전환돼요. 오늘은 <b>${esc(todayMode.badge)}</b>이에요.</p>
-      <div class="hero-tags"><span>🏖 방학 기간 → 방학 스케줄</span><span>📝 시험 기간 → 시험 대비 D-N</span><span>공부 아지트 자동 연동</span></div>
+      <p>기간을 등록하면 그동안은 등록한 일정대로 공부해요. 오늘은 <b>${esc(todayMode.badge)}</b>이에요.</p>
+      <div class="hero-tags"><span>🏖 방학 기간 → 방학 스케줄</span><span>📝 시험 기간 → 시험 대비 D-N</span><span>공부 아지트와 함께</span></div>
     </div>
-    <div class="priority-note">우선순위: <b>시험 기간 &gt; 방학 &gt; 휴일·주말 &gt; 일반 주중</b>. 날짜가 겹치면 시험 기간이 먼저 적용되고, 그다음 방학 기간이 적용돼요.${overlap ? ' <b style="color:#b45309">⚠ 지금 방학 기간과 시험 기간이 겹치는 날이 있어요 — 겹치는 날은 시험 대비 스케줄로 진행돼요.</b>' : ''}</div>
+    <div class="priority-note">날짜가 겹치면 <b>시험 기간이 방학·주말·휴일보다 먼저</b> 적용돼요.${overlap ? ' <b style="color:#b45309">⚠ 지금 방학 기간과 시험 기간이 겹치는 날이 있어요 — 겹치는 날은 시험 대비 스케줄로 진행돼요.</b>' : ''}</div>
     <div class="period-grid">
       <div class="panel" id="vacPeriodPanel">
-        <div class="panel-head"><div><h2>🏖️ 방학 기간</h2><p class="hint">여러 개 등록할 수 있어요. 기간 안의 날은 자동으로 🏖 방학 스케줄이 돼요.</p></div></div>
+        <div class="panel-head"><div><h2>🏖️ 방학 기간</h2><p class="hint">여러 개 등록할 수 있어요. 기간 안의 날은 🏖 방학 스케줄로 공부해요.</p></div></div>
         <form id="vacForm" class="period-form no-print" autocomplete="off">
           <label>방학 이름<input type="text" id="vacName" maxlength="30" placeholder="예: 겨울방학"></label>
           <label>시작일<input type="date" id="vacStart" value="${todayISO()}"></label>
@@ -4853,7 +4820,7 @@ function renderPeriod(){
         <div class="period-list">${vacListHtml}</div>
       </div>
       <div class="panel" id="examPeriodPanel">
-        <div class="panel-head"><div><h2>📝 시험 기간</h2><p class="hint">시험 날짜별로 칠 과목을 고르면 D-N 자동 집중 스케줄이 만들어져요.</p></div></div>
+        <div class="panel-head"><div><h2>📝 시험 기간</h2><p class="hint">시험 날짜별로 칠 과목을 고르면 시험 대비 스케줄이 만들어져요.</p></div></div>
         <form id="examPeriodForm" autocomplete="off">
           <div class="period-form exam-form no-print">
             <label>시험 이름<input type="text" id="epName" maxlength="40" placeholder="예: 2학기 기말고사"></label>
@@ -4868,10 +4835,7 @@ function renderPeriod(){
         <div class="period-list" style="margin-top:12px">${epListHtml}</div>
       </div>
     </div>
-    <div class="panel">
-      <div class="panel-head"><div><h2>⚙️ 방학·시험 기간과 학습 프로그램 연동</h2></div></div>
-      <p class="hint" style="line-height:1.75">기간이 적용되는 날에는 스케줄러의 오늘 미션과 <b>공부 아지트</b> 상단 배지·오늘 학습 카드·시험 탭 안내가 같은 스케줄(<b>🏖 방학 스케줄</b> 또는 <b>📝 시험 대비 스케줄 D-N</b>)로 함께 바뀝니다. 공부 아지트에서 4단계 학습을 마치면 그 과목 오늘 미션이 그대로 자동 체크돼요.</p>
-    </div>`;
+`;
 }
 
 /* ── 방학 집중 ────────────────────────────────────────────── */
@@ -5093,30 +5057,6 @@ function ttGridHtml(plan){
 
 /* ── 데이터 ───────────────────────────────────────────────── */
 function renderData(){
-  const planKeys = Object.keys(state.plans);
-  const taskCount = planKeys.reduce((n,k)=> n + expandPlan(state.plans[k]).length, 0);
-  const memoCount = Object.keys(state.memos).filter(k=> (state.memos[k]||'').trim()).length;
-  let bytes = 0;
-  try { bytes = new TextEncoder().encode(JSON.stringify(state)).length; } catch(e){ bytes = 0; }
-  const cur = curriculum();
-  $('#dataStats').innerHTML = `
-    <dt>마지막 저장</dt><dd>${state.savedAt ? new Date(state.savedAt).toLocaleString('ko-KR') : '아직 없음'}</dd>
-    ${storageOK ? '' : '<dt>저장 상태</dt><dd style="color:#be123c">⚠ 저장 실패</dd>'}
-    <dt>계획(월)</dt><dd>${planKeys.length}개</dd>
-    <dt>체크 항목</dt><dd>${taskCount}개</dd>
-    <dt>메모</dt><dd>${memoCount}개</dd>
-    <dt>교육과정</dt><dd>${esc(cur.name)} · ${cur.year}년 · ${esc(String(cur.updated||''))}</dd>`;
-  $('#currHint').textContent = `${cur.name} · ${cur.year}년 기준 · 학년 ${GRADE_ORDER.length}개 · ${state.currOverride ? '가져온 교육과정 사용 중' : '기본 내장 데이터'}`;
-  $('#currTable').innerHTML = `<table class="curr-table">
-    <thead><tr><th>학년</th><th>단계</th><th>과목 수</th><th>1학기 단원</th><th>2학기 단원</th><th>과목 목록</th></tr></thead>
-    <tbody>${GRADE_ORDER.map(g=>{
-      const gi = gradeInfo(g);
-      const u1 = sum(gi.subjects.map(s=>((s.units&&s.units[1])||[]).length));
-      const u2 = sum(gi.subjects.map(s=>((s.units&&s.units[2])||[]).length));
-      return `<tr><td class="n">${esc(gi.label || g)}</td><td>${esc(gi.stage||'')}</td>
-        <td class="n">${gi.subjects.length}</td><td class="n">${u1}</td><td class="n">${u2}</td>
-        <td style="font-size:10.5px;color:#5b6a86">${esc(gi.subjects.map(s=>s.name).join(', '))}</td></tr>`;
-    }).join('')}</tbody></table>`;
   try{ renderSyncPanel(); }catch(e){}
 }
 
@@ -5235,7 +5175,7 @@ function setMinutes(mins){
   if (Math.round(Number(mins) || 0) !== presetMin){
     state.prefs.minutes = presetMin;
     save(); renderSettings(); renderMonth();
-    toast(`${PS.label} 추천 시간표는 ${presetLine(PS)}로 자동이에요 ✨`, 'warn', 3600);
+    toast(`${PS.label} 추천 시간표는 ${presetLine(PS)}예요 ✨`, 'warn', 3600);
     return;
   }
   mins = clamp(Math.round(Number(mins) || presetMin), 20, 600);
@@ -5459,24 +5399,24 @@ function exportJSON(withCurriculum){
   }
   const d = new Date();
   const stamp = `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;
-  const name = withCurriculum ? `학습스케줄러_교육과정_${stamp}.json` : `학습스케줄러_백업_${stamp}.json`;
+  const name = withCurriculum ? `공부스케줄러_기록_${stamp}.json` : `공부스케줄러_기록_${stamp}.json`;
   download(name, JSON.stringify(data, null, 2));
-  toast(withCurriculum ? '교육과정 데이터를 내보냈어요.' : '전체 데이터를 내보냈어요.', 'ok');
+  toast('학습 기록을 내보냈어요.', 'ok');
 }
 async function importFile(file){
   if (!file) return;
   try{
     const text = await file.text();
     let data;
-    try { data = JSON.parse(text); } catch(e){ throw new Error('JSON 형식이 아니에요.'); }
+    try { data = JSON.parse(text); } catch(e){ throw new Error('불러올 수 없는 파일이에요.'); }
     if (!data || typeof data !== 'object') throw new Error('파일 내용이 비어 있어요.');
     const isOurs = data.app === APP_ID || (data.plans && typeof data.plans === 'object');
     if (!isOurs) throw new Error('재민이의 공부 스케줄러에서 내보낸 파일이 아니에요.');
     const planCount = data.plans ? Object.keys(data.plans).length : 0;
     const withCurr = !!($('#chkCurrImport') && $('#chkCurrImport').checked) && data.curriculum && data.curriculum.grades;
-    const ok = await askConfirm('JSON 가져오기',
-      `계획 ${planCount}개${data.memos ? ', 메모 ' + Object.keys(data.memos).length + '개' : ''}${withCurr ? ', 교육과정 데이터' : ''}를 가져옵니다.\n지금 저장된 계획·체크 기록은 파일 내용으로 바뀝니다.`,
-      '가져오기');
+    const ok = await askConfirm('기록 불러오기',
+      `계획 ${planCount}개${data.memos ? ', 메모 ' + Object.keys(data.memos).length + '개' : ''}를 불러와요.\n지금 저장된 계획·체크 기록은 불러온 내용으로 바뀌어요.`,
+      '불러오기');
     if (!ok) return;
     if (data.plans && typeof data.plans === 'object'){
       state.plans = {};
@@ -5521,10 +5461,10 @@ async function importFile(file){
     resetGroupForm();
     buildStaticOptions();
     renderAll();
-    toast(`가져왔어요 · 계획 ${planCount}개${withCurr ? ' · 교육과정 포함' : ''}`, 'ok');
+    toast(`불러왔어요 · 계획 ${planCount}개`, 'ok');
   }catch(e){
     console.warn(e);
-    toast('가져오지 못했어요: ' + (e.message || '알 수 없는 오류'), 'err');
+    toast('불러오지 못했어요. 파일을 확인해 주세요.', 'err');
   }
 }
 
@@ -5686,14 +5626,14 @@ document.addEventListener('click', async (e) => {
     case 'import-json': $('#fileInput').click(); break;
     case 'reset-curriculum': {
       if (!state.currOverride){ toast('이미 기본 교육과정을 쓰고 있어요.', 'warn'); break; }
-      const ok = await askConfirm('교육과정 초기화', '가져온 교육과정 데이터를 지우고 앱에 내장된 2022 개정 교육과정으로 돌아갑니다.', '초기화');
+      const ok = await askConfirm('교육과정 초기화', '가져온 교육과정을 지우고 기본 교육과정으로 돌아갑니다.', '초기화');
       if (!ok) return;
       state.currOverride = null; save(); renderAll();
       toast('기본 교육과정으로 돌아왔어요.', 'ok');
       break;
     }
     case 'reset-all': {
-      const ok = await askConfirm('모든 데이터 삭제', '계획·체크 기록·메모·가져온 교육과정이 모두 지워집니다. 되돌릴 수 없어요.\n먼저 JSON으로 내보내 두는 것을 권해요.', '모두 삭제', true);
+      const ok = await askConfirm('기록 초기화', '학습 계획·체크 기록·메모가 모두 지워져요. 되돌릴 수 없어요.\n먼저 기록을 내보내 두면 안전해요.', '모두 지우기', true);
       if (!ok) return;
       try { localStorage.removeItem(LS_KEY); } catch(e){}
       state = defaultState();
@@ -5702,7 +5642,7 @@ document.addEventListener('click', async (e) => {
       save();
       resetGroupForm();
       renderAll();
-      toast('모든 데이터를 지우고 처음 상태로 돌아왔어요.', 'ok');
+      toast('모든 기록을 지우고 처음 상태로 돌아왔어요.', 'ok');
       break;
     }
   }
@@ -5788,11 +5728,6 @@ document.addEventListener('input', (e) => {
     memoTimer = setTimeout(() => {
       if (val.trim()) state.memos[date] = val; else delete state.memos[date];
       save();
-      if (t.id === 'memoInput'){
-        $('#memoSavedTag').hidden = false;
-        $('#memoHint').textContent = `저장됨 · ${new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'})}`;
-        setTimeout(()=>{ const tag = $('#memoSavedTag'); if (tag) tag.hidden = true; }, 1500);
-      }
     }, 350);
   }
 });
@@ -5901,9 +5836,9 @@ function init(){
   startTimerLoop();
   try{ if (window.STUDY_SYNC && STUDY_SYNC.requestPush) STUDY_SYNC.requestPush({source:'planner', reason:'boot', weeklyFn:weeklyForSync}); }catch(e){}
   if (dayWasStale) save();
-  if (!storageOK) toast('이 브라우저에서는 저장이 막혀 있어요. 미리 백업해 주세요.', 'err');
+  if (!storageOK) toast('지금은 기록을 저장할 수 없어요. 화면을 끄기 전에 기록을 내보내 두세요.', 'err');
   else if (dayWasStale) toast(`오늘(${fmtShort(todayISO())}) 날짜로 맞췄어요. 오늘 미션을 확인해 보세요!`, 'ok');
-  else if (!synced.checked) toast('안녕하세요! 학년·학기·월을 고르면 오늘의 미션이 자동으로 만들어져요 🦉', 'ok');
+  else if (!synced.checked) toast('안녕하세요! 학년·학기·월을 고르면 오늘의 미션이 준비돼요 🦉', 'ok');
   /* 오늘 미션을 100% 마쳤다면 게임 입장 코드 팝업을 바로 보여 줍니다. */
   if (todayGateStats().complete) setTimeout(() => showGatePopup(), 450);
 }
@@ -5923,7 +5858,7 @@ init();
       if (shown) return; shown = true;
       var b = document.createElement('button');
       b.type = 'button';
-      b.textContent = '🔄 새 버전이 준비됐어요 · 새로고침';
+      b.textContent = '🔄 새로운 내용이 준비됐어요 · 새로고침';
       b.setAttribute('style', [
         'position:fixed','right:12px','bottom:calc(12px + env(safe-area-inset-bottom))',
         'z-index:2147483000','border:0','border-radius:999px','padding:11px 15px',

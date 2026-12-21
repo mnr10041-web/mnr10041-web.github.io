@@ -34,8 +34,8 @@
   var GRADE_LABEL = { elem13: '초1~3', elem46: '초4~6', mid13: '중1~3', high13: '고1~3' };
   var SOURCE_FILTERS = [
     { id: 'all', label: '전체' },
-    { id: 'self', label: '⭐ 자체 영상 (오프라인·외부이동 0)' },
-    { id: 'embed', label: '🌐 공식 임베드' }
+    { id: 'self', label: '⭐ 학습 영상' },
+    { id: 'embed', label: '🌐 유튜브 영상' }
   ];
 
   /* ── 주제별 지연 로드 메타 ──────────────────────────────
@@ -132,7 +132,7 @@
     RR(c, 0, 0, W, 46, 0, 'rgba(255,255,255,.72)');
     CI(c, 30, 23, 7, accent || '#5b6ff0');
     T(c, label, 46, 24, 18, '#475569', 800, 'left');
-    T(c, '공부 아지트 자체 제작', W - 24, 24, 14, '#8592ab', 700, 'right');
+    T(c, '공부 아지트', W - 24, 24, 14, '#8592ab', 700, 'right');
   }
   function capBar(c, text) {
     RR(c, 24, H - 70, W - 48, 48, 16, 'rgba(255,255,255,.88)', '#ffffff', 1);
@@ -180,7 +180,7 @@
         if (opts.dark) {
           RR(c, 0, 0, W, 46, 0, 'rgba(15,23,42,.55)');
           CI(c, 30, 23, 7, opts.accent || '#fbbf24'); T(c, title, 46, 24, 18, '#e2e8f0', 800, 'left');
-          T(c, '공부 아지트 자체 제작', W - 24, 24, 14, '#94a3b8', 700, 'right');
+          T(c, '공부 아지트', W - 24, 24, 14, '#94a3b8', 700, 'right');
           for (var k = 0; k < 46; k++) { var sx = (k * 137) % W, sy = 60 + (k * 89) % (H - 80); c.save(); c.globalAlpha = (0.35 + 0.35 * Math.sin(t * 2 + k)) * 0.8 + 0.2; CI(c, sx, sy, (k % 3) ? 1.3 : 2.2, '#e0e7ff'); c.restore(); }
           CI(c, 110, 110, 120, 'rgba(255,255,255,.05)'); CI(c, 870, 470, 150, 'rgba(251,191,36,.07)');
           var scd = 0.86 + 0.14 * pop(u * 4);
@@ -756,7 +756,7 @@
     function topBarDark(c, label) {
       RR(c, 0, 0, W, 46, 0, 'rgba(15,23,42,.55)');
       CI(c, 30, 23, 7, accent); T(c, label, 46, 24, 18, '#e2e8f0', 800, 'left');
-      T(c, '공부 아지트 자체 제작', W - 24, 24, 14, '#94a3b8', 700, 'right');
+      T(c, '공부 아지트', W - 24, 24, 14, '#94a3b8', 700, 'right');
     }
     return {
       id: 'sv_solar', title: '태양계 8개 행성 여행', topic: 'sci_space', grades: ['elem46'],
@@ -811,7 +811,7 @@
     function topDark(c, label) {
       RR(c, 0, 0, W, 46, 0, 'rgba(15,23,42,.55)');
       CI(c, 30, 23, 7, accent); T(c, label, 46, 24, 18, '#e2e8f0', 800, 'left');
-      T(c, '공부 아지트 자체 제작', W - 24, 24, 14, '#94a3b8', 700, 'right');
+      T(c, '공부 아지트', W - 24, 24, 14, '#94a3b8', 700, 'right');
     }
     function moonPhase(c, x, y, r, p) {
       p = ((p % 1) + 1) % 1;
@@ -1155,7 +1155,7 @@
   SELF.forEach(function (v) {
     v.kind = 'self';
     v.dur = v.scenes.reduce(function (a, s) { return a + s.dur; }, 0);
-    v.ch = '공부 아지트 자체 제작';
+    v.ch = '공부 아지트';
     ALL[v.id] = v;
     selfByTopic[v.topic] = (selfByTopic[v.topic] || 0) + 1;
     selfBySub[TOPICS[v.topic].sub] = (selfBySub[TOPICS[v.topic].sub] || 0) + 1;
@@ -1304,7 +1304,7 @@
     if (v.kind === 'self') {
       thumb = '<div class="vid-thumb" style="background:linear-gradient(135deg,' + v.c1 + ',' + v.c2 + ')">' +
         '<span class="big">' + v.emoji + '</span>' +
-        '<span class="vid-badge self">자체 제작 · ' + fmtTime(v.dur) + '</span>' +
+        '<span class="vid-badge self">' + fmtTime(v.dur) + '</span>' +
         '<span class="vid-playic">▶</span></div>';
     } else {
       thumb = '<div class="vid-thumb" style="background:linear-gradient(135deg,#28345c,#4a3b7a)">' +
@@ -1610,8 +1610,8 @@
       '</div>';
 
     if (showSelf) {
-      html += '<div class="vid-sec-head"><h3>⭐ 자체 제작 학습 영상</h3><span class="tiny muted">' + selfList.length + '편</span></div>';
-      html += selfList.length ? '<div class="vid-grid">' + selfList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 자체 제작 영상이 없어요.</div>';
+      html += '<div class="vid-sec-head"><h3>⭐ 학습 영상</h3><span class="tiny muted">' + selfList.length + '편</span></div>';
+      html += selfList.length ? '<div class="vid-grid">' + selfList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 학습 영상이 없어요.</div>';
     }
     if (showEmb) {
       if (embMode === 'landing') {
@@ -1711,12 +1711,12 @@
     if (!v || !(v.cc || (v.sum && v.sum.length))) return '';
     var lines = (v.sum && v.sum.length) ? v.sum : (v.desc ? [v.desc] : []);
     if (!lines.length) return '';
-    var subLabel = v.sub === 'official' ? '공식 한국어 자막' : (v.sub === 'auto' ? '한국어 자동 번역 자막' : '한국어 자막 기본 켜짐');
+    var subLabel = '한국어 자막';
     return '<section class="sv-subbar" id="svSubBar" aria-label="한글 자막 · 핵심 요약">' +
       '<div class="sv-subbar-head"><span class="sv-subbar-title">🇰🇷 한글 자막 · 핵심 요약</span>' +
         '<span class="sv-subbar-pill">🔤 ' + esc(subLabel) + '</span></div>' +
       '<ul class="sv-subbar-list">' + lines.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
-      '<div class="sv-subbar-foot">영어 음성 영상이라 유튜브 한국어 자막과 함께 아래 요약을 바로 읽을 수 있어요.</div>' +
+      '<div class="sv-subbar-foot">영상을 보며 핵심 요약을 함께 읽어 보세요.</div>' +
       '</section>';
   }
   function descHtml(v, extra) {
@@ -1726,13 +1726,13 @@
     var serPill = v.series ? '<span class="vid-pill series">📺 ' + esc(v.series) + (v.epLabel ? ' ' + esc(v.epLabel) : (v.ep ? ' ' + v.ep + '화' : '')) + '</span>' : '';
     return '<div class="card pad vid-desc">' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><span class="vid-pill">' + t.icon + ' ' + esc(t.label) + '</span>' + grades + subPill + serPill +
-      (v.kind === 'self' ? '<span class="pill teal">자체 제작 · ' + fmtTime(v.dur) + '</span>' : '<span class="pill blue">' + esc(v.ch) + '</span>') + '</div>' +
+      (v.kind === 'self' ? '<span class="pill teal">⏱ ' + fmtTime(v.dur) + '</span>' : '<span class="pill blue">' + esc(v.ch) + '</span>') + '</div>' +
       '<b style="font-size:15px">' + esc(v.title) + '</b>' +
       '<div class="small muted" style="margin-top:4px">' + esc(v.desc || '') + '</div>' + (extra || '') + '</div>';
   }
   function backRowHtml(v) {
     return '<div class="vid-backrow"><button type="button" class="btn sm" id="svBack">← 동영상 목록</button><div class="grow"></div>' +
-      (v.kind === 'self' ? '<span class="pill teal">자체 제작 · ' + fmtTime(v.dur) + '</span>' : '<span class="pill blue">' + esc(v.ch) + '</span>') + '</div>';
+      (v.kind === 'self' ? '<span class="pill teal">⏱ ' + fmtTime(v.dur) + '</span>' : '<span class="pill blue">' + esc(v.ch) + '</span>') + '</div>';
   }
   function controlBarHtml() {
     return '<div class="vid-ctrls">' +
@@ -1945,9 +1945,9 @@
           '<div id="svYtHost"></div>' +
           '<div class="vid-cover" id="svYtCover" role="button" tabindex="0" aria-label="재생 또는 일시정지"></div>' +
           '<div class="vid-bigplay" id="svBigPlay" aria-hidden="true">▶</div>' +
-          '<div class="vid-loading" id="svLoading">유튜브 플레이어를 불러오는 중…</div>' +
+          '<div class="vid-loading" id="svLoading">영상을 준비하는 중…</div>' +
           '<div class="vid-fallback" id="svFallback" hidden><div class="msg" id="svFallbackMsg"></div>' +
-            '<button class="vid-cbtn primary" id="svFallbackBtn" type="button">⭐ 자체 제작 학습 영상 보기</button></div>' +
+            '<button class="vid-cbtn primary" id="svFallbackBtn" type="button">⭐ 다른 학습 영상 보기</button></div>' +
         '</div>' + controlBarHtml() +
       '</div>' + subBarHtml(v) + descHtml(v) +
       '<div id="svRelated">' + relatedHtml(v) + '</div></div>';
@@ -1987,7 +1987,7 @@
       paint();
     }
     function failMsg() {
-      return '이 영상은 지금 앱 안에서 재생할 수 없어요. 대신 앱에서 바로 재생되는 자체 제작 학습 영상을 추천해요!';
+      return '이 영상은 지금 재생할 수 없어요. 바로 볼 수 있는 다른 학습 영상을 추천해요!';
     }
     function toggle() {
       if (st.failed) return;
@@ -2063,7 +2063,7 @@
       }, 250);
     }).catch(function () {
       ytApiPromise = null;
-      showFallback('지금은 유튜브 플레이어를 불러오지 못했어요. 대신 앱 안에서 바로 재생되는 자체 제작 학습 영상을 추천해요!');
+      showFallback('지금은 영상을 불러오지 못했어요. 바로 볼 수 있는 다른 학습 영상을 추천해요!');
     });
 
     activePlayer = {
