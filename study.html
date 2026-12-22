@@ -1435,6 +1435,9 @@ body.sv-fs-lock{overflow:hidden}
 .exam-sched-note .esn-line{font-size:12px;font-weight:700;color:var(--ink2);margin-top:3px}
 .exam-sched-note .esn-pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;align-items:center}
 @media print{.sched-strip-wrap,.today-sched,.exam-sched-note{display:none !important}}
+.sched-complete{margin-top:10px;padding:9px 12px;border-radius:12px;background:#eafaf3;border:1px solid #b7ebd4;color:#0a6b53;font-weight:800}
+.sched-complete b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em;color:#0b3d2e}
+.ss-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -2594,7 +2597,13 @@ function recordStudyCompletion(subject, kind, label, opts){
 /* ── 스케줄러(planner.html) 배분·방학·시험 기간 연동 ─────────────
    같은 사이트의 ‘재민이의 공부 스케줄러’가 저장한 study-scheduler.state.v1과
    오늘 스케줄 스냅샷(jaemin_schedule_today_v1)을 읽어, 상단 배지·오늘 학습 카드·
-   시험 탭 안내를 스케줄러의 오늘 미션과 똑같이 보여 줍니다. */
+   시험 탭 안내를 스케줄러의 오늘 미션과 똑같이 보여 줍니다.
+   · 주중(월~금): 영어↔수학 격일 + 국어→사회→과학 순환 2과목
+   · 주말·휴일: 서로 다른 3과목 + 독서·사설·논술 + 📞 영어 통화 (5항목)
+   · 방학 주중: 주중 스케줄 2과목 + 독서·사설·논술 + 📞 영어 통화 (4항목)
+   · 방학 주말·휴일: 주말 스케줄 3과목 + 독서·사설·논술 + 📞 영어 통화 + 🎬 동영상 3개 (6항목)
+   · 방학 기간·시험 기간을 등록하면 그 기간은 해당 스케줄로 진행되고,
+     오늘 미션을 100% 마치면 스케줄러·게임과 같은 입장 코드(JM-MMDD-XXXX)가 열립니다. */
 var PLANNER_KEY='study-scheduler.state.v1';
 var SCHED_SHARE_KEY='jaemin_schedule_today_v1';
 var STUDY_FAMILY_NORM={
@@ -2602,9 +2611,32 @@ var STUDY_FAMILY_NORM={
   '수학':['수학','공통수학','대수','미적분Ⅰ','미적분Ⅱ','기하','확률과통계'],
   '영어':['영어','공통영어','영어Ⅰ','영어Ⅱ','영어독해와작문','영어권문화'],
   '사회':['사회','통합사회','한국지리','세계지리','세계사','동아시아사','경제','정치와법','사회문화','한국사','역사','생활과윤리','윤리와사상','사회문제탐구'],
-  '과학':['과학','통합과학','물리학Ⅰ','물리학Ⅱ','화학Ⅰ','화학Ⅱ','생명과학Ⅰ','생명과학Ⅱ','지구과학Ⅰ','지구과학Ⅱ','과학탐구실험']
+  '과학':['과학','통합과학','물리학Ⅰ','물리학Ⅱ','화학Ⅰ','화학Ⅱ','생명과학Ⅰ','생명과학Ⅱ','지구과학Ⅰ','지구과학Ⅱ','과학탐구실험'],
+  '통합교과':['통합교과','통합교과(봄·여름)','통합교과(가을·겨울)']
 };
-var STUDY_FAM_SID={ '국어':'kor', '수학':'math', '영어':'eng', '사회':'soc', '과학':'sci' };
+var STUDY_FAM_SID={ '국어':'kor', '수학':'math', '영어':'eng', '사회':'soc', '과학':'sci', '통합교과':'life' };
+/* 스케줄러(planner.html)와 같은 공휴일 표 — 주말·휴일 배지와 오늘 미션을 똑같이 맞춥니다. */
+var STUDY_HOLIDAYS={
+  '2026-01-01':'신정','2026-02-16':'설날 연휴','2026-02-17':'설날','2026-02-18':'설날 연휴',
+  '2026-03-01':'삼일절','2026-03-02':'대체공휴일(삼일절)','2026-05-01':'노동절','2026-05-05':'어린이날',
+  '2026-05-24':'부처님오신날','2026-05-25':'대체공휴일(부처님오신날)','2026-06-03':'전국동시지방선거',
+  '2026-06-06':'현충일','2026-07-17':'제헌절','2026-08-15':'광복절','2026-08-17':'대체공휴일(광복절)',
+  '2026-09-24':'추석 연휴','2026-09-25':'추석','2026-09-26':'추석 연휴','2026-10-03':'개천절',
+  '2026-10-05':'대체공휴일(개천절)','2026-10-09':'한글날','2026-12-25':'성탄절',
+  '2027-01-01':'신정','2027-02-06':'설날 연휴','2027-02-07':'설날','2027-02-08':'설날 연휴','2027-02-09':'대체공휴일(설날)',
+  '2027-03-01':'삼일절','2027-05-01':'노동절','2027-05-03':'대체공휴일(노동절)','2027-05-05':'어린이날','2027-05-13':'부처님오신날',
+  '2027-06-06':'현충일','2027-07-17':'제헌절','2027-07-19':'대체공휴일(제헌절)','2027-08-15':'광복절','2027-08-16':'대체공휴일(광복절)',
+  '2027-09-14':'추석 연휴','2027-09-15':'추석','2027-09-16':'추석 연휴','2027-10-03':'개천절','2027-10-04':'대체공휴일(개천절)',
+  '2027-10-09':'한글날','2027-10-11':'대체공휴일(한글날)','2027-12-25':'성탄절','2027-12-27':'대체공휴일(성탄절)'
+};
+function studyHolidayName(dateISO){ return STUDY_HOLIDAYS[dateISO]||''; }
+/* 스케줄러(planner.html)·게임(game.html)과 100% 같은 오늘 게임 입장 코드 (JM-MMDD-XXXX) */
+function studyEntryCode(dateISO){
+  var s='JAEMIN_POKE_2026:'+dateISO, h=2166136261, i;
+  for(i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+  var digits=String(dateISO).replace(/-/g,'').slice(4,8)||'0000';
+  return 'JM-'+digits+'-'+('0000'+(h%10000)).slice(-4);
+}
 function schedNorm(name){ return String(name==null?'':name).replace(/\s+/g,'').replace(/[·・.\-]/g,'').toLowerCase(); }
 function subjectFamilyName(name){
   var n=schedNorm(name); if(!n) return '';
@@ -2632,11 +2664,24 @@ function dayOfLocalIso(iso){
 }
 function mergeTodayCompletions(tasks, dateISO){
   if(!tasks || !tasks.length) return;
-  var arr=todayCompletions().filter(function(c){ return c && c.kind==='unit4'; });
-  if(!arr.length) return;
+  var db=readStudyShare();
+  var all=Array.isArray(db.days[dateISO]) ? db.days[dateISO] : [];
+  if(!all.length) return;
+  var arr=all.filter(function(c){ return c && c.kind==='unit4'; });
   var doneFams={};
   arr.forEach(function(c){ var f=subjectFamilyName(c.subject)||subjectFamilyName(c.subjectName||''); if(f) doneFams[f]=true; });
-  tasks.forEach(function(t){ if(!t.done && t.kind!=='exam-done' && doneFams[subjectFamilyName(t.subject)]) t.done=true; });
+  var hasEssay=all.some(function(c){ return c && c.kind==='essay'; });
+  var hasPhone=all.some(function(c){ return c && c.kind==='phone'; });
+  var vidSet={};
+  all.forEach(function(c){ if(c && c.kind==='video'){ vidSet[String(c.label||c.id||c.subject||'video')]=true; } });
+  var videoCount=Object.keys(vidSet).length;
+  tasks.forEach(function(t){
+    if(t.done) return;
+    if(t.kind==='reading'){ if(hasEssay) t.done=true; return; }
+    if(t.kind==='phone'){ if(hasPhone) t.done=true; return; }
+    if(t.kind==='video'){ if(videoCount>=3) t.done=true; return; }
+    if(t.kind!=='exam-done' && doneFams[subjectFamilyName(t.subject)]) t.done=true;
+  });
 }
 function studyPlannerContext(dateISO){
   dateISO=dateISO||todayStr();
@@ -2690,7 +2735,11 @@ function studyPlannerContext(dateISO){
     var vac=null;
     (st.vacations||[]).forEach(function(v){ if(v && v.start<=tday && tday<=v.end && !vac) vac=v; });
     if(vac){ out.mode='vacation'; out.name=vac.name; out.badge='🏖 방학 스케줄 · '+vac.name; }
-    else if(isoWeekdayOf(tday)===0 || isoWeekdayOf(tday)===6){ out.mode='rest'; out.badge='🌤 주말·휴일 스케줄'; }
+    else if(term==='여름방학' || term==='겨울방학'){ out.mode='vacation'; out.name=term; out.badge='🏖 방학 스케줄 · '+term; }
+    else if(isoWeekdayOf(tday)===0 || isoWeekdayOf(tday)===6 || studyHolidayName(tday)){
+      var hn=studyHolidayName(tday);
+      out.mode='rest'; out.badge='🌤 '+(hn?('휴일('+hn+')'):'주말')+' 스케줄';
+    }
     else { out.mode='weekday'; out.badge='📚 주중 스케줄'; }
   }
   out.focusSubjects=[];
@@ -2711,9 +2760,11 @@ function schedBannerHtml(){
   var focus=(ctx.focusSubjects && ctx.focusSubjects.length) ? (' · 오늘 집중: <b>'+esc(ctx.focusSubjects.join(' · '))+'</b>') : '';
   var doneN=(ctx.tasks||[]).filter(function(t){ return t.done; }).length;
   var totalMin=(ctx.tasks||[]).reduce(function(a,t){ return a+(Number(t.minutes)||0); },0);
-  return '<div class="sched-strip '+cls+'" id="studySchedStrip" data-sched-mode="'+cls+'">'+
+  var allDone=!!(ctx.tasks&&ctx.tasks.length&&doneN===ctx.tasks.length);
+  var codeHtml=allDone ? (' · 🎮 입장 코드 <b class="ss-code">'+esc(studyEntryCode(todayStr()))+'</b>') : '';
+  return '<div class="sched-strip '+cls+'" id="studySchedStrip" data-sched-mode="'+cls+'"'+(allDone?' data-sched-complete="1"':'')+'>'+
     '<span class="ss-badge">'+esc(ctx.badge)+'</span>'+
-    ((ctx.tasks&&ctx.tasks.length)?('<span class="ss-meta">오늘 미션 <b>'+doneN+'/'+ctx.tasks.length+'</b> · '+totalMin+'분'+focus+'</span>'):'')+
+    ((ctx.tasks&&ctx.tasks.length)?('<span class="ss-meta">오늘 미션 <b>'+doneN+'/'+ctx.tasks.length+'</b> · '+totalMin+'분'+focus+codeHtml+'</span>'):'')+
     '<a class="ss-link" href="./planner.html" target="_blank" rel="noopener">스케줄러에서 보기 →</a>'+
     '</div>';
 }
@@ -2735,15 +2786,27 @@ function todayScheduleCardHtml(){
   var cls=ctx.mode;
   var subs=curSubjects();
   var rows=(ctx.tasks||[]).map(function(t){
-    var fam=subjectFamilyName(t.subject);
-    var sid=STUDY_FAM_SID[fam]||'';
-    var has=sid && subs.some(function(x){ return x.id===sid; });
-    var act=has ? ('<button type="button" class="btn sm ss-go" data-sched-go="'+sid+'">📖 공부하기</button>') : '';
-    return '<div class="sched-task'+(t.done?' done':'')+'">'+
+    var act='';
+    if(t.kind==='phone'){
+      act='<button type="button" class="btn sm ss-go" data-sched-tab="phone">📞 전화하기</button>';
+    } else if(t.kind==='reading'){
+      act='<button type="button" class="btn sm ss-go" data-sched-tab="reading">✍️ 독서·논술</button>';
+    } else if(t.kind==='video'){
+      act='<button type="button" class="btn sm ss-go" data-sched-tab="videos">🎬 동영상 보기</button>';
+    } else {
+      var fam=subjectFamilyName(t.subject);
+      var sid=STUDY_FAM_SID[fam]||'';
+      var has=sid && subs.some(function(x){ return x.id===sid; });
+      act=has ? ('<button type="button" class="btn sm ss-go" data-sched-go="'+sid+'">📖 공부하기</button>') : '';
+    }
+    return '<div class="sched-task'+(t.done?' done':'')+'" data-sched-kind="'+esc(t.kind||'new')+'">'+
       '<span class="st-check" aria-hidden="true">'+(t.done?'✅':'⬜')+'</span>'+
       '<div class="st-main"><div class="st-title">'+esc(t.subject)+' <span class="st-min">'+esc(String(t.minutes||0))+'분</span></div>'+
       '<div class="st-sub">'+esc(t.unit||'')+(t.amount?' · '+esc(t.amount):'')+'</div></div>'+act+'</div>';
   }).join('');
+  var doneN=(ctx.tasks||[]).filter(function(t){ return t.done; }).length;
+  var allDone=!!(ctx.tasks && ctx.tasks.length && doneN===ctx.tasks.length);
+  var doneLine=allDone ? ('<div class="sched-complete small" data-sched-complete="1">🎉 오늘 미션 '+doneN+'/'+ctx.tasks.length+' 100% 완료! 게임 입장 코드 <b>'+esc(studyEntryCode(todayStr()))+'</b></div>') : '';
   var focus=(ctx.focusSubjects && ctx.focusSubjects.length) ? (' · 오늘 집중: <b>'+esc(ctx.focusSubjects.join(' · '))+'</b>') : '';
   var ico=(cls==='exam'?'📝':cls==='vacation'?'🏖':'🗓️');
   return '<div class="today-sched '+cls+'" id="todaySchedCard" data-sched-mode="'+cls+'">'+
@@ -2752,6 +2815,7 @@ function todayScheduleCardHtml(){
     '<div class="b7-sub">'+esc(todayStr())+focus+' · 스케줄러 오늘 미션과 같은 내용이에요.</div></div>'+
     '<span class="spacer"></span><a class="btn sm" href="./planner.html" target="_blank" rel="noopener">스케줄러 열기</a></div>'+
     (rows?'<div class="sched-tasks">'+rows+'</div>':'<div class="small muted" style="margin-top:6px">스케줄러에서 오늘 진도표를 만들면 여기에 오늘 미션이 표시돼요.</div>')+
+    doneLine+
     '</div>';
 }
 function examScheduleNoteHtml(){
@@ -4250,7 +4314,7 @@ function openGuideModal(){
       '<p>탭은 위 줄 <b>1~5번</b>·아래 줄 <b>6~10번</b> 두 줄이에요. <b>▾ 탭 메뉴 펼치기</b>를 누르면 6~10번 탭이 열려요.</p>' +
       '<div class="guide-tab">' + guideTabs + '</div></div>' +
     '<div class="guide-sec"><h4>3. 오늘의 4단계</h4>' +
-      '<p><b>① 단원 요약 → ② 강의 끝까지 → ③ 시험 채점 → ④ 오늘 오답 해결</b> 네 단계를 모두 마치면 스케줄러의 오늘 미션이 완료돼요. <b>🗓️ 방학·시험 기간</b>에 등록한 기간에는 같은 스케줄로 공부해요.</p></div>' +
+      '<p><b>① 단원 요약 → ② 강의 끝까지 → ③ 시험 채점 → ④ 오늘 오답 해결</b> 네 단계를 모두 마치면 그 과목 미션이 완료돼요. <b>독서&사설&논술</b> 저장 → 독서·논술, <b>영어전화</b> 통화 → 📞 영어 통화, <b>동영상</b> 3편 시청 → 🎬 동영상 3개 미션이 자동 체크되고, 오늘 미션을 100% 마치면 게임 입장 코드가 열려요. <b>🗓️ 방학·시험 기간</b>에 등록한 기간에는 같은 스케줄로 공부해요.</p></div>' +
     '<div class="guide-sec"><h4>4. 공부 파트너 · 콤보</h4>' +
       '<ol><li>문제를 맞히면 <b>콤보</b>가 쌓이고, 정답과 오답 해결로 머리 위 <b>파트너</b>(알 → 새싹 → 성장 → 완성)가 자라요.</li>' +
       '<li>하루 목표 정답 수를 채우면 출석 달력에 <b>불꽃</b>이 켜져요.</li></ol></div>' +
@@ -5335,6 +5399,10 @@ function renderSummary(body){
       var sid=b.getAttribute('data-sched-go');
       if(curSubjects().some(function(x){ return x.id===sid; })){ v.subj=sid; v.unit=null; renderTab(); try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){} }
       else toast('이 학년에는 해당 과목이 없어요.', 2400);
+    }); });
+    $$('[data-sched-tab]', root).forEach(function(b){ b.addEventListener('click', function(){
+      var tid=b.getAttribute('data-sched-tab');
+      if(tid==='phone' || tid==='reading' || tid==='videos') setTab(tid);
     }); });
     $$('[data-s-sem]', root).forEach(function(b){ b.addEventListener('click', function(){ v.sem=b.getAttribute('data-s-sem'); v.unit=null; renderTab(); }); });
     $$('[data-s-unit]', root).forEach(function(b){ b.addEventListener('click', function(){ v.unit=b.getAttribute('data-s-unit'); renderTab(); }); });

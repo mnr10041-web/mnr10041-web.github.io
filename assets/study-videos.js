@@ -1298,6 +1298,30 @@
   var activePlayer = null;
   var bodyRef = null;
 
+  /* ── 오늘 동영상 시청 완료 기록 (공부 스케줄러의 🎬 동영상 3개 미션 연동) ──
+     영상을 끝까지 보면 공부 아지트 기록(jaemin_study_completions_v1)에 kind:'video'로 남기고,
+     오늘 서로 다른 영상 3편을 보면 스케줄러의 '동영상 3개' 미션이 자동 체크됩니다. */
+  function reportVideoWatched(v) {
+    try {
+      if (!v || !v.id) return false;
+      if (typeof recordStudyCompletion !== 'function') return false;
+      var label = String(v.id) + '|' + String(v.title || '');
+      var ok = recordStudyCompletion('동영상', 'video', label);
+      if (ok && typeof toast === 'function') {
+        var n = 0;
+        try {
+          var db = JSON.parse(localStorage.getItem('jaemin_study_completions_v1') || 'null') || { days:{} };
+          var day = (typeof todayStr === 'function') ? todayStr() : new Date().toISOString().slice(0,10);
+          var arr = (db.days && db.days[day]) || [];
+          var seen = {}; arr.forEach(function (c) { if (c && c.kind === 'video') seen[String(c.label || c.id || '')] = true; });
+          n = Object.keys(seen).length;
+        } catch (e) {}
+        toast(n >= 3 ? ('🎬 오늘 동영상 ' + n + '편 시청 완료! 스케줄러의 동영상 3개 미션이 체크돼요.') : ('🎬 동영상 1편을 끝까지 봤어요! 오늘 3편을 보면 동영상 미션이 체크돼요. (' + n + '/3)'), 'ok');
+      }
+      return ok;
+    } catch (e) { return false; }
+  }
+
   function stopPlayer() {
     if (activePlayer) {
       try { activePlayer.destroy(); } catch (e) {}
@@ -1910,6 +1934,7 @@
     var bigPlay = body.querySelector('#svBigPlay');
     var total = v.dur;
     var st = { t: 0, playing: false, sound: true, raf: null, last: 0, sceneIdx: -1, dragging: false, ended: false };
+    var videoReported = false;
     var audioCtx = null, nextBeat = 0;
 
     range.max = String(total); range.step = '0.05'; range.value = '0';
@@ -1968,7 +1993,7 @@
       if (!st.playing) return;
       var dt = Math.min(0.1, (now - st.last) / 1000); st.last = now;
       st.t += dt;
-      if (st.t >= total) { st.t = total; st.playing = false; st.ended = true; paintTime(); draw(); paintButtons(); speakStop(); return; }
+      if (st.t >= total) { st.t = total; st.playing = false; st.ended = true; paintTime(); draw(); paintButtons(); speakStop(); if (!videoReported) { videoReported = true; reportVideoWatched(v); } return; }
       var idx = draw();
       if (idx !== st.sceneIdx) { st.sceneIdx = idx; narrate(idx); }
       beat();
@@ -2088,6 +2113,7 @@
     var ccMode = ccKind === 'ko' ? 'ko' : 'off';  /* 자막 토글: 끔 → 영어 → 한글 → 끔 */
     var ccBtn = body.querySelector('#svCc');
     var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false, cueIdx: -1 };
+    var videoReported = false;
     /* 구간별 한글 해석 자막(cues) — 있는 영상만 활성, 없으면 아래 함수들이 전부 no-op */
     var cueList = cueListOf(v);
     var cueBar = body.querySelector('#svSubBar'), cueChEl = body.querySelector('#svCueCh'),
@@ -2256,6 +2282,7 @@
               if (st.destroyed) return;
               st.playing = (ev.data === 1);
               try { if (ev.data === 5) { st.dur = ev.target.getDuration() || st.dur; } } catch (e) {}
+              if (ev.data === 0 && !videoReported) { videoReported = true; reportVideoWatched(v); }
               if (ev.data === 1 && !st.ccApplied) { st.ccApplied = true; applyCaptionMode(ev.target, ccKind ? ccMode : 'off'); syncSubBar(); }
               paint();
             },
@@ -2270,6 +2297,7 @@
           var d = st.yt.getDuration() || 0; if (d > 0) st.dur = d;
           var s = st.yt.getPlayerState();
           st.playing = (s === 1);
+          if (!videoReported && st.dur > 0 && st.t >= Math.max(3, st.dur - 1)) { videoReported = true; reportVideoWatched(v); }
           if (cueList) paintCue(st.t);
           paint();
         } catch (e) {}
