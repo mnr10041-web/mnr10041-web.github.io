@@ -5885,5 +5885,69 @@ init();
   } catch(e) {}
 })();
 </script>
+
+<script>
+/* 2026-12-22 — 앱을 잠깐이라도 벗어났다 다시 들어오면 마스터 코드로 연 보호자 전용 「주간 약점 · 칭찬판」을 다시 잠근다.
+   · 떠나는 순간: 오늘 기록을 먼저 저장하고, 마스터 잠금을 즉시 건다.
+   · 돌아오면 칭찬판은 잠긴 화면으로 돌아가고 다시 마스터 코드를 받는다.
+   · 인쇄 중과 파일 선택기·다운로드는 잠그지 않는다. */
+(function () {
+  'use strict';
+  var PICKER_GUARD_MS = 6000;   /* 파일 선택기·다운로드 창이 뜨는 바로 그 순간(수 초 안)의 가려짐만 예외 */
+  var pickerAt = 0;
+
+  function pickerActive() { return !!pickerAt && (Date.now() - pickerAt) < PICKER_GUARD_MS; }
+  function notePicker(e) {
+    try {
+      var t = e && e.target;
+      if (!t || !t.tagName) return;
+      var tg = t.tagName.toUpperCase();
+      if (tg === 'INPUT' && String(t.type || '').toLowerCase() === 'file') pickerAt = Date.now();
+      else if (tg === 'A' && t.hasAttribute && t.hasAttribute('download')) pickerAt = Date.now();
+    } catch (err) { }
+  }
+  document.addEventListener('click', notePicker, true);
+  document.addEventListener('change', function (e) {
+    try {
+      var t = e && e.target;
+      if (t && t.tagName && t.tagName.toUpperCase() === 'INPUT' && String(t.type || '').toLowerCase() === 'file') pickerAt = 0;
+    } catch (err) { }
+  }, true);
+  window.addEventListener('focus', function () { if (pickerAt) pickerAt = 0; });
+
+  function flushSave() {
+    try { if (typeof captureGameTimeSnapshot === 'function') captureGameTimeSnapshot(); } catch (e) { }
+    try { if (typeof save === 'function') save(); } catch (e) { }
+  }
+  function masterOpen() { try { return typeof MASTER_UNLOCKED !== 'undefined' && !!MASTER_UNLOCKED; } catch (e) { return false; } }
+  function printing() { try { return !!(document.body && document.body.getAttribute('data-print-mode')); } catch (e) { return false; } }
+  function relockUi() {
+    if (!window.__pwaNeedsRelock) return;
+    window.__pwaNeedsRelock = false;
+    try { if (typeof renderMomPanel === 'function') renderMomPanel(); } catch (e) { }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' || document.hidden) {
+      flushSave();
+      if (pickerActive() || printing()) return;
+      if (!masterOpen()) return;
+      try { MASTER_UNLOCKED = false; } catch (e) { }
+      window.__pwaNeedsRelock = true;
+    } else {
+      if (pickerAt) pickerAt = 0;
+      relockUi();
+    }
+  });
+  window.addEventListener('pagehide', function () {
+    flushSave();
+    if (printing() || !masterOpen()) return;
+    try { MASTER_UNLOCKED = false; } catch (e) { }
+    window.__pwaNeedsRelock = true;
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e && e.persisted) relockUi();
+  });
+})();
+</script>
 </body>
 </html>

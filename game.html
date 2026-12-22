@@ -93,6 +93,7 @@
           '<div style="font-size:12px;font-weight:700;color:#8A7A5E">' + (on ? '재민이 진행은 그대로 남아 있어요' : '마스터 진행은 그대로 남아 있어요') + '</div>';
         document.body.appendChild(d);
       } catch (e) { }
+      try { window.__pwaKeepUntil = Date.now() + 2500; } catch (eK) { }
       try { location.reload(); return true; } catch (e) { return false; }
     },
     /* 재민이 저장의 게임 진행을 마스터 저장으로 한 번 복사(마스터 저장은 덮어씀) */
@@ -14360,7 +14361,7 @@ function sha256Hex(str){
       if (fresh) fresh.addEventListener('click', function () {
         SND.tap();
         if (window.FRESH) FRESH.run();
-        else { try { location.replace(location.pathname + '?v=' + Date.now()); } catch (e) { } }
+        else { try { window.__pwaKeepUntil = Date.now() + 2500; location.replace(location.pathname + '?v=' + Date.now()); } catch (e) { } }
       });
       $('#resetAll').addEventListener('click', function () { UI.confirmReset(); });
     },
@@ -14389,7 +14390,7 @@ function sha256Hex(str){
           if (raw && S.importJSON) S.importJSON(raw);
         } catch (e) { }
         UI.toast('🧬 ' + n + '개 저장을 마스터로 복사했어요 — 화면을 새로 고칩니다');
-        setTimeout(function () { try { location.reload(); } catch (e) { } }, 700);
+        setTimeout(function () { try { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); } catch (e) { } }, 700);
       });
     },
 
@@ -25295,7 +25296,7 @@ window.HERO3D = (function () {
             PS = defState(); DIRTY = false;
             closeDialog();
             /* 65차 — 이 저장 공간의 클라우드에서도 테라 배틀만 초기화한 뒤 새로고침 */
-            try { UI.resetWithCloud(['violet3d.v2'], function () { location.reload(); }); } catch (e) { location.reload(); }
+            try { UI.resetWithCloud(['violet3d.v2'], function () { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); }); } catch (e) { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); }
           } }
         ]);
       });
@@ -57045,7 +57046,7 @@ window.GLBCHAR = (function () {
           try { blessCoinsHook(PS); } catch (eB3) { }
           closeDialog();
           /* 65차 — 이 저장 공간의 클라우드에서도 포코피아만 초기화한 뒤 새로고침 */
-          try { UI.resetWithCloud(['poko3d.v3'], function () { location.reload(); }); } catch (e) { location.reload(); }
+          try { UI.resetWithCloud(['poko3d.v3'], function () { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); }); } catch (e) { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); }
         } }
       ]);
     });
@@ -73007,7 +73008,7 @@ window.GLBCHAR = (function () {
     window.addEventListener('pagehide', function () { if (window.TK) TK.stop(); if (S.syncTime) S.syncTime(); S.save(); });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { if (window.TK) TK.stop(); S.save(); }
-      else if (document.querySelector('#scr-game.on') || document.querySelector('#scr-result.on')) {
+      else if (!window.__pwaNeedsRelock && (document.querySelector('#scr-game.on') || document.querySelector('#scr-result.on'))) {
         if (window.TK) TK.start();
       }
     });
@@ -73347,7 +73348,7 @@ window.GLBCHAR = (function () {
           applyBundle(o);
           msg('불러왔어요 — 화면을 새로 고쳐 적용합니다…', 'ok');
           c.style.display = 'none';
-          setTimeout(function () { try { location.reload(); } catch (e) { } }, 500);
+          setTimeout(function () { try { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); } catch (e) { } }, 500);
         } catch (e) { msg('적용하지 못했어요: ' + e.message, 'err'); }
       });
     }
@@ -73647,7 +73648,7 @@ window.GLBCHAR = (function () {
           var ov = overlay('다른 기기의 진행을 불러오는 중…');
           if (!apply(e)) { if (ov.parentNode) ov.parentNode.removeChild(ov); return; }
           setState('ok');
-          setTimeout(function () { try { location.reload(); } catch (er) { } }, 200);
+          setTimeout(function () { try { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); } catch (er) { } }, 200);
         });
       return true;
     }).catch(function (err) {
@@ -73788,8 +73789,8 @@ window.GLBCHAR = (function () {
       var url = location.pathname + '?v=' + Date.now();
       /* 오버레이를 잠깐 보여 준 뒤 바로 새로고침. replace 실패 시 href 로 한 번 더 */
       setTimeout(function () {
-        try { location.replace(url); }
-        catch (e) { try { location.href = url; } catch (e2) { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); busy = false; toast('🔄 화면을 새로 열지 못했어요 — 앱을 닫았다 다시 열어 주세요', 3600); } }
+        try { window.__pwaKeepUntil = Date.now() + 2500; location.replace(url); }
+        catch (e) { window.__pwaKeepUntil = Date.now() + 2500; try { location.href = url; } catch (e2) { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); busy = false; toast('🔄 화면을 새로 열지 못했어요 — 앱을 닫았다 다시 열어 주세요', 3600); } }
       }, 520);
     };
     Promise.all(jobs).then(go, go);
@@ -73815,6 +73816,132 @@ window.GLBCHAR = (function () {
   else setTimeout(afterLoad, 0);
 })();
 
+</script>
+
+<script>
+/* 2026-12-22 — 앱을 잠깐이라도 벗어났다(백그라운드·화면 꺼짐) 다시 들어오면 입장 코드 화면부터 다시 시작한다.
+   · 떠나는 순간: 플레이 시간·저장을 먼저 안전하게 flush 하고, 입장 코드 통과(재민이·마스터 저장 모두)와
+     마스터 세션 표시를 즉시 지운다. → 돌아오면 location.reload() 로 첫 입장 코드 화면이 뜬다.
+   · 이미 입장 화면(코드 넣기 전)이면 아무것도 하지 않는다(새로고침 반복 방지).
+   · 파일 선택기·사진 저장 다운로드와 앱이 스스로 하는 새로고침(저장 공간 전환·초기화·불러오기 등)은 잠그지 않는다. */
+(function () {
+  'use strict';
+  var SESS_MASTER = 'pk.master.session.v1';
+  var KEY_J = 'pokestudy.v1';
+  var KEY_M = 'master:pokestudy.v1';
+  var PICKER_GUARD_MS = 6000;   /* 파일 선택기·다운로드 창이 뜨는 바로 그 순간(수 초 안)의 가려짐만 예외 */
+  var pickerAt = 0, reloading = false;
+
+  function rawLS() {
+    try { if (window.PKNS && window.PKNS.raw) return window.PKNS.raw(); } catch (e) { }
+    return null;
+  }
+  function isUnlocked() {
+    try { return !!(window.STORE && window.STORE.gateUnlocked && window.STORE.gateUnlocked()); } catch (e) { return false; }
+  }
+  function keepSession() { return (window.__pwaKeepUntil || 0) > Date.now(); }
+  function pickerActive() { return !!pickerAt && (Date.now() - pickerAt) < PICKER_GUARD_MS; }
+  function notePicker(e) {
+    try {
+      var t = e && e.target;
+      if (!t || !t.tagName) return;
+      var tg = t.tagName.toUpperCase();
+      if (tg === 'INPUT' && String(t.type || '').toLowerCase() === 'file') pickerAt = Date.now();
+      else if (tg === 'A' && t.hasAttribute && t.hasAttribute('download')) pickerAt = Date.now();
+    } catch (err) { }
+  }
+  document.addEventListener('click', notePicker, true);
+  document.addEventListener('change', function (e) {
+    try {
+      var t = e && e.target;
+      if (t && t.tagName && t.tagName.toUpperCase() === 'INPUT' && String(t.type || '').toLowerCase() === 'file') pickerAt = 0;
+    } catch (err) { }
+  }, true);
+  window.addEventListener('focus', function () { if (pickerAt) pickerAt = 0; });
+
+  /* 떠나기 전에 지금 진행 중인 플레이 시간·저장을 먼저 안전하게 flush */
+  function flushSave(withSync) {
+    try { if (window.TK && window.TK.stop) window.TK.stop(); } catch (e) { }
+    try {
+      if (window.STORE) {
+        if (withSync && window.STORE.syncTime) window.STORE.syncTime();
+        if (window.STORE.save) window.STORE.save();
+      }
+    } catch (e) { }
+  }
+  /* 두 저장 공간(재민이 · 마스터)의 입장 코드 통과 표시를 지운다 */
+  function clearStoredGate(key) {
+    var raw = rawLS();
+    if (!raw) return;
+    try {
+      var s = raw.getItem.call(window.localStorage, key);
+      if (!s) return;
+      var o = JSON.parse(s);
+      if (o && o.gate && (o.gate.unlocked || o.gate.by)) {
+        o.gate.unlocked = false;
+        o.gate.by = '';
+        raw.setItem.call(window.localStorage, key, JSON.stringify(o));
+      }
+    } catch (e) { }
+  }
+  function clearAuth() {
+    try {
+      if (window.STORE && window.STORE.state && window.STORE.state.gate) {
+        window.STORE.state.gate.unlocked = false;
+        window.STORE.state.gate.by = '';
+        if (window.STORE.save) window.STORE.save();
+      }
+    } catch (e) { }
+    clearStoredGate(KEY_J);
+    clearStoredGate(KEY_M);
+    try { sessionStorage.removeItem(SESS_MASTER); } catch (e) { }
+    try { sessionStorage.removeItem('pk.postSwitch'); } catch (e) { }
+    try { window.__MASTER_SESSION = false; } catch (e) { }
+  }
+  function lockNow(withSync) {
+    flushSave(withSync);
+    clearAuth();
+    window.__pwaNeedsRelock = true;
+  }
+  function coverAndReload() {
+    if (!window.__pwaNeedsRelock || reloading) return;
+    if (isUnlocked()) { window.__pwaNeedsRelock = false; return; }
+    reloading = true;
+    try {
+      var ov = document.createElement('div');
+      ov.id = 'pwaRelockCover';
+      ov.setAttribute('aria-hidden', 'true');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:40000;background:#FFF7E7;display:flex;align-items:center;justify-content:center;font-size:40px;';
+      ov.textContent = '🔒';
+      (document.body || document.documentElement).appendChild(ov);
+    } catch (e) { }
+    try { location.reload(); }
+    catch (e) {
+      reloading = false;
+      try { var c = document.getElementById('pwaRelockCover'); if (c) c.remove(); } catch (e1) { }
+      try { if (window.UI && window.UI.showGate) window.UI.showGate(); } catch (e2) { }
+    }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' || document.hidden) {
+      if (reloading || keepSession() || pickerActive()) return;
+      if (!isUnlocked()) return;      /* 이미 입장 화면이면 그대로 둔다 */
+      lockNow(true);
+    } else {
+      if (pickerAt) pickerAt = 0;      /* 파일 선택기·다운로드로 가려졌다 돌아온 경우 */
+      coverAndReload();
+    }
+  });
+  window.addEventListener('pagehide', function () {
+    if (reloading || keepSession()) return;
+    if (!isUnlocked()) return;        /* pagehide 때는 boot 의 저장 처리(TK.stop·syncTime·save)가 이어서 돈다 */
+    lockNow(false);
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e && e.persisted) coverAndReload();
+  });
+})();
 </script>
 </body>
 </html>
