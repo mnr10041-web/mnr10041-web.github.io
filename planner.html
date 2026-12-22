@@ -5887,14 +5887,15 @@ init();
 </script>
 
 <script>
-/* 2026-12-22 — 앱을 잠깐이라도 벗어났다 다시 들어오면 마스터 코드로 연 보호자 전용 「주간 약점 · 칭찬판」을 다시 잠근다.
-   · 떠나는 순간: 오늘 기록을 먼저 저장하고, 마스터 잠금을 즉시 건다.
-   · 돌아오면 칭찬판은 잠긴 화면으로 돌아가고 다시 마스터 코드를 받는다.
-   · 인쇄 중과 파일 선택기·다운로드는 잠그지 않는다. */
+/* 2026-12-22 — 앱을 잠깐이라도 벗어났다 다시 들어오면 오늘 기록을 저장하고, 마스터 코드로 연 보호자 전용
+   「주간 약점 · 칭찬판」을 다시 잠근 뒤 학습·게임을 고르는 맨 앞 화면(index.html)으로 나간다.
+   · 떠나는 순간: 오늘 기록을 먼저 저장하고 마스터 잠금을 즉시 건다 → 돌아오면 location.replace('index.html').
+   · 인쇄 중과 파일 선택기·다운로드는 예외. */
 (function () {
   'use strict';
+  var HOME = 'index.html';
   var PICKER_GUARD_MS = 6000;   /* 파일 선택기·다운로드 창이 뜨는 바로 그 순간(수 초 안)의 가려짐만 예외 */
-  var pickerAt = 0;
+  var pickerAt = 0, leaving = false;
 
   function pickerActive() { return !!pickerAt && (Date.now() - pickerAt) < PICKER_GUARD_MS; }
   function notePicker(e) {
@@ -5919,33 +5920,39 @@ init();
     try { if (typeof captureGameTimeSnapshot === 'function') captureGameTimeSnapshot(); } catch (e) { }
     try { if (typeof save === 'function') save(); } catch (e) { }
   }
-  function masterOpen() { try { return typeof MASTER_UNLOCKED !== 'undefined' && !!MASTER_UNLOCKED; } catch (e) { return false; } }
   function printing() { try { return !!(document.body && document.body.getAttribute('data-print-mode')); } catch (e) { return false; } }
+  function lockNow() {
+    flushSave();
+    try { MASTER_UNLOCKED = false; } catch (e) { }
+    window.__pwaNeedsRelock = true;
+  }
+  /* 이동에 실패한 경우에만 쓰는 대비책 — 칭찬판을 잠긴 화면으로 다시 그린다 */
   function relockUi() {
     if (!window.__pwaNeedsRelock) return;
     window.__pwaNeedsRelock = false;
     try { if (typeof renderMomPanel === 'function') renderMomPanel(); } catch (e) { }
   }
+  function goHome() {
+    if (!window.__pwaNeedsRelock || leaving) return;
+    leaving = true;
+    try { location.replace(HOME); }
+    catch (e) { leaving = false; relockUi(); }
+  }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' || document.hidden) {
-      flushSave();
-      if (pickerActive() || printing()) return;
-      if (!masterOpen()) return;
-      try { MASTER_UNLOCKED = false; } catch (e) { }
-      window.__pwaNeedsRelock = true;
+      if (pickerActive() || printing()) { flushSave(); return; }
+      lockNow();
     } else {
       if (pickerAt) pickerAt = 0;
-      relockUi();
+      goHome();
     }
   });
   window.addEventListener('pagehide', function () {
-    flushSave();
-    if (printing() || !masterOpen()) return;
-    try { MASTER_UNLOCKED = false; } catch (e) { }
-    window.__pwaNeedsRelock = true;
+    if (printing() || pickerActive()) { flushSave(); return; }
+    lockNow();
   });
   window.addEventListener('pageshow', function (e) {
-    if (e && e.persisted) relockUi();
+    if (e && e.persisted) goHome();
   });
 })();
 </script>

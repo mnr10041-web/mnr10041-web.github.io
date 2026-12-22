@@ -5604,13 +5604,13 @@ function lecGatePaintTabs(unitId){
    국어·통합 → f1 서윤 쌤(단발 + 뿔테 안경) / 수학·과학 → f3 채린 쌤(반묶음 + 금테 안경 + 민트 가디건)
    영어 → f2 하린 쌤(포니테일 + 코랄 후드) / 사회·역사 → f4 지안 쌤(단발 웨이브 + 베이지 베스트) */
 var AI_TEACHERS = {
-  kor:  {img:'assets/ai-teacher-f1.png', w:400, h:594, who:'서윤 쌤', name:'서윤 쌤 · 국어', alt:'지시봉을 든 국어 AI 선생님 서윤 쌤', voice:{gender:'f', voiceSlot:0, pitch:1.08, rateMul:0.99}},
-  life: {img:'assets/ai-teacher-f1.png', w:400, h:594, who:'서윤 쌤', name:'서윤 쌤 · 통합', alt:'지시봉을 든 통합교과 AI 선생님 서윤 쌤', voice:{gender:'f', voiceSlot:0, pitch:1.08, rateMul:0.99}},
-  math: {img:'assets/ai-teacher-f3.png', w:400, h:631, who:'채린 쌤', name:'채린 쌤 · 수학', alt:'지시봉을 든 수학 AI 선생님 채린 쌤', voice:{gender:'f', voiceSlot:2, pitch:0.92, rateMul:1.06}},
-  sci:  {img:'assets/ai-teacher-f3.png', w:400, h:631, who:'채린 쌤', name:'채린 쌤 · 과학', alt:'지시봉을 든 과학 AI 선생님 채린 쌤', voice:{gender:'f', voiceSlot:2, pitch:0.92, rateMul:1.06}},
-  eng:  {img:'assets/ai-teacher-f2.png', w:400, h:660, who:'하린 쌤', name:'하린 쌤 · 영어', alt:'지시봉을 든 영어 AI 선생님 하린 쌤', voice:{gender:'f', voiceSlot:1, pitch:1.28, rateMul:1.09}},
-  soc:  {img:'assets/ai-teacher-f4.png', w:400, h:638, who:'지안 쌤', name:'지안 쌤 · 사회', alt:'지시봉을 든 사회 AI 선생님 지안 쌤', voice:{gender:'f', voiceSlot:3, pitch:0.78, rateMul:0.91}},
-  his:  {img:'assets/ai-teacher-f4.png', w:400, h:638, who:'지안 쌤', name:'지안 쌤 · 역사', alt:'지시봉을 든 역사 AI 선생님 지안 쌤', voice:{gender:'f', voiceSlot:3, pitch:0.78, rateMul:0.91}}
+  kor:  {img:'assets/ai-teacher-f1.png', w:400, h:594, who:'서윤 쌤', name:'서윤 쌤 · 국어', alt:'지시봉을 든 국어 AI 선생님 서윤 쌤', voice:{gender:'f', voiceSlot:0, pitch:1.12, rateMul:0.96}},
+  life: {img:'assets/ai-teacher-f1.png', w:400, h:594, who:'서윤 쌤', name:'서윤 쌤 · 통합', alt:'지시봉을 든 통합교과 AI 선생님 서윤 쌤', voice:{gender:'f', voiceSlot:0, pitch:1.12, rateMul:0.96}},
+  math: {img:'assets/ai-teacher-f3.png', w:400, h:631, who:'채린 쌤', name:'채린 쌤 · 수학', alt:'지시봉을 든 수학 AI 선생님 채린 쌤', voice:{gender:'f', voiceSlot:2, pitch:0.90, rateMul:1.07}},
+  sci:  {img:'assets/ai-teacher-f3.png', w:400, h:631, who:'채린 쌤', name:'채린 쌤 · 과학', alt:'지시봉을 든 과학 AI 선생님 채린 쌤', voice:{gender:'f', voiceSlot:2, pitch:0.90, rateMul:1.07}},
+  eng:  {img:'assets/ai-teacher-f2.png', w:400, h:660, who:'하린 쌤', name:'하린 쌤 · 영어', alt:'지시봉을 든 영어 AI 선생님 하린 쌤', voice:{gender:'f', voiceSlot:1, pitch:1.38, rateMul:1.11}},
+  soc:  {img:'assets/ai-teacher-f4.png', w:400, h:638, who:'지안 쌤', name:'지안 쌤 · 사회', alt:'지시봉을 든 사회 AI 선생님 지안 쌤', voice:{gender:'f', voiceSlot:3, pitch:0.74, rateMul:0.90}},
+  his:  {img:'assets/ai-teacher-f4.png', w:400, h:638, who:'지안 쌤', name:'지안 쌤 · 역사', alt:'지시봉을 든 역사 AI 선생님 지안 쌤', voice:{gender:'f', voiceSlot:3, pitch:0.74, rateMul:0.90}}
 };
 function aiTeacherFor(subj){
   var id=(subj&&subj.id)||'';
@@ -12138,14 +12138,15 @@ else boot();
 </script>
 
 <script>
-/* 2026-12-22 — 앱을 잠깐이라도 벗어났다 다시 들어오면 마스터 코드로 연 풀이해설을 다시 잠근다.
-   · 떠나는 순간: 기록을 먼저 저장하고, 풀이해설 잠금을 즉시 건다.
-   · 돌아오면 풀이해설 화면에 있던 경우 요약 화면으로 돌아가고 다시 마스터 코드를 받는다.
-   · 시험지·논술·사전 사진 선택기와 파일 다운로드는 잠그지 않는다. */
+/* 2026-12-22 — 앱을 잠깐이라도 벗어났다 다시 들어오면 학습 기록을 저장하고, 마스터 코드로 연 풀이해설을 다시 잠근 뒤
+   학습·게임을 고르는 맨 앞 화면(index.html)으로 나간다.
+   · 떠나는 순간: 기록을 먼저 저장하고 풀이해설 잠금을 즉시 건다 → 돌아오면 location.replace('index.html').
+   · 시험지·논술·사전 사진 선택기와 파일 다운로드는 예외. */
 (function () {
   'use strict';
+  var HOME = 'index.html';
   var PICKER_GUARD_MS = 6000;   /* 파일 선택기·다운로드 창이 뜨는 바로 그 순간(수 초 안)의 가려짐만 예외 */
-  var pickerAt = 0;
+  var pickerAt = 0, leaving = false;
 
   function pickerActive() { return !!pickerAt && (Date.now() - pickerAt) < PICKER_GUARD_MS; }
   function notePicker(e) {
@@ -12169,14 +12170,12 @@ else boot();
   function flushSave() {
     try { if (typeof saveNow === 'function') saveNow(); } catch (e) { }
   }
-  function solutionOpen() {
-    try { return typeof SOLUTION_LOCK !== 'undefined' && !!(SOLUTION_LOCK && SOLUTION_LOCK.unlocked); } catch (e) { return false; }
-  }
   function lockNow() {
     flushSave();
     try { if (typeof SOLUTION_LOCK !== 'undefined' && SOLUTION_LOCK) SOLUTION_LOCK.unlocked = false; } catch (e) { }
     window.__pwaNeedsRelock = true;
   }
+  /* 이동에 실패한 경우에만 쓰는 대비책 — 풀이해설 화면이면 요약 탭으로 돌린다 */
   function relockUi() {
     if (!window.__pwaNeedsRelock) return;
     window.__pwaNeedsRelock = false;
@@ -12187,22 +12186,27 @@ else boot();
       }
     } catch (e) { }
   }
+  function goHome() {
+    if (!window.__pwaNeedsRelock || leaving) return;
+    leaving = true;
+    try { location.replace(HOME); }
+    catch (e) { leaving = false; relockUi(); }
+  }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' || document.hidden) {
-      if (pickerActive()) return;
-      if (!solutionOpen()) { flushSave(); return; }
+      if (pickerActive()) { flushSave(); return; }
       lockNow();
     } else {
       if (pickerAt) pickerAt = 0;
-      relockUi();
+      goHome();
     }
   });
   window.addEventListener('pagehide', function () {
-    if (!solutionOpen()) { flushSave(); return; }
+    if (pickerActive()) { flushSave(); return; }
     lockNow();
   });
   window.addEventListener('pageshow', function (e) {
-    if (e && e.persisted) relockUi();
+    if (e && e.persisted) goHome();
   });
 })();
 </script>

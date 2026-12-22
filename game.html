@@ -73819,25 +73819,24 @@ window.GLBCHAR = (function () {
 </script>
 
 <script>
-/* 2026-12-22 — 앱을 잠깐이라도 벗어났다(백그라운드·화면 꺼짐) 다시 들어오면 입장 코드 화면부터 다시 시작한다.
+/* 2026-12-22 — 앱을 잠깐이라도 벗어났다(백그라운드·화면 꺼짐) 다시 들어오면 학습·게임을 고르는 맨 앞 화면(index.html)으로 나간다.
    · 떠나는 순간: 플레이 시간·저장을 먼저 안전하게 flush 하고, 입장 코드 통과(재민이·마스터 저장 모두)와
-     마스터 세션 표시를 즉시 지운다. → 돌아오면 location.reload() 로 첫 입장 코드 화면이 뜬다.
-   · 이미 입장 화면(코드 넣기 전)이면 아무것도 하지 않는다(새로고침 반복 방지).
-   · 파일 선택기·사진 저장 다운로드와 앱이 스스로 하는 새로고침(저장 공간 전환·초기화·불러오기 등)은 잠그지 않는다. */
+     마스터 세션 표시를 즉시 지운다. → 돌아오면 location.replace('index.html') 로 맨 앞 화면을 연다.
+   · 입장 화면(코드 넣기 전)을 포함해 game.html 어디서든 이탈 후 복귀하면 맨 앞 화면으로 간다.
+   · 파일 선택기·사진 저장 다운로드와 앱이 스스로 하는 새로고침(저장 공간 전환·초기화·불러오기 등)은 예외.
+   · 앱 안의 게임 전환(리코와 로드·포코피아·바이올렛·뿌요·마리오 iframe)·알림·모달은 화면이 가려지지 않아 그대로 둔다. */
 (function () {
   'use strict';
   var SESS_MASTER = 'pk.master.session.v1';
   var KEY_J = 'pokestudy.v1';
   var KEY_M = 'master:pokestudy.v1';
+  var HOME = 'index.html';
   var PICKER_GUARD_MS = 6000;   /* 파일 선택기·다운로드 창이 뜨는 바로 그 순간(수 초 안)의 가려짐만 예외 */
-  var pickerAt = 0, reloading = false;
+  var pickerAt = 0, leaving = false;
 
   function rawLS() {
     try { if (window.PKNS && window.PKNS.raw) return window.PKNS.raw(); } catch (e) { }
     return null;
-  }
-  function isUnlocked() {
-    try { return !!(window.STORE && window.STORE.gateUnlocked && window.STORE.gateUnlocked()); } catch (e) { return false; }
   }
   function keepSession() { return (window.__pwaKeepUntil || 0) > Date.now(); }
   function pickerActive() { return !!pickerAt && (Date.now() - pickerAt) < PICKER_GUARD_MS; }
@@ -73903,10 +73902,10 @@ window.GLBCHAR = (function () {
     clearAuth();
     window.__pwaNeedsRelock = true;
   }
-  function coverAndReload() {
-    if (!window.__pwaNeedsRelock || reloading) return;
-    if (isUnlocked()) { window.__pwaNeedsRelock = false; return; }
-    reloading = true;
+  /* 돌아오면 맨 앞 화면(index.html)으로 — 잠깐 보이는 이전 화면은 덮개로 가린다 */
+  function goHome() {
+    if (!window.__pwaNeedsRelock || leaving) return;
+    leaving = true;
     try {
       var ov = document.createElement('div');
       ov.id = 'pwaRelockCover';
@@ -73915,9 +73914,9 @@ window.GLBCHAR = (function () {
       ov.textContent = '🔒';
       (document.body || document.documentElement).appendChild(ov);
     } catch (e) { }
-    try { location.reload(); }
+    try { location.replace(HOME); }
     catch (e) {
-      reloading = false;
+      leaving = false;
       try { var c = document.getElementById('pwaRelockCover'); if (c) c.remove(); } catch (e1) { }
       try { if (window.UI && window.UI.showGate) window.UI.showGate(); } catch (e2) { }
     }
@@ -73925,21 +73924,19 @@ window.GLBCHAR = (function () {
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' || document.hidden) {
-      if (reloading || keepSession() || pickerActive()) return;
-      if (!isUnlocked()) return;      /* 이미 입장 화면이면 그대로 둔다 */
+      if (leaving || keepSession() || pickerActive()) return;
       lockNow(true);
     } else {
       if (pickerAt) pickerAt = 0;      /* 파일 선택기·다운로드로 가려졌다 돌아온 경우 */
-      coverAndReload();
+      goHome();
     }
   });
   window.addEventListener('pagehide', function () {
-    if (reloading || keepSession()) return;
-    if (!isUnlocked()) return;        /* pagehide 때는 boot 의 저장 처리(TK.stop·syncTime·save)가 이어서 돈다 */
-    lockNow(false);
+    if (leaving || keepSession() || pickerActive()) return;
+    lockNow(false);                   /* boot 의 pagehide 저장 처리 뒤에 이어서 돈다 */
   });
   window.addEventListener('pageshow', function (e) {
-    if (e && e.persisted) coverAndReload();
+    if (e && e.persisted) goHome();
   });
 })();
 </script>
