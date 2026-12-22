@@ -726,7 +726,14 @@
  *     영상 속 한글 자막과 겹치거나 이중으로 보이지 않게 함. cues 가 있는(한글 CC 미지원) 영상은 기존처럼 영상 → 콤팩트 자막박스(구간별 자동 전환) → 컨트롤바 순서로 기본 펼침.
  *   · PRECACHE 목록 변경 없음(assets/study-videos.js · assets/videos/sci_exp.json 모두 기존 포함).
  */
-const VERSION = 'v-20261223-0007';
+/* 2026-12-23 08:45 — ⑦ 동영상 탭: 부적절/주의 영상 9편 삭제(임베드 1,120 → 1,111편 · 자체 15편 포함 1,126편) + 자막 0개 9편 영어·한글 선택 자막 배포 (assets/videos/*.json · assets/study-videos.js · sw v-20261223-0845)
+ *   · 삭제 9편: GTA VI(Ep6RCEeMizU, eng_gram), R9khoewMr1M·Jvq_ZTS0fFQ(his_fig), rsryGM4SC2c·EFxO_SquU8E·OGmHr8CdnMc(his_kr), XOIcEGUVsWM·S7UM5lSgAg8·h0EGCnBjTVk(sci_exp).
+ *     주제별 편수: sci_exp 76→73 · his_kr 215→212 · his_fig 68→66 · eng_gram 99→98, EMBED_TOTAL 1120→1111.
+ *   · 자막 0개 9편(rqvahvwk50E, 334CSiKQsuM, xFsYrTIndhI, ryRu8zFCKZE, HUXXgVElADg, uTB5I8V9Eog, 3dA7P5arkyc, jX5VVlU2hVQ, oZXiFpqxTuw)에
+ *     cues_en · cues_ko 와 #svCc 토글(끔 / 영어 / 한글) 추가 — 재생 시간에 맞춰 현재 언어의 구간 자막 자동 전환.
+ *   · PRECACHE 목록 변경 없음(study.html·study-videos.js·assets/videos/*.json 모두 기존 포함). game.html 수정 없음.
+ */
+const VERSION = 'v-20261223-0845';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을

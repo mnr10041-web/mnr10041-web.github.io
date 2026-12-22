@@ -46,6 +46,8 @@
        (sub: 'official' 공식 한국어 자막 트랙 · 'auto' 한국어 자동 번역 · 'cc' 자막 강제 + 아래 한글 핵심 요약(sum) 병행)
      · 2026-12-22: 유튜브 자체 한글 자막(CC)이 나오는 cc:true 영상은 아래 #svSubBar 를 기본 접힘(슬림 토글)으로 두고,
        유튜브에 자막 트랙이 없어 자체 cues 를 넣은 영상만 #svSubBar(구간별 해석 자막)를 기본 펼침으로 보여 준다.
+     · 2026-12-23: 자막 트랙이 없어 자체 제작한 영어·한글 선택 자막(cues_en · cues_ko)이 있는 9편은
+       #svCc 토글로 끔 / 영어 / 한글 자막을 재생 시간에 맞춰 전환한다(영어 주제=기본 끔, 과학·역사 cc=true=기본 한글).
      · 자막 토글(#svCc · 자체 컨트롤바): 자막 끔 → 영어 자막 → 한글 자막 → 자막 끔
        - 영어 주제(eng_chant·eng_gram)의 풀영어 음성 채널 영상 = 기본 '자막 끔' (FULL_EN_CHANNELS · EBSe 초등 영어 포함)
        - 과학·역사 주제의 영어 음성 영상(cc: true) = 기존처럼 '한글 자막' 기본 + 같은 토글로 끔·영어 전환
@@ -53,17 +55,17 @@
      · cc 가 아닌 영상(한국어 음성 등)은 cc_load_policy=0 + playerVars.cc_load_policy=0 + onReady·첫 PLAYING 시 자막 끔 으로
        유튜브/브라우저 자동 자막이 강제로 뜨지 않게 끈다. */
   var TOPIC_META = {
-    sci_exp: { count: 76, series: [] },
+    sci_exp: { count: 73, series: [] },
     sci_nat: { count: 156, series: [] },
     sci_bio: { count: 121, series: ["명탐정 피트"] },
     sci_space: { count: 165, series: [] },
-    his_kr: { count: 215, series: ["한국사 대모험 애니메이션", "최태성 초등 한국사 별개념4", "초등 한국사 근현대", "5대 궁궐 어드벤처", "무빙툰 조선왕조실록", "백제코드: 사리함의 주인"] },
+    his_kr: { count: 212, series: ["한국사 대모험 애니메이션", "최태성 초등 한국사 별개념4", "초등 한국사 근현대", "5대 궁궐 어드벤처", "무빙툰 조선왕조실록", "백제코드: 사리함의 주인"] },
     his_world: { count: 126, series: ["시간을 달리는 세계사", "이야기 세계사", "2026 중2 역사①"] },
-    his_fig: { count: 68, series: ["역사가 술술", "백제코드: 사리함의 주인"] },
+    his_fig: { count: 66, series: ["역사가 술술", "백제코드: 사리함의 주인"] },
     eng_chant: { count: 94, series: [] },
-    eng_gram: { count: 99, series: [] }
+    eng_gram: { count: 98, series: [] }
   };
-  var EMBED_TOTAL = 1120;
+  var EMBED_TOTAL = 1111;
   /* ═══════════════════════════════════════════════════════════════════════
      Canvas 애니메이션 도우미
      ═══════════════════════════════════════════════════════════════════════ */
@@ -1176,8 +1178,13 @@
   function ccToggleKind(v) {
     if (!v || v.kind !== 'embed') return null;
     if (isFullEnglishVideo(v)) return 'en';
-    /* 2026-12-22: 유튜브 자막 트랙이 전혀 없어 자체 cues 로 대신하는 영상은 끌 유튜브 자막이 없으므로 토글 숨김 */
-    if (v.cc) return cueListOf(v) ? null : 'ko';
+    /* 2026-12-23: 자체 영어·한글 선택 자막(cues_en·cues_ko)이 있는 cc 영상은 끔/영어/한글 토글을 연다.
+       예전 단일 언어 cues 영상은 끌 유튜브 자막이 없으므로 토글 숨김(회귀 방지). */
+    if (v.cc) {
+      var cg = cueLangsOf(v);
+      if (cg && !(cg.en && cg.ko)) return null;
+      return 'ko';
+    }
     return null;
   }
   function ccModeLabel(mode) {
@@ -1817,21 +1824,47 @@
        토글로 자막을 켜고 유튜브 CC 트랙이 실제로 있을 때만 펼친다(빈 박스 노출 0). */
   /* 영상 데이터에 선택 필드 cues: [{t: 초, text: '...', ch?: '구간 제목'}] 가 있으면
      현재 재생 시간에 맞춰 현재 구간 해석(굵게) + 다음 구간 미리보기(작게·연하게)를 자동 갱신한다.
+     · 2026-12-23: 같은 모양의 cues_en(영어) · cues_ko(한글)를 함께 넣으면 #svCc 토글로 언어를 바꿔 가며
+       재생 시간에 맞춰 자동 전환한다(예전 단일 cues 는 cues_ko 로 취급).
      cues 가 없는 영상은 기존 4줄 고정 요약(subBarHtml 아래 기본 경로)을 100% 그대로 쓴다. */
-  function cueListOf(v) {
-    if (!v || !v.cues || !v.cues.length) return null;
-    var arr = v.cues.filter(function (c) { return c && typeof c.t === 'number' && c.text; })
+  function normalizeCues(arr) {
+    if (!arr || !arr.length) return null;
+    var out = arr.filter(function (c) { return c && typeof c.t === 'number' && c.text; })
       .slice().sort(function (a, b) { return a.t - b.t; });
-    return arr.length ? arr : null;
+    return out.length ? out : null;
+  }
+  function cueLangsOf(v) {
+    if (!v) return null;
+    var en = normalizeCues(v.cues_en), ko = normalizeCues(v.cues_ko);
+    if (!en && !ko) {
+      var legacy = normalizeCues(v.cues);
+      if (legacy) ko = legacy;
+    }
+    if (!en && !ko) return null;
+    return { en: en, ko: ko };
+  }
+  function cueListOf(v) {
+    var l = cueLangsOf(v);
+    return l ? (l.ko || l.en) : null;
+  }
+  function hasBilingualCues(v) {
+    var l = cueLangsOf(v);
+    return !!(l && l.en && l.ko);
   }
   function subBarHtml(v) {
     if (!v) return '';
     var kind = ccToggleKind(v);
-    var cues = cueListOf(v);
-    if (cues) {
-      var c0 = cues[0];
-      return '<section class="sv-subbar sv-cuebar" id="svSubBar" aria-label="구간별 한글 해석 자막">' +
-        '<div class="sv-subbar-head"><span class="sv-subbar-title">🇰🇷 한글 해석 자막</span>' +
+    var langs = cueLangsOf(v);
+    if (langs) {
+      var bilingual = !!(langs.en && langs.ko);
+      var initialList = (kind === 'en' || !langs.ko) ? (langs.en || langs.ko) : (langs.ko || langs.en);
+      var c0 = initialList[0];
+      var hiddenAtStart = bilingual && kind === 'en';
+      var title = bilingual
+        ? (kind === 'ko' ? '🇰🇷 한글 해석 자막' : '🇬🇧 영어 자막')
+        : (langs.en && !langs.ko ? '🇬🇧 영어 자막' : '🇰🇷 한글 해석 자막');
+      return '<section class="sv-subbar sv-cuebar' + (hiddenAtStart ? ' sv-sub-hidden' : '') + '" id="svSubBar" aria-label="' + (bilingual ? '구간별 영어·한글 자막' : '구간별 해석 자막') + '">' +
+        '<div class="sv-subbar-head"><span class="sv-subbar-title" id="svCueTitle">' + title + '</span>' +
           '<span class="sv-subbar-pill">⏱ 구간별 자동 전환</span>' +
           '<button type="button" class="sv-subbar-toggle" id="svSubToggle" aria-expanded="true" aria-controls="svSubList">접기</button></div>' +
         '<div class="sv-subbar-list sv-cue-list" id="svSubList">' +
@@ -1872,7 +1905,9 @@
   function descHtml(v, extra) {
     var t = TOPICS[v.topic];
     var grades = v.grades.map(function (g) { return '<span class="vid-pill g">' + esc(GRADE_LABEL[g] || g) + '</span>'; }).join('');
-    var subPill = v.cc ? '<span class="vid-pill sub" style="background:#e8f1ff;color:#1d4ed8">🇰🇷 한국어 자막</span>' : '';
+    var subPill = hasBilingualCues(v)
+      ? '<span class="vid-pill sub" style="background:#e8f1ff;color:#1d4ed8">🇬🇧 영어 · 🇰🇷 한글 자막</span>'
+      : (v.cc ? '<span class="vid-pill sub" style="background:#e8f1ff;color:#1d4ed8">🇰🇷 한국어 자막</span>' : '');
     var serPill = v.series ? '<span class="vid-pill series">📺 ' + esc(v.series) + (v.epLabel ? ' ' + esc(v.epLabel) : (v.ep ? ' ' + v.ep + '화' : '')) + '</span>' : '';
     return '<div class="card pad vid-desc">' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><span class="vid-pill">' + t.icon + ' ' + esc(t.label) + '</span>' + grades + subPill + serPill +
@@ -2124,10 +2159,18 @@
     var ccBtn = body.querySelector('#svCc');
     var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false, cueIdx: -1 };
     var videoReported = false;
-    /* 구간별 한글 해석 자막(cues) — 있는 영상만 활성, 없으면 아래 함수들이 전부 no-op */
-    var cueList = cueListOf(v);
+    /* 구간별 해석 자막(cues / cues_en·cues_ko) — 있는 영상만 활성, 없으면 아래 함수들이 전부 no-op */
+    var cueLangs = cueLangsOf(v);                 /* {en:[...], ko:[...]} | null */
+    var bilingual = !!(cueLangs && cueLangs.en && cueLangs.ko);  /* 끔/영어/한글 자체 자막 전환 */
+    function activeCuesFor(mode) {
+      if (!cueLangs) return null;
+      if (mode === 'en') return cueLangs.en || cueLangs.ko;
+      return cueLangs.ko || cueLangs.en;
+    }
+    var cueList = cueLangs ? activeCuesFor(ccMode) : null;
     var cueBar = body.querySelector('#svSubBar'), cueChEl = body.querySelector('#svCueCh'),
-        cueTEl = body.querySelector('#svCueT'), cueTxtEl = body.querySelector('#svCueTxt'), cueNextEl = body.querySelector('#svCueNext');
+        cueTEl = body.querySelector('#svCueT'), cueTxtEl = body.querySelector('#svCueTxt'), cueNextEl = body.querySelector('#svCueNext'),
+        cueTitleEl = body.querySelector('#svCueTitle');
 
     function cueIndexAt(t) {
       if (!cueList) return -1;
@@ -2162,6 +2205,18 @@
         cueBar.classList.add('sv-cue-flash');
       }
     }
+    /* 2026-12-23: 영어·한글 자체 자막 전환 — ccMode 에 맞는 언어 목록으로 바꾸고 박스를 보이거나 숨긴다 */
+    function syncCueLang() {
+      if (!cueLangs) return;
+      if (bilingual) {
+        var useEn = (ccMode === 'en');
+        cueList = useEn ? (cueLangs.en || cueLangs.ko) : (cueLangs.ko || cueLangs.en);
+        if (cueTitleEl) cueTitleEl.textContent = useEn ? '🇬🇧 영어 자막' : '🇰🇷 한글 해석 자막';
+      }
+      if (cueBar) cueBar.classList.toggle('sv-sub-hidden', ccMode === 'off');
+      st.cueIdx = -1;
+      if (ccMode !== 'off') paintCue(st.t || 0);
+    }
 
     range.max = '1000'; range.step = '0.1'; range.value = '0';
     timeEl.textContent = '0:00 / 0:00';
@@ -2177,6 +2232,12 @@
     /* 영어 주제 풀영어 영상: 자막을 켜고(EN/KO) 실제 CC 트랙이 있을 때만 자막·요약 박스를 펼친다.
        자막 끔이거나 트랙이 없으면 접힘 유지(빈 박스 0). cc:true 영상의 요약 박스는 이 규칙과 무관(기본 펼침·수동 접기). */
     function syncSubBar() {
+      /* 자체 영어·한글 선택 자막이 있으면 유튜브 CC 트랙 유무와 상관없이 토글 상태로 박스를 보인다 */
+      if (bilingual) {
+        if (cueBar) cueBar.classList.toggle('sv-sub-hidden', ccMode === 'off');
+        if (cueTitleEl && ccMode !== 'off') cueTitleEl.textContent = ccMode === 'en' ? '🇬🇧 영어 자막' : '🇰🇷 한글 해석 자막';
+        return;
+      }
       if (ccKind !== 'en') return;
       var bar = body.querySelector('#svSubBar'); if (!bar) return;
       var show = (ccMode !== 'off') && captionsAvailable(st.yt);
@@ -2242,10 +2303,14 @@
     });
     if (ccBtn) ccBtn.addEventListener('click', function () {
       ccMode = ccMode === 'off' ? 'en' : (ccMode === 'en' ? 'ko' : 'off');
-      if (st.ready && st.yt) applyCaptionMode(st.yt, ccMode);
-      syncSubBar();
-      /* 트랙 목록은 loadModule 직후 비동기로 채워질 수 있어 잠시 뒤 한 번 더 확인한다 */
-      if (ccKind === 'en' && ccMode !== 'off') setTimeout(syncSubBar, 700);
+      if (bilingual) {
+        syncCueLang();           /* 자체 영어·한글 자막: 끔/영어/한글 전환 */
+      } else {
+        if (st.ready && st.yt) applyCaptionMode(st.yt, ccMode);
+        syncSubBar();
+        /* 트랙 목록은 loadModule 직후 비동기로 채워질 수 있어 잠시 뒤 한 번 더 확인한다 */
+        if (ccKind === 'en' && ccMode !== 'off') setTimeout(syncSubBar, 700);
+      }
       paint();
     });
     range.addEventListener('input', function () {
@@ -2283,8 +2348,9 @@
               st.ready = true; loading.hidden = true;
               try { st.dur = ev.target.getDuration() || 0; } catch (e) {}
               try { ev.target.cueVideoById(v.ytid); } catch (e) {}
-              applyCaptionMode(ev.target, ccKind ? ccMode : 'off');
+              if (!bilingual) applyCaptionMode(ev.target, ccKind ? ccMode : 'off');
               syncSubBar();
+              if (bilingual) syncCueLang();
               if (cueList) { try { paintCue(ev.target.getCurrentTime() || 0); } catch (e) {} }
               paint();
             },
@@ -2293,7 +2359,7 @@
               st.playing = (ev.data === 1);
               try { if (ev.data === 5) { st.dur = ev.target.getDuration() || st.dur; } } catch (e) {}
               if (ev.data === 0 && !videoReported) { videoReported = true; reportVideoWatched(v); }
-              if (ev.data === 1 && !st.ccApplied) { st.ccApplied = true; applyCaptionMode(ev.target, ccKind ? ccMode : 'off'); syncSubBar(); }
+              if (ev.data === 1 && !st.ccApplied) { st.ccApplied = true; if (!bilingual) applyCaptionMode(ev.target, ccKind ? ccMode : 'off'); syncSubBar(); }
               paint();
             },
             onError: function () { showFallback(failMsg()); }
