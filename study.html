@@ -975,22 +975,6 @@ body.bb-fs-lock{overflow:hidden}
   .lecture-room.bb-fullscreen .chalk-line.lg{font-size:clamp(18.5px,5vw,24px)}
   .lecture-room.bb-fullscreen .chalk-line.hd{margin-top:11px}
 }
-/* 🔊 선생님 목소리 설정 (접이식 패널) */
-.voice-panel{margin:8px 0 10px;background:#f8fafc;border:1px solid #d7e0ec;border-radius:12px;overflow:hidden}
-.voice-panel>summary{cursor:pointer;list-style:none;padding:9px 14px;font-weight:800;font-size:13.5px;color:#24313f;background:#eef4fb;user-select:none}
-.voice-panel>summary::-webkit-details-marker{display:none}
-.voice-panel>summary:before{content:'▸ ';color:#3b5bdb}
-.voice-panel[open]>summary:before{content:'▾ '}
-.voice-panel-body{padding:10px 14px 12px;display:flex;flex-direction:column;gap:7px}
-.vp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.vp-head{justify-content:space-between}
-.vp-badge{font-size:12px;font-weight:800;color:#1c4b8f;background:#e3eeff;border:1px solid #c5d8fb;border-radius:999px;padding:3px 10px}
-.vp-name{font-size:12.5px;font-weight:700;color:#24313f;min-width:82px}
-.vp-select{flex:0 1 260px;min-width:150px;font-size:12.5px;padding:4px 8px;border:1px solid #c9d6e6;border-radius:8px;background:#fff;color:#24313f}
-.vp-preview{white-space:nowrap}
-.vp-note{font-size:12px;line-height:1.55;color:#7a4a00;background:#fff7e6;border:1px solid #f0d9a8;border-radius:8px;padding:7px 10px}
-.vp-hint{line-height:1.55}
-@media (max-width:700px){ .voice-panel-body{padding:9px 10px 10px} .vp-name{min-width:70px;font-size:12px} .vp-select{flex:1 1 140px} }
 /* 조작 막대 */
 .chalk-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px}
 .chalk-rate-wrap{font-size:11.5px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:3px 6px 3px 9px}
@@ -4962,7 +4946,6 @@ function lectureStageHtml(unit, subj, grade){
       '<button type="button" class="btn sm btn-print no-print" data-print-tab="video">🖨️ 강의 노트 인쇄</button>'+
     '</div>'+
     nav+gateHtml+
-    voicePanelHtml()+
     lectureRoomHtml(unit, subj, grade, d, step)+
     bodyHtml+
     '<div class="lec-foot no-print">'+
@@ -4981,7 +4964,6 @@ function bindLecture(unit, subj, grade, d){
   $$('[data-lec-step]').forEach(function(b){ b.addEventListener('click', function(){ go(+b.getAttribute('data-lec-step')); }); });
   if($('#lecPrev')) $('#lecPrev').addEventListener('click', function(){ go(Math.max(0,(v.lecStep||0)-1)); });
   if($('#lecNext')) $('#lecNext').addEventListener('click', function(){ go(Math.min(4,(v.lecStep||0)+1)); });
-  try{ if(typeof voicePanelBind==='function') voicePanelBind(); }catch(e){}
   $$('[data-s-word]').forEach(function(b){ b.addEventListener('click', function(){ openDict(b.getAttribute('data-s-word')); }); });
 
   var quizAnswered=0, quizRight=0, answered={};
@@ -5784,129 +5766,10 @@ function chalkSoundBtnHtml(){
     (on?'🔊 음성 켜짐':'🔇 음소거')+'</button>';
 }
 
-/* ── 🔊 선생님 목소리 직접 고르기 + ▶ 미리듣기 ───────────────────
-   강의 탭의 작은 접이식 패널. 기기에서 감지된 한국어 음성을 보여 주고,
-   선생님 4명(서윤·하린·채린·지안 쌤)별 보이스를 localStorage(키: pokestudy.teacherVoices.v1)에 저장한다.
-   chalkSpeak()는 저장된 보이스가 있으면 최우선으로 쓰고, 없으면 ttsPickVoiceForTeacher() 자동 추천으로 폴백한다. */
-var VOICE_TEACHER_VOICE_KEY='pokestudy.teacherVoices.v1';
-var VOICE_TEACHER_ORDER=['서윤 쌤','하린 쌤','채린 쌤','지안 쌤'];
-var VOICE_PANEL_OPEN=false;
-var VOICE_PREVIEW_SAMPLES={
-  '서윤 쌤':'안녕! 나는 서윤 쌤이야. 오늘은 시의 표현을 함께 감상해 보자.',
-  '하린 쌤':'Hi! 나는 하린 쌤이야. 영어 문장을 같이 읽어 보자.',
-  '채린 쌤':'안녕! 나는 채린 쌤이야. 오늘은 물의 상태 변화를 함께 실험해 보자.',
-  '지안 쌤':'반가워! 나는 지안 쌤이야. 역사의 흐름을 차근차근 짚어 보자.'
-};
-function ttsTeacherVoiceMap(){
-  try{ var raw=localStorage.getItem(VOICE_TEACHER_VOICE_KEY); var o=raw?JSON.parse(raw):{}; return (o && typeof o==='object' && !Array.isArray(o))?o:{}; }catch(e){ return {}; }
-}
-function ttsTeacherVoiceSave(map){ try{ localStorage.setItem(VOICE_TEACHER_VOICE_KEY, JSON.stringify(map||{})); }catch(e){} }
-function ttsManualVoiceName(who){ var m=ttsTeacherVoiceMap(); var v=m[who]; return (typeof v==='string' && v.trim())?v.trim():''; }
-function ttsVoiceByName(name){
-  if(!name) return null;
-  var vs=ttsVoices()||[];
-  for(var i=0;i<vs.length;i++){
-    var nm=String(vs[i].name||'');
-    if(nm!==name) continue;
-    var vl=String(vs[i].lang||'').toLowerCase().replace(/_/g,'-');
-    if(vl.indexOf('ko')===0) return vs[i];
-  }
-  return null;
-}
-function ttsManualVoiceFor(teacher){
-  var who=(teacher && teacher.who)||'';
-  var nm=ttsManualVoiceName(who);
-  if(!nm) return null;
-  return ttsVoiceByName(nm);
-}
-function voiceTeacherProfile(who){
-  for(var k in AI_TEACHERS){ if(AI_TEACHERS[k] && AI_TEACHERS[k].who===who) return AI_TEACHERS[k]; }
-  return null;
-}
-function voicePanelKoVoices(){
-  var vs=ttsVoices()||[], out=[], seen={};
-  for(var i=0;i<vs.length;i++){
-    var v=vs[i], vl=String(v.lang||'').toLowerCase().replace(/_/g,'-');
-    if(vl.indexOf('ko')!==0) continue;
-    var nm=String(v.name||'').trim();
-    if(!nm || seen[nm]) continue;
-    seen[nm]=1; out.push(v);
-  }
-  return out;
-}
-function voicePanelBodyHtml(){
-  var ko=voicePanelKoVoices(), map=ttsTeacherVoiceMap();
-  var rows=VOICE_TEACHER_ORDER.map(function(who){
-    var saved=(typeof map[who]==='string')?map[who]:'';
-    var has=false, opts='<option value="">자동 추천</option>';
-    ko.forEach(function(v){
-      var nm=String(v.name||'');
-      if(nm===saved) has=true;
-      opts+='<option value="'+esc(nm)+'"'+(nm===saved?' selected':'')+'>'+esc(nm)+'</option>';
-    });
-    if(saved && !has) opts+='<option value="'+esc(saved)+'" selected>'+esc(saved)+' (현재 감지 안 됨)</option>';
-    return '<div class="vp-row" data-vp-teacher="'+esc(who)+'">'+
-      '<span class="vp-name">🧑‍🏫 '+esc(who)+'</span>'+
-      '<select class="vp-select" data-vp-teacher="'+esc(who)+'" aria-label="'+esc(who)+' 목소리">'+opts+'</select>'+
-      '<button type="button" class="btn xs vp-preview" data-vp-preview="'+esc(who)+'">▶ 미리듣기</button>'+
-    '</div>';
-  }).join('');
-  var note=(ko.length===1)
-    ? '<div class="vp-note" id="vpNote">한국어 목소리가 1개뿐이에요. 기기 설정에서 한국어 목소리를 추가할 수 있어요.</div>'
-    : '';
-  return '<div class="vp-row vp-head">'+
-      '<span class="vp-badge" id="vpCountBadge">한국어 음성 '+ko.length+'개</span>'+
-      '<button type="button" class="btn xs" id="vpReset">자동으로 초기화</button>'+
-    '</div>'+note+rows;
-}
-function voicePanelHtml(){
-  return '<details class="voice-panel no-print" id="voicePanel"'+(VOICE_PANEL_OPEN?' open':'')+'>'+
-    '<summary>🔊 선생님 목소리 설정</summary>'+
-    '<div class="voice-panel-body" id="voicePanelBody">'+voicePanelBodyHtml()+'</div>'+
-  '</details>';
-}
-function voicePanelRefresh(){
-  var b=$('#voicePanelBody'); if(!b) return;
-  b.innerHTML=voicePanelBodyHtml();
-}
-function voicePanelBind(){
-  var panel=$('#voicePanel'); if(!panel) return;
-  panel.addEventListener('toggle', function(){ VOICE_PANEL_OPEN=!!panel.open; });
-  panel.addEventListener('change', function(e){
-    var sel=e.target && e.target.closest ? e.target.closest('.vp-select') : null; if(!sel) return;
-    var who=sel.getAttribute('data-vp-teacher'); var val=sel.value||'';
-    var map=ttsTeacherVoiceMap();
-    if(val) map[who]=val; else delete map[who];
-    ttsTeacherVoiceSave(map);
-    try{ toast(val?('🔊 '+who+' 목소리를 ‘'+val+'’(으)로 저장했어요'):('🔊 '+who+' 목소리를 자동 추천으로 되돌렸어요'), 2200); }catch(err){}
-  });
-  panel.addEventListener('click', function(e){
-    if(!e.target || !e.target.closest) return;
-    var rb=e.target.closest('#vpReset');
-    if(rb){ ttsTeacherVoiceSave({}); voicePanelRefresh(); try{ toast('🔊 선생님 목소리를 모두 자동 추천으로 초기화했어요', 2400); }catch(err){} return; }
-    var pb=e.target.closest('[data-vp-preview]');
-    if(pb){ voicePreview(pb.getAttribute('data-vp-preview')); }
-  });
-  try{
-    var syn=ttsSynth();
-    if(syn && typeof syn.addEventListener==='function' && !voicePanelBind._wired){
-      syn.addEventListener('voiceschanged', function(){ voicePanelRefresh(); });
-      voicePanelBind._wired=true;
-    }
-  }catch(err){}
-}
-function voicePreview(who){
-  var prof=voiceTeacherProfile(who); if(!prof) return;
-  var vp=prof.voice||{gender:'f', voiceSlot:0, pitch:1, rateMul:1};
-  var sel=document.querySelector('.vp-select[data-vp-teacher="'+who+'"]');
-  var nm=sel ? (sel.value||'') : ttsManualVoiceName(who);
-  var voice=nm ? ttsVoiceByName(nm) : null;
-  if(!voice && typeof ttsPickVoiceForTeacher==='function') voice=ttsPickVoiceForTeacher('ko-KR', prof);
-  var rate=Math.max(0.65, Math.min(1.5, 1*(vp.rateMul||1)));
-  var sample=VOICE_PREVIEW_SAMPLES[who]||('안녕! 나는 '+who+'야.');
-  try{ toast('▶ '+who+' 미리듣기 · '+(voice && voice.name ? voice.name : '기본 목소리'), 2600); }catch(err){}
-  safeSpeak(sample, {lang:'ko-KR', rate:rate, pitch:(typeof vp.pitch==='number'?vp.pitch:1), voice:voice||null, report:false});
-}
+/* 2026-12-22 — 선생님 목소리 직접 설정(패널·미리듣기·저장 override) 기능 제거.
+   선생님 4명 목소리는 AI_TEACHERS 의 확정값(pitch·rateMul)과 기기 자동 추천 목소리(voiceSlot)만 쓴다.
+   예전에 저장해 둔 직접 선택 값(localStorage 'pokestudy.teacherVoices.v1')은 읽지 않고 지운다. */
+try{ localStorage.removeItem('pokestudy.teacherVoices.v1'); }catch(e){}
 
 /* ── 칠판 전체화면 오버레이 ─────────────────────── */
 var BB_FS=false;
@@ -6057,8 +5920,8 @@ function chalkSpeak(say, tok){
   var prof=(T && T.voice) || {gender:'f', voiceSlot:0, pitch:1, rateMul:1};
   var baseRate=(typeof CHALK.rate==='number' && CHALK.rate>0) ? CHALK.rate : 1;
   var rate=Math.max(0.65, Math.min(1.5, baseRate*(prof.rateMul||1)));
-  var manualVoice=(typeof ttsManualVoiceFor==='function') ? ttsManualVoiceFor(T) : null;
-  var voice=manualVoice || ((typeof ttsPickVoiceForTeacher==='function') ? ttsPickVoiceForTeacher('ko-KR', T) : null);
+  /* 2026-12-22 — 직접 고른 목소리 override 없이 기기 자동 추천 목소리 + AI_TEACHERS 확정 pitch·rateMul 만 쓴다 */
+  var voice=(typeof ttsPickVoiceForTeacher==='function') ? ttsPickVoiceForTeacher('ko-KR', T) : null;
   safeSpeak(String(say), {
     lang:'ko-KR', rate:rate, pitch:(typeof prof.pitch==='number'?prof.pitch:1), voice:voice||null,
     onstart:function(){
