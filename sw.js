@@ -693,7 +693,19 @@
  *     요약·자막 없으면 그리지 않음(0px), cc:true 요약은 펼침 기본 + 접기/펼치기 버튼, 영어 풀영어는 자막 끔·트랙 없으면 자동 접힘.
  *   · PRECACHE 목록 변경 없음.
  */
-const VERSION = 'v-20261222-2030';
+/* 2026-12-22 (⑦ 동영상 — 과학실험 대표 2편 구간별 한글 해석 자막 · sw v-20261222-2045)
+ *   · assets/videos/sci_exp.json: 영어 음성 과학실험(cc:true) 대표 2편에 선택 필드 cues 추가
+ *     - ekUbBot8tDA 「5 Easy At Home Science Experiments w/ Mark Rober」 74구간(0:00~11:57)
+ *     - I5-dI74zxPg 「How To See Germs Spread Experiment」 59구간(0:00~8:12)
+ *     - 타임스탬프·내용 출처: YouTube 공식 시청 페이지의 '챕터'(공식 챕터 6개·10개)와 '스크립트'(자동 생성 캡션의
+ *       한국어 번역) 구간 타임스탬프. 대사 전문이 아니라 구간별 내용을 아이 눈높이로 줄인 해석 자막이며 cueSrc에 명시.
+ *   · assets/study-videos.js: cues 가 있는 영상만 #svSubBar 가 '현재 구간 해석(굵게·시간 배지, 구간 제목) + 다음 구간 미리보기(연하게)'로
+ *     자동 전환. 250ms 폴링(getCurrentTime)에서 구간이 바뀔 때만 DOM 갱신, 스크러버 input·change(seekTo) 즉시 해당 구간으로 점프.
+ *     접기/펼치기(#svSubToggle)·전체화면·콤팩트 자막박스 레이아웃 유지. cues 없는 나머지 영상은 기존 4줄 요약 그대로(회귀 0).
+ *   · study.html: 구간별 자막(cuebar) 스타일 추가(현재 줄·시간 배지·다음 줄 미리보기·출처 한 줄·전환 애니메이션·모바일/전체화면 크기).
+ *   · PRECACHE 목록 변경 없음(study.html · assets/study-videos.js · assets/videos/sci_exp.json 모두 기존 포함).
+ */
+const VERSION = 'v-20261222-2045';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을

@@ -1785,9 +1785,34 @@
      · 과학·역사 영어 음성 영상(cc: true)은 기본 펼침, 머리의 접기/펼치기 버튼으로 직접 닫았다 열 수 있다.
      · 영어 주제 풀영어 영상(자막 토글 기본 '자막 끔')은 처음에 접힘(sv-sub-hidden) —
        토글로 자막을 켜고 유튜브 CC 트랙이 실제로 있을 때만 펼친다(빈 박스 노출 0). */
+  /* 영상 데이터에 선택 필드 cues: [{t: 초, text: '...', ch?: '구간 제목'}] 가 있으면
+     현재 재생 시간에 맞춰 현재 구간 해석(굵게) + 다음 구간 미리보기(작게·연하게)를 자동 갱신한다.
+     cues 가 없는 영상은 기존 4줄 고정 요약(subBarHtml 아래 기본 경로)을 100% 그대로 쓴다. */
+  function cueListOf(v) {
+    if (!v || !v.cues || !v.cues.length) return null;
+    var arr = v.cues.filter(function (c) { return c && typeof c.t === 'number' && c.text; })
+      .slice().sort(function (a, b) { return a.t - b.t; });
+    return arr.length ? arr : null;
+  }
   function subBarHtml(v) {
     if (!v) return '';
     var kind = ccToggleKind(v);
+    var cues = cueListOf(v);
+    if (cues) {
+      var c0 = cues[0];
+      return '<section class="sv-subbar sv-cuebar" id="svSubBar" aria-label="구간별 한글 해석 자막">' +
+        '<div class="sv-subbar-head"><span class="sv-subbar-title">🇰🇷 한글 해석 자막</span>' +
+          '<span class="sv-subbar-pill">⏱ 구간별 자동 전환</span>' +
+          '<button type="button" class="sv-subbar-toggle" id="svSubToggle" aria-expanded="true" aria-controls="svSubList">접기</button></div>' +
+        '<div class="sv-subbar-list sv-cue-list" id="svSubList">' +
+          '<div class="sv-cue-ch" id="svCueCh">' + esc(c0.ch || '') + '</div>' +
+          '<div class="sv-cue-now" id="svCueNow" aria-live="polite"><span class="sv-cue-t" id="svCueT">' + fmtTime(c0.t) + '</span>' +
+            '<span class="sv-cue-txt" id="svCueTxt">' + esc(c0.text) + '</span></div>' +
+          '<div class="sv-cue-next" id="svCueNext"></div>' +
+          '<div class="sv-subbar-foot sv-cue-foot" title="' + esc(v.cueSrc || '') + '">유튜브 공식 스크립트 타임스탬프 기준 · 구간별 핵심 해석(대사 전문 아님)</div>' +
+        '</div>' +
+        '</section>';
+    }
     var lines = (v.sum && v.sum.length) ? v.sum : ((v.desc && (v.cc || kind === 'en')) ? [v.desc] : []);
     if (!lines.length) return '';
     if (!v.cc && !(v.sum && v.sum.length) && kind !== 'en') return '';
@@ -2062,7 +2087,45 @@
     var ccKind = ccToggleKind(v);                 /* 'en' | 'ko' | null */
     var ccMode = ccKind === 'ko' ? 'ko' : 'off';  /* 자막 토글: 끔 → 영어 → 한글 → 끔 */
     var ccBtn = body.querySelector('#svCc');
-    var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false };
+    var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false, cueIdx: -1 };
+    /* 구간별 한글 해석 자막(cues) — 있는 영상만 활성, 없으면 아래 함수들이 전부 no-op */
+    var cueList = cueListOf(v);
+    var cueBar = body.querySelector('#svSubBar'), cueChEl = body.querySelector('#svCueCh'),
+        cueTEl = body.querySelector('#svCueT'), cueTxtEl = body.querySelector('#svCueTxt'), cueNextEl = body.querySelector('#svCueNext');
+
+    function cueIndexAt(t) {
+      if (!cueList) return -1;
+      var lo = 0, hi = cueList.length - 1, ans = 0;
+      while (lo <= hi) {
+        var mid = (lo + hi) >> 1;
+        if (cueList[mid].t <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+      }
+      return ans;
+    }
+    /* 현재 시간(초)에 맞는 구간으로 자막칸을 갱신 — 구간이 바뀔 때만 DOM을 건드린다 */
+    function paintCue(t) {
+      if (!cueList || !cueTxtEl) return;
+      var idx = cueIndexAt(Math.max(0, t || 0));
+      if (idx === st.cueIdx) return;
+      var firstPaint = st.cueIdx < 0;
+      st.cueIdx = idx;
+      var c = cueList[idx];
+      var ch = '';
+      for (var i = idx; i >= 0; i--) { if (cueList[i].ch) { ch = cueList[i].ch; break; } }
+      if (cueChEl) { cueChEl.textContent = ch; cueChEl.style.display = ch ? '' : 'none'; }
+      if (cueTEl) cueTEl.textContent = fmtTime(c.t);
+      cueTxtEl.textContent = c.text;
+      var nx = cueList[idx + 1];
+      if (cueNextEl) {
+        cueNextEl.textContent = nx ? ('다음 ▸ ' + nx.text) : '마지막 구간이에요.';
+        cueNextEl.classList.toggle('sv-cue-end', !nx);
+      }
+      if (cueBar && !firstPaint) {
+        cueBar.classList.remove('sv-cue-flash');
+        void cueBar.offsetWidth;   /* 애니메이션 재시작용 리플로우 */
+        cueBar.classList.add('sv-cue-flash');
+      }
+    }
 
     range.max = '1000'; range.step = '0.1'; range.value = '0';
     timeEl.textContent = '0:00 / 0:00';
@@ -2149,10 +2212,19 @@
       if (ccKind === 'en' && ccMode !== 'off') setTimeout(syncSubBar, 700);
       paint();
     });
-    range.addEventListener('input', function () { st.dragging = true; timeEl.textContent = fmtTime((+this.value / 1000) * st.dur) + ' / ' + fmtTime(st.dur); });
+    range.addEventListener('input', function () {
+      st.dragging = true;
+      var tt = (+this.value / 1000) * st.dur;
+      timeEl.textContent = fmtTime(tt) + ' / ' + fmtTime(st.dur);
+      if (cueList && st.dur > 0) paintCue(tt);   /* 스크러버를 끌는 순간에도 해당 구간 자막으로 점프 */
+    });
     range.addEventListener('change', function () {
       st.dragging = false;
-      if (st.ready && st.yt && st.dur > 0) { try { st.yt.seekTo((+this.value / 1000) * st.dur, true); } catch (e) {} }
+      if (st.ready && st.yt && st.dur > 0) {
+        var tt = (+this.value / 1000) * st.dur;
+        try { st.yt.seekTo(tt, true); } catch (e) {}
+        if (cueList) paintCue(tt);                /* seekTo 직후 즉시 자막 점프 */
+      }
     });
     var fs = bindFullscreen(body.querySelector('#svFsScope') || playerEl, btnFs);
 
@@ -2177,6 +2249,7 @@
               try { ev.target.cueVideoById(v.ytid); } catch (e) {}
               applyCaptionMode(ev.target, ccKind ? ccMode : 'off');
               syncSubBar();
+              if (cueList) { try { paintCue(ev.target.getCurrentTime() || 0); } catch (e) {} }
               paint();
             },
             onStateChange: function (ev) {
@@ -2197,6 +2270,7 @@
           var d = st.yt.getDuration() || 0; if (d > 0) st.dur = d;
           var s = st.yt.getPlayerState();
           st.playing = (s === 1);
+          if (cueList) paintCue(st.t);
           paint();
         } catch (e) {}
       }, 250);

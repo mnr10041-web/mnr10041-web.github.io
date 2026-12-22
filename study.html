@@ -1364,11 +1364,26 @@ body.bb-fs-lock{overflow:hidden}
 .sv-subbar-toggle{margin-left:auto;border:1px solid #34477a;background:#1c2a4f;color:#dce8ff;font-size:11px;font-weight:800;border-radius:999px;padding:2px 9px;cursor:pointer;line-height:1.4;font-family:inherit;white-space:nowrap}
 .sv-subbar.sv-sub-collapsed .sv-subbar-list{display:none}
 .sv-subbar.sv-sub-hidden{display:none}
+/* 구간별 한글 해석 자막(cues) — 현재 구간 강조 + 다음 구간 미리보기 */
+.sv-cuebar .sv-subbar-list{padding-left:0;list-style:none}
+.sv-cue-ch{font-size:11px;font-weight:900;color:#9fb4ff;letter-spacing:-.1px;margin:0 0 2px}
+.sv-cue-ch:empty{display:none}
+.sv-cue-now{display:flex;align-items:flex-start;gap:7px;font-size:14px;line-height:1.45;font-weight:900;color:#fff;letter-spacing:-.2px}
+.sv-cue-t{flex:0 0 auto;font-size:10.5px;font-weight:900;font-variant-numeric:tabular-nums;background:#3b55a8;color:#e6edff;border-radius:6px;padding:1px 6px;margin-top:1px;line-height:1.5}
+.sv-cue-txt{flex:1 1 auto;min-width:0}
+.sv-cue-next{margin-top:3px;font-size:11.5px;line-height:1.4;font-weight:700;color:#93a6d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-cue-next.sv-cue-end{color:#6f80ad}
+.sv-cuebar .sv-subbar-foot{display:block;margin-top:3px;font-size:10px;line-height:1.35;font-weight:600;color:#7386b5}
+.sv-cue-flash .sv-cue-now .sv-cue-txt{animation:svCueIn .28s ease-out}
+@keyframes svCueIn{from{opacity:.25;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media (max-width:640px){
   .sv-subbar{padding:7px 11px}
   .sv-subbar-title{font-size:12px}
   .sv-subbar-list{font-size:12.8px;line-height:1.48;padding-left:16px}
   .sv-subbar-toggle{font-size:10.5px;padding:2px 8px}
+  .sv-cue-now{font-size:13px}
+  .sv-cue-next{font-size:11px}
+  .sv-cuebar .sv-subbar-foot{font-size:9.5px}
 }
 .vid-fs-scope{position:relative}
 /* 동영상 전체화면 — 영상(#svStage)+자막·요약 바(#svSubBar)+자체 컨트롤바가 든 #svFsScope 를 전체화면으로.
@@ -1378,6 +1393,8 @@ body.bb-fs-lock{overflow:hidden}
 .vid-fs-scope.sv-fs-on .vid-stage{flex:1 1 auto;aspect-ratio:auto;height:auto;min-height:0;width:100%}
 .vid-fs-scope.sv-fs-on .vid-ctrls{flex:0 0 auto;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 .vid-fs-scope.sv-fs-on .sv-subbar{flex:0 0 auto;max-height:22vh;overflow-y:auto;background:rgba(17,27,53,.94)}
+.vid-fs-scope.sv-fs-on .sv-cue-now{font-size:15px}
+.vid-fs-scope.sv-fs-on .sv-cue-next{font-size:12px}
 body.sv-fs-lock{overflow:hidden}
 @media (max-width:640px){
   .vid-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
