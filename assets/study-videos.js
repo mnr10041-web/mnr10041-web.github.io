@@ -44,6 +44,8 @@
      · 기본 재생: youtube-nocookie.com/embed/{id}?controls=0&rel=0&modestbranding=1&disablekb=1&fs=0&playsinline=1&enablejsapi=1&cc_load_policy=0
      · cc: true = 영어(챈트·그래머) 외 주제의 영어 음성 영상 → cc_load_policy=1&cc_lang_pref=ko&hl=ko 로 한국어 자막 기본 켜짐
        (sub: 'official' 공식 한국어 자막 트랙 · 'auto' 한국어 자동 번역 · 'cc' 자막 강제 + 아래 한글 핵심 요약(sum) 병행)
+     · 2026-12-22: 유튜브 자체 한글 자막(CC)이 나오는 cc:true 영상은 아래 #svSubBar 를 기본 접힘(슬림 토글)으로 두고,
+       유튜브에 자막 트랙이 없어 자체 cues 를 넣은 영상만 #svSubBar(구간별 해석 자막)를 기본 펼침으로 보여 준다.
      · 자막 토글(#svCc · 자체 컨트롤바): 자막 끔 → 영어 자막 → 한글 자막 → 자막 끔
        - 영어 주제(eng_chant·eng_gram)의 풀영어 음성 채널 영상 = 기본 '자막 끔' (FULL_EN_CHANNELS · EBSe 초등 영어 포함)
        - 과학·역사 주제의 영어 음성 영상(cc: true) = 기존처럼 '한글 자막' 기본 + 같은 토글로 끔·영어 전환
@@ -1174,7 +1176,8 @@
   function ccToggleKind(v) {
     if (!v || v.kind !== 'embed') return null;
     if (isFullEnglishVideo(v)) return 'en';
-    if (v.cc) return 'ko';
+    /* 2026-12-22: 유튜브 자막 트랙이 전혀 없어 자체 cues 로 대신하는 영상은 끌 유튜브 자막이 없으므로 토글 숨김 */
+    if (v.cc) return cueListOf(v) ? null : 'ko';
     return null;
   }
   function ccModeLabel(mode) {
@@ -1806,7 +1809,10 @@
   }
   /* 영상과 컨트롤바 사이의 '한글 자막 · 핵심 요약' 콤팩트 박스.
      · 요약·자막이 없으면 아예 그리지 않는다(0px) — 한글 음성 영상 등.
-     · 과학·역사 영어 음성 영상(cc: true)은 기본 펼침, 머리의 접기/펼치기 버튼으로 직접 닫았다 열 수 있다.
+     · 2026-12-22 나라님 원칙: 유튜브 자체에서 한글 자막(CC)이 나오는 영상(cc: true · cues 없음)은
+       자막박스를 기본으로 접어 둔다(sv-sub-collapsed — 머리줄의 '펼치기' 슬림 토글만 남김).
+       영상 속 유튜브 한글 자막과 이중으로 겹쳐 보이지 않게 하기 위함.
+     · 유튜브에 한글 자막 지원이 없어 자체 cues 를 넣은 영상만 기본 펼침(위 cuebar 경로).
      · 영어 주제 풀영어 영상(자막 토글 기본 '자막 끔')은 처음에 접힘(sv-sub-hidden) —
        토글로 자막을 켜고 유튜브 CC 트랙이 실제로 있을 때만 펼친다(빈 박스 노출 0). */
   /* 영상 데이터에 선택 필드 cues: [{t: 초, text: '...', ch?: '구간 제목'}] 가 있으면
@@ -1833,7 +1839,7 @@
           '<div class="sv-cue-now" id="svCueNow" aria-live="polite"><span class="sv-cue-t" id="svCueT">' + fmtTime(c0.t) + '</span>' +
             '<span class="sv-cue-txt" id="svCueTxt">' + esc(c0.text) + '</span></div>' +
           '<div class="sv-cue-next" id="svCueNext"></div>' +
-          '<div class="sv-subbar-foot sv-cue-foot" title="' + esc(v.cueSrc || '') + '">유튜브 공식 스크립트 타임스탬프 기준 · 구간별 핵심 해석(대사 전문 아님)</div>' +
+          '<div class="sv-subbar-foot sv-cue-foot" title="' + esc(v.cueSrc || '') + '">' + esc(v.cueNote || '유튜브 공식 스크립트 타임스탬프 기준 · 구간별 핵심 해석(대사 전문 아님)') + '</div>' +
         '</div>' +
         '</section>';
     }
@@ -1842,10 +1848,14 @@
     if (!v.cc && !(v.sum && v.sum.length) && kind !== 'en') return '';
     var subLabel = '한국어 자막';
     var hiddenAtStart = (kind === 'en');
-    return '<section class="sv-subbar' + (hiddenAtStart ? ' sv-sub-hidden' : '') + '" id="svSubBar" aria-label="한글 자막 · 핵심 요약">' +
-      '<div class="sv-subbar-head"><span class="sv-subbar-title">🇰🇷 한글 자막 · 핵심 요약</span>' +
-        '<span class="sv-subbar-pill">🔤 ' + esc(subLabel) + '</span>' +
-        '<button type="button" class="sv-subbar-toggle" id="svSubToggle" aria-expanded="true" aria-controls="svSubList">접기</button></div>' +
+    /* 유튜브 자체 한글 자막이 지원되는 cc:true 영상은 기본 접힘(슬림 토글) — 이중 자막 방지 */
+    var collapsedAtStart = (kind === 'ko' && !!v.cc);
+    var headTitle = collapsedAtStart ? '📝 핵심 요약' : '🇰🇷 한글 자막 · 핵심 요약';
+    var headPill = collapsedAtStart ? '유튜브 한글 자막 제공' : ('🔤 ' + esc(subLabel));
+    return '<section class="sv-subbar' + (hiddenAtStart ? ' sv-sub-hidden' : '') + (collapsedAtStart ? ' sv-sub-collapsed' : '') + '" id="svSubBar" aria-label="한글 자막 · 핵심 요약">' +
+      '<div class="sv-subbar-head"><span class="sv-subbar-title">' + headTitle + '</span>' +
+        '<span class="sv-subbar-pill">' + headPill + '</span>' +
+        '<button type="button" class="sv-subbar-toggle" id="svSubToggle" aria-expanded="' + (collapsedAtStart ? 'false' : 'true') + '" aria-controls="svSubList">' + (collapsedAtStart ? '펼치기' : '접기') + '</button></div>' +
       '<ul class="sv-subbar-list" id="svSubList">' + lines.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
       '<div class="sv-subbar-foot">영상을 보며 핵심 요약을 함께 읽어 보세요.</div>' +
       '</section>';

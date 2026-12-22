@@ -715,7 +715,18 @@
  *   · assets/study-videos.js: 영상을 끝까지 보면 kind:'video' 시청 완료를 기록해 오늘 서로 다른 3편이면 스케줄러의 🎬 동영상 3개 미션 자동 체크.
  *   · PRECACHE 목록 변경 없음(planner.html · study.html · assets/study-videos.js 모두 기존 포함).
  */
-const VERSION = 'v-20261222-2100';
+/* 2026-12-22 (⑦ 동영상 — 유튜브 한글 자막 있는 영상은 자막박스 기본 접힘 · 자막 트랙 없는 과학실험 영상에 자체 구간 자막 · sw v-20261222-2205)
+ *   · 나라님 피드백: 유튜브 자체에서 한글 자막이 나오는 영상에도 아래 자막박스를 띄우면 이중 자막 — 유튜브 한글 자막 지원이 없는 영상만 자체 자막을 띄운다.
+ *   · assets/videos/sci_exp.json
+ *     - ekUbBot8tDA(5 Easy At Home Science Experiments w/ Mark Rober)·I5-dI74zxPg(How To See Germs Spread Experiment):
+ *       YouTube 공식 시청 페이지 실측 결과 공식 한국어 자막 트랙(한국어) + 자동 번역 + 한국어 더빙 오디오 트랙이 있어 cues·cueSrc 제거.
+ *     - rqvahvwk50E(Science Experiments at Home! — Emily's Wonder Lab, Netflix Jr.):
+ *       YouTube 자막 트랙이 전혀 없음(설정 메뉴에 자막 항목 없음 · captionTracks 0) → 27구간 cues·cueSrc 추가(공식 챕터 5개 타임스탬프 + 실제 화면 근거).
+ *   · assets/study-videos.js: 유튜브 한글 자막(CC)이 지원되는 cc:true 영상(cues 없음)은 #svSubBar 를 기본 접힘(sv-sub-collapsed, '📝 핵심 요약 · 유튜브 한글 자막 제공 · 펼치기' 슬림 토글)으로 두어
+ *     영상 속 한글 자막과 겹치거나 이중으로 보이지 않게 함. cues 가 있는(한글 CC 미지원) 영상은 기존처럼 영상 → 콤팩트 자막박스(구간별 자동 전환) → 컨트롤바 순서로 기본 펼침.
+ *   · PRECACHE 목록 변경 없음(assets/study-videos.js · assets/videos/sci_exp.json 모두 기존 포함).
+ */
+const VERSION = 'v-20261222-2205';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
