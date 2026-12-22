@@ -676,7 +676,24 @@
  *   · cc:true 영어 음성 영상 139편의 기존 한국어 자막 설정(cc_load_policy=1&cc_lang_pref=ko&hl=ko · applyKoCaptions)과
  *     아래 한글 자막·핵심 요약 바는 그대로 유지. 자체 제작 Canvas 영상 15편은 변경 없음. PRECACHE 목록 변경 없음.
  */
-const VERSION = 'v-20261222-2000';
+/* 2026-12-22 (학습앱 타자·검색·입력 버그 전수 수정 + 동영상 자막 토글·전체화면 자막바·콤팩트 레이아웃 · sw v-20261222-2030)
+ *   · 타자·검색·입력 버그 수정
+ *     - assets/study-videos.js: 동영상 검색(#svSearch)이 input 이벤트마다 renderList로 화면 전체(body.innerHTML)를 다시 그려
+ *       한글 IME 조합이 깨지고 글자가 중복·변형되던 문제 수정. 필터 카드(#svFilters)·입력창은 유지하고 결과 영역(#svResults)만
+ *       갱신(120ms 디바운스), 주제 파일 지연 로드(afterChunk)도 결과 영역만 다시 그림.
+ *     - study.html: 검색·입력창 Enter 핸들러 9곳(#vQ·#rQ·#ebQ·#dictQ·#dictScanQ·#phPartnerName·#phoneInput·#solCode·#gradeCode)에
+ *       한글 IME 조합 중(e.isComposing/keyCode 229)에는 실행하지 않는 가드 추가. #ebQ·#phPartnerName change 핸들러도 조합 중 무시.
+ *   · 동영상 자막 토글(#svCc, 자체 컨트롤바) — 누르면 자막 끔 → 영어 자막 → 한글 자막 → 자막 끔
+ *     - 영어 주제 풀영어 180편(풀영어 채널 12곳 176편 + EBS ENGLISH EBSe 초등 영어 4편): 기본 자막 끔
+ *     - 과학·역사 영어 음성 cc:true 139편: 기존 한글 자막 기본 유지 + 같은 토글로 끔·영어 전환
+ *     - 한국어 음성 788편 + 영어 주제 한국어 설명 13편(올리버쌤·EBSlang 등): 토글 없음, cc_load_policy=0 유지
+ *     - YouTube IFrame API: OFF=unloadModule captions/cc + setOption({}), EN/KO=loadModule captions + setOption(track languageCode)
+ *   · 전체화면: 영상+#svYtCover+자막·요약 바+컨트롤바를 감싼 #svFsScope 를 requestFullscreen(미지원 시 fixed 폴백) → 전체화면에서도 자막·요약 바 표시.
+ *   · 자막·요약 바 레이아웃: 영상과 컨트롤바 사이(컨트롤바 바로 위)로 이동, 콤팩트(일반 최대 24vh·전체화면 최대 22vh·스크롤).
+ *     요약·자막 없으면 그리지 않음(0px), cc:true 요약은 펼침 기본 + 접기/펼치기 버튼, 영어 풀영어는 자막 끔·트랙 없으면 자동 접힘.
+ *   · PRECACHE 목록 변경 없음.
+ */
+const VERSION = 'v-20261222-2030';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을

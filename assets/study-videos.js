@@ -44,7 +44,11 @@
      · 기본 재생: youtube-nocookie.com/embed/{id}?controls=0&rel=0&modestbranding=1&disablekb=1&fs=0&playsinline=1&enablejsapi=1&cc_load_policy=0
      · cc: true = 영어(챈트·그래머) 외 주제의 영어 음성 영상 → cc_load_policy=1&cc_lang_pref=ko&hl=ko 로 한국어 자막 기본 켜짐
        (sub: 'official' 공식 한국어 자막 트랙 · 'auto' 한국어 자동 번역 · 'cc' 자막 강제 + 아래 한글 핵심 요약(sum) 병행)
-     · cc 가 아닌 영상(한국어 음성 등)은 cc_load_policy=0 + playerVars.cc_load_policy=0 + onReady·첫 PLAYING 시 disableCaptions() 로
+     · 자막 토글(#svCc · 자체 컨트롤바): 자막 끔 → 영어 자막 → 한글 자막 → 자막 끔
+       - 영어 주제(eng_chant·eng_gram)의 풀영어 음성 채널 영상 = 기본 '자막 끔' (FULL_EN_CHANNELS · EBSe 초등 영어 포함)
+       - 과학·역사 주제의 영어 음성 영상(cc: true) = 기존처럼 '한글 자막' 기본 + 같은 토글로 끔·영어 전환
+       - 한국어 음성 영상(올리버쌤·EBSlang 등 한국어 설명 영상 포함) = 토글 숨김 + cc_load_policy=0 + disableCaptions()
+     · cc 가 아닌 영상(한국어 음성 등)은 cc_load_policy=0 + playerVars.cc_load_policy=0 + onReady·첫 PLAYING 시 자막 끔 으로
        유튜브/브라우저 자동 자막이 강제로 뜨지 않게 끈다. */
   var TOPIC_META = {
     sci_exp: { count: 76, series: [] },
@@ -1145,6 +1149,45 @@
   };
   var VIDEOS_BASE = './assets/videos/';
 
+  /* ── 자막 토글 분류 ────────────────────────────────────────────
+     · 영어 주제(영어·챈트 / 영어·그래머) 임베드 중 풀영어 음성 채널 = 자막 토글(기본 자막 끔)
+       EBS ENGLISH 안에서도 EBSe 초등 영어(원어민 교사 진행 · 제목에 'EBSe 초등')는 풀영어로 포함하고,
+       올리버쌤·지나킴·왕초보 영어·EBS 초등문법(초목달)처럼 한국어 설명이 주인 영상은 제외(토글 없음 · 자막 끔 유지)
+     · 과학·역사 주제의 영어 음성 영상(cc: true) = 기존 한글 자막 기본 켜짐 유지 + 같은 토글로 끔·영어 전환
+     · 한국어 음성 영상 = 토글 없음 (cc_load_policy=0) */
+  var FULL_EN_CHANNELS = {
+    'English Singsing': 1, 'Super Simple Songs': 1, 'Super Simple Songs - Kids Songs': 1, 'Alphablocks': 1,
+    'British Council': 1, 'Numberblocks': 1, 'Peppa Pig - Official Channel': 1,
+    'Scratch Garden': 1, 'BBC Learning English': 1, 'Maple Leaf Learning': 1,
+    'Learn English With TV Series': 1, 'English with Lucy': 1
+  };
+  function isFullEnglishVideo(v) {
+    if (!v) return false;
+    var t = TOPICS[v.topic];
+    if (!t || t.sub !== 'eng') return false;
+    var ch = String(v.ch || '').trim();
+    if (FULL_EN_CHANNELS[ch]) return true;
+    if (ch === 'EBS ENGLISH' && /EBSe\s*초등/.test(String(v.title || ''))) return true;
+    return false;
+  }
+  /* 'en' = 영어 주제 풀영어(기본 자막 끔) · 'ko' = 과학·역사 영어 음성(기본 한글 자막) · null = 자막 토글 없음 */
+  function ccToggleKind(v) {
+    if (!v || v.kind !== 'embed') return null;
+    if (isFullEnglishVideo(v)) return 'en';
+    if (v.cc) return 'ko';
+    return null;
+  }
+  function ccModeLabel(mode) {
+    return mode === 'en' ? '💬 영어 자막' : (mode === 'ko' ? '💬 한글 자막' : '💬 자막 끔');
+  }
+  function ccButtonHtml(v) {
+    var kind = ccToggleKind(v);
+    if (!kind) return '';
+    var mode = kind === 'ko' ? 'ko' : 'off';
+    return '<button class="vid-cbtn" id="svCc" type="button" aria-pressed="' + (mode === 'off' ? 'false' : 'true') +
+      '" aria-label="자막 바꾸기" title="누르면 자막 끔 → 영어 자막 → 한글 자막">' + ccModeLabel(mode) + '</button>';
+  }
+
   var EMBED_CACHE = {};     /* topic -> [video,...] 메모리 캐시 */
   var loadPromises = {};    /* topic -> Promise (진행 중 중복 요청 방지) */
   var loadErrors = {};      /* topic -> 오류 메시지 */
@@ -1522,8 +1565,8 @@
   function afterChunk() {
     if (!bodyRef || state.open != null || !document.body.contains(bodyRef)) return;
     if (!(state.loadAll || state.subject !== 'all' || state.topic !== 'all')) return;
-    var keepSearch = !!(document.activeElement && document.activeElement.id === 'svSearch');
-    renderList(bodyRef, keepSearch, true);
+    /* 주제 파일이 도착할 때마다 결과 영역만 갱신한다 — 검색창에 입력 중이어도 입력창·IME 조합을 건드리지 않는다 */
+    renderList(bodyRef, false, true, { resultsOnly: true });
   }
 
   function loadTopics(topics) {
@@ -1547,11 +1590,73 @@
     });
   }
 
-  function renderList(body, refocus, keepScroll) {
-    state.open = null;
-    bodyRef = body;
-    stopPlayer();
-    ensureStyle();
+  var searchTimer = null;
+
+  function bindFilterEvents(body) {
+    Array.prototype.forEach.call(body.querySelectorAll('[data-fset]'), function (b) {
+      b.addEventListener('click', function () {
+        state[b.getAttribute('data-fset')] = b.getAttribute('data-fval');
+        renderList(body, false);
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-fsub]'), function (b) {
+      b.addEventListener('click', function () {
+        var sub = b.getAttribute('data-fsub');
+        state.subject = sub; state.topic = 'all';
+        if (sub === 'all') state.loadAll = true; else state.loadAll = false;
+        renderList(body, false);
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-fsubtopic]'), function (b) {
+      b.addEventListener('click', function () {
+        state.topic = b.getAttribute('data-fsubtopic');
+        renderList(body, false);
+      });
+    });
+    var si = body.querySelector('#svSearch');
+    if (si) {
+      /* 검색어를 입력하는 동안에는 필터 카드(#svFilters)와 이 입력창을 다시 그리지 않고 결과(#svResults)만 바꾼다.
+         입력창 DOM이 유지되어야 한글 IME 조합·포커스·모바일 키보드가 끊기지 않는다. */
+      si.addEventListener('input', function () {
+        state.q = this.value.trim();
+        if (state.q && state.subject === 'all' && !state.loadAll) state.loadAll = true;
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+          searchTimer = null;
+          if (bodyRef !== body || !body.querySelector('#svResults')) return;
+          renderList(body, false, true, { resultsOnly: true });
+        }, 120);
+      });
+    }
+  }
+
+  function bindResultEvents(body) {
+    var root = body.querySelector('#svResults') || body;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-topic-open]'), function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-topic-open');
+        state.subject = TOPICS[t].sub; state.topic = t; state.loadAll = false;
+        renderList(body, false);
+      });
+    });
+    var la = root.querySelector('#svLoadAll');
+    if (la) la.addEventListener('click', function () { state.subject = 'all'; state.topic = 'all'; state.loadAll = true; renderList(body, false); });
+    var rt = root.querySelector('#svRetry');
+    if (rt) rt.addEventListener('click', function () { delete loadErrors[state.topic]; delete loadPromises[state.topic]; renderList(body, false); });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-vid-id]'), function (b) {
+      b.addEventListener('click', function () { openPlayer(body, b.getAttribute('data-vid-id')); });
+    });
+  }
+
+  function renderList(body, refocus, keepScroll, opts) {
+    opts = opts || {};
+    var resultsHost = opts.resultsOnly ? body.querySelector('#svResults') : null;
+    if (!resultsHost) {
+      state.open = null;
+      bodyRef = body;
+      stopPlayer();
+      ensureStyle();
+    }
     var showSelf = true, showEmb = true;   /* '방식' 필터 제거 — 자체 제작 15편 + 공식 임베드를 항상 함께 표시 */
     var selfList = sortVideoList(SELF.filter(matches));
 
@@ -1603,85 +1708,52 @@
       subChipsRow = '<div class="vid-frow sv-subrow"><span class="vid-flabel">소주제</span>' + subChips + '</div>';
     }
 
-    var html = '<div class="section-head"><div class="grow"><h2>📺 동영상</h2></div></div>' +
-      '<div class="card pad vid-filters no-print">' +
+    var filterHtml = '<div class="card pad vid-filters no-print" id="svFilters">' +
         '<div class="vid-frow"><span class="vid-flabel">학년</span>' + gradeChips + '</div>' +
         '<div class="vid-frow"><span class="vid-flabel">주제</span>' + subjectChips + '</div>' +
         subChipsRow +
         '<div class="vid-frow"><span class="vid-flabel">찾기</span><input type="search" class="vid-search" id="svSearch" placeholder="예: 물의 순환, 세종대왕, 전치사, NASA" value="' + esc(state.q) + '"></div>' +
       '</div>';
 
+    var results = '';
     if (showSelf) {
-      html += '<div class="vid-sec-head"><h3>⭐ 학습 영상</h3><span class="tiny muted">' + selfList.length + '편</span></div>';
-      html += selfList.length ? '<div class="vid-grid">' + selfList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 학습 영상이 없어요.</div>';
+      results += '<div class="vid-sec-head"><h3>⭐ 학습 영상</h3><span class="tiny muted">' + selfList.length + '편</span></div>';
+      results += selfList.length ? '<div class="vid-grid">' + selfList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 학습 영상이 없어요.</div>';
     }
     if (showEmb) {
       if (embMode === 'landing') {
-        html += landingHtml();
+        results += landingHtml();
       } else if (embMode === 'loading') {
         var headLabel = state.topic !== 'all' ? (TOPICS[state.topic].icon + ' ' + esc(TOPICS[state.topic].label))
           : state.subject !== 'all' ? (SUBJECT_META[state.subject].short + ' 전체') : '전체 주제';
-        html += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3><span class="tiny muted">' + headLabel + '</span></div>' + progressHtml() +
+        results += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3><span class="tiny muted">' + headLabel + '</span></div>' + progressHtml() +
           '<div class="card empty">영상을 불러오는 중이에요…</div>';
       } else if (embMode === 'error') {
-        html += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3></div>' +
+        results += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3></div>' +
           '<div class="card empty">영상을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. <div style="margin-top:8px"><button type="button" class="btn sm" id="svRetry">다시 시도</button></div></div>';
       } else {
         var listLabel = state.topic !== 'all' ? (TOPICS[state.topic].icon + ' ' + esc(TOPICS[state.topic].label))
           : state.subject !== 'all' ? (SUBJECT_META[state.subject].short + ' 전체') : '전체 주제';
-        html += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3><span class="tiny muted">' + listLabel + ' · ' + embList.length + '편</span></div>';
-        html += embList.length ? '<div class="vid-grid">' + embList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 영상이 없어요. 검색어나 필터를 바꿔 보세요.</div>';
+        results += '<div class="vid-sec-head"><h3>🌐 유튜브 영상</h3><span class="tiny muted">' + listLabel + ' · ' + embList.length + '편</span></div>';
+        results += embList.length ? '<div class="vid-grid">' + embList.map(cardHtml).join('') + '</div>' : '<div class="card empty">조건에 맞는 영상이 없어요. 검색어나 필터를 바꿔 보세요.</div>';
       }
     }
     if (!(showSelf && selfList.length) && embMode !== 'list' && embMode !== 'landing' && embMode !== 'loading') {
-      if (!(showEmb && embList.length)) html += '<div class="card empty">조건에 맞는 영상이 없어요. 검색어나 필터를 바꿔 보세요.</div>';
+      if (!(showEmb && embList.length)) results += '<div class="card empty">조건에 맞는 영상이 없어요. 검색어나 필터를 바꿔 보세요.</div>';
     }
 
-    body.innerHTML = html;
-
-    Array.prototype.forEach.call(body.querySelectorAll('[data-fset]'), function (b) {
-      b.addEventListener('click', function () {
-        state[b.getAttribute('data-fset')] = b.getAttribute('data-fval');
-        renderList(body, false);
-      });
-    });
-    Array.prototype.forEach.call(body.querySelectorAll('[data-fsub]'), function (b) {
-      b.addEventListener('click', function () {
-        var sub = b.getAttribute('data-fsub');
-        state.subject = sub; state.topic = 'all';
-        if (sub === 'all') state.loadAll = true; else state.loadAll = false;
-        renderList(body, false);
-      });
-    });
-    Array.prototype.forEach.call(body.querySelectorAll('[data-fsubtopic]'), function (b) {
-      b.addEventListener('click', function () {
-        state.topic = b.getAttribute('data-fsubtopic');
-        renderList(body, false);
-      });
-    });
-    Array.prototype.forEach.call(body.querySelectorAll('[data-topic-open]'), function (b) {
-      b.addEventListener('click', function () {
-        var t = b.getAttribute('data-topic-open');
-        state.subject = TOPICS[t].sub; state.topic = t; state.loadAll = false;
-        renderList(body, false);
-      });
-    });
-    var la = body.querySelector('#svLoadAll');
-    if (la) la.addEventListener('click', function () { state.subject = 'all'; state.topic = 'all'; state.loadAll = true; renderList(body, false); });
-    var rt = body.querySelector('#svRetry');
-    if (rt) rt.addEventListener('click', function () { delete loadErrors[state.topic]; delete loadPromises[state.topic]; renderList(body, false); });
-    var si = body.querySelector('#svSearch');
-    if (si) {
-      si.addEventListener('input', function () {
-        state.q = this.value.trim();
-        if (state.q && state.subject === 'all' && !state.loadAll) state.loadAll = true;
-        renderList(body, true);
-      });
+    /* 검색어 입력·지연 로드 갱신 때는 결과 영역만 다시 그린다 (입력창·필터 카드는 유지) */
+    if (resultsHost) {
+      resultsHost.innerHTML = results;
+      bindResultEvents(body);
+      return;
     }
-    Array.prototype.forEach.call(body.querySelectorAll('[data-vid-id]'), function (b) {
-      b.addEventListener('click', function () { openPlayer(body, b.getAttribute('data-vid-id')); });
-    });
-    if (refocus) { var s2 = body.querySelector('#svSearch'); if (s2) { s2.focus(); try { s2.setSelectionRange(s2.value.length, s2.value.length); } catch (e) {} } }
+
+    body.innerHTML = '<div class="section-head"><div class="grow"><h2>📺 동영상</h2></div></div>' + filterHtml +
+      '<div id="svResults">' + results + '</div>';
+    bindFilterEvents(body);
+    bindResultEvents(body);
+    if (refocus) { var s2 = body.querySelector('#svSearch'); if (s2) { try { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } catch (e) {} } }
     if (!keepScroll) window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -1708,18 +1780,35 @@
       b.addEventListener('click', function () { openPlayer(body, b.getAttribute('data-vid-id')); });
     });
   }
-  /* 영어 음성 영상 바로 아래 고정 — '한글 자막 · 핵심 요약' 박스(접기/펼치기 없이 기본 펼침) */
+  /* 영상과 컨트롤바 사이의 '한글 자막 · 핵심 요약' 콤팩트 박스.
+     · 요약·자막이 없으면 아예 그리지 않는다(0px) — 한글 음성 영상 등.
+     · 과학·역사 영어 음성 영상(cc: true)은 기본 펼침, 머리의 접기/펼치기 버튼으로 직접 닫았다 열 수 있다.
+     · 영어 주제 풀영어 영상(자막 토글 기본 '자막 끔')은 처음에 접힘(sv-sub-hidden) —
+       토글로 자막을 켜고 유튜브 CC 트랙이 실제로 있을 때만 펼친다(빈 박스 노출 0). */
   function subBarHtml(v) {
-    if (!v || !(v.cc || (v.sum && v.sum.length))) return '';
-    var lines = (v.sum && v.sum.length) ? v.sum : (v.desc ? [v.desc] : []);
+    if (!v) return '';
+    var kind = ccToggleKind(v);
+    var lines = (v.sum && v.sum.length) ? v.sum : ((v.desc && (v.cc || kind === 'en')) ? [v.desc] : []);
     if (!lines.length) return '';
+    if (!v.cc && !(v.sum && v.sum.length) && kind !== 'en') return '';
     var subLabel = '한국어 자막';
-    return '<section class="sv-subbar" id="svSubBar" aria-label="한글 자막 · 핵심 요약">' +
+    var hiddenAtStart = (kind === 'en');
+    return '<section class="sv-subbar' + (hiddenAtStart ? ' sv-sub-hidden' : '') + '" id="svSubBar" aria-label="한글 자막 · 핵심 요약">' +
       '<div class="sv-subbar-head"><span class="sv-subbar-title">🇰🇷 한글 자막 · 핵심 요약</span>' +
-        '<span class="sv-subbar-pill">🔤 ' + esc(subLabel) + '</span></div>' +
-      '<ul class="sv-subbar-list">' + lines.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
+        '<span class="sv-subbar-pill">🔤 ' + esc(subLabel) + '</span>' +
+        '<button type="button" class="sv-subbar-toggle" id="svSubToggle" aria-expanded="true" aria-controls="svSubList">접기</button></div>' +
+      '<ul class="sv-subbar-list" id="svSubList">' + lines.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
       '<div class="sv-subbar-foot">영상을 보며 핵심 요약을 함께 읽어 보세요.</div>' +
       '</section>';
+  }
+  function bindSubBarToggle(body) {
+    var tg = body.querySelector('#svSubToggle'), bar = body.querySelector('#svSubBar');
+    if (!tg || !bar) return;
+    tg.addEventListener('click', function () {
+      var collapsed = bar.classList.toggle('sv-sub-collapsed');
+      tg.textContent = collapsed ? '펼치기' : '접기';
+      tg.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
   }
   function descHtml(v, extra) {
     var t = TOPICS[v.topic];
@@ -1736,18 +1825,21 @@
     return '<div class="vid-backrow"><button type="button" class="btn sm" id="svBack">← 동영상 목록</button><div class="grow"></div>' +
       (v.kind === 'self' ? '<span class="pill teal">⏱ ' + fmtTime(v.dur) + '</span>' : '<span class="pill blue">' + esc(v.ch) + '</span>') + '</div>';
   }
-  function controlBarHtml() {
+  function controlBarHtml(extraBtnHtml) {
     return '<div class="vid-ctrls">' +
       '<button class="vid-cbtn primary" id="svPlay" type="button" aria-label="재생">▶ 재생</button>' +
       '<span class="vid-time" id="svTime">0:00 / 0:00</span>' +
       '<input class="vid-range" id="svRange" type="range" min="0" max="100" step="0.1" value="0" aria-label="재생 위치">' +
       '<button class="vid-cbtn" id="svSound" type="button" aria-pressed="true">🔊 해설 ON</button>' +
+      (extraBtnHtml || '') +
       '<button class="vid-cbtn" id="svFs" type="button" aria-label="전체화면">⛶ 전체화면</button>' +
       '</div>';
   }
   function bindFullscreen(playerEl, btn) {
     function label() {
       var on = (document.fullscreenElement === playerEl) || playerEl.classList.contains('sv-fs-fallback');
+      /* 실제 전체화면(:fullscreen)·가짜 전체화면 모두 같은 클래스(sv-fs-on)로 스타일을 입힌다 */
+      try { playerEl.classList.toggle('sv-fs-on', on); } catch (e) {}
       btn.textContent = on ? '✕ 닫기' : '⛶ 전체화면';
       btn.setAttribute('aria-label', on ? '전체화면 닫기' : '전체화면');
     }
@@ -1772,16 +1864,19 @@
     var starts = [], acc = 0;
     v.scenes.forEach(function (s) { starts.push(acc); acc += s.dur; });
     var html = '<div class="vid-player-wrap">' + backRowHtml(v) +
-      '<div class="vid-player" id="svPlayer" data-kind="self">' +
-        '<div class="vid-stage" id="svStage">' +
-          '<canvas id="svCanvas" width="' + W + '" height="' + H + '" aria-label="' + esc(v.title) + ' 애니메이션"></canvas>' +
-          '<div class="vid-cover" id="svCover" role="button" tabindex="0" aria-label="재생 또는 일시정지"></div>' +
-          '<div class="vid-bigplay" id="svBigPlay" aria-hidden="true">▶</div>' +
-        '</div>' + controlBarHtml() +
-      '</div>' + subBarHtml(v) + descHtml(v) +
+      '<div class="vid-fs-scope" id="svFsScope">' +
+        '<div class="vid-player" id="svPlayer" data-kind="self">' +
+          '<div class="vid-stage" id="svStage">' +
+            '<canvas id="svCanvas" width="' + W + '" height="' + H + '" aria-label="' + esc(v.title) + ' 애니메이션"></canvas>' +
+            '<div class="vid-cover" id="svCover" role="button" tabindex="0" aria-label="재생 또는 일시정지"></div>' +
+            '<div class="vid-bigplay" id="svBigPlay" aria-hidden="true">▶</div>' +
+          '</div>' + subBarHtml(v) + controlBarHtml() +
+        '</div>' +
+      '</div>' + descHtml(v) +
       '<div id="svRelated">' + relatedHtml(v) + '</div></div>';
     body.innerHTML = html;
     bindRelated(body);
+    bindSubBarToggle(body);
 
     var canvas = body.querySelector('#svCanvas'), ctx = canvas.getContext('2d');
     var playerEl = body.querySelector('#svPlayer'), stage = body.querySelector('#svStage');
@@ -1901,7 +1996,7 @@
     range.addEventListener('input', function () { st.dragging = true; timeEl.textContent = fmtTime(+this.value) + ' / ' + fmtTime(total); });
     range.addEventListener('change', function () { st.dragging = false; seek(+this.value); });
     range.addEventListener('pointerup', function () { if (st.dragging) { st.dragging = false; seek(+range.value); } });
-    var fs = bindFullscreen(playerEl, btnFs);
+    var fs = bindFullscreen(body.querySelector('#svFsScope') || playerEl, btnFs);
     function onKey(e) {
       if (!document.body.contains(playerEl)) return;
       var tag = (e.target && e.target.tagName) || '';
@@ -1942,38 +2037,60 @@
 
   function renderEmbedPlayer(body, v) {
     var html = '<div class="vid-player-wrap">' + backRowHtml(v) +
-      '<div class="vid-player" id="svPlayer" data-kind="embed">' +
-        '<div class="vid-stage" id="svStage">' +
-          '<div id="svYtHost"></div>' +
-          '<div class="vid-cover" id="svYtCover" role="button" tabindex="0" aria-label="재생 또는 일시정지"></div>' +
-          '<div class="vid-bigplay" id="svBigPlay" aria-hidden="true">▶</div>' +
-          '<div class="vid-loading" id="svLoading">영상을 준비하는 중…</div>' +
-          '<div class="vid-fallback" id="svFallback" hidden><div class="msg" id="svFallbackMsg"></div>' +
-            '<button class="vid-cbtn primary" id="svFallbackBtn" type="button">⭐ 다른 학습 영상 보기</button></div>' +
-        '</div>' + controlBarHtml() +
-      '</div>' + subBarHtml(v) + descHtml(v) +
+      '<div class="vid-fs-scope" id="svFsScope">' +
+        '<div class="vid-player" id="svPlayer" data-kind="embed">' +
+          '<div class="vid-stage" id="svStage">' +
+            '<div id="svYtHost"></div>' +
+            '<div class="vid-cover" id="svYtCover" role="button" tabindex="0" aria-label="재생 또는 일시정지"></div>' +
+            '<div class="vid-bigplay" id="svBigPlay" aria-hidden="true">▶</div>' +
+            '<div class="vid-loading" id="svLoading">영상을 준비하는 중…</div>' +
+            '<div class="vid-fallback" id="svFallback" hidden><div class="msg" id="svFallbackMsg"></div>' +
+              '<button class="vid-cbtn primary" id="svFallbackBtn" type="button">⭐ 다른 학습 영상 보기</button></div>' +
+          '</div>' + subBarHtml(v) + controlBarHtml(ccButtonHtml(v)) +
+        '</div>' +
+      '</div>' + descHtml(v) +
       '<div id="svRelated">' + relatedHtml(v) + '</div></div>';
     body.innerHTML = html;
     bindRelated(body);
+    bindSubBarToggle(body);
 
     var playerEl = body.querySelector('#svPlayer');
     var btnPlay = body.querySelector('#svPlay'), btnSound = body.querySelector('#svSound'), btnFs = body.querySelector('#svFs');
     var range = body.querySelector('#svRange'), timeEl = body.querySelector('#svTime');
     var cover = body.querySelector('#svYtCover'), loading = body.querySelector('#svLoading');
     var fallback = body.querySelector('#svFallback'), fbMsg = body.querySelector('#svFallbackMsg'), fbBtn = body.querySelector('#svFallbackBtn');
-    var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false, ccOffApplied: false };
+    var ccKind = ccToggleKind(v);                 /* 'en' | 'ko' | null */
+    var ccMode = ccKind === 'ko' ? 'ko' : 'off';  /* 자막 토글: 끔 → 영어 → 한글 → 끔 */
+    var ccBtn = body.querySelector('#svCc');
+    var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false };
 
     range.max = '1000'; range.step = '0.1'; range.value = '0';
     timeEl.textContent = '0:00 / 0:00';
     btnSound.textContent = '🔊 소리 ON'; btnSound.setAttribute('aria-pressed', 'true');
 
-    function applyKoCaptions(target) {
-      if (!target) return;
-      try { if (typeof target.loadModule === 'function') target.loadModule('captions'); } catch (e) {}
-      try { if (typeof target.setOption === 'function') target.setOption('captions', 'track', { languageCode: 'ko' }); } catch (e) {}
+    function captionsAvailable(target) {
+      if (!target) return false;
+      try {
+        var tl = (typeof target.getOption === 'function') ? target.getOption('captions', 'tracklist') : null;
+        return !!(tl && tl.length);
+      } catch (e) { return false; }
     }
-    function disableCaptions(target) {
+    /* 영어 주제 풀영어 영상: 자막을 켜고(EN/KO) 실제 CC 트랙이 있을 때만 자막·요약 박스를 펼친다.
+       자막 끔이거나 트랙이 없으면 접힘 유지(빈 박스 0). cc:true 영상의 요약 박스는 이 규칙과 무관(기본 펼침·수동 접기). */
+    function syncSubBar() {
+      if (ccKind !== 'en') return;
+      var bar = body.querySelector('#svSubBar'); if (!bar) return;
+      var show = (ccMode !== 'off') && captionsAvailable(st.yt);
+      bar.classList.toggle('sv-sub-hidden', !show);
+    }
+    function applyCaptionMode(target, mode) {
       if (!target) return;
+      if (mode === 'en' || mode === 'ko') {
+        try { if (typeof target.loadModule === 'function') target.loadModule('captions'); } catch (e) {}
+        try { if (typeof target.setOption === 'function') target.setOption('captions', 'track', { languageCode: mode }); } catch (e) {}
+        return;
+      }
+      /* 자막 끔 */
       try { if (typeof target.unloadModule === 'function') target.unloadModule('captions'); } catch (e) {}
       try { if (typeof target.unloadModule === 'function') target.unloadModule('cc'); } catch (e) {}
       try { if (typeof target.setOption === 'function') target.setOption('captions', 'track', {}); } catch (e) {}
@@ -1985,6 +2102,10 @@
       btnPlay.setAttribute('aria-label', st.playing ? '일시정지' : '재생');
       if (!st.dragging && st.dur > 0) range.value = String(Math.round((st.t / st.dur) * 1000));
       timeEl.textContent = fmtTime(st.t) + ' / ' + fmtTime(st.dur);
+      if (ccBtn) {
+        ccBtn.textContent = ccModeLabel(ccMode);
+        ccBtn.setAttribute('aria-pressed', ccMode === 'off' ? 'false' : 'true');
+      }
     }
     function showFallback(msg) {
       if (st.destroyed) return;
@@ -2020,12 +2141,20 @@
       btnSound.setAttribute('aria-pressed', on ? 'false' : 'true');
       btnSound.textContent = on ? '🔇 소리 OFF' : '🔊 소리 ON';
     });
+    if (ccBtn) ccBtn.addEventListener('click', function () {
+      ccMode = ccMode === 'off' ? 'en' : (ccMode === 'en' ? 'ko' : 'off');
+      if (st.ready && st.yt) applyCaptionMode(st.yt, ccMode);
+      syncSubBar();
+      /* 트랙 목록은 loadModule 직후 비동기로 채워질 수 있어 잠시 뒤 한 번 더 확인한다 */
+      if (ccKind === 'en' && ccMode !== 'off') setTimeout(syncSubBar, 700);
+      paint();
+    });
     range.addEventListener('input', function () { st.dragging = true; timeEl.textContent = fmtTime((+this.value / 1000) * st.dur) + ' / ' + fmtTime(st.dur); });
     range.addEventListener('change', function () {
       st.dragging = false;
       if (st.ready && st.yt && st.dur > 0) { try { st.yt.seekTo((+this.value / 1000) * st.dur, true); } catch (e) {} }
     });
-    var fs = bindFullscreen(playerEl, btnFs);
+    var fs = bindFullscreen(body.querySelector('#svFsScope') || playerEl, btnFs);
 
     loadYT().then(function (YT) {
       if (st.destroyed) return;
@@ -2046,16 +2175,15 @@
               st.ready = true; loading.hidden = true;
               try { st.dur = ev.target.getDuration() || 0; } catch (e) {}
               try { ev.target.cueVideoById(v.ytid); } catch (e) {}
-              if (v.cc) applyKoCaptions(ev.target);
-              else disableCaptions(ev.target);
+              applyCaptionMode(ev.target, ccKind ? ccMode : 'off');
+              syncSubBar();
               paint();
             },
             onStateChange: function (ev) {
               if (st.destroyed) return;
               st.playing = (ev.data === 1);
               try { if (ev.data === 5) { st.dur = ev.target.getDuration() || st.dur; } } catch (e) {}
-              if (v.cc && ev.data === 1 && !st.ccApplied) { st.ccApplied = true; applyKoCaptions(ev.target); }
-              if (!v.cc && ev.data === 1 && !st.ccOffApplied) { st.ccOffApplied = true; disableCaptions(ev.target); }
+              if (ev.data === 1 && !st.ccApplied) { st.ccApplied = true; applyCaptionMode(ev.target, ccKind ? ccMode : 'off'); syncSubBar(); }
               paint();
             },
             onError: function () { showFallback(failMsg()); }
@@ -2095,7 +2223,7 @@
     if (state.open && ALL[state.open]) { openPlayer(body, state.open); return; }
     renderList(body, false);
   }
-  function stop() { stopPlayer(); bodyRef = null; }
+  function stop() { if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; } stopPlayer(); bodyRef = null; }
 
   window.StudyVideosTab = {
     render: render, stop: stop,
