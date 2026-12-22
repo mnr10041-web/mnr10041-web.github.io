@@ -41,9 +41,11 @@
   /* ── 주제별 지연 로드 메타 ──────────────────────────────
      · 임베드 영상(151+신규)은 assets/videos/{topic}.json 에 나눠 담고, 사용자가 주제를 고르거나 검색·전체 보기를 누를 때만 fetch 로 불러와 메모리 캐시에 둡니다.
      · 아래 TOPIC_META 는 주제별 임베드 편수·시리즈 이름만 담은 가벼운 인덱스입니다(영상 데이터 없음).
-     · 기본 재생: youtube-nocookie.com/embed/{id}?controls=0&rel=0&modestbranding=1&disablekb=1&fs=0&playsinline=1&enablejsapi=1
+     · 기본 재생: youtube-nocookie.com/embed/{id}?controls=0&rel=0&modestbranding=1&disablekb=1&fs=0&playsinline=1&enablejsapi=1&cc_load_policy=0
      · cc: true = 영어(챈트·그래머) 외 주제의 영어 음성 영상 → cc_load_policy=1&cc_lang_pref=ko&hl=ko 로 한국어 자막 기본 켜짐
-       (sub: 'official' 공식 한국어 자막 트랙 · 'auto' 한국어 자동 번역 · 'cc' 자막 강제 + 아래 한글 핵심 요약(sum) 병행) */
+       (sub: 'official' 공식 한국어 자막 트랙 · 'auto' 한국어 자동 번역 · 'cc' 자막 강제 + 아래 한글 핵심 요약(sum) 병행)
+     · cc 가 아닌 영상(한국어 음성 등)은 cc_load_policy=0 + playerVars.cc_load_policy=0 + onReady·첫 PLAYING 시 disableCaptions() 로
+       유튜브/브라우저 자동 자막이 강제로 뜨지 않게 끈다. */
   var TOPIC_META = {
     sci_exp: { count: 76, series: [] },
     sci_nat: { count: 156, series: [] },
@@ -1164,7 +1166,7 @@
   function prepEmbed(v) {
     v.kind = 'embed';
     v.yt = 'https://www.youtube-nocookie.com/embed/' + v.ytid + '?controls=0&rel=0&modestbranding=1&disablekb=1&fs=0&playsinline=1&enablejsapi=1' +
-      (v.cc ? '&cc_load_policy=1&cc_lang_pref=ko&hl=ko' : '');
+      (v.cc ? '&cc_load_policy=1&cc_lang_pref=ko&hl=ko' : '&cc_load_policy=0');
     ALL[v.id] = v;
     return v;
   }
@@ -1959,7 +1961,7 @@
     var range = body.querySelector('#svRange'), timeEl = body.querySelector('#svTime');
     var cover = body.querySelector('#svYtCover'), loading = body.querySelector('#svLoading');
     var fallback = body.querySelector('#svFallback'), fbMsg = body.querySelector('#svFallbackMsg'), fbBtn = body.querySelector('#svFallbackBtn');
-    var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false };
+    var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false, ccOffApplied: false };
 
     range.max = '1000'; range.step = '0.1'; range.value = '0';
     timeEl.textContent = '0:00 / 0:00';
@@ -1969,6 +1971,12 @@
       if (!target) return;
       try { if (typeof target.loadModule === 'function') target.loadModule('captions'); } catch (e) {}
       try { if (typeof target.setOption === 'function') target.setOption('captions', 'track', { languageCode: 'ko' }); } catch (e) {}
+    }
+    function disableCaptions(target) {
+      if (!target) return;
+      try { if (typeof target.unloadModule === 'function') target.unloadModule('captions'); } catch (e) {}
+      try { if (typeof target.unloadModule === 'function') target.unloadModule('cc'); } catch (e) {}
+      try { if (typeof target.setOption === 'function') target.setOption('captions', 'track', {}); } catch (e) {}
     }
 
     function paint() {
@@ -2029,6 +2037,7 @@
           playerVars: (function () {
             var pv = { controls: 0, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, playsinline: 1, enablejsapi: 1, iv_load_policy: 3, origin: location.origin };
             if (v.cc) { pv.cc_load_policy = 1; pv.cc_lang_pref = 'ko'; pv.hl = 'ko'; }
+            else { pv.cc_load_policy = 0; }
             return pv;
           })(),
           events: {
@@ -2038,6 +2047,7 @@
               try { st.dur = ev.target.getDuration() || 0; } catch (e) {}
               try { ev.target.cueVideoById(v.ytid); } catch (e) {}
               if (v.cc) applyKoCaptions(ev.target);
+              else disableCaptions(ev.target);
               paint();
             },
             onStateChange: function (ev) {
@@ -2045,6 +2055,7 @@
               st.playing = (ev.data === 1);
               try { if (ev.data === 5) { st.dur = ev.target.getDuration() || st.dur; } } catch (e) {}
               if (v.cc && ev.data === 1 && !st.ccApplied) { st.ccApplied = true; applyKoCaptions(ev.target); }
+              if (!v.cc && ev.data === 1 && !st.ccOffApplied) { st.ccOffApplied = true; disableCaptions(ev.target); }
               paint();
             },
             onError: function () { showFallback(failMsg()); }

@@ -669,7 +669,14 @@
  *     기기 자동 추천 목소리만 사용. 예전 저장 override(pokestudy.teacherVoices.v1)는 읽지 않고 지운다.
  *   · 강의실 진행바의 음소거·배속(0.85x~1.5x)은 그대로 유지. PRECACHE 목록 변경 없음.
  */
-const VERSION = 'v-20261222-1955';
+/* 2026-12-22 (동영상 자동 자막 끄기 · 한글 영상 cc_load_policy=0 · sw v-20261222-2000)
+ *   · assets/study-videos.js: cc 가 아닌 영상(한국어 음성 유튜브 임베드 등)에 잘못된 자동 자막이 뜨지 않도록
+ *     embed URL에 &cc_load_policy=0 명시 + IFrame Player playerVars.cc_load_policy=0 +
+ *     onReady·첫 PLAYING(ev.data===1) 때 disableCaptions() — unloadModule('captions')·unloadModule('cc')·setOption('captions','track',{}) 안전 호출.
+ *   · cc:true 영어 음성 영상 139편의 기존 한국어 자막 설정(cc_load_policy=1&cc_lang_pref=ko&hl=ko · applyKoCaptions)과
+ *     아래 한글 자막·핵심 요약 바는 그대로 유지. 자체 제작 Canvas 영상 15편은 변경 없음. PRECACHE 목록 변경 없음.
+ */
+const VERSION = 'v-20261222-2000';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
