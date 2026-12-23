@@ -847,7 +847,12 @@
  *   · 초4~6·중1~3 2차 점검: 보기 끝 물음표·조사·CJK·공백 31문항 패치(청크·index b/sha 재계산).
  *   · study.html·game.html choose(): qtier(exam·good) 우선 출제(모자라면 basic) 최소 패치.
  */
-const VERSION = 'v-20261223-1400';
+/* 2026-12-23 15:20 — ⑧ 문제은행 장기 확장 1차: 초4 사회(e4_soc) exam·good 139문항 추가 (sw v-20261223-1520)
+ *   · e4_soc 325 → 464문항: exam 61→182 · good 26→44 · basic 238 그대로(기존 c001·r002·ebs01 원문 바이트 보존), 새 청크 exp01.json 추가.
+ *   · 자료 묶음형 71 + basic 파생 실전형 67 + EBS 공개 문항 변환 1. 얇은 단원(문화와 환경·우리 생활과 사회) 우선 배분.
+ *   · e4_soc/index.json·assets/questions/index.json 갱신(총 14,934문항). study.html·game.html·planner.html 등 다른 파일 변경 없음.
+ */
+const VERSION = 'v-20261223-1520';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
