@@ -750,7 +750,17 @@
  *   · 남은 46편(Science Max 8 · Veritasium 9 · KLT 9 · Blippi Wonders 7 · Kurzgesagt 7 · Netflix Jr. 6)은 다음 묶음으로.
  *   · PRECACHE 목록 변경 없음(game.html 수정 없음).
  */
-const VERSION = 'v-20261223-0955';
+/* 2026-12-23 10:10 — 폴더블 접기·펴기 오탐 방지: PWA 자동 잠금 유예 패치 (sw v-20261223-1010)
+ *   · 증상: 갤럭시 Z Fold6 를 접거나 펼 때 학습·게임 도중 맨 앞 화면(index.html)으로 튕김 — 안드로이드 크롬이 폴드 접기/펴기 때
+ *     짧은 hidden → visible(0.2~2초) + 가로폭 급변(접음 ≈390 ↔ 폄 ≈768)을 일으키는데, 2026-12-22 의 hidden 즉시 잠금·이동이 이를 완전 이탈로 오탐.
+ *   · game.html · study.html · planner.html 공통으로 visibilitychange 처리 변경:
+ *     - hidden: 입장코드·풀이해설·마스터 잠금을 지우지 않고 안전 저장(flushSave)만 먼저 수행 → hiddenAt·화면 크기(w0·h0) 기록.
+ *     - visible: elapsed < 2.5초(짧은 전환) 또는 elapsed < 8초 이면서 가로폭 80px 이상·종횡비 1.35배 이상 변화(접기/펴기) → 잠금·이동 없이 그대로 계속.
+ *     - 실제 이탈(elapsed ≥ 2.5초 크기 동일 / elapsed ≥ 8초 크기 변화) → 저장 → 입장코드·마스터 권한 삭제 → location.replace('index.html') (기존대로).
+ *     - 완전한 페이지 언로드·종료(pagehide)만 즉시 잠금, 파일 선택기(6초)·인쇄·__pwaKeepUntil(2.5초) 예외 유지.
+ *   · 이번 변경은 3개 HTML 의 마지막 script 블록만 수정 — assets/videos·assets/questions·PRECACHE 목록 변경 없음.
+ */
+const VERSION = 'v-20261223-1010';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을

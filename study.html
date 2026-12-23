@@ -12100,15 +12100,24 @@ else boot();
 </script>
 
 <script>
-/* 2026-12-22 — 앱을 잠깐이라도 벗어났다 다시 들어오면 학습 기록을 저장하고, 마스터 코드로 연 풀이해설을 다시 잠근 뒤
-   학습·게임을 고르는 맨 앞 화면(index.html)으로 나간다.
-   · 떠나는 순간: 기록을 먼저 저장하고 풀이해설 잠금을 즉시 건다 → 돌아오면 location.replace('index.html').
-   · 시험지·논술·사전 사진 선택기와 파일 다운로드는 예외. */
+/* 2026-12-23 — 폴더블 접기·펴기 오탐 방지: 앱을 잠깐 벗어났다 다시 들어오면 학습 기록을 저장하고, 마스터 코드로 연 풀이해설을 다시 잠근 뒤
+   학습·게임을 고르는 맨 앞 화면(index.html)으로 나간다. 단, 아래 ①·②는 "같은 앱을 이어서 하는 중"으로 보고 그대로 둔다.
+   · 떠나는 순간(visibilitychange hidden): 풀이해설 잠금을 걸지 않고 기록만 먼저 저장한 뒤 hiddenAt(시각)과 화면 크기(w0·h0)만 기록.
+   · 다시 보일 때(visible) 경과(elapsed)로 판단:
+       ① 폴더블 접기/펴기 — 가로폭이 80px 이상 달라졌거나(접음 ≈390 ↔ 폄 ≈768) 종횡비가 크게 바뀐 채 elapsed < 8초 → 잠금·이동 없이 계속
+       ② 짧은 화면 전환 — elapsed < 2.5초 → 잠금·이동 없이 계속
+       ③ 실제 이탈 — elapsed ≥ 2.5초(크기 변화 없음) 또는 elapsed ≥ 8초(크기 변화가 있었어도 장시간) → 저장 → 풀이해설 잠금 → location.replace('index.html')
+   · 완전한 페이지 언로드·종료(pagehide)만 그 순간 바로 잠금·저장.
+   · 시험지·논술·사전 사진 선택기와 파일 다운로드(6초)는 예외. */
 (function () {
   'use strict';
   var HOME = 'index.html';
   var PICKER_GUARD_MS = 6000;   /* 파일 선택기·다운로드 창이 뜨는 바로 그 순간(수 초 안)의 가려짐만 예외 */
+  var SHORT_GRACE_MS = 2500;    /* ② 일반 짧은 화면 전환 유예(2.5초) */
+  var FOLD_GRACE_MS = 8000;     /* ① 폴더블 접기/펴기 등 화면 크기가 바뀐 전환의 유예(8초) */
+  var FOLD_WIDTH_DIFF = 80;     /* 접기 ≈390px ↔ 펴기 ≈768px — 가로폭이 80px 이상 달라지면 접기/펴기로 본다 */
   var pickerAt = 0, leaving = false;
+  var hiddenAt = 0, hiddenW = 0, hiddenH = 0, pendingTimer = 0;
 
   function pickerActive() { return !!pickerAt && (Date.now() - pickerAt) < PICKER_GUARD_MS; }
   function notePicker(e) {
@@ -12137,6 +12146,37 @@ else boot();
     try { if (typeof SOLUTION_LOCK !== 'undefined' && SOLUTION_LOCK) SOLUTION_LOCK.unlocked = false; } catch (e) { }
     window.__pwaNeedsRelock = true;
   }
+  /* ── 폴더블 접기·펴기 판별 (2026-12-23) ──
+     떠난 순간의 크기(w0·h0)와 다시 보일 때 크기를 비교한다.
+     · 가로폭 변화 ≥ 80px  또는  · 종횡비가 1.35배 이상 달라짐(가로↔세로 같은 큰 화면 전환) */
+  function foldSizeChanged() {
+    var w1 = window.innerWidth || 0, h1 = window.innerHeight || 0;
+    if (Math.abs(w1 - hiddenW) >= FOLD_WIDTH_DIFF) return true;
+    if (hiddenW > 0 && hiddenH > 0 && w1 > 0 && h1 > 0) {
+      var r0 = hiddenW / hiddenH, r1 = w1 / h1;
+      var hi = Math.max(r0, r1), lo = Math.min(r0, r1);
+      if (lo > 0 && (hi / lo) >= 1.35) return true;
+    }
+    return false;
+  }
+  function cancelPending() { if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = 0; } }
+  /* ③④ 실제 이탈 확정: 저장 → 풀이해설 잠금 → 맨 앞 화면 */
+  function leaveNow() {
+    hiddenAt = 0;
+    lockNow();
+    goHome();
+  }
+  /* 화면 크기 변화(리사이즈)가 visible 직후에 조금 늦게 도착하는 기기를 위해 0.15초 뒤 한 번 더 확인한다 */
+  function judgeSoon() {
+    cancelPending();
+    pendingTimer = setTimeout(function () {
+      pendingTimer = 0;
+      if (!hiddenAt || leaving) return;
+      var el = Date.now() - hiddenAt;
+      if (el < FOLD_GRACE_MS && foldSizeChanged()) { hiddenAt = 0; return; }   /* 늦게 온 크기 변화도 폴드로 인정 */
+      leaveNow();
+    }, 150);
+  }
   /* 이동에 실패한 경우에만 쓰는 대비책 — 풀이해설 화면이면 요약 탭으로 돌린다 */
   function relockUi() {
     if (!window.__pwaNeedsRelock) return;
@@ -12156,16 +12196,28 @@ else boot();
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' || document.hidden) {
-      if (pickerActive()) { flushSave(); return; }
-      lockNow();
-    } else {
-      if (pickerAt) pickerAt = 0;
-      goHome();
+      cancelPending();
+      if (leaving) return;
+      flushSave();                                    /* 어떤 경우에도 먼저 기록 저장 — 데이터 손실 0 */
+      if (pickerActive()) { hiddenAt = 0; return; }   /* 예외: 시험지·논술·사전 사진 선택기 · 파일 다운로드 */
+      /* 여기서는 풀이해설을 잠그지 않는다 — hiddenAt·화면 크기만 기록 */
+      hiddenAt = Date.now();
+      hiddenW = window.innerWidth || 0;
+      hiddenH = window.innerHeight || 0;
+      return;
     }
+    /* 다시 보임(visible) */
+    if (pickerAt) pickerAt = 0;
+    if (!hiddenAt || leaving) return;
+    var elapsed = Date.now() - hiddenAt;
+    if (elapsed < SHORT_GRACE_MS) { hiddenAt = 0; return; }                       /* ② 짧은 전환 → 그대로 계속 */
+    if (elapsed < FOLD_GRACE_MS && foldSizeChanged()) { hiddenAt = 0; return; }  /* ① 폴드 접기/펴기 → 그대로 계속 */
+    judgeSoon();                                                                  /* ③④ 실제 이탈 → 저장·잠금 후 맨 앞 화면 */
   });
   window.addEventListener('pagehide', function () {
+    cancelPending();
     if (pickerActive()) { flushSave(); return; }
-    lockNow();
+    lockNow();                                      /* 완전한 페이지 언로드·종료만 즉시 잠금 */
   });
   window.addEventListener('pageshow', function (e) {
     if (e && e.persisted) goHome();
