@@ -779,7 +779,15 @@
  *   · 남은 영상 0편 — 풀영어(cc) 과학·역사 102편 전부 한글 해석 자막 완료.
  *   · PRECACHE 목록 변경 없음(game.html 수정 없음).
  */
-const VERSION = 'v-20261223-1130';
+/* 2026-12-23 11:10 — ⑦ 동영상 탭: 풀영어 영어 주제 165편 중 1차 30편에 한국어 해석 자막 추가 (sw v-20261223-1110)
+ *   · 대상: full_en 165편 중 1차 30편 — Scratch Garden 19편(문법·파닉스·발음 컴필 포함, eng_gram) + Super Simple Songs 11편(eng_chant).
+ *   · 근거: YouTube 시청 페이지 '스크립트' 패널의 실제 영어 자막(공식/자동 생성) 문장·타임스탬프를 22~60초 구간으로 묶고(긴 세그먼트는 문장 단위 분할, 시각은 글자 수 비례 근사),
+ *     구간별 한국어 번역 해석을 붙인 cues_en · cues_ko(1차 246구간 · transcript 905세그먼트) + cueSrc · cueNote 추가. 기존 #svCc 토글(끔/영어/한글)과 구간별 자동 전환 그대로 사용(JS 변경 없음).
+ *   · 반영: eng_gram.json 19편(Scratch Garden) · eng_chant.json 11편(Super Simple Songs), updated 2026-12-23.
+ *   · 남은 135편(work/ful-eng-en-165/remaining_135.txt): English Singsing 18 · Maple Leaf Learning 18 · Alphablocks 17 · BBC Learning English 15 · English with Lucy 14 · Numberblocks 13 · British Council 12 · Learn English With TV Series 12 · Peppa Pig 11 · Super Simple Songs 4 · Super Simple Songs - Kids Songs 1.
+ *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
+ */
+const VERSION = 'v-20261223-1110';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
