@@ -741,7 +741,16 @@
  *   · 나머지 73편은 다음 묶음으로 이어서 채움(1차 26편 = 102편 중 NASA Space Place 전체 + CrashCourse 일부).
  *   · PRECACHE 목록 변경 없음(game.html 수정 없음).
  */
-const VERSION = 'v-20261223-0930';
+/* 2026-12-23 09:55 — ⑦ 동영상 탭: 풀영어 과학·역사 영상 102편 중 2차 27편에 한국어 해석 자막 추가 (sw v-20261223-0955)
+ *   · 대상: remaining_73.txt 의 다음 27편 — CrashCourse Geology 3편(#12~#14: mLQYGG3SjyQ·BMZbbewOLvU·WNvAic8KLb0) + Nat Geo Kids 12편 + SciShow Kids 12편
+ *     (sci_nat 14 · sci_bio 9 · sci_space 3 · sci_exp 1).
+ *   · 근거: YouTube 시청 페이지 '스크립트' 패널의 실제 영어 자막(공식/자동 생성) 문장·타임스탬프를 22~60초 구간으로 묶고(긴 세그먼트는 문장 단위 분할, 시각은 글자 수 비례 근사),
+ *     구간별 한국어 번역 해석을 붙인 cues_en · cues_ko(2차 776구간 · 누적 56편 1542구간) + cueSrc · cueNote 추가. 기존 #svCc 토글(끔/영어/한글)과 구간별 자동 전환 그대로 사용(JS 변경 없음).
+ *   · 반영(누적): sci_exp.json 2편 · sci_nat.json 25편 · sci_bio.json 9편 · sci_space.json 19편 · his_world.json 1편 — updated 2026-12-23.
+ *   · 남은 46편(Science Max 8 · Veritasium 9 · KLT 9 · Blippi Wonders 7 · Kurzgesagt 7 · Netflix Jr. 6)은 다음 묶음으로.
+ *   · PRECACHE 목록 변경 없음(game.html 수정 없음).
+ */
+const VERSION = 'v-20261223-0955';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
