@@ -831,7 +831,17 @@
  *   · 남은 30편(work/ful-eng-en-165/remaining_30.txt): British Council 4 · English with Lucy 14 · Learn English With TV Series 12.
  *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
  */
-const VERSION = 'v-20261223-1240';
+/* 2026-12-23 13:15 — ⑦ 동영상 탭: 풀영어 영어 주제 165편 중 5차 마지막 30편에 한국어 해석 자막 추가 — 165/165 전편 완주 (sw v-20261223-1315)
+ *   · 대상: full_en 165편 중 마지막 5차 30편 — British Council 4편(LLfDU3pFeI0·q2126oIYT0M·QGFUWqSt-sI·swkZgQl9c34)
+ *     + Learn English With TV Series 12편(WBDX7RJJkYc·YMjRwF8FPSg·aveYxW09vYI·vig6oemGUBY·pPt-u983hPU·3atH6jkZsr4·1EcEfTnlcCg·ZOcJz0NLIfA·lwK3ZgmuGVU·wSgwNecMX_4·QQh-IMGONaY·b6J9f62Dpik)
+ *     + English with Lucy 14편(vXp0ETWXbWo·gXbz6e--R_A·YsnQEsyhdsQ·jOZ3ySY60a0·uLyx5ZoLBA8·GE8qKjV2fpU·yGbFTCCHLjI·CH1LyLuLLCM·peYCYyBPF7w·QxuLjtGaZsk·TB8E2HZ47as·-LkNcmCS0cs·ObEqj1ecqQc·OkbAsTGz6lo) (eng_chant 4편 · eng_gram 26편).
+ *   · 근거: YouTube 시청 페이지 '스크립트' 패널의 실제 영어 자막(공식/자동 생성) 문장·타임스탬프를 22~60초 구간으로 묶고(긴 세그먼트는 문장 단위 분할, 시각은 글자 수 비례 근사),
+ *     구간별 한국어 번역 해석을 붙인 cues_en · cues_ko(5차 1,536구간 · transcript 4,538세그먼트 · 누적 165/165편 4,786구간) + cueSrc · cueNote 추가. 기존 #svCc 토글(끔/영어/한글)과 구간별 자동 전환 그대로 사용(JS 변경 없음).
+ *   · 반영(누적): eng_chant.json 88편(2,737구간) · eng_gram.json 85편(2,142구간) — 그중 풀영어 영어 주제 165편 전부(eng_chant 87편 2,730구간 · eng_gram 78편 2,056구간), updated 2026-12-23.
+ *   · 남은 영상 0편 — 풀영어 영어 주제 165편 전부 완료(과학·역사 102편 + 영어 165편 = 풀영어 267편 전편 완주).
+ *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
+ */
+const VERSION = 'v-20261223-1315';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
