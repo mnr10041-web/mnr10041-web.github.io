@@ -820,7 +820,18 @@
  *   · 남은 65편(work/ful-eng-en-165/remaining_65.txt): BBC Learning English 15 · English with Lucy 14 · British Council 12 · Learn English With TV Series 12 · Peppa Pig 11 · Numberblocks 1.
  *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
  */
-const VERSION = 'v-20261223-1215';
+/* 2026-12-23 12:40 — ⑦ 동영상 탭: 풀영어 영어 주제 165편 중 4차 35편에 한국어 해석 자막 추가 (sw v-20261223-1240)
+ *   · 대상: full_en 165편 중 4차 35편 — British Council 8편(4jn2-Jv7DoE·qL-t37ehFzM·jFzxr9MrRXA·aUi0V6_ROWA·eSpBOtTDcZk·eHcSaVUQNX4·WC-vvzpJJpE·synTxcnHyrA)
+ *     + BBC Learning English 15편(Xeo5bOP7PFc·PVMCRMIgGcM·EJaCDXUKbWk·v8EZmbQTy8k·AeaSvauKFAQ·GFKmhLY66Kc·nymoLQzsrsA·fUGRyWAyAPA·f2FlKi3GNvQ·Y8AsgoNhAv8·gQQ2QBkCuJ8·KLf25wR7bNQ·Q0Cgk4kKDfQ·ssEOLoy8hcw·HluezYEss_E)
+ *     + Numberblocks 1편(bvdQr1rUPZI) + Peppa Pig 11편(hWdLhB2okqA·aLslb_iIagw·GHGCuI3CoVw·iy9YlgnhnLE·lo1wzf9WHWw·JChthq-TnIs·NWB5FMX9Wu4·nOBAb6EJ0sY·e96Y5q_V1CQ·Cig4sib8WB8·Kfe9G-GK2bc) (eng_chant 20편 · eng_gram 15편).
+ *   · 근거: YouTube 시청 페이지 '스크립트' 패널의 실제 영어 자막(공식/자동 생성) 문장·타임스탬프를 22~60초 구간으로 묶고(긴 세그먼트는 문장 단위 분할, 시각은 글자 수 비례 근사),
+ *     구간별 한국어 번역 해석을 붙인 cues_en · cues_ko(4차 1,062구간 · transcript 4,168세그먼트 · 누적 135/165편 3,250구간) + cueSrc · cueNote 추가. 기존 #svCc 토글(끔/영어/한글)과 구간별 자동 전환 그대로 사용(JS 변경 없음).
+ *   · 반영(누적): eng_chant.json 84편(2,708구간) · eng_gram.json 59편(635구간) — 그중 풀영어 영어 주제 135편(eng_chant 83편 2,701구간 · eng_gram 52편 549구간), updated 2026-12-23.
+ *   · 참고: e96Y5q_V1CQ(Peppa Pig Hide and Seek)는 YouTube 스크립트 패널이 9:00~11:51(28세그먼트)만 제공해 그 구간만 수록(7구간).
+ *   · 남은 30편(work/ful-eng-en-165/remaining_30.txt): British Council 4 · English with Lucy 14 · Learn English With TV Series 12.
+ *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
+ */
+const VERSION = 'v-20261223-1240';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
