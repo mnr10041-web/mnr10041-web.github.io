@@ -15217,6 +15217,18 @@ function sha256Hex(str){
       var ba = cands.filter(function (q) { return q.lv === 'basic'; });
       if (ba.length >= Math.min(n, 4)) cands = ba;
     }
+    /* 96차 — 문제은행 qtier 우선 출제: 실전형(exam)·우수(good)를 먼저 쓰고, 모자라면 기본(basic)으로 채운다.
+       qtier가 없는 옛 캐시·자료는 그대로 두어 예전과 똑같이 뽑힌다. opt.noTier=true면 이 규칙을 끈다. */
+    try {
+      if (!opt.noTier && cands && cands.length) {
+        var tierHi = cands.filter(function (q) { return q.qtier === 'exam' || q.qtier === 'good'; });
+        if (tierHi.length >= n) cands = tierHi;
+        else if (tierHi.length && tierHi.length < cands.length) {
+          var tierLo = cands.filter(function (q) { return !(q.qtier === 'exam' || q.qtier === 'good'); });
+          cands = tierHi.concat(tierLo);
+        }
+      }
+    } catch (eTier) { }
     var arr = cands.slice();
     for (var i = arr.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
