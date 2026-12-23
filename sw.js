@@ -733,7 +733,15 @@
  *     cues_en · cues_ko 와 #svCc 토글(끔 / 영어 / 한글) 추가 — 재생 시간에 맞춰 현재 언어의 구간 자막 자동 전환.
  *   · PRECACHE 목록 변경 없음(study.html·study-videos.js·assets/videos/*.json 모두 기존 포함). game.html 수정 없음.
  */
-const VERSION = 'v-20261223-0910';
+/* 2026-12-23 09:25 — ⑦ 동영상 탭: 풀영어(영어 자막만 있는) 과학·역사 영상 102편 중 1차 26편에 한국어 해석 자막 추가 (sw v-20261223-0925)
+ *   · 대상: remaining_ko_cues_only_267.json 의 sci_his_cc 102편 중 1차 26편 — NASA Space Place 16편 전부 + CrashCourse Geology 8편 + CrashCourse 세계사 1편(Alexander the Great) + Science Max 1편(Science Friction).
+ *   · 근거: YouTube 시청 페이지 '스크립트' 패널의 실제 영어 자막(공식/자동 생성) 문장·타임스탬프를 15~60초 구간으로 묶고(긴 세그먼트는 문장 단위 분할, 시각은 글자 수 비례 근사),
+ *     구간별 한국어 번역 해석을 붙인 cues_en · cues_ko(총 648구간) + cueSrc · cueNote 추가. 기존 #svCc 토글(끔/영어/한글)과 구간별 자동 전환 그대로 사용(JS 변경 없음).
+ *   · assets/videos/sci_exp.json 1편(NAkEtQ5IL5o) · sci_nat.json 8편(CrashCourse Geology) · sci_space.json 16편(NASA Space Place) · his_world.json 1편(0LsrkWDCvxg) — updated 2026-12-23.
+ *   · 나머지 76편은 다음 묶음으로 이어서 채움(1차 26편 = 102편 중 NASA Space Place 전체 + CrashCourse 일부).
+ *   · PRECACHE 목록 변경 없음(game.html 수정 없음).
+ */
+const VERSION = 'v-20261223-0925';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
