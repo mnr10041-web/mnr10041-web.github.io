@@ -81,6 +81,9 @@
         if ((sessionStorage.getItem(K) === '1') !== !!on) throw new Error('session');
         /* 전환 직후에는 타이틀(모험 이어하기)을 건너뛰고 바로 들어간다 */
         try { sessionStorage.setItem('pk.postSwitch', on ? 'master' : 'jaemin'); } catch (e0) { }
+        /* 95차 — 새로고침(unload→pagehide)이 2.5초를 넘겨도 잠금이 마스터 세션을 지우지 않게 하는 표시.
+           새 화면의 boot() 가 읽은 뒤 지운다. */
+        try { sessionStorage.setItem('pk.nsSwitch', '1'); } catch (e1) { }
       } catch (e) {
         try { if (window.UI && UI.toast) UI.toast('지금은 저장 공간을 바꿀 수 없어요 — 잠시 뒤 다시 열어 주세요'); } catch (x) { }
         return false;
@@ -13020,6 +13023,7 @@ function sha256Hex(str){
       if (name === 'gate') UI.renderGate();
       if (name === 'level') UI.renderLevel();
       if (window.TK) TK.render();
+      try { UI.syncNsBadge(); } catch (eNs) { }
       window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
     },
 
@@ -14300,6 +14304,11 @@ function sha256Hex(str){
           : '') +
         '</div>';
 
+      html += '<div class="sec-title">리코와 로드 초기화<span class="line"></span></div>';
+      html += '<div class="set-card">' +
+        '<button class="set-row" id="resetRicoJ" style="width:100%;text-align:left"><span class="si">🎒</span><span class="sl danger">재민이 리코와 로드 초기화<div class="sd">재민이 저장의 리코와 로드 모험 기록(pokestudy.v1)만 지워요 — <b>마스터 저장은 그대로</b></div></span></button>' +
+        '<button class="set-row" id="resetRicoM" style="width:100%;text-align:left"><span class="si">🔑</span><span class="sl danger" style="color:#C0271A">마스터 리코와 로드 초기화<div class="sd">마스터 저장의 리코와 로드 모험 기록만 지워요 — <b>재민이 저장은 그대로</b> · 마스터 코드 확인</div></span></button>' +
+        '</div>';
       html += '<div class="sec-title">제작자에게<span class="line"></span></div>';
       html += '<div class="set-card">' +
         '<button class="set-row" id="suggOpen" style="width:100%;text-align:left"><span class="si">📮</span><span class="sl">제작자에게 건의하기<div class="sd">하고 싶은 말·불편한 점·아이디어를 보내 주세요</div></span><span style="color:#B9A98E">›</span></button>' +
@@ -14350,7 +14359,8 @@ function sha256Hex(str){
         '<button class="btn" id="cloudPull" style="flex:1;min-height:40px;font-size:13.5px">⬇️ 불러오기</button>' +
         '</div>' +
         '<button class="set-row" id="bkOpen" style="width:100%;text-align:left"><span class="si">📤</span><span class="sl">저장 데이터 내보내기 / 불러오기<div class="sd">다른 기기로 이어하기 — 파일 또는 백업 코드</div></span><span style="color:#B9A98E">›</span></button>' +
-        '<button class="set-row" id="resetAll" style="width:100%;text-align:left"><span class="si">🧹</span><span class="sl danger">처음부터 다시 시작<div class="sd">' + (S.isMaster() ? '마스터 저장만 지워요 — 재민이 저장은 그대로' : '재민이 저장만 지워요 — 마스터 저장은 그대로') + '</div></span></button>' +
+        '<button class="set-row" id="resetJaeminAll" style="width:100%;text-align:left"><span class="si">🎒</span><span class="sl danger">재민이 전체 데이터 초기화<div class="sd">재민이 저장(리코와 로드·바이올렛·포코피아·뿌요&amp;테트리스·마리오·학습 기록)만 지워요 — <b>마스터 저장은 그대로</b></div></span></button>' +
+        '<button class="set-row" id="resetMasterAll" style="width:100%;text-align:left"><span class="si">🔑</span><span class="sl danger" style="color:#C0271A">마스터 전체 데이터 초기화<div class="sd">마스터 저장만 지워요 — <b>재민이 저장은 그대로</b> · 🔑 마스터 코드를 한 번 더 확인해요</div></span></button>' +
         '</div>';
       html += '<div class="small-note center" style="margin-top:14px">재민\'s 리코와 로드의 모험</div>';
       $('#scr-settings').innerHTML = html;
@@ -14403,7 +14413,15 @@ function sha256Hex(str){
         if (window.FRESH) FRESH.run();
         else { try { window.__pwaKeepUntil = Date.now() + 2500; location.replace(location.pathname + '?v=' + Date.now()); } catch (e) { } }
       });
-      $('#resetAll').addEventListener('click', function () { UI.confirmReset(); });
+      const rjAll = $('#resetJaeminAll'); if (rjAll) rjAll.addEventListener('click', function () { SND.tap(); UI.confirmResetNs('jaemin'); });
+      const rmAll = $('#resetMasterAll'); if (rmAll) rmAll.addEventListener('click', function () { SND.tap(); UI.confirmResetNs('master'); });
+      const ricoReset = function (ns) {
+        UI.confirmGameResetNs(ns, ['pokestudy.v1'], { name: '리코와 로드', onCurrent: function () {
+          S.reset(); UI.renderSplash(); UI._levelAuthed = false; UI._levelReturn = null; UI.go('level'); SND.stopBgm();
+        } });
+      };
+      const rjR = $('#resetRicoJ'); if (rjR) rjR.addEventListener('click', function () { SND.tap(); ricoReset('jaemin'); });
+      const rmR = $('#resetRicoM'); if (rmR) rmR.addEventListener('click', function () { SND.tap(); ricoReset('master'); });
     },
 
     /* 64차 — 재민이 진행을 마스터 저장으로 한 번 복사(마스터 저장은 덮어씀) */
@@ -14452,48 +14470,121 @@ function sha256Hex(str){
       CLOUD.resetKeys(list).then(function () { clearTimeout(timer); finish(); }, function () { clearTimeout(timer); finish(); });
     },
 
-    confirmReset: function () {
-        /* 메인 설정의 초기화는 세 게임을 한꺼번에 지운다.
-           (게임 안 설정의 초기화는 그 게임 데이터만 지운다 — violet3d.js / pokopia3d.js / puzzle.js)
-           65차 — 어느 저장 공간(재민이/마스터)을 지우는지를 분명히 적고, 그 저장 공간의 클라우드도 함께 비운다. */
-        const isM = !!(window.PKNS && PKNS.master());
-        const mine = isM ? '마스터 저장' : '재민이 저장';
-        const other = isM ? '재민이 저장' : '마스터 저장';
-        const html = '<div class="modal-back" id="rsBack"><div class="modal">' +
-          '<h3>정말 처음부터 시작할까요?</h3>' +
-          '<div class="msub"><b>' + mine + '</b>의 바이올렛 · 포코피아 · 뿌요테트리스 3개 게임이 모두 초기화됩니다.<br>' +
-          '파트너, 도감, 코인, 오답 노트도 함께 지워져요.<br>' +
-          '☁️ <b>' + mine + '의 다른 기기 저장도 함께 비워져요</b> — 같은 ' + mine + '을 쓰는 폰·태블릿도 새 게임으로 맞춰져요.<br>' +
-          '<b>' + other + '의 진행은 그대로 남아요.</b></div>' +
-          '<div class="modal-btns"><button class="btn primary wide" id="rsYes">' + mine + ' 3개 게임 지우기</button>' +
-          '<button class="btn wide" id="rsNo">취소</button></div></div></div>';
-        $('#modal-root').innerHTML = html;
-        const close = function () { $('#modal-root').innerHTML = ''; };
-        $('#rsNo').addEventListener('click', close);
-        $('#rsYes').addEventListener('click', function () {
-          /* 20차: 저장소만 지우면 메모리에 남은 게임 상태가 다시 저장돼 '초기화가 안 되는' 것처럼 보였다.
-             세 게임의 저장 키를 모두 지우고, 각 게임 모듈의 메모리 상태도 함께 초기화한다. */
-          var KEYS = ['violet3d.v2', 'poko3d.v3',
-            'pokestudy.pzpref.v1', 'pokestudy.pzbest.v1', 'pokestudy.pzstory.v2', 'pokestudy.pzstory.v1',
-            'pokestudy.pzresume.v1', 'pokestudy.pzmission.v1',
-            'pokestudy.quizHistory.v1', 'jaemin_shared_quiz_history_v1'];
-          try { KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } }); } catch (e) { }
+    /* ══════════ 95차 — 저장 공간별 초기화 (재민이 전용 / 마스터 전용) ══════════
+       · 재민이 초기화 — 접두사 없는 키 + jaemin-main만. master: 키·master-main은 건드리지 않는다.
+       · 마스터 초기화 — master: 키 + master-main만. 마스터 코드를 다시 확인한 뒤에만 진행한다.
+       · 지금 열고 있는 저장 공간이 아닌 쪽을 초기화하면 메모리·화면은 그대로 두고 저장소만 지운다. */
+    runReset: function (ns, list, opt) {
+      opt = opt || {};
+      var cur = (window.PKNS && PKNS.master()) ? 'master' : 'jaemin';
+      var isCur = (ns === cur);
+      var what = opt.what || '데이터';
+      var label = (ns === 'master' ? '🔑 마스터' : '🎒 재민이');
+      try { if (window.CLOUD && CLOUD.removeLocalNs) CLOUD.removeLocalNs(ns, list); } catch (e) { }
+      if (isCur && opt.onCurrent) { try { opt.onCurrent(); } catch (e) { } }
+      var p = null;
+      try { if (window.CLOUD) p = (list && list.length) ? CLOUD.resetGameNs(ns, list) : CLOUD.resetAllNs(ns); } catch (e) { p = null; }
+      var finish = function (res) {
+        if (isCur) {
+          if (opt.reload) { try { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); } catch (e) { } return; }
+          if (opt.afterCurrent) { try { opt.afterCurrent(); } catch (e) { } }
+        }
+        var okCloud = !!(res && res.ok);
+        UI.toast(label + ' ' + what + '를 초기화했어요' + (okCloud ? '' : ' (☁️ 클라우드는 연결하지 못했어요 — 이 기기만 지웠어요)'), 2600);
+      };
+      if (p && p.then) p.then(finish, function () { finish({ ok: false }); });
+      else finish({ ok: true });
+    },
+    doFullReset: function (ns) {
+      UI.runReset(ns, null, {
+        what: '전체 데이터',
+        onCurrent: function () {
           try { if (window.BATTLE && BATTLE.hardReset) BATTLE.hardReset(); } catch (e) { }
           try { if (window.POKO && POKO.hardReset) POKO.hardReset(); } catch (e) { }
           try { if (window.PUZZLE && PUZZLE.hardReset) PUZZLE.hardReset(); } catch (e) { }
           try { if (window.QUIZ && QUIZ.resetHistory) QUIZ.resetHistory(); } catch (e) { }
           S.reset();
-          close();
-          /* ☁️ 같은 저장 공간의 클라우드도 초기화 — 이 기기 진행은 올리지 않는다 */
-          try { if (window.CLOUD && CLOUD.resetCloud) CLOUD.resetCloud(); } catch (e) { }
           UI.renderSplash();
           UI._levelAuthed = false; UI._levelReturn = null;
-          UI.go('level');            /* 초기화된 새 저장 — 최초 1회 학년·난이도 설정부터 */
+          UI.go('level');
           SND.stopBgm();
-          /* 한 번 더 확인 — 혹시 남은 키가 있으면 지운 뒤 알린다 */
-          var left = KEYS.filter(function (k) { try { return localStorage.getItem(k) != null; } catch (e) { return false; } });
-          UI.toast(mine + '을 초기화했어요' + (left.length ? ' (' + left.join(', ') + ' 남음)' : ''));
-        });
+        }
+      });
+    },
+    confirmResetNs: function (ns) {
+      var isM = ns === 'master';
+      var other = isM ? '재민이 저장' : '마스터 저장';
+      var html = '<div class="modal-back" id="rsBack"><div class="modal">' +
+        '<h3>' + (isM ? '🔑 마스터 전체 데이터 초기화' : '🎒 재민이 전체 데이터 초기화') + '</h3>' +
+        '<div class="msub"' + (isM ? ' style="border:2px solid #F0A8A0;background:#FFF1EF;border-radius:12px;padding:10px"' : '') + '>' +
+        (isM
+          ? '<b style="color:#C0271A">⚠️ 마스터 저장의 모든 데이터</b>(리코와 로드·바이올렛·포코피아·뿌요&amp;테트리스·마리오·학습 기록)가 지워져요.<br>' +
+            '☁️ 다른 기기의 <b>마스터 저장(master-main)</b>도 함께 비워져요.<br><b>' + other + '은 1바이트도 건드리지 않아요.</b><br>' +
+            '<b style="color:#C0271A">되돌릴 수 없어요 · 마스터 코드를 다시 확인한 뒤에만 지워져요.</b>'
+          : '재민이 저장의 모든 데이터(리코와 로드·바이올렛·포코피아·뿌요&amp;테트리스·마리오·학습 기록)가 지워져요.<br>' +
+            '☁️ 다른 기기의 <b>재민이 저장(jaemin-main)</b>도 함께 비워져요.<br><b>' + other + '은 1바이트도 건드리지 않아요.</b>') +
+        '</div><div class="modal-btns">' +
+        '<button class="btn primary wide" id="rsYes"' + (isM ? ' style="background:linear-gradient(160deg,#F07361,#C0271A)"' : '') + '>' + (isM ? '다음 — 마스터 코드 확인' : '🎒 재민이 전체 데이터 지우기') + '</button>' +
+        '<button class="btn wide" id="rsNo">취소</button></div></div></div>';
+      $('#modal-root').innerHTML = html;
+      var close = function () { $('#modal-root').innerHTML = ''; };
+      $('#rsNo').addEventListener('click', close);
+      $('#rsYes').addEventListener('click', function () {
+        if (!isM) { close(); UI.doFullReset('jaemin'); return; }
+        UI._masterCodePrompt('🔑 마스터 전체 데이터 초기화', function () { close(); UI.doFullReset('master'); });
+      });
+    },
+    _masterCodePrompt: function (title, then) {
+      var html = '<div class="modal-back" id="mcBack"><div class="modal">' +
+        '<h3>' + esc(title) + ' — 마스터 코드 확인</h3>' +
+        '<div class="msub" style="border:2px solid #F0A8A0;background:#FFF1EF;border-radius:12px;padding:10px">' +
+        '<b style="color:#C0271A">⚠️ 마스터 저장이 지워집니다. 되돌릴 수 없어요.</b><br>계속하려면 <b>마스터 코드</b>를 넣어 주세요. (재민이 저장은 그대로 남아요)</div>' +
+        '<label class="pin-lab">마스터 코드<input class="gate-input" id="mcCode" type="password" placeholder="마스터 코드" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"></label>' +
+        '<div class="pin-err" id="mcErr"></div>' +
+        '<div class="modal-btns"><button class="btn primary wide" id="mcOk" style="background:linear-gradient(160deg,#F07361,#C0271A)">🔑 확인하고 초기화</button>' +
+        '<button class="btn wide" id="mcNo">취소</button></div></div></div>';
+      $('#modal-root').innerHTML = html;
+      var close = function () { $('#modal-root').innerHTML = ''; };
+      $('#mcNo').addEventListener('click', close);
+      var submit = function () {
+        var v = $('#mcCode').value || '';
+        if (!S.isMasterCode(v)) {
+          $('#mcErr').textContent = '마스터 코드가 맞지 않아요.'; SND.wrong();
+          var inp = $('#mcCode'); inp.value = ''; inp.classList.add('shake-motion');
+          setTimeout(function () { inp.classList.remove('shake-motion'); }, 450);
+          return;
+        }
+        SND.fanfare();
+        try { then(); } catch (e) { }
+      };
+      $('#mcOk').addEventListener('click', submit);
+      $('#mcCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+      setTimeout(function () { var f = $('#mcCode'); if (f) f.focus(); }, 200);
+    },
+    /* 게임 하나 초기화 확인 창 — 저장 공간(재민이/마스터)을 골라 부른다 */
+    confirmGameResetNs: function (ns, list, opt) {
+      opt = opt || {};
+      var isM = ns === 'master';
+      var name = opt.name || '게임';
+      var doIt = function () {
+        UI.runReset(ns, list, { what: name, onCurrent: opt.onCurrent, reload: !!opt.reload });
+      };
+      var msg = isM
+        ? '<b style="color:#C0271A">🔑 마스터 저장</b>의 ' + esc(name) + ' 진행이 모두 사라지고 처음부터 시작해요.<br>☁️ 다른 기기의 <b>마스터 저장</b>도 함께 비워져요.<br><b>재민이 저장은 1바이트도 건드리지 않아요.</b>'
+        : '<b>🎒 재민이 저장</b>의 ' + esc(name) + ' 진행이 모두 사라지고 처음부터 시작해요.<br>☁️ 다른 기기의 <b>재민이 저장</b>도 함께 비워져요.<br><b>마스터 저장은 1바이트도 건드리지 않아요.</b>';
+      var html = '<div class="modal-back" id="grBack"><div class="modal">' +
+        '<h3>' + (isM ? '🔑 마스터 ' : '🎒 재민이 ') + esc(name) + ' 초기화</h3>' +
+        '<div class="msub"' + (isM ? ' style="border:2px solid #F0A8A0;background:#FFF1EF;border-radius:12px;padding:10px"' : '') + '>' + msg + '</div>' +
+        '<div class="modal-btns">' +
+        '<button class="btn primary wide" id="grYes"' + (isM ? ' style="background:linear-gradient(160deg,#F07361,#C0271A)"' : '') + '>' + (isM ? '마스터 코드 확인' : '재민이 ' + esc(name) + ' 초기화') + '</button>' +
+        '<button class="btn wide" id="grNo">취소</button></div></div></div>';
+      $('#modal-root').innerHTML = html;
+      var close = function () { $('#modal-root').innerHTML = ''; };
+      $('#grNo').addEventListener('click', close);
+      $('#grYes').addEventListener('click', function () {
+        if (isM) { close(); UI._masterCodePrompt('마스터 ' + name + ' 초기화', function () { doIt(); }); }
+        else { close(); doIt(); }
+      });
     },
 
     /* ── 오답 노트 ── */
@@ -14583,6 +14674,24 @@ function sha256Hex(str){
     $('#btnSfx').textContent = st.sound.sfx ? '🔊' : '🔇';
     $('#btnSfx').classList.toggle('off', !st.sound.sfx);
     $('#btnBgm').classList.toggle('off', !st.sound.bgm);
+    UI.syncNsBadge();
+  };
+  /* 95차 — 마스터 모드일 때는 어느 화면에서든 맨 위에 '🔑 마스터 저장' 표시를 분명히 띄운다 */
+  UI.syncNsBadge = function () {
+    try {
+      var on = !!(window.PKNS && PKNS.master());
+      var b = document.getElementById('masterNsBadge');
+      if (!on) { if (b && b.parentNode) b.parentNode.removeChild(b); return; }
+      if (!b) {
+        b = document.createElement('div');
+        b.id = 'masterNsBadge';
+        b.textContent = '🔑 마스터 저장';
+        b.style.cssText = 'position:fixed;left:50%;top:calc(2px + env(safe-area-inset-top));transform:translateX(-50%);z-index:8600;pointer-events:none;' +
+          'background:linear-gradient(180deg,#7C5CBF,#5B3EA6);color:#fff;font:900 11px/1.25 system-ui,"Noto Sans KR",sans-serif;' +
+          'padding:3px 11px;border-radius:999px;box-shadow:0 2px 8px rgba(60,30,110,.4);letter-spacing:-.2px;white-space:nowrap;opacity:.96';
+        (document.body || document.documentElement).appendChild(b);
+      }
+    } catch (e) { }
   };
 })();
 
@@ -25320,7 +25429,8 @@ window.HERO3D = (function () {
         '<div class="p3p-row"><span class="ic">💾</span><div class="tx"><b>저장하고 나가기</b><small>지금 진행 상황을 저장하고 게임 선택 화면으로 나가요</small></div><button class="p3p-buy" id="v3-exit">나가기</button></div>' +
         '<div class="p3p-row"><span class="ic">🗒️</span><div class="tx"><b>저장하기</b><small>지금 진행 상황을 이 기기에 저장해요</small></div><button class="p3p-buy" id="v3-save">저장</button></div>' +
         '<div class="p3p-row"><span class="ic">📤</span><div class="tx"><b>저장 데이터 내보내기 / 불러오기</b><small>다른 기기로 이어하기 — 파일 또는 백업 코드</small></div><button class="p3p-buy" id="v3-bk">열기</button></div>' +
-        '<div class="p3p-row"><span class="ic">🔄</span><div class="tx"><b>초기화</b><small>테라 배틀 진행(주인공·배지·도감)을 모두 지우고 처음부터</small></div><button class="p3p-buy" id="v3-reset">초기화</button></div>' +
+        '<div class="p3p-row"><span class="ic">🎒</span><div class="tx"><b>재민이 바이올렛 초기화</b><small>재민이 저장의 테라 배틀 진행만 지워요 — 마스터 저장은 그대로</small></div><button class="p3p-buy" id="v3-reset-j">초기화</button></div>' +
+        '<div class="p3p-row"><span class="ic">🔑</span><div class="tx"><b style="color:#C0271A">마스터 바이올렛 초기화</b><small>마스터 저장의 테라 배틀 진행만 지워요 — 재민이 저장은 그대로 · 마스터 코드 확인</small></div><button class="p3p-buy" id="v3-reset-m" style="background:linear-gradient(160deg,#F07361,#C0271A);color:#fff;box-shadow:0 2px 0 #8E1D12">초기화</button></div>' +
         '</div>' +
         /* 24차 — 테라 배틀 설정: 배경음(BGM)·효과음(SFX) 따로 */
         '<div class="p3p-info" style="margin-top:12px">🔊 소리 (테라 배틀)</div>' +
@@ -25365,18 +25475,16 @@ window.HERO3D = (function () {
         toast('📳 진동 ' + (v ? '켬' : '끔'));
         if (v) VIB.play('violet', 'weak');
       });
-      body.querySelector('#v3-reset').addEventListener('click', function () {
-        showDialog('정말 초기화할까요?', '테라 배틀의 주인공·배지·도감·파티가 모두 사라지고 처음부터 시작해요.<br>☁️ <b>' + (window.PKNS ? PKNS.label() : '이 기기 저장') + '</b>의 다른 기기 저장에서도 테라 배틀만 지워져요 — 다른 저장 공간은 그대로예요.<br>되돌릴 수 없어요.', [
-          { label: '취소', run: closeDialog },
-          { label: '초기화', run: function () {
-            /* 22차 — 저장 파일까지 지운다(메모리 상태를 다시 쓰지 않는다) */
-            try { localStorage.removeItem(SAVE); } catch (e) { }
-            PS = defState(); DIRTY = false;
-            closeDialog();
-            /* 65차 — 이 저장 공간의 클라우드에서도 테라 배틀만 초기화한 뒤 새로고침 */
-            try { UI.resetWithCloud(['violet3d.v2'], function () { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); }); } catch (e) { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); }
-          } }
-        ]);
+      const vResetMem = function () {
+        /* 22차 — 저장 파일까지 지운다(메모리 상태를 다시 쓰지 않는다) */
+        try { localStorage.removeItem(SAVE); } catch (e) { }
+        PS = defState(); DIRTY = false;
+      };
+      body.querySelector('#v3-reset-j').addEventListener('click', function () {
+        UI.confirmGameResetNs('jaemin', ['violet3d.v2'], { name: '바이올렛(테라 배틀)', onCurrent: vResetMem, reload: true });
+      });
+      body.querySelector('#v3-reset-m').addEventListener('click', function () {
+        UI.confirmGameResetNs('master', ['violet3d.v2'], { name: '바이올렛(테라 배틀)', onCurrent: vResetMem, reload: true });
       });
     } else if (curView === 'story') {
       /* 27차 — 메인 미션은 '지금 + 앞으로 4개' 5개만, 서브는 오늘의 5개만 */
@@ -29185,7 +29293,8 @@ window.HERO3D = (function () {
       '<button id="pzExitBtn">💾 저장하고 나가기</button>' +
       '<button id="pzSaveBtn">🗒️ 저장</button>' +
       '<button id="pzBackupBtn">📤 저장 데이터 이동</button>' +
-      '<button id="pzResetBtn">🔄 초기화</button>' +
+      '<button id="pzResetJ">🎒 재민이 뿌요&amp;테트리스 초기화</button>' +
+      '<button id="pzResetM" style="background:linear-gradient(160deg,#F07361,#C0271A);color:#fff;border-color:#B2221A">🔑 마스터 뿌요&amp;테트리스 초기화</button>' +
       '<button id="pzCloseBtn">닫기</button>' +
       '</div></div>';
     document.body.appendChild(d);
@@ -29218,8 +29327,15 @@ window.HERO3D = (function () {
       }, 200);
     });
     d.querySelector('#pzSaveBtn').addEventListener('click', function () { window.PUZZLE.saveNow(); d.remove(); });
-    d.querySelector('#pzResetBtn').addEventListener('click', function () {
-      window.PUZZLE.resetAll(); d.remove();
+    const PZ_KEYS = ['pokestudy.pzpref.v1', 'pokestudy.pzbest.v1', 'pokestudy.pzstory.v2', 'pokestudy.pzstory.v1', 'pokestudy.pzresume.v1', 'pokestudy.pzmission.v1'];
+    const pzResetMem = function () { try { if (window.PUZZLE && PUZZLE.hardReset) PUZZLE.hardReset(); } catch (e) { } };
+    d.querySelector('#pzResetJ').addEventListener('click', function () {
+      d.remove();
+      UI.confirmGameResetNs('jaemin', PZ_KEYS, { name: '뿌요&테트리스', onCurrent: pzResetMem, reload: true });
+    });
+    d.querySelector('#pzResetM').addEventListener('click', function () {
+      d.remove();
+      UI.confirmGameResetNs('master', PZ_KEYS, { name: '뿌요&테트리스', onCurrent: pzResetMem, reload: true });
     });
   }
   const DIFFS = [
@@ -33428,6 +33544,15 @@ window.GLBCHAR = (function () {
   W.hAt = function (x, y) { const i = W.at(x | 0, y | 0); return i < 0 ? 0 : W.h[i]; };
   W.isWater = function (x, y) { const t = W.typeAt(x, y); return t === T.DEEP || t === T.SEA || t === T.RIVER || t === T.LAKE; };
   W.isDeep = function (x, y) { return W.typeAt(x, y) === T.DEEP || W.typeAt(x, y) === T.LAKE && W.hAt(x, y) < SEA - 0.6; };
+  /* 95차 — 반칸(0.5칸) 배치: 0.5칸 스냅 · 건물 사각형(tx,ty,w,h)이 덮는 타일 범위(정수).
+     tx가 x.5 여도 그 건물이 걸친 타일을 빠짐없이 잡는다(정수 자리는 예전과 똑같다) */
+  W.snapHalf = function (v) { return Math.round(v * 2) / 2; };
+  W.tileRange = function (a, len) { return [Math.floor(a + 1e-6), Math.ceil(a + len - 1e-6) - 1]; };
+  W.eachTile = function (bx, bz, w, h, fn) {
+    const xr = W.tileRange(bx, w), zr = W.tileRange(bz, h);
+    for (let y = zr[0]; y <= zr[1]; y++) for (let x = xr[0]; x <= xr[1]; x++) fn(x, y);
+  };
+  W.bEach = function (b, fn) { W.eachTile(b.tx, b.ty, b.w, b.h, fn); };
 
   const BUILD_PLAN = [
     { id: 'home', name: '재민이의 집', x: -12, y: 2, w: 4, h: 4, kind: 'home', color: '#F2D9B0', roof: '#C8603E', icon: '🏠' },
@@ -33643,14 +33768,13 @@ window.GLBCHAR = (function () {
       const b = W.buildings.find(function (x) { return x.id === id; });
       const m = PS.buildMoves[id];
       if (!b || !m) return;
-      const nx = Math.round(m.x), ny = Math.round(m.y);
-      if (nx < 3 || ny < 3 || nx + b.w > SIZE - 4 || ny + b.h > SIZE - 4) return;
+      /* 95차 — 반칸(x.5) 자리도 그대로 복원 */
+      const nx = W.snapHalf(+m.x), ny = W.snapHalf(+m.y);
+      if (!(nx >= 3 && ny >= 3 && nx + b.w <= SIZE - 4 && ny + b.h <= SIZE - 4)) return;
       b.tx = nx; b.ty = ny; b.cx = nx + b.w / 2; b.cy = ny + b.h / 2;
       const gh = Math.max(SEA + 1.2, 4.0);
       flattenArea(b.tx, b.ty, b.w + 2, b.h + 2, gh);
-      for (let yy = 0; yy < b.h; yy++) for (let xx = 0; xx < b.w; xx++) {
-        const i = W.at(b.tx + xx, b.ty + yy); if (i >= 0) types[i] = T.PATH;
-      }
+      W.bEach(b, function (x, y) { const i = W.at(x, y); if (i >= 0) types[i] = T.PATH; });
     });
     // 길: 광장 ↔ 각 건물, 선착장
     const pz = W.buildings.find(function (b) { return b.kind === 'plaza'; });
@@ -33698,9 +33822,7 @@ window.GLBCHAR = (function () {
     // 통행 막힘: 건물·바위
     W.buildings.forEach(function (b) {
       if (b.kind === 'plaza' || b.kind === 'camp') return;   /* 84차 — 캠핑장은 방문자 유무에 따라 campBlockSet 이 정한다 */
-      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
-        const i = W.at(Math.round(b.tx + x), Math.round(b.ty + y)); if (i >= 0) W.block[i] = 1;
-      }
+      W.bEach(b, function (x, y) { const i = W.at(x, y); if (i >= 0) W.block[i] = 1; });
     });
     try { campBlockSet(); } catch (eC84) { }
     W.rocks.forEach(function (r) { const i = W.at(r.x, r.y); if (i >= 0) W.block[i] = 1; });
@@ -38453,9 +38575,12 @@ window.GLBCHAR = (function () {
   }
 
   function flattenArea(x0, y0, w, h, level) {
-    for (let y = y0 - 1; y < y0 + h + 1; y++) for (let x = x0 - 1; x < x0 + w + 1; x++) {
+    /* 95차 — x0·y0가 반칸(x.5)이어도 정수 타일만 건드리게 안쪽 범위를 정수로 맞춘다 */
+    const X0 = Math.ceil(x0 - 1e-6), Y0 = Math.ceil(y0 - 1e-6);
+    const X1 = Math.floor(x0 + w + 1e-6) - 1, Y1 = Math.floor(y0 + h + 1e-6) - 1;
+    for (let y = Y0 - 1; y <= Y1 + 1; y++) for (let x = X0 - 1; x <= X1 + 1; x++) {
       const i = W.at(x, y); if (i < 0) continue;
-      const edge = (x === x0 - 1 || y === y0 - 1 || x === x0 + w || y === y0 + h);
+      const edge = (x === X0 - 1 || y === Y0 - 1 || x === X1 + 1 || y === Y1 + 1);
       W.h[i] = edge ? level - 0.35 : level;
       if (W.type[i] === T.DEEP || W.type[i] === T.SEA || W.type[i] === T.RIVER || W.type[i] === T.LAKE) W.type[i] = T.GRASS;
       if (W.h[i] < SEA) W.type[i] = T.GRASS;
@@ -38467,7 +38592,7 @@ window.GLBCHAR = (function () {
     let guard = 0;
     while ((x !== x1 || y !== y1) && guard++ < 400) {
       const i = W.at(x, y); if (i >= 0) {
-        if (!W.buildings.some(function (b) { return x >= b.tx && x < b.tx + b.w && y >= b.ty && y < b.ty + b.h; })) {
+        if (!W.buildings.some(function (b) { return x + 1 > b.tx && x < b.tx + b.w && y + 1 > b.ty && y < b.ty + b.h; })) {
           W.type[i] = T.PATH;
           if (W.h[i] < SEA + 0.5) W.h[i] = 4.0;
         }
@@ -38709,7 +38834,7 @@ window.GLBCHAR = (function () {
     if (W.isWater(tx, ty)) return false;
     const i = W.at(tx, ty);
     if (i < 0 || W.block[i]) return false;
-    if (W.buildings.some(function (b) { return tx >= b.tx && tx < b.tx + b.w && ty >= b.ty && ty < b.ty + b.h; })) return false;
+    if (W.buildings.some(function (b) { return tx + 1 > b.tx && tx < b.tx + b.w && ty + 1 > b.ty && ty < b.ty + b.h; })) return false;
     if (PS.ground.some(function (g) { return g.x === tx && g.y === ty; })) return false;
     if (PS.placed.some(function (g) { return g.x === tx && g.y === ty; })) return false;
     if (W.h[i] < SEA + 0.2) return false;
@@ -50790,11 +50915,12 @@ window.GLBCHAR = (function () {
   }
   function facilityRectOk(bx, bz, w, h) {
     if (bx < 3 || bz < 3 || bx + w > SIZE - 4 || bz + h > SIZE - 4) return false;
-    for (let z = bz - 1; z <= bz + h; z++) for (let x = bx - 1; x <= bx + w; x++) {
+    const xr = W.tileRange(bx - 1, w + 2), zr = W.tileRange(bz - 1, h + 2);
+    for (let z = zr[0]; z <= zr[1]; z++) for (let x = xr[0]; x <= xr[1]; x++) {
       if (W.isWater(x, z)) return false;
       const i = W.at(x, z); if (i < 0) return false;
       if (W.block[i]) return false;
-      if (W.buildings.some(function (b) { return x >= b.tx - 1 && x < b.tx + b.w + 1 && z >= b.ty - 1 && z < b.ty + b.h + 1; })) return false;
+      if (W.buildings.some(function (b) { return x + 1 > b.tx - 1 && x < b.tx + b.w + 1 && z + 1 > b.ty - 1 && z < b.ty + b.h + 1; })) return false;
       if (W.hAt(x, z) < SEA + 0.4) return false;
     }
     return true;
@@ -50814,10 +50940,10 @@ window.GLBCHAR = (function () {
     const bx = rec.tx, by = rec.ty;
     const g = Math.max(SEA + 1.2, W.hAt(bx + bw / 2, by + bh / 2));
     try { flattenArea(bx - 1, by - 1, bw + 2, bh + 2, g); } catch (e) { }
-    for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
-      const i = W.at(bx + xx, by + yy); if (i < 0) continue;
+    W.eachTile(bx, by, bw, bh, function (xx, yy) {
+      const i = W.at(xx, yy); if (i < 0) return;
       W.type[i] = T.PATH; W.block[i] = 1;
-    }
+    });
     const b = {
       id: rec.id, name: rec.name, kind: rec.kind, job: rec.job || null,
       w: bw, h: bh, color: rec.color, roof: rec.roof, icon: rec.kind === 'dorm' ? '🛏️' : '🏭',
@@ -50934,16 +51060,18 @@ window.GLBCHAR = (function () {
   }
 
   /* ══════════ 84차 — 도면 배치 모드(짓기·이동 공통) ══════════ */
-  const BP = { on: false, kind: '', facilityKind: '', job: '', styleId: '', buildId: '', w: 5, h: 4, x: 0, z: 0, valid: false, ghost: null, ui: null, mat: null, cb: null, facType: 'any', facCap: 0 };
+  const BP = { on: false, kind: '', facilityKind: '', job: '', styleId: '', buildId: '', w: 5, h: 4, x: 0, z: 0, valid: false, ghost: null, grid: null, gridY: 0, ui: null, mat: null, cb: null, facType: 'any', facCap: 0 };
   function bpRectOk(bx, bz, w, h, ignore) {
     if (bx < 3 || bz < 3 || bx + w > SIZE - 4 || bz + h > SIZE - 4) return false;
-    for (let z = bz - 1; z <= bz + h; z++) for (let x = bx - 1; x <= bx + w; x++) {
+    /* 95차 — 반칸(x.5) 자리도 그 건물이 걸친 타일을 모두 본다 */
+    const xr = W.tileRange(bx - 1, w + 2), zr = W.tileRange(bz - 1, h + 2);
+    for (let z = zr[0]; z <= zr[1]; z++) for (let x = xr[0]; x <= xr[1]; x++) {
       if (x < 0 || z < 0 || x >= SIZE || z >= SIZE) return false;
       if (W.isWater(x, z)) return false;
       const i = W.at(x, z); if (i < 0) return false;
-      if (ignore && x >= ignore.tx && x < ignore.tx + ignore.w && z >= ignore.ty && z < ignore.ty + ignore.h) continue;
+      if (ignore && x >= ignore.x0 && x <= ignore.x1 && z >= ignore.z0 && z <= ignore.z1) continue;
       if (W.block[i]) return false;
-      if (W.buildings.some(function (b) { return (!ignore || b.id !== ignore.id) && x >= b.tx - 1 && x < b.tx + b.w + 1 && z >= b.ty - 1 && z < b.ty + b.h + 1; })) return false;
+      if (W.buildings.some(function (b) { return (!ignore || b.id !== ignore.id) && x + 1 > b.tx - 1 && x < b.tx + b.w + 1 && z + 1 > b.ty - 1 && z < b.ty + b.h + 1; })) return false;
       if (W.hAt(x, z) < SEA + 0.4) return false;
     }
     return true;
@@ -50987,19 +51115,21 @@ window.GLBCHAR = (function () {
   function applyBuildingMove(id, bx, by) {
     const b = buildingById(id);
     if (!b) return false;
-    const old = { tx: b.tx, ty: b.ty };
+    /* 95차 — 반칸(0.5칸) 자리도 저장·복원한다 */
+    bx = W.snapHalf(+bx); by = W.snapHalf(+by);
+    const old = { tx: b.tx, ty: b.ty, w: b.w, h: b.h };
     /* 옛 자리 열기 */
-    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
-      const i = W.at(old.tx + x, old.ty + y); if (i >= 0) W.block[i] = 0;
-    }
+    W.eachTile(old.tx, old.ty, old.w, old.h, function (x, y) {
+      const i = W.at(x, y); if (i >= 0) W.block[i] = 0;
+    });
     b.tx = bx; b.ty = by; b.cx = bx + b.w / 2; b.cy = by + b.h / 2;
     const gh = Math.max(SEA + 1.2, W.hAt(b.cx, b.cy));
     try { flattenArea(b.tx - 1, b.ty - 1, b.w + 2, b.h + 2, gh); } catch (e) { }
-    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
-      const i = W.at(b.tx + x, b.ty + y); if (i < 0) continue;
+    W.bEach(b, function (x, y) {
+      const i = W.at(x, y); if (i < 0) return;
       W.type[i] = T.PATH;
       if (b.kind !== 'plaza') W.block[i] = 1;
-    }
+    });
     try { clearPropsInRect(b.tx - 1, b.ty - 1, b.tx + b.w + 1, b.ty + b.h + 1); } catch (e) { }
     if (b.kind === 'camp') { try { campBlockSet(); } catch (e) { } }
     if (b.kind === 'workshop' || b.kind === 'dorm') {
@@ -51019,9 +51149,7 @@ window.GLBCHAR = (function () {
     const b = buildingById(id);
     if (!b) return false;
     if (!(b.kind === 'custom' || b.kind === 'workshop' || b.kind === 'dorm')) return false;
-    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
-      const i = W.at(b.tx + x, b.ty + y); if (i >= 0) W.block[i] = 0;
-    }
+    W.bEach(b, function (x, y) { const i = W.at(x, y); if (i >= 0) W.block[i] = 0; });
     if (b.kind === 'workshop') { PS.workshops = (PS.workshops || []).filter(function (w) { return w.id !== id; }); }
     else if (b.kind === 'dorm') { PS.dorms = (PS.dorms || []).filter(function (d) { return d.id !== id; }); }
     else if (b.kind === 'custom') {
@@ -51066,9 +51194,10 @@ window.GLBCHAR = (function () {
     const sz = Math.round(P.pos.z + dirZ() * (Math.max(BP.w, BP.h) * 0.5 + 2.2) - BP.h / 2);
     try { closePanel(true); closeDialog(true); } catch (e) { }
     bpGhostMake();
+    bpGridMake();
     bpUI();
     bpSet(sx, sz);
-    toast('🏗️ 도면 배치 — 초록 바닥을 움직여 자리를 정하고 「✅」로 확정해요');
+    toast('🏗️ 도면 배치 — 초록 바닥을 반칸(0.5칸)씩 움직여 자리를 정하고 「✅」로 확정해요');
     return true;
   }
   function bpExit(quiet) {
@@ -51076,8 +51205,56 @@ window.GLBCHAR = (function () {
     BP.on = false;
     try { if (BP.ghost && BP.ghost.parent) BP.ghost.parent.remove(BP.ghost); } catch (e) { }
     BP.ghost = null;
+    try { if (BP.grid && BP.grid.parent) BP.grid.parent.remove(BP.grid); } catch (e) { }
+    BP.grid = null;
     try { if (BP.ui && BP.ui.parentNode) BP.ui.parentNode.removeChild(BP.ui); } catch (e) { }
     BP.ui = null;
+  }
+  /* ══════════ 95차 — 도면 배치 가이드 모눈 ══════════
+     · 1칸 경계는 또렷한 실선, 그 사이 정가운데 반칸(0.5칸) 경계는 은은한 점선(dashed).
+     · 초록/빨간 바닥(고스트) 발자국 둘레 2칸까지 깔고, 반칸씩 움직일 때마다 함께 따라간다. */
+  function bpGridMake() {
+    try { if (BP.grid && BP.grid.parent) BP.grid.parent.remove(BP.grid); } catch (e0) { }
+    const g = new THREE.Group(); g.name = 'bpGrid'; g._sig = '';
+    if (worldRoot) worldRoot.add(g);
+    BP.grid = g;
+  }
+  function bpGridUpdate(y) {
+    const g = BP.grid; if (!g) return;
+    const bx = BP.x, bz = BP.z, w = BP.w, h = BP.h;
+    const sig = bx + ',' + bz + ',' + w + ',' + h;
+    g.position.set(0, (y == null ? 0 : y) + 0.075, 0);
+    if (g._sig === sig) return;
+    g._sig = sig;
+    while (g.children.length) { const c = g.children.pop(); try { if (c.geometry) c.geometry.dispose(); } catch (e) { } }
+    const PAD = 2;
+    const x0 = Math.max(0, Math.floor(bx - PAD)), x1 = Math.min(SIZE, Math.ceil(bx + w + PAD));
+    const z0 = Math.max(0, Math.floor(bz - PAD)), z1 = Math.min(SIZE, Math.ceil(bz + h + PAD));
+    const solidPts = [], dashPts = [];
+    const seg = function (arr, ax, az, bx2, bz2) { arr.push(ax, 0, az, bx2, 0, bz2); };
+    for (let k = x0; k <= x1; k++) {
+      seg(solidPts, k, z0, k, z1);                       /* 1칸 실선 */
+      if (k < x1) seg(dashPts, k + 0.5, z0, k + 0.5, z1); /* 반칸 점선 */
+    }
+    for (let k = z0; k <= z1; k++) {
+      seg(solidPts, x0, k, x1, k);
+      if (k < z1) seg(dashPts, x0, k + 0.5, x1, k + 0.5);
+    }
+    const mk = function (pts, mat, ro) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const ln = new THREE.LineSegments(geo, mat);
+      ln.renderOrder = ro; ln.frustumCulled = false;
+      return ln;
+    };
+    if (solidPts.length) {
+      g.add(mk(solidPts, new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.95, depthWrite: false }), 8));
+    }
+    if (dashPts.length) {
+      const dl = mk(dashPts, new THREE.LineDashedMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.62, dashSize: 0.2, gapSize: 0.16, depthWrite: false }), 7);
+      try { dl.computeLineDistances(); } catch (e2) { }
+      g.add(dl);
+    }
   }
   function bpGhostMake() {
     try { if (BP.ghost && BP.ghost.parent) BP.ghost.parent.remove(BP.ghost); } catch (e) { }
@@ -51095,24 +51272,27 @@ window.GLBCHAR = (function () {
   }
   function bpSet(x, z) {
     if (!BP.on) return;
-    BP.x = Math.round(x); BP.z = Math.round(z);
+    /* 95차 — 0.5칸(반칸) 단위로 스냅 */
+    BP.x = W.snapHalf(+x); BP.z = W.snapHalf(+z);
     let ign = null;
-    if (BP.kind === 'move') { const b = buildingById(BP.buildId); if (b) ign = { id: b.id, tx: b.tx, ty: b.ty, w: b.w, h: b.h }; }
+    if (BP.kind === 'move') {
+      const b = buildingById(BP.buildId);
+      if (b) { const xr = W.tileRange(b.tx, b.w), zr = W.tileRange(b.ty, b.h); ign = { id: b.id, x0: xr[0], x1: xr[1], z0: zr[0], z1: zr[1] }; }
+    }
     BP.valid = bpRectOk(BP.x, BP.z, BP.w, BP.h, ign);
     let hmax = 0;
-    for (let dz = 0; dz < BP.h; dz++) for (let dx = 0; dx < BP.w; dx++) {
-      const hh = W.hAt(BP.x + dx, BP.z + dz); if (hh > hmax) hmax = hh;
-    }
+    W.eachTile(BP.x, BP.z, BP.w, BP.h, function (x, y) { const hh = W.hAt(x, y); if (hh > hmax) hmax = hh; });
     if (BP.ghost) {
       BP.ghost.position.set(BP.x + BP.w / 2, Math.max(hmax, SEA), BP.z + BP.h / 2);
       if (BP.mat) BP.mat.color.setHex(BP.valid ? 0x44DD66 : 0xE4573D);
     }
+    bpGridUpdate(Math.max(hmax, SEA));
     bpUISync();
   }
   function bpMove(dx, dz) { bpSet(BP.x + dx, BP.z + dz); }
   function bpFront() {
     const d = Math.max(BP.w, BP.h) * 0.5 + 2.2;
-    bpSet(Math.round(P.pos.x + dirX() * d - BP.w / 2), Math.round(P.pos.z + dirZ() * d - BP.h / 2));
+    bpSet(P.pos.x + dirX() * d - BP.w / 2, P.pos.z + dirZ() * d - BP.h / 2);
   }
   function bpTap(clientX, clientY) {
     if (!BP.on || !G || !terrainMesh) return;
@@ -51123,7 +51303,7 @@ window.GLBCHAR = (function () {
     const hits = raycaster.intersectObjects(terrainMesh.children, false);
     if (!hits.length) return;
     const p = hits[0].point;
-    bpSet(Math.round(p.x - BP.w / 2), Math.round(p.z - BP.h / 2));
+    bpSet(p.x - BP.w / 2, p.z - BP.h / 2);
   }
   function bpConfirm() {
     if (!BP.on) return;
@@ -51177,10 +51357,10 @@ window.GLBCHAR = (function () {
       b.addEventListener('click', function (e) {
         e.stopPropagation(); e.preventDefault();
         const c = b.getAttribute('data-bp');
-        if (c === 'u') bpMove(0, -1);
-        else if (c === 'd') bpMove(0, 1);
-        else if (c === 'l') bpMove(-1, 0);
-        else if (c === 'r') bpMove(1, 0);
+        if (c === 'u') bpMove(0, -0.5);
+        else if (c === 'd') bpMove(0, 0.5);
+        else if (c === 'l') bpMove(-0.5, 0);
+        else if (c === 'r') bpMove(0.5, 0);
         else if (c === 'front') bpFront();
         else if (c === 'ok') bpConfirm();
         else if (c === 'cancel') { bpExit(); toast('🏗️ 도면 배치를 취소했어요'); }
@@ -51193,8 +51373,8 @@ window.GLBCHAR = (function () {
         const cmd = map[e.key];
         if (!cmd) return;
         e.preventDefault(); e.stopPropagation();
-        if (cmd === 'u') bpMove(0, -1); else if (cmd === 'd') bpMove(0, 1);
-        else if (cmd === 'l') bpMove(-1, 0); else if (cmd === 'r') bpMove(1, 0);
+        if (cmd === 'u') bpMove(0, -0.5); else if (cmd === 'd') bpMove(0, 0.5);
+        else if (cmd === 'l') bpMove(-0.5, 0); else if (cmd === 'r') bpMove(0.5, 0);
         else if (cmd === 'ok') bpConfirm(); else if (cmd === 'cancel') bpExit();
       };
       window.addEventListener('keydown', BP.onKey, true);
@@ -53461,18 +53641,52 @@ window.GLBCHAR = (function () {
       '바꾼 순서는 <b>💾 저장하기</b>를 누르면 다음에도 그대로예요.');
   }
 
-  /* ══════════ 93차 — 수납장·장비창 칸 끌어다 놓기(방꾸미기식 Pointer 드래그) ══════════
-     · 가방·수납장(집·작업장 원재료 4 + 가공품 4·야외) 칸을 마우스/손가락으로 끌어다 다른 칸에 놓으면
+  /* ══════════ 93차 → 94차 — 수납장·장비창 칸 「3초 롱프레스」 드래그 & 스크롤 우선 ══════════
+     · 가방·수납장(집·작업장 원재료 4 + 가공품 4·야외) 칸을 3초(3000ms) 이상 제자리로 길게 누르면
+       드래그 모드가 켜진다(살짝 커짐 + 보라/노란 테두리 + 진동 35ms + 고스트). 그때 다른 칸에 놓으면
        같은 물건은 합쳐지고, 다른 물건은 자리가 바뀐다(그 순서 그대로 저장).
-     · 7px 넘게 움직여야 드래그, 짧게 톡 누르면 원래 누르기 동작(사용·꺼내기·넣기). */
-  const DND = { drag: null, ghost: null, css: false, suppressClickUntil: 0 };
+     · 평소 슬롯은 touch-action: pan-y — 손가락 위아래 스와이프는 브라우저 기본 스크롤이 우선이다.
+     · 3초가 지나기 전에 10px 넘게 움직이거나 pointerup·pointercancel·scroll 이 나면 타이머를 즉시 취소.
+     · 짧은 탭(700ms 미만)은 기존처럼 사용·꺼내기·넣기, 슬롯 위 contextmenu(모바일 길게 누름 메뉴)는 억제. */
+  const DND = { drag: null, ghost: null, css: false, suppressClickUntil: 0, LONG_MS: 3000, MOVE_PX: 10, holdBound: false };
+  function dndCancelHold() {
+    const d = DND.drag;
+    if (!d || d.active) return;
+    dndEndHold();
+  }
+  function dndWinEnd(e) {
+    const d = DND.drag;
+    if (!d || e.pointerId !== d.id) return;
+    if (typeof d.finish === 'function') { try { d.finish(e, e.type === 'pointercancel'); } catch (err) { } }
+    else dndEndHold();
+  }
+  function dndBindHold(on) {
+    if (on === DND.holdBound) return;
+    DND.holdBound = on;
+    const f = on ? window.addEventListener.bind(window) : window.removeEventListener.bind(window);
+    try {
+      f('scroll', dndCancelHold, true);
+      f('blur', dndCancelHold);
+      f('pointerup', dndWinEnd);
+      f('pointercancel', dndWinEnd);
+    } catch (e) { }
+  }
+  function dndEndHold() {
+    const d = DND.drag; if (!d) return;
+    if (d.timer) { clearTimeout(d.timer); d.timer = null; }
+    try { d.node.classList.remove('dnd-armed'); } catch (e0) { }
+    try { d.node.style.touchAction = ''; } catch (e1) { }
+    DND.drag = null;
+    dndBindHold(false);
+  }
   function dndEnsureCss() {
     if (DND.css) return; DND.css = true;
     try {
       if (document.getElementById('dnd-css')) return;
       const st = document.createElement('style'); st.id = 'dnd-css';
       st.textContent = [
-        '.p3p-item.dnd-slot{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}',
+        '.p3p-item.dnd-slot{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}',
+        '.p3p-item.dnd-armed{touch-action:none;position:relative;z-index:5;transform:scale(1.09);border-color:#7C5CBF !important;background:#F6F0FF !important;box-shadow:0 0 0 3px #FFD54A,0 10px 22px rgba(60,30,110,.38) !important;transition:transform .12s ease-out,box-shadow .12s ease-out}',
         '.p3p-item.dnd-src{opacity:.42}',
         '.p3p-item.dnd-over{outline:3px solid #7C5CBF !important;outline-offset:2px;background:#F1E8FF !important;box-shadow:0 0 0 4px rgba(124,92,191,.22)}',
         '.dnd-ghost{position:fixed;z-index:99999;pointer-events:none;width:68px;height:68px;margin:0;border-radius:16px;border:2px solid #7C5CBF;background:rgba(255,255,255,.95);box-shadow:0 10px 26px rgba(40,20,70,.32);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:800 10px/1.15 system-ui,"Noto Sans KR",sans-serif;color:#3A2A1A;overflow:hidden;transform:translate(-50%,-50%) scale(1.08) rotate(-2deg)}',
@@ -53517,10 +53731,14 @@ window.GLBCHAR = (function () {
   }
   function dndCleanup() {
     const d = DND.drag;
-    if (d && d.node) d.node.classList.remove('dnd-src');
+    if (d) {
+      if (d.timer) { clearTimeout(d.timer); d.timer = null; }
+      if (d.node) { try { d.node.classList.remove('dnd-armed'); d.node.style.touchAction = ''; } catch (e0) { } }
+    }
     Array.prototype.forEach.call(document.querySelectorAll('.p3p-item.dnd-over'), function (x) { x.classList.remove('dnd-over'); });
     if (DND.ghost && DND.ghost.parentNode) DND.ghost.parentNode.removeChild(DND.ghost);
     DND.ghost = null; DND.drag = null; DND.over = null;
+    dndBindHold(false);
   }
   function dndAttach(node, payload, opts) {
     opts = opts || {};
@@ -53536,38 +53754,30 @@ window.GLBCHAR = (function () {
     }
     /* 빈 칸은 드롭 대상으로만 쓴다 */
     if (!item) return node;
-    const startDrag = function (x, y) {
-      const d = DND.drag; if (!d) return;
+
+    /* 3초(3000ms) 이상 제자리로 누르고 있으면 드래그 모드 ON */
+    const arm = function () {
+      const d = DND.drag; if (!d || d.node !== node) return;
+      d.timer = null;
       d.active = true;
-      try { d.node.classList.add('dnd-src'); } catch (e) { }
+      /* 이제부터는 끄는 중 — 놓을 때까지 스크롤이 끼어들지 않게 이 칸의 touch-action 을 잠근다 */
+      try { d.node.style.touchAction = 'none'; } catch (e0) { }
+      try { d.node.classList.add('dnd-armed'); } catch (e1) { }
+      try { d.node.setPointerCapture(d.id); } catch (e2) { }
+      try { if (navigator.vibrate) navigator.vibrate(35); } catch (e3) { }
       const g = document.createElement('div'); g.className = 'dnd-ghost';
       g.innerHTML = '<span class="ic">' + pokIcon(item.name, item.icon || '📦') + '</span><span class="nm">' + esc(item.name || '') + '</span>' + ((item.n || 1) > 1 ? '<span class="nn">' + item.n + '</span>' : '');
       document.body.appendChild(g); DND.ghost = g;
-      dndMoveGhost(x, y);
+      dndMoveGhost(d.lx, d.ly);
     };
-    node.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (DND.drag) return;
-      DND.drag = { node: node, payload: payload, id: e.pointerId, sx: e.clientX, sy: e.clientY, active: false, tap: opts.tap, t0: performance.now() };
-      try { node.setPointerCapture(e.pointerId); } catch (e0) { }
-    });
-    node.addEventListener('pointermove', function (e) {
-      const d = DND.drag;
-      if (!d || d.id !== e.pointerId || d.node !== node) return;
-      const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
-      if (!d.active && Math.hypot(dx, dy) > 7) startDrag(e.clientX, e.clientY);
-      if (d.active) {
-        try { e.preventDefault(); } catch (e1) { }
-        dndMoveGhost(e.clientX, e.clientY);
-        dndHighlight(e.clientX, e.clientY, payload);
-      }
-    }, { passive: false });
+
     const finish = function (e, cancel) {
       const d = DND.drag;
       if (!d || d.id !== e.pointerId || d.node !== node) return;
       const wasActive = d.active;
       const fn = d.tap;
       const dur = performance.now() - d.t0;
+      if (d.timer) { clearTimeout(d.timer); d.timer = null; }
       if (wasActive) {
         let tgt = null;
         if (!cancel) {
@@ -53581,15 +53791,55 @@ window.GLBCHAR = (function () {
         DND.suppressClickUntil = performance.now() + 350;
         if (tgt) dndApply(payload, tgt);
       } else {
-        dndCleanup();
+        dndEndHold();
         if (!cancel && fn && dur < 700) {
           DND.suppressClickUntil = performance.now() + 250;
           try { fn(e); } catch (e3) { console.warn('dnd tap', e3); }
         }
       }
     };
+
+    node.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (DND.drag) return;
+      DND.drag = { node: node, payload: payload, id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY,
+        active: false, tap: opts.tap, t0: performance.now(), timer: null, finish: finish };
+      const d = DND.drag;
+      dndBindHold(true);
+      d.timer = setTimeout(arm, DND.LONG_MS);
+    });
+    node.addEventListener('pointermove', function (e) {
+      const d = DND.drag;
+      if (!d || d.id !== e.pointerId || d.node !== node) return;
+      d.lx = e.clientX; d.ly = e.clientY;
+      if (!d.active) {
+        /* 3초가 지나기 전에 10px 넘게 움직이면 롱프레스 취소 — 브라우저 기본 스크롤에 맡긴다 */
+        if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > DND.MOVE_PX) {
+          DND.suppressClickUntil = performance.now() + 250;
+          dndEndHold();
+        }
+        return;
+      }
+      try { e.preventDefault(); } catch (e1) { }
+      dndMoveGhost(e.clientX, e.clientY);
+      dndHighlight(e.clientX, e.clientY, payload);
+    }, { passive: false });
+    /* 드래그 모드일 때만 손가락 touchmove 를 막는다 — 평소에는 아무것도 하지 않아 스크롤이 그대로 동작 */
+    node.addEventListener('touchmove', function (e) {
+      const d = DND.drag;
+      if (!d || !d.active || d.node !== node) return;
+      try { e.preventDefault(); } catch (e1) { }
+      const t = e.touches && e.touches[0];
+      if (t) {
+        d.lx = t.clientX; d.ly = t.clientY;
+        dndMoveGhost(t.clientX, t.clientY);
+        dndHighlight(t.clientX, t.clientY, payload);
+      }
+    }, { passive: false });
     node.addEventListener('pointerup', function (e) { finish(e, false); });
     node.addEventListener('pointercancel', function (e) { finish(e, true); });
+    /* 모바일 길게 누름 기본 메뉴가 3초 롱프레스를 끊지 않게 억제 */
+    node.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     node.addEventListener('click', function (e) {
       if (performance.now() < DND.suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
     }, true);
@@ -53628,7 +53878,8 @@ window.GLBCHAR = (function () {
     return true;
   }
   function dndHint() {
-    return el('div', 'p3p-note', '✋ <b>칸을 끌어다 다른 칸에 놓으면</b> 순서가 바뀌어요(방꾸미기처럼) — 같은 물건은 합쳐지고, 다른 물건은 자리가 바뀌어요. 그냥 <b>톡 누르면</b> 원래대로 사용·꺼내기·넣기예요.');
+    return el('div', 'p3p-note', '✋ 칸을 <b>3초 동안 꾹 누르고 있으면</b> 드래그가 켜져요(살짝 커지고 보라 테두리 + 진동). 그때 다른 칸으로 끌어다 놓으면 순서가 바뀌고, 같은 물건은 합쳐져요. ' +
+      '3초 전에 움직이면 그냥 위아래 <b>스크롤</b>, 짧게 <b>톡 누르면</b> 원래대로 사용·꺼내기·넣기예요.');
   }
 
   /* ── 가방 ── */
@@ -53641,7 +53892,7 @@ window.GLBCHAR = (function () {
     body.appendChild(info);
     body.querySelector('#p3p-expand').addEventListener('click', expandBag);
     body.querySelector('#p3p-storage').addEventListener('click', function () { openPanel('storage'); });
-    /* 93차 — 순서 바꾸기는 방꾸미기처럼 칸을 끌어다 놓기 */
+    /* 94차 — 칸을 3초 롱프레스하면 드래그(탭·스크롤은 그대로) */
     body.appendChild(dndHint());
     const grid = el('div', 'p3p-grid');
     grid.id = 'p3-bag-grid';
@@ -56625,7 +56876,7 @@ window.GLBCHAR = (function () {
   function panelStorage(body) {
     body.innerHTML = '';
     body.appendChild(el('div', 'p3p-info', '🗄️ 수납장 <b>' + PS.storage.length + ' / ' + PS.storageMax + '</b>칸 · 같은 물건 99개까지 한 칸 · 꺼내야 입거나 쓸 수 있어요'));
-    /* 93차 — 수납장도 칸을 끌어다 놓기 */
+    /* 94차 — 수납장도 3초 롱프레스 드래그(탭·스크롤은 그대로) */
     body.appendChild(dndHint());
     const grid = el('div', 'p3p-grid');
     grid.id = 'p3-storage-grid';
@@ -58214,19 +58465,16 @@ window.GLBCHAR = (function () {
     const b = W.buildings.find(function (x) { return x.kind === 'camp'; });
     if (!b) return;
     /* 먼저 캠핑장 자리 칸을 모두 열어 두고(빈 캠핑터는 걸어 들어갈 수 있다) */
-    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
-      const i = W.at(Math.round(b.tx + x), Math.round(b.ty + y)); if (i >= 0) W.block[i] = 0;
-    }
+    W.bEach(b, function (x, y) { const i = W.at(x, y); if (i >= 0) W.block[i] = 0; });
     if (!campVisitorNow()) return;
     /* 손님이 있으면 텐트(가운데)와 모닥불 자리만 막는다 */
-    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
-      const tx = Math.round(b.tx + x), ty = Math.round(b.ty + y);
-      const i = W.at(tx, ty); if (i < 0) continue;
+    W.bEach(b, function (tx, ty) {
+      const i = W.at(tx, ty); if (i < 0) return;
       const px = tx + 0.5, pz = ty + 0.5;
       const inTent = Math.hypot(px - b.cx, pz - b.cy) < 2.0;
       const inFire = Math.hypot(px - (b.cx + 2.0), pz - (b.cy + 1.2)) < 0.8;
       if (inTent || inFire) W.block[i] = 1;
-    }
+    });
   }
   function syncCampWorld() {
     try { campBlockSet(); } catch (e) { }
@@ -58377,21 +58625,25 @@ window.GLBCHAR = (function () {
       });
       body.appendChild(vrow);
     }
-    const reset = el('button', 'btn wide', '🔄 초기화 (섬 처음부터)');
-    reset.addEventListener('click', function () {
-      showDialog('정말 초기화할까요?', '섬의 모든 진행과 만든 주인공이 사라져요.<br>다시 시작하면 <b>캐릭터 만들기 화면</b>부터 나와요.<br>☁️ <b>' + (window.PKNS ? PKNS.label() : '이 기기 저장') + '</b>의 다른 기기 저장에서도 포코피아만 지워져요 — 다른 저장 공간은 그대로예요.<br>되돌릴 수 없어요.', [
-        { label: '취소', run: closeDialog },
-        { label: '초기화', run: function () {
-          try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
-          PS = defaultState(); PS.charCreated = false; DIRTY = false;
-          try { blessCoinsHook(PS); } catch (eB3) { }
-          closeDialog();
-          /* 65차 — 이 저장 공간의 클라우드에서도 포코피아만 초기화한 뒤 새로고침 */
-          try { UI.resetWithCloud(['poko3d.v3'], function () { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); }); } catch (e) { window.__pwaKeepUntil = Date.now() + 2500; location.reload(); }
-        } }
-      ]);
+    /* 95차 — 저장 공간별로 두 버튼 (재민이 전용 · 마스터 전용) */
+    const pResetMem = function () {
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+      PS = defaultState(); PS.charCreated = false; DIRTY = false;
+      try { blessCoinsHook(PS); } catch (eB3) { }
+    };
+    const resetJ = el('button', 'btn wide', '🎒 재민이 포코피아 초기화 (섬 처음부터)');
+    resetJ.id = 'p3-reset-j';
+    resetJ.addEventListener('click', function () {
+      UI.confirmGameResetNs('jaemin', ['poko3d.v3'], { name: '포코피아', onCurrent: pResetMem, reload: true });
     });
-    body.appendChild(reset);
+    body.appendChild(resetJ);
+    const resetM = el('button', 'btn wide', '🔑 마스터 포코피아 초기화 (섬 처음부터)');
+    resetM.id = 'p3-reset-m';
+    resetM.style.cssText = 'background:linear-gradient(160deg,#F07361,#C0271A);color:#fff';
+    resetM.addEventListener('click', function () {
+      UI.confirmGameResetNs('master', ['poko3d.v3'], { name: '포코피아', onCurrent: pResetMem, reload: true });
+    });
+    body.appendChild(resetM);
     body.appendChild(el('div', 'p3p-note', '💾 저장하기·저장하고 나가기를 누른 때만 이 기기에 저장돼요. 저장하지 않고 나가면 다음에 시작할 때 직전 저장 상태로 돌아가요.'));
   }
   function panelCookingStation(body) { panelCook(body); }
@@ -63361,18 +63613,20 @@ window.GLBCHAR = (function () {
     c.clearRect(0, 0, cv.width, cv.height);
     c.fillStyle = 'rgba(214,236,255,0.42)';         /* 아주 옅은 종이색 */
     c.fillRect(0, 0, cv.width, cv.height);
+    /* 95차 — 1칸(1.0m) 경계는 또렷한 실선, 그 사이 정가운데 반칸(0.5m) 경계는 은은한 점선(dashed) */
     for (let i = 0; i <= DC.nx; i++) {
       const x = i * px;
-      c.strokeStyle = (i % 2) ? 'rgba(88,152,222,0.72)' : 'rgba(41,102,182,1)';
-      c.lineWidth = (i % 2) ? 2 : 4;
+      if (i % 2 === 0) { c.setLineDash([]); c.strokeStyle = 'rgba(41,102,182,1)'; c.lineWidth = 4; }
+      else { c.setLineDash([9, 8]); c.strokeStyle = 'rgba(88,152,222,0.62)'; c.lineWidth = 2; }
       c.beginPath(); c.moveTo(x, 0); c.lineTo(x, cv.height); c.stroke();
     }
     for (let j = 0; j <= DC.nz; j++) {
       const y = j * px;
-      c.strokeStyle = (j % 2) ? 'rgba(88,152,222,0.72)' : 'rgba(41,102,182,1)';
-      c.lineWidth = (j % 2) ? 2 : 4;
+      if (j % 2 === 0) { c.setLineDash([]); c.strokeStyle = 'rgba(41,102,182,1)'; c.lineWidth = 4; }
+      else { c.setLineDash([9, 8]); c.strokeStyle = 'rgba(88,152,222,0.62)'; c.lineWidth = 2; }
       c.beginPath(); c.moveTo(0, y); c.lineTo(cv.width, y); c.stroke();
     }
+    c.setLineDash([]);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -63493,8 +63747,8 @@ window.GLBCHAR = (function () {
     if (!h) return false;
     const c = decoCells(it);
     const lo = it.lo || { x: 0, z: 0 };
-    const a = Math.round((lo.x + h.mw / 2) / (h.mw / h.cw) - c.cw / 2);
-    const b = Math.round((lo.z + h.md / 2) / (h.md / h.cd) - c.cd / 2);
+    const a = Math.round(((lo.x + h.mw / 2) / (h.mw / h.cw) - c.cw / 2) * 2) / 2;
+    const b = Math.round(((lo.z + h.md / 2) / (h.md / h.cd) - c.cd / 2) * 2) / 2;
     DC.top = { host: h, a: Math.max(0, Math.min(h.cw - c.cw, a)), b: Math.max(0, Math.min(h.cd - c.cd, b)) };
     decoTopBuild();
     return true;
@@ -63615,14 +63869,25 @@ window.GLBCHAR = (function () {
     g.position.set(h.x, h.topY + 0.012, h.z);
     g.rotation.y = h.rot || 0;
     const x0 = -h.mw / 2, z0 = -h.md / 2;
-    const pts = [];
+    const pts = [], dpts = [];
     for (let i = 0; i <= cw; i++) { const x = x0 + i * sx; pts.push(x, 0, z0, x, 0, z0 + cd * sz); }
     for (let j = 0; j <= cd; j++) { const z = z0 + j * sz; pts.push(x0, 0, z, x0 + cw * sx, 0, z); }
+    /* 95차 — 상판도 1칸 경계는 실선, 그 사이 반칸(0.5칸) 경계는 점선 */
+    for (let i = 1; i < cw; i++) { const x = x0 + (i - 0.5) * sx; dpts.push(x, 0, z0, x, 0, z0 + cd * sz); }
+    for (let j = 1; j < cd; j++) { const z = z0 + (j - 0.5) * sz; dpts.push(x0, 0, z, x0 + cw * sx, 0, z); }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     const ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xFF8A1E, transparent: true, opacity: 0.95, depthWrite: false }));
     ln.renderOrder = 7; ln.frustumCulled = false;
     g.add(ln);
+    if (dpts.length) {
+      const dg = new THREE.BufferGeometry();
+      dg.setAttribute('position', new THREE.Float32BufferAttribute(dpts, 3));
+      const dl = new THREE.LineSegments(dg, new THREE.LineDashedMaterial({ color: 0xFFA53C, transparent: true, opacity: 0.75, dashSize: 0.05, gapSize: 0.04, depthWrite: false }));
+      try { dl.computeLineDistances(); } catch (eDL) { }
+      dl.renderOrder = 7; dl.frustumCulled = false;
+      g.add(dl);
+    }
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(cw * sx, cd * sz),
       new THREE.MeshBasicMaterial({ color: 0xFFCF80, transparent: true, opacity: 0.24, depthWrite: false }));
     sheet.rotation.x = -Math.PI / 2; sheet.position.y = -0.002; sheet.renderOrder = 6;
@@ -63663,8 +63928,9 @@ window.GLBCHAR = (function () {
     const t = DC.top, it = DC.sel;
     if (!t || !it) return;
     const c = decoCells(it);
-    t.a = Math.max(0, Math.min(t.host.cw - c.cw, t.a + di));
-    t.b = Math.max(0, Math.min(t.host.cd - c.cd, t.b + dj));
+    /* 95차 — 상판 위 물품도 반칸(0.5칸)씩 움직인다 */
+    t.a = Math.max(0, Math.min(t.host.cw - c.cw, t.a + di * 0.5));
+    t.b = Math.max(0, Math.min(t.host.cd - c.cd, t.b + dj * 0.5));
     decoTopApply();
     decoRefresh();
   }
@@ -63686,8 +63952,9 @@ window.GLBCHAR = (function () {
     const rel = rotY2(wx - h.x, wz - h.z, -(h.rot || 0));
     const u = (rel.x + h.mw / 2) / (h.mw / h.cw) - c.cw / 2;
     const v = (rel.z + h.md / 2) / (h.md / h.cd) - c.cd / 2;
-    t.a = Math.max(0, Math.min(h.cw - c.cw, Math.round(u)));
-    t.b = Math.max(0, Math.min(h.cd - c.cd, Math.round(v)));
+    /* 95차 — 누른 자리를 반칸(0.5칸) 단위로 */
+    t.a = Math.max(0, Math.min(h.cw - c.cw, Math.round(u * 2) / 2));
+    t.b = Math.max(0, Math.min(h.cd - c.cd, Math.round(v * 2) / 2));
     decoTopApply();
     decoRefresh();
   }
@@ -75478,19 +75745,23 @@ window.GLBCHAR = (function () {
     window.UI.renderSplash();
     window.UI.syncTop();
     /* 70차 — 마스터/재만이 저장 공간을 막 바꿔서 새로고침된 경우에는
-       타이틀을 건너뛰고 바로 안으로 들어간다(코드를 다시 넣거나 한 번 더 누를 필요 없게). */
+       타이틀을 건너뛰고 바로 안으로 들어간다(코드를 다시 넣거나 한 번 더 누를 필요 없게).
+       95차 — 그 화면 이동도 클라우드 저장본 확인(최대 2.5초) 뒤로 미룬다.
+       클라우드 저장본은 '아직 아무것도 시작하지 않은 스플래시'일 때만 적용되는데,
+       부팅하자마자 화면을 넘겨 버리면 다른 기기(또는 master-main)의 저장본을 영영 내려받지 못했다. */
     var postSwitch = '';
-    try { postSwitch = sessionStorage.getItem('pk.postSwitch') || ''; if (postSwitch) sessionStorage.removeItem('pk.postSwitch'); } catch (e) { }
-    var jumped = false;
-    if (postSwitch && S.gateUnlocked() && !S.timeUp()) {
-      try { window.UI.go('land'); jumped = true; } catch (e) { jumped = false; }
-    }
-    if (!jumped) {
-      /* 6단계 — 재민이의 게임 랜드 진입 흐름:
-         최초 1회는 학년·난이도 설정 → 다음부터는 입장 코드 입력(오늘 이미 열렸으면 게임 랜드로) */
-      if (!S.state.seenIntro) window.UI.go('level');
-      else window.UI.showGate();
-    }
+    try {
+      postSwitch = sessionStorage.getItem('pk.postSwitch') || '';
+      if (postSwitch) sessionStorage.removeItem('pk.postSwitch');
+      sessionStorage.removeItem('pk.nsSwitch');      /* 저장 공간 전환 직후의 잠금 예외 표시 — 이제 끝 */
+    } catch (e) { }
+    /* 6단계 — 재민이의 게임 랜드 진입 흐름:
+       최초 1회는 학년·난이도 설정 → 다음부터는 입장 코드 입력(오늘 이미 열렸으면 게임 랜드로) */
+    var firstScreen = function () {
+      if (postSwitch && S.gateUnlocked() && !S.timeUp()) { try { window.UI.go('land'); return true; } catch (e) { } }
+      if (!S.state.seenIntro) { window.UI.go('level'); return true; }
+      window.UI.showGate(); return true;
+    };
     if (window.TK) TK.render();
 
     const unlock = function () {
@@ -75529,6 +75800,9 @@ window.GLBCHAR = (function () {
        그래야 '화면이 뜬 뒤에 저장본을 덮어쓰고 새로고침하는' 일이 없어진다(최대 2.5초). */
     setTimeout(function () {
       var resume = function () {
+        /* 95차 — 클라우드 확인(내려받기·초기화 반영)이 끝난 뒤에 첫 화면을 정하고,
+           새로고침 전에 보던 화면으로 이어 간다. */
+        try { firstScreen(); } catch (e) { console.warn('firstScreen', e); }
         try { if (window.ROUTE && ROUTE.resume) ROUTE.resume(); } catch (e) { console.warn('route', e); }
       };
       try {
@@ -76215,8 +76489,97 @@ window.GLBCHAR = (function () {
     return pushRaw(keys, 0);
   }
 
+  /* ══════════ 95차 — 저장 공간을 명시한 초기화 (재민이 전용 / 마스터 전용) ══════════
+     · 재민이(jaemin) → 접두사 없는 키 · jaemin-main 슬롯만
+     · 마스터(master) → master: 키 · master-main 슬롯만
+     반대쪽 슬롯·키는 절대 읽지도 쓰지도 지우지도 않는다. */
+  var NS_KEYS_ALL = ['pokestudy.v1', 'violet3d.v2', 'poko3d.v3',
+    'pokestudy.pzpref.v1', 'pokestudy.pzbest.v1', 'pokestudy.pzstory.v2', 'pokestudy.pzstory.v1',
+    'pokestudy.pzresume.v1', 'pokestudy.pzmission.v1', 'pokestudy.quizHistory.v1', 'jaemin_shared_quiz_history_v1',
+    'mariorpg.v1', 'mariorpg.pref.v1', 'mariorpg.quizhist.v1', 'mariorpg.time.v1'];
+  function rawStore() { try { return (window.PKNS && PKNS.raw) ? PKNS.raw() : null; } catch (e) { return null; } }
+  function rawGet(k) { try { var r = rawStore(); return r ? r.getItem.call(window.localStorage, k) : null; } catch (e) { return null; } }
+  function rawDel(k) { try { var r = rawStore(); if (r) r.removeItem.call(window.localStorage, k); } catch (e) { } }
+  function nsNorm(s) { return s === 'master' ? 'master' : 'jaemin'; }
+  function curNs() { return (window.PKNS && PKNS.master()) ? 'master' : 'jaemin'; }
+  function nsPrefix(ns) { return nsNorm(ns) === 'master' ? 'master:' : ''; }
+  function nsSlot(ns) {
+    ns = nsNorm(ns);
+    try { if (window.__CLOUD_SLOT_MAP && window.__CLOUD_SLOT_MAP[ns]) return String(window.__CLOUD_SLOT_MAP[ns]); } catch (e) { }
+    try { if (window.__CLOUD_SLOT && ns === curNs()) return String(window.__CLOUD_SLOT); } catch (e0) { }
+    var v = rawGet(nsPrefix(ns) + K_SLOT);
+    if (!v) v = (ns === 'master') ? 'master-main' : 'jaemin-main';
+    if (ns === 'master' && v === 'jaemin-main') v = 'master-main';
+    if (ns === 'jaemin' && v === 'master-main') v = 'jaemin-main';
+    return v;
+  }
+  function nsKeysOf(ns) {
+    var p = nsPrefix(ns), keys = {};
+    NS_KEYS_ALL.forEach(function (k) {
+      var r = rawGet(p + k); if (r == null) return;
+      try { keys[k] = JSON.parse(r); } catch (e) { }
+    });
+    return keys;
+  }
+  function freshFor(ns, resetAt) {
+    var s = null, r = rawGet(nsPrefix(ns) + 'pokestudy.v1');
+    try { s = r ? JSON.parse(r) : null; } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') s = JSON.parse(JSON.stringify(DEFAULT_V1));
+    if (!s.partner) s.partner = 'twater';
+    if (!Array.isArray(s.wrongList)) s.wrongList = [];
+    if (!s.level || typeof s.level !== 'object') s.level = { mode: 'grade', id: 'e4', diff: 'hard', diffs: ['basic', 'challenge', 'deep'] };
+    if (resetAt) {
+      s.__resetAt = resetAt;
+      s.__resetBy = nsNorm(ns) === 'master' ? '마스터 저장' : '재민이 저장';
+      try { s.__resetAtISO = new Date(resetAt).toISOString(); } catch (e2) { }
+    }
+    return s;
+  }
+  function postToNs(ns, keys, updatedAt) {
+    ns = nsNorm(ns);
+    if (st.busy) st.busy = false;
+    st.busy = true;
+    var slotName = nsSlot(ns), at = updatedAt || Date.now();
+    return post({ action: 'saveData', slot: slotName, updatedAt: at, keys: keys, force: true })
+      .then(function (res) {
+        st.busy = false;
+        if (res && res.ok === false) throw new Error(res.error || res.message || '초기화를 받아 주지 않았어요');
+        if (ns === curNs()) { setTs(at); if (updatedAt) markSeen(updatedAt); setState('ok', '', at); }
+        return { ok: true, slot: slotName };
+      })
+      .catch(function (err) {
+        st.busy = false;
+        var m = (err && err.message) || '알 수 없는 오류';
+        if (ns === curNs()) setState('offline', m);
+        return { ok: false, slot: slotName, error: m };
+      });
+  }
+  /* 그 저장 공간에서 게임 하나만 초기화 — 나머지 키는 그대로 올려 그 게임만 지운다 */
+  function resetGameNs(ns, list) {
+    ns = nsNorm(ns);
+    var now = Date.now(), keys = nsKeysOf(ns);
+    (list || []).forEach(function (k) { try { delete keys[k]; } catch (e) { } });
+    if (!Object.keys(keys).length) { var f = {}; f['pokestudy.v1'] = freshFor(ns, now); return postToNs(ns, f, now); }
+    return postToNs(ns, keys, 0);
+  }
+  /* 그 저장 공간 전체 초기화 — 빈 새 상태 + 초기화 표식만 올린다 */
+  function resetAllNs(ns) {
+    ns = nsNorm(ns);
+    var now = Date.now(), f = {};
+    f['pokestudy.v1'] = freshFor(ns, now);
+    return postToNs(ns, f, now);
+  }
+  /* 이 기기의 그 저장 공간 키만 지운다 — list 가 없으면 전체. 반대쪽 접두사는 건드리지 않는다 */
+  function removeLocalNs(ns, list) {
+    var p = nsPrefix(ns);
+    (list || NS_KEYS_ALL).forEach(function (k) { rawDel(p + k); });
+    return true;
+  }
+
   window.CLOUD = {
     boot: boot, push: push, pull: pull, render: render, slot: slot,
+    nsSlot: nsSlot, nsKeysOf: nsKeysOf, resetGameNs: resetGameNs, resetAllNs: resetAllNs, removeLocalNs: removeLocalNs,
+    curNs: curNs, NS_KEYS_ALL: NS_KEYS_ALL,
     ready: ready.p, canApplyNow: canApplyNow,
     resetCloud: resetCloud, resetKeys: resetKeys, resetMark: resetMark, needReset: needReset,
     overlay: overlay, seenReset: seenReset, markSeen: markSeen,
@@ -76355,7 +76718,10 @@ window.GLBCHAR = (function () {
     try { if (window.PKNS && window.PKNS.raw) return window.PKNS.raw(); } catch (e) { }
     return null;
   }
-  function keepSession() { return (window.__pwaKeepUntil || 0) > Date.now(); }
+  function keepSession() {
+    try { if (sessionStorage.getItem('pk.nsSwitch') === '1') return true; } catch (e) { }
+    return (window.__pwaKeepUntil || 0) > Date.now();
+  }
   function pickerActive() { return !!pickerAt && (Date.now() - pickerAt) < PICKER_GUARD_MS; }
   function notePicker(e) {
     try {
