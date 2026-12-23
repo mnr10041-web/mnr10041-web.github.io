@@ -769,7 +769,17 @@
  *   · 남은 22편(KLT 9 · Kurzgesagt 7 · Netflix Jr. 6)은 다음 묶음으로.
  *   · PRECACHE 목록 변경 없음(game.html 수정 없음).
  */
-const VERSION = 'v-20261223-1100';
+/* 2026-12-23 11:30 — ⑦ 동영상 탭: 풀영어 과학·역사 102편 중 마지막 4차 22편에 한국어 해석 자막 추가 — 102/102 전편 완주 (sw v-20261223-1130)
+ *   · 대상: remaining_22.txt 22편 — KLT 9편(K14xMmgSihU·mZc7WeMddkA·mQrlgH97v94·JEjN2nVpaHU·ji_mXYaM0Fw·ra3y8PP728Y·WgLx2GadXJM·k03WVSfxG8o·wGSXGCYRdX0)
+ *     + Kurzgesagt 7편(pHJIhxZEoxg·h_eoe--f5Jk·_y9JuojAIg0·PqtggjVAi8M·KNwMiydCYA4·yDAAlojz8NU·VMm-U2pHrXE) + Netflix Jr. Emily's Wonder Lab 6편(yJ8NCEQIRQ8·sJ0mrC13hZM·8x9yFULtfsM·kInWnfWHP98·UIa8T4T1RiE·9sASBxlBGLg)
+ *     (sci_exp 6 · sci_nat 3 · sci_bio 4 · sci_space 9).
+ *   · 근거: YouTube 시청 페이지 '스크립트' 패널의 실제 영어 자막(공식/자동 생성) 문장·타임스탬프를 22~60초 구간으로 묶고(긴 세그먼트는 문장 단위 분할, 시각은 글자 수 비례 근사),
+ *     구간별 한국어 번역 해석을 붙인 cues_en · cues_ko(4차 536구간 · 누적 102편 4,683구간) + cueSrc · cueNote 추가. 기존 #svCc 토글(끔/영어/한글)과 구간별 자동 전환 그대로 사용(JS 변경 없음).
+ *   · 반영(누적, 102/102 전편): sci_exp.json 17편 · sci_nat.json 36편 · sci_bio.json 19편 · sci_space.json 29편 · his_world.json 1편 — updated 2026-12-23.
+ *   · 남은 영상 0편 — 풀영어(cc) 과학·역사 102편 전부 한글 해석 자막 완료.
+ *   · PRECACHE 목록 변경 없음(game.html 수정 없음).
+ */
+const VERSION = 'v-20261223-1130';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
