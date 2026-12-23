@@ -810,7 +810,17 @@
  *   · 남은 100편(work/ful-eng-en-165/remaining_100.txt): Alphablocks 17 · Maple Leaf Learning 6 · BBC Learning English 15 · English with Lucy 14 · Numberblocks 13 · British Council 12 · Learn English With TV Series 12 · Peppa Pig 11.
  *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
  */
-const VERSION = 'v-20261223-1210';
+/* 2026-12-23 12:05 — ⑦ 동영상 탭: 풀영어 영어 주제 165편 중 3차 35편에 한국어 해석 자막 추가 (sw v-20261223-1215)
+ *   · 대상: full_en 165편 중 3차 35편 — Maple Leaf Learning 6편(sUwNdoOmcJM·eigYHk2vmpA·rOCDzMZ-uq4·ZdLRBCefQVo·AHflbr8gdpk·8321e3fbdNE)
+ *     + Alphablocks 17편(xg4_gWt8N_Q·BklThKpkEpo·SbwgW4cHmqY·Cm-of9p2-3I·6bX8xYMerts·0G7aJPzZKAI·RVOfgOlLbgc·o_S7-g-4IN8·OujRcLlEWoo·LVwlbtF7UXU·epff80HlL64·x6RP7hJ345o·Yc19U7NYp78·hAh3mU7R2Kk·7wp-Wz09sJw·uJfbGqKicuw·fPZZHk4Rf50)
+ *     + Numberblocks 12편(OBsW0vQvjcw·yDoCg_creF8·6gX1p2ayT4c·_6mrVtkXgYU·ez-7TIoReq8·zsoHcvAHyvM·dPOUvBwPt2k·oZ-zn7QVTQQ·hw7DpKZdDBg·i8HP2Btj7kk·JMbRCt8MAgQ·I4-m-mtNeuw) (eng_chant 29편 · eng_gram 6편).
+ *   · 근거: YouTube 시청 페이지 '스크립트' 패널의 실제 영어 자막(공식/자동 생성) 문장·타임스탬프를 22~60초 구간으로 묶고(긴 세그먼트는 문장 단위 분할, 시각은 글자 수 비례 근사),
+ *     구간별 한국어 번역 해석을 붙인 cues_en · cues_ko(3차 1,726구간 · transcript 8,044세그먼트 · 누적 100/165편 2,188구간) + cueSrc · cueNote 추가. 기존 #svCc 토글(끔/영어/한글)과 구간별 자동 전환 그대로 사용(JS 변경 없음).
+ *   · 반영(누적): eng_chant.json 64편(1,915구간) · eng_gram.json 44편(366구간) — 그중 풀영어 영어 주제 100편(eng_chant 63편 1,908구간 · eng_gram 37편 280구간), updated 2026-12-23.
+ *   · 남은 65편(work/ful-eng-en-165/remaining_65.txt): BBC Learning English 15 · English with Lucy 14 · British Council 12 · Learn English With TV Series 12 · Peppa Pig 11 · Numberblocks 1.
+ *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
+ */
+const VERSION = 'v-20261223-1215';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
