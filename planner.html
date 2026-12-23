@@ -1218,7 +1218,7 @@ body.gate-open{overflow:hidden}
     <p class="gp-note">‘재민이와 리코와 로드의 모험’을 열 때 이 코드를 넣어 주세요.</p>
     <div class="gp-acts">
       <button type="button" class="btn primary" data-act="copy-game-code" data-code="">코드 복사</button>
-      <a class="btn" href="./game.html" target="_blank" rel="noopener">게임 열기</a>
+      <a class="btn" href="./game.html">게임 열기</a>
       <button type="button" class="btn" data-act="close-gate-popup">닫기</button>
     </div>
   </div>
@@ -3202,7 +3202,7 @@ function renderTimer(){
   const pct = total ? Math.max(0, Math.min(100, Math.round((1 - rem / total) * 100))) : 0;
   const breaking = !!t.breakEnd && Date.now() < t.breakEnd;
   const f = (t.focus && t.focus.day === todayISO()) ? t.focus : null;
-  const focusLink = f && isAizitSubject(f.subject) ? `<a class="btn sm no-print" href="./study.html?subject=${encodeURIComponent(subjectFamily(f.subject))}" target="_blank" rel="noopener">📚 아지트에서 ${esc(subjectFamily(f.subject))} 보기</a>` : '';
+  const focusLink = f && isAizitSubject(f.subject) ? `<a class="btn sm no-print" href="./study.html?subject=${encodeURIComponent(subjectFamily(f.subject))}">📚 아지트에서 ${esc(subjectFamily(f.subject))} 보기</a>` : '';
   el.innerHTML = `<div class="panel-head" style="margin-bottom:9px"><div><h2>⏱ 집중 타이머</h2>
       <p class="hint">${f ? `🎯 <b>${esc(f.subject)}${f.unit?' · '+esc(shortUnit(f.unit)):''}</b> 미션에 맞춘 25분 집중 · 끝나면 5분 쉬어 가요.` : '미션 옆 ⏱ 버튼으로 바로 시작하거나 20·25분을 고르세요.'}</p></div></div>
     <div class="tm-card">
@@ -3598,7 +3598,7 @@ function renderTenMin(){
   var alertHtml='';
   if(ex && d===0) alertHtml=`<div class="ten-alert today">🎯 오늘은 <b>${esc(ex.name)}</b> D-DAY! 시험 보기 전에 10분 요약 카드를 한 번 더 훑어요.</div>`;
   else if(ex && d===1) alertHtml=`<div class="ten-alert">⏰ 내일은 <b>${esc(ex.name)}</b>! 오늘 이 카드로 틀렸던 문제와 핵심 개념만 쏙쏙 보고 자요.</div>`;
-  var linkHtml=(ex && d!=null && d<=1) ? `<a class="btn sm primary no-print" href="./study.html?subject=${encodeURIComponent((ex.subjects&&ex.subjects[0])||'국어')}" target="_blank" rel="noopener">📚 아지트에서 복습</a>` : '';
+  var linkHtml=(ex && d!=null && d<=1) ? `<a class="btn sm primary no-print" href="./study.html?subject=${encodeURIComponent((ex.subjects&&ex.subjects[0])||'국어')}">📚 아지트에서 복습</a>` : '';
   var cardHtml;
   if(!card){
     cardHtml='<div class="hint">카드로 정리할 오답이나 핵심 개념이 아직 없어요. 시험을 등록하고 문제를 풀면 여기에 모여요.</div>';
@@ -4232,7 +4232,7 @@ function gameCodeCardHtml(code, opts){
       </div>
       <div class="gg-btns">
         <button type="button" class="btn sm primary" data-act="copy-game-code" data-code="${esc(code)}">복사</button>
-        ${opts.todayBtn ? '<button type="button" class="btn sm" data-act="today">오늘 미션 보기</button>' : '<a class="btn sm" href="./game.html" target="_blank" rel="noopener">게임 열기</a>'}
+        ${opts.todayBtn ? '<button type="button" class="btn sm" data-act="today">오늘 미션 보기</button>' : '<a class="btn sm" href="./game.html">게임 열기</a>'}
       </div>
     </div>`;
 }
@@ -4245,7 +4245,7 @@ function restDayHtml(banner){
         <div class="gg-sub">미션을 직접 추가해 100% 완료하거나, 게임 화면에서 <b>마스터 코드</b>으로 바로 열 수 있어요.</div>
         <div class="gg-actions">
           <button type="button" class="btn sm primary" data-act="tab" data-view="build">➕ 오늘 미션 추가하기</button>
-          <a class="btn sm" href="./game.html" target="_blank" rel="noopener">🎮 게임 열기(마스터 코드)</a>
+          <a class="btn sm" href="./game.html">🎮 게임 열기(마스터 코드)</a>
         </div>
       </div>
     </div>`;

@@ -144,6 +144,19 @@
   .toast button{
     font:inherit;font-weight:800;color:#a9c8ff;background:transparent;border:0;padding:2px 2px;cursor:pointer;
   }
+
+  /* 2026-12-24 — 인앱 브라우저(네이버·카카오톡 등) 안내 배너 */
+  .inapp{
+    position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;
+    max-width:640px;margin:0 auto;background:#15203a;color:#fff;border-radius:16px;
+    padding:13px 14px 12px;box-shadow:0 14px 34px rgba(0,0,0,.36);font-size:13px;line-height:1.5;
+  }
+  .inapp[hidden]{display:none}
+  .inapp .ia-msg{font-weight:800;padding-right:8px}
+  .inapp .ia-sub{color:#c8d4ea;font-size:12px;margin-top:3px}
+  .inapp .ia-row{display:flex;gap:8px;margin-top:10px}
+  .inapp a.ia-go{flex:1 1 auto;display:block;text-align:center;text-decoration:none;background:#ffd43b;color:#15203a;font-weight:800;padding:10px 12px;border-radius:11px}
+  .inapp button.ia-x{flex:0 0 auto;border:1px solid rgba(255,255,255,.3);background:transparent;color:#dbe4f5;font:inherit;font-weight:700;padding:10px 14px;border-radius:11px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -230,6 +243,15 @@
   <button type="button" id="toastBtn">새로고침</button>
 </div>
 
+<div class="inapp" id="inappNote" role="note" hidden>
+  <div class="ia-msg" id="inappMsg">지금 앱 안에서 보고 있어요.</div>
+  <div class="ia-sub">여기서 게임 랜드 같은 다른 화면을 누르면 크롬 앱으로 따로 열려 창이 두 개로 나뉠 수 있어요. ‘크롬에서 열기’로 한 번만 옮겨 주세요.</div>
+  <div class="ia-row">
+    <a class="ia-go" id="inappChrome" href="#">크롬에서 열기</a>
+    <button type="button" class="ia-x" id="inappClose">닫기</button>
+  </div>
+</div>
+
 <script>
 (function(){
   "use strict";
@@ -256,6 +278,39 @@
     showToast._t = setTimeout(function(){ toast.classList.remove('show'); }, onReload ? 12000 : 4000);
   }
   toastBtn.addEventListener('click', function(){ location.reload(); });
+
+  // 2026-12-24 — 인앱 브라우저(네이버·카카오톡·인스타그램·라인·WebView)로 열렸을 때만 보이는 안내.
+  //   인앱 브라우저 안에서 내부 링크를 누르면 홈 화면 앱(크롬)이 별도 창으로 열려 창이 둘로 나뉠 수 있어서,
+  //   크롬에서 한 번 열어 이어 쓰도록 안내한다. '닫기'를 누르면 다시 보이지 않는다.
+  (function(){
+    var NOTE_KEY = 'azit.inappNote.v1';
+    var ua = String(navigator.userAgent || '');
+    var app = /NAVER\s*\(inapp/i.test(ua) ? '네이버 앱'
+      : /KAKAOTALK/i.test(ua) ? '카카오톡'
+      : /Instagram/i.test(ua) ? '인스타그램'
+      : /Line[\/\s]/i.test(ua) ? '라인'
+      : (/; ?wv\)|FBAN|FBAV/i.test(ua) ? '앱' : '');
+    if (!app) return;
+    var off = false;
+    try { off = localStorage.getItem(NOTE_KEY) === 'off'; } catch (e) {}
+    if (off) return;
+    var box = document.getElementById('inappNote');
+    if (!box) return;
+    var msg = document.getElementById('inappMsg');
+    if (msg) msg.textContent = '지금 ' + app + ' 안에서 보고 있어요.';
+    var go = document.getElementById('inappChrome');
+    if (go) {
+      var loc = window.location || {};
+      go.href = 'intent://' + (loc.host || 'mnr10041-web.github.io') + (loc.pathname || '/index.html') + (loc.search || '') + (loc.hash || '') +
+        '#Intent;scheme=https;package=com.android.chrome;end';
+    }
+    var x = document.getElementById('inappClose');
+    if (x) x.addEventListener('click', function(){
+      box.hidden = true;
+      try { localStorage.setItem(NOTE_KEY, 'off'); } catch (e) {}
+    });
+    box.hidden = false;
+  })();
 
   var hadController = false;
   if ('serviceWorker' in navigator) {
