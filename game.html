@@ -33603,6 +33603,8 @@ window.GLBCHAR = (function () {
     /* 83차 — 친구가 지은 특기별 작업장(공장·사무실)과 기숙사(숙소)를 세계에 반영 */
     (PS.workshops || []).concat(PS.dorms || []).forEach(function (t) {
       const kind = t.kind === 'dorm' ? 'dorm' : 'workshop';
+      /* 94차 — 작업장 이름은 '분류하기 작업장'처럼 특기 이름 + 작업장으로만 */
+      if (kind === 'workshop' && t.job && t.job !== 'any') { try { if (FRIEND_JOBS[t.job]) t.name = jobDef(t.job).name + ' 작업장'; } catch (eWN94) { } }
       const bw = Math.max(3, t.w || 5), bh = Math.max(3, t.h || 4);
       const bx = t.tx, by = t.ty;
       if (!(bx > 1 && by > 1 && bx + bw < SIZE - 2 && by + bh < SIZE - 2)) return;
@@ -39978,9 +39980,14 @@ window.GLBCHAR = (function () {
     const g = c.getContext('2d');
     g.fillStyle = bg || '#FFF8E8'; g.fillRect(0, 0, 320, 96);
     g.strokeStyle = 'rgba(90,70,40,.35)'; g.lineWidth = 6; g.strokeRect(3, 3, 314, 90);
-    g.fillStyle = fg || '#4A3A22'; g.font = 'bold 46px system-ui, sans-serif';
+    g.fillStyle = fg || '#4A3A22';
+    /* 94차 — 이름이 길어도(예: '분류하기 작업장') 잘리지 않게 글씨 크기를 판 너비에 맞춘다 */
+    const txt = String(text).slice(0, 12);
+    let px = 46;
+    g.font = 'bold ' + px + 'px system-ui, sans-serif';
+    while (px > 18 && g.measureText(txt).width > 296) { px -= 2; g.font = 'bold ' + px + 'px system-ui, sans-serif'; }
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(text).slice(0, 10), 160, 52);
+    g.fillText(txt, 160, 52);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
@@ -41289,72 +41296,11 @@ window.GLBCHAR = (function () {
     }
   }
   function occlusionTick(force) {
-    if (!G || G.fallback || !playerObj) return;
-    const now = performance.now();
-    if (!force && now - (occlusionTick.last || 0) < 120) return;
-    occlusionTick.last = now;
-    const cam = G.camera.position;
-    if (INT.open) {
-      /* 실내: 가구는 낮아서 가리지 않는다 — 혹시 남은 가림은 되돌린다 */
-      Object.keys(OCC.on).forEach(function (k) {
-        const rec = OCC.on[k];
-        if (!rec) return;
-        if (rec.kind === 'b') occFadeObj(rec.obj, false);
-        else if (!(PS.gone && PS.gone[rec.kind] && PS.gone[rec.kind][rec.i])) propShow(rec.kind, rec.i, false);
-        delete OCC.on[k];
-      });
-      return;
+    /* 94차 — 주인공을 가리는 나무·바위·건물을 투명하게 만들던 가림 투명화를 취소한다(원래 불투명 유지). */
+    if (!occlusionTick._off94) {
+      occlusionTick._off94 = true;
+      try { occReset(); } catch (e) { }
     }
-    const tx = P.pos.x, tz = P.pos.z, ty = P.y + 0.85;
-    const want = {};
-    /* 1) 나무 · 바위 · 덤불 — 가까운 것만 검사해서 그 하나만 숨긴다 */
-    const near = 26;
-    const lists = [['t', W.trees, 1.1], ['r', W.rocks, 0.7], ['p', PROP_BUSH_LIST, 0.55]];
-    lists.forEach(function (L) {
-      const kind = L[0], list = L[1], r = L[2];
-      if (!list || !list.length) return;
-      const gone = (PS.gone && PS.gone[kind]) || {};
-      for (let i = 0; i < list.length; i++) {
-        const o = list[i];
-        const dx = o.x - tx, dz = o.y - tz;
-        if (dx * dx + dz * dz > near * near) continue;
-        if (gone[i]) continue;
-        const gy = surfaceY(o.x, o.y);
-        const hh = kind === 't' ? 1.6 : 0.4;
-        if (occSegHits(cam, tx, ty, tz, o.x, gy + hh, o.y, r)) want[kind + ':' + i] = { kind: kind, i: i };
-      }
-    });
-    /* 2) 건물 — 카메라와 주인공 사이에 끼면 반투명으로 */
-    (W.buildings || []).forEach(function (b, bi) {
-      if (!b.obj || b.kind === 'plaza') return;
-      if (Math.abs(b.cx - tx) > 40 || Math.abs(b.cy - tz) > 40) return;
-      if (!b._occBox) { try { b._occBox = new THREE.Box3().setFromObject(b.obj); } catch (e) { b._occBox = null; } }
-      if (!b._occBox) return;
-      const box = b._occBox;
-      for (let s = 1; s <= 6; s++) {
-        const t = s / 7;
-        const x = cam.x + (tx - cam.x) * t, y = cam.y + (ty - cam.y) * t, z = cam.z + (tz - cam.z) * t;
-        if (x > box.min.x - 0.2 && x < box.max.x + 0.2 && z > box.min.z - 0.2 && z < box.max.z + 0.2 && y > box.min.y - 0.2 && y < box.max.y + 0.2) {
-          want['b:' + bi] = { kind: 'b', obj: b.obj, bi: bi };
-          break;
-        }
-      }
-    });
-    /* 적용 */
-    Object.keys(OCC.on).forEach(function (k) {
-      if (want[k]) return;
-      const rec = OCC.on[k];
-      if (rec.kind === 'b') occFadeObj(rec.obj, false);
-      else if (!(PS.gone && PS.gone[rec.kind] && PS.gone[rec.kind][rec.i])) propShow(rec.kind, rec.i, false);
-      delete OCC.on[k];
-    });
-    Object.keys(want).forEach(function (k) {
-      const rec = want[k];
-      if (OCC.on[k]) return;
-      if (rec.kind === 'b') occFadeObj(rec.obj, true);
-      else propShow(rec.kind, rec.i, true);
-      OCC.on[k] = rec;
-    });
   }
   function occReset() {
     Object.keys(OCC.on).forEach(function (k) {
@@ -41714,15 +41660,29 @@ window.GLBCHAR = (function () {
     POKO_PLC.list = out;
     return out;
   }
-  function pokoEntBlocked(x, z, skip) {
-    const R = PLAYER_R + 0.30;
+  /* 94차 — 포켓몬·NPC 충돌 반경(칸수)은 일괄 고정값이 아니라 실제 그려지는 이미지(스프라이트) 크기에 비례.
+     이미지가 5칸(5m)을 차지하는 큰 포켓몬은 지름 3칸(반지름 1.5m)을 차지한다(지름의 60% = 반지름 30%). */
+  function pokoEntRadius(obj) {
+    try {
+      if (obj) {
+        const sp = obj.userData && obj.userData.sprite;
+        let w = 0;
+        if (sp && sp.scale) w = Math.max(Math.abs(sp.scale.x), Math.abs(sp.scale.y));
+        if (!(w > 0.05) && obj.userData && obj.userData.h) w = Math.abs(obj.userData.h);
+        if (w > 0.05) return Math.max(0.20, Math.min(2.40, w * 0.30));
+      }
+    } catch (eR94) { }
+    return 0.36;      /* 사람 NPC 등 스프라이트가 아닌 3D 몸 */
+  }
+  function pokoEntBlocked(x, z, skip, moverR) {
+    const MR = (moverR != null && moverR > 0) ? moverR : PLAYER_R;
     try {
       for (let i = 0; i < npcObjs.length; i++) {
         const n = npcObjs[i];
         if (!n || !n.obj || n === skip) continue;
         if (n.kind === 'villager') { try { if (buddyOn(n)) continue; } catch (eB) { } }
         const o = n.obj.position;
-        if (Math.hypot(x - o.x, z - o.z) < R + 0.20) return n;
+        if (Math.hypot(x - o.x, z - o.z) < MR + pokoEntRadius(n.obj)) return n;
       }
     } catch (e1) { }
     try {
@@ -41733,7 +41693,7 @@ window.GLBCHAR = (function () {
         if (w.obj && w.obj.visible === false) continue;
         if (w.resident && w.ref && skip && w.ref === skip) continue;
         const px = (w.obj ? w.obj.position.x : w.pos.x), pz = (w.obj ? w.obj.position.z : w.pos.z);
-        if (Math.hypot(x - px, z - pz) < R + 0.18) return w;
+        if (Math.hypot(x - px, z - pz) < MR + pokoEntRadius(w.obj)) return w;
       }
     } catch (e2) { }
     return null;
@@ -41787,11 +41747,13 @@ window.GLBCHAR = (function () {
   }
   /* 이동하는 포켓몬·NPC용 — 목적지가 다른 개체에 막혔어도 이미 겹쳐 있으면 빠져나오는 것은 허용 */
   function pokoEntBlockStep(w, nx, nz) {
-    if (!pokoEntBlocked(nx, nz, w)) return false;
+    /* 94차 — 움직이는 포켓몬 자신의 몸집(이미지 크기 비례 반지름)으로 부딪힘을 잰다 */
+    const mr = pokoEntRadius(w && w.obj);
+    if (!pokoEntBlocked(nx, nz, w, mr)) return false;
     try {
       const fx = (w && w.pos && w.pos.x != null) ? w.pos.x : (w && w.obj ? w.obj.position.x : null);
       const fz = (w && w.pos && w.pos.z != null) ? w.pos.z : (w && w.obj ? w.obj.position.z : null);
-      if (fx != null && pokoEntBlocked(fx, fz, w)) return false;
+      if (fx != null && pokoEntBlocked(fx, fz, w, mr)) return false;
     } catch (e) { }
     return true;
   }
@@ -42895,6 +42857,22 @@ window.GLBCHAR = (function () {
   }
   window.POK_ICON = pokIcon;
 
+  /* 94차 — 건물 정문 진입 영역(문 앞) 안에서는 '들어가기'가 포켓몬 대화·선택·곤충 잡기보다 최우선.
+     기숙사 정원이 꽉 차 있어도(8/8명) 플레이어는 언제든 들어가고 나올 수 있다. */
+  function buildingEntryActionTop() {
+    const b = nearBuilding();
+    if (!b) return null;
+    if (P.swimming || P.diving) return null;
+    const iid = (typeof intIdForBuilding === 'function') ? intIdForBuilding(b) : null;
+    if (!iid) return null;
+    if (!(P.pos.z > b.ty + b.h - 1.0)) return null;      /* 정문 앞(진입 영역)일 때만 */
+    if (b.kind === 'vhome') return { label: b.name + ' 들어가기', icon: '🏡', run: function () { enterInterior(iid); } };
+    const sp = (typeof intSpec === 'function') ? intSpec(iid) : null;
+    const ic = b.kind === 'dorm' ? '🛏️' : b.kind === 'workshop' ? '🏭' : (b.icon || '🏠');
+    /* 94차 — 작업장은 조건 문구 없이 이름('분류하기 작업장')만 — 들어가기 */
+    const tg = (typeof facilityDoorTag === 'function' && b.kind !== 'workshop') ? facilityDoorTag(b) : '';
+    return { label: ic + ' ' + ((sp && sp.name) || b.name) + ' 들어가기' + tg, icon: ic, run: function () { enterInterior(iid); } };
+  }
   function contextAction() {
     if (INT.open) return interiorAction();
     /* 22차 — 서브섬에서 메인섬으로 나가는 길은 남쪽 선착장의 라프라스 선장뿐이다.
@@ -42922,6 +42900,8 @@ window.GLBCHAR = (function () {
     /* 50차 — 밖에 놓은 가스레인지·에어프라이어·도마 앞에서도 요리하기 */
     const cookOut = cookActionHere(2.2);
     if (cookOut) return cookAction(cookOut);
+    /* 94차 — 문 진입 영역에서는 '들어가기'가 포켓몬 대화·선택·곤충 잡기·채집보다 먼저 */
+    try { const be94 = buildingEntryActionTop(); if (be94) return be94; } catch (eBE94) { }
     /* 34차 — 가까운 주민·방문·숨은 NPC와의 대화는 다른 잡일(줍기·채집)은 물론
        '기술 쓰기'보다도 먼저. 예전에는 대화 버튼이 목록 맨 뒤에 있고, 기술을 고른
        상태에서는 '기술 쓰기'가 먼저 나와 주민에게 말을 걸 수 없었다.
@@ -43122,9 +43102,8 @@ window.GLBCHAR = (function () {
     refreshGroundMeshes(); saveState(); updateHUD();
     const cnt = countItem(g.name);
     toast(g.icon + ' ' + g.name + ' 가방에 넣었어요' + (cnt > 1 ? ' (' + cnt + '개)' : ''));
-    if (!lk) {
-      try { const slot = PS.bag.reverse().find(function (b) { return b && b.name === g.name; }); PS.bag.reverse(); if (slot) { if (P.holding) putHeldInBag(); holdOneFromBag(slot); } } catch (e) { }
-    }
+    /* 94차 — 획득·채집·구매한 물품은 자동으로 손에 들리지 않는다.
+       가방에서 그 물품을 골라 「✋ 손에 들기」를 눌렀을 때만 손에 든다. */
     SND.coin && SND.coin();
   }
 
@@ -49488,7 +49467,7 @@ window.GLBCHAR = (function () {
     const wl = el('div', 'p3p-list');
     wss.forEach(function (w) {
       wsCfg(w);
-      const mates = list.filter(function (f) { return f.job === w.job && wsMatch(w, f.mon); });
+      const mates = list.filter(function (f) { return wsMatch(w, f.mon) && (f.job === w.job || (w.job === 'sort' && f.job === 'gather')); });
       const here = hiredList().filter(function (f) { return f.ws === w.id && wsMatch(w, f.mon); }).length;
       const row = el('div', 'p3p-row');
       row.dataset.ws = w.id;
@@ -50267,6 +50246,8 @@ window.GLBCHAR = (function () {
     if (!rec.job) rec.job = 'any';
     if (rec.job !== 'any' && !FRIEND_JOBS[rec.job]) rec.job = 'any';
     if (rec.type && rec.type !== 'any') { const t = typeCanon(rec.type); rec.type = DORM_TYPES.indexOf(t) >= 0 ? t : 'any'; } else rec.type = 'any';
+    /* 94차 — 작업장 이름은 '분류하기 작업장'처럼 특기 이름 + 작업장으로만 통일한다 */
+    if (rec.job !== 'any' && FRIEND_JOBS[rec.job]) rec.name = jobDef(rec.job).name + ' 작업장';
     return rec;
   }
   function dormJobText(job) { return job === 'any' ? '전체 특기' : (jobDef(job).icon + ' ' + jobDef(job).name); }
@@ -50283,12 +50264,13 @@ window.GLBCHAR = (function () {
   }
   function wsConditionShort(ws) {
     wsCfg(ws);
-    const j = (ws.job && ws.job !== 'any') ? jobDef(ws.job).name : '전체';
+    /* 94차 — 분류하기 작업장은 분류하기 + 채집 친구가 함께 쓴다 */
+    const j = (ws.job && ws.job !== 'any') ? (ws.job === 'sort' ? jobDef(ws.job).name + '·채집' : jobDef(ws.job).name) : '전체';
     return j + (ws.type === 'any' ? '' : ('·' + ws.type));
   }
   function wsConditionText(ws) {
     wsCfg(ws);
-    const j = (ws.job && ws.job !== 'any') ? (jobDef(ws.job).icon + ' ' + jobDef(ws.job).name) : '전체 특기';
+    const j = (ws.job && ws.job !== 'any') ? (jobDef(ws.job).icon + ' ' + (ws.job === 'sort' ? jobDef(ws.job).name + '·채집' : jobDef(ws.job).name)) : '전체 특기';
     return j + ' · ' + dormTypeText(ws.type);
   }
   function monTypesCanon(mon) { return (monTypeOf(mon) || []).map(typeCanon); }
@@ -50304,15 +50286,27 @@ window.GLBCHAR = (function () {
     if (rec.type !== 'any' && monTypesCanon(mon).indexOf(rec.type) < 0) return rec.type + ' 속성 친구만 쉴 수 있어요 (' + (monTypesCanon(mon).join('·') || '속성 없음') + ')';
     return '';
   }
+  /* 94차 — 분류하기 작업장은 특기 '분류' 친구 외에, 분류할 물품을 모아 오는 '채집' 친구도 함께 쓴다
+     (사용자: "분류하기 작업장은 해당 물품 채집 포켓몬도 같이 사용하게 해주고") */
+  function wsOpenExtra(ws, mon) {
+    if (!ws) return false;
+    wsCfg(ws);
+    if (ws.job !== 'sort') return false;
+    const f = friendRec(mon);
+    if (f) return f.job === 'gather' || f.job === 'sort';
+    return jobAllowed(mon, 'gather');       /* 채용 전·미배정이면 채집 일 자격으로 본다 */
+  }
   function wsMatch(ws, mon) {
     if (!ws) return false; wsCfg(ws);
-    if (ws.job && ws.job !== 'any' && !jobAllowed(mon, ws.job)) return false;
+    if (ws.job && ws.job !== 'any' && !jobAllowed(mon, ws.job) && !wsOpenExtra(ws, mon)) return false;
     if (ws.type !== 'any' && monTypesCanon(mon).indexOf(ws.type) < 0) return false;
     return true;
   }
   function wsMatchReason(ws, mon) {
     wsCfg(ws);
-    if (ws.job && ws.job !== 'any' && !jobAllowed(mon, ws.job)) return '특기 조건이 맞지 않아요 (' + jobDef(ws.job).icon + ' ' + jobDef(ws.job).name + ' 친구용)';
+    if (ws.job && ws.job !== 'any' && !jobAllowed(mon, ws.job) && !wsOpenExtra(ws, mon)) {
+      return '특기 조건이 맞지 않아요 (' + (ws.job === 'sort' ? '🧺 분류하기·🌿 채집 친구용' : (jobDef(ws.job).icon + ' ' + jobDef(ws.job).name + ' 친구용')) + ')';
+    }
     if (ws.type !== 'any' && monTypesCanon(mon).indexOf(ws.type) < 0) return ws.type + ' 속성 친구만 쓸 수 있어요 (' + (monTypesCanon(mon).join('·') || '속성 없음') + ')';
     return '';
   }
@@ -51439,6 +51433,16 @@ window.GLBCHAR = (function () {
     };
   }
   function dormDoorPos(rec, r) { return facilityDoorPos(rec, r, 1); }
+  /* 94차 — 기숙사에 들어간(숨은) 친구는 문 앞·입구가 아니라 기숙사 옆 휴식 자리에 둔다(낮에 다시 나올 때 걸어 나올 수 있는 빈 땅) */
+  function dormRestParkPos(rec, r) {
+    const bw = rec.w || 5, bh = rec.h || 4;
+    const idx = Math.max(0, RESID.list.indexOf(r));
+    const side = (idx % 2) ? 1 : -1;
+    const wantX = (rec.tx != null ? rec.tx : 0) + bw / 2 + side * (bw / 2 + 1.4);
+    const wantZ = (rec.ty != null ? rec.ty : 0) + bh * 0.5 + ((idx % 4) - 1.5) * 0.55;
+    try { const op = navNearestOpen(wantX, wantZ, r.mon, 5); if (op) return { x: op.x, z: op.z }; } catch (ePU) { }
+    return { x: wantX, z: wantZ };
+  }
   function wsDoorPos(rec, r) { return facilityDoorPos(rec, r, 1.2); }
   function residRestGoal(r) {
     /* 92차 — 기숙사가 없거나 자리가 없을 때만 집 앞에서 기다린다 */
@@ -51564,7 +51568,11 @@ window.GLBCHAR = (function () {
           if (r.inDorm !== drec.id) {
             const dd = Math.hypot(dp.x - r.pos.x, dp.z - r.pos.z);
             if (dd <= 1.8) {
-              r.inDorm = drec.id; setVis(r, false); r.pos.x = dp.x; r.pos.z = dp.z; r.prodT = 0;
+              r.inDorm = drec.id; setVis(r, false); r.prodT = 0;
+              /* 94차 — 문 앞(입구)에 좌표를 남기지 않고 건물 안 휴식 자리로 옮긴다 */
+              const pk = dormRestParkPos(drec, r);
+              r.pos.x = pk.x; r.pos.z = pk.z;
+              try { if (r.wild) { r.wild.pos.x = pk.x; r.wild.pos.z = pk.z; r.wild.home.x = pk.x; r.wild.home.z = pk.z; } } catch (ePK) { }
               try { residTag(r, '💤 ' + f.name); } catch (e) { }
             } else {
               try { workerStep(r, dt, dp.x, dp.z, 2.6); } catch (e) { }
@@ -51970,6 +51978,7 @@ window.GLBCHAR = (function () {
   function nearestScatterWorker(maxd) {
     let best = null, bd = maxd || 1.8;
     SCAT.list.forEach(function (w) {
+      if (!w || (w.obj && w.obj.visible === false)) return;
       const d = dist(P.pos.x, P.pos.z, w.pos.x, w.pos.z);
       if (d < bd) { bd = d; best = w; }
     });
@@ -51987,7 +51996,7 @@ window.GLBCHAR = (function () {
   function nearestSortWorker(maxd) {
     let best = null, bd = maxd || 1.8;
     SORT_SPAWN.forEach(function (s) {
-      if (!s || !s.obj) return;
+      if (!s || !s.obj || s.obj.visible === false) return;
       const d = dist(P.pos.x, P.pos.z, s.pos.x, s.pos.z);
       if (d < bd) { bd = d; best = s; }
     });
@@ -58916,7 +58925,8 @@ window.GLBCHAR = (function () {
       name: '재민이의 집', floor: 0xE9CFA6, wall: 0xFFF3DD, deco: true, light: 0xfff1c8,
       ft: 'homeOak', wt: 'homeCream',
       props: ['rug:0:0.6', 'bed:-3.4:-2.6', 'table:1.6:-1.0', 'chair:1.6:0.2', 'shelf:4.2:-2.8', 'plant:-4.4:2.6', 'lamp:4.2:2.6', 'tv:0:-3.4'],
-      npcs: [{ kind: 'mon', id: 'eevee', name: '이브이', x: 2.0, z: 1.4, lines: ['집에 오면 마음이 놓여!', '침대에서 푹 쉬어 가.'] }],
+      /* 94차 — 주인공 집 안의 이브이를 없앤다(집 안에는 상호작용 NPC 없음 · 기존 저장본도 이 코드로 바로 사라짐) */
+      npcs: [],
       floors: {
         /* 52차 — '조리대(cookbench)'는 그리는 모양이 없어서 방에는 안 보이는데
            방꾸미기 「기본 배치 가구」 목록에만 유령처럼 잡혔다(사용자 지적).
@@ -59167,11 +59177,14 @@ window.GLBCHAR = (function () {
       sub = '문 앞으로 나가면 원래 자리로 돌아가요 · 가구를 자유롭게 꾸며요';
       bg = '#F6F0E2'; fg = '#4A3A22';
     }
-    const sp = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.53), new THREE.MeshBasicMaterial({ map: facLabelTex(title, bg, fg, sub), transparent: true }));
-    sp.name = 'fac-sign';
-    sp.position.set(0, 2.65, -ROOM.d / 2 + 0.14);
-    main.add(sp);
-    INT.facSign = sp;
+    /* 94차 — 작업장 안에는 글씨(벽 배너)를 두지 않는다 — 수납장에 붙은 이름표만 남긴다 */
+    if (info.kind !== 'workshop') {
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.53), new THREE.MeshBasicMaterial({ map: facLabelTex(title, bg, fg, sub), transparent: true }));
+      sp.name = 'fac-sign';
+      sp.position.set(0, 2.65, -ROOM.d / 2 + 0.14);
+      main.add(sp);
+      INT.facSign = sp;
+    } else { INT.facSign = null; }
     intFacGuestsBuild(id);
     if (info.kind === 'workshop') intWsCraftVisualReset();
   }
@@ -59254,14 +59267,17 @@ window.GLBCHAR = (function () {
       if (!o) o = emojiNPC(gd.sleep ? '💤' : '🔨');
       o.position.set(gd.x, gd.y || 0.02, gd.z);
       if (gd.sleep) { try { o.rotation.z = 0.26; } catch (e) { } }
-      try {
-        const tg = E3D.nameTag((gd.sleep ? '💤 ' : (gd.task ? '🔨 ' : '🛠️ ')) + gd.f.name, { scale: 0.0036 });
-        tg.position.set(0, gd.sleep ? 1.28 : 1.62, 0); o.add(tg);
-      } catch (e) { }
+      /* 94차 — 작업장 안에는 글씨를 두지 않는다(기숙사엔 💤 이름표 유지 · 수납장 이름표만 남김) */
+      if (String(id).indexOf('workshop:') !== 0) {
+        try {
+          const tg = E3D.nameTag((gd.sleep ? '💤 ' : (gd.task ? '🔨 ' : '🛠️ ')) + gd.f.name, { scale: 0.0036 });
+          tg.position.set(0, gd.sleep ? 1.28 : 1.62, 0); o.add(tg);
+        } catch (e) { }
+      }
       INT.facGuestG.add(o);
       INT.facGuests.push({ mon: gd.f.mon, name: gd.f.name, x: gd.x, z: gd.z, obj: o, sleep: !!gd.sleep, work: !!gd.work, bench: gd.bench, task: gd.task || null });
-      /* 92차 — 안에 있는 포켓몬도 충돌 */
-      try { const gc = intAddCollider('facguest', gd.x, gd.z, 0.32, 0.32); if (gc) { gc.guest = gd.f.mon; (INT.facGuestCols || (INT.facGuestCols = [])).push(gc); } } catch (eGC) { }
+      /* 92차 — 안에 있는 포켓몬도 충돌 · 94차 — 이미지 크기에 맞는 몸집(반지름)으로 */
+      try { const gr94 = (typeof pokoEntRadius === 'function') ? pokoEntRadius(o) : 0.32; const gc = intAddCollider('facguest', gd.x, gd.z, gr94, gr94); if (gc) { gc.guest = gd.f.mon; (INT.facGuestCols || (INT.facGuestCols = [])).push(gc); } } catch (eGC) { }
     });
   }
   function intFacGuestsSync() {
@@ -59271,21 +59287,11 @@ window.GLBCHAR = (function () {
   }
   /* 제작대 위 상태 표시(진행 바·작업 중 아이콘) */
   function intWsCraftVisualReset() {
+    /* 94차 — 작업장 안 글씨(제작대 위 상태 글씨판) 제거 — 수납장 이름표만 남긴다 */
     INT.wsBenchFx = [];
     if (!INT.root) return;
-    if (INT.wsFxG) { try { INT.root.remove(INT.wsFxG); } catch (e) { } }
-    const g = new THREE.Group(); g.name = 'ws-craft-fx'; INT.root.add(g); INT.wsFxG = g;
-    const benches = intWsBenchRecs();
-    benches.forEach(function (bp, i) {
-      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 84;
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
-      sp.scale.set(1.55, 0.52, 1); sp.position.set(bp.x, 1.78, bp.z); sp.renderOrder = 41;
-      g.add(sp);
-      INT.wsBenchFx.push({ cv: cv, tex: tex, sp: sp });
-    });
-    INT.wsFxSig = '';
-    intWsCraftVisualTick(true);
+    if (INT.wsFxG) { try { INT.root.remove(INT.wsFxG); } catch (e) { } INT.wsFxG = null; }
+    INT.wsFxSig = '94-no-text';
   }
   function intWsCraftVisualTick(force) {
     if (!INT.open || String(INT.id).indexOf('workshop:') !== 0 || !INT.wsBenchFx) return;
@@ -61489,7 +61495,9 @@ window.GLBCHAR = (function () {
     (INT.npcs || []).forEach(function (n) {
       if (!n) return;
       if (n._col && INT.colliders.indexOf(n._col) >= 0) return;
-      const c = intAddCollider('npc', n.x, n.z, 0.34, 0.34);
+      /* 94차 — 실내 NPC·포켓몬도 이미지 크기에 맞는 몸집 */
+      const nr94 = (typeof pokoEntRadius === 'function' && n.kind && n.kind !== 'human') ? Math.max(0.30, pokoEntRadius(n.obj)) : 0.34;
+      const c = intAddCollider('npc', n.x, n.z, nr94, nr94);
       if (c) { c.npc = true; n._col = c; }
     });
   }
@@ -61957,10 +61965,7 @@ window.GLBCHAR = (function () {
       addL(E3D.box(0.05, 0.26, 0.035, 0x9AA4AE), 0.42, 1.26, -0.31);
       addL(E3D.box(0.5, 0.05, 0.34, 0xE8D8B0), 0.35, 0.89, 0.02);
       addL(E3D.box(0.24, 0.04, 0.1, 0xD8C090), -0.35, 0.89, 0.06);
-      try {
-        const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.2), new THREE.MeshBasicMaterial({ map: facLabelTex('🛠️ 제작대', '#FFF4DC', '#6A4210'), transparent: true }));
-        pl.position.set(x, 0.6, z + 0.4); root.add(pl);
-      } catch (ePl) { }
+      /* 94차 — 제작대 위 글씨 라벨 없음(작업장 안 글씨는 수납장 이름표만 남긴다) */
       return;
     }
     if (String(type).indexOf('cabraw') === 0) {
@@ -62010,6 +62015,7 @@ window.GLBCHAR = (function () {
       cabRegAnim(root, [{ node: hg, axis: 'x', mode: 'rot', open: -1.28 }]);
       try {
         const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.24), new THREE.MeshBasicMaterial({ map: facLabelTex(def.icon + ' ' + def.name, def.bg, def.fg), transparent: true }));
+        pl.name = 'cab-label';     /* 94차 — 작업장 안에서 수납장 이름표만 남긴다(검증용 이름) */
         pl.position.set(x, 0.52, z + 0.385); root.add(pl);
       } catch (ePl2) { }
       return;
@@ -62056,6 +62062,7 @@ window.GLBCHAR = (function () {
       cabRegAnim(root, parts);
       try {
         const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.24), new THREE.MeshBasicMaterial({ map: facLabelTex(def.icon + ' ' + def.name, def.bg, def.fg), transparent: true }));
+        pl.name = 'cab-label';     /* 94차 — 작업장 안에서 수납장 이름표만 남긴다(검증용 이름) */
         pl.position.set(x, H - 0.11, z + 0.455); root.add(pl);
       } catch (ePl3) { }
       return;
@@ -62804,6 +62811,14 @@ window.GLBCHAR = (function () {
         showDialog('🪜 계단 — ' + houseFloorText(), '어디로 갈까요?', acts);
       } };
     }
+    /* 94차 — 괴력(💪) 기술을 쓴 상태에서는 제작대·수납장·침대 같은 기본 기능보다
+       가까운 물품·가구를 밀거나 당겨 옮기기(decorMenu)가 먼저 뜨고 실행된다 */
+    try {
+      if (activeSkill() === 'strength') {
+        const s94 = (typeof decorRecNear === 'function') ? decorRecNear(2.6) : null;
+        if (s94) return { label: '💪 ' + s94.name + ' 밀기·당기기', icon: '💪', run: function () { decorMenu(s94); } };
+      }
+    } catch (eS94) { }
     /* 92차 — 작업장 수납장 8개·제작대 4개, 기숙사·작업장 안내판 */
     try { const _fp92 = facilityPropAction(); if (_fp92) return _fp92; } catch (eFP92) { }
     try { const _fi92 = facilityInfoAction(); if (_fi92) return _fi92; } catch (eFI92) { }
@@ -63046,7 +63061,8 @@ window.GLBCHAR = (function () {
   }
   function decoRoomBox() {
     const r = decoRoomRect();
-    return { x0: r.x0 + 0.45, x1: r.x1 - 0.45, z0: r.z0 + 0.45, z1: r.z1 - 0.3 };
+    /* 94차 — 벽에서 떠 있지 않게 여유(0.45/0.3m)를 없애 벽 끝 칸까지 딱 붙여 놓을 수 있다 */
+    return { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 };
   }
   /* ══════════ 80차 — 방(본채·확장 방)마다 자기 사각형 안에서만 다듬는다 ══════════
      사용자: "확장한 방에 가구를 놓고 저장하면 다음에 켰을 때 원래 방(거실)으로 몰려 있다"
@@ -63218,7 +63234,8 @@ window.GLBCHAR = (function () {
     L.forEach(function (it) {
       const h = it._hb78;
       const rb = intRoomAt(it.x, it.z);
-      const x0 = rb.x0 + 0.45, x1 = rb.x1 - 0.45, z0 = rb.z0 + 0.45, z1 = rb.z1 - 0.30;
+      /* 94차 — 벽 딱 붙이기: 저장된 가구를 벽 여유만큼 안으로 당기지 않는다 */
+      const x0 = rb.x0, x1 = rb.x1, z0 = rb.z0, z1 = rb.z1;
       it.x = Math.min(x1 - h.w, Math.max(x0 + h.w, it.x));
       it.z = Math.min(z1 - h.d, Math.max(z0 + h.d, it.z));
       delete it._hb78; delete it._rb80;
@@ -64868,6 +64885,8 @@ window.GLBCHAR = (function () {
       inst.group.traverse(function (o) {
         if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; o.receiveShadow = false; }
       });
+      /* 94차 — 괴력 모델(09_strength)의 '주인공 앞 돌덩이' 소품(Technique / prop_51)을 없앤다 */
+      try { stripHeroPropNodes(inst.group); } catch (eSP94) { }
       if (GLBH.inst) GLBH.inst.dispose();
       glbWrap().add(inst.group);
       GLBH.inst = inst; GLBH.id = id;
@@ -64885,6 +64904,23 @@ window.GLBCHAR = (function () {
       try { console.warn('poko glb', id, e && e.message); } catch (x) { }
       if (token === GLBH.req) { if (GLBH.inst) { GLBH.inst.dispose(); GLBH.inst = null; } GLBH.id = ''; if (GLBH.wrap) GLBH.wrap.visible = false; procHide(false); }
     });
+  }
+  /* 94차 — 기술 변신 모델에 붙어 다니던 소품 노드 제거(괴력 모델 앞의 돌덩이 등) */
+  function stripHeroPropNodes(root) {
+    const kill = [];
+    try {
+      root.traverse(function (o) {
+        const nm = String((o && (o.name || '')) || '');
+        /* GLBCHAR 가 이름을 n99·m99_0 으로 바꿔도 원래 GLTF 이름이 userData.gltfName 에 남는다 */
+        const gn = String((o && o.userData && o.userData.gltfName) || '');
+        if (/^Technique\s*\/\s*prop/i.test(nm) || /^Technique\s*\/\s*prop/i.test(gn)) kill.push(o);
+      });
+    } catch (e) { }
+    kill.forEach(function (o) {
+      try { o.visible = false; } catch (e1) { }
+      try { if (o.parent) o.parent.remove(o); } catch (e2) { }
+    });
+    return kill.length;
   }
   function prefetchGlbBase() {
     if (!window.GLBCHAR) return;
@@ -66583,6 +66619,9 @@ window.GLBCHAR = (function () {
   function nearestWild(maxd) {
     var best = null, bd = maxd || 2.0;
     wilds.forEach(function (w) {
+      /* 94차 — 기숙사·작업장 안으로 들어가 숨은(visible=false) 친구는 대화·선택 대상이 아니다.
+         (문 앞에坐标만 남아 '대화'·'포켓몬 선택'이 떠서 기숙사에 못 들어가던 원인) */
+      if (!w || !w.obj || w.obj.visible === false || !w.obj.parent) return;
       var d = dist(P.pos.x, P.pos.z, w.pos.x, w.pos.z);
       if (d < bd) { bd = d; best = w; }
     });
@@ -66598,14 +66637,16 @@ window.GLBCHAR = (function () {
     try {
       (typeof wilds !== 'undefined' ? wilds : []).forEach(function (w) {
         if (!w || !w.obj) return;
+        /* 94차 — 숨은(기숙사·작업장 안) 친구는 방향 선택 칸에 넣지 않는다 */
+        if (w.obj.visible === false || !w.obj.parent) return;
         out.push({ kind: 'wild', name: (w.p && w.p.k) || '포켓몬', mon: w.p && w.p.i, obj: w.obj, pos: w.pos, ref: w });
       });
     } catch (e) { }
-    try { SCAT.list.forEach(function (w) { if (w && w.obj) out.push({ kind: 'worker', name: w.name || '포켓몬', mon: w.mon, obj: w.obj, pos: w.pos, ref: w }); }); } catch (e) { }
-    try { SORT_SPAWN.forEach(function (s) { if (s && s.obj) out.push({ kind: 'worker', name: s.name || '포켓몬', mon: s.mon, obj: s.obj, pos: s.pos, ref: s }); }); } catch (e) { }
+    try { SCAT.list.forEach(function (w) { if (w && w.obj && w.obj.visible !== false && w.obj.parent) out.push({ kind: 'worker', name: w.name || '포켓몬', mon: w.mon, obj: w.obj, pos: w.pos, ref: w }); }); } catch (e) { }
+    try { SORT_SPAWN.forEach(function (s) { if (s && s.obj && s.obj.visible !== false && s.obj.parent) out.push({ kind: 'worker', name: s.name || '포켓몬', mon: s.mon, obj: s.obj, pos: s.pos, ref: s }); }); } catch (e) { }
     try {
       npcObjs.forEach(function (n) {
-        if (!n || !n.obj) return;
+        if (!n || !n.obj || n.obj.visible === false || !n.obj.parent) return;
         out.push({ kind: 'npc', name: n.name || 'NPC', mon: n.mon, obj: n.obj, pos: { x: n.obj.position.x, z: n.obj.position.z }, ref: n });
       });
     } catch (e) { }
@@ -68517,6 +68558,137 @@ window.GLBCHAR = (function () {
           return { card: { w: +rc.width.toFixed(1), h: +rc.height.toFixed(1), l: +rc.left.toFixed(1), r: +rc.right.toFixed(1), t: +rc.top.toFixed(1), b: +rc.bottom.toFixed(1) }, lapras: rl ? { w: +rl.width.toFixed(1), h: +rl.height.toFixed(1) } : null, vw: window.innerWidth, vh: window.innerHeight };
         },
         voyageEnd: function () { try { finishVoyage(); } catch (e) { } return { on: VOYAGING.on }; }
+      },
+      /* ══════════ 94차 검증용 ══════════ */
+      d94: {
+        entRad: function (mon) {
+          const w = (typeof wilds !== 'undefined' ? wilds : []).find(function (x) { return x && x.p && (x.p.i === mon || x.p.k === mon) && x.obj; });
+          if (w) return { mon: mon, h: +(w.obj.userData && w.obj.userData.h || 0).toFixed(2), r: +pokoEntRadius(w.obj).toFixed(3), vis: w.obj.visible, x: +w.obj.position.x.toFixed(2), z: +w.obj.position.z.toFixed(2) };
+          const n = npcObjs.find(function (x) { return x && x.mon === mon && x.obj; });
+          if (n) return { mon: mon, h: +(n.obj.userData && n.obj.userData.h || 0).toFixed(2), r: +pokoEntRadius(n.obj).toFixed(3), npc: true, x: +n.obj.position.x.toFixed(2), z: +n.obj.position.z.toFixed(2) };
+          return null;
+        },
+        spawnWildH: function (mon, x, z, hTarget) {
+          try {
+            const p = (window.POKOPIA_BY_ID || {})[mon]; if (!p) return { err: 'no-mon' };
+            const sc = window.pokeScale ? window.pokeScale(mon) : 1;
+            const obj = E3D.monSprite(mon, (hTarget || 1.25) / sc);
+            obj.position.set(x, surfaceY(x, z), z); worldRoot.add(obj);
+            const w = { id: 'dbg94_' + mon, p: p, obj: obj, pos: { x: x, z: z }, home: { x: x, z: z }, wet: false, water: false, t: 0, life: 1e9, mode: 'idle', line: 0, born: Date.now() };
+            wilds.push(w);
+            return { ok: true, mon: mon, h: +obj.userData.h.toFixed(2), r: +pokoEntRadius(obj).toFixed(3), x: x, z: z };
+          } catch (e) { return { err: String(e) }; }
+        },
+        dropDbgWild: function () {
+          let n = 0;
+          for (let i = wilds.length - 1; i >= 0; i--) {
+            const w = wilds[i];
+            if (w && typeof w.id === 'string' && w.id.indexOf('dbg94_') === 0) {
+              try { if (w.obj && w.obj.parent) w.obj.parent.remove(w.obj); } catch (e) { }
+              wilds.splice(i, 1); n++;
+            }
+          }
+          return n;
+        },
+        wildList: function () { return wilds.map(function (w) { return { id: w.id, mon: w.p && w.p.i, k: w.p && w.p.k, vis: w.obj ? w.obj.visible : null, x: +(w.obj ? w.obj.position.x : w.pos.x).toFixed(2), z: +(w.obj ? w.obj.position.z : w.pos.z).toFixed(2), h: +(w.obj && w.obj.userData && w.obj.userData.h || 0).toFixed(2) }; }); },
+        pickTargets: function (r) { return pickTargetsNear(r || 3.4).map(function (o) { return { kind: o.kind, name: o.name, d: +o.d.toFixed(2), vis: o.obj ? o.obj.visible !== false : null }; }); },
+        nearWild: function (r) { const w = nearestWild(r || 1.9); return w ? { k: w.p && w.p.k, id: w.p && w.p.i, x: +w.pos.x.toFixed(2), z: +w.pos.z.toFixed(2) } : null; },
+        entBlocked: function (x, z) { return !!pokoEntBlocked(x, z, null); },
+        entBlockedR: function (x, z, moverR) { return !!pokoEntBlocked(x, z, null, moverR); },
+        bagAdd: function (name, icon, n, cat) { const r = addItem(name, icon || '📦', n || 1, { cat: cat || '일반' }); return { ok: r.ok, n: countItem(name) }; },
+        holding: function () { return { hand: P.holding ? P.holding.name : null, saved: PS.holdItem ? PS.holdItem.name : null }; },
+        dropGround: function (x, z, name, icon, cat) { PS.ground.push({ name: name || '나뭇가지', icon: icon || '🪵', cat: cat || '나무', x: x, y: z, n: 1 }); try { refreshGroundMeshes(); } catch (e) { } return PS.ground.length; },
+        pickupAt: function () { const g = nearGroundItem(); if (!g) return { err: 'no-ground-near' }; const nm = g.name; pickupGround(g); return { ok: true, name: nm, holding: P.holding ? P.holding.name : null, bag: countItem(nm) }; },
+        equipBag: function (name) { const s = PS.bag.find(function (x) { return x.name === name; }); if (!s) return { err: 'no-item' }; equipItem(s); return { holding: P.holding ? P.holding.name : null }; },
+        putHeld: function () { return putHeldInBag(); },
+        wsInfo: function (id) { const w = wsById(id); if (!w) return null; wsCfg(w); return { id: w.id, name: w.name, job: w.job, type: w.type, tx: w.tx, ty: w.ty, condShort: wsConditionShort(w), condText: wsConditionText(w) }; },
+        wsMatch: function (id, mon) { const w = wsById(id); return { match: w ? wsMatch(w, mon) : null, reason: w ? wsMatchReason(w, mon) : 'no-ws', name: w ? w.name : null }; },
+        wsAssign: function (id, mon, on) { const w = wsById(id); if (!w) return false; return wsAssign(w, mon, on !== false); },
+        firendJob: function (mon) { const f = friendRec(mon); return f ? { job: f.job, ws: f.ws, what: f.what, dest: f.dest } : null; },
+        intTextObjs: function () {
+          const out = [];
+          if (!INT.root) return out;
+          INT.root.updateMatrixWorld(true);
+          const v = new THREE.Vector3();
+          INT.root.traverse(function (o) {
+            if (!o) return;
+            let pvis = true; for (let q = o; q; q = q.parent) if (q.visible === false) pvis = false;
+            if (!pvis) return;
+            const isLabel = (o.name === 'cab-label');
+            const isTag = !!(o.isSprite && o.userData && o.userData.tag);
+            const isTxtSpr = !!(o.isSprite && o.renderOrder === 41 && !isTag);
+            if (!isLabel && !isTag && !isTxtSpr) return;
+            const sz = (o.geometry && o.geometry.parameters && (o.geometry.parameters.width || 0)) || (o.scale ? Math.abs(o.scale.x) : 0);
+            o.getWorldPosition(v);
+            out.push({ kind: isLabel ? 'label' : (isTag ? 'tag' : 'textsprite'), type: o.type, name: o.name || '', w: +(+sz).toFixed(2), x: +v.x.toFixed(2), y: +v.y.toFixed(2), z: +v.z.toFixed(2) });
+          });
+          return out;
+        },
+        clearWildNear: function (x, z, r) {
+          let n = 0;
+          for (let i = wilds.length - 1; i >= 0; i--) {
+            const w = wilds[i]; if (!w || w.resident || w.sortFriend) continue;
+            const px = w.obj ? w.obj.position.x : w.pos.x, pz = w.obj ? w.obj.position.z : w.pos.z;
+            if (Math.hypot(px - x, pz - z) <= (r || 15)) {
+              try { if (w.obj && w.obj.parent) w.obj.parent.remove(w.obj); } catch (e) { }
+              wilds.splice(i, 1); n++;
+            }
+          }
+          return n;
+        },
+        facSign: function () { return { facSign: !!INT.facSign, wsFx: !!(INT.wsFxG && INT.wsFxG.children && INT.wsFxG.children.length) }; },
+        decoGrid: function () { decoGridInit(); return { nx: DC.nx, nz: DC.nz, ox: DC.ox, oz: DC.oz, G: DC.G, box: decoRoomBox() }; },
+        decoEnter: function () { try { const ok = decoEnter(); return { ok: !!ok, on: DC.on }; } catch (e) { return { err: String(e) }; } },
+        decoExit: function () { try { decoExit(true); } catch (e) { } return { on: DC.on }; },
+        decoTry: function (name, i, j) {
+          if (!INT.open) return { err: 'not inside' };
+          if (!DC.on) decoGridInit();
+          const it = decoNewRecord({ name: name || '탁자', icon: '🪑', cat: '가구' });
+          let res = null;
+          try {
+            const c = decoCells(it);
+            const x = decoCellX(i), z = decoCellZ(j);
+            const chk = decoCheck(it, x, z);
+            res = { cw: c.cw, cd: c.cd, i: i, j: j, x: +x.toFixed(2), z: +z.toFixed(2), ok: chk.ok, why: chk.why || '' };
+          } catch (e) { res = { err: String(e) }; }
+          try { if (it._obj && it._obj.parent) it._obj.parent.remove(it._obj); } catch (e2) { }
+          try { DC_SIZE.delete(it); } catch (e3) { }
+          return res;
+        },
+        decoOccEdge: function () { const m = decoOccMap(null); return { w0b0: m[0], w21b0: m[21], w0b17: m[17 * DC.nx + 0], w21b17: m[17 * DC.nx + 21], centerDoor: m[17 * DC.nx + 10], doorLast: m[14 * DC.nx + 10] }; },
+        occState: function () {
+          let faded = 0, cloned = 0;
+          if (G && G.scene) G.scene.traverse(function (o) { if (o && o.material && o.material.__occCloned) { cloned++; if ((o.material.opacity == null ? 1 : o.material.opacity) < 0.999) faded++; } });
+          return { onCount: Object.keys(OCC.on).length, off: !!occlusionTick._off94, cloned: cloned, faded: faded };
+        },
+        occTick: function () { try { occlusionTick(true); } catch (e) { } return this.occState(); },
+        propCount: function () {
+          let n = 0; const names = [];
+          if (GLBH.inst && GLBH.inst.group) GLBH.inst.group.traverse(function (o) { const nm = String((o && o.name) || ''); const gn = String((o && o.userData && o.userData.gltfName) || ''); if (/^Technique\s*\/\s*prop/i.test(nm) || /^Technique\s*\/\s*prop/i.test(gn)) { n++; names.push(nm + '|' + gn); } });
+          return { props: n, names: names, id: GLBH.id, inst: !!GLBH.inst };
+        },
+        glbId: function () { return { id: GLBH.id, inst: !!GLBH.inst, wrap: !!(GLBH.wrap && GLBH.wrap.visible) }; },
+        glbDump: function () {
+          const out = [];
+          if (!GLBH.inst || !GLBH.inst.group) return out;
+          const root = GLBH.inst.group; root.updateMatrixWorld(true);
+          const inv = new THREE.Matrix4(); try { inv.copy(root.matrixWorld).invert(); } catch (e) { }
+          root.traverse(function (o) {
+            if (!o) return;
+            const hasGeo = !!(o.geometry && o.geometry.attributes && o.geometry.attributes.position);
+            if (!hasGeo) { out.push({ t: o.type, n: o.name, g: 0, p: o.position.toArray().map(function (x) { return +x.toFixed(2); }) }); return; }
+            const bb = new THREE.Box3();
+            try { o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox); } catch (e1) { }
+            const c = bb.getCenter(new THREE.Vector3()); c.applyMatrix4(o.matrixWorld); c.applyMatrix4(inv);
+            const sz = bb.getSize(new THREE.Vector3());
+            out.push({ t: o.type, n: o.name, m: o.isMesh ? 1 : 0, sk: o.isSkinnedMesh ? 1 : 0, p: c.toArray().map(function (x) { return +x.toFixed(2); }), s: sz.toArray().map(function (x) { return +x.toFixed(2); }), vis: o.visible ? 1 : 0 });
+          });
+          return out;
+        },
+        skill: function () { return { active: activeSkill(), kind: TFX.kind, target: TFX.target }; },
+        setTime: function (h) { PS.timeMode = 'custom'; PS.customHour = h; return gameHour(); },
+        intFacSync: function () { try { intFacGuestsSync(); return (INT.facGuests || []).length; } catch (e) { return String(e); } },
+        guestList: function () { return intFacGuestList(INT.id).map(function (g) { return { mon: g.f.mon, name: g.f.name, x: g.x, z: g.z }; }); }
       },
       d91: {
         falls: function () {
