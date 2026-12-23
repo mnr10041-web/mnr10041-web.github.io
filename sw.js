@@ -787,7 +787,19 @@
  *   · 남은 135편(work/ful-eng-en-165/remaining_135.txt): English Singsing 18 · Maple Leaf Learning 18 · Alphablocks 17 · BBC Learning English 15 · English with Lucy 14 · Numberblocks 13 · British Council 12 · Learn English With TV Series 12 · Peppa Pig 11 · Super Simple Songs 4 · Super Simple Songs - Kids Songs 1.
  *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
  */
-const VERSION = 'v-20261223-1110';
+/* 2026-12-23 11:45 — ⑦ 동영상 탭: 풀영어 영어 주제 165편 중 2차 35편에 한국어 해석 자막 추가 (sw v-20261223-1145)
+ *   · 대상: full_en 165편 중 2차 35편 — Super Simple Songs 4편(DDjOLRNby20·tjT_nFtKTas·ecm9HEFcfdQ·j9PpVDuoVAo)
+ *     + Super Simple Songs - Kids Songs 1편(fN1Cyr0ZK9M) + English Singsing 18편(Fw0rdSHzWFY·cs81UdOc9TU·5cYMu3RTMJU·YoJSCSDHz0E·ll0lQgjER2g·uaBcFnQs8NE
+ *     ·RDC7GkKHl0o·he9FQ9akHwk·HK6ktEKNSRM·v-Sx1cygfvk·V0IbWgFLFXw·WImxMi0LSOQ·j4W7iehUNeE·Lmszg2BSUxE·4Ec6YZzB3qg·nerP4dBlQLY·Uk1botGUPk0·sXyJKYkLxgs)
+ *     + Maple Leaf Learning 12편(9bDbIgv5ruM·3JZi2oDvPs4·1JdRn2HdAx8·HWtCB-qCHj4·DaFn0HiEFyM·GcwjEihDDCg·E7EYl5QfKkU·A-AHMRrfzJE
+ *     ·WgB0s75IoqQ·-LxZpH_Myqk·x_KNuMbELgI·oMbskHJxWmI) (eng_chant 23편 · eng_gram 12편).
+ *   · 근거: YouTube 시청 페이지 '스크립트' 패널의 실제 영어 자막(공식/자동 생성) 문장·타임스탬프를 22~60초 구간으로 묶고(긴 세그먼트는 문장 단위 분할, 시각은 글자 수 비례 근사),
+ *     구간별 한국어 번역 해석을 붙인 cues_en · cues_ko(2차 216구간 · transcript 899세그먼트 · 누적 65/165편 462구간) + cueSrc · cueNote 추가. 기존 #svCc 토글(끔/영어/한글)과 구간별 자동 전환 그대로 사용(JS 변경 없음).
+ *   · 반영(누적): eng_chant.json 34편(221구간) · eng_gram.json 31편(334구간), updated 2026-12-23.
+ *   · 남은 100편(work/ful-eng-en-165/remaining_100.txt): Alphablocks 17 · Maple Leaf Learning 6 · BBC Learning English 15 · English with Lucy 14 · Numberblocks 13 · British Council 12 · Learn English With TV Series 12 · Peppa Pig 11.
+ *   · PRECACHE 목록 변경 없음(game.html·study.html 수정 없음).
+ */
+const VERSION = 'v-20261223-1145';
 /*
  * ── 84차 (게임 화면 v84 · v-20261219-0130) — 천장등 정리 · 섬 전체 구역 · 캠핑장 동적 · 건물 옮기기 · 도면 건설 · 석판 축복/재도전 · 5×5 빙고 · HUD 친구 ──
  *   ① 꾸밀 수 없는 주요 건물(박물관·나모상점·의상실·스튜디오·벽지/요리/제작 상점·안내소)의 3D 천장등(ceilight)을
