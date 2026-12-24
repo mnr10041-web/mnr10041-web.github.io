@@ -1449,6 +1449,169 @@ body.sv-fs-lock{overflow:hidden}
 .sched-complete{margin-top:10px;padding:9px 12px;border-radius:12px;background:#eafaf3;border:1px solid #b7ebd4;color:#0a6b53;font-weight:800}
 .sched-complete b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em;color:#0b3d2e}
 .ss-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em}
+/* ════════════════════════════════════════════════════════════════
+   2026-12-24 — 시험지 개편
+   · 화면: 4문제씩 한 쪽(오른쪽→왼쪽 스와이프 / 이전·다음 4문제 버튼 / 번호 레일)
+     + 아래 OMR 답안(문제 카드 ↔ OMR 양방향 체크 연동) + 주관식 답 입력 + 수학 주관식 풀이 칸(항상 펼침)
+   · 인쇄: 한 면당 10문제(2단 × 5문제)씩 페이지 분리(양면 인쇄 대응) + 맨 뒤 답안지(OMR) 별도 쪽
+   ════════════════════════════════════════════════════════════════ */
+.exam-print{display:none}
+.exam-paper.exam-has-solver{overflow:visible}
+.exam-paper.exam-has-solver::before{border-radius:20px 20px 0 0}
+.es-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
+.es-top-range{font-weight:800;font-size:13px;color:var(--brand-d);background:var(--brand-l);border:1px solid #e2d9ff;border-radius:999px;padding:4px 11px}
+.es-top-hint{font-size:11.5px;color:var(--muted)}
+.es-view{overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;position:relative;border-radius:14px}
+.es-track{display:flex;align-items:flex-start;transition:transform .28s cubic-bezier(.22,.7,.2,1);will-change:transform}
+.es-track.dragging{transition:none}
+.es-page{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:2px 2px 6px;display:flex;flex-direction:column;gap:10px}
+.es-page:not(.on){pointer-events:none}
+.es-page .q-card{background:#fff;border:1px solid #ece5ff;border-radius:16px;padding:11px 12px 10px;box-shadow:0 6px 18px -16px rgba(108,92,231,.45);margin:0;break-inside:auto}
+.es-page .q-card .stem{font-size:14.5px;line-height:1.55;font-weight:600;color:var(--ink)}
+.es-page .q-card .stem .no{font-size:15px}
+.es-page .q-card .stem .stem-t{white-space:pre-line;flex:1 1 auto}
+.qopts{display:grid;gap:6px;margin:8px 0 0}
+.qopt{display:flex;align-items:flex-start;gap:8px;border:1.5px solid #e9e3fa;background:#fbfaff;border-radius:11px;padding:7px 9px;cursor:pointer;font-size:13.5px;line-height:1.45;color:#3b3355;position:relative;transition:background .12s,border-color .12s,transform .08s;-webkit-tap-highlight-color:transparent}
+.qopt:active{transform:scale(.992)}
+.qopt input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.qopt .cno{flex:0 0 auto;display:grid;place-items:center;width:23px;height:23px;border-radius:50%;border:1.5px solid #cfc4f5;background:#fff;color:#6c5ce7;font-weight:800;font-size:12.5px;line-height:1}
+.qopt .ctext{flex:1 1 auto;white-space:pre-line}
+.qopt.sel{border-color:#7c6cf0;background:linear-gradient(135deg,#f1edff,#faf6ff);box-shadow:0 0 0 2px rgba(124,108,240,.14)}
+.qopt.sel .cno{background:var(--brand);border-color:var(--brand);color:#fff}
+.qopt.sel .ctext{font-weight:700;color:#3d3170}
+.qopt input:focus-visible + .cno{outline:2px solid #9db3ff;outline-offset:2px}
+.q-card.q-hit{animation:qHit 2.1s ease}
+@keyframes qHit{0%,100%{box-shadow:0 6px 18px -16px rgba(108,92,231,.45)}20%,70%{box-shadow:0 0 0 3px #ffc078,0 10px 26px -14px rgba(255,146,43,.6);background:#fffaf2}}
+.q-short .q-work{margin:9px 0 0;border:1.5px dashed #b9c8f0;border-radius:12px;background:repeating-linear-gradient(180deg,#f7faff 0,#f7faff 25px,#e3ebfa 25px,#e3ebfa 26px);padding:6px 8px 4px}
+.q-short .q-work-h{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.q-work-lbl{font-size:11.5px;font-weight:800;color:#3451b5;background:#eaf0ff;border-radius:999px;padding:1px 8px}
+.q-short .q-work-in{width:100%;box-sizing:border-box;border:0;background:transparent;resize:vertical;min-height:78px;font-size:14px;line-height:26px;font-family:inherit;color:#2b3a5b;outline:none;padding:0 2px;box-shadow:none}
+.q-short .q-work-in:focus{box-shadow:none}
+.q-ansline{display:flex;align-items:center;gap:8px;margin:10px 0 0;border:1.5px solid #b9eddd;background:#f4fdf9;border-radius:12px;padding:6px 8px}
+.q-anslbl{flex:0 0 auto;font-size:12px;font-weight:800;color:#0b8a68;background:#dff7ef;border-radius:8px;padding:3px 9px}
+.q-short-in{flex:1 1 auto;min-width:0;width:100%;border:0!important;background:transparent!important;box-shadow:none!important;font-size:15px;font-weight:700;color:#0b3d31;padding:4px 3px!important;border-radius:6px!important}
+.q-short-in::placeholder{color:#8fc7b7;font-weight:600}
+.es-omr{position:sticky;bottom:0;z-index:30;margin:10px -2px 0;background:rgba(255,255,255,.97);backdrop-filter:blur(8px);border:1px solid #e6dcff;border-radius:16px 16px 14px 14px;padding:7px 9px 8px;box-shadow:0 -10px 26px -18px rgba(60,40,120,.45),0 6px 18px -14px rgba(108,92,231,.4)}
+.es-omr-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.es-omr-t{font-size:12.5px;color:#3d3170}
+.es-omr-sub{font-size:11px;font-weight:800;color:#5546c9;background:#f1edff;border-radius:999px;padding:2px 8px}
+.es-omr-cnt{font-size:11px;color:#7b7194;margin-left:auto}
+.es-allbtn{padding:2px 8px!important;font-size:11px!important}
+.es-rail{display:flex;gap:4px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.es-rail::-webkit-scrollbar{display:none}
+.es-rn{flex:0 0 auto;min-width:25px;height:25px;padding:0 5px;border-radius:8px;border:1px solid #e2daf7;background:#fbf9ff;color:#6b6290;font-weight:800;font-size:11.5px;cursor:pointer;font-family:inherit}
+.es-rn.done{background:#e6fbf4;border-color:#8fdfc9;color:#087a58}
+.es-rn.cur{background:linear-gradient(135deg,#7c6cf0,#a78bfa);border-color:transparent;color:#fff;box-shadow:0 4px 10px -6px rgba(108,92,231,.9)}
+.es-rn.cur.done{background:linear-gradient(135deg,#12b886,#38d9a9);color:#fff}
+.es-omr-page{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 6px}
+.es-omr-page.on{display:grid}
+.es-omr-all{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;max-height:42vh;overflow:auto;padding:2px 1px}
+.es-omr-all[hidden],.es-omr-cur[hidden],.es-rail[hidden]{display:none!important}
+.es-omr-item{display:flex;align-items:center;gap:4px;border:1px solid #eae3fb;border-radius:10px;padding:3px 5px;background:#fff;min-height:32px;box-sizing:border-box}
+.es-omr-item .onum{flex:0 0 auto;width:19px;text-align:right;font-weight:800;font-size:11.5px;color:#5d5480}
+.es-omr-item .obubs{display:flex;gap:2px;flex:1 1 auto}
+.es-omr-item .ob{position:relative;cursor:pointer;display:block}
+.es-omr-item .ob input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.es-omr-item .ob span{display:grid;place-items:center;width:24px;height:24px;border:1.5px solid #d6dfe9;border-radius:50%;font-size:11.5px;font-weight:700;color:#6c7c8e;background:#fbfcfe}
+.es-omr-item .ob input:checked+span{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 3px 8px -4px rgba(108,92,231,.9)}
+.es-omr-item .osh-in{flex:1 1 auto;min-width:0;width:100%;padding:4px 6px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid #d9e2ec;background:#fff}
+.es-omr-item .ook{display:none;flex:0 0 auto;color:#0b8a68;font-weight:900;font-size:12px}
+.es-omr-item.answered{background:#f6fffb;border-color:#b2ebd8}
+.es-omr-item.answered .ook{display:inline}
+.es-omr-item.o-hit,.es-omr-item.ans-miss{animation:oHit 1.6s ease}
+@keyframes oHit{0%,100%{box-shadow:none}20%,70%{box-shadow:0 0 0 2px #ffb86b;background:#fff8ea}}
+.es-nav{display:flex;align-items:center;gap:6px;margin-top:6px}
+.es-nav .btn{flex:0 0 auto}
+.es-nav .btn:disabled{opacity:.38}
+.es-ind{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;line-height:1.15;min-width:0}
+.es-ind b{font-size:13px;color:#3d3170}
+.es-ind-pg{font-size:10.5px;color:#7b7194;font-weight:700}
+.es-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+@media (min-width:701px){
+  .es-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-items:start}
+  .es-omr-page,.es-omr-all{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+
+  .ep-page{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;font-size:9.6pt;color:#111;box-sizing:border-box;min-height:262mm;display:flex;flex-direction:column}
+  .ep-page:last-child{break-after:auto;page-break-after:auto}
+  .ep-head{display:flex;flex-direction:column;gap:1mm;border-bottom:1.4pt solid #000;padding-bottom:1.8mm;margin-bottom:2.6mm;flex:0 0 auto}
+  .ep-head.ep-cont{flex-direction:row;align-items:flex-end;justify-content:space-between;border-bottom:.8pt solid #000;padding-bottom:1mm;margin-bottom:2.2mm}
+  .ep-title{font-size:13pt;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+  .ep-title2{font-size:9.6pt;font-weight:800}
+  .ep-meta{font-size:8.6pt;color:#333}
+  .ep-name{font-size:8.8pt;color:#222}
+  .ep-name2{font-size:8.6pt;color:#333}
+  .ep-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:7mm;align-items:start;flex:1 1 auto}
+  .ep-col{display:flex;flex-direction:column;min-width:0}
+  .ep-page .pq{break-inside:avoid;page-break-inside:avoid;margin:0 0 2.2mm;padding:0 0 1.2mm;border-bottom:.4pt dotted #ccc}
+  .ep-page .pq .stem{font-size:9.6pt;line-height:1.45}
+  .ep-page .pq .stem .stem-t{white-space:pre-line;flex:1 1 auto}
+  .ep-page .pq .tag{font-size:6.8pt;padding:0 3px;transform:none;border:.4pt solid #aaa;border-radius:3px;margin-left:4px;background:#fff!important;color:#444!important}
+  .ep-page .pq .stem .no{font-weight:800}
+  .ep-page .pq .choices{margin:1.2mm 0 0 5mm;padding:0;list-style:none;display:grid;gap:.6mm}
+  .ep-page .pq .choices li{font-size:9pt;line-height:1.4}
+  .ep-page .pq .choices .cno{color:#444;font-weight:700;margin-right:3px}
+  .ep-page .q-fig{margin:1.2mm 0 .8mm;padding:1mm;border:.4pt solid #ccd;max-width:58mm;background:#fff}
+  .ep-page .q-fig .qfig-label{display:none}
+  .ep-page .q-fig svg{max-height:26mm;width:auto;max-width:100%}
+  .ep-page .q-fig figcaption{font-size:7.4pt}
+  .ep-page .q-fig-table table{font-size:8.2pt}
+  .ep-page .q-fig-table th,.ep-page .q-fig-table td{padding:1px 3px}
+  .pq-sh .pq-work{margin:1.6mm 0 0;border:.6pt dashed #8a9bb5;border-radius:1.5mm;padding:1.2mm 2mm 1mm;background:#fcfdff}
+  .pq-work-h{display:flex;align-items:baseline;gap:2mm;margin-bottom:.6mm}
+  .pq-work-lbl{font-size:8.4pt;font-weight:800;color:#1c3d8f;border:.5pt solid #1c3d8f;border-radius:1mm;padding:0 1.4mm;line-height:1.35}
+  .pq-work-tip{font-size:6.8pt;color:#667}
+  .pq-work-box{height:17mm;border-top:.4pt solid #c3cede;background:repeating-linear-gradient(180deg,transparent 0,transparent 5.4mm,#dfe6f0 5.4mm,#dfe6f0 5.6mm)}
+  .pq-ansrow{display:flex;align-items:stretch;gap:1.6mm;margin-top:1.5mm}
+  .pq-ans-lbl{flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:8.8pt;font-weight:800;color:#075e48;border:.6pt solid #075e48;border-radius:1mm;padding:0 2mm;line-height:1.2}
+  .pq-ans-box{flex:1 1 auto;height:11mm;border:.7pt solid #33506e;border-radius:1.5mm;background:#fff}
+  .pq-math .pq-ans-box{height:9mm}
+  .ep-foot{display:flex;justify-content:space-between;font-size:7.6pt;color:#555;border-top:.4pt solid #ccc;padding-top:1mm;margin-top:auto;flex:0 0 auto}
+  .ep-pno{font-weight:800}
+  .ep-answer .ep-omr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6mm 6mm;margin-top:2mm}
+  .ep-omr-row{display:flex;align-items:center;gap:2mm;break-inside:avoid;min-height:9mm;border-bottom:.4pt dotted #bbb;padding-bottom:.6mm}
+  .ep-omr-row.sh{min-height:11mm}
+  .ep-omr-n{flex:0 0 auto;width:7mm;text-align:right;font-weight:800;font-size:9.4pt}
+  .ep-omr-bubs{display:flex;gap:2mm;flex:1 1 auto}
+  .ep-bub{display:inline-grid;place-items:center;width:6.4mm;height:6.4mm;border:.7pt solid #222;border-radius:50%;font-size:8.4pt;font-weight:700;color:#222}
+  .ep-omr-sh{flex:1 1 auto;display:flex;align-items:center;gap:1.6mm}
+  .ep-omr-work{font-size:7.6pt;font-weight:800;color:#1c3d8f;border:.5pt dashed #1c3d8f;border-radius:1mm;padding:.4mm 1.4mm}
+  .ep-omr-ansline{flex:1 1 auto;height:8.4mm;border:.6pt solid #33506e;border-radius:1.2mm}
+  .ep-omr-row.math .ep-omr-ansline{height:10mm}
+/* 한 면(10문제)이 A4 한 쪽에 살짝 넘칠 때만 시험지 전체 모양을 유지한 채 글자·상자를 촘촘하게 줄여 5+5로 맞춘다(fitExamPrint가 쪽별로 붙임) */
+.ep-page.ep-dense{font-size:8.8pt}
+.ep-page.ep-dense .pq{margin-bottom:1.5mm;padding-bottom:.9mm}
+.ep-page.ep-dense .pq .stem{font-size:8.8pt;line-height:1.36}
+.ep-page.ep-dense .pq .choices li{font-size:8.4pt;line-height:1.3}
+.ep-page.ep-dense .q-fig svg{max-height:19mm}
+.ep-page.ep-dense .q-fig{margin:.8mm 0 .5mm}
+.ep-page.ep-dense .pq-work{margin-top:1mm;padding:.8mm 1.6mm .6mm}
+.ep-page.ep-dense .pq-work-box{height:12mm;background:repeating-linear-gradient(180deg,transparent 0,transparent 3.9mm,#dfe6f0 3.9mm,#dfe6f0 4.1mm)}
+.ep-page.ep-dense .pq-work-tip{display:none}
+.ep-page.ep-dense .pq-ans-box{height:9mm}
+.ep-page.ep-dense .pq-math .pq-ans-box{height:8mm}
+.ep-page.ep-dense .ep-head{margin-bottom:1.6mm;padding-bottom:1.2mm}
+.ep-page.ep-dense .ep-title{font-size:11.5pt}
+.ep-page.ep-dense .ep-meta,.ep-page.ep-dense .ep-name{font-size:8pt}
+.ep-page.ep-dense2 .pq{margin-bottom:1.1mm;padding-bottom:.6mm}
+.ep-page.ep-dense2 .pq .stem{font-size:8.1pt;line-height:1.3}
+.ep-page.ep-dense2 .pq .choices li{font-size:7.7pt;line-height:1.26}
+.ep-page.ep-dense2 .q-fig svg{max-height:14mm}
+.ep-page.ep-dense2 .pq-work-box{height:9.5mm;background:repeating-linear-gradient(180deg,transparent 0,transparent 3.1mm,#dfe6f0 3.1mm,#dfe6f0 3.3mm)}
+.ep-page.ep-dense2 .pq-ans-box{height:8mm}
+.ep-page.ep-dense2 .pq-math .pq-ans-box{height:7mm}
+.ep-page.ep-dense2 .ep-head{margin-bottom:1mm;padding-bottom:.8mm}
+.ep-page.ep-dense2 .ep-title{font-size:10.5pt}
+.ep-page.ep-dense2 .ep-meta,.ep-page.ep-dense2 .ep-name{font-size:7.6pt}
+
+@media print{
+  body[data-tab="exam"] .app-main > .print-brand{display:none!important}
+  .exam-solver,.exam-head.no-print,.es-actions{display:none!important}
+  .exam-paper.exam-has-solver{overflow:visible}
+  .exam-paper::before{display:none!important}
+  .exam-print{display:block!important}
+}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -3601,6 +3764,7 @@ function renderTab(){
   var fn={summary:renderSummary, video:renderVideos, exam:renderExam, solution:renderSolutions, wrong:renderWrong, reading:renderReading, phone:renderPhone, videos:renderVideoGallery, dict:renderDict, cards:renderCards}[S.tab];
   if(!fn){ body.innerHTML='<div class="empty">탭을 불러오지 못했습니다.</div>'; return; }
   try{ fn(body); }catch(e){ body.innerHTML='<div class="card pad"><b>화면을 불러오지 못했어요.</b><div class="small muted">잠시 후 다시 열어 주세요.</div></div>'; console.error(e); }
+  try{ document.body.setAttribute('data-tab', S.tab||''); }catch(e){}
 }
 function render(){
   renderHeader();
@@ -3759,6 +3923,7 @@ function resetProgress(){
 /* ── 인쇄 ───────────────────────────── */
 function doPrint(tab){
   var t=tab||S.tab;
+  try{ if(typeof fitExamPrint==='function') fitExamPrint(); }catch(e){}
   document.body.setAttribute('data-print', t);
   var done=false;
   function clear(){ if(done) return; done=true; document.body.removeAttribute('data-print'); }
@@ -8248,14 +8413,18 @@ function examUnansweredNumbers(exam){
 }
 function scrollToExamQuestion(exam, n){
   if(!exam || !n) return;
-  var targets=document.querySelectorAll('.exam-sheet .q[data-n="'+n+'"]');
-  var cells=document.querySelectorAll('.ans-grid [data-ans="'+n+'"], .omr-grid [data-ans="'+n+'"]');
+  /* 4문제씩 보는 화면이면 그 문항이 있는 쪽으로 먼저 넘어가 강조한다 */
+  try{ if(typeof window.__examGotoQuestion==='function') window.__examGotoQuestion(n); }catch(e){}
+  var targets=document.querySelectorAll('.exam-solver .q-card[data-n="'+n+'"], .exam-sheet .q[data-n="'+n+'"]');
+  var cells=document.querySelectorAll('.es-omr-item[data-oitem="'+n+'"] [data-ans], .ans-grid [data-ans="'+n+'"], .omr-grid [data-ans="'+n+'"]');
   var i;
   for(i=0;i<targets.length;i++){ (function(el){ el.classList.add('q-miss'); setTimeout(function(){ el.classList.remove('q-miss'); }, 3600); })(targets[i]); }
-  for(i=0;i<cells.length;i++){ (function(inp){ var cell=inp.closest('.ans-cell')||inp; cell.classList.add('ans-miss'); setTimeout(function(){ cell.classList.remove('ans-miss'); }, 3600); try{ inp.focus({preventScroll:true}); }catch(e){} })(cells[i]); }
-  var target=targets[0] || (cells[0]&&(cells[0].closest('.ans-cell')||cells[0])) || null;
+  for(i=0;i<cells.length;i++){ (function(inp){ var cell=inp.closest('.es-omr-item')||inp.closest('.ans-cell')||inp; cell.classList.add('ans-miss'); setTimeout(function(){ cell.classList.remove('ans-miss'); }, 3600); })(cells[i]); }
+  var target=targets[0] || null;
   if(!target) return;
-  try{ scrollUnderHeader(target, 90); }catch(e){ try{ target.scrollIntoView({behavior:'smooth', block:'center'}); }catch(_e){} }
+  setTimeout(function(){
+    try{ scrollUnderHeader(target, 110); }catch(e){ try{ target.scrollIntoView({behavior:'smooth', block:'center'}); }catch(_e){} }
+  }, 90);
 }
 /* 빈 문제가 한도 이상이면 안내를 띄우고 false */
 function examCanSubmit(exam, opts){
@@ -8431,6 +8600,7 @@ function renderExam(body){
     renderTab();
     openGradeResult(ex,res);
   });
+  bindExamSolver(exam);
   bindScanEvents();
 }
 
@@ -8460,58 +8630,412 @@ function examTimerHtml(exam){
   '</div>';
 }
 
+var EXAM_PER_PAGE=4;
+var EXAM_PRINT_PER_SIDE=10;
+function examIsMathQ(exam, q){
+  var qs=(q && (q.subject||q.subjectName))||'';
+  if(qs) return qs==='math' || /수학/.test(qs);
+  var es=(exam&&exam.subject)||'', en=(exam&&exam.subjectName)||'';
+  return es==='math' || /수학/.test(en);
+}
+function examSolverPages(exam){
+  var qs=(exam&&exam.questions)||[], out=[], i;
+  for(i=0;i<qs.length;i+=EXAM_PER_PAGE) out.push(qs.slice(i,i+EXAM_PER_PAGE));
+  return out.length?out:[[]];
+}
+function examSolverPage(exam){
+  var v=view('exam',{});
+  var pages=examSolverPages(exam);
+  if(v.pageExamId!==(exam&&exam.id)){ v.pageExamId=exam&&exam.id; v.page=0; }
+  var p=parseInt(v.page,10); if(!isFinite(p)) p=0;
+  if(p<0 || p>=pages.length) p=0;
+  v.page=p;
+  return p;
+}
+function examSolverSetPage(exam, page){
+  var pages=examSolverPages(exam);
+  page=Math.max(0, Math.min(pages.length-1, page|0));
+  var v=view('exam',{});
+  var changed=(v.page!==page || v.pageExamId!==exam.id);
+  v.pageExamId=exam.id; v.page=page;
+  if(changed) save();
+  return page;
+}
+function examSolverRangeText(pages, p){
+  var arr=pages[p]||[];
+  if(!arr.length) return '';
+  var a=arr[0].n, b=arr[arr.length-1].n;
+  return a===b ? (a+'번') : (a+'–'+b+'번');
+}
+function examOmrItemHtml(exam, q, mode){
+  var raw=(exam.answers&&exam.answers[q.n]!=null)?exam.answers[q.n]:'';
+  var sv=String(raw);
+  var answered=sv.trim()!=='';
+  var nm=(mode==='all'?'omrall':'omr')+'-'+exam.id+'-'+q.n;
+  if(q.type==='mc'){
+    var ch=(q.choices&&q.choices.length)?q.choices:[0,1,2,3];
+    var b=ch.map(function(c,i){
+      var ck=sv===String(i+1);
+      return '<label class="ob'+(ck?' on':'')+'"><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="'+nm+'" value="'+(i+1)+'"'+(ck?' checked':'')+' aria-label="'+q.n+'번 '+MC_MARK[i]+'"><span>'+MC_MARK[i]+'</span></label>';
+    }).join('');
+    return '<div class="es-omr-item mc'+(answered?' answered':'')+'" data-oitem="'+q.n+'"><span class="onum">'+q.n+'</span><span class="obubs" role="radiogroup" aria-label="'+q.n+'번 답">'+b+'</span><span class="ook">✓</span></div>';
+  }
+  return '<div class="es-omr-item sh'+(answered?' answered':'')+'" data-oitem="'+q.n+'"><span class="onum">'+q.n+'</span><input type="text" class="osh-in" data-ans="'+q.n+'" data-exam="'+exam.id+'" value="'+esc(raw)+'" placeholder="답 입력" aria-label="'+q.n+'번 주관식 답" autocomplete="off"><span class="ook">✓</span></div>';
+}
+function examCardHtml(exam, q){
+  var raw=(exam.answers&&exam.answers[q.n]!=null)?exam.answers[q.n]:'';
+  var sv=String(raw);
+  var tag;
+  if(q.type==='mc') tag=(q.level==='adv'?'<span class="tag adv">심화</span>':'<span class="tag">객관</span>');
+  else tag='<span class="tag sh">주관</span>'+(q.level==='adv'?'<span class="tag adv">심화</span>':'');
+  var stem='<div class="stem"><span class="no">'+q.n+'.</span><span class="stem-t">'+esc(q.stem)+'</span>'+tag+'</div>'+qFigHtml(q);
+  if(q.type==='mc'){
+    var ch=(q.choices&&q.choices.length)?q.choices:[0,1,2,3];
+    var opts=ch.map(function(c,i){
+      var ck=sv===String(i+1);
+      return '<label class="qopt'+(ck?' sel':'')+'"><input type="radio" class="qopt-in" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="ans-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(ck?' checked':'')+'><span class="cno">'+MC_MARK[i]+'</span><span class="ctext">'+esc(c)+'</span></label>';
+    }).join('');
+    return '<div class="q q-card" data-n="'+q.n+'" data-level="'+(q.level||'basic')+'">'+stem+'<div class="qopts" role="radiogroup" aria-label="'+q.n+'번 보기">'+opts+'</div></div>';
+  }
+  var math=examIsMathQ(exam, q);
+  var memo='';
+  if(math){
+    var mv=(exam.memos&&exam.memos[q.n])||'';
+    memo='<div class="q-work"><div class="q-work-h"><span class="q-work-lbl">✏️ 풀이</span><span class="tiny muted">풀이 과정을 자유롭게 적어 보세요</span></div>'+
+      '<textarea class="q-work-in" data-memo="'+q.n+'" data-exam="'+exam.id+'" rows="3" placeholder="풀이 과정을 적어 보세요" aria-label="'+q.n+'번 풀이">'+esc(mv)+'</textarea></div>';
+  }
+  return '<div class="q q-card q-short" data-n="'+q.n+'" data-level="'+(q.level||'basic')+'">'+stem+memo+
+    '<div class="q-ansline"><span class="q-anslbl">답</span><input type="text" class="q-short-in" data-ans="'+q.n+'" data-exam="'+exam.id+'" value="'+esc(raw)+'" placeholder="답 입력" aria-label="'+q.n+'번 주관식 답 입력" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>';
+}
+function examSolverHtml(exam){
+  var qs=exam.questions||[];
+  var pages=examSolverPages(exam);
+  var page=examSolverPage(exam);
+  var total=qs.length, totalPages=pages.length;
+  var rangeText=examSolverRangeText(pages, page);
+  var answered=examAnsweredCount(exam);
+  var curNums={};
+  (pages[page]||[]).forEach(function(q){ curNums[q.n]=1; });
+  var track='', i;
+  for(i=0;i<totalPages;i++){
+    track+='<section class="es-page'+(i===page?' on':'')+'" data-p="'+i+'" aria-hidden="'+(i===page?'false':'true')+'">'+
+      (pages[i]||[]).map(function(q){ return examCardHtml(exam, q); }).join('')+'</section>';
+  }
+  var rail=qs.map(function(q){
+    var raw=(exam.answers&&exam.answers[q.n]!=null)?exam.answers[q.n]:'';
+    var done=String(raw).trim()!=='';
+    return '<button type="button" class="es-rn'+(done?' done':'')+(curNums[q.n]?' cur':'')+'" data-onum="'+q.n+'" aria-label="'+q.n+'번 문제로 이동">'+q.n+'</button>';
+  }).join('');
+  var curPages='';
+  for(i=0;i<totalPages;i++){
+    curPages+='<div class="es-omr-page'+(i===page?' on':'')+'" data-op="'+i+'">'+
+      (pages[i]||[]).map(function(q){ return examOmrItemHtml(exam, q, 'cur'); }).join('')+'</div>';
+  }
+  var allItems=qs.map(function(q){ return examOmrItemHtml(exam, q, 'all'); }).join('');
+  return '<div class="exam-solver no-print" id="examSolver" data-exam="'+exam.id+'" data-pages="'+totalPages+'" data-curpage="'+page+'">'+
+    '<div class="es-top"><span class="es-top-range" id="esRange">'+rangeText+'</span><span class="es-top-hint">화면을 오른쪽에서 왼쪽으로 밀면 다음 4문제 →</span></div>'+
+    '<div class="es-view" id="esView"><div class="es-track" id="esTrack" style="transform:translateX(-'+(page*100)+'%)">'+track+'</div></div>'+
+    '<div class="es-omr" id="esOmr" data-noswipe="1">'+
+      '<div class="es-omr-top"><b class="es-omr-t">OMR 답안</b><span class="es-omr-sub" id="esOmrSub">'+rangeText+'</span>'+
+        '<span class="es-omr-cnt" id="esAnsCnt">응답 '+answered+' / '+total+'</span>'+
+        '<button type="button" class="btn xs es-allbtn" id="esAllBtn" aria-expanded="false">전체 OMR</button></div>'+
+      '<div class="es-rail" id="esRail" role="group" aria-label="문제 번호">'+rail+'</div>'+
+      '<div class="es-omr-cur" id="esOmrCur">'+curPages+'</div>'+
+      '<div class="es-omr-all" id="esOmrAll" hidden>'+allItems+'</div>'+
+      '<div class="es-nav">'+
+        '<button type="button" class="btn sm es-prev" id="esPrev"'+(page<=0?' disabled':'')+'>◀ 이전 4문제</button>'+
+        '<span class="es-ind"><b id="esRange2">'+rangeText+'</b><span class="es-ind-pg" id="esPageNo">'+(page+1)+' / '+totalPages+'쪽</span></span>'+
+        '<button type="button" class="btn sm es-next" id="esNext"'+(page>=totalPages-1?' disabled':'')+'>다음 4문제 ▶</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="es-actions">'+
+      '<span class="tiny muted">보기 번호를 눌러도, 아래 OMR 동그라미를 눌러도 같은 답이 체크돼요.</span>'+
+      '<span class="spacer"></span>'+
+      '<button type="button" class="btn sm" id="btnExamWrong" title="채점한 문제의 오답을 모아 보기">📌 오답노트</button>'+
+      '<button type="button" class="btn primary sm" id="btnExamGrade">✅ 자동채점 하기</button>'+
+    '</div>'+
+  '</div>';
+}
+function examPrintQHtml(exam, q){
+  var tag;
+  if(q.type==='mc') tag=(q.level==='adv'?'<span class="tag adv">심화</span>':'<span class="tag">객관</span>');
+  else tag='<span class="tag sh">주관</span>'+(q.level==='adv'?'<span class="tag adv">심화</span>':'');
+  var stem='<div class="stem"><span class="no">'+q.n+'.</span><span class="stem-t">'+esc(q.stem)+'</span>'+tag+'</div>'+qFigHtml(q);
+  if(q.type==='mc'){
+    var ch=(q.choices&&q.choices.length)?q.choices:[0,1,2,3];
+    return '<div class="q pq" data-n="'+q.n+'">'+stem+'<ul class="choices">'+
+      ch.map(function(c,i){ return '<li><span class="cno">'+MC_MARK[i]+'</span>'+esc(c)+'</li>'; }).join('')+'</ul></div>';
+  }
+  var math=examIsMathQ(exam, q);
+  return '<div class="q pq pq-sh'+(math?' pq-math':'')+'" data-n="'+q.n+'">'+stem+
+    (math?'<div class="pq-work"><div class="pq-work-h"><span class="pq-work-lbl">풀이</span><span class="pq-work-tip">풀이 과정을 자유롭게 쓰세요</span></div><div class="pq-work-box"></div></div>':'')+
+    '<div class="pq-ansrow"><span class="pq-ans-lbl">답</span><div class="pq-ans-box"></div></div>'+
+  '</div>';
+}
+function examPrintAnswerSheetHtml(exam, titleShort){
+  var qs=exam.questions||[];
+  var rows=qs.map(function(q){
+    if(q.type==='mc'){
+      var n=(q.choices&&q.choices.length)||4; var b=[];
+      for(var i=0;i<n;i++) b.push('<span class="ep-bub">'+MC_MARK[i]+'</span>');
+      return '<div class="ep-omr-row" data-n="'+q.n+'"><span class="ep-omr-n">'+q.n+'</span><span class="ep-omr-bubs">'+b.join('')+'</span></div>';
+    }
+    var math=examIsMathQ(exam, q);
+    return '<div class="ep-omr-row sh'+(math?' math':'')+'" data-n="'+q.n+'"><span class="ep-omr-n">'+q.n+'</span><div class="ep-omr-sh">'+(math?'<span class="ep-omr-work">풀이</span>':'')+'<span class="ep-omr-ansline"></span></div></div>';
+  }).join('');
+  return '<section class="ep-page ep-answer" data-page="ans">'+
+    '<div class="ep-head"><div class="ep-title">답안지 (OMR) · '+esc(titleShort)+'</div>'+
+      '<div class="ep-meta">'+esc(exam.gradeName)+' · '+esc(exam.subjectName)+' · 제 '+exam.round+'회'+(exam.mode==='worksheet'?' (오답 시험지)':'')+'</div>'+
+      '<div class="ep-name">이름 ______________ · 날짜 ______________ · 점수 ______ / 100</div></div>'+
+    '<div class="ep-omr-grid">'+rows+'</div>'+
+    '<div class="ep-foot"><span>객관식은 해당 번호의 동그라미를 칠하고, 주관식은 답을 또박또박 쓰세요.</span><span class="ep-pno">답안지</span></div>'+
+  '</section>';
+}
+function examPrintHtml(exam, sp){
+  var qs=exam.questions||[];
+  var pages=[], i;
+  for(i=0;i<qs.length;i+=EXAM_PRINT_PER_SIDE) pages.push(qs.slice(i,i+EXAM_PRINT_PER_SIDE));
+  if(!pages.length) pages.push([]);
+  var totalPages=pages.length;
+  var title, meta, line;
+  if(exam.mode==='worksheet'){
+    var wsmc=qs.filter(function(q){return q.type==='mc';}).length, wssa=qs.length-wsmc;
+    title='📝 나만의 오답 시험지 · '+esc(exam.subjectName)+' · 제 '+exam.round+'회';
+    meta=esc(exam.gradeName)+' · 그동안 틀렸던 문제 '+qs.length+'문항만 모아 다시 풀어 보는 시험지 (객관식 '+wsmc+' · 주관식 '+wssa+')';
+    line='이름 ______________ · 점수 ______ / '+(wsmc*3+wssa*4);
+  } else {
+    title='제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(scopeLabel(exam))+' · '+esc(diffLabel(exam.diff));
+    meta=esc(exam.gradeName)+' · '+(exam.scope==='term'?exam.sem+'학기 · ':'')+'객관식 '+sp.mcN+'문항('+sp.mcFull+'점) + 주관식 '+sp.saN+'문항('+sp.saFull+'점) = 100점';
+    line=esc(examModeText(exam))+' · 이름 ______________ · 점수 ______ / 100';
+  }
+  var titleShort=exam.subjectName+(exam.mode==='worksheet'?' · 오답 시험지':'')+' · 제 '+exam.round+'회';
+  var html='';
+  for(i=0;i<totalPages;i++){
+    var pg=pages[i];
+    var left=pg.slice(0,5), right=pg.slice(5,10);
+    var head;
+    if(i===0){
+      head='<div class="ep-head"><div class="ep-title">'+title+'</div><div class="ep-meta">'+meta+'</div><div class="ep-name">'+line+'</div></div>';
+    } else {
+      head='<div class="ep-head ep-cont"><div class="ep-title2">'+esc(titleShort)+'</div><div class="ep-name2">이름 ______________</div></div>';
+    }
+    html+='<section class="ep-page ep-questions" data-page="'+(i+1)+'">'+head+
+      '<div class="ep-grid"><div class="ep-col">'+left.map(function(q){ return examPrintQHtml(exam, q); }).join('')+'</div>'+
+      '<div class="ep-col">'+right.map(function(q){ return examPrintQHtml(exam, q); }).join('')+'</div></div>'+
+      '<div class="ep-foot"><span>'+esc(titleShort)+'</span><span class="ep-pno">'+(i+1)+' / '+totalPages+'쪽</span></div>'+
+    '</section>';
+  }
+  html+=examPrintAnswerSheetHtml(exam, titleShort);
+  return '<div class="exam-print print-only" id="examPrint" data-pages="'+totalPages+'">'+html+'</div>';
+}
 function examPaperHtml(exam){
   var qs=exam.questions||[];
   var sp=examScorePlan(exam);
   var head;
   if(exam.mode==='worksheet'){
     var wsmc=qs.filter(function(q){return q.type==='mc';}).length, wssa=qs.length-wsmc;
-    head='<div class="exam-head">'+
+    head='<div class="exam-head no-print">'+
       '<div class="eh-title">📝 나만의 오답 시험지 · '+esc(exam.subjectName)+' · 제 '+exam.round+'회</div>'+
       '<div class="eh-meta">'+esc(exam.gradeName)+' · 그동안 틀렸던 문제 '+qs.length+'문항만 모아 다시 풀어 보는 시험지 (객관식 '+wsmc+' · 주관식 '+wssa+')</div>'+
       '<div class="eh-line">이름 ______________ · 점수 ______ / '+(wsmc*3+wssa*4)+'</div>'+
     '</div>';
   } else {
-    head='<div class="exam-head">'+
+    head='<div class="exam-head no-print">'+
       '<div class="eh-title">제 '+exam.round+'회 · '+esc(exam.subjectName)+' · '+esc(pubLabel(exam))+' · '+esc(scopeLabel(exam))+' · '+esc(diffLabel(exam.diff))+'</div>'+
       '<div class="eh-meta">'+esc(exam.gradeName)+' · '+(exam.scope==='term'?exam.sem+'학기 · ':'')+'객관식 '+sp.mcN+'문항('+sp.mcFull+'점) + 주관식 '+sp.saN+'문항('+sp.saFull+'점) = 100점</div>'+
       '<div class="eh-line">'+esc(examModeText(exam))+' · 이름 ______________ · 점수 ______ / 100</div>'+
     '</div>';
   }
-  var body=qs.map(function(q){
-    var tag=q.level==='adv'?'<span class="tag adv">심화</span>':'<span class="tag">객관</span>';
-    if(q.type==='mc'){
-      return '<div class="q" data-n="'+q.n+'" data-level="'+(q.level||'basic')+'"><div class="stem"><span class="no">'+q.n+'.</span><span>'+esc(q.stem)+'</span>'+tag+'</div>'+qFigHtml(q)+
-        '<ul class="choices">'+q.choices.map(function(c,i){return '<li><span class="cno">'+MC_MARK[i]+'</span>'+esc(c)+'</li>';}).join('')+'</ul></div>';
-    }
-    return '<div class="q" data-n="'+q.n+'" data-level="'+(q.level||'basic')+'"><div class="stem"><span class="no">'+q.n+'.</span><span>'+esc(q.stem)+'</span><span class="tag sh">주관</span>'+(q.level==='adv'?'<span class="tag adv">심화</span>':'')+'</div>'+qFigHtml(q)+'<div class="short-line"></div></div>';
-  }).join('');
   var graded=exam.graded?'<div class="row no-print" style="justify-content:center;margin-top:10px"><span class="pill teal">채점 완료 · '+exam.graded.score+'점</span><button type="button" class="btn sm" id="btnGoSolution">✅ 풀이해설 보기</button></div>':'';
   var pubN=(exam.publisher!=='all')?(exam.questions||[]).filter(function(c){return c.pub===exam.publisher;}).length:0;
   var pubNote=(exam.publisher!=='all')?' · '+esc(exam.publisher)+' 계열 문항 '+pubN+'개(나머지는 공통 성취기준 문항)':'';
-  return '<div class="exam-paper">'+head+'<div class="exam-sheet">'+body+'</div>'+
-    '<div class="exam-foot"><span>'+(exam.mode==='worksheet'?'* 틀렸던 문제만 모은 나만의 오답 시험지 · 맞히면 14일 뒤로 복습 예정일이 미뤄집니다.':'* '+(sp.mcN+sp.saN)+'문항 · 객관식 '+sp.mcN+' / 주관식 '+sp.saN+' · 문항 순서는 매 회차 무작위로 섞이고, 최근 14일 안에 낸 문항은 빼고 새로 냅니다.'+pubNote)+'</span><span>'+esc(exam.subjectName)+' · 제 '+exam.round+'회</span></div>'+
-    graded+'</div>'+
-    answerPanelHtml(exam);
+  var foot='<div class="exam-foot no-print"><span>'+(exam.mode==='worksheet'?'* 틀렸던 문제만 모은 나만의 오답 시험지 · 맞히면 14일 뒤로 복습 예정일이 미뤄집니다.':'* '+(sp.mcN+sp.saN)+'문항 · 객관식 '+sp.mcN+' / 주관식 '+sp.saN+' · 문항 순서는 매 회차 무작위로 섞이고, 최근 14일 안에 낸 문항은 빼고 새로 냅니다.'+pubNote)+'</span><span>'+esc(exam.subjectName)+' · 제 '+exam.round+'회</span></div>';
+  return '<div class="exam-paper exam-has-solver" data-exam="'+exam.id+'">'+
+    head + examSolverHtml(exam) + examPrintHtml(exam, sp) + foot + graded +
+  '</div>';
 }
-
-function answerPanelHtml(exam){
-  var cells=(exam.questions||[]).map(function(q){
-    var val=exam.answers[q.n]||'';
-    if(q.type==='mc'){
-      return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><div class="mc">'+
-        (q.choices&&q.choices.length?q.choices:[0,1,2,3]).map(function(c,i){ return '<label><input type="radio" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="ans-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(String(val)===String(i+1)?' checked':'')+'><span>'+MC_MARK[i]+'</span></label>'; }).join('')+
-        '</div></div>';
+/* ── 시험 풀이 화면 조작: 4문제씩 넘기기(스와이프·버튼·번호 레일) · OMR 전체 보기 · 수학 풀이 메모 저장 ── */
+function bindExamSolver(exam){
+  var root=$('#examSolver');
+  if(!root || !exam){ window.__examGotoQuestion=null; return; }
+  var view=$('#esView'), track=$('#esTrack');
+  if(!view || !track) return;
+  var pages=examSolverPages(exam);
+  var total=pages.length;
+  var curPage=examSolverPage(exam);
+  function setTrackH(){
+    var pg=track.querySelector('.es-page[data-p="'+curPage+'"]');
+    if(pg){ var h=pg.offsetHeight; if(h>0) track.style.height=h+'px'; }
+  }
+  function flashQuestion(n){
+    var card=track.querySelector('.q-card[data-n="'+n+'"]');
+    if(card){
+      card.classList.remove('q-hit'); void card.offsetWidth; card.classList.add('q-hit');
+      try{ scrollUnderHeader(card, 110); }catch(e){ try{ card.scrollIntoView({behavior:'smooth', block:'center'}); }catch(_e){} }
+      setTimeout(function(){ card.classList.remove('q-hit'); }, 2200);
     }
-    return '<div class="ans-cell'+(val?' answered':'')+'"><span class="n">'+q.n+'</span><input type="text" data-ans="'+q.n+'" data-exam="'+exam.id+'" value="'+esc(val)+'" placeholder="답 쓰기" aria-label="'+q.n+'번 주관식 답"></div>';
-  }).join('');
-  return '<div class="answer-panel no-print"><div class="card pad">'+
-    '<div class="row" style="margin-bottom:8px"><b>내 답안 입력</b><span class="tiny muted">종이에 푼 경우 아래 📷 사진 패널을 쓰세요.</span>'+
-    '<span class="spacer"></span><button type="button" class="btn sm" id="btnExamWrong" title="채점한 문제의 오답을 모아 보기">📌 오답노트</button>'+
-    '<button type="button" class="btn primary sm" id="btnExamGrade">✅ 자동채점 하기</button></div>'+
-    '<div class="ans-grid" id="ansGrid">'+cells+'</div></div></div>';
+    $$('[data-oitem="'+n+'"]', root).forEach(function(el){
+      el.classList.remove('o-hit'); void el.offsetWidth; el.classList.add('o-hit');
+      setTimeout(function(){ el.classList.remove('o-hit'); }, 1800);
+    });
+  }
+  function applyPage(p){
+    p=Math.max(0, Math.min(total-1, p|0));
+    curPage=p;
+    root.setAttribute('data-curpage', p);
+    track.style.transform='translateX(-'+(p*100)+'%)';
+    $$('.es-page', track).forEach(function(el, idx){
+      el.classList.toggle('on', idx===p);
+      el.setAttribute('aria-hidden', idx===p?'false':'true');
+    });
+    $$('.es-omr-page', root).forEach(function(el, idx){ el.classList.toggle('on', idx===p); });
+    var curNums={}; (pages[p]||[]).forEach(function(q){ curNums[q.n]=1; });
+    $$('.es-rn', root).forEach(function(el){ el.classList.toggle('cur', !!curNums[+el.getAttribute('data-onum')]); });
+    var txt=examSolverRangeText(pages, p);
+    ['#esRange','#esRange2','#esOmrSub'].forEach(function(sel){ var el=$(sel); if(el) el.textContent=txt; });
+    var pgno=$('#esPageNo'); if(pgno) pgno.textContent=(p+1)+' / '+total+'쪽';
+    var pv=$('#esPrev'), nx=$('#esNext');
+    if(pv) pv.disabled=(p<=0);
+    if(nx) nx.disabled=(p>=total-1);
+    examSolverSetPage(exam, p);
+    var rail=$('#esRail');
+    var cur=rail && rail.querySelector('.es-rn.cur');
+    if(rail && cur){
+      var left=cur.offsetLeft - rail.offsetWidth/2 + cur.offsetWidth/2;
+      try{ rail.scrollTo({left:Math.max(0,left), behavior:'smooth'}); }catch(e){ rail.scrollLeft=Math.max(0,left); }
+    }
+    setTrackH();
+  }
+  function goToPage(p, opts){
+    opts=opts||{};
+    p=Math.max(0, Math.min(total-1, p|0));
+    if(p===curPage){ if(opts.flashN) flashQuestion(opts.flashN); return; }
+    applyPage(p);
+    if(opts.flashN) setTimeout(function(){ flashQuestion(opts.flashN); }, 70);
+  }
+  window.__examGotoQuestion=function(n){
+    n=+n; var idx=-1;
+    (exam.questions||[]).forEach(function(q,i){ if(q.n===n) idx=i; });
+    if(idx<0) return;
+    goToPage(Math.floor(idx/EXAM_PER_PAGE), {flashN:n});
+  };
+  window.__esSetH=setTrackH;
+
+  var pv=$('#esPrev'), nx=$('#esNext');
+  if(pv) pv.addEventListener('click', function(){ goToPage(curPage-1); });
+  if(nx) nx.addEventListener('click', function(){ goToPage(curPage+1); });
+
+  root.addEventListener('click', function(e){
+    var t=e.target;
+    if(!t || !t.closest) return;
+    var rn=t.closest('.es-rn');
+    if(rn){ window.__examGotoQuestion(+rn.getAttribute('data-onum')); return; }
+    var ab=t.closest('#esAllBtn');
+    if(ab){
+      var all=$('#esOmrAll'), cur=$('#esOmrCur'), rail=$('#esRail');
+      var open=all.hasAttribute('hidden');
+      if(open){
+        all.removeAttribute('hidden'); if(cur) cur.hidden=true; if(rail) rail.hidden=true;
+        ab.setAttribute('aria-expanded','true'); ab.textContent='번호만 보기';
+      } else {
+        all.setAttribute('hidden',''); if(cur) cur.hidden=false; if(rail) rail.hidden=false;
+        ab.setAttribute('aria-expanded','false'); ab.textContent='전체 OMR';
+      }
+      setTrackH();
+    }
+  });
+  root.addEventListener('change', function(e){
+    var t=e.target;
+    if(!t || !t.getAttribute || t.type!=='radio') return;
+    if(t.getAttribute('data-ans')==null) return;
+    if(!t.checked) return;
+    var n=+t.getAttribute('data-ans');
+    if(t.closest('#esOmrAll')){
+      var idx=-1; (exam.questions||[]).forEach(function(q,i){ if(q.n===n) idx=i; });
+      if(idx>=0 && Math.floor(idx/EXAM_PER_PAGE)!==curPage) goToPage(Math.floor(idx/EXAM_PER_PAGE), {flashN:n});
+    }
+  });
+  root.addEventListener('input', function(e){
+    var t=e.target;
+    if(!t || !t.getAttribute) return;
+    var mn=t.getAttribute('data-memo');
+    if(mn!=null){
+      exam.memos=exam.memos||{};
+      exam.memos[mn]=t.value;
+      save();
+    }
+  });
+
+  /* 좌우 스와이프 — 오른쪽→왼쪽 = 다음 4문제, 왼쪽→오른쪽 = 이전 4문제.
+     세로 스크롤과 입력 칸 터치는 가로채지 않는다. */
+  var sx=0, sy=0, st=0, dragging=false, axis='', w=1;
+  view.addEventListener('touchstart', function(e){
+    if(e.touches.length!==1){ dragging=false; return; }
+    var t=e.target;
+    if(t && t.closest && t.closest('input,textarea,select,[data-noswipe]')){ dragging=false; return; }
+    sx=e.touches[0].clientX; sy=e.touches[0].clientY; st=Date.now(); axis=''; dragging=true; w=view.clientWidth||1;
+  }, {passive:true});
+  view.addEventListener('touchmove', function(e){
+    if(!dragging || e.touches.length!==1) return;
+    var dx=e.touches[0].clientX-sx, dy=e.touches[0].clientY-sy;
+    if(!axis){ if(Math.abs(dx)>8 || Math.abs(dy)>8) axis=(Math.abs(dx)>Math.abs(dy)*1.25)?'x':'y'; }
+    if(axis!=='x') return;
+    track.classList.add('dragging');
+    var base=-curPage*100, pct=base+(dx/w)*100;
+    if((curPage===0 && dx>0) || (curPage===total-1 && dx<0)) pct=base+(dx/w)*32;
+    track.style.transform='translateX('+pct+'%)';
+  }, {passive:true});
+  function endSwipe(e){
+    if(!dragging) return;
+    dragging=false;
+    track.classList.remove('dragging');
+    if(axis!=='x') return;
+    var t=(e.changedTouches && e.changedTouches[0])||null;
+    var dx=t?(t.clientX-sx):0;
+    var dt=Date.now()-st;
+    var thresh=Math.max(42, w*0.16);
+    if(Math.abs(dx)>=thresh && dt<900){
+      goToPage(curPage+(dx<0?1:-1));
+    } else {
+      track.style.transform='translateX(-'+(curPage*100)+'%)';
+    }
+  }
+  view.addEventListener('touchend', endSwipe, {passive:true});
+  view.addEventListener('touchcancel', endSwipe, {passive:true});
+
+  try{
+    if(window.ResizeObserver){
+      if(window.__examRO){ try{ window.__examRO.disconnect(); }catch(e){} }
+      var ro=new ResizeObserver(function(){ setTrackH(); });
+      window.__examRO=ro;
+      $$('.es-page', track).forEach(function(pg){ ro.observe(pg); });
+    }
+  }catch(e){}
+  setTrackH();
+  try{ fitExamPrint(); }catch(e){}
+  try{ if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ try{ fitExamPrint(); }catch(e){} }); }catch(e){}
 }
 
+/* 인쇄 시험지 한 쪽(10문제 = 2단×5문제)이 A4 한 장을 넘지 않게 쪽별로 촘촘 모드를 맞춘다.
+   화면에서는 .exam-print 가 숨겨져 있으므로 잠깐 화면 밖(인쇄 폭 184mm)에 펼쳐 높이를 재고 다시 숨긴다. */
+function fitExamPrint(){
+  var wrap=$('#examPrint'); if(!wrap) return;
+  var pages=wrap.querySelectorAll('.ep-page.ep-questions');
+  if(!pages.length) return;
+  var hadStyle=wrap.getAttribute('style');
+  wrap.style.cssText='display:block;position:absolute;left:-10000px;top:0;width:184mm;visibility:hidden;pointer-events:none';
+  var LIMIT=Math.floor(271*96/25.4);      /* A4 297mm - 위아래 여백 24mm = 273mm → 여유 2mm */
+  var i;
+  for(i=0;i<pages.length;i++){
+    var pg=pages[i];
+    pg.classList.remove('ep-dense','ep-dense2');
+    if(pg.offsetHeight>LIMIT){
+      pg.classList.add('ep-dense');
+      if(pg.offsetHeight>LIMIT) pg.classList.add('ep-dense2');
+    }
+  }
+  if(hadStyle==null) wrap.removeAttribute('style'); else wrap.setAttribute('style', hadStyle);
+}
 function scanPanelHtml(exam){
   var grid=(exam.questions||[]).map(function(q){
     var val=exam.answers[q.n]||'';
@@ -12120,13 +12644,29 @@ function onAnswerInput(e){
     ex.answers[n]=t.value;
   }
   var val=ex.answers[n];
+  var sval=String(val==null?'':val);
+  var answered=sval.trim()!=='';
+  /* 같은 번호의 모든 입력칸(문제 카드·OMR·전체 OMR·사진 패널)을 한 번에 맞춘다 — 양방향 연동 */
   $$('[data-ans="'+n+'"][data-exam="'+ex.id+'"]').forEach(function(el){
     if(el===t) return;
-    if(el.type==='radio'){ el.checked = String(el.value)===String(val); }
+    if(el.type==='radio'){ el.checked = String(el.value)===sval; }
     else if(document.activeElement!==el){ el.value=val; }
   });
+  var solver=$('#examSolver');
+  if(solver){
+    $$('.q-card[data-n="'+n+'"]', solver).forEach(function(card){
+      $$('.qopt', card).forEach(function(op){
+        var inp=op.querySelector('input[type=radio]');
+        if(inp) op.classList.toggle('sel', String(inp.value)===sval);
+      });
+    });
+    $$('.es-omr-item[data-oitem="'+n+'"]', solver).forEach(function(it){ it.classList.toggle('answered', answered); });
+    $$('.es-rn[data-onum="'+n+'"]', solver).forEach(function(b){ b.classList.toggle('done', answered); });
+    var cnt=$('#esAnsCnt', solver);
+    if(cnt) cnt.textContent='응답 '+examAnsweredCount(ex)+' / '+((ex.questions||[]).length);
+  }
   var cell=t.closest('.ans-cell');
-  if(cell) cell.classList.toggle('answered', String(val==null?'':val).trim()!=='');
+  if(cell) cell.classList.toggle('answered', answered);
   save();
 }
 function boot(){
@@ -12175,6 +12715,16 @@ function boot(){
     var sp=e.target.closest('[data-speak-text]');
     if(sp){ speakAny(sp.getAttribute('data-speak-text'), sp.getAttribute('data-speak-lang')||'en-US'); }
   });
+  /* 시험 풀이 화면: PC 키보드 ← → 로 이전·다음 4문제, 창 크기가 바뀌면 4문제 쪽 높이를 다시 맞춘다 */
+  document.addEventListener('keydown', function(e){
+    if(S.tab!=='exam' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    var ae=document.activeElement;
+    if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    var mb=$('#modalBack'); if(mb && !mb.hidden) return;
+    if(e.key==='ArrowLeft'){ var b1=$('#esPrev'); if(b1 && !b1.disabled){ e.preventDefault(); b1.click(); } }
+    else if(e.key==='ArrowRight'){ var b2=$('#esNext'); if(b2 && !b2.disabled){ e.preventDefault(); b2.click(); } }
+  });
+  window.addEventListener('resize', function(){ try{ if(window.__esSetH) window.__esSetH(); }catch(e){} });
   render();
   try{ if(window.offlinePrefetchCurrent) offlinePrefetchCurrent(); }catch(e){}
   if(!S.grade) showGradeModal(true);
