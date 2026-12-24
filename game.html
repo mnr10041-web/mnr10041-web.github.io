@@ -54512,21 +54512,18 @@ window.ITEMART = (function () {
       } else {
         const wss = PS.workshops || [];
         const JOBS = ['sort', 'gather', 'mine', 'craft', 'cook', 'fish', 'water', 'care'];
-        body.appendChild(el('div', 'p3p-info', '🏭 <b>작업장</b> — 특기마다 1채 · 지금 <b>' + wss.length + '채</b> · 보관함은 작업장마다 <b>' + WS_STOCK_CAP + '칸</b>(같은 재료 1칸당 최대 <b>' + WS_STOCK_STACK + '개</b>)'));
+        body.appendChild(el('div', 'p3p-info', '🏭 <b>작업장</b> — 종류별로 여러 채 지을 수 있어요 · 지금 <b>' + wss.length + '채</b> · 보관함은 작업장마다 <b>' + WS_STOCK_CAP + '칸</b>(같은 재료 1칸당 최대 <b>' + WS_STOCK_STACK + '개</b>)'));
         body.appendChild(el('div', 'p3p-note', '필요한 것: ' + facilityCostTxt('workshop') + ' · <b>학습 문제 1개</b>를 맞히면 <b>도면 배치 모드</b>(초록/빨간 격자)에서 자리를 정해 지어요.'));
         body.appendChild(el('div', 'p3p-sec', '① 어떤 특기의 작업장인지 고르기'));
         const jw = el('div', 'p3p-tools');
         jw.style.cssText = 'flex-wrap:wrap;gap:4px';
         JOBS.forEach(function (j) {
           const d = jobDef(j);
-          const has = wss.some(function (w) { return w.job === j; });
-          const b = el('button', 'p3p-tab' + (pickWsJob === j ? ' on' : ''), d.icon + ' ' + d.name + (has ? ' ✅' : ''));
-          b.style.cssText = 'font-size:11px;padding:5px 8px' + (has ? ';opacity:.55' : '');
+          const cnt = wss.filter(function (w) { return w.job === j; }).length;
+          const b = el('button', 'p3p-tab' + (pickWsJob === j ? ' on' : ''), d.icon + ' ' + d.name + (cnt ? ' (' + cnt + '개)' : ''));
+          b.style.cssText = 'font-size:11px;padding:5px 8px';
           b.dataset.wsjob = j;
-          b.onclick = function () {
-            if (has) return toast(d.name + ' 작업장은 이미 있어요 — 친구 창에서 「친구 모으기」를 누르면 돼요');
-            pickWsJob = j; draw();
-          };
+          b.onclick = function () { pickWsJob = j; draw(); };
           jw.appendChild(b);
         });
         body.appendChild(jw);
@@ -54542,7 +54539,7 @@ window.ITEMART = (function () {
         body.appendChild(el('div', 'p3p-sec', '③ 집 모양 고르기 — 건축에 있는 집 모양 중에서'));
         drawStyleGrid('ws');
         const stW = facilityStyleOf(pickWsStyle);
-        body.appendChild(el('div', 'p3p-note', '고른 조건: <b>' + (pickWsJob ? jobDef(pickWsJob).icon + ' ' + jobDef(pickWsJob).name + ' 작업장' : '특기 미선택') + ' · ' + esc(dormTypeText(pickWsType)) + '</b> · 고른 모양: <b>' + (stW ? stW.name : '-') + '</b><br>기본 실내: 제작대 4개 · 원재료 수납장 4개 · 가공품 수납장 4개. 특기·속성에 맞는 친구만 이 작업장을 쓸 수 있어요.'));
+        body.appendChild(el('div', 'p3p-note', '고른 조건: <b>' + (pickWsJob ? jobDef(pickWsJob).icon + ' ' + jobDef(pickWsJob).name + ' 작업장' : '특기 미선택') + ' · ' + esc(dormTypeText(pickWsType)) + '</b> · 고른 모양: <b>' + (stW ? stW.name : '-') + '</b><br>기본 실내: 제작대 4개 · 원재료 수납장 4개 · 가공품 수납장 4개. 특기·속성에 맞는 친구만 이 작업장을 쓸 수 있고, 🧺 분류하기 작업장은 분류·채집·제작·가공 친구가 함께 써요. 종류는 한 번 정하면 바뀌지 않아요.'));
         const bw = el('button', 'btn primary wide', pickWsJob ? ('🏭 ' + jobDef(pickWsJob).name + ' 작업장 짓기 — 도면 배치') : '🏭 먼저 어떤 특기의 작업장인지 골라요');
         bw.id = 'p3-ws-build';
         bw.disabled = !pickWsJob;
@@ -54555,7 +54552,7 @@ window.ITEMART = (function () {
             wsCfg(w);
             const slots = (((PS.stock || {})['ws:' + w.id]) || []).length;
             const row = el('div', 'p3p-row'); row.dataset.ws = w.id;
-            row.innerHTML = '<span class="ic">🏭</span><div class="tx"><b>' + esc(w.name) + (w.styleName ? ' <span style="font-size:11px;color:#7A6A8A">' + esc(w.styleName) + '</span>' : '') + '</b><small>' + esc(wsConditionShort(w)) + ' · 제작대 ' + wsCraftJobList(w).length + '/' + wsBenchCount(w.id) + '개 · 보관함 ' + slots + '/' + WS_STOCK_CAP + '칸</small></div><button class="p3p-buy">관리</button>';
+            row.innerHTML = '<span class="ic">🏭</span><div class="tx"><b>' + esc(wsLabel(w)) + (w.styleName ? ' <span style="font-size:11px;color:#7A6A8A">' + esc(w.styleName) + '</span>' : '') + '</b><small>' + esc(wsConditionShort(w)) + ' · 제작대 ' + wsCraftJobList(w).length + '/' + wsBenchCount(w.id) + '개 · 보관함 ' + slots + '/' + WS_STOCK_CAP + '칸</small></div><button class="p3p-buy">관리</button>';
             row.querySelector('button').addEventListener('click', function () { FAC_INFO = { kind: 'workshop', id: w.id }; openPanel('facinfo'); });
             wl.appendChild(row);
           });
@@ -54937,11 +54934,11 @@ window.ITEMART = (function () {
     const wl = el('div', 'p3p-list');
     wss.forEach(function (w) {
       wsCfg(w);
-      const mates = list.filter(function (f) { return wsMatch(w, f.mon) && (f.job === w.job || (w.job === 'sort' && f.job === 'gather')); });
+      const mates = list.filter(function (f) { return wsMatch(w, f.mon) && (f.job === w.job || wsOpenExtra(w, f.mon)); });
       const here = hiredList().filter(function (f) { return f.ws === w.id && wsMatch(w, f.mon); }).length;
       const row = el('div', 'p3p-row');
       row.dataset.ws = w.id;
-      row.innerHTML = '<span class="ic">🏭</span><div class="tx"><b>' + esc(w.name) + '</b><small>' +
+      row.innerHTML = '<span class="ic">🏭</span><div class="tx"><b>' + esc(wsLabel(w)) + '</b><small>' +
         esc(wsConditionShort(w)) + ' 조건 · 이 작업장에 모인 친구 ' + here + '명 · 제작대 ' + wsCraftJobList(w).length + '/' + wsBenchCount(w.id) +
         ' · 위치 ' + w.tx + ',' + w.ty + '</small></div><button class="p3p-buy">친구 모으기</button>';
       row.querySelector('button').addEventListener('click', function () {
@@ -54957,7 +54954,6 @@ window.ITEMART = (function () {
     const bw = el('div', 'p3p-tools');
     bw.style.cssText = 'flex-wrap:wrap;gap:4px';
     ['sort', 'gather', 'mine', 'craft', 'cook', 'fish', 'water', 'care'].forEach(function (j) {
-      if ((PS.workshops || []).some(function (w) { return w.job === j; })) return;
       const b = el('button', 'p3p-tab', '🏭 ' + jobDef(j).name + ' 작업장 짓기');
       b.style.cssText = 'font-size:11px;padding:5px 8px';
       b.onclick = function () { buildFacility('workshop', j); };
@@ -55135,7 +55131,7 @@ window.ITEMART = (function () {
     (PS.workshops || []).forEach(function (w) {
       wsCfg(w);
       const _wm = wsMatch(w, f.mon);
-      const b = el('button', 'p3p-tab' + (f.ws === w.id ? ' on' : ''), '🏭 ' + w.name + ' (' + wsConditionShort(w) + ')' + (_wm ? '' : ' 🔒'));
+      const b = el('button', 'p3p-tab' + (f.ws === w.id ? ' on' : ''), '🏭 ' + wsLabel(w) + ' (' + wsConditionShort(w) + ')' + (_wm ? '' : ' 🔒'));
       b.style.cssText = 'font-size:11px;padding:4px 8px' + (_wm ? '' : ';opacity:.45');
       b.dataset.wsb = w.id;
       b.onclick = function () {
@@ -55145,7 +55141,7 @@ window.ITEMART = (function () {
       sw.appendChild(b);
     });
     body.appendChild(sw);
-    body.appendChild(el('div', 'p3p-note', '🔒 작업장은 그 건물의 <b>특기·속성 조건</b>에 맞는 친구만 쓸 수 있어요. 가공은 작업장의 <b>🛠️ 제작대 가공 현황</b>에서 「가공 맡기기」로 지정한 친구만 해요.'));
+    body.appendChild(el('div', 'p3p-note', '🔒 작업장은 그 건물의 <b>특기·속성 조건</b>에 맞는 친구만 쓸 수 있어요(🧺 분류하기 작업장은 분류·채집·제작·가공 친구가 함께 써요). 작업장 종류는 한 번 정해지면 바뀌지 않아요. 가공은 작업장의 <b>🛠️ 제작대 가공 현황</b>에서 「가공 맡기기」로 지정한 친구만 해요.'));
     if (!(PS.workshops || []).length) {
       const bws = el('button', 'btn wide', '🏭 이 특기 작업장 짓기 — ' + jobDef(f.job).name);
       bws.onclick = function () { buildFacility('workshop', f.job); };
@@ -55766,6 +55762,14 @@ window.ITEMART = (function () {
     if (rec.job !== 'any' && FRIEND_JOBS[rec.job]) rec.name = jobDef(rec.job).name + ' 작업장';
     return rec;
   }
+  /* 99차 — 같은 종류의 작업장을 여러 채 지을 수 있어서, 목록에서는 '분류하기 작업장 1호 · 2호'처럼 번호를 붙여 구분한다 */
+  function wsLabel(w) {
+    if (!w) return '';
+    wsCfg(w);
+    const same = (PS.workshops || []).filter(function (x) { return x && x.job === w.job; });
+    if (same.length <= 1) return w.name;
+    return w.name + ' ' + (same.indexOf(w) + 1) + '호';
+  }
   function dormJobText(job) { return job === 'any' ? '전체 특기' : (jobDef(job).icon + ' ' + jobDef(job).name); }
   function dormTypeText(tp) { return tp === 'any' ? '전체 속성' : (tp + ' 속성'); }
   function dormConditionShort(rec) {
@@ -55780,13 +55784,13 @@ window.ITEMART = (function () {
   }
   function wsConditionShort(ws) {
     wsCfg(ws);
-    /* 94차 — 분류하기 작업장은 분류하기 + 채집 친구가 함께 쓴다 */
-    const j = (ws.job && ws.job !== 'any') ? (ws.job === 'sort' ? jobDef(ws.job).name + '·채집' : jobDef(ws.job).name) : '전체';
+    /* 94차 — 분류하기 작업장은 분류하기 + 채집 친구가 함께 쓴다 · 99차 — 제작·가공 친구도 함께 쓴다 */
+    const j = (ws.job && ws.job !== 'any') ? (ws.job === 'sort' ? jobDef(ws.job).name + '·채집·가공' : jobDef(ws.job).name) : '전체';
     return j + (ws.type === 'any' ? '' : ('·' + ws.type));
   }
   function wsConditionText(ws) {
     wsCfg(ws);
-    const j = (ws.job && ws.job !== 'any') ? (jobDef(ws.job).icon + ' ' + (ws.job === 'sort' ? jobDef(ws.job).name + '·채집' : jobDef(ws.job).name)) : '전체 특기';
+    const j = (ws.job && ws.job !== 'any') ? (jobDef(ws.job).icon + ' ' + (ws.job === 'sort' ? jobDef(ws.job).name + '·채집·가공' : jobDef(ws.job).name)) : '전체 특기';
     return j + ' · ' + dormTypeText(ws.type);
   }
   function monTypesCanon(mon) { return (monTypeOf(mon) || []).map(typeCanon); }
@@ -55803,14 +55807,15 @@ window.ITEMART = (function () {
     return '';
   }
   /* 94차 — 분류하기 작업장은 특기 '분류' 친구 외에, 분류할 물품을 모아 오는 '채집' 친구도 함께 쓴다
-     (사용자: "분류하기 작업장은 해당 물품 채집 포켓몬도 같이 사용하게 해주고") */
+     (사용자: "분류하기 작업장은 해당 물품 채집 포켓몬도 같이 사용하게 해주고")
+     99차 — 채집한 재료를 가공하는 '제작·가공' 친구도 함께 쓴다 (사용자: "분류랑 채집,가공이 같이 쓸 있게 바꿔줘") */
   function wsOpenExtra(ws, mon) {
     if (!ws) return false;
     wsCfg(ws);
     if (ws.job !== 'sort') return false;
     const f = friendRec(mon);
-    if (f) return f.job === 'gather' || f.job === 'sort';
-    return jobAllowed(mon, 'gather');       /* 채용 전·미배정이면 채집 일 자격으로 본다 */
+    if (f) return f.job === 'sort' || f.job === 'gather' || f.job === 'craft';
+    return jobAllowed(mon, 'gather') || jobAllowed(mon, 'craft');   /* 채용 전·미배정이면 채집·가공 일 자격으로 본다 */
   }
   function wsMatch(ws, mon) {
     if (!ws) return false; wsCfg(ws);
@@ -55821,7 +55826,7 @@ window.ITEMART = (function () {
   function wsMatchReason(ws, mon) {
     wsCfg(ws);
     if (ws.job && ws.job !== 'any' && !jobAllowed(mon, ws.job) && !wsOpenExtra(ws, mon)) {
-      return '특기 조건이 맞지 않아요 (' + (ws.job === 'sort' ? '🧺 분류하기·🌿 채집 친구용' : (jobDef(ws.job).icon + ' ' + jobDef(ws.job).name + ' 친구용')) + ')';
+      return '특기 조건이 맞지 않아요 (' + (ws.job === 'sort' ? '🧺 분류하기·🌿 채집·🛠️ 제작·가공 친구용' : (jobDef(ws.job).icon + ' ' + jobDef(ws.job).name + ' 친구용')) + ')';
     }
     if (ws.type !== 'any' && monTypesCanon(mon).indexOf(ws.type) < 0) return ws.type + ' 속성 친구만 쓸 수 있어요 (' + (monTypesCanon(mon).join('·') || '속성 없음') + ')';
     return '';
@@ -56357,13 +56362,15 @@ window.ITEMART = (function () {
           job: (job && job !== 'rest' && job !== 'any') ? job : 'any', type: (ext.type && ext.type !== 'any') ? ext.type : 'any',
           cap: Math.max(1, Math.min(FACILITY_DEF.dormBeds, (ext.cap | 0) || FACILITY_DEF.dormBeds)), guests: [],
           color: st ? st.color : '#EFE8F7', roof: st ? st.roof : '#7C6BB0', shape: st ? st.shape : 'gable', style: st ? st.id : '', styleName: st ? st.name : '' }
-      : { id: 'ws' + Date.now(), kind: 'workshop', job: job, type: (ext.type && ext.type !== 'any') ? ext.type : 'any', name: jobDef(job).name + ' 작업장', tx: bx, ty: by, w: w, h: h,
+      : { id: 'ws' + Date.now(), kind: 'workshop', job: job, jobLocked: true, type: (ext.type && ext.type !== 'any') ? ext.type : 'any', name: jobDef(job).name + ' 작업장', tx: bx, ty: by, w: w, h: h,
           color: st ? st.color : '#F0E6D2', roof: st ? st.roof : '#8A6A4A', shape: st ? st.shape : 'box', style: st ? st.id : '', styleName: st ? st.name : '' };
     if (kind === 'dorm') { dormCfg(rec); if (!PS.dorms) PS.dorms = []; PS.dorms.push(rec); }
     else { wsCfg(rec); if (!PS.workshops) PS.workshops = []; PS.workshops.push(rec); wsCabArrs(rec.id); wsCraftState(rec.id); }
     facilityApply(rec);
     ZCACHE.sig = '';
     saveState();
+    /* 99차 — 건축(재료·코인 소모)은 중요 행동이라 바로 기기에 저장한다 */
+    try { commitState(); } catch (eCS) { }
     try { SND.win && SND.win(); } catch (e) { }
     toast((kind === 'dorm'
       ? '🛏️ ' + rec.name + ' 완성! — ' + dormConditionShort(rec) + ' · 정원 ' + rec.cap + '명 · 기본 침대 ' + rec.cap + '개'
@@ -56411,8 +56418,7 @@ window.ITEMART = (function () {
       if ((PS.dorms || []).length >= FACILITY_DEF.dormMax) return toast('기숙사는 ' + FACILITY_DEF.dormMax + '채까지 지을 수 있어요');
     } else {
       if (!job || job === 'rest') return toast('어떤 특기의 작업장인지 골라 주세요');
-      if ((PS.workshops || []).some(function (w) { return w.job === job; }))
-        return toast(jobDef(job).name + ' 작업장은 이미 있어요 — 친구를 그 작업장에 모으면 돼요');
+      /* 99차 — 작업장은 종류별로 여러 채 지을 수 있다 (사용자: "작업장을 종류별로 여러개 지을꺼니까") */
     }
     /* 90차 — 집 모양(스타일)을 아직 고르지 않았으면 먼저 고르게 한다 */
     if (!styleId) {
@@ -56706,8 +56712,6 @@ window.ITEMART = (function () {
       if (!chk.ok) { toast('재료가 부족해요 — ' + chk.miss.join(', ')); return; }
       if (fk === 'dorm') {
         if ((PS.dorms || []).length >= FACILITY_DEF.dormMax) { toast('기숙사는 ' + FACILITY_DEF.dormMax + '채까지 지을 수 있어요'); return; }
-      } else if ((PS.workshops || []).some(function (w) { return w.job === job; })) {
-        toast(jobDef(job).name + ' 작업장은 이미 있어요'); return;
       }
       facilityCostPay(fk);
       const rec = makeFacilityAt(fk, job, bx, bz, BP.styleId, { type: BP.facType, cap: BP.facCap });
@@ -64494,7 +64498,7 @@ window.ITEMART = (function () {
         '· <b>메인섬 야외에서만</b> 할 수 있어요 — <b>실내</b>에서는 안내소의 로이가 <b>「🚪 밖으로 나가서 공사하기」</b>로 밖으로 안내하고(누르면 밖으로 나가 공사 창이 열려요), <b>서브섬(바깥섬)</b>에서는 「메인섬에서만 이용할 수 있어요」라고 알려 줘요.<br>' +
         '· ⛰️ <b>토목공사</b> — 내 앞 3×3칸의 물↔땅, 절벽↔평지, 바닥재(잔디·흙·모래·돌길)를 바꿔요(레벨 해금).<br>' +
         '· 🏠 <b>건축</b> — 별·하트·버섯·구름 같은 모양의 집을 짓고(재료+문제 1개), 가까운 건물의 증축·외형·색·염료 칠을 해요. 집은 <b>확장</b>해 계단으로 2·3층, 지하 창고까지 써요.<br>' +
-        '· 🛏️ <b>기숙사</b>(나무 8·돌 4·코인 300 · 침대 8개 · 최대 3채) · 🏭 <b>작업장</b>(나무 6·돌 6·코인 300 · 특기마다 1채) — <b>건축에 있는 집 모양(스타일) 27종 중에서</b> 외관을 고르고, <b>학습 문제 1개</b>를 맞히면 열리는 <b>도면 배치 모드</b>(초록/빨간 격자)에서 방향 버튼으로 자리를 잡아 「✅ 여기에 짓기」로 지어요. 재료·코인·제한 조건은 그대로예요.<br>' +
+        '· 🛏️ <b>기숙사</b>(나무 8·돌 4·코인 300 · 침대 8개 · 최대 3채) · 🏭 <b>작업장</b>(나무 6·돌 6·코인 300 · 종류별로 여러 채) — <b>건축에 있는 집 모양(스타일) 27종 중에서</b> 외관을 고르고, <b>학습 문제 1개</b>를 맞히면 열리는 <b>도면 배치 모드</b>(초록/빨간 격자)에서 방향 버튼으로 자리를 잡아 「✅ 여기에 짓기」로 지어요. 재료·코인·제한 조건은 그대로예요.<br>' +
         '· 🏠 꾸밀 수 있는 집(우리 집·포켓몬 이웃 집) 안에서는 포켓몬이 가까이 있으면 가구 옮기기·방 꾸미기보다 <b>포켓몬 대화</b>가 먼저 잡혀요.<br><br>' +
         '<b>🏗️ 건물 옮기기 · 철거 (Lv.30)</b><br>' +
         '· <b>Lv.30</b>부터 안내소·지도(🗺️)의 <b>「🏗️ 건물 옮기기」</b>로 메인섬 건물을 <b>한 번에 하나씩</b> 옮길 수 있어요.<br>' +
@@ -64640,7 +64644,7 @@ window.ITEMART = (function () {
         '2. <b>재료</b>를 확인해요 — 🪵 나무 <b>6</b> + 🪨 돌 <b>6</b> + 🪙 <b>300</b> (나무=나무 흔들기·베기, 돌=바위 캐기).<br>' +
         '3. <b>학습문제</b>를 맞히면 <b>도면 배치 모드</b>가 열려요 — <b>초록 바닥(지을 수 있음) / 빨간 바닥(못 지음)</b>을 보며 방향 버튼·탭으로 자리를 옮기고 <b>「✅ 여기에 짓기」</b>로 확정해요.<br>' +
         '4. <b>「친구 모으기」</b>를 누르면 그 특기 친구들이 모두 그 작업장으로 모여요.<br>' +
-        '· 문제를 틀리거나 재료가 부족하면 공사가 시작되지 않아요. 작업장은 특기마다 1채예요. <b>보관함</b>이 함께 생기고 <b>60칸 · 같은 재료 1칸당 최대 99개</b>까지 쌓여요(60칸이 가득 차면 그 자리에 더미).<br><br>' +
+        '· 문제를 틀리거나 재료가 부족하면 공사가 시작되지 않아요. 작업장은 같은 종류로 여러 채 지을 수 있어요 — 한 번 지은 작업장의 종류는 바뀌지 않아요. <b>보관함</b>이 함께 생기고 <b>60칸 · 같은 재료 1칸당 최대 99개</b>까지 쌓여요(60칸이 가득 차면 그 자리에 더미).<br><br>' +
 
         '<b>⑤ 기숙사(쉬는 숙소) 만들기 — 집 모양 고르기 + 재료 + 문제 + 도면 배치</b><br>' +
         '· 메인섬 야외 <b>🧱 토목·건축 → 🛏️ 기숙사</b> 탭(또는 친구 창의 <b>「🛏️ 기숙사 짓기」</b>) — 🪵 나무 <b>8</b> + 🪨 돌 <b>4</b> + 🪙 <b>300</b>을 내고 <b>집 모양(스타일)</b>을 고른 뒤 <b>학습문제</b>를 맞히면 <b>도면 배치 모드</b>에서 원하는 자리에 지어요(침대 8개 · 3채까지 · 24침대 · 메인섬 야외 전용).<br>' +
@@ -64651,7 +64655,7 @@ window.ITEMART = (function () {
         '<b>⑤-2 집처럼 드나들고 꾸미기 · 작업장 수납장 8개 · 제작대 가공</b><br>' +
         '· 지은 <b>기숙사 · 작업장 · 내가 지은 건물</b>은 문 앞에서 <b>「들어가기」</b>로 <b>집처럼 실내에 들어가 가구를 놓고 옮기고 돌릴 수 있어요</b>(문의 「나가기」로 원래 자리 복귀).<br>' +
         '· <b>기숙사</b>는 <b>특기 · 속성 · 정원</b>을 정해 짓고, 정원만큼 <b>기본 침대</b>가 놓여요(기본 침대는 옮기기·돌리기만 되고 가방에 넣을 수 없어요). 조건이 맞는 채용 친구만 정원까지 배정되고, 밤이 되면 배정된 친구가 <b>실내 침대에서 쉬는 모습</b>이 보여요.<br>' +
-        '· <b>작업장</b>도 <b>특기 · 속성</b>이 맞는 친구만 쓸 수 있고, 실내에 <b>제작대 4개</b>와 <b>수납장 8개(원재료 4 · 가공품 4)</b>가 있어요. 제작대를 더 놓거나 치우면 개수가 바로 바뀌어요.<br>' +
+        '· <b>작업장</b>은 <b>특기 · 속성</b>이 맞는 친구만 쓸 수 있고(🧺 <b>분류하기 작업장</b>은 분류·채집·제작·가공 친구가 함께 써요), 종류는 한 번 정해지면 바뀌지 않아요. 실내에 <b>제작대 4개</b>와 <b>수납장 8개(원재료 4 · 가공품 4)</b>가 있어요. 제작대를 더 놓거나 치우면 개수가 바로 바뀌어요.<br>' +
         '· <b>수납장</b>은 각각 열어 칸을 보고 재료를 넣거나 꺼낼 수 있어요(여는 동안 문·뚜껑이 열리고 닫으면 닫혀요). <b>분류하기</b>처럼 친구마다 <b>「가공 맡기기」</b>로 만들 것을 고르면 제작대에서 원재료를 가공해 <b>가공품 수납장</b>에 쌓여요. 제작대가 <b>4/4로 가득 차면</b> 더 맡길 수 없어요.<br>' +
         '· 가방·수납장·작업장 수납장 칸은 <b>길게 눌러 끌어다 놓으면</b> 순서가 바뀌고(같은 물건은 합쳐져요), 짧게 누르면 원래 쓰던 기능이 열려요. 수납장은 탭을 고른 뒤 그 탭 안에서 순서가 바뀌어요.<br>' +
         '· 건물·가구·수납장·제작대·침대·석판·나무·바위·포켓몬은 <b>몸으로 뚫고 지나갈 수 없어요</b>. 채집으로 나무·바위가 사라지면 그 자리를 바로 지나갈 수 있어요.<br><br>' +
@@ -65259,12 +65263,28 @@ window.ITEMART = (function () {
   }
   function setWsCondition(rec, patch) {
     wsCfg(rec);
-    if (patch.job != null) rec.job = patch.job;
+    /* 99차 — 작업장 종류(job)는 한 번 정해지면 바뀌지 않는다.
+       · 새로 지은 작업장은 jobLocked:true — 종류 변경 불가.
+       · 이 업데이트 전에 이미 있던 옛 작업장(jobLocked 없음)만 종류를 딱 한 번 바꿀 수 있고, 바꾸는 순간 잠긴다.
+       · 속성(type)은 지금처럼 바꿀 수 있다. */
+    if (patch.job != null && patch.job !== rec.job) {
+      if (rec.jobLocked) { toast('🔒 한 번 정해진 작업장 종류는 바뀌지 않아요'); return false; }
+      rec.job = patch.job;
+      rec.jobLocked = true;
+    }
     if (patch.type != null) rec.type = patch.type;
+    wsCfg(rec);
     let n = 0;
     hiredList().forEach(function (f) { if (f.ws === rec.id && !wsMatch(rec, f.mon)) { f.ws = ''; wsCraftUnassign(rec, f.mon, true); n++; } });
     if (n) toast('🏭 조건이 바뀌어 맞지 않는 친구 ' + n + '명의 배정을 풀었어요');
+    /* 99차 — 바뀐 이름·조건을 건물 밖 이름판·조건 간판에도 즉시 반영한다 (집 실내에 있을 때는 판을 안 닫게 건물만 다시 세운다) */
+    try {
+      const b = (W.buildings || []).find(function (x) { return x.id === rec.id; }); if (b) b.name = rec.name;
+      if (INT.open && INT.id === 'home') { (W.buildings || []).forEach(function (x) { x._occBox = null; }); buildBuildings(); buildSolids(); }
+      else rebuildBuildings();
+    } catch (eRB) { }
     saveState();
+    try { commitState(); } catch (eCS) { }
     return true;
   }
   function panelFacInfo(body) {
@@ -65278,7 +65298,7 @@ window.ITEMART = (function () {
     if (!info) { body.appendChild(el('div', 'p3p-empty', '기숙사나 작업장 안, 또는 건물 앞에서 열어 주세요.')); return; }
     const rec = info.rec;
     const tag = info.kind === 'dorm' ? '🛏️' : '🏭';
-    body.appendChild(el('div', 'p3p-info', tag + ' <b>' + esc(rec.name) + '</b>' + (info.kind === 'dorm'
+    body.appendChild(el('div', 'p3p-info', tag + ' <b>' + esc(info.kind === 'dorm' ? rec.name : wsLabel(rec)) + '</b>' + (info.kind === 'dorm'
       ? ' — ' + esc(dormConditionText(rec)) + ' · 정원 <b>' + rec.cap + '명</b> · 기본 침대 <b>' + rec.cap + '개</b> · 배정 <b>' + dormValidGuests(rec).length + '/' + rec.cap + '명</b>'
       : ' — ' + esc(wsConditionText(rec)) + ' · 제작대 <b>사용 중 ' + wsCraftJobList(rec).length + '/' + wsBenchCount(rec.id) + '개</b> · 수납장 <b>8개</b> (원재료 4 · 가공품 4)')));
     if (info.kind === 'dorm') {
@@ -65334,15 +65354,28 @@ window.ITEMART = (function () {
     } else {
       wsCfg(rec);
       body.appendChild(el('div', 'p3p-note', '제작대는 <b>가공 맡기기</b>로 지정된 친구만 사용해요. 원재료는 왼쪽 원재료 수납장 4개, 결과는 오른쪽 가공품 수납장 4개에 쌓여요.'));
-      body.appendChild(el('div', 'p3p-sec', '① 이 작업장의 특기'));
-      const jw = el('div', 'p3p-tools'); jw.style.cssText = 'flex-wrap:wrap;gap:4px';
-      [['any', '✨ 전체 특기']].concat(DORM_JOBS.map(function (j) { return [j, jobDef(j).icon + ' ' + jobDef(j).name]; })).forEach(function (jd) {
-        const b = el('button', 'p3p-tab' + ((rec.job || 'any') === jd[0] ? ' on' : ''), jd[1]);
-        b.style.cssText = 'font-size:11px;padding:5px 8px'; b.dataset.wsjob = jd[0];
-        b.onclick = function () { if (setWsCondition(rec, { job: jd[0] })) facRebuildAndShow(); };
-        jw.appendChild(b);
-      });
-      body.appendChild(jw);
+      /* 99차 — 작업장 종류(특기)는 한 번 정해지면 바뀌지 않는다(읽기 전용 배지).
+         이 업데이트 전에 이미 있던 옛 작업장(jobLocked 없음)만 종류를 딱 한 번 바꿀 수 있다. */
+      body.appendChild(el('div', 'p3p-sec', '① 이 작업장의 특기 (고정)'));
+      if (rec.jobLocked) {
+        const lock = el('div', 'p3p-note'); lock.id = 'p3-ws-job-lock'; lock.dataset.wsjobfixed = rec.job || 'any';
+        lock.style.cssText = 'background:#F2F4F8;border:1px solid #C9D2E0;border-radius:10px;font-weight:800;color:#3A4A62';
+        lock.innerHTML = '🔒 ' + esc(wsConditionText(rec)) + ' — 한 번 정해진 작업장 종류는 바뀌지 않아요.<br><small>다른 종류의 작업장이 필요하면 새로 지어 주세요.</small>';
+        body.appendChild(lock);
+      } else {
+        const old = el('div', 'p3p-note'); old.id = 'p3-ws-job-old';
+        old.style.cssText = 'background:#FFF6E0;border:1px solid #E8CFA0;border-radius:10px;font-weight:700;color:#6A4A1A';
+        old.innerHTML = '🔓 예전에 지은 작업장이에요 — 종류를 <b>딱 한 번</b> 바꿀 수 있고, 바꾸면 잠겨요.';
+        body.appendChild(old);
+        const jw = el('div', 'p3p-tools'); jw.style.cssText = 'flex-wrap:wrap;gap:4px';
+        [['any', '✨ 전체 특기']].concat(DORM_JOBS.map(function (j) { return [j, jobDef(j).icon + ' ' + jobDef(j).name]; })).forEach(function (jd) {
+          const b = el('button', 'p3p-tab' + ((rec.job || 'any') === jd[0] ? ' on' : ''), jd[1]);
+          b.style.cssText = 'font-size:11px;padding:5px 8px'; b.dataset.wsjob = jd[0];
+          b.onclick = function () { if (setWsCondition(rec, { job: jd[0] })) facRebuildAndShow(); };
+          jw.appendChild(b);
+        });
+        body.appendChild(jw);
+      }
       body.appendChild(el('div', 'p3p-sec', '② 이 작업장의 속성'));
       const tw = el('div', 'p3p-tools'); tw.style.cssText = 'flex-wrap:wrap;gap:4px';
       [['any', '✨ 전체 속성']].concat(DORM_TYPES.map(function (t) { return [t, t]; })).forEach(function (td) {
