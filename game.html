@@ -14117,14 +14117,15 @@ function sha256Hex(str){
       }
 
       /* 97차 — 과목 선택을 뿌요&테트리스와 같은 모양으로: 전과목 섞기 + 개별 과목 7개(+ 한자 급수 선택)
-         · 버튼은 전과목까지 모두 같은 크기(균일 그리드) · 학년·문제 난이도는 게임 랜드 전체 설정 그대로 */
+         · 버튼은 전과목까지 모두 같은 크기(균일 그리드) · 학년·문제 난이도는 게임 랜드 전체 설정 그대로
+         · 2026-12-25 — 한자 급수는 뿌요&테트리스처럼 과목 선택 화면(여기)에만 둔다. 안쪽 모드 선택 화면의 중복 칩은 제거 */
       html += '<div class="sw-sec"><b>과목을 골라 모험하기</b><span class="cnt">전과목 섞기 + 7과목</span><span class="line"></span></div>';
       html += '<div class="sw-grid subj-grid">';
       [S.MIXSUB].concat(S.SUBJECTS).forEach(function (su) {
         const isMix = su.id === 'mix';
         const best = st.best[su.id] || 0;
         const bestTxt = best ? '최고 ' + best + '점' : '첫 도전';
-        const hanjaTxt = su.hanja ? (st.hanjaLevel ? (st.hanjaLevel === 'all' ? '전체 급수' : S.hanjaLevelName(st.hanjaLevel)) : '급수 선택') : '';
+        const hanjaTxt = su.hanja ? ((!st.hanjaLevel || st.hanjaLevel === 'all') ? '전체 급수' : S.hanjaLevelName(st.hanjaLevel)) : '';
         html += '<button class="sw-tile subj ' + (subjClass[su.id] || '') + '" data-sub="' + su.id + '">' +
           '<span class="em">' + (isMix ? subjChips(S.MIXSUB.subs, 'g3') : subjChips([su.id])) + '</span>' +
           '<div class="nm">' + (isMix ? '전과목 섞기' : su.name) + (hanjaTxt ? ' <span class="hanja-lv">' + esc(hanjaTxt) + '</span>' : '') + '</div>' +
@@ -14210,6 +14211,10 @@ function sha256Hex(str){
         poko: { cls: 'k-poko', tag: '🏡 LIFE SIM', col: 'linear-gradient(135deg,#45B564,#2E8C4A)', gid: 'poko' }
       };
       const modes = s.modes.filter(function (m) { return m.kind === 'tera' || m.kind === 'poko'; });
+      /* 2026-12-25 — 한자 급수 선택은 뿌요&테트리스처럼 과목 선택(홈) 화면에만 둔다.
+         여기(모드 선택)에 중복으로 있던 급수 칩을 없앴고, 급수가 비어 있으면 전체 급수로 시작한다. */
+      if (s.hanja && !st.hanjaLevel) { st.hanjaLevel = 'all'; S.save(); }
+      const hanjaGradeTxt = s.hanja ? (st.hanjaLevel === 'all' ? '전체 급수' : S.hanjaLevelName(st.hanjaLevel)) : '';
 
       let html = '<div class="sw-modes">';
       html += '<div class="sw-modebar"><button class="sw-back" id="mdHome"><span class="ar" aria-hidden="true">‹</span>과목 선택</button>' +
@@ -14218,25 +14223,15 @@ function sha256Hex(str){
         '<div class="badge" style="background:' + s.color + '">' +
         (s.subs ? subjChips(s.subs, 'g2') : s.emoji) + '</div>' +
         '<div><h2>' + s.name + ' 모험</h2>' +
-        '<div class="sub">' + esc(S.levelLabel()) + ' · 2가지 게임 모드 — 바이올렛 · 포코피아</div></div></div>';
-
-      if (s.hanja) {
-        html += '<div class="sw-sec" style="margin-top:0"><b>한자 급수</b><span class="line"></span></div>';
-        html += '<div class="sw-gradechips">';
-        (window.DATA.hanja.levels).forEach(function (lv) {
-          html += '<button class="sw-chip ' + (st.hanjaLevel === lv.id ? 'on' : '') + '" data-hl="' + lv.id + '">' + lv.name + '</button>';
-        });
-        html += '</div>';
-      }
+        '<div class="sub">' + esc(S.levelLabel()) + ' · 2가지 게임 모드 — 바이올렛 · 포코피아' + (s.hanja ? ' · 한자 ' + esc(hanjaGradeTxt) : '') + '</div></div></div>';
 
       modes.forEach(function (m, i) {
         const key = sid + ':' + m.id;
         const best = (st.modeBest && st.modeBest[key]) || 0;
-        const locked = s.hanja && !st.hanjaLevel;
         const sy = STYLE[m.kind] || STYLE.tera;
         const _gid = sy.gid;
         const _over = !!(window.GAMETIME && GAMETIME.over(_gid));
-        html += '<button class="sw-mode-card mode-card ' + sy.cls + (_over ? ' over' : '') + '" data-mode="' + m.id + '" data-gid="' + _gid + '"' + (locked ? ' disabled' : '') + '>' +
+        html += '<button class="sw-mode-card mode-card ' + sy.cls + (_over ? ' over' : '') + '" data-mode="' + m.id + '" data-gid="' + _gid + '">' +
           '<div class="preview"><span class="pt">' + sy.tag + '</span>' +
           '<div class="art">' + (p ? P.art(p.id) : '') + '</div></div>' +
           '<div class="info">' +
@@ -14247,7 +14242,7 @@ function sha256Hex(str){
       });
 
       html += '<div class="sw-hintbar"><span class="sw-diffchip" style="cursor:default">문제 난이도 · ' + esc(S.diffLabel()) + '</span>' +
-        '<span>학년·문제 난이도는 게임 랜드 전체 설정에서만 바꿔요 · 문제는 매번 새로 섞여요</span></div>';
+        '<span>' + (s.hanja ? '한자 급수는 과목 선택 화면에서 바꿔요 · ' : '') + '학년·문제 난이도는 게임 랜드 전체 설정에서만 바꿔요 · 문제는 매번 새로 섞여요</span></div>';
       html += '<div class="sw-hint"><span><i class="sw-key a">A</i>플레이</span><span><i class="sw-key b">B</i>뒤로</span></div>';
       html += '</div>';
 
@@ -14256,17 +14251,8 @@ function sha256Hex(str){
       if (mh) mh.addEventListener('click', function () { SND.tap(); UI.go('home'); });
       const mld = $('#mdLand');
       if (mld) mld.addEventListener('click', function () { SND.tap(); UI.go('land'); });
-      $$('#scr-modes .hanja-levels button, #scr-modes [data-hl]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          SND.tap();
-          st.hanjaLevel = b.dataset.hl;
-          S.save();
-          UI.renderModes(sid);
-        });
-      });
       $$('#scr-modes .mode-card').forEach(function (b) {
         b.addEventListener('click', function () {
-          if (s.hanja && !st.hanjaLevel) { UI.toast('한자 급수를 먼저 골라 주세요'); return; }
           const _gid = b.dataset.gid;
           if (_gid && window.GAMETIME && GAMETIME.over(_gid)) {
             SND.wrong(); UI.toast('오늘은 ' + GAMETIME.names[_gid] + ' 1시간을 다 썼어요 — 내일 다시 만나요!'); return;
@@ -16522,7 +16508,12 @@ window.SEEN_TODAY = (function () {
           }
         } catch (eBank) { }
       }
-      if (sid === 'hanja') { const hj = shuffleOpts(hanjaItem(opt.hanjaLevel, gameId)); hj.subject = sid; return markToday(sid, hj); }
+      if (sid === 'hanja') {
+        /* 2026-12-25 — 급수를 인자로 넘기지 않는 호출(바이올렛·포코피아)도 저장된 한자 급수를 쓰게 한다 */
+        const hl = (opt.hanjaLevel !== undefined && opt.hanjaLevel !== '') ? opt.hanjaLevel
+          : ((window.STORE && window.STORE.state && window.STORE.state.hanjaLevel) || 'h8');
+        const hj = shuffleOpts(hanjaItem(hl, gameId)); hj.subject = sid; return markToday(sid, hj);
+      }
       if (sid === 'math' && (opt.calc || Math.random() < 0.55)) {
         let c = null;
         for (let tN = 0; tN < 6; tN++) { c = calc(tier, rnd(30)); c.tier = tier; c.subject = sid; shuffleOpts(c); if (!seenToday(sid, c)) break; }
