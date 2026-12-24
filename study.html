@@ -345,6 +345,16 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .grade-card[aria-pressed="true"] .lv{color:#dbe4ff}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2532;color:#fff;border-radius:11px;padding:10px 16px;font-size:13px;z-index:100;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);max-width:88vw}
 .store-warn{background:#fff4e6;border-bottom:1px solid #f5d9ae;color:#8a4b00;font-size:12.5px;padding:8px 16px;text-align:center}
+/* 🧪 마스터 테스트 모드 배너 (헤더 안 · 인쇄에서는 헤더와 함께 숨김) */
+.mt-bar{background:linear-gradient(90deg,#6d28d9,#9333ea);color:#fff;border-bottom:1px solid #4c1d95}
+.mt-inner{max-width:1240px;margin:0 auto;padding:7px 14px;display:flex;align-items:center;justify-content:center;gap:6px 10px;flex-wrap:wrap;text-align:center}
+.mt-text{font-size:13px;font-weight:800;letter-spacing:-.01em;line-height:1.35}
+.mt-sub{font-weight:600;font-size:11.5px;opacity:.94}
+.mt-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.mt-btn{border:1px solid rgba(255,255,255,.65);background:rgba(255,255,255,.16);color:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;line-height:1.2;font-family:inherit}
+.mt-btn:hover{background:rgba(255,255,255,.3)}
+.mt-btn.solid{background:#fff;color:#5b21b6;border-color:#fff}
+.mt-bar[hidden]{display:none!important}
 
 /* print */
 .print-only{display:none}
@@ -1146,6 +1156,7 @@ body.bb-fs-lock{overflow:hidden}
 .care-head{position:relative;padding-right:34px}
 .care-head .modal-close{position:absolute;right:-6px;top:-4px}
 @media screen and (max-width:700px){.modal .stat-box{flex:1 1 42%}.care-day{width:30px}.care-day .d{width:27px;height:27px}.hdr-inner{gap:8px;padding:8px 12px 6px}#btnGuide{padding:5px 9px}#btnGuide .gt{display:none}}
+@media screen and (max-width:700px){.mt-inner{padding:6px 10px;gap:4px 8px}.mt-text{font-size:12px}.mt-sub{display:block;font-size:11px}.mt-btn{padding:5px 10px;font-size:11.5px}}
 .care-hero .big{font-size:40px;line-height:1;filter:drop-shadow(0 6px 8px rgba(12,120,90,.18))}
 .care-hero .nm{font-size:15px;font-weight:900;color:#245a49}
 .care-hero .ti{font-size:11.5px;color:#6b8a7d}
@@ -1449,6 +1460,15 @@ body.sv-fs-lock{overflow:hidden}
 <div id="storeWarn" class="store-warn" hidden></div>
 
 <header class="app-header no-print">
+  <div id="masterTestBar" class="mt-bar" hidden>
+    <div class="mt-inner">
+      <div class="mt-text">🧪 마스터 테스트 모드 <span class="mt-sub">(재민이 기록·2주 규칙·드라이브 전송 미반영)</span></div>
+      <div class="mt-btns">
+        <button type="button" class="mt-btn" data-act="master-test-clear">테스트 기록 비우기</button>
+        <button type="button" class="mt-btn solid" data-act="master-test-exit">재민이 모드로 돌아가기</button>
+      </div>
+    </div>
+  </div>
   <div class="hdr-inner">
     <div class="brand">
       <div class="logo" aria-hidden="true">🎓</div>
@@ -2026,6 +2046,23 @@ var S = {grade:null, tab:'summary', view:{}, examId:null, progress:null};
 var storeOK = true;
 var saveTimer = null;
 
+/* ═══════════════ 🧪 마스터 테스트 모드 ═══════════════
+   세션 저장소(sessionStorage)에 표시가 있는 동안에만 켜집니다.
+   켜져 있는 동안 공부 기록·오답·2주 이력·스케줄러 공유는 모두 'test:' 가 붙은
+   저장 칸에만 읽고 씁니다. 재민이의 원래 저장 칸은 읽지도, 덮어쓰지도, 지우지도 않습니다.
+   탭(앱)을 완전히 닫으면 표시가 사라져 저절로 재민이 모드로 돌아옵니다. */
+var MASTER_TEST_FLAG = 'study.masterTest.v1';
+var MASTER_TEST_PREFIX = 'test:';
+var MASTER_TEST = (function(){ try{ return sessionStorage.getItem(MASTER_TEST_FLAG)==='1'; }catch(e){ return false; } })();
+function masterTestActive(){ return MASTER_TEST; }
+function mtKey(k){ return MASTER_TEST ? (MASTER_TEST_PREFIX + k) : k; }
+function lsGet(k){ return localStorage.getItem(mtKey(k)); }
+function lsSet(k,v){ return localStorage.setItem(mtKey(k), v); }
+function lsRemove(k){ return localStorage.removeItem(mtKey(k)); }
+function mtFreshState(){
+  return {v:DATA.version, grade:S.grade||null, tab:(S.tab==='solution'?'summary':(S.tab||'summary')), view:S.view||{}, progress:blankProgress()};
+}
+
 /* ═══════════════ 8단계 — 배움 콘텐츠 팩 합치기 · 발음 읽기 ═══════════════ */
 var STUDY_PACK = window.STUDY_PACK || null;
 function mergeStudyPack(){
@@ -2486,7 +2523,7 @@ function showStoreWarn(){
 }
 function loadState(){
   var raw=null;
-  try{ raw=localStorage.getItem(DATA_KEY); }catch(e){ storeOK=false; showStoreWarn(); }
+  try{ raw=lsGet(DATA_KEY); }catch(e){ storeOK=false; showStoreWarn(); }
   if(raw){
     try{
       var j=JSON.parse(raw);
@@ -2524,13 +2561,13 @@ function saveNow(){
   var body;
   try{ body=JSON.stringify({v:DATA.version, grade:S.grade, tab:S.tab, view:S.view, progress:S.progress}); }
   catch(e){ return; }
-  try{ localStorage.setItem(DATA_KEY, body); }
+  try{ lsSet(DATA_KEY, body); }
   catch(e){
     /* 5MB 한도 — 오래된 시험지·오답을 줄이고 다시 저장한다. */
     var p=S.progress, cnt={};
     p.exams=(p.exams||[]).filter(function(ex){ var g=ex.grade||'?'; cnt[g]=(cnt[g]||0)+1; return cnt[g]<=5; });
     if((p.wrongs||[]).length>250) p.wrongs=p.wrongs.slice(0,250);
-    try{ localStorage.setItem(DATA_KEY, JSON.stringify({v:DATA.version, grade:S.grade, tab:S.tab, view:S.view, progress:S.progress})); }
+    try{ lsSet(DATA_KEY, JSON.stringify({v:DATA.version, grade:S.grade, tab:S.tab, view:S.view, progress:S.progress})); }
     catch(e2){
       storeOK=false;
       try{ toast('기록이 너무 많아 오래된 기록을 정리했어요.'); }catch(x){}
@@ -2546,7 +2583,7 @@ function saveNow(){
 var STUDY_SHARE_KEY = 'jaemin_study_completions_v1';
 function readStudyShare(){
   try{
-    var raw = localStorage.getItem(STUDY_SHARE_KEY);
+    var raw = lsGet(STUDY_SHARE_KEY);
     if(!raw) return {v:1, days:{}};
     var db = JSON.parse(raw);
     if(!db || typeof db!=='object') return {v:1, days:{}};
@@ -2561,7 +2598,7 @@ function writeStudyShare(db){
     if(keys.length > 90){
       keys.slice(0, keys.length-90).forEach(function(k){ delete db.days[k]; });
     }
-    localStorage.setItem(STUDY_SHARE_KEY, JSON.stringify(db));
+    lsSet(STUDY_SHARE_KEY, JSON.stringify(db));
     return true;
   }catch(e){ return false; }
 }
@@ -2648,7 +2685,7 @@ function subjectFamilyName(name){
   return '';
 }
 function readPlannerState(){
-  try{ var o=JSON.parse(localStorage.getItem(PLANNER_KEY)||'null'); return (o&&typeof o==='object')?o:null; }catch(e){ return null; }
+  try{ var o=JSON.parse(lsGet(PLANNER_KEY)||'null'); return (o&&typeof o==='object')?o:null; }catch(e){ return null; }
 }
 function addDaysISO2(iso,n){
   var p=String(iso).split('-').map(Number);
@@ -2689,7 +2726,7 @@ function studyPlannerContext(dateISO){
   var out={date:dateISO, mode:'', badge:'', name:'', dday:null, tasks:[], focusSubjects:[], source:'none', grade:'', term:''};
   /* 1) 스케줄러가 남긴 오늘 스냅샷(같은 날짜면 우선) */
   try{
-    var snap=JSON.parse(localStorage.getItem(SCHED_SHARE_KEY)||'null');
+    var snap=JSON.parse(lsGet(SCHED_SHARE_KEY)||'null');
     if(snap && snap.date===dateISO && typeof snap==='object' && Array.isArray(snap.tasks)){
       out.mode=snap.mode||''; out.badge=snap.badge||''; out.name=snap.name||'';
       out.dday=(snap.dday==null?null:snap.dday);
@@ -2873,7 +2910,7 @@ function daysBetweenISO(a,b){
 /* ── 당일 중복 출제 방지(pokestudy.seen_today.v1, 게임과 공용) ── */
 function seenTodayRead(){
   var day=kstDateStr(), raw=null;
-  try{ raw=localStorage.getItem(SEEN_TODAY_KEY); }catch(e){ raw=null; }
+  try{ raw=lsGet(SEEN_TODAY_KEY); }catch(e){ raw=null; }
   var o=null; try{ o=raw?JSON.parse(raw):null; }catch(e){ o=null; }
   if(!o || o.day!==day || !Array.isArray(o.ids)) o={day:day, ids:[]};
   var ids=[], set={}, i;
@@ -2886,7 +2923,7 @@ function seenTodayAdd(id){
   if(m.set[id]) return false;
   m.set[id]=1; m.ids.push(id);
   if(m.ids.length>6000) m.ids=m.ids.slice(-6000);
-  try{ localStorage.setItem(SEEN_TODAY_KEY, JSON.stringify({day:m.day, ids:m.ids})); }catch(e){}
+  try{ lsSet(SEEN_TODAY_KEY, JSON.stringify({day:m.day, ids:m.ids})); }catch(e){}
   return true;
 }
 function seenTodayHas(id){ return !!seenTodayRead().set[id]; }
@@ -2955,7 +2992,7 @@ function praiseCardHtml(){
 /* ── 어제 게임에서 헷갈린 문제 복습 (fun81.v1 오답 기록) ── */
 function readFun81Wrongs(){
   try{
-    var j=JSON.parse(localStorage.getItem(FUN81_KEY)||'null');
+    var j=JSON.parse(lsGet(FUN81_KEY)||'null');
     var arr=(j && Array.isArray(j.wrong)) ? j.wrong : [];
     return arr.filter(function(w){ return w && w.q && w.q.q && Array.isArray(w.q.opts) && w.q.opts.length; });
   }catch(e){ return []; }
@@ -3113,6 +3150,7 @@ function saveWrongWhy(w, reason, memo){
 }
 function syncStatusLine(){
   try{
+    if(masterTestActive()) return '🧪 마스터 테스트 모드 · 드라이브 전송 안 함';
     if(!window.STUDY_SYNC) return '이 기기에 저장 중';
     var st=STUDY_SYNC.status();
     return st.configured ? '☁️ 저장 연결됨' : '☁️ 저장 준비 중';
@@ -3133,14 +3171,14 @@ var MISSION_STEPS = [
 ];
 function missionStore(){
   var o=null;
-  try{ o=JSON.parse(localStorage.getItem(MISSION_KEY)||'null'); }catch(e){ o=null; }
+  try{ o=JSON.parse(lsGet(MISSION_KEY)||'null'); }catch(e){ o=null; }
   if(!o || typeof o!=='object' || o.date!==todayStr() || !o.units || typeof o.units!=='object'){
     o={date:todayStr(), units:{}};
   }
   return o;
 }
 function missionSaveStore(o){
-  try{ localStorage.setItem(MISSION_KEY, JSON.stringify(o)); }catch(e){}
+  try{ lsSet(MISSION_KEY, JSON.stringify(o)); }catch(e){}
 }
 function missionStepTimes(unitId){
   if(!unitId) return {};
@@ -3154,7 +3192,7 @@ function markMissionStep(unitId, step){
   return true;
 }
 function clearMissionSteps(){
-  try{ localStorage.removeItem(MISSION_KEY); }catch(e){}
+  try{ lsRemove(MISSION_KEY); }catch(e){}
 }
 /* 오늘 틀린 문제를 단원별로 모아, 몇 개 중 몇 개를 오답노트에서 다시 풀었는지 셉니다. */
 function todayWrongStats(){
@@ -3309,6 +3347,77 @@ function masterCodeOk(v){
   var s=String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,'').replace(/[^0-9A-Z]/g,'');
   return sha256Hex(s)===MASTER_SHA256;
 }
+
+/* ── 🧪 마스터 테스트 모드 열기 · 비우기 · 나가기 ─────────────
+   재민이 기록과 섞이지 않도록, 테스트는 세션 표시 + 'test:' 저장 칸에서만 합니다.
+   마스터 코드는 기존 SHA-256 해시 비교(masterCodeOk)만 쓰고 화면·소스에 적지 않습니다. */
+function masterTestEntryBtnHtml(){
+  return '<button type="button" class="btn sm" data-act="master-test-start" title="재민이 기록·2주 규칙·드라이브 전송에 남지 않는 테스트 공간에서 연습해요">🧪 마스터 테스트</button>';
+}
+function masterTestBarShow(){
+  var bar=$('#masterTestBar'); if(!bar) return;
+  bar.hidden = !masterTestActive();
+}
+function openMasterTestGate(){
+  if(masterTestActive()){ toast('지금 마스터 테스트 모드예요. 위쪽 배너에서 나갈 수 있어요.'); return; }
+  var html='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>🧪 마스터 테스트 모드</h3>'+
+    '<div class="m-sub">마스터 코드를 입력하면 재민이 기록·2주 규칙·드라이브 전송에 남지 않는 테스트 공간이 열려요.</div></div>'+
+    '<button type="button" class="modal-close" data-act="mt-cancel" aria-label="닫기">✕</button></div>'+
+    '<label class="field" style="margin-top:8px"><span class="lbl">마스터 코드</span>'+
+    '<input type="password" id="mtCode" autocomplete="off" placeholder="마스터 코드" aria-label="마스터 코드" style="width:100%"></label>'+
+    '<div class="tiny" id="mtCodeMsg" style="margin-top:4px;min-height:16px;color:#c92a2a" aria-live="polite"></div>'+
+    '<div class="m-foot"><button type="button" class="btn" data-act="mt-cancel">취소</button>'+
+    '<button type="button" class="btn primary" id="btnMtUnlock">확인</button></div>';
+  openModal(html);
+  var inp=$('#mtCode');
+  function attempt(){
+    var v=inp?inp.value:'';
+    if(masterCodeOk(v)){ closeModal(); enterMasterTestMode(); }
+    else {
+      var msg=$('#mtCodeMsg'); if(msg) msg.textContent='마스터 코드가 맞지 않아요.';
+      if(inp){ try{ inp.value=''; inp.focus(); }catch(e){} }
+    }
+  }
+  var btn=$('#btnMtUnlock'); if(btn) btn.addEventListener('click', attempt);
+  if(inp){
+    inp.addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.isComposing && e.keyCode!==229){ e.preventDefault(); attempt(); } });
+    setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
+  }
+}
+function enterMasterTestMode(){
+  try{
+    /* 처음 들어갈 때만: 지금 보던 학년·탭·선택값만 쏙 옮겨 빈 테스트 공간을 만든다(재민이 기록은 복사하지 않음) */
+    if(!localStorage.getItem(MASTER_TEST_PREFIX+DATA_KEY)) localStorage.setItem(MASTER_TEST_PREFIX+DATA_KEY, JSON.stringify(mtFreshState()));
+    sessionStorage.setItem(MASTER_TEST_FLAG, '1');
+  }catch(e){ toast('지금은 테스트 모드를 열 수 없어요.'); return; }
+  location.reload();
+}
+function clearMasterTestData(){
+  try{
+    var drop=[], i, k;
+    for(i=0;i<localStorage.length;i++){ k=localStorage.key(i); if(k && k.indexOf(MASTER_TEST_PREFIX)===0) drop.push(k); }
+    drop.forEach(function(x){ localStorage.removeItem(x); });
+  }catch(e){}
+}
+function confirmClearMasterTest(){
+  openModal('<h3>🧪 테스트 기록을 비울까요?</h3><div class="m-sub">마스터 테스트 모드에서 만든 시험지·오답·2주 이력만 지워집니다. 재민이 기록은 그대로예요.</div>'+
+    '<div class="m-foot"><button type="button" class="btn" data-act="close-modal">취소</button>'+
+    '<button type="button" class="btn" style="background:#6d28d9;border-color:#6d28d9;color:#fff" data-act="master-test-clear-confirm">테스트 기록 비우기</button></div>');
+}
+function doClearMasterTest(){
+  clearMasterTestData();
+  /* 새로고침 직전에 저장되는 값도 빈 상태가 되도록, 화면 메모리의 기록도 함께 비운다 */
+  try{ S.progress=blankProgress(); S.examId=null; }catch(e){}
+  try{ localStorage.setItem(MASTER_TEST_PREFIX+DATA_KEY, JSON.stringify(mtFreshState())); }catch(e){}
+  closeModal();
+  location.reload();
+}
+function exitMasterTestMode(){
+  /* 이 페이지의 저장 라우터(MASTER_TEST)는 새로고침 전까지 그대로 'test:'라서,
+     나가며 저장되는 기록도 재민이 칸을 건드리지 않습니다. */
+  try{ sessionStorage.removeItem(MASTER_TEST_FLAG); }catch(e){}
+  location.reload();
+}
 function openSolutionGate(){
   var html='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>🔒 풀이해설은 잠겨 있어요</h3>'+
     '<div class="m-sub">마스터 코드를 입력하면 열려요.</div></div>'+
@@ -3380,13 +3489,13 @@ var TABS_OPEN=false;
 var TABS_FOLD_KEY='studykr_tabs_fold';
 function tabIndexById(id){ var i=0; for(i=0;i<TABS.length;i++) if(TABS[i].id===id) return i; return -1; }
 function loadTabFold(){
-  try{ TABS_OPEN=localStorage.getItem(TABS_FOLD_KEY)==='1'; }catch(e){ TABS_OPEN=false; }
+  try{ TABS_OPEN=lsGet(TABS_FOLD_KEY)==='1'; }catch(e){ TABS_OPEN=false; }
   /* 마지막에 보던 탭이 아랫줄(6~10번)이면 그 탭이 보이도록 펼쳐서 시작한다 */
   if(tabIndexById(S.tab)>=5) TABS_OPEN=true;
 }
 function setTabsOpen(on){
   TABS_OPEN=!!on;
-  try{ localStorage.setItem(TABS_FOLD_KEY, TABS_OPEN?'1':'0'); }catch(e){}
+  try{ lsSet(TABS_FOLD_KEY, TABS_OPEN?'1':'0'); }catch(e){}
   renderTabs();
 }
 function gradeById(id){ return (DATA.grades||[]).filter(function(g){return g.id===id;})[0] || null; }
@@ -3447,7 +3556,7 @@ function renderHeader(){
     if(S.grade) sel.value=S.grade;
   }
   var gp=curGrade();
-  document.title=APP_TITLE+' · '+(gp?gp.name:'초중고 학년');
+  document.title=(masterTestActive()?'🧪 테스트 · ':'')+APP_TITLE+' · '+(gp?gp.name:'초중고 학년');
 }
 function renderTabs(){
   var nav=$('#tabNav'); if(!nav) return;
@@ -3871,6 +3980,11 @@ function bindGlobal(){
     else if(act==='pack-export') exportPack();
     else if(act==='pack-import') importPack();
     else if(act==='pack-reset') resetProgress();
+    else if(act==='master-test-start') openMasterTestGate();
+    else if(act==='mt-cancel') closeModal();
+    else if(act==='master-test-clear') confirmClearMasterTest();
+    else if(act==='master-test-clear-confirm') doClearMasterTest();
+    else if(act==='master-test-exit') exitMasterTestMode();
     else if(act==='pack-reset-confirm'){
       /* 영어 전화 상대 이름은 학습 기록이 아니라 설정이므로 초기화해도 남긴다 */
       var keepPartner=(S.progress.meta||{}).phonePartner;
@@ -5861,7 +5975,7 @@ function chalkSoundBtnHtml(){
 /* 2026-12-22 — 선생님 목소리 직접 설정(패널·미리듣기·저장 override) 기능 제거.
    선생님 4명 목소리는 AI_TEACHERS 의 확정값(pitch·rateMul)과 기기 자동 추천 목소리(voiceSlot)만 쓴다.
    예전에 저장해 둔 직접 선택 값(localStorage 'pokestudy.teacherVoices.v1')은 읽지 않고 지운다. */
-try{ localStorage.removeItem('pokestudy.teacherVoices.v1'); }catch(e){}
+try{ lsRemove('pokestudy.teacherVoices.v1'); }catch(e){}
 
 /* ── 칠판 전체화면 오버레이 ─────────────────────── */
 var BB_FS=false;
@@ -8252,7 +8366,7 @@ function renderExam(body){
   var _schedExamNote='';
   try{ _schedExamNote=examScheduleNoteHtml(); }catch(e){}
   body.innerHTML=_schedExamNote+_offBank+'<div class="section-head"><div class="grow"><h2>📝 시험문제</h2>'+
-    '<div class="sub">'+esc(g.name)+' · '+(plan.mc+plan.sa)+'문항(객관식 '+plan.mc+' + 주관식 '+plan.sa+') · <b>'+(v.mode==='timed'?('제한시간 모드 · '+plan.min+'분'):'일반 모드 · 시간제한 없음')+'</b> · 같은 문제는 <b>14일</b>간 다시 나오지 않아요.</div></div></div>'+
+    '<div class="sub">'+esc(g.name)+' · '+(plan.mc+plan.sa)+'문항(객관식 '+plan.mc+' + 주관식 '+plan.sa+') · <b>'+(v.mode==='timed'?('제한시간 모드 · '+plan.min+'분'):'일반 모드 · 시간제한 없음')+'</b> · 같은 문제는 <b>14일</b>간 다시 나오지 않아요.</div></div>'+masterTestEntryBtnHtml()+'</div>'+
     '<div class="exam-badges"><span class="tiny muted">과목별 누적 회차</span>'+badges+'</div>'+
     controls+missionBarHtml(subj.name, units.filter(function(u){ return u.id===v.unit; })[0])+examTimerHtml(exam)+paper;
 
@@ -8508,14 +8622,14 @@ function quizHistorySave(map){
   QUIZ_HISTORY=map||{};
   if(typeof storeOK!=='undefined' && !storeOK) return false;
   try{
-    localStorage.setItem(QUIZ_HISTORY_KEY, JSON.stringify({v:1, days:QUIZ_HISTORY_DAYS, saved:Date.now(), items:QUIZ_HISTORY}));
+    lsSet(QUIZ_HISTORY_KEY, JSON.stringify({v:1, days:QUIZ_HISTORY_DAYS, saved:Date.now(), items:QUIZ_HISTORY}));
     return true;
   }catch(e){ return false; }
 }
 function quizHistoryLoad(){
   if(QUIZ_HISTORY) return QUIZ_HISTORY;
   var map={}, raw=null;
-  try{ raw=localStorage.getItem(QUIZ_HISTORY_KEY); }catch(e){ raw=null; }
+  try{ raw=lsGet(QUIZ_HISTORY_KEY); }catch(e){ raw=null; }
   if(raw){
     try{
       var db=JSON.parse(raw), items=null;
@@ -8545,7 +8659,7 @@ function quizHistoryRecord(questions, at){
 }
 function quizHistoryClear(){
   QUIZ_HISTORY={};
-  try{ localStorage.removeItem(QUIZ_HISTORY_KEY); }catch(e){}
+  try{ lsRemove(QUIZ_HISTORY_KEY); }catch(e){}
 }
 function quizHistoryCount(){ return Object.keys(quizHistoryLoad()).length; }
 function quizHistoryWasAsked(q){
@@ -8650,7 +8764,7 @@ function quizHistorySeedFromExams(){
   function loadHist() {
     if (HIST) return HIST;
     var o = null;
-    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+    try { o = JSON.parse(lsGet(KEY) || 'null'); } catch (e) { o = null; }
     if (!o || typeof o !== 'object' || !o.items || typeof o.items !== 'object') o = { v: 2, days: DAYS, items: {} };
     var items = {}, k, t, migrated = false;
     for (k in o.items) {
@@ -8670,13 +8784,13 @@ function quizHistorySeedFromExams(){
   function saveHist() {
     if (!HIST) return;
     HIST.saved = now();
-    try { localStorage.setItem(KEY, JSON.stringify(HIST)); }
+    try { lsSet(KEY, JSON.stringify(HIST)); }
     catch (e) {
       /* 저장 한도를 넘으면 가장 오래된 절반을 버리고 다시 시도한다. */
       var keys = Object.keys(HIST.items || {});
       keys.sort(function (a, b) { return HIST.items[a] - HIST.items[b]; });
       keys.slice(0, Math.ceil(keys.length / 2)).forEach(function (x) { delete HIST.items[x]; });
-      try { localStorage.setItem(KEY, JSON.stringify(HIST)); } catch (e2) { }
+      try { lsSet(KEY, JSON.stringify(HIST)); } catch (e2) { }
     }
   }
   function prune() {
@@ -9258,8 +9372,8 @@ function quizHistorySeedFromExams(){
   var CACHE_NAME = 'jms-offline-q';
   var META_KEY = 'jms_offline_q_meta_v1';
   function abs(rel) { return new URL(rel, location.href).href; }
-  function readMeta() { try { return JSON.parse(localStorage.getItem(META_KEY) || 'null'); } catch (e) { return null; } }
-  function writeMeta(o) { try { localStorage.setItem(META_KEY, JSON.stringify(o)); } catch (e) { } }
+  function readMeta() { try { return JSON.parse(lsGet(META_KEY) || 'null'); } catch (e) { return null; } }
+  function writeMeta(o) { try { lsSet(META_KEY, JSON.stringify(o)); } catch (e) { } }
   var OQ = window.OFFLINE_Q = {
     CACHE: CACHE_NAME, running: false, stopFlag: false, done: 0, total: 0, saved: 0, lastErr: '',
     supported: function () { return typeof caches !== 'undefined' && typeof fetch !== 'undefined'; },
@@ -9324,7 +9438,7 @@ function quizHistorySeedFromExams(){
     stop: function () { this.stopFlag = true; },
     clear: function () {
       var self = this; self.stopFlag = true;
-      try { localStorage.removeItem(META_KEY); } catch (e) { }
+      try { lsRemove(META_KEY); } catch (e) { }
       return caches.keys().then(function (ks) {
         return Promise.all(ks.map(function (k) {
           if (k === CACHE_NAME) return caches.delete(k);
@@ -9392,7 +9506,7 @@ function quizHistorySeedFromExams(){
       if (!navigator.onLine || !window.QB || !window.QB.prefetch) return;
       var g = (typeof curGrade === 'function') ? curGrade() : null; if (!g) return;
       var mark = g.id + '|' + todayStr();
-      try { if (localStorage.getItem('studykr_prefetch_v1') === mark) return; localStorage.setItem('studykr_prefetch_v1', mark); } catch (e) { }
+      try { if (lsGet('studykr_prefetch_v1') === mark) return; lsSet('studykr_prefetch_v1', mark); } catch (e) { }
       var subs = (g.subjects || []).map(function (x) { return x.id; });
       setTimeout(function () { try { QB.prefetch(g.id, subs); } catch (e) { } }, 1400);
     } catch (e) { }
@@ -9849,7 +9963,8 @@ function renderWrong(body){
 
   var html='<div class="section-head"><div class="grow"><h2>📌 오답노트</h2>'+
     '<div class="sub">'+esc(g.name)+' — 틀린 문제는 <b>7일 뒤</b> 다시 풉니다.</div></div>'+
-    '<button class="btn sm btn-print" data-print-tab="wrong" type="button">🖨️ 현재 탭 인쇄</button></div>';
+    '<div class="row" style="gap:6px;align-items:center;margin-left:auto">'+masterTestEntryBtnHtml()+
+    '<button class="btn sm btn-print" data-print-tab="wrong" type="button">🖨️ 현재 탭 인쇄</button></div></div>';
 
   if(!all.length){
     body.innerHTML=html+'<div class="card empty"><div style="font-size:32px">📌</div><b>아직 오답이 없습니다.</b>'+
@@ -12017,6 +12132,7 @@ function onAnswerInput(e){
 function boot(){
   try{ mergeStudyPack(); }catch(e){ console.error(e); }
   loadState();
+  masterTestBarShow();
   /* 예전 회차의 'qb-…' 단원 태그를 교육과정 단원 ID로 되돌린다 */
   try{ migrateBankUnitTags(); }catch(e){}
   /* 2주 중복 방지 기능 이전에 만든 시험지도 이력에 넣는다(한 번만) */

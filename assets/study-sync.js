@@ -26,6 +26,11 @@
   var GAMETIME_KEY = 'pokestudy.gametime.v1';
   var FAMILY = { '국어': '국어', '수학': '수학', '영어': '영어', '사회': '사회', '과학': '과학', '역사': '사회' };
 
+  /* 🧪 공부 아지트 '마스터 테스트 모드'(sessionStorage 'study.masterTest.v1')가 켜진 세션에서는
+     드라이브(jaemin-study-sync-v1.json)로 아무것도 올리지·내려받지 않습니다. */
+  var MASTER_TEST_FLAG = 'study.masterTest.v1';
+  var MASTER_TEST = (function () { try { return sessionStorage.getItem(MASTER_TEST_FLAG) === '1'; } catch (e) { return false; } })();
+
   function todayKST() {
     try { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
     catch (e) { return '1970-01-01'; }
@@ -239,6 +244,14 @@
   function buildPayload(opts) {
     opts = opts || {};
     var day = opts.day || todayKST();
+    if (MASTER_TEST) {
+      /* 테스트 세션: 재민이의 저장 칸을 읽지 않도록 빈 요약만 돌려줍니다(전송도 하지 않음). */
+      return {
+        app: 'jaemin-study-sync', schema: 1, slot: opts.slot || SLOT, day: day,
+        sentAt: new Date().toISOString(), source: opts.source || 'manual', masterTest: true,
+        examSnapshot: { day: day, count: 0, exams: [] }, weeklyWeakPraise: null, plannerState: null
+      };
+    }
     var study = readJSON(STUDY_KEY, null);
     var planner = readJSON(PLANNER_KEY, null);
     var share = readJSON(SHARE_KEY, { days: {} });
@@ -288,12 +301,13 @@
   function status() {
     var last = readJSON(STATUS_KEY, null);
     var ep = endpoint();
-    return { configured: !!ep, host: ep ? hostOf(ep) : '', slot: SLOT, last: last, overrideKey: URL_OVERRIDE_KEY };
+    return { configured: !!ep, host: ep ? hostOf(ep) : '', slot: SLOT, last: last, overrideKey: URL_OVERRIDE_KEY, masterTest: MASTER_TEST };
   }
 
   /* 연결 전에는 아무 요청도 보내지 않습니다. */
   function pushNow(opts) {
     opts = opts || {};
+    if (MASTER_TEST) return Promise.resolve({ ok: false, skipped: true, reason: 'master-test' });
     var url = endpoint();
     if (!url) return Promise.resolve({ ok: false, skipped: true, reason: 'unconfigured' });
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve({ ok: false, skipped: true, reason: 'offline' });
@@ -316,6 +330,7 @@
   }
   var pushTimer = null;
   function requestPush(opts) {
+    if (MASTER_TEST) return false;      /* 마스터 테스트 모드: 드라이브 전송 완전 차단 */
     if (!configured()) return false;      /* 미연결: 조용히 로컬 저장만 유지 */
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function () { pushNow(opts || {}); }, 2200);
@@ -323,6 +338,7 @@
   }
   function pull(opts) {
     opts = opts || {};
+    if (MASTER_TEST) return Promise.resolve({ ok: false, skipped: true, reason: 'master-test' });
     var url = endpoint();
     if (!url) return Promise.resolve({ ok: false, skipped: true, reason: 'unconfigured' });
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve({ ok: false, skipped: true, reason: 'offline' });
@@ -351,6 +367,7 @@
     requestPush: requestPush,
     pull: pull,
     syncNow: syncNow,
-    getLastPayload: function () { return lastPayload; }
+    getLastPayload: function () { return lastPayload; },
+    masterTest: function () { return MASTER_TEST; }
   };
 })();

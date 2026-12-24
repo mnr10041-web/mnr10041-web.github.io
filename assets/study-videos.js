@@ -1320,7 +1320,7 @@
       if (ok && typeof toast === 'function') {
         var n = 0;
         try {
-          var db = JSON.parse(localStorage.getItem('jaemin_study_completions_v1') || 'null') || { days:{} };
+          var db = (typeof readStudyShare === 'function') ? readStudyShare() : (JSON.parse(localStorage.getItem('jaemin_study_completions_v1') || 'null') || { days:{} });
           var day = (typeof todayStr === 'function') ? todayStr() : new Date().toISOString().slice(0,10);
           var arr = (db.days && db.days[day]) || [];
           var seen = {}; arr.forEach(function (c) { if (c && c.kind === 'video') seen[String(c.label || c.id || '')] = true; });
