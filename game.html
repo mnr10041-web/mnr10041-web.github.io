@@ -38200,6 +38200,7 @@ window.GLBCHAR = (function () {
     /* ── 나무(섬 주제 색) ── */
     /* 2026-12-24 — 중간 밀도(MID): G2(2.4m)와 원래(1.5m) 사이. 나무 간격 1.80m, 야자 1.95m, 풀더미 ×0.72 → 나무섬 57→91그루(원래 146), 전 서브섬 도달률 95% 이상 유지 */
     const nTree = bio.trees2 == null ? Math.round(bio.trees * 2.5) : bio.trees2;
+    const treeStart = W.trees.length;
     for (let k = 0, tries = 0; k < nTree && tries < nTree * 16 && grassy.length; tries++) {
       const c = pick(grassy); if (!c) break;
       const x = c.x + (R() - 0.5) * 0.7, z = c.z + (R() - 0.5) * 0.7;
@@ -38207,6 +38208,12 @@ window.GLBCHAR = (function () {
       pts.push({ x: x, y: z }); k++;
       const kk = bio.round && R() < 0.78 ? 2 : ((bio.treeKind && R() < 0.6) ? 1 : 0);
       W.trees.push({ x: x, y: z, kind: kk, c: leaf(), sc: kk === 2 ? 0.9 + R() * 0.45 : 1 });
+    }
+    /* 2026-12-24 — 나무섬(isl19, idx 18)만 나무를 지금의 3/4 정도로 남긴다(91 → 약 68그루):
+       이 섬에서 심은 나무 중 4그루마다 1그루를 덜어 낸다. 다른 섬·다른 자연물은 그대로. */
+    if (idx === 18) {
+      let seenT = 0;
+      W.trees = W.trees.filter(function (t, i) { return i < treeStart || (seenT++ % 4) !== 0; });
     }
     /* ── 야자수 ── */
     const nPalm = bio.palmN || (bio.palm ? 30 : 0);
@@ -41185,11 +41192,14 @@ window.GLBCHAR = (function () {
     /* 22차 — 서브섬마다 선착장에 라프라스 선장이 기다린다(서브섬 → 메인섬 귀환 담당) */
     ISL_SPOTS.forEach(function (sp) {
       if (!sp.dock) return;
-      /* 7A — 라프라스 선장도 물 타일이 아닌 선착장 앞 육지에 선다 */
-      const lp = landSpotP(sp.dock.x, sp.dock.z + 0.2);
+      /* 2026-12-24 — 선장이 선착장 앞 육지(도착 지점)에 서서 들어가는 길을 막던 문제:
+         선착장 데크 밖 바다 위에 띄운다. 도착 지점·오솔길(육지)과 1.1칸 이상 떨어져
+         충돌 반경(약 0.98칸)이 땅을 덮지 않고, 말 걸기 반경(3.4칸)은 선착장 가장자리에서 닿는다. */
+      const lp = laprasSeaSpot(sp);
       const x = lp.x, z = lp.z;
       const obj = npcSpriteObj('lapras', 1.6);
       obj.position.set(x, Math.max(W.hAt(x, z), SEA) + 0.14, z);
+      obj.rotation.y = Math.PI;      /* 선착장·섬(북쪽)을 바라본다 */
       worldRoot.add(obj);
       npcObjs.push({ id: 'lapras_isl_' + sp.id, def: { id: 'lapras_isl_' + sp.id, name: '라프라스 선장', mon: 'lapras', role: '선착장' },
         obj: obj, home: { x: x, y: z }, pos: { x: x, z: z }, target: null, timer: 0,
@@ -42581,6 +42591,8 @@ window.GLBCHAR = (function () {
       const isFixed = n.kind === 'fixed' || n.kind === 'lapras';
       /* 81차 — 단짝(친밀도 4 이상)이면 배회 대신 주인공을 따라오며 물 주기·채집을 돕는다 */
       try { if (n.kind === 'villager' && buddyOn(n)) { buddyTick(n, dt); return; } } catch (eF81) { }
+      /* 2026-12-24 — 라프라스 선장은 바다에 띄운 자리를 지킨다(배회가 육지로 올라와 길을 막지 않게) */
+      if (n.kind === 'lapras') return;
       n.timer -= dt;
       if (!n.target && n.timer <= 0) {
         const r = mulberry32(hashStr(n.id + Math.floor(now / 7000)));
@@ -58501,6 +58513,55 @@ window.GLBCHAR = (function () {
       if (dryGround(x2, z2) && !W.block[W.at(x2, z2)]) { if (!firstDry) firstDry = { x: x2, z: z2 }; if (linkOK(x2, z2)) return { x: x2, z: z2 }; }
     }
     return firstDry || { x: sp.x, z: sp.y };
+  }
+  /* 2026-12-24 — 라프라스 선장이 설 '선착장 밖 바다' 자리
+     · 선착장 데크(폭 3m·길이 3.4m, z=dk.z-0.8 ~ dk.z+2.6) 옆 바다 타일만 고른다.
+     · 육지(걸을 수 있는 모든 땅 타일)와 1.10칸 이상 떨어져 충돌 반경(몸 0.36 + 선장 0.62 = 0.98)이
+       땅·도착 지점·오솔길을 덮지 않는다.
+     · 선착장 가장자리에서 말을 걸 수 있게(과녁 3.4칸 안) 바다 타일까지의 거리 3.10칸 이내.
+     · 데크에 겹치지 않게(경계에서 0.95칸 이상) 바깥에 둔다. 데크 좌우 → 남쪽 끝 너머 순서. */
+  function laprasSeaSpot(sp) {
+    const dk = sp.dock;
+    const land = islandLanding(sp);
+    const deck = { x0: dk.x - 1.5, x1: dk.x + 1.5, z0: dk.z - 0.8, z1: dk.z + 2.6 };
+    const rectD = function (x, z, x0, z0, x1, z1) {
+      const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1);
+      return Math.hypot(dx, dz);
+    };
+    /* 주변 9×9 타일 중 가장 가까운 육지 타일까지의 거리(타일 면 기준) */
+    const landD = function (x, z) {
+      let best = 99;
+      const x0 = Math.floor(x) - 4, z0 = Math.floor(z) - 4;
+      for (let tz = z0; tz <= z0 + 8; tz++) for (let tx = x0; tx <= x0 + 8; tx++) {
+        if (tx < 1 || tz < 1 || tx >= SIZE - 1 || tz >= SIZE - 1) continue;
+        if (W.isWater(tx + 0.5, tz + 0.5)) continue;
+        const d = rectD(x, z, tx, tz, tx + 1, tz + 1);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+    const tries = [];
+    const sideOff = [[2.5, 0.5], [2.5, 0.9], [2.5, 1.3], [2.5, 1.7], [2.5, 2.1], [2.5, 2.5], [2.5, 2.9],
+      [2.2, 0.8], [2.2, 1.2], [2.2, 1.6], [2.2, 2.0], [2.2, 2.4],
+      [2.8, 1.0], [2.8, 1.5], [2.8, 2.0], [2.8, 2.5],
+      [3.2, 1.2], [3.2, 1.8], [3.2, 2.4], [1.9, 1.0], [1.9, 1.6], [1.9, 2.2], [1.9, 2.8]];
+    [1, -1].forEach(function (s) {
+      sideOff.forEach(function (o) { tries.push({ x: dk.x + s * o[0], z: dk.z + o[1] }); });
+    });
+    [[0.5, 3.0], [0.5, 3.4], [0.5, 3.8], [-0.5, 3.0], [-0.5, 3.4]].forEach(function (o) {
+      tries.push({ x: dk.x + o[0], z: dk.z + o[1] });
+    });
+    for (let i = 0; i < tries.length; i++) {
+      const c = tries[i];
+      const tt = W.typeAt(c.x, c.z);
+      if (tt !== T.SEA && tt !== T.DEEP) continue;           /* 바다 타일만(강·호수 제외) */
+      if (rectD(c.x, c.z, deck.x0, deck.z0, deck.x1, deck.z1) < 0.95) continue;
+      if (landD(c.x, c.z) < 1.10) continue;
+      if (Math.hypot(c.x - land.x, c.z - land.z) < 1.45) continue;
+      return c;
+    }
+    /* 안전망 — 후보가 없으면 선착장 정남쪽 바다 */
+    return { x: dk.x, z: dk.z + 3.2 };
   }
   /* 3단계-B — 정해진 확률(isl.p 가중치 → 출현 확률표)대로 랜덤 섬을 고른다 */
   function pickRandomIslandSpot() {
