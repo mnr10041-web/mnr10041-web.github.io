@@ -39991,7 +39991,8 @@ window.GLBCHAR = (function () {
         const it = (W[e.m] || [])[e.i]; if (!it) return;
         const s = it.s || 1;
         const sq = it.sq != null ? it.sq : 1;
-        dummy.position.set(it.x, surf(it.x, it.y) + 0.22 * s * sq, it.y);
+        /* 버섯 갓(mush)만 기둥 꼭대기(0.34s)에 살짝 겹치게 올린다 — 기둥 꼭대기 0.34s, 갓 반높이 0.0935s → 바닥 0.3065s */
+        dummy.position.set(it.x, surf(it.x, it.y) + (e.m === 'mush' ? 0.40 * s : 0.22 * s * sq), it.y);
         dummy.scale.set(0.34 * s, 0.34 * s * sq, 0.34 * s);
         dummy.rotation.set(0, si * 0.7, 0);
         dummy.updateMatrix();
@@ -40011,7 +40012,8 @@ window.GLBCHAR = (function () {
       pms.forEach(function (e, si) {
         const it = (W[e.m] || [])[e.i]; if (!it) return;
         const s = it.s || 1;
-        dummy.position.set(it.x, surf(it.x, it.y) + 0.16 * s, it.y);
+        /* 버섯 기둥(mush)은 바닥이 지면에 딱 닿게(surf) 세운다 — 높이 0.34s, 꼭대기 0.34s */
+        dummy.position.set(it.x, surf(it.x, it.y) + (e.m === 'mush' ? 0.17 * s : 0.16 * s), it.y);
         dummy.scale.set(1, 0.34 * s, 1);
         dummy.rotation.set(0, 0, 0);
         dummy.updateMatrix();
