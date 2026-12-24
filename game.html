@@ -3006,6 +3006,7 @@ body.home-left .v3pic-head { padding-left: 122px; }
   font: inherit; font-size: 11px; font-weight: 700; color: #6B6B78; cursor: pointer;
 }
 .p3p-tab.on { background: #FFCB05; border-color: #c99a00; color: #4a3a00; }
+.p3p-tab small { font-size: 9.5px; font-weight: 800; opacity: .75; margin-left: 2px; }
 .p3p-search {
   flex: 1; min-width: 80px; border: 1.5px solid #E4D6BC; border-radius: 999px;
   padding: 5px 10px; font: inherit; font-size: 12px; background: #fff;
@@ -33613,6 +33614,9 @@ window.GLBCHAR = (function () {
   function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
   /* ══════════ 상태 ══════════ */
+  /* 96차 — 집 수납장: 놓인 수납장 1개당 50칸(탭 1개) · 같은 물건 99개까지 한 칸 · 가방은 최대 60칸 */
+  const STORAGE_PER = 50, STORAGE_STACK = 99, BAG_SLOTS_MAX = 60;
+  var ST_VIEW = { tab: 0 };
   function defaultState() {
     return {
       v: 3, islandName: '포코피아 섬', playerName: '리코', gender: '여', protag: 'liko', ovTop: '', ovBot: '', ovShoe: '',
@@ -33621,7 +33625,7 @@ window.GLBCHAR = (function () {
       noseShape: 'small', mouthShape: 'smile', hairColor: '#7E4C38', hairStyle: 'long',
       topColor: '#E4573D', botColor: '#3B5A8C', shoeColor: '#33343C', hatColor: '',
       level: 1, exp: 0, coins: 3200, stamina: 200, maxStamina: 200,
-      bag: [], bagSlots: 20, storage: [], storageMax: 50,
+      bag: [], bagSlots: 20, storageTabs: [[]], storageMax: 50,
       equipped: {}, clothesOwned: [], tools: { net: 40, rod: 40, shovel: 40, axe: 40, pick: 40, can: 40 },
       dex: { insects: {}, plants: {}, sea: {}, trees: {} },
       museum: [], museumItems: [],
@@ -33780,6 +33784,21 @@ window.GLBCHAR = (function () {
     } catch (e) { }
     return o;
   }
+  /* 96차 — 옛 저장본(단일 PS.storage 50칸) 호환: storageTabs가 없으면 옛 storage를 수납장 1로 옮긴다.
+     새 저장본에는 storageTabs + storage(탭1 미러)가 함께 있으므로 미러(o.storage)를 탭1로 채택한다. */
+  function migrateStorageTabs(o) {
+    let tabs;
+    if (Array.isArray(o.storageTabs)) {
+      tabs = o.storageTabs.map(function (a) { return Array.isArray(a) ? a.filter(function (x) { return x && x.name; }) : []; });
+      if (Array.isArray(o.storage)) tabs[0] = o.storage.filter(function (x) { return x && x.name; });
+    } else {
+      tabs = [Array.isArray(o.storage) ? o.storage.filter(function (x) { return x && x.name; }) : []];
+    }
+    if (!tabs.length) tabs.push([]);
+    PS.storageTabs = tabs;
+    try { delete PS.storage; } catch (e) { }
+    PS.storageMax = STORAGE_PER;
+  }
   function loadState() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
@@ -33788,7 +33807,9 @@ window.GLBCHAR = (function () {
         const d = defaultState();
         PS = Object.assign(d, o);
         PS.dex = Object.assign(d.dex, o.dex || {});
-        PS.bag = o.bag || []; PS.storage = o.storage || [];
+        PS.bag = o.bag || [];
+        try { migrateStorageTabs(o); } catch (eST) { PS.storageTabs = [[]]; try { delete PS.storage; } catch (eST2) { } PS.storageMax = STORAGE_PER; }
+        if ((PS.bagSlots | 0) > BAG_SLOTS_MAX) PS.bagSlots = BAG_SLOTS_MAX;
         PS.stats = Object.assign(d.stats, o.stats || {});
         PS.missions = Object.assign(d.missions, o.missions || {});
         PS.tools = Object.assign(d.tools, o.tools || {});
@@ -33893,8 +33914,11 @@ window.GLBCHAR = (function () {
   /* 명시적 저장 — 이때만 세이브 파일을 쓴다 */
   function commitState() {
     try { if (PS) recipeMissionTick(); } catch (e) { }
+    /* 96차 — 옛 기기·클라우드 호환용 수납장 1 미러(새 배열 복사본)를 저장 직전에 만든다 */
+    try { if (PS) { PS.storage = storageTabArr(0).map(function (s) { return Object.assign({}, s); }); try { storageSetMax(); } catch (eSM) { } } } catch (eM) { }
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(jsonSafe(PS)));
+      try { if (PS) delete PS.storage; } catch (eM2) { }
       DIRTY = false;
       try { WORLD_SIG = worldSig(); } catch (e) { }
     } catch (e) { }
@@ -39237,21 +39261,216 @@ window.GLBCHAR = (function () {
     return c;
   }
 
-  /* 저장 가구: 50칸, 99 스택 */
-  function storageUsed() { return PS.storage.length; }
-  function addStorage(name, icon, n, cat) {
+  /* ══════════ 96차 — 집 수납장: 놓인 수납장 개수 × 50칸 · 「수납장 1·2…」 탭 ══════════
+     · 집(모든 층)에 놓인 '수납장' 개수만큼 탭이 생기고, 탭 하나가 50칸(같은 물건 99개까지 한 칸).
+     · 기본(붙박이) 수납장: INT_SPEC.home.floors[1].props 의 shelf — 키 'f1#<번호>#shelf'(removed면 안 셈).
+     · 직접 놓은 수납장: PS.interiors['home' | 'home@2' | 'home@3' | 'home@-1'] 중 !onTop && /수납장/.test(name).
+     · 작업장 수납장(PS.wsCab)·보관함(PS.stock)과는 완전히 별개다. */
+  const HOME_STORAGE_KEYS = ['home', 'home@2', 'home@3', 'home@-1'];
+  function storageTabs() {
+    if (!PS) return [[]];
+    if (!Array.isArray(PS.storageTabs)) {
+      const oldArr = Array.isArray(PS.storage) ? PS.storage : [];
+      PS.storageTabs = oldArr.length ? [oldArr] : [[]];
+      try { delete PS.storage; } catch (e0) { }
+    }
+    if (!PS.storageTabs.length) PS.storageTabs.push([]);
+    for (let i = 0; i < PS.storageTabs.length; i++) if (!Array.isArray(PS.storageTabs[i])) PS.storageTabs[i] = [];
+    return PS.storageTabs;
+  }
+  function storageTabArr(k) {
+    const tabs = storageTabs();
+    k = Math.max(0, k | 0);
+    while (tabs.length <= k) tabs.push([]);
+    return tabs[k];
+  }
+  function storagePlacedList() {
+    const out = [];
+    try {
+      const sp = (typeof intSpec === 'function') ? intSpec('home') : null;
+      const props = (sp && sp.floors && sp.floors[1] && sp.floors[1].props) || [];
+      for (let pi = 0; pi < props.length; pi++) {
+        const ty = String(props[pi]).split(':')[0];
+        let nm = (ty === 'shelf' ? '수납장' : '가구');
+        try { if (typeof furnNameOf === 'function') nm = furnNameOf(ty); } catch (eN) { }
+        if (nm !== '수납장') continue;
+        const key = 'f1#' + pi + '#' + ty;
+        const adj = (PS && PS.furnAdj && PS.furnAdj.home) ? PS.furnAdj.home[key] : null;
+        if (adj && adj.removed) continue;
+        out.push({ builtin: true, key: key, floor: 1 });
+      }
+      const inter = (PS && PS.interiors) || {};
+      HOME_STORAGE_KEYS.forEach(function (fk) {
+        const arr = inter[fk];
+        if (!Array.isArray(arr)) return;
+        arr.forEach(function (it) {
+          if (!it || it.onTop) return;
+          if (it.builtin && it.type && it.type !== 'shelf') return;
+          if (/수납장/.test(String(it.name || ''))) out.push(it);
+        });
+      });
+    } catch (e) { }
+    return out;
+  }
+  function storagePlacedCount() { return storagePlacedList().length; }
+  function storageHighestNonEmptyTab() {
+    const tabs = storageTabs();
+    for (let i = tabs.length - 1; i >= 0; i--) if (tabs[i] && tabs[i].length) return i;
+    return -1;
+  }
+  function storageTabCount() {
+    return Math.max(1, storagePlacedCount(), storageHighestNonEmptyTab() + 1);
+  }
+  function storageCapTotal() { return storageTabCount() * STORAGE_PER; }
+  function storageUsed(k) {
+    const tabs = storageTabs();
+    const i = (k == null) ? ST_VIEW.tab : (k | 0);
+    return (tabs[i] && tabs[i].length) || 0;
+  }
+  function storageUsedAll() {
+    let t = 0;
+    storageTabs().forEach(function (a) { t += a.length; });
+    return t;
+  }
+  function storageFreeSlots() {
+    const n = storageTabCount(), tabs = storageTabs();
+    let f = 0;
+    for (let i = 0; i < n; i++) f += Math.max(0, STORAGE_PER - ((tabs[i] && tabs[i].length) || 0));
+    return f;
+  }
+  function storageSetMax() {
+    try { PS.storageMax = storageTabCount() * STORAGE_PER; } catch (e) { }
+    return PS ? PS.storageMax : STORAGE_PER;
+  }
+  function storageTabOrder(startTab) {
+    const n = storageTabCount();
+    const s0 = Math.max(0, Math.min(n - 1, startTab | 0));
+    const out = [];
+    for (let i = 0; i < n; i++) out.push((s0 + i) % n);
+    return out;
+  }
+  function storageTidy() {
+    const tabs = storageTabs();
+    const n = Math.max(1, storagePlacedCount());
+    while (tabs.length > n && !tabs[tabs.length - 1].length) tabs.pop();
+    storageSetMax();
+    const hi = storageTabCount() - 1;
+    if (ST_VIEW.tab > hi) ST_VIEW.tab = Math.max(0, hi);
+    return tabs.length;
+  }
+  function storagePlain(rec) {
+    return !!rec && rec.dur == null && rec.maxDur == null && !rec.stack1 && rec.data == null;
+  }
+  /* 실제로 넣은 만큼만 변이한다 — startTab부터 시계방향(다음 탭 → 끝 → 처음) 순서로 99스택·빈 슬롯 채움 */
+  function storageCoreAdd(name, icon, n, cat, extra, startTab) {
+    n = Math.max(0, n | 0);
+    const byTab = {};
+    const want = n;
+    if (!n) return { added: 0, byTab: byTab };
+    const tabs = storageTabs();
+    const plainIn = storagePlain(extra);
+    storageTabOrder(startTab || 0).forEach(function (k) {
+      if (n <= 0) return;
+      const arr = tabs[k] || (tabs[k] = []);
+      if (plainIn) {
+        for (let i = 0; i < arr.length && n > 0; i++) {
+          const s = arr[i];
+          if (!s || s.name !== name || (s.n || 1) >= STORAGE_STACK) continue;
+          if (!storagePlain(s)) continue;
+          const t = Math.min(STORAGE_STACK - (s.n || 1), n);
+          s.n = (s.n || 1) + t; n -= t;
+          byTab[k] = (byTab[k] || 0) + t;
+        }
+      }
+      while (n > 0 && arr.length < STORAGE_PER) {
+        const put = Math.min(STORAGE_STACK, n);
+        const rec = extra ? Object.assign({}, extra) : {};
+        rec.name = name; rec.icon = icon; rec.n = put; rec.cat = cat || '일반';
+        delete rec._obj; delete rec._col;
+        arr.push(rec);
+        n -= put;
+        byTab[k] = (byTab[k] || 0) + put;
+      }
+    });
+    return { added: want - n, byTab: byTab };
+  }
+  function storageCountsThis(it) {
+    if (!it) return false;
+    try {
+      if (INT.id !== 'home') return false;
+      if (it.onTop) return false;
+      if (it.builtin) { try { return furnNameOf(it.type) === '수납장'; } catch (e0) { return it.type === 'shelf'; } }
+      return /수납장/.test(String(it.name || ''));
+    } catch (e) { return false; }
+  }
+  function storageCanRemoveOne() {
+    const after = Math.max(1, storagePlacedCount() - 1);
+    return storageHighestNonEmptyTab() < after;
+  }
+  function addStorage(name, icon, n, cat, opt) {
     n = n || 1;
-    for (let i = 0; i < PS.storage.length && n > 0; i++) {
-      const s = PS.storage[i];
-      if (s.name === name && s.n < 99) { const t = Math.min(99 - s.n, n); s.n += t; n -= t; }
+    opt = opt || {};
+    const start = (opt.tab != null) ? (opt.tab | 0) : 0;
+    const res = storageCoreAdd(name, icon, n, cat, opt.extra || null, start);
+    storageSetMax();
+    try { addStorage._last = res; } catch (e) { }
+    return res.added === n;
+  }
+  /* 옛 저장본(가방 60칸 초과) 1회성·조용한 정리 — 초과분을 수납장 1→N 탭으로 순서·수량 그대로 옮긴다.
+     표시·토스트·상시 탭 없음. PS.bag60Fix 이후에는 다시 하지 않는다. */
+  function migrateBag60Once() {
+    let didWork = false;
+    if ((PS.bagSlots | 0) > BAG_SLOTS_MAX) { PS.bagSlots = BAG_SLOTS_MAX; didWork = true; }
+    if (PS.bag60Fix) { if (didWork) { try { commitState(); } catch (eC0) { } } return 0; }
+    if (!Array.isArray(PS.bag)) PS.bag = [];
+    PS.bag = PS.bag.filter(function (x) { return x && x.name; });
+    let used = 0;
+    PS.bag.forEach(function (s) { used += s.stack1 ? (s.n || 1) : 1; });
+    let movedCount = 0;
+    if (used > BAG_SLOTS_MAX) {
+      let keepSlots = 0, cutAt = -1, cutKeepN = 0;
+      for (let i = 0; i < PS.bag.length; i++) {
+        const s = PS.bag[i];
+        const w = s.stack1 ? (s.n || 1) : 1;
+        if (keepSlots + w <= BAG_SLOTS_MAX) { keepSlots += w; continue; }
+        cutAt = i; cutKeepN = Math.max(0, BAG_SLOTS_MAX - keepSlots); break;
+      }
+      if (cutAt >= 0) {
+        const stay = PS.bag.slice(0, cutAt);
+        const moved = [];
+        if (cutKeepN > 0) {
+          const first = PS.bag[cutAt];
+          const ov = Object.assign({}, first);
+          ov.n = (first.n || 1) - cutKeepN;
+          first.n = cutKeepN;
+          stay.push(first);
+          if ((ov.n || 0) > 0) moved.push(ov);
+        }
+        for (let j = cutAt + (cutKeepN > 0 ? 1 : 0); j < PS.bag.length; j++) moved.push(PS.bag[j]);
+        PS.bag = stay;
+        for (let m = 0; m < moved.length; m++) {
+          const rec = moved[m];
+          const want = rec.n || 1;
+          const res = storageCoreAdd(rec.name, rec.icon, want, rec.cat, rec, 0);
+          if (res.added >= want) { movedCount += want; continue; }
+          if (res.added > 0) {
+            movedCount += res.added;
+            const rest = Object.assign({}, rec);
+            rest.n = want - res.added;
+            PS.bag.push(rest);
+          } else {
+            PS.bag.push(rec);
+          }
+          for (let r = m + 1; r < moved.length; r++) PS.bag.push(moved[r]);
+          break;
+        }
+        try { storageSetMax(); } catch (eSM0) { }
+        if (movedCount > 0) didWork = true;
+      }
     }
-    while (n > 0) {
-      if (PS.storage.length >= PS.storageMax) return false;
-      const t = Math.min(99, n);
-      PS.storage.push({ name: name, icon: icon, n: t, cat: cat || '일반' });
-      n -= t;
-    }
-    return true;
+    PS.bag60Fix = 1;
+    if (didWork) { try { commitState(); } catch (eC2) { } }
+    return movedCount;
   }
 
   /* 땅에 내려놓기 — 물 위·막힌 칸에 떨어뜨리면 가장 가까운 육지 안전 칸으로 보정한다.
@@ -41682,8 +41901,9 @@ window.GLBCHAR = (function () {
         const sp = (window.ITEMART && window.ITEMART.dropSprite) ? window.ITEMART.dropSprite(g.name, 0.62) : null;
         if (sp) {
           grp = new THREE.Group();
+          /* 96차 — 스프라이트를 띄워 아래 절반이 경사·언덕 지면에 파묻히지 않게 한다 */
           sp.center.set(0.5, 0.0);
-          sp.position.y = 0.02;
+          sp.position.y = 0.20;
           grp.add(sp);
           grp.userData.sprite = sp;
         }
@@ -58454,7 +58674,7 @@ window.ITEMART = (function () {
      · 가방(PS.bag)·수납장(PS.storage)은 배열 순서가 곧 칸 순서라서 바뀐 순서를 그대로 저장한다(저장 후에도 유지). */
   var REORDER = { bag: { on: false, sel: -1 }, storage: { on: false, sel: -1 } };
   var REORDER_DRAG = { kind: '', idx: -1 };
-  function reorderList(kind) { return kind === 'storage' ? PS.storage : PS.bag; }
+  function reorderList(kind) { return kind === 'storage' ? storageTabArr(ST_VIEW.tab) : PS.bag; }
   function reorderToggle(kind) {
     const st = REORDER[kind];
     st.on = !st.on; st.sel = -1;
@@ -58639,13 +58859,14 @@ window.ITEMART = (function () {
   function dndListOf(p) {
     if (!p) return null;
     if (p.cont === 'bag') return PS.bag;
-    if (p.cont === 'storage') return PS.storage;
+    if (p.cont === 'storage') return storageTabArr(p.tab || 0);
     if (p.cont === 'wscab') return wsCabArr(p.wsId, p.ck);
     return null;
   }
   function dndSameContainer(a, b) {
     if (!a || !b || a.cont !== b.cont) return false;
     if (a.cont === 'wscab') return a.wsId === b.wsId && a.ck === b.ck;
+    if (a.cont === 'storage') return (a.tab || 0) === (b.tab || 0);
     return true;
   }
   function dndMoveInList(list, from, to, opts) {
@@ -58684,7 +58905,7 @@ window.ITEMART = (function () {
     opts = opts || {};
     dndEnsureCss();
     node.classList.add('dnd-slot');
-    node.setAttribute('data-dnd-slot', payload.cont + (payload.ck ? ':' + payload.ck : '') + ':' + payload.idx);
+    node.setAttribute('data-dnd-slot', payload.cont + (payload.tab != null ? ':t' + payload.tab : '') + (payload.ck ? ':' + payload.ck : '') + ':' + payload.idx);
     if (payload.wsId) node.setAttribute('data-dnd-ws', payload.wsId);
     node._dndPayload = payload;
     const item = payload.item;
@@ -58872,7 +59093,7 @@ window.ITEMART = (function () {
   }
   function dndHint() {
     return el('div', 'p3p-note', '✋ 칸을 <b>3초 동안 꾹 누르고 있으면</b> 칸 아래 막대가 차오르며 드래그가 켜져요(살짝 커지고 보라 테두리 + 진동). 그때 다른 칸으로 끌어다 놓으면 순서가 바뀌고, 같은 물건은 합쳐져요. ' +
-      '3초 전에 움직이면 그냥 위아래 <b>스크롤</b>, 짧게 <b>톡 누르면</b> 원래대로 사용·꺼내기·넣기예요.');
+      '수납장은 탭을 고른 뒤 그 탭 안에서 순서가 바뀌어요. 3초 전에 움직이면 그냥 위아래 <b>스크롤</b>, 짧게 <b>톡 누르면</b> 원래대로 사용·꺼내기·넣기예요.');
   }
 
   /* ── 가방 ── */
@@ -58950,14 +59171,14 @@ window.ITEMART = (function () {
     body.appendChild(el('div', 'p3p-note', '나무·꺾은 꽃·해양생물·곤충은 하나씩 1칸을 써요. 과일·야채(사과·배추 등)는 1칸에 99개까지, 도구는 한 종류가 99개까지 쌓여요. 옷·모자·가방은 눌러서 입고 벗을 수 있어요.'));
   }
   function expandBag() {
-    if (PS.bagSlots >= 100) return toast('가방은 이미 최대 100칸이에요');
+    if (PS.bagSlots >= BAG_SLOTS_MAX) return toast('가방은 이미 최대 ' + BAG_SLOTS_MAX + '칸이에요');
     /* 장비창(가방)은 Lv.2부터 늘릴 수 있다 */
     if (PS.level < 2) return toast('가방 칸은 Lv.2부터 늘릴 수 있어요 (지금 Lv.' + PS.level + ')');
     const need = Math.max(2, Math.floor((PS.bagSlots - 20) / 5) + 1);
     if (PS.level < need) return toast('Lv.' + need + ' 이상이 되어야 늘릴 수 있어요');
     const cost = 800 + (PS.bagSlots - 20) * 120;
     if (PS.coins < cost) return toast('코인이 부족해요 (' + fmt(cost) + ' 필요)');
-    PS.coins -= cost; PS.bagSlots = Math.min(100, PS.bagSlots + 5);
+    PS.coins -= cost; PS.bagSlots = Math.min(BAG_SLOTS_MAX, PS.bagSlots + 5);
     saveState(); renderPanel(); toast('가방이 ' + PS.bagSlots + '칸이 되었어요!');
   }
   /* ══════════ 46차 — 과일·야채·작물은 전부 먹을 수 있다 ══════════
@@ -59048,14 +59269,18 @@ window.ITEMART = (function () {
     if (!s || PS.bag.indexOf(s) < 0) return;
     const put = function (n) {
       n = Math.max(1, Math.min(n | 0, s.n || 1));
-      const room = storageRoomFor(s.name);
+      const room = storageRoomFor(s.name, 0);
       if (room <= 0) return toast('🗄️ 수납장이 가득 찼어요 — 수납장을 늘려 보세요');
       const take = Math.min(n, room);
-      if (!addStorage(s.name, s.icon, take, s.cat)) return toast('수납장이 가득 찼어요');
-      removeItem(s.name, take);
+      const res = storageCoreAdd(s.name, s.icon, take, s.cat, null, 0);
+      const added = res.added;
+      if (added <= 0) return toast('🗄️ 수납장이 가득 찼어요 — 수납장을 늘려 보세요');
+      if (added >= (s.n || 1)) { const bi = PS.bag.indexOf(s); if (bi >= 0) PS.bag.splice(bi, 1); }
+      else s.n = (s.n || 1) - added;
+      storageSetMax();
       saveState(); try { commitState(); } catch (e) { }
       closeDialog(); renderPanel();
-      toast('📦 ' + s.name + ' ' + take + '개를 수납장에 넣었어요' + (take < n ? ' (자리가 모자라 ' + (n - take) + '개는 가방에 남음)' : ''));
+      toast('📦 ' + s.name + ' ' + added + '개를 수납장에 넣었어요' + (added < n ? ' (자리가 모자라 ' + (n - added) + '개는 가방에 남음)' : ''));
     };
     const total = s.n || 1;
     if (total <= 1) return put(1);
@@ -59065,9 +59290,9 @@ window.ITEMART = (function () {
     });
     acts.push({ label: '전부 넣기 (' + total + '개)', run: function () { put(total); } });
     acts.push({ label: '닫기', run: closeDialog });
-    const room = storageRoomFor(s.name);
+    const room = storageRoomFor(s.name, 0);
     showDialog('📦 ' + s.icon + ' ' + s.name + ' — 수납장에 넣기',
-      '가방 <b>' + total + '개</b> · 수납장 빈 자리 <b>' + (PS.storageMax - PS.storage.length) + '</b>칸' +
+      '가방 <b>' + total + '개</b> · 수납장 빈 자리 <b>' + storageFreeSlots() + '</b>칸' +
       (room < total ? '<br><small>같은 물건은 한 칸에 99개까지라 지금은 ' + room + '개까지 들어가요.</small>' : ''),
       acts);
   }
@@ -61828,7 +62053,7 @@ window.ITEMART = (function () {
     body.appendChild(el('div', 'p3p-info', '🏠 <b>' + esc(homeName()) + '</b> — ' + houseFloorText() + ' · 수납장·제작대·주방·침대가 있어요'));
     const acts = [
       ['🧱 집 증축 (레벨 조건)', function () { panelHouseUpgrade(); }],
-      ['🗄️ 수납장 열기 (50칸)', function () { openPanel('storage'); }],
+      ['🗄️ 수납장 열기 (' + storageCapTotal() + '칸' + (storageTabCount() > 1 ? ' · 수납장 ' + storageTabCount() + '개' : '') + ')', function () { openPanel('storage'); }],
       ['🔨 제작대 사용', function () { openPanel('craft'); }],
       ['🍳 주방에서 요리', function () { openPanel('cook'); }],
       ['🛏️ 침대에서 자기 (기력 회복)', function () { PS.stamina = PS.maxStamina || 200; toast('푹 잤어요! 기력 가뜩 회복'); saveState(); }],
@@ -61868,13 +62093,35 @@ window.ITEMART = (function () {
   /* ── 수납장 ── */
   function panelStorage(body) {
     body.innerHTML = '';
-    body.appendChild(el('div', 'p3p-info', '🗄️ 수납장 <b>' + PS.storage.length + ' / ' + PS.storageMax + '</b>칸 · 같은 물건 99개까지 한 칸 · 꺼내야 입거나 쓸 수 있어요'));
+    try { storageTidy(); } catch (eST0) { }
+    const N = storageTabCount();
+    if (ST_VIEW.tab < 0) ST_VIEW.tab = 0;
+    if (ST_VIEW.tab > N - 1) ST_VIEW.tab = N - 1;
+    const cur = ST_VIEW.tab;
+    const arr = storageTabArr(cur);
+    body.appendChild(el('div', 'p3p-info', '🗄️ 수납장 <b>총 ' + storageUsedAll() + ' / ' + storageCapTotal() + '</b>칸 (' + N + '개 × ' + STORAGE_PER + '칸) · 지금 <b>수납장 ' + (cur + 1) + '</b> ' + arr.length + '/' + STORAGE_PER + '칸 · 같은 물건 99개까지 한 칸 · 꺼내야 입거나 쓸 수 있어요'));
+    /* 96차 — 집에 놓인 수납장 개수만큼 「수납장 1 · 수납장 2 …」 탭 */
+    const tabBar = el('div', 'p3p-tools scrollx');
+    tabBar.id = 'p3-storage-tabs';
+    for (let k = 0; k < N; k++) {
+      (function (kk) {
+        const tb = el('button', 'p3p-tab' + (kk === cur ? ' on' : ''), '수납장 ' + (kk + 1) + ' <small>(' + storageUsed(kk) + '/' + STORAGE_PER + ')</small>');
+        tb.setAttribute('data-st-tab', String(kk));
+        tb.addEventListener('click', function () { ST_VIEW.tab = kk; try { renderPanel(); } catch (eR) { } });
+        tabBar.appendChild(tb);
+      })(k);
+    }
+    body.appendChild(tabBar);
+    try {
+      const onTab = tabBar.querySelector('.p3p-tab.on');
+      if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ inline: 'center', block: 'nearest' });
+    } catch (eSc) { }
     /* 94차 — 수납장도 3초 롱프레스 드래그(탭·스크롤은 그대로) */
     body.appendChild(dndHint());
     const grid = el('div', 'p3p-grid');
     grid.id = 'p3-storage-grid';
     const stOpenAt = performance.now();
-    PS.storage.forEach(function (s, i) {
+    arr.forEach(function (s, i) {
       /* 62차 — 도구는 남은 내구도를 칸 안에 숫자+막대로 보여 준다 */
       const _tdef = TOOL_GRADES[s.name] || null;
       let _durHtml = '';
@@ -61887,27 +62134,27 @@ window.ITEMART = (function () {
       const _inner = '<span class="ic">' + pokIcon(s.name, s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' + (s.n > 1 ? '<span class="nn">' + s.n + '</span>' : '') + _durHtml;
       const c = el('button', 'p3p-item p3p-storage-slot');
       c.innerHTML = _inner;
-      dndAttach(c, { cont: 'storage', idx: i, item: s }, {
+      dndAttach(c, { cont: 'storage', tab: cur, idx: i, item: s }, {
         tap: function (ev) {
           if (ev && ev.isTrusted === false) return;
           if (performance.now() - stOpenAt < 400) return;
-          showDialog(s.name, '수납장에서 꺼낼까요?', [
-            { label: '1개 꺼내기', run: function () { withdraw(s, 1); } },
-            { label: '전부 꺼내기', run: function () { withdraw(s, s.n); } },
+          showDialog(s.name, '수납장 ' + (cur + 1) + '에서 꺼낼까요?', [
+            { label: '1개 꺼내기', run: function () { withdraw(s, 1, cur); } },
+            { label: '전부 꺼내기', run: function () { withdraw(s, s.n, cur); } },
             { label: '닫기', run: closeDialog }
           ]);
         }
       });
       grid.appendChild(c);
     });
-    for (let i = PS.storage.length; i < Math.min(PS.storageMax, PS.storage.length + 10); i++) {
+    for (let i = arr.length; i < Math.min(STORAGE_PER, arr.length + 10); i++) {
       const em = el('div', 'p3p-item empty');
       em.innerHTML = '<span class="ic">·</span>';
-      dndAttach(em, { cont: 'storage', idx: i, item: null });
+      dndAttach(em, { cont: 'storage', tab: cur, idx: i, item: null });
       grid.appendChild(em);
     }
     body.appendChild(grid);
-    const add = el('button', 'btn wide', '🎒 가방에서 넣기');
+    const add = el('button', 'btn wide', '🎒 가방에서 넣기 (수납장 ' + (cur + 1) + ')');
     add.addEventListener('click', depositMenu);
     body.appendChild(add);
     const addMulti = el('button', 'btn primary wide', '🎒 여러 종류 한꺼번에 넣기 (수량 고르기)');
@@ -61933,25 +62180,37 @@ window.ITEMART = (function () {
     });
     return out;
   }
-  function storageRoomFor(name) {
+  function storageRoomFor(name, startTab) {
+    const tabs = storageTabs();
     let room = 0;
-    (PS.storage || []).forEach(function (s) { if (s.name === name && s.n < 99) room += 99 - s.n; });
-    room += Math.max(0, PS.storageMax - PS.storage.length) * 99;
+    storageTabOrder(startTab || 0).forEach(function (k) {
+      const arr = tabs[k] || (tabs[k] = []);
+      arr.forEach(function (s) {
+        if (!s || s.name !== name || (s.n || 1) >= STORAGE_STACK) return;
+        if (!storagePlain(s)) return;
+        room += STORAGE_STACK - (s.n || 1);
+      });
+      room += Math.max(0, STORAGE_PER - arr.length) * STORAGE_STACK;
+    });
     return room;
   }
   function storageDepositApply() {
     const list = storageDepositList();
     const out = { kinds: 0, items: 0, left: 0 };
+    const startTab = ST_VIEW.tab;
     list.forEach(function (row) {
       let q = Math.max(0, Math.min(ST_DEP.sel[row.name] | 0, row.n));
       if (!q) return;
-      const room = storageRoomFor(row.name);
+      const room = storageRoomFor(row.name, startTab);
       const take = Math.min(q, room);
       if (take <= 0) { out.left += q; return; }
-      if (!addStorage(row.name, row.icon, take, row.cat)) { out.left += q; return; }
-      if (!removeItem(row.name, take)) { out.left += q; return; }
-      out.kinds++; out.items += take;
-      if (q > take) out.left += (q - take);
+      const res = storageCoreAdd(row.name, row.icon, take, row.cat, null, startTab);
+      const added = res.added;
+      if (added <= 0) { out.left += q; return; }
+      removeItem(row.name, added);
+      storageSetMax();
+      out.kinds++; out.items += added;
+      if (q > added) out.left += (q - added);
       delete ST_DEP.sel[row.name];
     });
     if (!out.items) return out;
@@ -61962,7 +62221,7 @@ window.ITEMART = (function () {
   function panelStorageDeposit(body) {
     body.innerHTML = '';
     const list = storageDepositList();
-    body.appendChild(el('div', 'p3p-info', '🗄️ 수납장 <b>' + PS.storage.length + ' / ' + PS.storageMax + '</b>칸 · 같은 물건 99개까지 한 칸<br>' +
+    body.appendChild(el('div', 'p3p-info', '🗄️ 수납장 <b>총 ' + storageUsedAll() + ' / ' + storageCapTotal() + '</b>칸 (' + storageTabCount() + '개 × ' + STORAGE_PER + '칸) · 지금 <b>수납장 ' + (ST_VIEW.tab + 1) + '</b>부터 차례로 넣어요 · 같은 물건 99개까지 한 칸<br>' +
       '가방에서 <b>여러 종류·여러 개</b>를 골라 한 번에 넣어요 (수량은 −/+/전부)'));
     const back = el('button', 'btn', '← 수납장으로');
     back.addEventListener('click', function () { ST_DEP.sel = {}; panelStorage(body); });
@@ -61987,7 +62246,7 @@ window.ITEMART = (function () {
         r.chk.textContent = q > 0 ? '☑' : '☐';
         if (q > 0) { n += q; kinds++; }
       });
-      sumEl.innerHTML = n ? '선택 <b>' + kinds + '종 ' + n + '개</b> — 수납장 빈 자리 <b>' + (PS.storageMax - PS.storage.length) + '</b>칸'
+      sumEl.innerHTML = n ? '선택 <b>' + kinds + '종 ' + n + '개</b> — 수납장 빈 자리 <b>' + storageFreeSlots() + '</b>칸 (수납장 ' + (ST_VIEW.tab + 1) + '부터)'
         : '넣을 물건을 눌러 고르세요 (수량은 −/+/전부)';
       goBtn.disabled = !n;
       goBtn.textContent = n ? '🗄️ ' + kinds + '종 ' + n + '개 한꺼번에 넣기' : '🗄️ 수납장에 넣기';
@@ -62030,31 +62289,40 @@ window.ITEMART = (function () {
     body.appendChild(el('div', 'p3p-note', '수량을 고르지 않고 물건 이름만 눌러도 1개가 선택돼요. 같은 이름은 칸이 나뉘어 있어도 한 줄로 모여 보여요.'));
     refresh();
   }
-  function withdraw(s, n) {
+  function withdraw(s, n, tabIdx) {
     n = Math.min(n, s.n);
+    const ti = (tabIdx == null) ? ST_VIEW.tab : (tabIdx | 0);
+    const arr = storageTabArr(ti);
     const res = addItem(s.name, s.icon, n, { cat: s.cat });
     if (!res.ok) {
       // 가방이 가득: 꺼내는 물건은 땅에 떨어짐
       const placed = dropToGround(s.name, s.icon, n, s.cat);
       s.n -= placed;
-      if (s.n <= 0) PS.storage.splice(PS.storage.indexOf(s), 1);
+      if (s.n <= 0) { const i0 = arr.indexOf(s); if (i0 >= 0) arr.splice(i0, 1); }
       toast('가방이 가득! ' + placed + '개를 땅에 내려놓았어요');
     } else {
       s.n -= n;
-      if (s.n <= 0) PS.storage.splice(PS.storage.indexOf(s), 1);
+      if (s.n <= 0) { const i1 = arr.indexOf(s); if (i1 >= 0) arr.splice(i1, 1); }
       toast(s.name + ' ' + n + '개를 꺼냈어요');
     }
-    closeDialog(); saveState(); renderPanel();
+    closeDialog(); saveState(); storageSetMax(); renderPanel();
   }
   function depositMenu() {
     if (!PS.bag.length) return toast('가방이 비어 있어요');
-    showDialog('가방에서 넣기', '수납장에 넣을 물건을 골라요.', PS.bag.slice(0, 8).map(function (s) {
-      return { label: s.icon + ' ' + s.name + ' ×' + s.n, run: function () {
-        const n = s.n;
-        const ok = addStorage(s.name, s.icon, n, s.cat);
-        if (!ok) return toast('수납장이 가득 찼어요');
-        PS.bag.splice(PS.bag.indexOf(s), 1);
-        closeDialog(); saveState(); renderPanel(); toast(s.name + ' 보관 완료');
+    const cur = ST_VIEW.tab;
+    showDialog('수납장 ' + (cur + 1) + '에 넣기', '수납장 ' + (cur + 1) + '부터 차례로 넣고, 가득 차면 다음 수납장으로 넘어가요.', PS.bag.slice(0, 8).map(function (s) {
+      return { label: s.icon + ' ' + s.name + ' ×' + (s.n || 1), run: function () {
+        const n = s.n || 1;
+        const res = storageCoreAdd(s.name, s.icon, n, s.cat, null, cur);
+        if (res.added <= 0) return toast('🗄️ 수납장이 가득 찼어요 — 수납장을 늘려 보세요');
+        const added = res.added;
+        if (added >= n) { const bi = PS.bag.indexOf(s); if (bi >= 0) PS.bag.splice(bi, 1); }
+        else s.n = n - added;
+        storageSetMax();
+        closeDialog(); saveState(); renderPanel();
+        let lastTab = cur; Object.keys(res.byTab).forEach(function (k) { lastTab = Math.max(lastTab, k | 0); });
+        toast(added < n ? ('📦 ' + s.name + ' ' + added + '개를 넣었어요 (' + (n - added) + '개는 수납장이 가득 차 가방에 남음)')
+          : ('📦 ' + s.name + ' ' + added + '개를 수납장 ' + (lastTab + 1) + '에 넣었어요'));
       } };
     }).concat([{ label: '닫기', run: closeDialog }]));
   }
@@ -63798,6 +64066,7 @@ window.ITEMART = (function () {
         '<b>④ 오른쪽 세로 버튼들(위 → 아래)</b><br>' +
         '<b>2열 젤리 버튼</b>: 📊 상태 · 🎒 가방 · 👥 친구 · 🧱 토목·건축 · 📋 미션 · 📘 이야기 · 🎯 빙고 · 🗺️ 지도 · 🔨 제작 · ✨ 기술 · 🏃 달리기 · 📷 찰칵 · 🖼️ 앨범 · 📕 도감 · ⚙️ 설정 (상황에 따라 💊 약 · 🫧 잠수 · 🟣 변신 버튼이 끼어들어요).<br>' +
         '· 가방·수납장은 위의 <b>↕️ 순서 바꾸기</b>로 물건 칸 순서를 원하는 대로 바꿔요(칸을 눌러 고른 뒤 다른 칸 누르기 · 컴퓨터는 끌어다 놓기 · 칸 아래 ◀ ▶). 바꾼 순서는 저장하면 그대로예요.<br>' +
+        '· <b>수납장</b>은 집에 놓은 수납장 개수 × 50칸이에요 — 수납창 위의 <b>수납장 1 · 수납장 2 … 탭</b>으로 오가며 꺼내고 넣어요. <b>가방 칸</b>은 최대 <b>60칸</b>까지 늘릴 수 있어요.<br>' +
         '· 손에 든 도구를 <b>🎒 가방에 넣기</b>로 다시 넣으면 <b>원래 있던 그 칸</b>으로 돌아가요(그 칸이 차 있으면 옆으로 밀려 나고, 자리가 없으면 맨 뒤).<br>' +
         '· <b>가방류</b>(힙색·백팩·토트백·캐리어…)는 가방에서 <b>「👕 입기」</b>로 등에 멜 수 있어요(가방 창에서 <b>벗기</b>).<br><br>' +
         '<b>⑤ 메인 스토리(8장) · 오늘의 미션 · 상황 힌트</b><br>' +
@@ -64110,7 +64379,7 @@ window.ITEMART = (function () {
         '· <b>기숙사</b>는 <b>특기 · 속성 · 정원</b>을 정해 짓고, 정원만큼 <b>기본 침대</b>가 놓여요(기본 침대는 옮기기·돌리기만 되고 가방에 넣을 수 없어요). 조건이 맞는 채용 친구만 정원까지 배정되고, 밤이 되면 배정된 친구가 <b>실내 침대에서 쉬는 모습</b>이 보여요.<br>' +
         '· <b>작업장</b>도 <b>특기 · 속성</b>이 맞는 친구만 쓸 수 있고, 실내에 <b>제작대 4개</b>와 <b>수납장 8개(원재료 4 · 가공품 4)</b>가 있어요. 제작대를 더 놓거나 치우면 개수가 바로 바뀌어요.<br>' +
         '· <b>수납장</b>은 각각 열어 칸을 보고 재료를 넣거나 꺼낼 수 있어요(여는 동안 문·뚜껑이 열리고 닫으면 닫혀요). <b>분류하기</b>처럼 친구마다 <b>「가공 맡기기」</b>로 만들 것을 고르면 제작대에서 원재료를 가공해 <b>가공품 수납장</b>에 쌓여요. 제작대가 <b>4/4로 가득 차면</b> 더 맡길 수 없어요.<br>' +
-        '· 가방·수납장·작업장 수납장 칸은 <b>길게 눌러 끌어다 놓으면</b> 순서가 바뀌고(같은 물건은 합쳐져요), 짧게 누르면 원래 쓰던 기능이 열려요.<br>' +
+        '· 가방·수납장·작업장 수납장 칸은 <b>길게 눌러 끌어다 놓으면</b> 순서가 바뀌고(같은 물건은 합쳐져요), 짧게 누르면 원래 쓰던 기능이 열려요. 수납장은 탭을 고른 뒤 그 탭 안에서 순서가 바뀌어요.<br>' +
         '· 건물·가구·수납장·제작대·침대·석판·나무·바위·포켓몬은 <b>몸으로 뚫고 지나갈 수 없어요</b>. 채집으로 나무·바위가 사라지면 그 자리를 바로 지나갈 수 있어요.<br><br>' +
         '<b>⑥ 친구가 모은 물건 꺼내기</b><br>' +
         '· 친구 창의 <b>📦 작업장·기숙사 보관함</b>에서 <b>「가져오기」</b>를 누르면 한꺼번에 가방에 들어와요. 🏭 <b>작업장 보관함은 60칸 · 같은 재료 1칸당 최대 99개</b>까지 쌓여요(예전 저장본의 재고는 99개씩 칸으로 나눠 손실 없이 자동 이전).<br>' +
@@ -67847,6 +68116,8 @@ window.ITEMART = (function () {
     if (!it) return false;
     if (!interiorEditable(INT.id)) { toast(FURN_LOCK_MSG); return false; }
     if (isDormFixedBed(it)) { toast('🛏️ 기본 침대는 정원만큼 필요한 침대라 가방에 넣을 수 없어요 — 옮기거나 돌리기는 돼요'); return false; }
+    /* 96차 — 수납장을 치워 탭이 줄어들 때 물건이 남은 탭이 잘리지 않게 막는다 */
+    if (storageCountsThis(it) && !storageCanRemoveOne()) { toast('🗄️ 수납장 ' + (storageHighestNonEmptyTab() + 1) + '에 물건이 들어 있어요 — 안을 비운 뒤 치워 주세요'); return false; }
     /* 52차 — 받침 가구를 치우면 그 위에 올려 둔 물품은 그 자리 바닥으로 내려놓는다 */
     try {
       intList().forEach(function (o) {
@@ -67861,6 +68132,7 @@ window.ITEMART = (function () {
       const o = adj[it.key] || (adj[it.key] = {});
       o.x = it.x; o.z = it.z; o.rot = it.rot || 0; o.removed = 1;
       addItem(it.name, it.icon || '🪑', 1, { cat: '가구' });
+      storageTidy();
       saveState(); try { commitState(); } catch (e) { }
       reenterInterior();
       toast('🧺 ' + it.name + '을(를) 치워 가방에 넣었어요');
@@ -67871,6 +68143,7 @@ window.ITEMART = (function () {
     if (i < 0) return false;
     list.splice(i, 1);
     addItem(it.name, it.icon || '🪑', 1, { cat: it.cat || '가구' });
+    storageTidy();
     saveState(); try { commitState(); } catch (e) { }
     reenterInterior();
     toast(it.name + '을(를) 가방에 넣었어요');
@@ -69205,6 +69478,8 @@ window.ITEMART = (function () {
     const it = DC.sel;
     if (!it) { toast('먼저 물건을 골라 주세요'); return; }
     if (it._new) { decoDropNew(); decoRefresh(); toast('미리보기를 취소했어요'); return; }
+    /* 96차 — 수납장을 치워 탭이 줄어들 때 물건이 남은 탭이 잘리지 않게 막는다 */
+    if (storageCountsThis(it) && !storageCanRemoveOne()) { toast('🗄️ 수납장 ' + (storageHighestNonEmptyTab() + 1) + '에 물건이 들어 있어요 — 안을 비운 뒤 치워 주세요'); return; }
     const nm = it.name, ic = it.icon || '🪑';
     try { if (it._obj && it._obj.parent) it._obj.parent.remove(it._obj); } catch (e) { }
     const col = decorColliderOf(it);
@@ -69219,6 +69494,7 @@ window.ITEMART = (function () {
       if (i >= 0) list.splice(i, 1);
     }
     addItem(nm, ic, 1, { cat: it.cat || '가구' });
+    storageTidy();
     DC_SIZE.delete(it);
     DC.sel = null; DC.top = null;
     saveState(); try { commitState(); } catch (e) { }
@@ -69784,6 +70060,8 @@ window.ITEMART = (function () {
     try { needWorld = DIRTY && worldSig() !== WORLD_SIG; } catch (e) { needWorld = DIRTY; }
     if (needWorld) { try { scrubWorldForReload(); } catch (e) { } }
     loadState();
+    /* 96차 — 옛 저장본에 가방 60칸을 넘는 물건이 있으면 한 번만, 조용히 수납장으로 옮긴다 */
+    try { migrateBag60Once(); } catch (eM60) { }
     try { if (window.FUN81) FUN81.setGame('poko'); } catch (eF81) { }
     try { WORLD_SIG = worldSig(); } catch (e) { }
     // 입장 코드 — 오늘의 코드(또는 세션 마스터 코드)를 넣기 전에는 열리지 않는다
@@ -73629,7 +73907,15 @@ window.ITEMART = (function () {
     state: function () { return PS; },
     /* 47차 — 기기 간 저장 데이터: 저장 파일과 같은 형식(3D 오브젝트 제외)으로 지금 상태를 복사한다
        60차 — 3D 객체를 '걸러 내는' 대신 순수 데이터 사본을 만든다(toJSON 순환으로 null 이 되던 문제) */
-    snap: function () { try { return PS ? JSON.parse(JSON.stringify(jsonSafe(PS))) : null; } catch (e) { return null; } },
+    snap: function () {
+      try {
+        if (!PS) return null;
+        try { PS.storage = storageTabArr(0).map(function (s) { return Object.assign({}, s); }); storageSetMax(); } catch (eM) { }
+        const out = JSON.parse(JSON.stringify(jsonSafe(PS)));
+        try { delete PS.storage; } catch (eM2) { }
+        return out;
+      } catch (e) { try { delete PS.storage; } catch (e3) { } return null; }
+    },
     dirty: function () { return !!DIRTY; },
     world: W,
     player: P,
@@ -73723,9 +74009,11 @@ window.ITEMART = (function () {
     toast: toast,
     addItem: addItem,
     counts: function () {
+      try { storageSetMax(); } catch (eSM) { }
       return {
         mapW: SIZE, mapH: SIZE, bagSlots: PS.bagSlots, bagUsed: bagUsed(),
-        storage: PS.storage.length, storageMax: PS.storageMax,
+        storage: storageUsedAll(), storageMax: PS.storageMax,
+        storageTabs: storageTabCount(), storageTab: ST_VIEW.tab, placedStorage: storagePlacedCount(),
         villagers: PS.villagers.length, islands: CAT.islands.length,
         facilitiesPlaced: PS.facilities.length, charCreated: !!PS.charCreated
       };
@@ -76279,7 +76567,10 @@ window.ITEMART = (function () {
         procHome: function () { var id = (PS.villagers || [])[0]; if (!id) return { err: 'no-villager' }; if (!INT.open) enterInterior('vhome:0'); openProcessFor(id); return { open: INT.open, id: INT.id, mon: id }; },
         deposit: function (sel) { ST_DEP.sel = sel || {}; return storageDepositApply(); },
         depList: function () { return storageDepositList().map(function (r) { return { name: r.name, n: r.n }; }); },
-        storage: function () { return (PS.storage || []).map(function (s) { return { name: s.name, n: s.n || 1 }; }); },
+        storage: function () { const out = []; storageTabs().forEach(function (a) { a.forEach(function (s) { out.push({ name: s.name, n: s.n || 1 }); }); }); return out; },
+        storageTab: function (k) { const tabs = storageTabs(); const arr = tabs[k == null ? ST_VIEW.tab : (k | 0)] || []; return arr.map(function (s) { return { name: s.name, n: s.n || 1 }; }); },
+        storageTabCount: function () { return storageTabCount(); },
+        storageSetTab: function (k) { ST_VIEW.tab = Math.max(0, Math.min(storageTabCount() - 1, k | 0)); return ST_VIEW.tab; },
         depositUI: function () { var box = document.getElementById('p3-panel'); if (!box) return null; panelStorageDeposit(box.querySelector('.p3p-body') || box); var rows = box.querySelectorAll('.p3p-donate-row'); return { rows: rows.length, buttons: box.querySelectorAll('button').length }; },
         procTest: function (mon) { PROC_OWNER = mon || null; openPanel('process'); var b = [].slice.call(document.querySelectorAll('#p3-panel button.p3p-buy')).find(function (x) { return !x.disabled; }); if (!b) return { err: 'no-btn', rows: document.querySelectorAll('#p3-panel .p3p-row').length }; b.click(); return { clicked: true, rows: document.querySelectorAll('#p3-panel .p3p-row').length }; },
         procRows: function () { return [].slice.call(document.querySelectorAll('#p3-panel .p3p-row')).map(function (r) { return (r.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60); }); },
