@@ -53768,15 +53768,43 @@ window.GLBCHAR = (function () {
      · 평소 슬롯은 touch-action: pan-y — 손가락 위아래 스와이프는 브라우저 기본 스크롤이 우선이다.
      · 3초가 지나기 전에 10px 넘게 움직이거나 pointerup·pointercancel·scroll 이 나면 타이머를 즉시 취소.
      · 짧은 탭(700ms 미만)은 기존처럼 사용·꺼내기·넣기, 슬롯 위 contextmenu(모바일 길게 누름 메뉴)는 억제. */
-  const DND = { drag: null, ghost: null, css: false, suppressClickUntil: 0, LONG_MS: 3000, MOVE_PX: 10, holdBound: false };
+  const DND = { drag: null, ghost: null, css: false, suppressClickUntil: 0, LONG_MS: 3000, MOVE_PX: 10, holdBound: false, touchGuard: false };
+
+  /* ── 96차(2026-12-24) — 안드로이드 크롬에서도 3초 롱프레스가 끊기지 않게 ──
+     원인: 안드로이드 크롬은 손가락을 길게 누르면 ~0.5초에 contextmenu(기본 메뉴·선택)를 띄우며
+           pointercancel 을 보낸다(손가락은 아직 화면에 붙어 있는데 pointer 스트림만 끊김).
+           기존 코드는 pointercancel 을 받는 즉시 3초 타이머를 취소해서 드래그 모드가 절대 켜지지 않았다.
+     해결: · 슬롯과 window(capture) 양쪽에서 contextmenu 기본동작을 막는다.
+           · pointercancel 이 와도 터치(touchstart)가 살아 있으면 타이머를 취소하지 않고
+             touchmove·touchend 로 계속 추적한다(손가락이 화면에서 떼졌을 때만 종료).
+           · 3초 동안 누르는 중에는 칸 아래 진행 막대가 차오르고(보라 테두리·맥박), 다 차면 드래그 ON.
+           · 드래그 ON 뒤에는 window capture 의 touchmove(preventDefault)로 스크롤 대신 드래그한다. */
+  function dndBlockCtx(e) {
+    if (!DND.drag) return;
+    try { e.preventDefault(); e.stopPropagation(); } catch (e0) { }
+  }
+  function dndBlockTouch(e) {
+    const d = DND.drag;
+    if (d && d.active) { try { e.preventDefault(); } catch (e0) { } }
+  }
   function dndCancelHold() {
     const d = DND.drag;
     if (!d || d.active) return;
     dndEndHold();
   }
+  function dndWinPCancel(e) {
+    const d = DND.drag; if (!d) return;
+    /* 안드로이드 길게 누르기로 pointer 만 끊긴 경우 — 터치가 살아 있으면 계속 누르는 중으로 본다 */
+    if (e && e.pointerType === 'touch' && d.touchAlive) { d.pointerDead = true; return; }
+    dndWinEnd(e);
+  }
+  function dndWinBlur() {
+    const d = DND.drag; if (!d) return;
+    if (d.active) dndCleanup(); else dndEndHold();
+  }
   function dndWinEnd(e) {
     const d = DND.drag;
-    if (!d || e.pointerId !== d.id) return;
+    if (!d) return;
     if (typeof d.finish === 'function') { try { d.finish(e, e.type === 'pointercancel'); } catch (err) { } }
     else dndEndHold();
   }
@@ -53786,17 +53814,27 @@ window.GLBCHAR = (function () {
     const f = on ? window.addEventListener.bind(window) : window.removeEventListener.bind(window);
     try {
       f('scroll', dndCancelHold, true);
-      f('blur', dndCancelHold);
+      f('blur', dndWinBlur);
       f('pointerup', dndWinEnd);
-      f('pointercancel', dndWinEnd);
+      f('pointercancel', dndWinPCancel);
+      f('contextmenu', dndBlockCtx, true);
+    } catch (e) { }
+  }
+  function dndBindTouchGuard(on) {
+    if (on === DND.touchGuard) return;
+    DND.touchGuard = on;
+    try {
+      const f = on ? window.addEventListener.bind(window) : window.removeEventListener.bind(window);
+      f('touchmove', dndBlockTouch, { passive: false, capture: true });
     } catch (e) { }
   }
   function dndEndHold() {
     const d = DND.drag; if (!d) return;
     if (d.timer) { clearTimeout(d.timer); d.timer = null; }
-    try { d.node.classList.remove('dnd-armed'); } catch (e0) { }
+    try { d.node.classList.remove('dnd-holding', 'dnd-armed'); } catch (e0) { }
     try { d.node.style.touchAction = ''; } catch (e1) { }
     DND.drag = null;
+    dndBindTouchGuard(false);
     dndBindHold(false);
   }
   function dndEnsureCss() {
@@ -53805,7 +53843,11 @@ window.GLBCHAR = (function () {
       if (document.getElementById('dnd-css')) return;
       const st = document.createElement('style'); st.id = 'dnd-css';
       st.textContent = [
-        '.p3p-item.dnd-slot{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}',
+        '.p3p-item.dnd-slot{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:pointer}',
+        '.p3p-item.dnd-holding{border-color:#7C5CBF !important;background:#F6F0FF !important;animation:dndPulse .5s ease-in-out infinite alternate}',
+        '.p3p-item.dnd-holding::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:0;background:linear-gradient(90deg,#7C5CBF,#FFD54A);border-radius:0 3px 3px 0;animation:dndFill 3s linear forwards;pointer-events:none}',
+        '@keyframes dndFill{from{width:0}to{width:100%}}',
+        '@keyframes dndPulse{from{box-shadow:0 0 0 1px rgba(124,92,191,.35)}to{box-shadow:0 0 0 3px rgba(124,92,191,.6),0 0 12px rgba(255,213,74,.85)}}',
         '.p3p-item.dnd-armed{touch-action:none;position:relative;z-index:5;transform:scale(1.09);border-color:#7C5CBF !important;background:#F6F0FF !important;box-shadow:0 0 0 3px #FFD54A,0 10px 22px rgba(60,30,110,.38) !important;transition:transform .12s ease-out,box-shadow .12s ease-out}',
         '.p3p-item.dnd-src{opacity:.42}',
         '.p3p-item.dnd-over{outline:3px solid #7C5CBF !important;outline-offset:2px;background:#F1E8FF !important;box-shadow:0 0 0 4px rgba(124,92,191,.22)}',
@@ -53853,11 +53895,12 @@ window.GLBCHAR = (function () {
     const d = DND.drag;
     if (d) {
       if (d.timer) { clearTimeout(d.timer); d.timer = null; }
-      if (d.node) { try { d.node.classList.remove('dnd-armed'); d.node.style.touchAction = ''; } catch (e0) { } }
+      if (d.node) { try { d.node.classList.remove('dnd-holding', 'dnd-armed'); d.node.style.touchAction = ''; } catch (e0) { } }
     }
     Array.prototype.forEach.call(document.querySelectorAll('.p3p-item.dnd-over'), function (x) { x.classList.remove('dnd-over'); });
     if (DND.ghost && DND.ghost.parentNode) DND.ghost.parentNode.removeChild(DND.ghost);
     DND.ghost = null; DND.drag = null; DND.over = null;
+    dndBindTouchGuard(false);
     dndBindHold(false);
   }
   function dndAttach(node, payload, opts) {
@@ -53876,33 +53919,37 @@ window.GLBCHAR = (function () {
     if (!item) return node;
 
     /* 3초(3000ms) 이상 제자리로 누르고 있으면 드래그 모드 ON */
-    const arm = function () {
-      const d = DND.drag; if (!d || d.node !== node) return;
+    const arm = function (d) {
+      if (DND.drag !== d || d.active) return;
       d.timer = null;
       d.active = true;
       /* 이제부터는 끄는 중 — 놓을 때까지 스크롤이 끼어들지 않게 이 칸의 touch-action 을 잠근다 */
+      try { d.node.classList.remove('dnd-holding'); } catch (e0) { }
       try { d.node.style.touchAction = 'none'; } catch (e0) { }
       try { d.node.classList.add('dnd-armed'); } catch (e1) { }
       try { d.node.setPointerCapture(d.id); } catch (e2) { }
       try { if (navigator.vibrate) navigator.vibrate(35); } catch (e3) { }
+      dndBindTouchGuard(true);
       const g = document.createElement('div'); g.className = 'dnd-ghost';
       g.innerHTML = '<span class="ic">' + pokIcon(item.name, item.icon || '📦') + '</span><span class="nm">' + esc(item.name || '') + '</span>' + ((item.n || 1) > 1 ? '<span class="nn">' + item.n + '</span>' : '');
       document.body.appendChild(g); DND.ghost = g;
       dndMoveGhost(d.lx, d.ly);
     };
 
-    const finish = function (e, cancel) {
+    /* 좌표 기준 종료 — 포인터·터치 어느 쪽에서 끝나도 같은 처리 */
+    const finishXY = function (x, y, cancel, evObj) {
       const d = DND.drag;
-      if (!d || d.id !== e.pointerId || d.node !== node) return;
+      if (!d || d.node !== node) return;
       const wasActive = d.active;
       const fn = d.tap;
       const dur = performance.now() - d.t0;
       if (d.timer) { clearTimeout(d.timer); d.timer = null; }
+      const px = (x == null ? d.lx : x), py = (y == null ? d.ly : y);
       if (wasActive) {
         let tgt = null;
         if (!cancel) {
           try {
-            const el0 = document.elementFromPoint(e.clientX, e.clientY);
+            const el0 = document.elementFromPoint(px, py);
             const tn = el0 && el0.closest ? el0.closest('[data-dnd-slot]') : null;
             if (tn && tn._dndPayload) tgt = tn._dndPayload;
           } catch (e2) { }
@@ -53914,19 +53961,29 @@ window.GLBCHAR = (function () {
         dndEndHold();
         if (!cancel && fn && dur < 700) {
           DND.suppressClickUntil = performance.now() + 250;
-          try { fn(e); } catch (e3) { console.warn('dnd tap', e3); }
+          try { fn(evObj || { clientX: px, clientY: py }); } catch (e3) { console.warn('dnd tap', e3); }
+        } else if (dur >= 500) {
+          DND.suppressClickUntil = performance.now() + 350;
         }
       }
+    };
+    const finish = function (e, cancel) {
+      const d = DND.drag;
+      if (!d || d.node !== node) return;
+      if (e && e.pointerId != null && d.id !== e.pointerId) return;
+      finishXY(e ? e.clientX : null, e ? e.clientY : null, cancel, e);
     };
 
     node.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (DND.drag) return;
       DND.drag = { node: node, payload: payload, id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY,
-        active: false, tap: opts.tap, t0: performance.now(), timer: null, finish: finish };
+        active: false, tap: opts.tap, t0: performance.now(), timer: null, finish: finish,
+        touchAlive: false, touchId: null, pointerDead: false };
       const d = DND.drag;
       dndBindHold(true);
-      d.timer = setTimeout(arm, DND.LONG_MS);
+      try { node.classList.add('dnd-holding'); } catch (e1) { }
+      d.timer = setTimeout(function () { arm(d); }, DND.LONG_MS);
     });
     node.addEventListener('pointermove', function (e) {
       const d = DND.drag;
@@ -53944,22 +54001,61 @@ window.GLBCHAR = (function () {
       dndMoveGhost(e.clientX, e.clientY);
       dndHighlight(e.clientX, e.clientY, payload);
     }, { passive: false });
-    /* 드래그 모드일 때만 손가락 touchmove 를 막는다 — 평소에는 아무것도 하지 않아 스크롤이 그대로 동작 */
+    /* ── 터치 이벤트로도 같은 누르기를 추적한다 ──
+       안드로이드 길게 누르기로 pointer 스트림이 끊겨도 touchstart→touchmove→touchend 로 이어진다. */
+    node.addEventListener('touchstart', function (e) {
+      const d = DND.drag;
+      if (!d || d.node !== node) return;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      d.touchAlive = true; d.touchId = t.identifier;
+      d.touchX = t.clientX; d.touchY = t.clientY;
+    }, { passive: true });
     node.addEventListener('touchmove', function (e) {
       const d = DND.drag;
-      if (!d || !d.active || d.node !== node) return;
-      try { e.preventDefault(); } catch (e1) { }
+      if (!d || d.node !== node) return;
       const t = e.touches && e.touches[0];
-      if (t) {
-        d.lx = t.clientX; d.ly = t.clientY;
-        dndMoveGhost(t.clientX, t.clientY);
-        dndHighlight(t.clientX, t.clientY, payload);
+      if (!t) return;
+      d.touchAlive = true;
+      d.lx = t.clientX; d.ly = t.clientY;
+      if (!d.active) {
+        if (Math.hypot(t.clientX - d.sx, t.clientY - d.sy) > DND.MOVE_PX) {
+          DND.suppressClickUntil = performance.now() + 250;
+          dndEndHold();   /* preventDefault 하지 않음 — 브라우저 기본 스크롤 */
+        }
+        return;
       }
+      try { e.preventDefault(); } catch (e1) { }
+      dndMoveGhost(t.clientX, t.clientY);
+      dndHighlight(t.clientX, t.clientY, payload);
     }, { passive: false });
+    node.addEventListener('touchend', function (e) {
+      const d = DND.drag;
+      if (!d || d.node !== node) return;
+      const ts = e.changedTouches || [];
+      let t = null;
+      for (let i = 0; i < ts.length; i++) { if (ts[i].identifier === d.touchId) { t = ts[i]; break; } }
+      if (!t) return;
+      d.touchAlive = false;
+      d.lx = t.clientX; d.ly = t.clientY;
+      finishXY(t.clientX, t.clientY, false, e);
+    });
+    node.addEventListener('touchcancel', function (e) {
+      const d = DND.drag;
+      if (!d || d.node !== node) return;
+      d.touchAlive = false;
+      finishXY(d.lx, d.ly, true, e);
+    });
     node.addEventListener('pointerup', function (e) { finish(e, false); });
-    node.addEventListener('pointercancel', function (e) { finish(e, true); });
+    node.addEventListener('pointercancel', function (e) {
+      const d = DND.drag;
+      if (!d || d.node !== node) return;
+      /* 안드로이드 길게 누르기로 pointer 만 끊긴 경우 — 손가락이 붙어 있으면 touchend 까지 계속 */
+      if (e.pointerType === 'touch' && d.touchAlive) { d.pointerDead = true; return; }
+      finish(e, true);
+    });
     /* 모바일 길게 누름 기본 메뉴가 3초 롱프레스를 끊지 않게 억제 */
-    node.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    node.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
     node.addEventListener('click', function (e) {
       if (performance.now() < DND.suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
     }, true);
@@ -53998,7 +54094,7 @@ window.GLBCHAR = (function () {
     return true;
   }
   function dndHint() {
-    return el('div', 'p3p-note', '✋ 칸을 <b>3초 동안 꾹 누르고 있으면</b> 드래그가 켜져요(살짝 커지고 보라 테두리 + 진동). 그때 다른 칸으로 끌어다 놓으면 순서가 바뀌고, 같은 물건은 합쳐져요. ' +
+    return el('div', 'p3p-note', '✋ 칸을 <b>3초 동안 꾹 누르고 있으면</b> 칸 아래 막대가 차오르며 드래그가 켜져요(살짝 커지고 보라 테두리 + 진동). 그때 다른 칸으로 끌어다 놓으면 순서가 바뀌고, 같은 물건은 합쳐져요. ' +
       '3초 전에 움직이면 그냥 위아래 <b>스크롤</b>, 짧게 <b>톡 누르면</b> 원래대로 사용·꺼내기·넣기예요.');
   }
 
@@ -76938,11 +77034,10 @@ window.GLBCHAR = (function () {
    · 떠나는 순간(visibilitychange hidden): 입장 코드·세션을 지우지 않고, 플레이 시간·저장만 안전하게 flush 한 뒤
      hiddenAt(시각)과 그때 화면 크기(w0·h0)만 기록한다. (데이터 손실 0)
    · 다시 보일 때(visible) hiddenAt 이후 경과(elapsed)로 판단:
-       ① 폴더블 접기/펴기 — 가로폭이 80px 이상 달라졌거나(접음 ≈390 ↔ 폄 ≈768) 종횡비가 크게 바뀐 채 elapsed < 8초
+       ① 폴더블 접기/펴기 — 가로폭이 80px 이상 달라졌거나(접음 ≈390 ↔ 폄 ≈768) 종횡비가 크게 바뀐 채 elapsed < 3분(180초)
           → 잠금·이동 없이 그대로 계속 진행! (게임 캔버스·화면 크기는 브라우저 resize 로 자연스럽게 갱신)
-       ② 짧은 화면 전환 — elapsed < 2.5초 → 잠금·이동 없이 그대로 계속 진행!
-       ③ 실제 이탈 — elapsed ≥ 2.5초(크기 변화 없는 일반 이탈) 또는 elapsed ≥ 8초(크기 변화가 있었어도 장시간)
-          → 저장 → 입장 코드(재민이·마스터 저장 모두)·마스터 세션 삭제 → location.replace('index.html')
+       ② 짧은 화면 전환(3분 유예) — elapsed < 3분(180초 = SHORT_GRACE_MS) → 잠금·이동 없이 그대로 계속 진행!
+       ③ 실제 이탈 — elapsed ≥ 3분(180초) → 저장 → 입장 코드(재민이·마스터 저장 모두)·마스터 세션 삭제 → location.replace('index.html')
    · 완전한 페이지 언로드·종료(pagehide)만 그 순간 바로 잠금·flush 한다.
    · 입장 화면(코드 넣기 전)을 포함해 game.html 어디서든 실제 이탈 후 복귀하면 맨 앞 화면으로 간다.
    · 파일 선택기·사진 저장 다운로드(6초)와 앱이 스스로 하는 새로고침(저장 공간 전환·초기화·불러오기 등, __pwaKeepUntil 2.5초)은 예외.
@@ -76954,8 +77049,8 @@ window.GLBCHAR = (function () {
   var KEY_M = 'master:pokestudy.v1';
   var HOME = 'index.html';
   var PICKER_GUARD_MS = 6000;   /* 파일 선택기·다운로드 창이 뜨는 바로 그 순간(수 초 안)의 가려짐만 예외 */
-  var SHORT_GRACE_MS = 2500;    /* ② 일반 짧은 화면 전환 유예(2.5초) */
-  var FOLD_GRACE_MS = 8000;     /* ① 폴더블 접기/펴기 등 화면 크기가 바뀐 전환의 유예(8초) */
+  var SHORT_GRACE_MS = 180000;  /* ② 일반 짧은 화면 전환 유예(3분 = 180초) */
+  var FOLD_GRACE_MS = 180000;   /* ① 폴더블 접기/펴기 등 화면 크기가 바뀐 전환의 유예(3분 — SHORT_GRACE_MS 와 같게) */
   var FOLD_WIDTH_DIFF = 80;     /* 접기 ≈390px ↔ 펴기 ≈768px — 가로폭이 80px 이상 달라지면 접기/펴기로 본다 */
   var pickerAt = 0, leaving = false;
   var hiddenAt = 0, hiddenW = 0, hiddenH = 0, pendingTimer = 0;

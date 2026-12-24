@@ -5652,17 +5652,17 @@ init();
    「주간 약점 · 칭찬판」을 다시 잠근 뒤 학습·게임을 고르는 맨 앞 화면(index.html)으로 나간다. 단, 아래 ①·②는 "같은 앱을 이어서 하는 중"으로 보고 그대로 둔다.
    · 떠나는 순간(visibilitychange hidden): 마스터 잠금을 걸지 않고 오늘 기록만 먼저 저장한 뒤 hiddenAt(시각)과 화면 크기(w0·h0)만 기록.
    · 다시 보일 때(visible) 경과(elapsed)로 판단:
-       ① 폴더블 접기/펴기 — 가로폭이 80px 이상 달라졌거나(접음 ≈390 ↔ 폄 ≈768) 종횡비가 크게 바뀐 채 elapsed < 8초 → 잠금·이동 없이 계속
-       ② 짧은 화면 전환 — elapsed < 2.5초 → 잠금·이동 없이 계속
-       ③ 실제 이탈 — elapsed ≥ 2.5초(크기 변화 없음) 또는 elapsed ≥ 8초(크기 변화가 있었어도 장시간) → 저장 → 마스터 잠금 → location.replace('index.html')
+       ① 폴더블 접기/펴기 — 가로폭이 80px 이상 달라졌거나(접음 ≈390 ↔ 폄 ≈768) 종횡비가 크게 바뀐 채 elapsed < 3분(180초) → 잠금·이동 없이 계속
+       ② 짧은 화면 전환(3분 유예) — elapsed < 3분(180초 = SHORT_GRACE_MS) → 잠금·이동 없이 계속
+       ③ 실제 이탈 — elapsed ≥ 3분(180초) → 저장 → 마스터 잠금 → location.replace('index.html')
    · 완전한 페이지 언로드·종료(pagehide)만 그 순간 바로 잠금·저장.
    · 인쇄 중과 파일 선택기·다운로드(6초)는 예외. */
 (function () {
   'use strict';
   var HOME = 'index.html';
   var PICKER_GUARD_MS = 6000;   /* 파일 선택기·다운로드 창이 뜨는 바로 그 순간(수 초 안)의 가려짐만 예외 */
-  var SHORT_GRACE_MS = 2500;    /* ② 일반 짧은 화면 전환 유예(2.5초) */
-  var FOLD_GRACE_MS = 8000;     /* ① 폴더블 접기/펴기 등 화면 크기가 바뀐 전환의 유예(8초) */
+  var SHORT_GRACE_MS = 180000;  /* ② 일반 짧은 화면 전환 유예(3분 = 180초) */
+  var FOLD_GRACE_MS = 180000;   /* ① 폴더블 접기/펴기 등 화면 크기가 바뀐 전환의 유예(3분 — SHORT_GRACE_MS 와 같게) */
   var FOLD_WIDTH_DIFF = 80;     /* 접기 ≈390px ↔ 펴기 ≈768px — 가로폭이 80px 이상 달라지면 접기/펴기로 본다 */
   var pickerAt = 0, leaving = false;
   var hiddenAt = 0, hiddenW = 0, hiddenH = 0, pendingTimer = 0;
