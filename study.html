@@ -1464,7 +1464,8 @@ body.sv-fs-lock{overflow:hidden}
 .es-view{overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;position:relative;border-radius:14px}
 .es-track{display:flex;align-items:flex-start;transition:transform .28s cubic-bezier(.22,.7,.2,1);will-change:transform}
 .es-track.dragging{transition:none}
-.es-page{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:2px 2px 6px;display:flex;flex-direction:column;gap:28px}
+/* 시험 페이지 고정 높이 — 학년별 최장 2문항 실측 기준(EXAM_PAGE_H). #examSolver 인라인 변수 --es-fh-m(폰)·--es-fh-t(태블릿)로 학년에 맞게 바뀐다 */
+.es-page{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:8px 2px;display:flex;flex-direction:column;gap:32px;height:var(--es-fh-m,2092px);min-height:var(--es-fh-m,2092px)}
 .es-page:not(.on){pointer-events:none}
 .es-page .q-card{background:#fff;border:1px solid #ece5ff;border-radius:16px;padding:13px 14px 12px;box-shadow:0 6px 18px -16px rgba(108,92,231,.45);margin:0;break-inside:auto}
 .es-page .q-card .stem{font-size:14.5px;line-height:1.6;font-weight:600;color:var(--ink)}
@@ -1529,7 +1530,7 @@ body.sv-fs-lock{overflow:hidden}
 .es-ind-pg{font-size:10.5px;color:#7b7194;font-weight:700}
 .es-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 0}
 @media (min-width:701px){
-  .es-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 20px;align-items:start}
+  .es-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;gap:40px 20px;align-items:start;align-content:start;height:var(--es-fh-t,1050px);min-height:var(--es-fh-t,1050px)}
   .es-omr-page,.es-omr-all{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 
@@ -3939,20 +3940,47 @@ function doPrint(tab){
 
 /* ── 시험 제한 시간(학년별 25~50분) 타이머 ─────── */
 var EXAM_LIMIT_SEC = 3000;               /* 제한 시간 정보가 없는 예전 회차의 기본값(50분) */
-/* 학년별 시험 설계 — 문항 수와 제한 시간을 학년에 맞춘다
-   · 초1~3: 객관식 12 + 주관식 3 = 15문항 · 25분
-   · 초4~6: 객관식 15 + 주관식 5 = 20문항 · 35분
-   · 중1~3: 객관식 20 + 주관식 5 = 25문항 · 40분
-   · 고1~3: 객관식 25 + 주관식 5 = 30문항 · 50분 */
+/* 학년별 시험 설계 — 문항 수를 고정하고 제한 시간을 학년에 맞춘다
+   · 초등(e1~e6): 객관식 10 + 주관식 2 = 12문항 고정 · 25~35분 (객 60점: 6점×10 / 주 40점: 20점×2)
+   · 중·고등(m1~h3): 객관식 12 + 주관식 3 = 15문항 고정 · 40~50분 (객 60점: 5점×12 / 주 40점: 14·13·13점) */
 var EXAM_PLANS={
-  e1:{mc:12,sa:3,min:25}, e2:{mc:12,sa:3,min:25}, e3:{mc:12,sa:3,min:25},
-  e4:{mc:15,sa:5,min:35}, e5:{mc:15,sa:5,min:35}, e6:{mc:15,sa:5,min:35},
-  m1:{mc:20,sa:5,min:40}, m2:{mc:20,sa:5,min:40}, m3:{mc:20,sa:5,min:40},
-  h1:{mc:25,sa:5,min:50}, h2:{mc:25,sa:5,min:50}, h3:{mc:25,sa:5,min:50}
+  e1:{mc:10,sa:2,min:25}, e2:{mc:10,sa:2,min:25}, e3:{mc:10,sa:2,min:25},
+  e4:{mc:10,sa:2,min:35}, e5:{mc:10,sa:2,min:35}, e6:{mc:10,sa:2,min:35},
+  m1:{mc:12,sa:3,min:40}, m2:{mc:12,sa:3,min:40}, m3:{mc:12,sa:3,min:40},
+  h1:{mc:12,sa:3,min:50}, h2:{mc:12,sa:3,min:50}, h3:{mc:12,sa:3,min:50}
 };
-var EXAM_PLAN_DEFAULT={mc:20,sa:10,min:50};
+var EXAM_PLAN_DEFAULT={mc:12,sa:3,min:50};
 function examPlanFor(gradeId){ return EXAM_PLANS[gradeId]||EXAM_PLAN_DEFAULT; }
 function examLimitSecFor(gradeId){ return examPlanFor(gradeId).min*60; }
+/* 학년별 시험 페이지 고정 높이(px) — 전체 문제은행 15,076문항을 실제 폰·태블릿 화면에서 렌더해 측정한
+   '그 학년 최장 2문항' 높이로 계산한다(두 자리 문제 번호 기준).
+   · 폰(390×844): 한 쪽에 4문항이 세로로 들어가므로 최장 2문항 쌍 두 벌 → 2×(h1+h2) + 간격 3×32 + 상하 여백 16 + 안전 여유 8
+   · 태블릿(840×900): 2단×2행 → 한 줄에 최장 2문항이 위아래로 → h1+h2 + 행 간격 40 + 상하 여백 16 + 안전 여유 8
+   이 값은 .es-page 의 --es-fh-m(폰)·--es-fh-t(태블릿) 변수로 들어가 모든 페이지가 같은 높이로 고정된다. */
+var EXAM_PAGE_H={
+  e1:{m:2092,t:1050}, e2:{m:2092,t:1050}, e3:{m:2184,t:1073}, e4:{m:3317,t:1563}, e5:{m:4809,t:2254}, e6:{m:3391,t:1584},
+  m1:{m:5468,t:2524}, m2:{m:4774,t:2216}, m3:{m:8479,t:3868},
+  h1:{m:12811,t:5841}, h2:{m:15086,t:6843}, h3:{m:3004,t:1381}
+};
+function examPageGradeKeys(exam){
+  var keys={}, add=function(k){ if(EXAM_PAGE_H[k]) keys[k]=1; };
+  if(exam && exam.grade) add(exam.grade);
+  ((exam && exam.questions) || []).forEach(function(q){
+    var m=/^([ehm]\d)-/.exec(String((q && (q.qbId||q.key)) || '').replace(/^qb:/,''));
+    if(m) add(m[1]);
+  });
+  var out=Object.keys(keys);
+  if(!out.length) out=['h2'];          /* 학년을 알 수 없는 예전 회차는 가장 넉넉한 높이로 */
+  return out;
+}
+function examPageHFor(exam){
+  var m=0, t=0;
+  examPageGradeKeys(exam).forEach(function(k){
+    var h=EXAM_PAGE_H[k]||EXAM_PAGE_H.h2;
+    if(h.m>m) m=h.m; if(h.t>t) t=h.t;
+  });
+  return {m:m, t:t};
+}
 /* ── 시험 모드 — normal(일반: 시간제한 없음·빈칸 1개도 제출 불가) / timed(제한시간: 00:00 자동 마감)
    · 새 시험지는 exam.mode = 'normal' | 'timed'
    · 오답 시험지·보충 시험지는 예전처럼 'worksheet' / 'boost'(시간제한 없음)
@@ -8154,7 +8182,7 @@ function examStemSig(q){
   return k;
 }
 function buildExamSet(bankQs, genQs, units, spec){
-  var mcN=(spec&&spec.mc)||20, saN=(spec&&spec.sa)||10;
+  var mcN=(spec&&spec.mc)||12, saN=(spec&&spec.sa)||3;
   var pool=(bankQs||[]).concat(genQs||[]);
   var mc=[], sa=[], seenStem={};
   function seenQ(q){ var k=examStemSig(q); return !k || !!seenStem[k]; }
@@ -8178,6 +8206,46 @@ function buildExamSet(bankQs, genQs, units, spec){
   }
   pool.forEach(push);
   return mc.slice(0,mcN).concat(sa.slice(0,saN));
+}
+/* 고정 문항 수(초등 10+2=12 · 중·고 12+3=15)에 모자라면 문제은행 대신 자동 생성 문항으로 채운다.
+   같은 발문은 빼고, 단원 범위에서 모자라면 학년 전체 단원에서 한 번 더 채운다. */
+function topUpExamQuestions(qs, plan, o){
+  qs=qs||[];
+  function counts(){ var mc=0; qs.forEach(function(q){ if(q.type==='mc') mc++; }); return {mc:mc, sa:qs.length-mc}; }
+  function short(){ var c=counts(); return Math.max(0, plan.mc-c.mc)+Math.max(0, plan.sa-c.sa); }
+  if(!short()) return qs;
+  var have={}; qs.forEach(function(q){ var k=examStemSig(q); if(k) have[k]=1; });
+  var allU=allUnits(o.subj);
+  var tries=[o.units, allU, allU, allU], i, j;
+  for(i=0;i<tries.length && short();i++){
+    var c=counts(), nMc=Math.max(0, plan.mc-c.mc), nSa=Math.max(0, plan.sa-c.sa);
+    var extra=generateForDifficulty({subj:o.subj, units:((tries[i]&&tries[i].length)?tries[i]:o.units), publisher:o.publisher,
+      seed:(o.seed + 0x9e3779b9*(i+1))>>>0, diff:o.diff, mcN:Math.max(nMc, 4), saN:Math.max(nSa, 2)});
+    for(j=0;j<extra.length && short();j++){
+      var q=extra[j], k=examStemSig(q);
+      if(k && have[k]) continue;
+      var cc=counts();
+      if(q.type==='mc'){ if(cc.mc>=plan.mc) continue; }
+      else { if(cc.sa>=plan.sa) continue; }
+      if(k) have[k]=1;
+      qs.push(q);
+    }
+  }
+  /* 주관식을 더 만들 수 없어도 총 문항 수(12/15)는 맞춘다 */
+  if(short()){
+    var needTot=(plan.mc+plan.sa)-qs.length;
+    if(needTot>0){
+      var extra2=generateForDifficulty({subj:o.subj, units:allU, publisher:o.publisher,
+        seed:(o.seed + 0x51ed270b)>>>0, diff:o.diff, mcN:needTot, saN:2});
+      for(j=0;j<extra2.length && qs.length<(plan.mc+plan.sa);j++){
+        var q2=extra2[j], k2=examStemSig(q2);
+        if(k2 && have[k2]) continue;
+        if(k2) have[k2]=1;
+        qs.push(q2);
+      }
+    }
+  }
+  return qs;
 }
 /* 학기·학년 범위 시험에서 문제가 하나도 안 들어간 단원을 채운다(같은 유형끼리 교체) */
 function fillUnitCoverage(qs, o){
@@ -8292,6 +8360,8 @@ function createExam(cfg){
   }
   /* 학기·학년 범위에서 빠진 단원이 있으면 그 단원 문항으로 하나씩 바꿔 넣는다 */
   qs=fillUnitCoverage(qs, {g:g, subj:subj, units:units, scope:cfg.scope, hist:histSubj});
+  /* 고정 문항 수(초등 10+2=12 · 중·고 12+3=15)에 모자라면 자동 생성 문항으로 안전하게 채운다 */
+  qs=topUpExamQuestions(qs, plan, {subj:subj, units:units, publisher:cfg.publisher||'all', diff:diff, seed:seed});
   /* 모든 문항에 1번부터 차례대로 번호를 반드시 붙인다(라디오 이름·답안 키가 이 번호를 쓴다) */
   qs.forEach(function(q,i){ q.n=i+1; });
   /* 46차 — 시험지가 만들어지는 순간 보기 순서를 한 번 섞는다(같은 문항도 회차마다 다르게) */
@@ -8737,7 +8807,8 @@ function examSolverHtml(exam){
       (pages[i]||[]).map(function(q){ return examOmrItemHtml(exam, q, 'cur'); }).join('')+'</div>';
   }
   var allItems=qs.map(function(q){ return examOmrItemHtml(exam, q, 'all'); }).join('');
-  return '<div class="exam-solver no-print" id="examSolver" data-exam="'+exam.id+'" data-pages="'+totalPages+'" data-curpage="'+page+'">'+
+  var fh=examPageHFor(exam);
+  return '<div class="exam-solver no-print" id="examSolver" data-exam="'+exam.id+'" data-pages="'+totalPages+'" data-curpage="'+page+'" style="--es-fh-m:'+fh.m+'px;--es-fh-t:'+fh.t+'px">'+
     '<div class="es-top"><span class="es-top-range" id="esRange">'+rangeText+'</span><span class="es-top-hint">화면을 오른쪽에서 왼쪽으로 밀면 다음 4문제 →</span></div>'+
     '<div class="es-view" id="esView"><div class="es-track" id="esTrack" style="transform:translateX(-'+(page*100)+'%)">'+track+'</div></div>'+
     '<div class="es-omr" id="esOmr" data-noswipe="1">'+
