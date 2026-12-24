@@ -13060,6 +13060,8 @@ function sha256Hex(str){
         /* 마스터 저장에 있다가 재민이 입장 코드를 넣으면 재민이 저장으로 돌아간다 */
         if (window.PKNS && PKNS.master() && S.checkEntryCode(v)) {
           SND.fanfare();
+          /* 2026-12-24 — 재민이 코드를 넣었으니 재민이 저장에도 오늘 입장 통과를 남기고 돌아간다(새로고침 뒤 게임 랜드) */
+          try { if (window.__PK_UNLOCK_GATE_NS) window.__PK_UNLOCK_GATE_NS('jaemin'); } catch (eNG) { }
           S.setMaster(false);
           return;
         }
@@ -38172,7 +38174,7 @@ window.GLBCHAR = (function () {
     for (let k = 0, tries = 0; k < nTree && tries < nTree * 16 && grassy.length; tries++) {
       const c = pick(grassy); if (!c) break;
       const x = c.x + (R() - 0.5) * 0.7, z = c.z + (R() - 0.5) * 0.7;
-      if (!okSpot(x, z, 1.5)) continue;
+      if (!okSpot(x, z, 2.4)) continue;
       pts.push({ x: x, y: z }); k++;
       const kk = bio.round && R() < 0.78 ? 2 : ((bio.treeKind && R() < 0.6) ? 1 : 0);
       W.trees.push({ x: x, y: z, kind: kk, c: leaf(), sc: kk === 2 ? 0.9 + R() * 0.45 : 1 });
@@ -38182,9 +38184,18 @@ window.GLBCHAR = (function () {
     for (let k = 0, tries = 0; k < nPalm && tries < nPalm * 20; tries++) {
       const c = pick(R() < 0.75 ? beachT : greenable); if (!c) continue;
       const x = c.x + (R() - 0.5) * 0.7, z = c.z + (R() - 0.5) * 0.7;
-      if (!okSpot(x, z, 1.7)) continue;
+      if (!okSpot(x, z, 2.4)) continue;
       pts.push({ x: x, y: z }); k++;
       W.palms.push({ x: x, y: z, tilt: (R() - 0.5) * 0.5, sc: 0.85 + R() * 0.5 });
+    }
+    /* ── 바위(통행 막힘은 buildOuterIslands 끝에서 한 번에) ── */
+    const nRock = Math.round((bio.rocks || 4) * 1.6);
+    for (let k = 0, tries = 0; k < nRock && tries < nRock * 16; tries++) {
+      const c = pick(rocky.length ? rocky : greenable); if (!c) continue;
+      const x = c.x + (R() - 0.5) * 0.7, z = c.z + (R() - 0.5) * 0.7;
+      if (!okSpot(x, z, 1.8)) continue;
+      pts.push({ x: x, y: z }); k++;
+      W.rocks.push({ x: x, y: z, s: 0.5 + R() * 0.9, c: bio.rockcap || bio.snowcap ? 0x9aa0a8 : 0x8f8a80 });
     }
     /* ── 꽃: 무더기로 피운다 ── */
     const nFl = bio.flowers2 == null ? Math.round(bio.flowers * 4) : bio.flowers2;
@@ -38221,21 +38232,21 @@ window.GLBCHAR = (function () {
     spec(W.bushes, bio.bush || 60, greenable, function (x, z) {
       return { x: x, y: z, c: R(), col: [0x3f8a3a, 0x5a9a3a, 0x2f7a52, 0x77a83f, 0x6aa84a][Math.floor(R() * 5)] };
     }, 0.9);
-    spec(W.tufts, bio.tuft || 80, greenable, function (x, z) {
+    spec(W.tufts, Math.round((bio.tuft || 80) * 0.5), greenable, function (x, z) {
       return { x: x, y: z, s: 0.7 + R() * 0.8, c: [0x3f8a3a, 0x4f9450, 0x6aa83a, 0x8aa84a][Math.floor(R() * 4)] };
     }, 0);
     spec(W.mush, bio.mush || 0, bio.snowcap ? null : greenable, function (x, z) {
       return { x: x, y: z, s: 0.8 + R() * 0.8, sq: 0.55, c: [0xe4614a, 0xf2b04a, 0xe8e0d0, 0xb07ab0][Math.floor(R() * 4)] };
-    }, 0.5);
+    }, 0.8);
     spec(W.reeds, bio.reeds || 0, wetEdge, function (x, z) {
       return { x: x, y: z, s: 0.9 + R() * 0.9, c: [0x8aa04a, 0xa8b05a, 0x6a8a3a][Math.floor(R() * 3)] };
-    }, 0);
+    }, 1.0);
     spec(W.corals, bio.coral || 0, wetEdge, function (x, z) {
       return { x: x, y: z, s: 0.9 + R() * 0.9, c: [0xf27a9a, 0xf2a05c, 0xb07ad8, 0xf2d35c][Math.floor(R() * 4)] };
-    }, 0.5);
+    }, 1.4);
     spec(W.crystals, bio.crystal || 0, rocky.length ? rocky : (highT.length ? highT : greenable), function (x, z) {
       return { x: x, y: z, s: 0.6 + R() * 0.9, c: [0x8ae8ff, 0xbfe8ff, 0xffe061, 0xb0f0c0][Math.floor(R() * 4)] };
-    }, 0.5);
+    }, 1.8);
     /* 작물 밭: 평평한 땅에 이랑을 만들고 줄줄이 심는다 */
     const nCrop = bio.crop || 0;
     if (nCrop) {
@@ -38279,16 +38290,7 @@ window.GLBCHAR = (function () {
     else if (kind === 'ice') pool = highT.length ? highT : greenable;
     spec(W.deco, nDeco, pool, function (x, z) {
       return { x: x, y: z, s: 0.55 + R() * 0.9, c: cols[Math.floor(R() * cols.length)] };
-    }, 0.45);
-    /* ── 바위(통행 막힘은 buildOuterIslands 끝에서 한 번에) ── */
-    const nRock = Math.round((bio.rocks || 4) * 1.6);
-    for (let k = 0, tries = 0; k < nRock && tries < nRock * 16; tries++) {
-      const c = pick(rocky.length ? rocky : greenable); if (!c) continue;
-      const x = c.x + (R() - 0.5) * 0.7, z = c.z + (R() - 0.5) * 0.7;
-      if (!okSpot(x, z, 1.3)) continue;
-      pts.push({ x: x, y: z }); k++;
-      W.rocks.push({ x: x, y: z, s: 0.5 + R() * 0.9, c: bio.rockcap || bio.snowcap ? 0x9aa0a8 : 0x8f8a80 });
-    }
+    }, 0.8);
   }
   /* ══════════ 74차 — 서브섬 지형: 섬마다 다른 해안선 · 해변 · 구릉 · 오솔길 · 개울 ══════════
      사용자: "서브섬들의 자연 배경이 너무 삭막해 그냥 색만 다르게 칠해놓고 휑해서…
@@ -38573,6 +38575,14 @@ window.GLBCHAR = (function () {
         dock: { x: cx2, z: dockZ0 } });
       /* 섬 하나가 끝날 때마다 자연물을 채운다(청크 인스턴스라 시야 밖은 그리지 않는다) */
       try { seedIslandNature(idx, cx2, cy2, r, bio, shapeR, topH); } catch (e) { try { console.warn('island nature', e); } catch (e2) { } }
+    });
+    /* 96차 — 서브섬 도착 지점 주변 1.2m는 충돌 자연물을 비워, 도착하자마자 막히지 않게 한다(땅으로 이어진 해변만 — islandLanding) */
+    ISL_SPOTS.forEach(function (sp) {
+      const lp = islandLanding(sp);
+      ['trees', 'rocks', 'palms', 'tufts', 'mush', 'deco', 'reeds', 'corals', 'crystals', 'crops'].forEach(function (k3) {
+        if (!W[k3]) return;
+        W[k3] = W[k3].filter(function (o) { return !o || Math.hypot(o.x - lp.x, o.y - lp.z) >= 1.2; });
+      });
     });
     /* 바위는 통행 막힘(섬 전체 한 번에) */
     W.rocks.forEach(function (rk) { const ii = W.at(rk.x, rk.y); if (ii >= 0) W.block[ii] = 1; });
@@ -39504,29 +39514,30 @@ window.GLBCHAR = (function () {
         const high = h >= TOPH;
         if (high) st.high++;
         const r = R();
+        const subIsl = !!ISL_MASK[i];
         if (grassy) {
           const pT = high ? 0.075 : 0.055;
           const pR = high ? 0.040 : 0.032;
           const pF = 0.072;
           const pB = 0.045;
           if (r < pT) {
-            W.trees.push({ x: x + 0.25 + R() * 0.5, y: y + 0.25 + R() * 0.5, kind: R() < 0.18 ? 1 : 0 });
-            st.trees++;
+            const hx1 = R(), hz1 = R(), hk1 = R();
+            if (!subIsl) { W.trees.push({ x: x + 0.25 + hx1 * 0.5, y: y + 0.25 + hz1 * 0.5, kind: hk1 < 0.18 ? 1 : 0 }); st.trees++; }
           } else if (r < pT + pR) {
-            W.rocks.push({ x: x + 0.5, y: y + 0.5, s: 0.45 + R() * 0.6 });
-            st.rocks++;
+            const hs1 = R();
+            if (!subIsl) { W.rocks.push({ x: x + 0.5, y: y + 0.5, s: 0.45 + hs1 * 0.6 }); st.rocks++; }
           } else if (r < pT + pR + pF) {
             const cx = x + 0.5, cz2 = y + 0.5;
-            for (let q = 0; q < 2; q++) W.flowers.push({ x: cx + (R() - 0.5) * 0.8, y: cz2 + (R() - 0.5) * 0.8, c: R() });
-            st.flowers += 2;
+            for (let q = 0; q < 2; q++) { const hfx = R(), hfz = R(), hfc = R(); if (!subIsl) W.flowers.push({ x: cx + (hfx - 0.5) * 0.8, y: cz2 + (hfz - 0.5) * 0.8, c: hfc }); }
+            if (!subIsl) st.flowers += 2;
           } else if (r < pT + pR + pF + pB) {
-            W.bushes.push({ x: x + 0.5 + (R() - 0.5) * 0.5, y: y + 0.5 + (R() - 0.5) * 0.5 });
-            st.bushes++;
+            const hbx = R(), hbz = R();
+            if (!subIsl) { W.bushes.push({ x: x + 0.5 + (hbx - 0.5) * 0.5, y: y + 0.5 + (hbz - 0.5) * 0.5 }); st.bushes++; }
           }
         } else if (rocky) {
-          if (r < 0.075) { W.rocks.push({ x: x + 0.5, y: y + 0.5, s: 0.5 + R() * 0.8 }); st.rocks++; }
-          else if (r < 0.075 + 0.022) { W.flowers.push({ x: x + 0.5, y: y + 0.5, c: R() }); st.flowers++; }
-          else if (r < 0.075 + 0.022 + 0.020) { W.trees.push({ x: x + 0.3 + R() * 0.4, y: y + 0.3 + R() * 0.4, kind: 0 }); st.trees++; }
+          if (r < 0.075) { const hs2 = R(); if (!subIsl) { W.rocks.push({ x: x + 0.5, y: y + 0.5, s: 0.5 + hs2 * 0.8 }); st.rocks++; } }
+          else if (r < 0.075 + 0.022) { const hfc2 = R(); if (!subIsl) { W.flowers.push({ x: x + 0.5, y: y + 0.5, c: hfc2 }); st.flowers++; } }
+          else if (r < 0.075 + 0.022 + 0.020) { const htx2 = R(), htz2 = R(); if (!subIsl) { W.trees.push({ x: x + 0.3 + htx2 * 0.4, y: y + 0.3 + htz2 * 0.4, kind: 0 }); st.trees++; } }
         }
       }
     }
@@ -58433,13 +58444,34 @@ window.GLBCHAR = (function () {
   }
   /* 섬 상륙 지점 — 물결 모양 해안에서도 반드시 육지(모래사장)에 내린다 */
   function islandLanding(sp) {
+    /* 96차 — 섬 본체(중앙)와 땅으로 이어진 해변에만 내린다. 앞바다의 작은 바위섬·모래톱에 내려 막히지 않게. */
+    const linkOK = function (x, z) {
+      const sx = Math.floor(x), sz = Math.floor(z);
+      const tx = Math.floor(sp.x), tz = Math.floor(sp.y);
+      const seen = new Set(); const q = [[sx, sz]]; seen.add(sz * SIZE + sx);
+      let head = 0, n = 0;
+      while (head < q.length && n++ < 12000) {
+        const cur = q[head++], cx0 = cur[0], cz0 = cur[1];
+        if (Math.abs(cx0 - tx) <= 2 && Math.abs(cz0 - tz) <= 2) return true;
+        for (let k = 0; k < 4; k++) {
+          const nx = cx0 + (k === 0 ? 1 : k === 1 ? -1 : 0), nz = cz0 + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          const ii = W.at(nx, nz); if (ii < 0) continue;
+          const tt = W.type[ii];
+          if (tt === T.SEA || tt === T.DEEP || tt === T.RIVER || tt === T.LAKE) continue;
+          const kk = nz * SIZE + nx; if (seen.has(kk)) continue;
+          seen.add(kk); q.push([nx, nz]);
+        }
+      }
+      return false;
+    };
+    let firstDry = null;
     for (let d = sp.r * 0.95; d >= 0; d -= 0.5) {
       const x = sp.x + 0.5, z = sp.y + d;
-      if (dryGround(x, z) && !W.block[W.at(x, z)]) return { x: x, z: z };
+      if (dryGround(x, z) && !W.block[W.at(x, z)]) { if (!firstDry) firstDry = { x: x, z: z }; if (linkOK(x, z)) return { x: x, z: z }; }
       const x2 = sp.x - 0.5, z2 = sp.y + d;
-      if (dryGround(x2, z2) && !W.block[W.at(x2, z2)]) return { x: x2, z: z2 };
+      if (dryGround(x2, z2) && !W.block[W.at(x2, z2)]) { if (!firstDry) firstDry = { x: x2, z: z2 }; if (linkOK(x2, z2)) return { x: x2, z: z2 }; }
     }
-    return { x: sp.x, z: sp.y };
+    return firstDry || { x: sp.x, z: sp.y };
   }
   /* 3단계-B — 정해진 확률(isl.p 가중치 → 출현 확률표)대로 랜덤 섬을 고른다 */
   function pickRandomIslandSpot() {
@@ -75096,11 +75128,36 @@ window.GLBCHAR = (function () {
     }
   };
   S.gateUnlocked = function () {
+    /* 2026-12-24 — 새로 들어온 실행(window.__BOOT_GATE)에서는 마스터 세션이 sessionStorage 에 남아 있어도
+       입장 코드 화면을 먼저 보여 준다 — 코드를 넣기 전에는 game.html 안 어디로도 통과하지 못한다. */
+    if (window.__BOOT_GATE) return origGateUnlocked();
     return !!window.__MASTER_SESSION || origGateUnlocked();
+  };
+  const origUnlockGate = S.unlockGate.bind(S);
+  S.unlockGate = function (by) {
+    window.__BOOT_GATE_PASSED = true;      /* 이번 실행에서 입장 코드를 넣었다 — 클라우드가 게이트를 다시 잠그지 않는다 */
+    return origUnlockGate(by);
   };
   S.timeUp = function () {
     if (window.__MASTER_SESSION) return false;
     return origTimeUp();
+  };
+  /* 2026-12-24 — 마스터 저장에 있다가 입장 코드를 넣어 재민이 저장으로 돌아갈 때,
+     새로고침(pk.postSwitch) 뒤에 바로 게임 랜드로 들어갈 수 있게 대상 저장 공간에 오늘 입장 통과를 남긴다. */
+  window.__PK_UNLOCK_GATE_NS = function (ns) {
+    try {
+      var b = window.PKNS && PKNS.raw ? PKNS.raw() : null;
+      if (!b) return false;
+      var key = (ns === 'master' ? 'master:' : '') + 'pokestudy.v1';
+      var raw = b.getItem.call(window.localStorage, key);
+      var o = raw ? JSON.parse(raw) : {};
+      if (!o || typeof o !== 'object') o = {};
+      var d = new Date();
+      var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      o.gate = { date: k, unlocked: true, by: 'code', v: 2 };
+      b.setItem.call(window.localStorage, key, JSON.stringify(o));
+      return true;
+    } catch (e) { return false; }
   };
   /* 64차 — 마스터 표시는 sessionStorage 에 있고 새로고침으로는 지워지지 않는다.
      탭·앱을 닫으면 브라우저가 지워 주므로 아이가 마스터로 남지 않는다.
@@ -75651,51 +75708,15 @@ window.GLBCHAR = (function () {
   }
   const ROUTE = {
     record: recordVisible,
+    /* 2026-12-24 — 부팅 때 '보던 화면'으로 자동으로 되돌아가지 않는다.
+       · 새로 들어온 실행: firstScreen 이 최초 1회 설정(level) 아니면 입장 코드 화면(gate)을 띄운다.
+       · 저장 공간 전환 새로고침(pk.postSwitch): firstScreen 이 게임 랜드(scr-land)로 보낸다.
+       예전에는 이어서 하기로 route(screen:'game', game:'poko')를 그대로 열어
+       입장 코드와 게임 랜드를 건너뛰고 포코피아·바이올렛·뿌요 화면이 바로 떴다.
+       이제 게임은 게임 랜드에서 직접 고른다 — 여기서는 최초 1회 설정만 확인한다. */
     resume: function () {
       if (!S.state.seenIntro) { UI.go('level'); return true; }   /* 6단계 — 최초 1회 설정 먼저 */
-      const r = S.state && S.state.route;
-      if (!r || !r.screen) return false;
-      /* 잠금 규칙 — 인증 전이면 잠금 화면 그대로, 시간을 다 썼으면 잠금 화면.
-         단, 첫 화면('▶ 모험 이어하기')에 서 있는 동안에는 저절로 입장 코드 화면으로 넘기지 않는다.
-         (예전에는 부팅 0.6초 뒤 ROUTE.resume 이 게이트를 띄워, 이어하기 화면이 깜빡이고 사라졌다)
-         사용자가 '모험 이어하기'를 눌러야 그때 게이트로 간다. */
-      if (!S.gateUnlocked()) {
-        const onSplash = !!document.querySelector('#scr-splash.on');
-        if (r.screen === 'locked') { UI.go('locked'); return true; }
-        if (r.screen === 'gate') { if (!onSplash) UI.go('gate'); return true; }
-        if (onSplash) return false;
-        UI.showGate(); return true;
-      }
-      if (S.timeUp()) { UI.showLocked(); return true; }
-      try {
-        if (r.screen === 'game' && r.game) {
-          const sid = r.sid || S.state.lastSubject || 'mix';
-          if (r.game === 'violet' && window.BATTLE) {
-            window.BATTLE.start(sid);
-            if (r.snap) window.BATTLE.restore(r.snap);
-            syncHomeBtn(); return true;
-          }
-          if (r.game === 'poko' && window.POKO) {
-            window.POKO.open(sid);
-            if (r.snap) window.POKO.restore(r.snap);
-            syncHomeBtn(); return true;
-          }
-          if (r.game === 'puzzle' && window.PUZZLE) {
-            window.PUZZLE.start(sid);
-            if (r.snap && window.PUZZLE.resumeRound) window.PUZZLE.resumeRound(r.snap);
-            syncHomeBtn(); return true;
-          }
-          UI.go('home'); return true;
-        }
-        if (r.screen === 'modes') {
-          const sid = S.subject && S.subject(r.sid) ? r.sid : (S.state.lastSubject || 'mix');
-          UI.goModes(sid); syncHomeBtn(); return true;
-        }
-        if (r.screen === 'locked') { UI.go('locked'); return true; }
-        if (r.screen === 'gate' || r.screen === 'level') { UI.go('land'); return true; }   /* level 은 마스터 재인증 뒤에만 */
-        UI.go(r.screen);
-        return true;
-      } catch (e) { console.warn('route resume', e); try { UI.go('home'); } catch (e2) { } return false; }
+      return false;
     }
   };
   window.ROUTE = ROUTE;
@@ -75752,6 +75773,29 @@ window.GLBCHAR = (function () {
     SND.setVoice(S.state.sound.voice);
     SND.bgmOn = !!S.state.sound.bgm;
     S.ensureToday();
+    /* 2026-12-24 — 첫 페이지에서 게임 랜드를 열거나 새로고침·새 탭으로 들어오면 언제나 '입장 코드 화면'부터!
+       · 남아 있던 입장 통과 표시(이 기기 pokestudy.v1 · 드라이브 저장본의 gate.unlocked · 마스터 세션)는
+         새로 들어온 실행에서는 모두 무시하고 잠근다.
+       · 앱 안에서 저장 공간을 바꾼 새로고침(pk.postSwitch / pk.nsSwitch)만 예외 — 게임 랜드로 들어간다. */
+    var postSwitch = '', nsSwitch = '', internalReload = false;
+    try {
+      postSwitch = sessionStorage.getItem('pk.postSwitch') || '';
+      if (postSwitch) sessionStorage.removeItem('pk.postSwitch');
+      nsSwitch = sessionStorage.getItem('pk.nsSwitch') || '';
+      sessionStorage.removeItem('pk.nsSwitch');      /* 저장 공간 전환 직후의 잠금 예외 표시 — 이제 끝 */
+    } catch (e) { }
+    internalReload = !!(postSwitch || nsSwitch);
+    window.__BOOT_GATE = !internalReload;
+    window.__BOOT_GATE_PASSED = false;
+    if (!internalReload) {
+      try {
+        if (!S.state.gate) S.state.gate = { date: '', unlocked: false, by: '', v: 2 };
+        S.state.gate.unlocked = false;
+        S.state.gate.by = '';
+        S.state.gate.v = 2;
+        S.save();
+      } catch (eG) { }
+    }
     // 매일 처음에는 모든 게임이 잠겨 있다. 오늘의 입장 코드(또는 세션 마스터 코드)를
     // 직접 넣어야 열린다 — 스케줄러 저장소만 보고 자동으로 풀어 주지 않는다.
     window.UI.renderSplash();
@@ -75761,16 +75805,12 @@ window.GLBCHAR = (function () {
        95차 — 그 화면 이동도 클라우드 저장본 확인(최대 2.5초) 뒤로 미룬다.
        클라우드 저장본은 '아직 아무것도 시작하지 않은 스플래시'일 때만 적용되는데,
        부팅하자마자 화면을 넘겨 버리면 다른 기기(또는 master-main)의 저장본을 영영 내려받지 못했다. */
-    var postSwitch = '';
-    try {
-      postSwitch = sessionStorage.getItem('pk.postSwitch') || '';
-      if (postSwitch) sessionStorage.removeItem('pk.postSwitch');
-      sessionStorage.removeItem('pk.nsSwitch');      /* 저장 공간 전환 직후의 잠금 예외 표시 — 이제 끝 */
-    } catch (e) { }
     /* 6단계 — 재민이의 게임 랜드 진입 흐름:
-       최초 1회는 학년·난이도 설정 → 다음부터는 입장 코드 입력(오늘 이미 열렸으면 게임 랜드로) */
+       최초 1회는 학년·난이도 설정 → 다음부터는 입장 코드 입력.
+       2026-12-24 — 저장 공간 전환 새로고침(pk.postSwitch)만 게임 랜드로 바로 들어가고,
+       그 밖에는 코드를 넣기 전에 게임 화면(포코피아 등)으로 절대 건너뛰지 않는다. */
     var firstScreen = function () {
-      if (postSwitch && S.gateUnlocked() && !S.timeUp()) { try { window.UI.go('land'); return true; } catch (e) { } }
+      if (internalReload && postSwitch && S.gateUnlocked() && !S.timeUp()) { try { window.UI.go('land'); return true; } catch (e) { } }
       if (!S.state.seenIntro) { window.UI.go('level'); return true; }
       window.UI.showGate(); return true;
     };
@@ -75997,7 +76037,9 @@ window.GLBCHAR = (function () {
       var base = JSON.parse(JSON.stringify(st));
       if (cur && typeof cur === 'object') {
         if (cur.time) base.time = JSON.parse(JSON.stringify(cur.time));
-        if (cur.gate) base.gate = JSON.parse(JSON.stringify(cur.gate));
+        /* 2026-12-24 — 입장 잠금은 언제나 이 기기 것만 쓴다. 이 기기에 gate 가 없으면 잠근 상태로 둔다
+           (드라이브 저장본의 gate.unlocked: true 가 새 기기·새 실행을 통과시키지 못한다). */
+        base.gate = cur.gate ? JSON.parse(JSON.stringify(cur.gate)) : { date: '', unlocked: false, by: '', v: 2 };
       }
       if (!Array.isArray(base.wrongList)) base.wrongList = (cur && cur.wrongList) || [];
       keys['pokestudy.v1'] = base;
@@ -76293,6 +76335,14 @@ window.GLBCHAR = (function () {
       } catch (e0) { }
       var o = window.SAVEBUNDLE.normalize({ app: 'pokestudy', ver: 1, exportedAt: new Date(e.updatedAt || Date.now()).toISOString(), keys: e.keys });
       window.SAVEBUNDLE.applyBundle(o);
+      /* 2026-12-24 — 새로 들어온 실행에서 코드를 넣기 전에는 드라이브 저장본이 입장 통과 표시를 켜지 못한다 */
+      try {
+        if (window.__BOOT_GATE && !window.__BOOT_GATE_PASSED && window.STORE && window.STORE.state && window.STORE.state.gate) {
+          window.STORE.state.gate.unlocked = false;
+          window.STORE.state.gate.by = '';
+          if (window.STORE.save) window.STORE.save();
+        }
+      } catch (eG2) { }
       setTs(e.updatedAt || Date.now());
       return true;
     } catch (err) {
