@@ -1993,22 +1993,40 @@ body {
 }
 .pz2-ctrls button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.42); }
 .pz2-ctrls button.drop { color: #04101E; background: linear-gradient(180deg, #8CF7C1, #2ECC71); border-color: #B8FFD6; }
+/* 2026-12-24 — 학습문제를 마리오처럼 크게: 문제 15.5px·보기 13.5px·보기 높이 46px */
 .pz2-quiz {
-  margin-top: 7px; padding: 8px 9px; border-radius: 13px;
-  background: linear-gradient(180deg, rgba(20, 30, 62, .96), rgba(12, 18, 40, .98));
-  border: 1px solid rgba(108, 244, 255, .30);
+  margin-top: 8px; padding: 11px 12px 12px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(26, 38, 78, .98), rgba(12, 18, 42, .99));
+  border: 1.5px solid rgba(108, 244, 255, .5);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .10);
 }
-.pz2-quiz .qh { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
-.pz2-quiz .qh b { font-size: 9px; font-weight: 900; color: #04101E; background: linear-gradient(180deg, #FFE066, #FFC826); padding: 1px 7px; border-radius: 99px; }
-.pz2-quiz .qh span { flex: 1; font-size: 11.5px; font-weight: 800; color: #EAF3FF; line-height: 1.3; }
-.pz2-quiz .bq-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 0; }
+.pz2-quiz .qh { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 9px; }
+.pz2-quiz .qh b { flex: 0 0 auto; margin-top: 1px; font-size: 11px; font-weight: 900; color: #04101E; background: linear-gradient(180deg, #FFE066, #FFC826); padding: 3px 9px; border-radius: 99px; }
+.pz2-quiz .qh span { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 900; color: #FFFFFF; line-height: 1.4; letter-spacing: -.1px; word-break: keep-all; }
+.pz2-quiz .bq-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 0; }
 .pz2-quiz .bq-opt {
-  padding: 7px 7px; border-radius: 9px; font-size: 10.5px; font-weight: 800; text-align: left;
-  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .16); color: #E8F1FF;
-  line-height: 1.25;
+  display: flex; align-items: center; text-align: left;
+  padding: 10px 11px; border-radius: 12px; font-size: 13.5px; font-weight: 800;
+  background: rgba(255, 255, 255, .11); border: 1.5px solid rgba(255, 255, 255, .30); color: #F4F9FF;
+  line-height: 1.32; word-break: keep-all; touch-action: manipulation; min-height: 46px;
 }
-.pz2-quiz .bq-opt.ok { background: rgba(46, 204, 113, .28); border-color: #5DF2A0; color: #DFFFEF; }
-.pz2-quiz .bq-opt.bad { background: rgba(232, 70, 60, .30); border-color: #FF8A7A; color: #FFE7E4; }
+.pz2-quiz .bq-opt.ok { background: rgba(46, 204, 113, .32); border-color: #5DF2A0; color: #E8FFF4; }
+.pz2-quiz .bq-opt.bad { background: rgba(232, 70, 60, .34); border-color: #FF8A7A; color: #FFE7E4; }
+/* 폰(≤599px) — 문제 카드 높이를 고정해 게임판이 문제 길이에 따라 흔들리지 않게.
+   긴 [자료] 는 문제 영역 안에서만 부드럽게 스크롤된다. */
+@media (max-width: 599px) {
+  .pz2-quiz { height: 186px; display: flex; flex-direction: column; padding: 9px 11px 10px; }
+  .pz2-quiz .qh { flex: 0 0 auto; max-height: 60px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin-bottom: 7px; }
+  .pz2-quiz .qh span { font-size: 15px; line-height: 1.33; }
+  .pz2-quiz .bq-opts { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .pz2-quiz .bq-opt { min-height: 0; padding: 5px 10px; }
+  /* 보기 5개(드묾) — 3줄로 접고, 길면 보기 영역만 스크롤 */
+  .pz2-quiz .bq-opts.q5 { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .pz2-quiz .bq-opts.q5 .bq-opt { flex: 0 0 auto; display: block; min-height: 0; font-size: 12.5px; line-height: 1.25; padding: 4px 8px; }
+  /* 보기가 긴 문장(26자↑)일 때: 한 줄에 하나씩(flex 열) + 모자라면 보기 영역만 스크롤 → 글자 잘림 0 */
+  .pz2-quiz .bq-opts.long { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .pz2-quiz .bq-opts.long .bq-opt { flex: 0 0 auto; display: block; min-height: 0; font-size: 12.5px; line-height: 1.22; padding: 3px 8px; }
+}
 .pz2-over { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   background: rgba(6, 10, 26, .88); backdrop-filter: blur(4px); text-align: center; padding: 20px; }
 .pz2-over b { font-size: 24px; font-weight: 900; background: linear-gradient(90deg, #6CF4FF, #FF9DE0); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -2169,10 +2187,12 @@ body {
   .bt-move { font-size: 11px; padding: 8px 8px 8px 10px; min-height: 42px; }
   .pk-tool { flex-basis: 58px; }
 }
-@media (max-height: 700px) {
+@media (max-height: 700px) and (min-width: 600px) {
   .bt-scene { min-height: 240px; }
   .bt-drawer { padding: 8px 10px 9px; }
-  .pz2-quiz .bq-opt { padding: 6px; font-size: 10px; }
+  .pz2-quiz { padding: 10px 12px; }
+  .pz2-quiz .qh span { font-size: 15px; }
+  .pz2-quiz .bq-opt { padding: 10px 11px; font-size: 14px; }
   .pk-quiz { padding: 6px 7px; }
 }
 @media (max-height: 640px) {
@@ -3850,55 +3870,84 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .qz-wrap {
   position: fixed; inset: 0; z-index: 9600; display: flex;
   align-items: center; justify-content: center;
-  background: rgba(20,16,40,.55); backdrop-filter: blur(2px); padding: 10px;
+  background: rgba(20,16,40,.55); backdrop-filter: blur(2px); padding: 12px;
   overflow: hidden;
 }
+/* 2026-12-24 — 마리오 학습문제처럼 크고 시원하게(큰 글씨·큰 보기·넓은 카드) */
 .qz-card {
-  width: 100%; max-width: 400px; background: #FFFDF7; border-radius: 20px; padding: 12px 13px 11px;
-  box-shadow: 0 16px 40px rgba(20,10,50,.35); border: 2px solid #fff;
+  width: 100%; max-width: 560px; background: #FFFDF7; border-radius: 22px; padding: 16px 16px 14px;
+  box-shadow: 0 18px 48px rgba(20,10,50,.42); border: 2.5px solid #fff;
   display: flex; flex-direction: column; min-height: 0;
-  max-height: calc(100vh - 20px);
-  max-height: calc(100dvh - 20px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
   overflow: hidden;
 }
-.qz-top { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; margin-bottom: 7px; }
-.qz-top b { font-size: 13px; color: #6B4FB0; font-weight: 900; }
-.qz-top span { font-size: 10.5px; color: #8A8098; }
+.qz-top { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.qz-top b { font-size: 16px; color: #6B4FB0; font-weight: 900; letter-spacing: -.2px; }
+.qz-top span { font-size: 12px; color: #8A8098; font-weight: 700; }
 /* 문제·[자료]·도표만 스크롤 — 선지는 아래에 고정 */
 .qz-scroll {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch; padding-right: 2px;
 }
 .qz-q {
-  background: #F6F1FF; border: 1.5px solid #E2D8F6; border-radius: 12px; padding: 10px;
-  font-size: 14px; font-weight: 800; color: #2B2440; line-height: 1.45; margin-bottom: 9px;
-  word-break: keep-all; white-space: pre-line;
+  background: #F6F1FF; border: 2px solid #E2D8F6; border-radius: 14px; padding: 14px 15px;
+  font-size: 18px; font-weight: 800; color: #2B2440; line-height: 1.5; margin-bottom: 12px;
+  letter-spacing: -.2px; word-break: keep-all; white-space: pre-line;
 }
-.qz-opts { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 2px; }
+.qz-opts { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 3px; counter-reset: qzopt; }
 .qz-opt {
-  border: 1.5px solid #DCD3EC; background: #fff; border-radius: 12px; padding: 11px 8px;
-  font: inherit; font-size: 14px; font-weight: 800; color: #2B2B33; cursor: pointer;
-  touch-action: manipulation; min-height: 44px; line-height: 1.32; word-break: keep-all;
-  display: flex; align-items: center; justify-content: center; text-align: center;
+  border: 2px solid #DCD3EC; background: #fff; border-radius: 14px; padding: 13px 14px;
+  font: inherit; font-size: 16px; font-weight: 800; color: #2B2B33; cursor: pointer;
+  touch-action: manipulation; min-height: 56px; line-height: 1.38; word-break: keep-all;
+  display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left;
+}
+.qz-opt:before {
+  counter-increment: qzopt; content: counter(qzopt);
+  flex: 0 0 28px; width: 28px; height: 28px; border-radius: 9px;
+  background: #F1ECFF; border: 1.5px solid #D7CBF2; color: #6B4FB0;
+  font-size: 13.5px; font-weight: 900; display: flex; align-items: center; justify-content: center;
 }
 .qz-opt:active { transform: scale(.97); }
 .qz-opt.right { background: #E4F7E4; border-color: #5ABE6A; color: #1E6A2E; }
+.qz-opt.right:before { background: #CDEFD2; border-color: #5ABE6A; color: #1E6A2E; }
 .qz-opt.wrong { background: #FFE9E6; border-color: #E46A5A; color: #8E2E22; }
-.qz-fb { flex: 0 0 auto; margin-top: 7px; font-size: 12px; font-weight: 800; color: #2B6A3A; opacity: 0; max-height: 22vh; overflow-y: auto; }
+.qz-opt.wrong:before { background: #FFD6CF; border-color: #E46A5A; color: #8E2E22; }
+.qz-fb { flex: 0 0 auto; margin-top: 10px; font-size: 14px; font-weight: 800; color: #2B6A3A; opacity: 0; max-height: 24vh; overflow-y: auto; line-height: 1.45; }
 .qz-fb.on { opacity: 1; }
-.qz-fb small { display: block; font-weight: 600; color: #6B6180; margin-top: 3px; }
+.qz-fb small { display: block; font-weight: 700; color: #5C5350; margin-top: 4px; font-size: 13px; }
+@media (max-width: 520px) {
+  .qz-wrap { padding: 10px; }
+  .qz-card { padding: 14px 14px 12px; border-radius: 20px; }
+  .qz-top b { font-size: 15px; }
+  .qz-q { font-size: 17.5px; padding: 13px 13px; }
+  .qz-opts { grid-template-columns: 1fr; gap: 8px; }
+  .qz-opt { min-height: 52px; padding: 12px 13px; }
+  .qz-fb { font-size: 13.5px; }
+  .qz-fb small { font-size: 12.5px; }
+}
+@media (min-width: 620px) and (min-height: 501px) {
+  .qz-card { max-width: 680px; padding: 20px 22px 18px; }
+  .qz-top b { font-size: 18px; }
+  .qz-top span { font-size: 13px; }
+  .qz-q { font-size: 20px; line-height: 1.55; padding: 16px 18px; margin-bottom: 14px; border-radius: 16px; }
+  .qz-opts { gap: 12px; }
+  .qz-opt { font-size: 17px; min-height: 62px; padding: 15px 16px; border-radius: 16px; }
+  .qz-opt:before { flex-basis: 30px; width: 30px; height: 30px; font-size: 14.5px; }
+  .qz-fb { font-size: 15px; margin-top: 12px; }
+  .qz-fb small { font-size: 14px; }
+}
 /* 화면이 낮은 가로모드 — 카드를 넓게, 글자를 조금 줄여 4개 선지가 한눈에 */
 @media (max-height: 500px) {
-  .qz-card { max-width: min(560px, 94vw); padding: 9px 11px 9px; }
-  .qz-top { margin-bottom: 5px; }
+  .qz-wrap { padding: 8px; }
+  .qz-card { max-width: min(640px, 94vw); padding: 10px 12px 10px; }
+  .qz-top { margin-bottom: 6px; }
   .qz-top span { display: none; }
-  .qz-q { font-size: 13px; padding: 8px; margin-bottom: 7px; line-height: 1.38; }
-  .qz-opts { gap: 6px; }
-  .qz-opt { min-height: 40px; padding: 8px 7px; font-size: 13px; }
-  .qz-fb { margin-top: 5px; font-size: 11.5px; }
-}
-@media (min-width: 620px) {
-  .qz-card { max-width: 440px; }
+  .qz-q { font-size: 15px; padding: 10px 11px; margin-bottom: 8px; line-height: 1.4; }
+  .qz-opts { gap: 7px; }
+  .qz-opt { min-height: 44px; padding: 9px 10px; font-size: 14.5px; }
+  .qz-opt:before { flex-basis: 24px; width: 24px; height: 24px; font-size: 12px; border-radius: 7px; }
+  .qz-fb { margin-top: 6px; font-size: 12.5px; }
 }
 
 /* 홈으로 버튼과 겹치지 않게 패널 머리 여백 */
@@ -3917,16 +3966,16 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 
 /* ── 문제 속 도표·SVG 그림 ───────────────── */
 .qz-fig {
-  margin: 6px 0 9px; border: 1px solid #E2D8F6; background: #FBFAFF;
-  border-radius: 12px; padding: 7px 8px 5px; max-height: 34vh; overflow: auto;
+  margin: 8px 0 10px; border: 1.5px solid #E2D8F6; background: #FBFAFF;
+  border-radius: 14px; padding: 9px 10px 7px; max-height: 38vh; overflow: auto;
 }
-.qz-fig-label { font-size: 10px; font-weight: 900; color: #5C7CFA; margin-bottom: 3px; }
+.qz-fig-label { font-size: 11.5px; font-weight: 900; color: #5C7CFA; margin-bottom: 4px; }
 .qz-fig svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
-.qz-fig-cap { font-size: 10px; color: #6B7A8D; text-align: center; margin-top: 2px; }
-.qz-fig-table table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
-.qz-fig-table caption { caption-side: top; text-align: left; font-size: 9.5px; color: #6B7A8D; padding-bottom: 2px; }
-.qz-fig-table th, .qz-fig-table td { border: 1px solid #DCD3EC; padding: 3px 5px; vertical-align: top; }
-.qz-fig-table th { background: #F2EDFF; width: 32%; font-size: 10px; }
+.qz-fig-cap { font-size: 11.5px; color: #5E6C80; text-align: center; margin-top: 3px; font-weight: 700; }
+.qz-fig-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.qz-fig-table caption { caption-side: top; text-align: left; font-size: 11.5px; color: #5E6C80; padding-bottom: 3px; }
+.qz-fig-table th, .qz-fig-table td { border: 1px solid #DCD3EC; padding: 5px 7px; vertical-align: top; }
+.qz-fig-table th { background: #F2EDFF; width: 32%; font-size: 12px; }
 /* 35차 — 카드 전체가 아니라 문제·자료 영역만 스크롤한다(위 .qz-scroll). */
 @media (max-width: 420px) {
   /* 그림은 .qz-scroll 안에서 스크롤되므로 높이를 자르지 않는다(잘림 방지) */
@@ -4361,12 +4410,12 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   .pz-skill { padding: 10px 12px; border-radius: 14px; }
   .pz-skill b { font-size: 15px; }
   .pz-skill small { font-size: 10px; }
-  .pz2-quiz { margin-top: 10px; padding: 11px 13px; border-radius: 16px; }
-  .pz2-quiz .qh { gap: 8px; margin-bottom: 8px; }
-  .pz2-quiz .qh b { font-size: 11px; padding: 2px 9px; }
-  .pz2-quiz .qh span { font-size: 15.5px; line-height: 1.35; }
-  .pz2-quiz .bq-opts { gap: 8px; }
-  .pz2-quiz .bq-opt { font-size: 14px; padding: 11px 12px; border-radius: 12px; }
+  .pz2-quiz { margin-top: 10px; padding: 14px 16px 15px; border-radius: 18px; }
+  .pz2-quiz .qh { gap: 9px; margin-bottom: 11px; }
+  .pz2-quiz .qh b { font-size: 12.5px; padding: 4px 11px; }
+  .pz2-quiz .qh span { font-size: 18px; line-height: 1.4; }
+  .pz2-quiz .bq-opts { gap: 10px; }
+  .pz2-quiz .bq-opt { font-size: 16px; padding: 14px 15px; border-radius: 14px; min-height: 54px; }
   .pz2-partylog { font-size: 13px; }
   .pz2-pop b { font-size: 40px; }
   .pz2-pop em { font-size: 18px; }
@@ -4434,6 +4483,32 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   /* 퍼즐 화면 '홈으로' — 뒤로가기·저장 버튼 아래 줄에 겹치지 않게 */
   #scr-puzzle .pz2-top { padding-bottom: calc(64px + env(safe-area-inset-top, 0px)); }
   .game-home-btn.pz-home { top: calc(72px + env(safe-area-inset-top, 0px)); padding: 7px 13px; font-size: 13px; }
+}
+
+/* 2026-12-24 — 태블릿 세로: 문제 카드를 왼쪽에 크게, 필살기·조작은 오른쪽 기둥으로.
+   문제가 커져도 게임판(보드)이 줄어들지 않는다. */
+@media (min-width: 600px) and (orientation: portrait) {
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-bottom.has-q {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+    gap: 10px 14px; align-items: stretch;
+  }
+  .pz2-bottom.has-q .pz2-quiz {
+    grid-column: 1; grid-row: 1 / span 2; margin-top: 0; align-self: stretch;
+    display: flex; flex-direction: column; height: 216px; padding: 12px 14px 13px;
+  }
+  .pz2-bottom.has-q .pz2-quiz .qh { flex: 0 0 auto; max-height: 69px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin-bottom: 9px; }
+  .pz2-bottom.has-q .pz2-quiz .qh span { font-size: 17px; line-height: 1.35; }
+  .pz2-bottom.has-q .pz2-quiz .qh b { font-size: 12px; padding: 3px 10px; }
+  .pz2-bottom.has-q .pz2-quiz .bq-opts { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pz2-bottom.has-q .pz2-quiz .bq-opt { min-height: 0; padding: 6px 12px; font-size: 15.5px; border-radius: 13px; }
+  .pz2-bottom.has-q .pz2-quiz .bq-opts.q5 { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .pz2-bottom.has-q .pz2-quiz .bq-opts.q5 .bq-opt { flex: 0 0 auto; display: block; min-height: 0; font-size: 14px; padding: 5px 10px; }
+  .pz2-bottom.has-q .pz2-quiz .bq-opts.long { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .pz2-bottom.has-q .pz2-quiz .bq-opts.long .bq-opt { flex: 0 0 auto; display: block; min-height: 0; font-size: 14px; line-height: 1.25; padding: 3px 10px; }
+  .pz2-bottom.has-q .pz2-skills { grid-column: 2; grid-row: 1; margin-bottom: 0; }
+  .pz2-bottom.has-q .pz2-ctrls { grid-column: 2; grid-row: 2; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .pz2-bottom.has-q .pz2-ctrls button { min-height: 58px; font-size: 24px; }
+  .pz2-bottom.has-q .pz2-partylog { grid-column: 1 / -1; }
 }
 
 /* 가로(태블릿·PC)에서도 홈 버튼이 뒤로가기와 겹치지 않게 */
@@ -4717,6 +4792,7 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   .pzsubj-card .em{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:24px;background:var(--sb,#EEF3FF)}
   .pzsubj-card .nm{margin-top:5px;font-size:16px;font-weight:900;color:#2E3A57}
   .pzsubj-card .tg{font-size:11.5px;font-weight:700;color:#6B7A96;line-height:1.4}
+  .pzsubj-card[data-pzs="mix"]{background:linear-gradient(135deg,#F7F2FF,#EEF4FF 55%,#E9FBFF);border-color:#D9CCF5;border-left-color:#7C5CBF}
   .pzsubj-card .go3{margin-top:6px;align-self:stretch;text-align:center;padding:7px 8px;border-radius:11px;background:var(--sc,#4A6BFF);color:#fff;font-size:12.5px;font-weight:900}
   .pzsubj-hl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .pzsubj-hl .sw-chip{padding:7px 12px;border-radius:99px;border:1.5px solid #D9E4F5;background:#fff;color:#3B4A68;font-weight:800;font-size:12px;cursor:pointer}
@@ -4726,7 +4802,7 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   .pzsubj-card{height:100%;box-sizing:border-box}
   .sw-grid.subj-grid{grid-auto-rows:1fr}
   .sw-grid.subj-grid .sw-tile{height:100%}
-  .sw-tile.mix{background:linear-gradient(135deg,#8E6CF0,#4A6BFF 50%,#21B7D6)}
+  .sw-tile.mix{background:linear-gradient(135deg,#A96BFF 0%,#6B5CFF 38%,#3B5FD9 70%,#1E4E9E 100%)}
   .sw-tile.soc{background:linear-gradient(135deg,#8C9CF0,#5A6CC4 55%,#3A4690)}
   .home-hl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .home-hl .sw-chip{padding:7px 12px;border-radius:99px;border:1.5px solid #D9E4F5;background:#fff;color:#3B4A68;font-weight:800;font-size:12px;cursor:pointer}
@@ -4734,6 +4810,16 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   /* 최초 1회 설정 안내 */
   .lvl-first-note{margin:0 auto 10px;max-width:560px;text-align:center;font-size:12px;font-weight:800;color:#5B6B8C;background:#F1F6FF;border:1px solid #DCE7FB;border-radius:12px;padding:8px 11px;line-height:1.5}
   .lvl-change-note{margin:0 auto 10px;max-width:560px;text-align:center;font-size:12px;font-weight:800;color:#7A5B21;background:#FFF6DF;border:1px solid #F0DFB4;border-radius:12px;padding:8px 11px;line-height:1.5}
+  /* 2026-12-24 — 폰 뿌요&테트리스: 문제 카드를 키운 만큼 오른쪽 기둥(홀드·다음·전황·상대 보드)을 조금 조여
+     무대(369px) 안에 들어오게 한다 */
+  @media (max-width: 599px){
+    .pz2-stage-duo .pz2-side{gap:4px}
+    .pz2-stage-duo .pz2-ai{padding:4px 4px 3px}
+    .pz2-stage-duo .pz2-ai .ai-head .pic,
+    .pz2-stage-duo .pz2-ai .ai-head .mon{width:30px;height:30px}
+    .pz2-stage-duo .pz2-side .pz2-box{padding:3px}
+    .pz2-stage-duo .pz2-side .pz2-box .mini{min-height:24px}
+  }
 </style>
 </head>
 <body>
@@ -13980,7 +14066,7 @@ function sha256Hex(str){
       const next = S.nextEvo();
       const lp = LINES[st.partner] || LINES.twater;
       const stageName = p ? p.name : '';
-      const subjClass = { kor: 'kor', math: 'math', eng: 'eng', hist: 'hist', sci: 'sci', hanja: 'hanja', soc: 'soc', core3: 'core3', socsci: 'socsci', histonly: 'hist', all6: 'all6' };
+      const subjClass = { mix: 'mix', kor: 'kor', math: 'math', eng: 'eng', hist: 'hist', sci: 'sci', hanja: 'hanja', soc: 'soc', core3: 'core3', socsci: 'socsci', histonly: 'hist', all6: 'all6' };
       const curPartner = LINES[st.partner] ? st.partner : 'twater';
 
       /* ── 내 파트너 바꾸기 — 과목 선택 화면 맨 위 ──
@@ -31271,7 +31357,18 @@ window.HERO3D = (function () {
       }
       const vw = Math.min(window.innerWidth || 390, 430);
       const side = 104;
-      return Math.max(18, Math.min(38, Math.floor((vw - side - 26) / COLS)));
+      const byW = Math.floor((vw - side - 26) / COLS);
+      /* 2026-12-24 — 폰도 실제 무대 높이에 맞춰 칸 크기를 정한다(문제 카드가 커져도 게임판이 잘리지 않게).
+         문제 길이로 무대 높이가 1~2px 흔들려도 칸이 바뀌지 않도록 2px 단위로 내림. */
+      let byH = 38;
+      if (stage && stage.clientHeight > 140) {
+        const csP = getComputedStyle(stage);
+        const padY = (parseFloat(csP.paddingTop) || 0) + (parseFloat(csP.paddingBottom) || 0);
+        byH = Math.floor((stage.clientHeight - padY - 24) / ROWS / 2) * 2;   /* 24 = 보드 아래 이름 한 줄 */
+      } else {
+        byH = Math.floor((window.innerHeight - 470) / ROWS);
+      }
+      return Math.max(18, Math.min(38, byW, byH));
     },
 
     render: function () {
@@ -31377,7 +31474,7 @@ window.HERO3D = (function () {
         (st.cutShow && st.cutShow.until > Date.now()
           ? '<div class="pz2-cut char-' + st.cutShow.id + '"><div class="pic" style="background-image:url(\'' + picOf(st.cutShow.id) + '\')"></div>' +
             '<div class="tx"><b>' + esc(st.cutShow.name) + '</b><span>' + esc(st.cutShow.word) + ' · ' + esc(st.cutShow.sub) + '</span></div></div>' : '') +
-        '<div class="pz2-bottom">' +
+        '<div class="pz2-bottom' + (it && !st.over ? ' has-q' : '') + '">' +
         (showSkills && skillsHtml ? '<div class="pz2-skills">' + skillsHtml + '</div>' : '') +
         (st.partyFx > 0 && st.partyLog ? '<div class="pz2-partylog">' + esc(st.partyLog) + '</div>' : '') +
         '<div class="pz2-ctrls">' +
@@ -31386,7 +31483,7 @@ window.HERO3D = (function () {
         '</div>' +
         (it && !st.over ? '<div class="pz2-quiz">' +
           '<div class="qh"><b>' + esc(st.subject === 'mix' ? (it.subjectName || '전과목') : '문제') + '</b><span>' + esc(it.q) + '</span></div>' +
-          '<div class="bq-opts" id="pzOpts">' + it.opts.map(function (o, i) {
+          '<div class="bq-opts' + (it.opts.length > 4 ? ' q5' : '') + (it.opts.some(function (o) { return String(o).length >= 26; }) ? ' long' : '') + '" id="pzOpts">' + it.opts.map(function (o, i) {
             return '<button class="bq-opt" data-i="' + i + '">' + esc(o) + '</button>';
           }).join('') + '</div></div>' : '') +
         '</div>' +
@@ -31595,7 +31692,9 @@ window.HERO3D = (function () {
       const st = this.st;
       const cv = $('#pzAiCv');
       if (!cv || !st || !st.ai) return;
-      const aiMax = window.matchMedia('(min-width: 600px)').matches ? 22 : 12;
+      /* 2026-12-24 — 문제 카드를 키운 만큼 상대 보드 미리보기를 조금 줄여 무대 안에 맞춤(폰 10px · 태블릿 세로 12px · 가로 22px) */
+      const wWide = window.matchMedia('(min-width: 600px)').matches;
+      const aiMax = wWide ? (window.innerWidth > window.innerHeight ? 22 : 12) : 10;
       const cell = Math.max(7, Math.min(aiMax, Math.round((cv.parentNode.clientWidth - 10) / COLS)));
       const dpr = boardDpr();
       const W = COLS * cell, H = ROWS * cell;
@@ -32504,6 +32603,8 @@ window.HERO3D = (function () {
       if (chips && chips.parentNode) chips.parentNode.insertBefore(pnode, chips.nextSibling);
       else wrap.appendChild(pnode);
     }
+    /* 2026-12-24 — 페이스 바가 끼어든 뒤의 실제 무대 높이로 게임판 칸을 다시 맞춘다 */
+    try { PUZ.drawBoard(PUZ.cellPx()); } catch (e0) { }
   }
 
   /* ── 설정 화면 추가 UI: 티어·오늘의 룰·스킨·라이벌·랭킹 ── */
