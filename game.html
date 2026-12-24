@@ -12833,7 +12833,7 @@ function sha256Hex(str){
       this.saveTick % 30 === 0;
       if (!silent) {
         this.render();
-        if (S.timeUp()) this.lock();
+        if (S.timeUp()) { try { if (window.LIMITWARN) LIMITWARN.saveBeforeExit(); } catch (eLW0) { } this.lock(); }
       }
     },
 
@@ -12875,6 +12875,288 @@ function sha256Hex(str){
   };
 
   window.TK = TK;
+})();
+
+/* ═══ 2026-12-24 — 전 게임 종료 3분 전 경고 팝업 + 자동 저장 + 남은 시간 배지 ═══
+   · 게임마다 하루 1시간(60분) · 4개 합계 하루 2시간(120분) 중 먼저 3분이 남는 쪽에서
+     세션·날짜마다 딱 한 번 알려 준다(팝업 1회 — 끄면 다시 안 뜨고 초시계 배지로 이어진다).
+   · 팝업이 뜨는 순간 지금 게임 진행을 바로 저장하고(자동 저장), 0초가 되어 강제 종료되기 직전에도 한 번 더 저장한다.
+   · 팝업을 닫고 나면 남은 3분 동안 화면 맨 위 가운데에 작은 초시계 배지(⏳ 02:59 · pointer-events:none)를 띄우고,
+     마지막 60초는 주황·빨강 긴급 색으로 바뀐다. 게임 랜드로 나가거나 다른 게임으로 옮기거나
+     마스터 모드·0초가 되면 숨긴다.
+   · 마리오(iframe)는 부모(game.html)가 1초마다 같은 저장소(pokestudy.gametime.v1)를 읽어 똑같이 띄우고,
+     팝업( z-index 35000 )·배지(20500)는 iframe( z-index 2000 )보다 위에 그려진다.
+     마리오 저장은 iframe의 MARIO.S() 진행 상태를 mariorpg.v1 에 그대로 쓴다(iframe 안 writeSave 와 같은 모양). */
+(function () {
+  'use strict';
+  var WARN_MS = 180 * 1000;      /* 종료 3분 전 */
+  var URGENT_MS = 60 * 1000;     /* 마지막 1분 — 긴급 색 */
+  var SKEY = 'pk.warn3.v1';
+  var styleDone = false, ov = null, badge = null, lastLabel = '', lastUrgent = null;
+  var state = { warned: {}, popupShown: 0, lastSaveAt: 0, saveCount: 0, zeroSaved: {}, current: null, rem: null, lastKey: null };
+
+  function today() {
+    try { return window.GAMETIME ? GAMETIME.today() : new Date().toISOString().slice(0, 10); } catch (e) { return ''; }
+  }
+  function loadWarned() {
+    var o = null;
+    try { o = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object' || o.day !== today()) o = { day: today(), keys: [] };
+    if (!Array.isArray(o.keys)) o.keys = [];
+    state.warned = o;
+    return o;
+  }
+  function saveWarned() { try { sessionStorage.setItem(SKEY, JSON.stringify(state.warned)); } catch (e) { } }
+  function hasWarned(key) { return loadWarned().keys.indexOf(key) >= 0; }
+  function markWarned(key) { var o = loadWarned(); if (o.keys.indexOf(key) < 0) { o.keys.push(key); saveWarned(); } }
+  function unmarkWarned(key) {
+    var o = loadWarned();
+    if (o.keys.indexOf(key) >= 0) { o.keys = o.keys.filter(function (k) { return k !== key; }); saveWarned(); }
+  }
+
+  /* 지금 플레이 중인 게임 — 마리오는 화면(#scr-mario.on)으로, 나머지는 GAMETIME.active 로 판별 */
+  function currentGameId() {
+    try {
+      if (document.querySelector('#scr-mario.on')) return 'mario';
+      var G = window.GAMETIME;
+      if (G && G.active && G.games && G.games.indexOf(G.active) >= 0) return G.active;
+    } catch (e) { }
+    return null;
+  }
+
+  function marioWin() {
+    try {
+      var fr = document.getElementById('mario-frame');
+      return (fr && fr.contentWindow && fr.contentWindow.MARIO) ? fr.contentWindow.MARIO : null;
+    } catch (e) { return null; }
+  }
+
+  function marioOver() {
+    try {
+      var M = marioWin();
+      return !!(M && M.Time && M.Time.over && M.Time.over());
+    } catch (e) { return false; }
+  }
+
+  /* 지금 게임의 남은 시간 — 마리오는 iframe 의 실제 상한(보호자가 10/20/30분으로 조인 경우 포함)을 따른다 */
+  function leftForGame(gid) {
+    var G = window.GAMETIME;
+    if (!G) return 0;
+    if (gid === 'mario') {
+      var M = marioWin();
+      try {
+        if (M && M.Time) {
+          if (M.Time.over && M.Time.over()) return 0;      /* iframe 이 이미 시간 종료로 판정했으면 남은 0 */
+          if (M.Time.leftMs) return Math.max(0, M.Time.leftMs());
+        }
+      } catch (e) { }
+    }
+    return G.left(gid);
+  }
+
+  function ensureStyle() {
+    if (styleDone) return;
+    styleDone = true;
+    var st = document.createElement('style');
+    st.id = 'limitWarnCss';
+    st.textContent = [
+      '#limitWarnBadge{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 4px);transform:translateX(-50%);',
+      'z-index:20500;pointer-events:none;display:none;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;',
+      'background:linear-gradient(180deg,#2A3350,#141A2E);color:#FFE9A3;border:2px solid #FFC94D;',
+      'font:900 13px/1.1 system-ui,-apple-system,"Malgun Gothic",sans-serif;letter-spacing:.3px;',
+      'box-shadow:0 4px 14px rgba(0,0,0,.45);white-space:nowrap;font-variant-numeric:tabular-nums;}',
+      '#limitWarnBadge.on{display:inline-flex;}',
+      '#limitWarnBadge.urgent{background:linear-gradient(180deg,#FF7A3D,#D92C1E);color:#fff;border-color:#FFE08A;',
+      'box-shadow:0 0 0 2px rgba(255,255,255,.25),0 4px 16px rgba(217,44,30,.6);animation:lwvPulse .9s ease-in-out infinite;}',
+      '@keyframes lwvPulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.08)}}',
+      '#limitWarnOverlay{position:fixed;inset:0;z-index:35000;display:flex;align-items:center;justify-content:center;',
+      'padding:20px;background:rgba(8,13,30,.66);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}',
+      '#limitWarnOverlay.out{opacity:0;transition:opacity .22s ease;}',
+      '.lwv-card{width:min(340px,100%);background:#FFFDF5;border:3px solid #FFB83D;border-radius:24px;padding:22px 18px 18px;',
+      'text-align:center;box-shadow:0 18px 44px rgba(0,0,0,.45);font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;',
+      'animation:lwvIn .24s cubic-bezier(.2,1.4,.4,1);}',
+      '@keyframes lwvIn{0%{transform:scale(.82);opacity:0}100%{transform:scale(1);opacity:1}}',
+      '.lwv-ico{font-size:46px;line-height:1;animation:lwvRing 1.2s ease-in-out infinite;}',
+      '@keyframes lwvRing{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}',
+      '.lwv-title{margin:8px 0 0;font-size:20px;font-weight:900;color:#3A2A10;letter-spacing:-.4px;}',
+      '.lwv-who{display:inline-block;margin:10px 0 0;padding:6px 12px;border-radius:999px;background:#FFE9A8;border:1.5px solid #F2B93A;',
+      'color:#7A4A00;font-size:13.5px;font-weight:900;}',
+      '.lwv-msg{margin:12px 0 0;font-size:13.5px;line-height:1.55;font-weight:800;color:#4A3B22;}',
+      '.lwv-msg b{color:#C2410C;}',
+      '.lwv-btn{display:block;width:100%;margin-top:16px;padding:14px 12px;border:0;border-radius:16px;',
+      'background:linear-gradient(180deg,#FFD44F,#F2A03C);color:#4A2A00;font-size:16px;font-weight:900;font-family:inherit;',
+      'box-shadow:0 4px 0 #C88A1E;cursor:pointer;touch-action:manipulation;}',
+      '.lwv-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #C88A1E;}',
+      '.lwv-note{margin:9px 0 0;font-size:10.5px;font-weight:800;color:#8A7A5E;}'
+    ].join('');
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function ensureBadge() {
+    ensureStyle();
+    if (badge) return badge;
+    badge = document.createElement('div');
+    badge.id = 'limitWarnBadge';
+    badge.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(badge);
+    return badge;
+  }
+  function fmtLeft(ms) {
+    var t = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(t / 60), s = t % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function showBadge(rem) {
+    var b = ensureBadge();
+    var label = '⏳ ' + fmtLeft(rem);
+    if (label !== lastLabel) { b.textContent = label; lastLabel = label; }
+    var urgent = rem <= URGENT_MS;
+    if (urgent !== lastUrgent) { b.classList.toggle('urgent', urgent); lastUrgent = urgent; }
+    b.classList.add('on');
+  }
+  function hideBadge() {
+    if (badge) badge.classList.remove('on');
+    lastLabel = ''; lastUrgent = null;
+  }
+
+  function closePopup() {
+    if (!ov) return;
+    var cur = ov; ov = null;
+    cur.classList.add('out');
+    setTimeout(function () { try { cur.remove(); } catch (e1) { } }, 230);
+  }
+
+  function showPopup(isTotal, gid) {
+    ensureStyle();
+    if (ov) return;
+    var nm = (window.GAMETIME && GAMETIME.names && GAMETIME.names[gid]) || '이 게임';
+    var who = isTotal ? '오늘 전체 게임 시간 종료까지 3분 남았어요!' : (nm + ' 종료까지 3분 남았어요!');
+    var d = document.createElement('div');
+    d.id = 'limitWarnOverlay';
+    d.setAttribute('role', 'dialog');
+    d.setAttribute('aria-modal', 'true');
+    d.setAttribute('aria-labelledby', 'lwvTitle');
+    d.innerHTML =
+      '<div class="lwv-card">' +
+      '<div class="lwv-ico" aria-hidden="true">⏰</div>' +
+      '<h3 class="lwv-title" id="lwvTitle">곧 오늘 게임 시간이 끝나요!</h3>' +
+      '<div class="lwv-who">' + who + '</div>' +
+      '<p class="lwv-msg">지금까지 한 내용은 <b>방금 자동 저장</b>했어요.<br>하던 걸 마무리하고 정리해 주세요!</p>' +
+      '<button type="button" class="lwv-btn" id="lwvOk">확인 (마무리하기)</button>' +
+      '<div class="lwv-note">남은 시간은 화면 위쪽 초시계로 계속 보여 줘요</div>' +
+      '</div>';
+    document.body.appendChild(d);
+    ov = d;
+    state.popupShown++;
+    var ok = d.querySelector('#lwvOk');
+    ok.addEventListener('click', function () {
+      try { if (window.SND && SND.tap) SND.tap(); } catch (eS) { }
+      closePopup();
+      hideBadge();
+      try { api.tick(); } catch (e2) { }     /* 끄자마자 초시계 배지로 이어서 표시 */
+    });
+    try { setTimeout(function () { try { ok.focus(); } catch (e3) { } }, 60); } catch (e4) { }
+    return d;
+  }
+
+  /* 자동 저장 — 지금 게임의 진행을 이 기기에 즉시 저장한다 */
+  function saveNow(gid) {
+    var saved = [];
+    try { if (window.STORE && STORE.save) { STORE.save(); saved.push('store'); } } catch (e0) { }
+    try { if (gid === 'poko' && window.POKO && POKO.save) { POKO.save(); saved.push('poko'); } } catch (e1) { }
+    try { if (gid === 'violet' && window.BATTLE && BATTLE.commit) { BATTLE.commit(); saved.push('violet'); } } catch (e2) { }
+    try { if (gid === 'pz' && window.PUZZLE && PUZZLE.saveNow) { PUZZLE.saveNow(); saved.push('pz'); } } catch (e3) { }
+    try {
+      if (gid === 'mario') {
+        var M = marioWin();
+        if (M && M.S) {
+          var scene = (M.Game && M.Game.scene) || '';
+          var playing = (scene === 'field' || scene === 'battle' || scene === 'mini');
+          var exists = false;
+          try { exists = !!localStorage.getItem('mariorpg.v1'); } catch (eEx) { }
+          if (playing || exists) {
+            var st = M.S();
+            try { if (M.Field && M.Field.zone) st.zone = M.Field.zone; } catch (eM1) { }
+            st.ts = Date.now();
+            localStorage.setItem('mariorpg.v1', JSON.stringify(st));
+            saved.push('mario');
+          }
+        }
+      }
+    } catch (e4) { }
+    state.saveCount++;
+    state.lastSaveAt = Date.now();
+    try { window.__LW_LAST_SAVE = { gid: gid, at: state.lastSaveAt, parts: saved }; } catch (e5) { }
+    return saved;
+  }
+
+  var api = {
+    state: state,
+    tick: function () {
+      try {
+        var G = window.GAMETIME;
+        if (!G) { hideBadge(); return; }
+        var gid = currentGameId();
+        state.current = gid;
+        if (!gid || G.unlimited()) { hideBadge(); state.rem = null; return; }
+        var lTotal = G.leftTotal();
+        var lGame = leftForGame(gid);
+        var rem = Math.min(lTotal, lGame);
+        if (gid === 'mario' && marioOver()) rem = 0;
+        state.rem = rem;
+        if (rem <= 0) {
+          hideBadge();
+          closePopup();
+          /* 0초 — 강제 종료 직전에 한 번 더 저장한다(게임별 하루 1회) */
+          var zk = today() + '|' + gid;
+          if (!state.zeroSaved[zk]) {
+            state.zeroSaved[zk] = true;
+            saveNow(gid);
+          }
+          return;
+        }
+        if (rem > WARN_MS) {
+          /* 시간이 다시 넉넉해지면(초기화·날짜 변경 등) 그 경고 기록을 풀어 둔다 */
+          if (lTotal > WARN_MS) unmarkWarned('total');
+          if (lGame > WARN_MS) unmarkWarned('g:' + gid);
+          hideBadge();
+          return;
+        }
+        /* 0 < rem <= 3분 */
+        var key = (lTotal <= lGame) ? 'total' : ('g:' + gid);
+        state.lastKey = key;
+        if (ov) return;                        /* 팝업이 떠 있는 동안에는 배지를 숨긴다 */
+        if (!hasWarned(key)) {
+          markWarned(key);
+          saveNow(gid);                        /* 팝업이 뜨는 순간 바로 자동 저장! */
+          hideBadge();
+          showPopup(key === 'total', gid);
+          return;
+        }
+        showBadge(rem);
+      } catch (e) { }
+    },
+    showPopup: showPopup,
+    hideBadge: hideBadge,
+    saveNow: saveNow,
+    saveBeforeExit: function () {
+      var gid = currentGameId() || state.current;
+      return saveNow(gid || null);
+    },
+    onScreenChange: function (name) {
+      /* 게임 랜드·다른 화면으로 나가면 배지와 팝업을 정리한다 */
+      if (name && ['land', 'home', 'gate', 'locked', 'settings', 'dex', 'wrong', 'splash', 'level', 'pzsubj'].indexOf(name) >= 0) {
+        hideBadge();
+        closePopup();
+        return;
+      }
+      /* 게임 화면으로 들어온 직후(화면 class 가 바뀐 다음 틱)에 바로 점검 */
+      setTimeout(function () { try { api.tick(); } catch (e) { } }, 0);
+    }
+  };
+  window.LIMITWARN = api;
+  setInterval(function () { api.tick(); }, 1000);
+  try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureStyle); else ensureStyle(); } catch (e) { }
 })();
 
 /* 화면·말풍선·모달 */
@@ -13005,6 +13287,7 @@ function sha256Hex(str){
       if ((name === 'home' || name === 'land') && window.GAMETIME && GAMETIME.overTotal()) { GAMETIME.lockReason = 'total'; name = 'locked'; }
       window.GAME && window.GAME.stopTimer && window.GAME.stopTimer();
       if (window.TK && ['game', 'result', 'battle', 'puzzle', 'poko'].indexOf(name) < 0) TK.stop();
+      try { if (window.LIMITWARN) LIMITWARN.onScreenChange(name); } catch (eLW1) { }
       const tt = $('#toast'); if (tt) tt.classList.remove('on');
       $$('.screen').forEach(function (s) { s.classList.remove('on'); });
       /* 48차 — 3D 게임 전용 방향 선택 패드는 게임 화면을 벗어나면 즉시 숨긴다.
@@ -27935,6 +28218,8 @@ window.HERO3D = (function () {
   };
   window.BATTLE = {
     start: start, stop: stop,
+    /* 2026-12-24 — 종료 3분 전 경고·0초 종료 직전 자동 저장에서 부르는 즉시 저장 */
+    commit: function () { try { commit(); return true; } catch (e) { return false; } },
     /* 20차: 메인 설정의 초기화 — 저장소를 지운 뒤 메모리 상태까지 처음으로 되돌린다 */
     hardReset: function () {
       try { if (running) stop(); } catch (e) { }
@@ -68636,6 +68921,8 @@ window.GLBCHAR = (function () {
       return { coins: PS.coins, added: added };
     },
     open: open, stop: stop,
+    /* 2026-12-24 — 종료 3분 전 경고·0초 종료 직전 자동 저장에서 부르는 즉시 저장(진행을 바로 이 기기에 쓴다) */
+    save: function () { try { saveState(); commitState(); return true; } catch (e) { return '' + e; } },
     /* 검증용 — 게임이 실제로 쓰는 옵션 그대로 다음 문제를 뽑는다 */
     debugQuestion: function () {
       if (!window.QUIZ || !QUIZ.nextAsync) return Promise.resolve(null);
