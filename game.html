@@ -25,6 +25,14 @@
   window.__SAVE_NS = master ? 'master' : 'jaemin';
   window.__MASTER_SESSION_INIT = master;
 
+  /* 2026-12-24 — 저장 공간을 바꾸며 새로고침되는 순간(pk.postSwitch·pk.nsSwitch)에는
+     기본 입장 코드 화면(scr-gate.on)이 잠깐 비치지 않게 중립 배경(pk-boot-switch)으로 덮는다. boot() 가 화면을 정하면 해제 */
+  try {
+    if (sessionStorage.getItem('pk.postSwitch') || sessionStorage.getItem('pk.nsSwitch')) {
+      document.documentElement.classList.add('pk-boot-switch');
+    }
+  } catch (eBoot) { }
+
   /* 두 저장 공간이 똑같이 봐야 하는 키 — 게임 진행이 아니거나, 다른 앱(공부 스케줄러)이 쓰는 것 */
   /* 4단계 — 플레이 시간(pokestudy.gametime.v1)은 공유하지 않는다: 마스터 시간은 master: 이름공간에만 쌓여
      재민이의 개별 1시간·합계 2시간에 단 1초도 합산되지 않는다. */
@@ -4671,6 +4679,9 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   .start-row .btn.splash-dex{background:#FFFFFF;color:#4B2E83;border:2px solid #C9B8F0;box-shadow:0 5px 0 #CFC0EE,0 10px 20px rgba(70,40,120,.16);font-weight:900}
   .start-row .btn.splash-dex:active{box-shadow:0 1px 0 #CFC0EE;transform:translateY(3px)}
   #scr-splash{position:relative;padding-top:46px}
+  /* 2026-12-24 — 저장 공간 전환 새로고침(pk.postSwitch·pk.nsSwitch) 동안에는 기본 입장 코드 화면(scr-gate.on)을 잠깐도 비치지 않게 중립 배경으로 덮는다. boot() 가 화면을 정하면 해제 */
+  html.pk-boot-switch #scr-gate{display:none}
+  html.pk-boot-switch #app{background:#FFF7E7}
   .splash-back{position:absolute;top:10px;left:12px;z-index:5;padding:7px 12px;border-radius:99px;border:1.5px solid rgba(120,110,170,.35);background:rgba(255,255,255,.82);color:#4B3A7A;font-weight:900;font-size:12.5px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(40,30,80,.12)}
   .splash-back:active{transform:scale(.97)}
   .pzsubj-wrap{max-width:860px;margin:0 auto;padding:10px 0 24px}
@@ -4705,7 +4716,7 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   </header>
 
   <main id="screens">
-    <section id="scr-splash" class="screen on nopad"></section>
+    <section id="scr-splash" class="screen nopad"></section>
     <section id="scr-level" class="screen"></section>
     <section id="scr-home" class="screen"></section>
     <section id="scr-modes" class="screen"></section>
@@ -4718,7 +4729,7 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
     <section id="scr-settings" class="screen"></section>
     <section id="scr-wrong" class="screen"></section>
     <section id="scr-locked" class="screen"></section>
-    <section id="scr-gate" class="screen"></section>
+    <section id="scr-gate" class="screen on"></section>
     <section id="scr-land" class="screen"></section>
     <section id="scr-pzsubj" class="screen"></section>
     <section id="scr-mario" class="screen nopad"></section>
@@ -12974,6 +12985,11 @@ function sha256Hex(str){
     trainerArt: trainerArt,
 
     go: function (name, opt) {
+      /* 2026-12-24 — 리코와 로드의 모험 타이틀(scr-splash)은 게임 랜드에서 「재민's 리코와 로드의 모험」을
+         직접 골랐을 때(UI._splashAllowed)만 연다. 부팅·클라우드 확인·초기화 등 다른 경로로는 절대 열리지 않는다 */
+      if (name === 'splash' && (!UI._splashAllowed || !S.gateUnlocked())) {
+        name = S.gateUnlocked() ? 'land' : 'gate';
+      }
       /* 6단계 — 학년·난이도 변경은 마스터 코드 재인증을 거쳐야만 연다 (최초 1회 설정은 인증 없음) */
       var _prevEl = document.querySelector('.screen.on');
       UI._prevScreen = _prevEl ? _prevEl.id.replace(/^scr-/, '') : '';
@@ -13022,6 +13038,9 @@ function sha256Hex(str){
       if (name === 'locked') UI.renderLocked();
       if (name === 'gate') UI.renderGate();
       if (name === 'level') UI.renderLevel();
+      if (name === 'splash') UI.renderSplash();
+      else { var spEl = $('#scr-splash'); if (spEl) spEl.innerHTML = ''; }   /* 타이틀을 벗어나면 내용도 비운다 — 다시 고를 때만 새로 그림 */
+      try { document.documentElement.classList.remove('pk-boot-switch'); } catch (eBs) { }
       if (window.TK) TK.render();
       try { UI.syncNsBadge(); } catch (eNs) { }
       window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
@@ -13240,7 +13259,9 @@ function sha256Hex(str){
         if (allRico) { SND.wrong(); UI.toast('오늘은 포코피아·바이올렛 1시간을 다 썼어요 — 내일 다시 만나요!'); return; }
         SND.tap();
         if (window.GAMETIME) GAMETIME.fromLand = false;
-        UI.go('splash');
+        /* 2026-12-24 — 여기서만 타이틀(scr-splash)을 연다 */
+        UI._splashAllowed = true;
+        try { UI.go('splash'); } finally { UI._splashAllowed = false; }
       });
       const lp = $('#landPz');
       if (lp) lp.addEventListener('click', function () {
@@ -13425,6 +13446,9 @@ function sha256Hex(str){
 
     /* ── 시작 화면 (리코와 로드의 모험 타이틀) ── */
     renderSplash: function () {
+      /* 2026-12-24 — 타이틀은 게임 랜드에서 직접 고른 순간(_splashAllowed)이나 이미 타이틀이 켜져 있을 때만 그린다.
+         부팅·클라우드 적용·초기화 때는 절대 내용을 만들지 않는다 */
+      if (!UI._splashAllowed && !document.querySelector('#scr-splash.on')) return;
       try { if (window.POKEDEX) POKEDEX.pull(); } catch (ePD2) { }
       /* 게임 랜드에서 「재민's 리코와 로드의 모험」을 고르면 나오는 타이틀 화면.
          진행이 있으면 「모험 이어하기」, 없으면 「모험 시작하기」 + 그 아래 「📕 도감보기」. */
@@ -14419,7 +14443,7 @@ function sha256Hex(str){
       const rmAll = $('#resetMasterAll'); if (rmAll) rmAll.addEventListener('click', function () { SND.tap(); UI.confirmResetNs('master'); });
       const ricoReset = function (ns) {
         UI.confirmGameResetNs(ns, ['pokestudy.v1'], { name: '리코와 로드', onCurrent: function () {
-          S.reset(); UI.renderSplash(); UI._levelAuthed = false; UI._levelReturn = null; UI.go('level'); SND.stopBgm();
+          S.reset(); UI._levelAuthed = false; UI._levelReturn = null; UI.go('level'); SND.stopBgm();
         } });
       };
       const rjR = $('#resetRicoJ'); if (rjR) rjR.addEventListener('click', function () { SND.tap(); ricoReset('jaemin'); });
@@ -14506,7 +14530,6 @@ function sha256Hex(str){
           try { if (window.PUZZLE && PUZZLE.hardReset) PUZZLE.hardReset(); } catch (e) { }
           try { if (window.QUIZ && QUIZ.resetHistory) QUIZ.resetHistory(); } catch (e) { }
           S.reset();
-          UI.renderSplash();
           UI._levelAuthed = false; UI._levelReturn = null;
           UI.go('level');
           SND.stopBgm();
@@ -75798,7 +75821,11 @@ window.GLBCHAR = (function () {
     }
     // 매일 처음에는 모든 게임이 잠겨 있다. 오늘의 입장 코드(또는 세션 마스터 코드)를
     // 직접 넣어야 열린다 — 스케줄러 저장소만 보고 자동으로 풀어 주지 않는다.
-    window.UI.renderSplash();
+    /* 2026-12-24 — 부팅하자마자 리코와 로드의 모험 타이틀(scr-splash)을 그리지 않는다.
+       기본 첫 화면은 HTML 에서 on 인 입장 코드 화면(#scr-gate) — 클라우드 저장본 확인(최대 2.5초) 동안에도
+       코드 화면만 보인다. 저장 공간 전환 새로고침(pk.postSwitch·pk.nsSwitch)이면 중립 배경(pk-boot-switch)만 두고
+       firstScreen 이 게임 랜드로 보낸다. */
+    try { if (!internalReload) window.UI.showGate(); } catch (eGate0) { }
     window.UI.syncTop();
     /* 70차 — 마스터/재만이 저장 공간을 막 바꿔서 새로고침된 경우에는
        타이틀을 건너뛰고 바로 안으로 들어간다(코드를 다시 넣거나 한 번 더 누를 필요 없게).
@@ -75855,6 +75882,7 @@ window.GLBCHAR = (function () {
         /* 95차 — 클라우드 확인(내려받기·초기화 반영)이 끝난 뒤에 첫 화면을 정하고,
            새로고침 전에 보던 화면으로 이어 간다. */
         try { firstScreen(); } catch (e) { console.warn('firstScreen', e); }
+        try { document.documentElement.classList.remove('pk-boot-switch'); } catch (eBs) { }
         try { if (window.ROUTE && ROUTE.resume) ROUTE.resume(); } catch (e) { console.warn('route', e); }
       };
       try {
@@ -76393,16 +76421,27 @@ window.GLBCHAR = (function () {
     try {
       var on = document.querySelector('.screen.on');
       var id = on ? on.id : '';
-      if (id && id !== 'scr-splash') return false;
+      /* 2026-12-24 — 첫 화면은 입장 코드 화면(scr-gate)이다. 코드를 넣고 게임 랜드·타이틀로 간 뒤에는 덮어쓰지 않는다 */
+      if (id && id !== 'scr-gate') return false;
       if (window.NAV && NAV.mode) return false;
       return true;
     } catch (e) { return false; }
   }
-  /* 적용 뒤 — 새로고침 없이 메모리 상태·첫 화면만 새로 그린다 */
+  /* 적용 뒤 — 새로고침 없이 메모리 상태·지금 보고 있는 화면만 다시 그린다.
+     2026-12-24 — 타이틀(스플래시)은 여기서 그리지 않는다. 게임 랜드에서 직접 골랐을 때만 보인다 */
   function refreshAfterApply() {
     try { if (window.STORE && STORE.load) STORE.load(); } catch (e) { }
-    try { if (window.UI && UI.renderSplash) UI.renderSplash(); } catch (e) { }
-    try { if (window.UI && UI.syncTop) UI.syncTop(); } catch (e) { }
+    try {
+      var on = document.querySelector('.screen.on');
+      var n = on ? on.id.replace(/^scr-/, '') : '';
+      if (window.UI) {
+        if (n === 'splash') { if (UI.renderSplash) UI.renderSplash(); }
+        else if (n === 'gate') { if (UI.showGate) UI.showGate(); }
+        else if (n === 'land') { if (UI.renderLand) UI.renderLand(); }
+        else if (n === 'level') { if (UI.renderLevel) UI.renderLevel(); }
+        if (UI.syncTop) UI.syncTop();
+      }
+    } catch (e) { }
   }
 
   function boot() {
