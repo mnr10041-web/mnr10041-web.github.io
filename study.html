@@ -1037,14 +1037,14 @@ body.bb-fs-lock{overflow:hidden}
 }
 
 /* ═══════════════════════════════════════════════════════════
-   탭 메뉴 2줄(1~4 윗줄 · 5~8 아랫줄) + 접기/펼치기
+   탭 메뉴(1~5 윗줄 · 6~10 가운데 줄 · 11 아랫줄) + 접기/펼치기
    ═══════════════════════════════════════════════════════════ */
 .tabbar{max-width:1240px;margin:0 auto;padding:0 12px 7px;display:flex;flex-direction:column;gap:5px}
 .tabbar .tabs{display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:none;margin:0;padding:0;overflow:visible}
 .tab-row{display:grid;grid-template-columns:repeat(5,minmax(0,240px));justify-content:center;gap:6px;min-width:0}
-.tab-row-b{overflow:hidden;max-height:0;opacity:0;visibility:hidden;margin-top:0;
+.tab-row-b,.tab-row-c{overflow:hidden;max-height:0;opacity:0;visibility:hidden;margin-top:0;
   transition:max-height .26s ease,opacity .2s ease,margin-top .26s ease}
-.tabs.open .tab-row-b{max-height:180px;opacity:1;visibility:visible;margin-top:6px;grid-template-columns:repeat(5,minmax(0,240px))}
+.tabs.open .tab-row-b,.tabs.open .tab-row-c{max-height:180px;opacity:1;visibility:visible;margin-top:6px;grid-template-columns:repeat(5,minmax(0,240px))}
 .tab{flex:1 1 0;min-width:0;justify-content:center;text-align:left;white-space:normal;word-break:keep-all;line-height:1.28;overflow:hidden}
 .tab .no{flex:0 0 auto}
 .tab .tico{flex:0 0 auto;font-size:13px}
@@ -1062,7 +1062,7 @@ body.bb-fs-lock{overflow:hidden}
   .tab .no{width:15px;height:15px;font-size:9.5px}
   .tab .tico{font-size:12px}
   .tab .tname{display:block;width:100%}
-  .tabs.open .tab-row-b{max-height:260px;grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tabs.open .tab-row-b,.tabs.open .tab-row-c{max-height:260px;grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 @media print{
   .tabbar,.tab-toggle{display:none !important}
@@ -1618,6 +1618,114 @@ body.sv-fs-lock{overflow:hidden}
   .exam-paper::before{display:none!important}
   .exam-print{display:block!important}
 }
+/* ═══════════════ 📘 단어장(영어) 탭 ═══════════════ */
+.vw-loading{text-align:center;padding:34px 18px}
+.vw-loading .vw-spin{font-size:34px;animation:vwPulse 1.2s ease-in-out infinite}
+@keyframes vwPulse{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.12);opacity:1}}
+.vw-top{padding:14px 16px;margin-bottom:12px;background:linear-gradient(135deg,#f4f2ff 0%,#fff 58%);border-color:#e6e0ff}
+.vw-top-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vw-top-title{font-size:15.5px;font-weight:800;color:#3b2f8f;letter-spacing:-.01em}
+.vw-count{font-size:13px;color:#6b6390;font-weight:700;white-space:nowrap}
+.vw-count b{font-size:22px;color:#5f3dc4}
+.vw-bar{height:12px;border-radius:999px;background:#ece9fb;overflow:hidden;margin:8px 0 10px}
+.vw-bar-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#7c6cf0,#a78bfa 55%,#f7a8d8);transition:width .35s ease}
+.vw-mini{display:flex;gap:6px;flex-wrap:wrap}
+.vw-mini-pill{font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 9px;background:#f3f1fb;color:#6b6390;border:1px solid #e8e3fb}
+.vw-mini-pill.on{background:#e6f7f1;color:#077a58;border-color:#bfe8da}
+.vw-words{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.vw-word{display:flex;align-items:center;gap:6px;border:1.5px solid #e4defa;background:#fff;border-radius:12px;padding:7px 8px;cursor:pointer;text-align:left;min-width:0}
+.vw-word:hover{border-color:#c9bdf7;background:#faf8ff}
+.vw-word.on{border-color:#7c6cf0;background:#f3f0ff;box-shadow:0 6px 14px -10px rgba(124,108,240,.9)}
+.vw-word.done{border-color:#8fd6bf;background:#f1fbf6}
+.vw-word.on.done{border-color:#7c6cf0;background:#f3f0ff}
+.vw-word-no{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:#ece8fb;color:#5f3dc4;font-size:10.5px;font-weight:800;display:grid;place-items:center}
+.vw-word-w{flex:1 1 auto;min-width:0;font-size:14px;font-weight:800;color:#3b2f8f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vw-word-b{flex:0 0 auto;font-size:9.5px;font-weight:700;border-radius:999px;padding:1px 6px;white-space:nowrap}
+.vw-word-b.wrong{background:#fff4e6;color:#a35b00}
+.vw-word-b.grade{background:#eef1ff;color:#4263eb}
+.vw-word-ok{flex:0 0 auto;font-size:13px;color:#0ca678;font-weight:900}
+.vw-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.vw-step{border:1.5px solid #e4defa;background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;color:#5b4d96;cursor:pointer;white-space:nowrap}
+.vw-step:hover{border-color:#c9bdf7;background:#faf8ff}
+.vw-step.on{background:linear-gradient(135deg,#7c6cf0,#a78bfa);border-color:#7c6cf0;color:#fff;box-shadow:0 6px 14px -8px rgba(124,108,240,.95)}
+.vw-step.done::after{content:' ✓';color:#0ca678;font-weight:900}
+.vw-step.on.done::after{color:#d3fcef}
+.vw-panel{background:#fff;border:1px solid #e6e0ff;border-radius:16px;box-shadow:var(--shadow);padding:18px 16px;margin-bottom:10px}
+.vw-card{text-align:center;background:linear-gradient(180deg,#fbfaff,#fff 42%)}
+.vw-badges{display:flex;justify-content:center;gap:6px;margin-bottom:4px;flex-wrap:wrap}
+.vw-badge{font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px}
+.vw-badge.wrong{background:#fff4e6;color:#a35b00}
+.vw-badge.grade{background:#eef1ff;color:#4263eb}
+.vw-badge.done{background:#e6f7f1;color:#077a58}
+.vw-word-big{font-size:46px;font-weight:900;letter-spacing:-.02em;color:#33277a;line-height:1.15;word-break:break-word}
+.vw-meaning{font-size:19px;font-weight:800;color:#5f3dc4;margin-top:4px}
+.vw-ex{margin-top:10px;font-size:13px;color:#4f5f77;background:#f7f6ff;border-radius:10px;padding:8px 10px;display:inline-block}
+.vw-actions{justify-content:center;margin-top:12px}
+.vw-tip{margin-top:10px}
+.vw-panel-title{font-size:15.5px;font-weight:800;color:#2f2668;margin-bottom:3px}
+.vw-panel-title b{color:#5f3dc4}
+.vw-panel-sub{margin-bottom:10px;word-break:keep-all}
+.vw-write-rows{display:grid;gap:7px;margin-top:4px}
+.vw-write-row{display:flex;align-items:center;gap:8px;background:#faf9ff;border:1.5px solid #e4defa;border-radius:12px;padding:4px 8px 4px 6px}
+.vw-write-row.ok{border-color:#8fd6bf;background:#f1fbf6}
+.vw-write-row.bad{border-color:#ffb3b3;background:#fff5f5}
+.vw-write-n{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:#ece8fb;color:#5f3dc4;font-size:12px;font-weight:800;display:grid;place-items:center}
+.vw-write-row.ok .vw-write-n{background:#0ca678;color:#fff}
+.vw-write-in{flex:1 1 auto;min-width:0;font-size:17px;font-weight:700;padding:7px 9px;border:1px solid #d7d0f3;border-radius:9px;background:#fff;letter-spacing:.01em}
+.vw-write-in:focus{border-color:#7c6cf0;box-shadow:0 0 0 3px rgba(124,108,240,.16)}
+.vw-write-row.ok .vw-write-in{border-color:#8fd6bf;background:#f6fffb;color:#077a58}
+.vw-write-row.bad .vw-write-in{border-color:#ff9b9b;color:#c92a2a}
+.vw-write-in[readonly]{background:transparent;border-color:transparent;box-shadow:none}
+.vw-mark{flex:0 0 auto;width:22px;text-align:center;font-size:18px;font-weight:900;color:#0ca678}
+.vw-feedback{margin-top:10px;font-size:13px;font-weight:700;padding:8px 10px;border-radius:10px}
+.vw-feedback.ok{background:#e6f7f1;color:#077a58;border:1px solid #bfe8da}
+.vw-feedback.bad{background:#fff0f0;color:#b02525;border:1px solid #ffc9c9}
+.vw-feedback:empty{display:none}
+.vw-slots{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px 0 10px}
+.vw-slot{width:42px;height:48px;border-radius:11px;border:2px dashed #cfc6f5;background:#faf9ff;display:grid;place-items:center;font-size:24px;font-weight:900;color:#33277a;text-transform:lowercase}
+.vw-slot.filled{border-style:solid;border-color:#a99bf5;background:#fff}
+.vw-slots.ok .vw-slot{border-color:#8fd6bf;background:#f1fbf6;color:#077a58}
+.vw-slots.bad .vw-slot{border-color:#ffb3b3;background:#fff5f5;color:#c92a2a}
+.vw-tiles{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;min-height:52px}
+.vw-tile{min-width:44px;height:48px;padding:0 10px;border-radius:12px;border:1.5px solid #c9bdf7;background:linear-gradient(180deg,#fff,#f6f3ff);font-size:23px;font-weight:900;color:#33277a;cursor:pointer;box-shadow:0 4px 10px -8px rgba(80,60,180,.8);transition:transform .08s ease}
+.vw-tile:hover{border-color:#7c6cf0}
+.vw-tile:active{transform:translateY(2px)}
+.vw-tile.used{visibility:hidden}
+.vw-tile:disabled{cursor:default}
+.vw-spell-tools{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px}
+.vw-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
+.vw-opt{display:flex;align-items:center;gap:7px;border:1.5px solid #e4defa;background:#fff;border-radius:12px;padding:12px 11px;font-size:14.5px;font-weight:700;color:#2f2668;cursor:pointer;text-align:left;line-height:1.35}
+.vw-opt:hover{border-color:#c9bdf7;background:#faf8ff}
+.vw-opt-n{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:#ece8fb;color:#5f3dc4;font-size:11.5px;display:grid;place-items:center;font-weight:800}
+.vw-opt.ok{border-color:#8fd6bf;background:#e9f9f2;color:#077a58}
+.vw-opt.ok .vw-opt-n{background:#0ca678;color:#fff}
+.vw-opt.bad{border-color:#ffb3b3;background:#fff5f5;color:#b02525;opacity:.75}
+.vw-opt.bad .vw-opt-n{background:#e03131;color:#fff}
+.vw-opt:disabled{cursor:default}
+.vw-nav{margin-top:4px}
+.vw-done-banner{margin:12px 0 4px;text-align:center;font-size:16px;font-weight:900;color:#5f3dc4;background:linear-gradient(135deg,#f3f0ff,#fff0fa);border:1.5px solid #d9ccff;border-radius:14px;padding:13px 10px}
+.vw-new-row{display:flex;justify-content:center;margin:8px 0 4px}
+@media (max-width:700px){
+  .vw-words{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:8px}
+  .vw-word{padding:5px 7px;gap:5px}
+  .vw-word-w{font-size:13px}
+  .vw-word-b{font-size:9px;padding:1px 5px}
+  .vw-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:8px}
+  .vw-step{padding:6px 2px;font-size:11.3px;text-align:center}
+  .vw-top{padding:11px 12px;margin-bottom:8px}
+  .vw-bar{margin:6px 0 8px;height:10px}
+  .vw-word-big{font-size:38px}
+  .vw-opts{grid-template-columns:1fr}
+  .vw-slot{width:38px;height:44px;font-size:22px}
+  .vw-tile{min-width:40px;height:44px;font-size:21px}
+  .vw-panel{padding:14px 12px}
+}
+@media print{
+  body[data-print="words"] .vw-words,body[data-print="words"] .vw-steps,body[data-print="words"] .vw-panel,body[data-print="words"] .vw-nav,body[data-print="words"] .vw-done-banner,body[data-print="words"] .vw-new-row,body[data-print="words"] .btn-print{display:none!important}
+  body[data-print="words"] .vw-top{box-shadow:none}
+  .vw-print-list h3{font-size:14pt;margin:0 0 4mm}
+}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -1662,7 +1770,7 @@ body.sv-fs-lock{overflow:hidden}
   </div>
   <div class="tabbar">
     <nav class="tabs" id="tabNav" role="tablist" aria-label="학습 탭"></nav>
-    <button class="tab-toggle no-print" id="tabToggle" type="button" aria-expanded="false" aria-controls="tabRowB">▾ 탭 메뉴 펼치기</button>
+    <button class="tab-toggle no-print" id="tabToggle" type="button" aria-expanded="false" aria-controls="tabRowB tabRowC">▾ 탭 메뉴 펼치기</button>
   </div>
 </header>
 
@@ -3639,6 +3747,7 @@ function closeModal(){
 var TABS=[
   {id:'summary', name:'단원별 핵심요약', icon:'📖'},
   {id:'video',   name:'강의',             icon:'🎬'},
+  {id:'words',   name:'단어장(영어)',     icon:'📘'},
   {id:'exam',    name:'시험',             icon:'📝'},
   {id:'wrong',   name:'오답노트',         icon:'📌'},
   {id:'reading', name:'독서&사설&논술',   icon:'✍️'},
@@ -3651,15 +3760,15 @@ var TABS=[
 /* 예전 id·링크 호환: lecture→video, read→reading, call→phone, sol→solution */
 var TAB_ALIAS={lecture:'video', read:'reading', call:'phone', sol:'solution'};
 function normalizeTabId(id){ id=String(id||''); return TAB_ALIAS[id]||id; }
-/* ── 탭 메뉴(2줄 · 5칸씩) 접기/펼치기 ──────────
-   접었을 때는 1~5번(단원별 핵심요약·강의·시험·오답노트·독서&사설&논술)만,
-   펼치면 6~10번까지 2줄로 보인다. 선택은 브라우저에 기억해 둔다. */
+/* ── 탭 메뉴(3줄 · 5칸씩) 접기/펼치기 ──────────
+   접었을 때는 1~5번(단원별 핵심요약·강의·단어장(영어)·시험·오답노트)만,
+   펼치면 6~11번까지 2줄을 더해 3줄로 보인다. 선택은 브라우저에 기억해 둔다. */
 var TABS_OPEN=false;
 var TABS_FOLD_KEY='studykr_tabs_fold';
 function tabIndexById(id){ var i=0; for(i=0;i<TABS.length;i++) if(TABS[i].id===id) return i; return -1; }
 function loadTabFold(){
   try{ TABS_OPEN=lsGet(TABS_FOLD_KEY)==='1'; }catch(e){ TABS_OPEN=false; }
-  /* 마지막에 보던 탭이 아랫줄(6~10번)이면 그 탭이 보이도록 펼쳐서 시작한다 */
+  /* 마지막에 보던 탭이 6~11번이면 그 탭이 보이도록 펼쳐서 시작한다 */
   if(tabIndexById(S.tab)>=5) TABS_OPEN=true;
 }
 function setTabsOpen(on){
@@ -3733,17 +3842,18 @@ function renderTabs(){
     return '<button type="button" class="tab" role="tab" data-tab="'+t.id+'" aria-selected="'+(S.tab===t.id?'true':'false')+'">'+
       '<span class="no">'+(i+1)+'</span><span class="tico" aria-hidden="true">'+t.icon+'</span><span class="tname">'+esc(t.name)+'</span></button>';
   };
-  var rowA='', rowB='';
-  TABS.forEach(function(t,i){ if(i<5) rowA+=cell(t,i); else rowB+=cell(t,i); });
+  var rowA='', rowB='', rowC='';
+  TABS.forEach(function(t,i){ if(i<5) rowA+=cell(t,i); else if(i<10) rowB+=cell(t,i); else rowC+=cell(t,i); });
   nav.className='tabs'+(TABS_OPEN?' open':' folded');
   nav.innerHTML='<div class="tab-row tab-row-a" role="presentation">'+rowA+'</div>'+
-    '<div class="tab-row tab-row-b" id="tabRowB" role="presentation" aria-hidden="'+(TABS_OPEN?'false':'true')+'">'+rowB+'</div>';
+    '<div class="tab-row tab-row-b" id="tabRowB" role="presentation" aria-hidden="'+(TABS_OPEN?'false':'true')+'">'+rowB+'</div>'+
+    '<div class="tab-row tab-row-c" id="tabRowC" role="presentation" aria-hidden="'+(TABS_OPEN?'false':'true')+'">'+rowC+'</div>';
   var tg=$('#tabToggle');
   if(tg){
     tg.setAttribute('aria-expanded', TABS_OPEN?'true':'false');
-    tg.setAttribute('aria-controls','tabRowB');
-    tg.setAttribute('title', TABS_OPEN?'6~10번 탭까지 모두 접어요':'6번 독서&사설&논술~10번 풀이해설까지 펼쳐요');
-    tg.innerHTML=TABS_OPEN?'▴ 탭 메뉴 접기':'▾ 탭 메뉴 펼치기 <span class="tiny">· 5개 더</span>';
+    tg.setAttribute('aria-controls','tabRowB tabRowC');
+    tg.setAttribute('title', TABS_OPEN?'6~11번 탭까지 모두 접어요':'6번 독서&사설&논술~11번 풀이해설까지 펼쳐요');
+    tg.innerHTML=TABS_OPEN?'▴ 탭 메뉴 접기':'▾ 탭 메뉴 펼치기 <span class="tiny">· 6개 더</span>';
   }
 }
 function setTab(id, opts){
@@ -3758,7 +3868,7 @@ function setTab(id, opts){
   if(id!=='video' && S.tab==='video'){ if(typeof boardFullscreenOff==='function') boardFullscreenOff(); if(typeof chalkReset==='function') chalkReset(); }
   if(id!=='summary' && typeof sumgateLeave==='function') sumgateLeave();
   if(id!=='videos' && S.tab==='videos' && typeof StudyVideosTab!=='undefined' && StudyVideosTab.stop) StudyVideosTab.stop();
-  /* 아랫줄(6~10번) 탭으로 이동하면 메뉴를 펼쳐 현재 탭이 보이게 한다 */
+  /* 6~11번 탭으로 이동하면 메뉴를 펼쳐 현재 탭이 보이게 한다 */
   if(tabIndexById(id)>=5 && !TABS_OPEN) setTabsOpen(true);
   S.tab=id; save();
   renderTabs(); renderTab();
@@ -3767,7 +3877,7 @@ function setTab(id, opts){
 function renderTab(){
   var body=$('#tabBody'); if(!body) return;
   if(S.tab==='solution' && !solutionUnlocked()){ S.tab='summary'; renderTabs(); }
-  var fn={summary:renderSummary, video:renderVideos, exam:renderExam, solution:renderSolutions, wrong:renderWrong, reading:renderReading, phone:renderPhone, videos:renderVideoGallery, dict:renderDict, cards:renderCards}[S.tab];
+  var fn={summary:renderSummary, video:renderVideos, words:renderWords, exam:renderExam, solution:renderSolutions, wrong:renderWrong, reading:renderReading, phone:renderPhone, videos:renderVideoGallery, dict:renderDict, cards:renderCards}[S.tab];
   if(!fn){ body.innerHTML='<div class="empty">탭을 불러오지 못했습니다.</div>'; return; }
   try{ fn(body); }catch(e){ body.innerHTML='<div class="card pad"><b>화면을 불러오지 못했어요.</b><div class="small muted">잠시 후 다시 열어 주세요.</div></div>'; console.error(e); }
   try{ document.body.setAttribute('data-tab', S.tab||''); }catch(e){}
@@ -4608,22 +4718,23 @@ function openGuideModal(){
   var rows = [
     ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. <b>60초 이상 보면서 끝까지 스크롤</b>하고 <b>미니 확인 퀴즈</b>까지 통과하면 「✅ 이 단원 요약 마쳤어요」가 켜져요.'],
     ['🎬 ② 강의', 'AI 선생님의 칠판 강의를 <b>도입 → 핵심 원리 → 단계별 예제 → 확인 퀴즈 → 음성 해설</b> 5단계로 들어요. <b>1.0배속 이하로 끝까지 듣고 확인 퀴즈</b>를 풀어야 완료돼요. 진행바에서 이전·재생·다음·음소거·속도를 조절할 수 있어요.'],
-    ['📝 ③ 시험', '과목·범위·난이도와 <b>시험 모드</b>를 고르고 「시험지 만들기」를 누르세요. <b>일반 모드</b>는 시간 제한이 없고 빈칸이 있으면 제출되지 않아요. <b>제한시간 모드</b>는 학년별 시간이 흐르고 00:00이 되면 자동 마감돼요. 같은 문제는 14일간 다시 나오지 않아요.'],
-    ['📌 ④ 오답노트', '틀린 문제를 모아 7일 뒤 다시 풀고, 「오늘의 오답 시험지 만들기」·「전체 오답으로 시험지」로 오답 시험지를 만들 수 있어요.'],
-    ['✍️ ⑤ 독서&사설&논술', '<b>사설·기사 읽기</b>와 <b>무료 e북</b>에서 읽고, 논술을 쓰면 첨삭을 받아요.'],
-    ['📞 ⑥ 영어전화', '학년별 회화 시나리오를 골라 전화 통화처럼 연습해요. 상대 이름·말하기 속도·한국어 해석을 정할 수 있어요.'],
-    ['📺 ⑦ 동영상', '학년과 주제로 골라 영상을 봐요. 영어 음성 영상은 영상 아래에서 <b>한글 자막과 핵심 요약</b>을 바로 볼 수 있어요.'],
-    ['🔍 ⑧ 사전', '국어·영어·한자·외국어·줄임말을 찾고 예문 해석과 발음 듣기, 관련어를 봐요. 사진으로 단어 찾기와 단어 추가도 있어요.'],
-    ['🎒 ⑨ 배움카드', '역사·과학·수학·우리말·영어를 카드로 정리해 두었어요.'],
-    ['✅ ⑩ 풀이해설', '<b>마스터 코드</b>를 넣으면 열리는 잠금 탭이에요. 문항별 핵심 개념·단계별 풀이·오답 선지 이유를 볼 수 있어요.']
+    ['📘 ③ 단어장(영어)', '하루 5단어를 골라 <b>① 단어 카드·발음 → ② 5번 쓰기 → ③ 철자 순서 → ④ 뜻 맞추기</b>로 연습해요. 영어 오답노트에서 틀린 낱말을 먼저 고르고, 모자라면 지금 학년 영어 어휘에서 채워요.'],
+    ['📝 ④ 시험', '과목·범위·난이도와 <b>시험 모드</b>를 고르고 「시험지 만들기」를 누르세요. <b>일반 모드</b>는 시간 제한이 없고 빈칸이 있으면 제출되지 않아요. <b>제한시간 모드</b>는 학년별 시간이 흐르고 00:00이 되면 자동 마감돼요. 같은 문제는 14일간 다시 나오지 않아요.'],
+    ['📌 ⑤ 오답노트', '틀린 문제를 모아 7일 뒤 다시 풀고, 「오늘의 오답 시험지 만들기」·「전체 오답으로 시험지」로 오답 시험지를 만들 수 있어요.'],
+    ['✍️ ⑥ 독서&사설&논술', '<b>사설·기사 읽기</b>와 <b>무료 e북</b>에서 읽고, 논술을 쓰면 첨삭을 받아요.'],
+    ['📞 ⑦ 영어전화', '학년별 회화 시나리오를 골라 전화 통화처럼 연습해요. 상대 이름·말하기 속도·한국어 해석을 정할 수 있어요.'],
+    ['📺 ⑧ 동영상', '학년과 주제로 골라 영상을 봐요. 영어 음성 영상은 영상 아래에서 <b>한글 자막과 핵심 요약</b>을 바로 볼 수 있어요.'],
+    ['🔍 ⑨ 사전', '국어·영어·한자·외국어·줄임말을 찾고 예문 해석과 발음 듣기, 관련어를 봐요. 사진으로 단어 찾기와 단어 추가도 있어요.'],
+    ['🎒 ⑩ 배움카드', '역사·과학·수학·우리말·영어를 카드로 정리해 두었어요.'],
+    ['✅ ⑪ 풀이해설', '<b>마스터 코드</b>를 넣으면 열리는 잠금 탭이에요. 문항별 핵심 개념·단계별 풀이·오답 선지 이유를 볼 수 있어요.']
   ];
   var guideTabs = rows.map(function(r){ return '<b>' + r[0] + '</b><div>' + r[1] + '</div>'; }).join('');
   var html = '<div class="care-head"><div><h3>❓ 공부 아지트 사용법</h3>' +
     '<button type="button" class="modal-close" data-act="close-modal">✕</button></div>' +
     '<div class="guide-sec"><h4>1. 학년을 고르세요</h4>' +
       '<p>오른쪽 위 <b>학년</b>에서 초1~고3 중 하나를 고르면 그 학년의 과목·단원이 나옵니다. 학년을 바꿀 때는 <b>마스터 코드</b>가 필요해요.</p></div>' +
-    '<div class="guide-sec"><h4>2. 10개 탭</h4>' +
-      '<p>탭은 위 줄 <b>1~5번</b>·아래 줄 <b>6~10번</b> 두 줄이에요. <b>▾ 탭 메뉴 펼치기</b>를 누르면 6~10번 탭이 열려요.</p>' +
+    '<div class="guide-sec"><h4>2. 11개 탭</h4>' +
+      '<p>탭은 위 줄 <b>1~5번</b>·가운데 줄 <b>6~10번</b>·아래 줄 <b>11번</b> 세 줄이에요. <b>▾ 탭 메뉴 펼치기</b>를 누르면 6~11번 탭이 열려요.</p>' +
       '<div class="guide-tab">' + guideTabs + '</div></div>' +
     '<div class="guide-sec"><h4>3. 오늘의 4단계</h4>' +
       '<p><b>① 단원 요약 → ② 강의 끝까지 → ③ 시험 채점 → ④ 오늘 오답 해결</b> 네 단계를 모두 마치면 그 과목 미션이 완료돼요. <b>독서&사설&논술</b> 저장 → 독서·논술, <b>영어전화</b> 통화 → 📞 영어 통화, <b>동영상</b> 3편 시청 → 🎬 동영상 3개 미션이 자동 체크되고, 오늘 미션을 100% 마치면 게임 입장 코드가 열려요. <b>🗓️ 방학·시험 기간</b>에 등록한 기간에는 같은 스케줄로 공부해요.</p></div>' +
@@ -9960,6 +10071,8 @@ function quizHistorySeedFromExams(){
       var d = cache[keyOf(g, s)];
       return d ? d.q.filter(function (q) { return !q._drop; }).length : 0;
     },
+    /* 단어장(영어) — 불러온 문제 중 걸러지지 않은 문항 원본 */
+    raw: function (g, s) { var d = cache[keyOf(g, s)]; return d ? d.q.filter(function (q) { return !q._drop; }) : []; },
     why: function (g, s) { var d = cache[keyOf(g, s)]; return d && d._why ? d._why : {}; }
   };
 })();
@@ -12703,6 +12816,636 @@ function startPhoneMic(v, sc, target){
     };
     rec.start();
   }catch(e){ toast('마이크를 시작하지 못했어요. 입력창으로 연습해 주세요.'); }
+}
+
+/* ═══════════════ 탭 3. 단어장(영어) ═══════════════
+   · 하루 5단어: 영어 오답노트에서 틀린 낱말을 먼저 고르고(최근·반복 오답 가중),
+     모자라면 지금 학년 영어 어휘(문제은행)에서 중복 없이 채운다.
+   · 저장: localStorage[lsGet('studykr.wordsDaily.v1')] — 날짜(KST)·학년이 바뀌면 새로 시작.
+     마스터 테스트 모드에서는 lsGet/lsSet 이 'test:' 를 붙여 재민이 기록과 따로 저장된다.
+   · 단어별 4단계: ① 단어 카드 & 발음  ② 5번 쓰기  ③ 철자 순서  ④ 뜻 맞추기 */
+var VW_KEY = 'studykr.wordsDaily.v1';
+var VW_WRITE_N = 5;
+var VW_CIRC = ['①', '②', '③', '④'];
+var VW_FALLBACK = {
+  elem: [['apple', '사과'], ['water', '물'], ['book', '책'], ['friend', '친구'], ['school', '학교'], ['happy', '행복한'], ['family', '가족'], ['pencil', '연필'], ['tiger', '호랑이'], ['rainbow', '무지개']],
+  mid: [['environment', '환경'], ['culture', '문화'], ['challenge', '도전'], ['protect', '보호하다'], ['experience', '경험'], ['improve', '개선하다'], ['opinion', '의견'], ['discover', '발견하다'], ['society', '사회'], ['future', '미래']],
+  high: [['influence', '영향'], ['achievement', '성취'], ['opportunity', '기회'], ['recommend', '추천하다'], ['responsibility', '책임'], ['variety', '다양성'], ['emphasize', '강조하다'], ['significant', '중요한'], ['consequence', '결과'], ['perspective', '관점']]
+};
+var VW_POOL = {};      /* 학년 id → [{w, m, ex}] */
+var VW_LOADING = {};   /* 학년 id → Promise */
+
+function vwRand(seed) {
+  var t = seed >>> 0;
+  return function () {
+    t += 0x6D2B79F5;
+    var r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function vwShuffle(arr, rand) {
+  var a = arr.slice(), i, j, tmp;
+  for (i = a.length - 1; i > 0; i--) { j = Math.floor(rand() * (i + 1)); tmp = a[i]; a[i] = a[j]; a[j] = tmp; }
+  return a;
+}
+function vwIsWord(w) { return /^[A-Za-z]{2,14}$/.test(String(w || '')); }
+function vwKey(w) { return String(w || '').toLowerCase(); }
+
+function vwNormPair(w, m, ex) {
+  w = String(w == null ? '' : w).replace(/^[‘'"]+|[’'"]+$/g, '').trim();
+  m = String(m == null ? '' : m).replace(/^[‘'"]+|[’'"]+$/g, '').replace(/\s+/g, ' ').trim();
+  if (!vwIsWord(w)) return null;
+  if (!/[가-힣]/.test(m) || m.length > 34) return null;
+  if (vwKey(w) === m) return null;
+  return { w: vwKey(w), m: m, ex: String(ex || '').replace(/\s+/g, ' ').trim() };
+}
+
+/* 문제은행 문항(학습앱 오답노트의 저장 모양도 같다)에서 낱말·뜻을 꺼낸다 */
+function vwFromBankQ(q) {
+  if (!q) return null;
+  var s = String(q.s == null ? '' : q.s), t = q.t, o = q.o || [], a = q.a;
+  var word = '', meaning = '', ex = '', m;
+  /* ① (뜻: 사과) “I eat an ___ every morning.” */
+  m = s.match(/\(뜻\s*:\s*([^)]+)\)/);
+  if (m && t === 'mc' && typeof a === 'number' && o[a]) {
+    word = o[a]; meaning = m[1];
+    var sq = s.match(/[“"]([^”"]+)[”"]/);
+    if (sq && /_{2,}/.test(sq[1])) ex = sq[1].replace(/_{2,}/g, String(word).trim());
+  }
+  /* ② ‘apple’의 뜻은? / ‘apple’의 뜻으로 알맞은 것은? / ‘apple’의 뜻을 우리말로 쓰시오. */
+  if (!word) {
+    m = s.match(/^[‘'"]\s*([A-Za-z][A-Za-z' -]*?)\s*[’'"]\s*의 뜻\s*(?:으로 알맞은 것은|은|을 우리말로 쓰시오)\s*\??[.。]?\s*$/);
+    if (m) {
+      word = m[1];
+      if (t === 'mc' && typeof a === 'number' && o[a]) meaning = o[a];
+      else if (t === 'sa') meaning = (a != null ? a : '') || (q.answers && q.answers[0]) || '';
+    }
+  }
+  /* ③ ‘사과’를 영어로 나타내면? / ‘사과’를 영어로 바르게 말한 것은? / 바른 것은? */
+  if (!word) {
+    m = s.match(/^[‘'"]\s*([^’'"]+?)\s*[’'"]\s*를?\s*영어로\s*(?:바르게\s*)?(?:말한|바른)\s*것은\s*\??[.。]?\s*$/);
+    if (!m) m = s.match(/^[‘'"]\s*([^’'"]+?)\s*[’'"]\s*를?\s*영어로\s*나타내면\s*\??[.。]?\s*$/);
+    if (m && t === 'mc' && typeof a === 'number' && o[a]) { meaning = m[1]; word = o[a]; }
+  }
+  if (!word) return null;
+  return vwNormPair(word, meaning, ex);
+}
+
+/* 영어 오답노트(현재 학년)에서 틀린 낱말 — 최근 오답·반복 오답 가중 */
+function vwFromWrong(w) {
+  if (!w) return null;
+  if (String(w.subject || '') !== 'eng' && String(w.subjectName || '') !== '영어') return null;
+  var mc = (w.type === 'mc');
+  var a = mc ? w.ans : ((w.answers && w.answers[0]) || w.ans || '');
+  return vwFromBankQ({ s: w.stem || '', t: mc ? 'mc' : 'sa', o: w.choices || [], a: a, ac: (w.answers || []).slice(1) });
+}
+function vwWrongCandidates(gradeId) {
+  var now = Date.now(), map = {};
+  (S.progress.wrongs || []).forEach(function (w) {
+    if (w.grade !== gradeId) return;
+    var p = vwFromWrong(w);
+    if (!p) return;
+    var last = Date.parse(w.lastWrong || w.firstWrong || '') || 0;
+    var days = last ? (now - last) / 86400000 : 365;
+    var rec = days < 1 ? 8 : (days < 3 ? 6 : (days < 7 ? 4 : (days < 30 ? 2 : 1)));
+    var cnt = Math.max(1, Number(w.count) || 1);
+    var score = cnt * 10 + rec;
+    var cur = map[p.w];
+    if (!cur || score > cur.score || (score === cur.score && last > cur.last)) {
+      map[p.w] = { w: p.w, m: p.m, ex: p.ex || (cur ? cur.ex : ''), src: 'wrong', score: score, count: cnt, last: last };
+    }
+  });
+  return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+    return b.score - a.score || b.last - a.last || (a.w < b.w ? -1 : 1);
+  });
+}
+
+/* 지금 학년 영어 교과서 단원 어휘(STUDY_DATA 의 영어 낱말) */
+function vwStudyDataWords(gradeId) {
+  var out = [];
+  var g = gradeById(gradeId);
+  if (!g) return out;
+  (g.subjects || []).forEach(function (s) {
+    if (s.id !== 'eng') return;
+    Object.keys(s.semesters || {}).forEach(function (sem) {
+      (s.semesters[sem] || []).forEach(function (u) {
+        (u.f || []).forEach(function (pair) {
+          var w = String(pair[0] || '').trim(), m = String(pair[1] || '').trim();
+          if (!/^[A-Za-z]{2,14}$/.test(w)) return;
+          if (!/[가-힣]/.test(m) || m.length > 22) return;
+          if (/표현|등$|알파벳|글자/.test(m)) return;
+          out.push({ w: vwKey(w), m: m, ex: '' });
+        });
+      });
+    });
+  });
+  return out;
+}
+function vwFallbackWords(gradeId) {
+  var g = gradeById(gradeId), band = g ? g.band : 'elem';
+  return (VW_FALLBACK[band] || VW_FALLBACK.elem).map(function (p) { return { w: p[0], m: p[1], ex: '' }; });
+}
+function vwPoolFromQuestions(qs) {
+  var seen = {}, seenM = {}, out = [];
+  (qs || []).forEach(function (q) {
+    var p = vwFromBankQ(q);
+    if (!p || seen[p.w] || seenM[p.m]) return;
+    seen[p.w] = 1; seenM[p.m] = 1; out.push(p);
+  });
+  return out;
+}
+function vwLoadPool(gradeId) {
+  if (VW_POOL[gradeId] && VW_POOL[gradeId].length) return Promise.resolve(VW_POOL[gradeId]);
+  if (VW_LOADING[gradeId]) return VW_LOADING[gradeId];
+  var p = new Promise(function (resolve) {
+    var done = function (qs) {
+      var pool = vwPoolFromQuestions(qs);
+      if (qs && qs.length && pool.length) { VW_POOL[gradeId] = pool; resolve(pool); return; }
+      /* 문제은행을 못 불러왔을 때: 교과서 단원 어휘 + 기본 어휘로 채운다 */
+      vwStudyDataWords(gradeId).forEach(function (e) {
+        if (pool.some(function (x) { return x.w === e.w || x.m === e.m; })) return;
+        pool.push(e);
+      });
+      vwFallbackWords(gradeId).forEach(function (e) {
+        if (pool.length >= 24) return;
+        if (pool.some(function (x) { return x.w === e.w || x.m === e.m; })) return;
+        pool.push(e);
+      });
+      resolve(pool);
+    };
+    try {
+      if (!window.QB || !QB.ensure) { done([]); return; }
+      QB.ensure(gradeId, 'eng').then(function () {
+        var qs = [];
+        try { qs = QB.raw(gradeId, 'eng') || []; } catch (e) { qs = []; }
+        done(qs);
+      }).catch(function () { done([]); });
+    } catch (e) { done([]); }
+  });
+  VW_LOADING[gradeId] = p;
+  p.then(function () { if (VW_LOADING[gradeId] === p) delete VW_LOADING[gradeId]; });
+  return p;
+}
+
+/* ── 오늘의 5단어 저장 ── */
+function vwDefaultStore(gradeId) { return { v: 1, day: kstDateStr(), grade: gradeId || '', sets: [], cur: 0 }; }
+function vwLoad(gradeId) {
+  gradeId = gradeId || (curGrade() ? curGrade().id : '');
+  var day = kstDateStr(), o = null;
+  try { o = JSON.parse(lsGet(VW_KEY) || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || o.day !== day || o.grade !== gradeId || !Array.isArray(o.sets)) o = vwDefaultStore(gradeId);
+  o.v = 1; o.day = day; o.grade = gradeId;
+  if (typeof o.cur !== 'number' || !o.sets[o.cur]) o.cur = 0;
+  return o;
+}
+function vwSave(store) { try { lsSet(VW_KEY, JSON.stringify(store)); } catch (e) { } }
+function vwStoreAndSet(gradeId) {
+  var store = vwLoad(gradeId);
+  return { store: store, set: store.sets[store.cur] || null };
+}
+function vwProgOf(set, w) {
+  set.prog = set.prog || {};
+  var k = vwKey(w);
+  if (!set.prog[k]) set.prog[k] = { w: [false, false, false, false, false], s: false, m: false };
+  var p = set.prog[k];
+  if (!Array.isArray(p.w)) p.w = [false, false, false, false, false];
+  while (p.w.length < VW_WRITE_N) p.w.push(false);
+  return p;
+}
+function vwWriteCount(p) { var n = 0, i; for (i = 0; i < VW_WRITE_N; i++) if (p.w[i]) n++; return n; }
+function vwWriteDone(p) { return vwWriteCount(p) >= VW_WRITE_N; }
+function vwWordDone(p) { return vwWriteDone(p) && !!p.s && !!p.m; }
+function vwCounts(set) {
+  var done = 0, wr = 0, sp = 0, mn = 0;
+  (set.words || []).forEach(function (it) {
+    var p = vwProgOf(set, it.w);
+    if (vwWriteDone(p)) wr++;
+    if (p.s) sp++;
+    if (p.m) mn++;
+    if (vwWordDone(p)) done++;
+  });
+  return { done: done, write: wr, spell: sp, meaning: mn, total: (set.words || []).length };
+}
+
+/* 뜻 4지선다: 정답 1 + 같은 학년/오답 풀에서 뽑은 오답 3 (낱말마다 늘 같은 순서) */
+function vwBuildOptions(pool, w, m) {
+  var rand = vwRand(hashStr('vwopt|' + w + '|' + m));
+  var seen = {}, ds = [];
+  seen[m] = 1;
+  vwShuffle((pool || []).map(function (x) { return x.m; }), rand).forEach(function (x) {
+    if (ds.length >= 3 || seen[x]) return;
+    seen[x] = 1; ds.push(x);
+  });
+  vwShuffle(vwFallbackWords(S.grade).map(function (x) { return x.m; }), rand).forEach(function (x) {
+    if (ds.length >= 3 || seen[x]) return;
+    seen[x] = 1; ds.push(x);
+  });
+  var opts = vwShuffle([m].concat(ds), rand);
+  return { opts: opts, ans: opts.indexOf(m) };
+}
+function vwScramble(word, randFn) {
+  var letters = vwKey(word).split('');
+  var rand = randFn || vwRand(hashStr('vwsc|' + vwKey(word)));
+  var out = vwShuffle(letters, rand), guard = 0;
+  while (out.join('') === letters.join('') && guard++ < 8 && letters.length > 1) out = vwShuffle(letters, rand);
+  if (out.join('') === letters.join('') && letters.length > 2) { var t = out[0]; out[0] = out[1]; out[1] = t; }
+  return out;
+}
+function vwScrambleFresh(word) {
+  var letters = vwKey(word).split('');
+  var out = vwShuffle(letters, Math.random), guard = 0;
+  while (out.join('') === letters.join('') && guard++ < 12 && letters.length > 1) out = vwShuffle(letters, Math.random);
+  if (out.join('') === letters.join('') && letters.length > 2) { var t = out[0]; out[0] = out[1]; out[1] = t; }
+  return out;
+}
+
+function vwNewSet(store, pool) {
+  var idx = store.sets.length, day = store.day, grade = store.grade;
+  var used = {}, usedM = {};
+  store.sets.forEach(function (st) { (st.words || []).forEach(function (it) { used[vwKey(it.w)] = 1; usedM[it.m] = 1; }); });
+  var basePool = (pool && pool.length) ? pool : vwFallbackWords(grade);
+  var shuffled = vwShuffle(basePool.slice(), vwRand(hashStr('vwpool|' + day + '|' + grade + '|' + idx)));
+  var picked = [];
+  /* ① 영어 오답노트에서 틀린 낱말 우선 */
+  vwWrongCandidates(grade).forEach(function (c) {
+    if (picked.length >= 5) return;
+    if (used[c.w] || usedM[c.m] || !vwIsWord(c.w)) return;
+    used[c.w] = 1; usedM[c.m] = 1;
+    picked.push({ w: c.w, m: c.m, src: 'wrong', ex: c.ex || '' });
+  });
+  /* ② 모자라면 지금 학년 영어 어휘에서 중복 없이 */
+  shuffled.forEach(function (x) {
+    if (picked.length >= 5) return;
+    if (used[vwKey(x.w)] || usedM[x.m] || !vwIsWord(x.w)) return;
+    used[vwKey(x.w)] = 1; usedM[x.m] = 1;
+    picked.push({ w: vwKey(x.w), m: x.m, src: 'grade', ex: x.ex || '' });
+  });
+  if (!picked.length) return null;
+  var items = picked.map(function (x) {
+    var o = vwBuildOptions(basePool, x.w, x.m);
+    return { w: x.w, m: x.m, src: x.src, ex: x.ex || '', opts: o.opts, ans: o.ans, tiles: vwScramble(x.w) };
+  });
+  var set = { id: idx + 1, at: nowStr(), words: items, prog: {} };
+  items.forEach(function (it) { vwProgOf(set, it.w); });
+  store.sets.push(set);
+  store.cur = store.sets.length - 1;
+  return set;
+}
+
+/* ── 발음 듣기 ── */
+function vwSpeak(word) {
+  var w = String(word || '');
+  if (!w) return false;
+  if (!ttsSupported()) { try { toast('이 브라우저에서는 발음을 들려줄 수 없어요. 크롬·삼성 인터넷에서 열어 주세요.', 3000); } catch (e) { } return false; }
+  var ok = safeSpeak(w, { lang: 'en-US', rate: 0.9, pitch: 1.0 });
+  if (!ok) { try { toast('발음을 들려줄 수 없어요. 잠시 후 다시 눌러 주세요.', 2500); } catch (e) { } }
+  return ok;
+}
+
+/* ── 화면 ── */
+function vwRerender() {
+  var y = window.pageYOffset || 0;
+  renderTab();
+  try { window.scrollTo(0, y); } catch (e) { }
+}
+function vwAfterMark(store, set, v) {
+  vwSave(store); save();
+  var c = vwCounts(set);
+  if (c.total > 0 && c.done >= c.total) {
+    var key = set.id + ':' + c.done;
+    if (v._celebrate !== key) { v._celebrate = key; try { toast('🎉 오늘 5단어 완료! 정말 잘했어요!', 3200); } catch (e) { } }
+  }
+  vwRerender();
+}
+function vwSyncProgressDom(store, set, idx, prog) {
+  var c = vwCounts(set), e;
+  if ((e = $('#vwCountDone'))) e.textContent = c.done;
+  if ((e = $('#vwBarFill'))) e.style.width = (c.total ? Math.round(c.done / c.total * 100) : 0) + '%';
+  var bar = $('#vwBar'); if (bar) bar.setAttribute('aria-valuenow', c.done);
+  if ((e = $('#vwMiniWrite'))) { e.textContent = '✍️ 5번 쓰기 ' + c.write + '/' + c.total; e.classList.toggle('on', c.write >= c.total); }
+  if ((e = $('#vwMiniSpell'))) { e.textContent = '🔤 철자 맞추기 ' + c.spell + '/' + c.total; e.classList.toggle('on', c.spell >= c.total); }
+  if ((e = $('#vwMiniMeaning'))) { e.textContent = '✅ 뜻 맞추기 ' + c.meaning + '/' + c.total; e.classList.toggle('on', c.meaning >= c.total); }
+  var chip = document.querySelector('.vw-word[data-vw-i="' + idx + '"]');
+  if (chip && set.words[idx]) {
+    var p = vwProgOf(set, set.words[idx].w), done = vwWordDone(p);
+    chip.classList.toggle('done', done);
+    var okEl = chip.querySelector('.vw-word-ok');
+    if (done && !okEl) { okEl = document.createElement('span'); okEl.className = 'vw-word-ok'; okEl.textContent = '✓'; chip.appendChild(okEl); }
+    if (!done && okEl) okEl.parentNode.removeChild(okEl);
+  }
+  var sc = document.querySelector('.vw-step[data-vw-step="1"]');
+  if (sc) sc.classList.toggle('done', vwWriteDone(prog));
+}
+
+function vwNextSet(gradeId) {
+  var st = vwStoreAndSet(gradeId), store = st.store, v = view('words', { i: 0, step: 0, write: {}, spell: {}, meaning: {} });
+  if (store.sets.length >= 16) { toast('오늘은 여기까지! 내일 새 5단어로 또 만나요.', 2600); return; }
+  var go = function (pool) {
+    var made = vwNewSet(store, pool);
+    if (!made) { try { toast('새 단어를 만들지 못했어요.', 2000); } catch (e) { } return; }
+    vwSave(store);
+    v.i = 0; v.step = 0; v.write = {}; v.spell = {}; v.meaning = {}; v._celebrate = null;
+    save(); vwRerender();
+    try { toast('🔄 새 5단어를 받았어요!', 2200); } catch (e) { }
+  };
+  var pool = VW_POOL[store.grade];
+  if (pool && pool.length) { go(pool); return; }
+  try { toast('새 단어를 준비하고 있어요. 잠시만 기다려 주세요.', 1600); } catch (e) { }
+  vwLoadPool(store.grade).then(function (p) { go(p && p.length ? p : vwFallbackWords(store.grade)); });
+}
+
+function renderWords(body) {
+  var g = curGrade();
+  var v = view('words', { i: 0, step: 0, write: {}, spell: {}, meaning: {} });
+  var st = vwStoreAndSet(g.id);
+  var store = st.store, set = st.set;
+  if (!set) {
+    var pool = VW_POOL[g.id];
+    if (!pool) {
+      body.innerHTML = '<div class="section-head"><div class="grow"><h2>📘 단어장 (영어)</h2>' +
+        '<div class="sub">' + esc(g.name) + ' · 오늘의 5단어</div></div></div>' +
+        '<div class="card vw-loading"><div class="vw-spin" aria-hidden="true">📘</div>' +
+        '<div style="margin-top:6px"><b>오늘의 5단어를 준비하고 있어요…</b></div>' +
+        '<div class="small muted">영어 오답과 ' + esc(g.name) + ' 영어 어휘를 살펴보는 중이에요.</div></div>';
+      vwLoadPool(g.id).then(function () { try { if (S.tab === 'words') renderTab(); } catch (e) { } });
+      return;
+    }
+    set = vwNewSet(store, pool);
+    if (!set) {
+      body.innerHTML = '<div class="section-head"><div class="grow"><h2>📘 단어장 (영어)</h2></div></div>' +
+        '<div class="card empty"><div style="font-size:32px">📘</div><b>오늘의 5단어를 준비하지 못했어요.</b>' +
+        '<div class="small muted" style="margin-top:4px">잠시 후 다시 열어 주세요.</div></div>';
+      return;
+    }
+    vwSave(store);
+  }
+  if (!set.words || !set.words.length) return;
+  var dayKey = store.day + '|' + g.id;
+  if (v.day !== dayKey) { v.day = dayKey; v.i = 0; v.step = 0; v.write = {}; v.spell = {}; v.meaning = {}; v._celebrate = null; }
+  if (v.i < 0 || v.i >= set.words.length) v.i = 0;
+  if (v.step < 0 || v.step > 3) v.step = 0;
+  v.write = v.write || {}; v.spell = v.spell || {}; v.meaning = v.meaning || {};
+
+  var it = set.words[v.i];
+  var prog = vwProgOf(set, it.w);
+  var cnt = vwCounts(set);
+  var allDone = cnt.total > 0 && cnt.done >= cnt.total;
+  var setsDone = 0;
+  store.sets.forEach(function (s) { var cc = vwCounts(s); if (cc.total && cc.done >= cc.total) setsDone++; });
+
+  var html = '<div class="section-head"><div class="grow"><h2>📘 단어장 (영어)</h2>' +
+    '<div class="sub">' + esc(g.name) + ' · 오늘의 5단어 · ' + esc(store.day) + '</div></div>' +
+    '<button class="btn sm btn-print" data-print-tab="words" type="button">🖨️ 현재 단어장 인쇄</button></div>';
+
+  html += '<div class="card vw-top"><div class="vw-top-row"><div class="grow"><div class="vw-top-title">' + (allDone ? '🎉 오늘 5단어 완료!' : '📘 오늘의 5단어 진행') + '</div>' +
+    '<div class="small muted">5단어 × (5번 쓰기 · 철자 맞추기 · 뜻 맞추기)' + (setsDone >= 1 && store.sets.length > 1 ? ' · 오늘 완료 ' + setsDone + '세트' : '') + '</div></div>' +
+    '<div class="vw-count"><b id="vwCountDone">' + cnt.done + '</b>/' + cnt.total + '</div></div>' +
+    '<div class="vw-bar" id="vwBar" role="progressbar" aria-label="오늘 5단어 진행률" aria-valuemin="0" aria-valuemax="' + cnt.total + '" aria-valuenow="' + cnt.done + '"><div class="vw-bar-fill" id="vwBarFill" style="width:' + (cnt.total ? Math.round(cnt.done / cnt.total * 100) : 0) + '%"></div></div>' +
+    '<div class="vw-mini">' +
+      '<span class="vw-mini-pill' + (cnt.write >= cnt.total ? ' on' : '') + '" id="vwMiniWrite">✍️ 5번 쓰기 ' + cnt.write + '/' + cnt.total + '</span>' +
+      '<span class="vw-mini-pill' + (cnt.spell >= cnt.total ? ' on' : '') + '" id="vwMiniSpell">🔤 철자 맞추기 ' + cnt.spell + '/' + cnt.total + '</span>' +
+      '<span class="vw-mini-pill' + (cnt.meaning >= cnt.total ? ' on' : '') + '" id="vwMiniMeaning">✅ 뜻 맞추기 ' + cnt.meaning + '/' + cnt.total + '</span>' +
+    '</div></div>';
+
+  html += '<div class="vw-words no-print" role="tablist" aria-label="오늘의 5단어 목록">';
+  set.words.forEach(function (x, idx) {
+    var d = vwWordDone(vwProgOf(set, x.w));
+    html += '<button type="button" class="vw-word' + (idx === v.i ? ' on' : '') + (d ? ' done' : '') + '" data-vw-i="' + idx + '" aria-pressed="' + (idx === v.i ? 'true' : 'false') + '">' +
+      '<span class="vw-word-no">' + (idx + 1) + '</span><span class="vw-word-w" lang="en">' + esc(x.w) + '</span>' +
+      '<span class="vw-word-b ' + (x.src === 'wrong' ? 'wrong' : 'grade') + '">' + (x.src === 'wrong' ? '📌 오답 복습' : '학년 어휘') + '</span>' +
+      (d ? '<span class="vw-word-ok">✓</span>' : '') + '</button>';
+  });
+  html += '</div>';
+
+  var stepNames = ['① 단어 카드', '② 5번 쓰기', '③ 철자 순서', '④ 뜻 맞추기'];
+  var stepDone = [false, vwWriteDone(prog), !!prog.s, !!prog.m];
+  html += '<div class="vw-steps no-print" role="tablist" aria-label="단어 학습 단계">';
+  for (var si = 0; si < 4; si++) {
+    html += '<button type="button" class="vw-step' + (v.step === si ? ' on' : '') + (stepDone[si] ? ' done' : '') + '" data-vw-step="' + si + '" role="tab" aria-selected="' + (v.step === si ? 'true' : 'false') + '">' + stepNames[si] + '</button>';
+  }
+  html += '</div>';
+
+  var k;
+  if (v.step === 0) {
+    html += '<div class="vw-panel vw-card">' +
+      '<div class="vw-badges"><span class="vw-badge ' + (it.src === 'wrong' ? 'wrong' : 'grade') + '">' + (it.src === 'wrong' ? '📌 오답 복습' : '학년 어휘') + '</span>' +
+      (vwWordDone(prog) ? '<span class="vw-badge done">✓ 이 단어 완료</span>' : '') + '</div>' +
+      '<div class="vw-word-big" lang="en">' + esc(it.w) + '</div>' +
+      '<div class="vw-meaning">' + esc(it.m) + '</div>' +
+      (it.ex ? '<div class="vw-ex">📝 예문: ' + esc(it.ex) + '</div>' : '<div class="vw-ex">🔤 글자 수: ' + it.w.length + '글자</div>') +
+      '<div class="row vw-actions"><button type="button" class="btn primary" id="btnVwSpeak">🔊 발음 듣기</button></div>' +
+      '<div class="vw-tip small muted">발음을 듣고 ② 5번 쓰기 → ③ 철자 순서 → ④ 뜻 맞추기 순서로 연습해요.</div>' +
+      '</div>';
+  } else if (v.step === 1) {
+    var drafts = v.write[it.w] || [];
+    html += '<div class="vw-panel">' +
+      '<div class="vw-panel-title">✍️ <b lang="en">' + esc(it.w) + '</b> 5번 쓰기</div>' +
+      '<div class="vw-panel-sub small muted">뜻: ' + esc(it.m) + ' · 대소문자는 상관없어요 · 한 칸씩 직접 써 보세요.</div>' +
+      '<div class="vw-write-rows">';
+    for (k = 0; k < VW_WRITE_N; k++) {
+      var wok = !!prog.w[k];
+      html += '<div class="vw-write-row' + (wok ? ' ok' : '') + '" data-vw-row="' + k + '">' +
+        '<span class="vw-write-n">' + (k + 1) + '</span>' +
+        '<input type="text" class="vw-write-in" data-vw-write="' + k + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="여기에 써 보세요" aria-label="' + (k + 1) + '번째 쓰기" value="' + esc(wok ? it.w : (drafts[k] || '')) + '"' + (wok ? ' readonly' : '') + '>' +
+        '<span class="vw-mark" aria-hidden="true">' + (wok ? '✓' : '') + '</span></div>';
+    }
+    html += '</div><div class="vw-feedback' + (vwWriteDone(prog) ? ' ok' : '') + '" id="vwWriteMsg">' + (vwWriteDone(prog) ? '✓ 5번 모두 맞게 썼어요! 이제 ③ 철자 순서로 가 볼까요?' : '') + '</div></div>';
+  } else if (v.step === 2) {
+    var sp = v.spell[it.w] || (v.spell[it.w] = { placed: [], res: '' });
+    if (!Array.isArray(sp.placed)) sp.placed = [];
+    var placed = sp.placed, L = it.w.length;
+    var joined = placed.map(function (x) { return it.tiles[x]; }).join('');
+    var scls = (placed.length >= L ? (joined === it.w ? ' ok' : ' bad') : '');
+    html += '<div class="vw-panel">' +
+      '<div class="vw-panel-title">🔤 <b lang="en">' + esc(it.w) + '</b> 철자 순서 맞추기</div>' +
+      '<div class="vw-panel-sub small muted">알파벳 타일을 차례대로 눌러 낱말을 완성해요 · 뜻: ' + esc(it.m) + '</div>' +
+      '<div class="vw-slots' + scls + '" aria-label="완성한 철자">';
+    for (k = 0; k < L; k++) html += '<span class="vw-slot' + (placed[k] != null ? ' filled' : '') + '">' + (placed[k] != null ? esc(it.tiles[placed[k]]) : '') + '</span>';
+    html += '</div><div class="vw-tiles">';
+    it.tiles.forEach(function (ch, ti) {
+      var used = placed.indexOf(ti) >= 0;
+      html += '<button type="button" class="vw-tile' + (used ? ' used' : '') + '" data-vw-tile="' + ti + '"' + (used || prog.s ? ' disabled' : '') + ' aria-label="알파벳 ' + esc(ch) + '">' + esc(ch) + '</button>';
+    });
+    html += '</div>';
+    if (prog.s || (placed.length >= L && joined === it.w)) html += '<div class="vw-feedback ok" id="vwSpellMsg">✅ 정답! <b lang="en">' + esc(it.w) + '</b> 철자를 완성했어요.</div>';
+    else if (placed.length >= L) html += '<div class="vw-feedback bad" id="vwSpellMsg">❌ 순서가 달라요. ⌫ 하나 지우기로 지우고 다시 놓아 보세요.</div>';
+    html += '<div class="vw-spell-tools no-print">' +
+      '<button type="button" class="btn sm" id="btnVwUndo"' + (placed.length && !prog.s ? '' : ' disabled') + '>⌫ 하나 지우기</button>' +
+      '<button type="button" class="btn sm" id="btnVwShuffle"' + (prog.s ? ' disabled' : '') + '>🔀 다시 섞기</button>' +
+      '<button type="button" class="btn sm" id="btnVwHint"' + (prog.s || placed.length >= L ? ' disabled' : '') + '>💡 첫 글자 힌트</button>' +
+      '</div></div>';
+  } else {
+    var mn = v.meaning[it.w] || (v.meaning[it.w] = { picked: -1, wrong: [] });
+    if (!Array.isArray(mn.wrong)) mn.wrong = [];
+    html += '<div class="vw-panel">' +
+      '<div class="vw-panel-title">✅ <b lang="en">' + esc(it.w) + '</b>의 뜻은?</div>' +
+      '<div class="vw-panel-sub small muted">알맞은 뜻을 하나 골라요.</div>' +
+      '<div class="vw-opts">';
+    it.opts.forEach(function (o, i) {
+      var oc = 'vw-opt';
+      if (prog.m && i === it.ans) oc += ' ok';
+      else if (mn.wrong.indexOf(i) >= 0) oc += ' bad';
+      html += '<button type="button" class="' + oc + '" data-vw-opt="' + i + '"' + ((prog.m || mn.wrong.indexOf(i) >= 0) ? ' disabled' : '') + '><span class="vw-opt-n">' + VW_CIRC[i] + '</span><span>' + esc(o) + '</span></button>';
+    });
+    html += '</div>';
+    if (prog.m) html += '<div class="vw-feedback ok" id="vwMeaningMsg">✅ 정답! <b lang="en">' + esc(it.w) + '</b> = ' + esc(it.m) + '</div>';
+    else if (mn.wrong.length) html += '<div class="vw-feedback bad" id="vwMeaningMsg">❌ 아쉬워요. 다른 뜻을 다시 골라 보세요.</div>';
+    html += '</div>';
+  }
+
+  html += '<div class="row vw-nav no-print">' +
+    (v.step > 0 ? '<button type="button" class="btn sm" data-vw-step-go="' + (v.step - 1) + '">← 이전 단계</button>' : '') +
+    (v.step < 3 ? '<button type="button" class="btn sm primary" data-vw-step-go="' + (v.step + 1) + '">다음 단계 →</button>' : '') +
+    '<span class="spacer"></span>' +
+    (v.i > 0 ? '<button type="button" class="btn sm" data-vw-word-go="' + (v.i - 1) + '">← 이전 단어</button>' : '') +
+    (v.i < set.words.length - 1 ? '<button type="button" class="btn sm" data-vw-word-go="' + (v.i + 1) + '">다음 단어 →</button>' : '') +
+    '</div>';
+
+  if (allDone) {
+    html += '<div class="vw-done-banner">🎉 오늘 5단어 완료! 정말 잘했어요!</div>' +
+      '<div class="vw-new-row no-print"><button type="button" class="btn primary" id="btnVwNewWords">🔄 새 5단어 받기</button></div>';
+  }
+
+  html += '<div class="print-only vw-print-list"><h3>📘 오늘의 5단어 (' + esc(g.name) + ' · ' + esc(store.day) + ')</h3>' +
+    '<table class="tbl"><thead><tr><th>번호</th><th>영어</th><th>뜻</th><th>구분</th></tr></thead><tbody>' +
+    set.words.map(function (x, idx) {
+      return '<tr><td>' + (idx + 1) + '</td><td><b>' + esc(x.w) + '</b></td><td>' + esc(x.m) + '</td><td>' + (x.src === 'wrong' ? '오답 복습' : '학년 어휘') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+
+  body.innerHTML = html;
+  vwBind(body, v, store, set, it, prog);
+}
+
+function vwSpellPlace(body, v, store, set, it, prog, sp, ti) {
+  if (prog.s) return;
+  if (sp.placed.indexOf(ti) >= 0) return;
+  sp.placed.push(ti); sp.res = '';
+  var joined = sp.placed.map(function (x) { return it.tiles[x]; }).join('');
+  if (sp.placed.length >= it.w.length) {
+    if (joined === it.w) {
+      sp.res = 'ok'; prog.s = true;
+      try { toast('🔤 철자 완성! ✓', 1800); } catch (e) { }
+      vwAfterMark(store, set, v);
+    } else {
+      sp.res = 'no'; save(); vwRerender();
+    }
+  } else {
+    save(); vwRerender();
+  }
+}
+
+function vwBind(body, v, store, set, it, prog) {
+  $$('[data-vw-i]', body).forEach(function (b) {
+    b.addEventListener('click', function () { v.i = Number(b.getAttribute('data-vw-i')) || 0; v.step = 0; save(); vwRerender(); });
+  });
+  $$('[data-vw-step]', body).forEach(function (b) {
+    b.addEventListener('click', function () { v.step = Number(b.getAttribute('data-vw-step')) || 0; save(); vwRerender(); });
+  });
+  $$('[data-vw-step-go]', body).forEach(function (b) {
+    b.addEventListener('click', function () { v.step = Number(b.getAttribute('data-vw-step-go')) || 0; save(); vwRerender(); });
+  });
+  $$('[data-vw-word-go]', body).forEach(function (b) {
+    b.addEventListener('click', function () { v.i = Number(b.getAttribute('data-vw-word-go')) || 0; v.step = 0; save(); vwRerender(); });
+  });
+  var spk = $('#btnVwSpeak', body);
+  if (spk) spk.addEventListener('click', function () { vwSpeak(it.w); });
+  var nw = $('#btnVwNewWords', body);
+  if (nw) nw.addEventListener('click', function () { vwNextSet(store.grade); });
+
+  /* ② 5번 쓰기 */
+  var wi = $$('[data-vw-write]', body);
+  wi.forEach(function (inp) {
+    var n = Number(inp.getAttribute('data-vw-write'));
+    inp.addEventListener('paste', function (ev) { try { ev.preventDefault(); } catch (e) { } toast('손으로 직접 써 보세요 ✍️', 1800); });
+    inp.addEventListener('input', function () {
+      if (prog.w[n]) return;
+      var draft = v.write[it.w] || (v.write[it.w] = []);
+      draft[n] = inp.value;
+      var row = inp.closest('.vw-write-row');
+      var ok = inp.value.trim().toLowerCase() === it.w.toLowerCase();
+      var msg = $('#vwWriteMsg', body);
+      if (ok) {
+        prog.w[n] = true;
+        inp.readOnly = true;
+        if (row) { row.classList.add('ok'); row.classList.remove('bad'); var mk = row.querySelector('.vw-mark'); if (mk) mk.textContent = '✓'; }
+        vwSyncProgressDom(store, set, v.i, prog);
+        if (vwWriteDone(prog)) {
+          v.write[it.w] = [];
+          vwSave(store);
+          try { toast('✍️ 5번 쓰기 완료!', 1800); } catch (e) { }
+          vwAfterMark(store, set, v);
+        } else {
+          vwSave(store);
+          if (msg) { msg.className = 'vw-feedback ok'; msg.textContent = '✓ ' + inp.value.trim() + ' 맞아요! (' + vwWriteCount(prog) + '/5)'; }
+          var next = wi[n + 1];
+          if (next && !next.readOnly) { try { next.focus(); } catch (e) { } }
+        }
+      } else {
+        var full = inp.value.trim().length >= it.w.length;
+        if (row) { row.classList.toggle('bad', full); row.classList.remove('ok'); var mk2 = row.querySelector('.vw-mark'); if (mk2) mk2.textContent = ''; }
+        if (msg) { msg.className = 'vw-feedback bad'; msg.textContent = full ? '❌ 아직 철자가 달라요. 한 글자씩 다시 확인해 보세요.' : ''; }
+      }
+    });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); var nx = wi[n + 1]; if (nx) { try { nx.focus(); } catch (x) { } } }
+    });
+    inp.addEventListener('blur', function () {
+      if (inp.readOnly) return;
+      var row = inp.closest('.vw-write-row');
+      if (inp.value.trim() && inp.value.trim().toLowerCase() !== it.w.toLowerCase() && row) row.classList.add('bad');
+    });
+  });
+
+  /* ③ 철자 순서 */
+  $$('[data-vw-tile]', body).forEach(function (b) {
+    b.addEventListener('click', function () {
+      var sp = v.spell[it.w] || (v.spell[it.w] = { placed: [], res: '' });
+      if (!Array.isArray(sp.placed)) sp.placed = [];
+      vwSpellPlace(body, v, store, set, it, prog, sp, Number(b.getAttribute('data-vw-tile')));
+    });
+  });
+  var undo = $('#btnVwUndo', body);
+  if (undo) undo.addEventListener('click', function () {
+    var sp = v.spell[it.w]; if (!sp || prog.s) return;
+    sp.placed.pop(); sp.res = ''; save(); vwRerender();
+  });
+  var shf = $('#btnVwShuffle', body);
+  if (shf) shf.addEventListener('click', function () {
+    var sp = v.spell[it.w] || (v.spell[it.w] = { placed: [], res: '' });
+    if (prog.s) return;
+    sp.placed = []; sp.res = '';
+    it.tiles = vwScrambleFresh(it.w); vwSave(store); save(); vwRerender();
+  });
+  var hint = $('#btnVwHint', body);
+  if (hint) hint.addEventListener('click', function () {
+    if (prog.s) return;
+    var sp = v.spell[it.w] || (v.spell[it.w] = { placed: [], res: '' });
+    if (!Array.isArray(sp.placed)) sp.placed = [];
+    if (sp.placed.length) { try { toast('첫 글자는 이미 놓았어요.', 1800); } catch (e) { } return; }
+    var ti = -1, q;
+    for (q = 0; q < it.tiles.length; q++) { if (it.tiles[q] === it.w.charAt(0)) { ti = q; break; } }
+    if (ti < 0) return;
+    vwSpellPlace(body, v, store, set, it, prog, sp, ti);
+  });
+
+  /* ④ 뜻 맞추기 */
+  $$('[data-vw-opt]', body).forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (prog.m) return;
+      var mn = v.meaning[it.w] || (v.meaning[it.w] = { picked: -1, wrong: [] });
+      if (!Array.isArray(mn.wrong)) mn.wrong = [];
+      var i = Number(b.getAttribute('data-vw-opt'));
+      if (i === it.ans) {
+        mn.picked = i; prog.m = true;
+        try { toast('✅ 정답! ' + it.m, 1800); } catch (e) { }
+        vwAfterMark(store, set, v);
+      } else {
+        if (mn.wrong.indexOf(i) < 0) mn.wrong.push(i);
+        save(); vwRerender();
+      }
+    });
+  });
 }
 
 /* ═══════════════ 시작 · 공통 이벤트 ═══════════════ */
