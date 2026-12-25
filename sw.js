@@ -1053,7 +1053,11 @@
  *     공부 아지트의 마스터 테스트 모드는 'test:' 접두어로 재민이 기록과 완전 분리.
  *   · study.html: ?tab= 주소로 탭 바로 열기 지원 · PRECACHE 목록 변경 없음.
  */
-const VERSION = 'v-20261225-1055';
+/* 2026-12-25 11:00 (game.html — 캐릭터 음성 끄기 stopSpeak 오류 수정) — sw v-20261225-1100
+ *   · game.html: SND.stopSpeak 이 없어 voice=false(저장된 설정 포함) 부팅·설정 토글 때 'this.stopSpeak is not a function' 오류가 나던 문제 수정.
+ *   · SND.stopSpeak 추가 — speechSynthesis.cancel()로 말하던 목소리를 try/catch로 안전하게 멈추고 SPEAKING 목록을 비움. PRECACHE 목록 변경 없음.
+ */
+const VERSION = 'v-20261225-1100';
 /* 2026-12-24 09:55 — ⑨ 문제은행 장기 확장 2차: 초4 과학(e4_sci) exam·good 142문항 추가 (sw v-20261224-0955)
  *   · e4_sci 240 → 382문항: exam 40→142 · good 25→65 · basic 175 그대로(기존 c001·r002·r003·ebs01 원문 바이트 보존), 새 청크 exp01.json 추가.
  *   · 자료 묶음형 102(표 19종·실험·관찰 기록 11종) + basic 파생 실전형 40. 2022 개정 초4 과학 단원(물의 상태 변화·여러 가지 기체·다양한 생물과 우리 생활·생물과 환경·자석의 이용·소리·땅의 변화·밤하늘 관찰·기후변화)에 맞춰 배분.
