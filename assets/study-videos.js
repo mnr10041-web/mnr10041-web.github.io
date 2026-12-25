@@ -1179,9 +1179,12 @@
     if (!v || v.kind !== 'embed') return null;
     if (isFullEnglishVideo(v)) return 'en';
     /* 2026-12-23: 자체 영어·한글 선택 자막(cues_en·cues_ko)이 있는 cc 영상은 끔/영어/한글 토글을 연다.
-       예전 단일 언어 cues 영상은 끌 유튜브 자막이 없으므로 토글 숨김(회귀 방지). */
+       예전 단일 언어 cues 영상은 끌 유튜브 자막이 없으므로 토글 숨김(회귀 방지).
+       2026-12-25: 한국어 설명 영상(EBS 올리버쌤·지나킴·왕초보 영어·액티비티 영어 등)에도 실제 자동 자막으로 만든
+       한 문장씩 싱크 자막(cues_en·cues_ko)이 있으면 끔/영어/한글 토글을 열고 한글 자막을 기본으로 보여 준다. */
+    var cg = cueLangsOf(v);
+    if (cg && cg.en && cg.ko) return 'ko';
     if (v.cc) {
-      var cg = cueLangsOf(v);
       if (cg && !(cg.en && cg.ko)) return null;
       return 'ko';
     }
