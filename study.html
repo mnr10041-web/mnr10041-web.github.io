@@ -2782,6 +2782,32 @@ function essayHintsFor(src){
 function $(sel, root){ return (root||document).querySelector(sel); }
 function $$(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+/* 수식 표기 전용(화면 표시만) — 캐럿 지수 ^· 아래첨자 _ 를 HTML <sup>/<sub> 로 예쁘게.
+   원본 문자열(q.stem·q.choices·q.ans 등)과 채점 비교는 절대 바꾸지 않는다. esc 와 같은 HTML 이스케이프를 함께 한다. */
+function fmtMath(s){
+  var t=esc(s);
+  if(t.indexOf('^')<0 && t.indexOf('_')<0) return t;
+  /* URL·주소 안의 _ 는 건드리지 않도록 잠시 보관 */
+  var keep=[];
+  t=t.replace(/(?:https?:\/\/|www\.)[^\s<>"']+/g, function(m){ keep.push(m); return '\u0001'+(keep.length-1)+'\u0001'; });
+  function sup(_, b, e){ return b+'<sup>'+e+'</sup>'; }
+  /* 위첨자: 밑글자(영문·숫자·) ] } · 유니코드 아래첨자) 바로 뒤의 ^지수 */
+  t=t.replace(/([0-9A-Za-z)\]\}₀-₉])\^\(([^()]{1,16})\)/g, sup);
+  t=t.replace(/([0-9A-Za-z)\]\}₀-₉])\^\{([^{}]{1,16})\}/g, sup);
+  t=t.replace(/([0-9A-Za-z)\]\}₀-₉])\^-([0-9]{1,2})(?![0-9])/g, function(m,b,d){ return b+'<sup>-'+d+'</sup>'; });
+  t=t.replace(/([0-9A-Za-z)\]\}₀-₉])\^([0-9]{1,3})(?![0-9])/g, sup);
+  t=t.replace(/([0-9A-Za-z)\]\}₀-₉])\^([A-Za-z])(?![A-Za-z0-9])/g, sup);
+  /* 아래첨자: log_a · ∫_a · ∑_(k=1) · [ ]_0 · a_n · H_2O · CO_2 같은 수식만.
+     밑줄이 2개 이상인 빈칸(___, __)과 띄어 쓴 _(c _ k _), snake_case 같은 영어 식별자는 그대로 둔다. */
+  function sub(_, pre, b, e){ if(e.charAt(0)==='{') e=e.slice(1,-1); return pre+b+'<sub>'+e+'</sub>'; }
+  t=t.replace(/(^|[^A-Za-z0-9_])(log|ln|lg|lim|sin|cos|tan)_(\([^()]{1,14}\)|\{[^{}]{1,14}\}|[0-9]{1,3}|[A-Za-z])(?![A-Za-z0-9_])/g, sub);
+  t=t.replace(/(^|[^A-Za-z0-9_])((?:[A-Z][a-z]?[0-9]*){1,3})_([0-9]{1,3})(?![0-9_])/g, sub);
+  t=t.replace(/(^|[^A-Za-z0-9_])([A-Za-z])_(\([^()]{1,14}\)|\{[^{}]{1,14}\}|[0-9]{1,3}|[A-Za-z])(?![A-Za-z0-9_])/g, sub);
+  t=t.replace(/([∫∑∏])_(\([^()]{1,14}\)|\{[^{}]{1,14}\}|-?[0-9]{1,3}|[A-Za-z])(?![A-Za-z0-9_])/g, function(m,b,e){ if(e.charAt(0)==='{') e=e.slice(1,-1); return b+'<sub>'+e+'</sub>'; });
+  t=t.replace(/(\])_(\([^()]{1,14}\)|\{[^{}]{1,14}\}|-?[0-9]{1,3})(?![A-Za-z0-9_])/g, function(m,b,e){ if(e.charAt(0)==='{') e=e.slice(1,-1); return b+'<sub>'+e+'</sub>'; });
+  if(keep.length) t=t.replace(/\u0001(\d+)\u0001/g, function(m,i){ return keep[+i]; });
+  return t;
+}
 function hashStr(str){ var h=2166136261>>>0, i; str=String(str); for(i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
 function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function shuffle(rng, arr){ var a=arr.slice(), i, j, t; for(i=a.length-1;i>0;i--){ j=Math.floor(rng()*(i+1)); t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
@@ -3607,10 +3633,10 @@ function openGameReviewModal(){
       return;
     }
     var w=list[idx], q=w.q, key=gameWrongReviewKey(w,y), done=!!g.done[key];
-    var optsHtml=(q.opts||[]).map(function(o,i){ return '<button type="button" class="b7-opt" data-gq-i="'+i+'">'+MC_MARK[i]+' '+esc(o)+'</button>'; }).join('');
+    var optsHtml=(q.opts||[]).map(function(o,i){ return '<button type="button" class="b7-opt" data-gq-i="'+i+'">'+MC_MARK[i]+' '+fmtMath(o)+'</button>'; }).join('');
     openModal('<div class="row" style="justify-content:space-between"><h3>🔄 어제 게임 헷갈린 문제 복습</h3><button type="button" class="modal-close" data-act="close-modal">✕</button></div>'+
       '<div class="m-sub">'+(idx+1)+' / '+list.length+'번째'+(done?' · ✅ 이미 복습 완료':'')+'</div>'+
-      '<div style="font-weight:700;font-size:15px;margin:8px 0 4px">'+esc(q.q)+'</div>'+
+      '<div style="font-weight:700;font-size:15px;margin:8px 0 4px">'+fmtMath(q.q)+'</div>'+
       '<div id="gqOpts">'+optsHtml+'</div><div id="gqResult"></div>'+
       '<div class="m-foot"><button type="button" class="btn" data-act="close-modal">닫기</button><button type="button" class="btn primary" id="gqNext">'+(idx+1<list.length?'다음 문제 →':'마치기')+'</button></div>', {noFocus:true});
     var answered=false;
@@ -3620,7 +3646,7 @@ function openGameReviewModal(){
         var pick=Number(b.getAttribute('data-gq-i')), right=(pick===Number(q.a));
         $$('#gqOpts [data-gq-i]').forEach(function(x,i){ if(i===Number(q.a)) x.classList.add('right'); else if(i===pick && !right) x.classList.add('wrong'); });
         if(right){ g.done[key]=nowStr(); save(); }
-        $('#gqResult').innerHTML='<div class="b7-result '+(right?'ok':'no')+'">'+(right?'⭕ 정답! 복습 완료 체크했어요.':'❌ 아쉬워요. 정답은 '+(MC_MARK[q.a]||'')+' '+esc(q.opts[q.a]||''))+'</div>'+(q.why?'<div class="tiny muted" style="margin-top:4px">'+esc(q.why)+'</div>':'');
+        $('#gqResult').innerHTML='<div class="b7-result '+(right?'ok':'no')+'">'+(right?'⭕ 정답! 복습 완료 체크했어요.':'❌ 아쉬워요. 정답은 '+(MC_MARK[q.a]||'')+' '+fmtMath(q.opts[q.a]||''))+'</div>'+(q.why?'<div class="tiny muted" style="margin-top:4px">'+fmtMath(q.why)+'</div>':'');
       });
     });
     var nx=$('#gqNext'); if(nx) nx.addEventListener('click', function(){ idx++; paint(); if(S.tab==='summary') renderTab(); });
@@ -5605,11 +5631,11 @@ function lecturePrintHtml(unit, subj, grade, d){
       (sec.bullets?'<ul class="deep-points">'+sec.bullets.map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul>':'')+'</div>';}).join('')+
     (d.formula?'<div class="lec-formula"><div class="ft">'+esc(d.formula.t)+'</div><ul>'+d.formula.lines.map(function(l){return '<li>'+esc(l)+'</li>';}).join('')+'</ul></div>':'')+
     (d.fig?('<figure class="figure">'+svgFor(d.fig)+'<figcaption>'+esc(d.figCap||'')+'</figcaption></figure>'):'')+
-    '<h3>3. 단계별 예제</h3><p><b>'+esc(d.example.q)+'</b></p><ol class="ex-steps">'+(d.example.steps||[]).map(function(x){return '<li>'+esc(stepNo(x))+'</li>';}).join('')+'</ol>'+
-    '<div class="ex-ans">정답 <b>'+esc(d.example.a)+'</b></div>'+
+    '<h3>3. 단계별 예제</h3><p><b>'+fmtMath(d.example.q)+'</b></p><ol class="ex-steps">'+(d.example.steps||[]).map(function(x){return '<li>'+fmtMath(stepNo(x))+'</li>';}).join('')+'</ol>'+
+    '<div class="ex-ans">정답 <b>'+fmtMath(d.example.a)+'</b></div>'+
     '<h3>4. 확인 퀴즈 (정답과 해설)</h3><ol class="lec-print-quiz">'+quiz.map(function(q,i){
-      return '<li><div>'+esc(q.q)+'</div><div class="small">'+q.c.map(function(c,j){return (j===q.a?'<b>':'')+'①②③④'[j]+' '+esc(c)+(j===q.a?' ✔':'')+(j===q.a?'</b>':'');}).join(' &nbsp; ')+'</div>'+
-        '<div class="small muted">해설: '+esc(q.e||'')+'</div></li>';
+      return '<li><div>'+fmtMath(q.q)+'</div><div class="small">'+q.c.map(function(c,j){return (j===q.a?'<b>':'')+'①②③④'[j]+' '+fmtMath(c)+(j===q.a?' ✔':'')+(j===q.a?'</b>':'');}).join(' &nbsp; ')+'</div>'+
+        '<div class="small muted">해설: '+fmtMath(q.e||'')+'</div></li>';
     }).join('')+'</ol>'+
     '<h3>5. 음성 해설 대본</h3>'+script.map(function(sec){return '<p><b>'+esc(sec.label)+'</b> '+esc(sec.text)+'</p>';}).join('')+
     '</div>';
@@ -5717,15 +5743,15 @@ function lectureStageHtml(unit, subj, grade){
     var m=(unit.mc||[])[0];
     bodyHtml='<section class="lec-sec" data-lec-sec="2">'+
       '<div class="lec-kicker">'+(m?'단계별 예제 풀이 · 한 문제 더':'단계별 예제 풀이')+'</div>'+
-      (m?'<div class="lec-extra lec-extra-card"><b>한 문제 더 — 직접 풀어 보기</b><p>'+esc(m.q)+'</p>'+
-        '<ul class="choices">'+m.c.map(function(c,i){return '<li>'+(MC_MARK[i]||'')+' '+esc(c)+'</li>';}).join('')+'</ul>'+
-        '<details><summary>풀이 보기</summary><div class="small"><b>정답 '+(MC_MARK[m.a]||'')+' '+esc(m.c[m.a])+'</b><br>'+esc(m.e||'')+'</div></details></div>':'')+
+      (m?'<div class="lec-extra lec-extra-card"><b>한 문제 더 — 직접 풀어 보기</b><p>'+fmtMath(m.q)+'</p>'+
+        '<ul class="choices">'+m.c.map(function(c,i){return '<li>'+(MC_MARK[i]||'')+' '+fmtMath(c)+'</li>';}).join('')+'</ul>'+
+        '<details><summary>풀이 보기</summary><div class="small"><b>정답 '+(MC_MARK[m.a]||'')+' '+fmtMath(m.c[m.a])+'</b><br>'+fmtMath(m.e||'')+'</div></details></div>':'')+
       '</section>';
   } else if(step===3){
     bodyHtml='<section class="lec-sec" data-lec-sec="3"><div class="lec-kicker">확인 퀴즈 · 즉시 채점</div>'+
       '<div class="lec-quiz" id="lecQuiz">'+quiz.map(function(q,qi){
-        return '<div class="lec-q" data-q="'+qi+'"><div class="qt">Q'+(qi+1)+'. '+esc(q.q)+'</div>'+
-          '<div class="lq-opts">'+q.c.map(function(c,ci){return '<button type="button" class="lq-opt" data-qi="'+qi+'" data-ci="'+ci+'" data-ans="'+q.a+'">'+(MC_MARK[ci]||'')+' '+esc(c)+'</button>';}).join('')+'</div>'+
+        return '<div class="lec-q" data-q="'+qi+'"><div class="qt">Q'+(qi+1)+'. '+fmtMath(q.q)+'</div>'+
+          '<div class="lq-opts">'+q.c.map(function(c,ci){return '<button type="button" class="lq-opt" data-qi="'+qi+'" data-ci="'+ci+'" data-ans="'+q.a+'">'+(MC_MARK[ci]||'')+' '+fmtMath(c)+'</button>';}).join('')+'</div>'+
           '<div class="lq-fb" hidden></div></div>';
       }).join('')+'</div>'+
       '<div class="lec-score" id="lecScore">맞힌 문항 <b>0</b> / '+quiz.length+'</div>'+
@@ -5824,9 +5850,9 @@ function deepFigureHtml(d, unit){
 }
 function deepTableHtml(d){
   if(!d.table || !d.table.h) return '';
-  return '<div class="deep-table"><div class="dh">📊 '+esc(d.table.cap||'핵심 정리표')+'</div>'+
-    '<table class="tbl"><thead><tr>'+d.table.h.map(function(h){return '<th>'+esc(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
-    d.table.r.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+
+  return '<div class="deep-table"><div class="dh">📊 '+fmtMath(d.table.cap||'핵심 정리표')+'</div>'+
+    '<table class="tbl"><thead><tr>'+d.table.h.map(function(h){return '<th>'+fmtMath(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
+    d.table.r.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+fmtMath(c)+'</td>';}).join('')+'</tr>';}).join('')+
     '</tbody></table></div>';
 }
 /* 이 단원을 어디까지 했는지 알리는 자리 — 4단계(요약·강의·시험·오답)를 모두 마쳐야
@@ -5872,9 +5898,9 @@ function summaryGateHtml(unit, sq){
       '<span class="sg-chip" data-sg="scroll">📜 끝까지 내리기</span>'+
       '<span class="sg-chip" data-sg="quiz">🧠 확인 퀴즈 통과</span>'+
     '</div>'+
-    '<div class="sum-mq"><div class="sum-mq-q">🧠 <b>확인 퀴즈</b> · '+esc(sq.q)+'</div>'+
+    '<div class="sum-mq"><div class="sum-mq-q">🧠 <b>확인 퀴즈</b> · '+fmtMath(sq.q)+'</div>'+
       '<div class="sum-mq-opts">'+sq.c.map(function(c,i){
-        return '<button type="button" class="sum-mq-opt" data-sq-ci="'+i+'">'+'①②③④'.charAt(i)+' '+esc(c)+'</button>';
+        return '<button type="button" class="sum-mq-opt" data-sq-ci="'+i+'">'+'①②③④'.charAt(i)+' '+fmtMath(c)+'</button>';
       }).join('')+'</div>'+
       '<div class="sum-mq-fb" hidden></div>'+
     '</div>'+
@@ -6028,7 +6054,7 @@ function renderSummary(body){
   (d.goals||[]).forEach(function(x){ var gx=once.line(x); if(gx) goalItems.push(gx); });
   var facts='';
   (cur.f||[]).forEach(function(f){
-    if(once.line(f[0]+' — '+f[1])) facts+='<li><b>'+esc(f[0])+'</b> — '+esc(f[1])+'</li>';
+    if(once.line(f[0]+' — '+f[1])) facts+='<li><b>'+fmtMath(f[0])+'</b> — '+fmtMath(f[1])+'</li>';
   });
   var secs='';
   (d.sections||[]).forEach(function(s){
@@ -6036,15 +6062,15 @@ function renderSummary(body){
     var bl=[];
     (s.bullets||[]).forEach(function(b){ var x=once.line(b); if(x) bl.push(x); });
     if(!pTxt && !bl.length) return;
-    secs+='<div class="deep-block"><h4>'+esc(s.h)+'</h4>'+
-      (pTxt?'<p>'+esc(pTxt)+'</p>':'')+
-      (bl.length?'<ul class="deep-points">'+bl.map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul>':'')+'</div>';
+    secs+='<div class="deep-block"><h4>'+fmtMath(s.h)+'</h4>'+
+      (pTxt?'<p>'+fmtMath(pTxt)+'</p>':'')+
+      (bl.length?'<ul class="deep-points">'+bl.map(function(b){return '<li>'+fmtMath(b)+'</li>';}).join('')+'</ul>':'')+'</div>';
   });
   var formulaHtml='';
   if(d.formula){
     var fl=[];
     (d.formula.lines||[]).forEach(function(l){ var x=once.line(l); if(x) fl.push(x); });
-    if(fl.length) formulaHtml='<div class="lec-formula print-keep"><div class="ft">📐 '+esc(d.formula.t)+'</div><ul>'+fl.map(function(l){return '<li>'+esc(l)+'</li>';}).join('')+'</ul></div>';
+    if(fl.length) formulaHtml='<div class="lec-formula print-keep"><div class="ft">📐 '+fmtMath(d.formula.t)+'</div><ul>'+fl.map(function(l){return '<li>'+fmtMath(l)+'</li>';}).join('')+'</ul></div>';
   }
   var exHtml='';
   if(d.example){
@@ -6053,9 +6079,9 @@ function renderSummary(body){
     (d.example.steps||[]).forEach(function(s){ var x=once.text(stepNo(s)); if(x) exSteps.push(x); });
     if(eqTxt||exSteps.length){
       exHtml='<div class="example-box print-keep"><div class="xh">✏️ 실전 예제</div>'+
-        (eqTxt?'<div class="eq">'+esc(eqTxt)+'</div>':'')+
-        (exSteps.length?'<ol class="ex-steps">'+exSteps.map(function(s){return '<li>'+esc(s)+'</li>';}).join('')+'</ol>':'')+
-        '<div class="ex-ans">정답 <b>'+esc(d.example.a)+'</b></div></div>';
+        (eqTxt?'<div class="eq">'+fmtMath(eqTxt)+'</div>':'')+
+        (exSteps.length?'<ol class="ex-steps">'+exSteps.map(function(s){return '<li>'+fmtMath(s)+'</li>';}).join('')+'</ol>':'')+
+        '<div class="ex-ans">정답 <b>'+fmtMath(d.example.a)+'</b></div></div>';
     }
   }
   var tblHtml='';
@@ -6071,7 +6097,7 @@ function renderSummary(body){
       var w=once.line(p.w||'');
       var r=once.text(p.r||'');
       if(!r) return;
-      pits.push('<div class="pit"><b>✗ '+esc(w||p.w||'')+'</b><div>✓ '+esc(r)+'</div></div>');
+      pits.push('<div class="pit"><b>✗ '+fmtMath(w||p.w||'')+'</b><div>✓ '+fmtMath(r)+'</div></div>');
     });
     if(pits.length) pitHtml='<div class="pitfall-box print-keep"><div class="ph">⚠️ 오개념 주의 — 자주 헷갈리는 함정</div>'+pits.join('')+'</div>';
   }
@@ -8230,26 +8256,26 @@ function qFigHtml(q){
   if(q.figTable){
     var t=q.figTable, hd=t.h||[], rows=t.r||[], cols=hd.length, ri;
     for(ri=0;ri<rows.length;ri++) if(rows[ri].length>cols) cols=rows[ri].length;
-    var tfcap='<caption>'+esc(t.cap||'자료')+'</caption>';
+    var tfcap='<caption>'+fmtMath(t.cap||'자료')+'</caption>';
     if(cols<=2){
       /* 2열 표 — 첫 열은 항목 이름(th), 둘째 열은 값(td). 머리글(h)도 함께 보여 준다 */
-      var tfh=(hd.length===2)?'<thead><tr><th>'+esc(hd[0])+'</th><th>'+esc(hd[1])+'</th></tr></thead>':'';
+      var tfh=(hd.length===2)?'<thead><tr><th>'+fmtMath(hd[0])+'</th><th>'+fmtMath(hd[1])+'</th></tr></thead>':'';
       return '<div class="q-fig q-fig-table"><div class="qfig-label">[자료]</div><table class="tbl">'+tfcap+tfh+'<tbody>'+
-        rows.map(function(r){return '<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1]==null?'':r[1])+'</td></tr>';}).join('')+'</tbody></table></div>';
+        rows.map(function(r){return '<tr><th>'+fmtMath(r[0])+'</th><td>'+fmtMath(r[1]==null?'':r[1])+'</td></tr>';}).join('')+'</tbody></table></div>';
     }
     /* 3열 이상 표(시간표·날씨표 등) — 머리글과 모든 열을 빠짐없이 그린다 */
-    var tfh2=hd.length?('<thead><tr>'+hd.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr></thead>'):'';
+    var tfh2=hd.length?('<thead><tr>'+hd.map(function(c){return '<th>'+fmtMath(c)+'</th>';}).join('')+'</tr></thead>'):'';
     return '<div class="q-fig q-fig-table qft-grid"><div class="qfig-label">[자료]</div><table class="tbl">'+tfcap+tfh2+'<tbody>'+
-      rows.map(function(r){var cs='',ci;for(ci=0;ci<cols;ci++) cs+='<td>'+esc(r[ci]==null?'':r[ci])+'</td>';return '<tr>'+cs+'</tr>';}).join('')+'</tbody></table></div>';
+      rows.map(function(r){var cs='',ci;for(ci=0;ci<cols;ci++) cs+='<td>'+fmtMath(r[ci]==null?'':r[ci])+'</td>';return '<tr>'+cs+'</tr>';}).join('')+'</tbody></table></div>';
   }
   if(q.fig && q.fig.k && SVGS[q.fig.k]){
     /* 예전에 저장된 문항은 캡션에 정답이 남아 있을 수 있어 함께 가린다 */
     var qcap=({dna:'유전 물질의 구조'})[q.fig.k]||q.fig.cap||'';
-    return '<figure class="q-fig"><div class="qfig-label">[자료]</div>'+svgQuizHtml(q.fig.k)+'<figcaption>'+esc(qcap)+'</figcaption></figure>';
+    return '<figure class="q-fig"><div class="qfig-label">[자료]</div>'+svgQuizHtml(q.fig.k)+'<figcaption>'+fmtMath(qcap)+'</figcaption></figure>';
   }
   if(q.fig && q.fig.t){
     var sv=bankFigSvg(q.fig);
-    if(sv) return '<figure class="q-fig"><div class="qfig-label">[자료]</div>'+sv+'<figcaption>'+esc(q.fig.cap||'')+'</figcaption></figure>';
+    if(sv) return '<figure class="q-fig"><div class="qfig-label">[자료]</div>'+sv+'<figcaption>'+fmtMath(q.fig.cap||'')+'</figcaption></figure>';
   }
   return '';
 }
@@ -9276,12 +9302,12 @@ function examCardHtml(exam, q){
   var tag;
   if(q.type==='mc') tag=(q.level==='adv'?'<span class="tag adv">심화</span>':'<span class="tag">객관</span>');
   else tag='<span class="tag sh">주관</span>'+(q.level==='adv'?'<span class="tag adv">심화</span>':'');
-  var stem='<div class="stem"><span class="no">'+q.n+'.</span><span class="stem-t">'+esc(q.stem)+'</span>'+tag+'</div>'+qFigHtml(q);
+  var stem='<div class="stem"><span class="no">'+q.n+'.</span><span class="stem-t">'+fmtMath(q.stem)+'</span>'+tag+'</div>'+qFigHtml(q);
   if(q.type==='mc'){
     var ch=(q.choices&&q.choices.length)?q.choices:[0,1,2,3];
     var opts=ch.map(function(c,i){
       var ck=sv===String(i+1);
-      return '<label class="qopt'+(ck?' sel':'')+'"><input type="radio" class="qopt-in" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="ans-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(ck?' checked':'')+'><span class="cno">'+MC_MARK[i]+'</span><span class="ctext">'+esc(c)+'</span></label>';
+      return '<label class="qopt'+(ck?' sel':'')+'"><input type="radio" class="qopt-in" data-ans="'+q.n+'" data-exam="'+exam.id+'" name="ans-'+exam.id+'-'+q.n+'" value="'+(i+1)+'"'+(ck?' checked':'')+'><span class="cno">'+MC_MARK[i]+'</span><span class="ctext">'+fmtMath(c)+'</span></label>';
     }).join('');
     return '<div class="q q-card" data-n="'+q.n+'" data-level="'+(q.level||'basic')+'">'+stem+'<div class="qopts" role="radiogroup" aria-label="'+q.n+'번 보기">'+opts+'</div></div>';
   }
@@ -9349,11 +9375,11 @@ function examPrintQHtml(exam, q){
   var tag;
   if(q.type==='mc') tag=(q.level==='adv'?'<span class="tag adv">심화</span>':'<span class="tag">객관</span>');
   else tag='<span class="tag sh">주관</span>'+(q.level==='adv'?'<span class="tag adv">심화</span>':'');
-  var stem='<div class="stem"><span class="no">'+q.n+'.</span><span class="stem-t">'+esc(q.stem)+'</span>'+tag+'</div>'+qFigHtml(q);
+  var stem='<div class="stem"><span class="no">'+q.n+'.</span><span class="stem-t">'+fmtMath(q.stem)+'</span>'+tag+'</div>'+qFigHtml(q);
   if(q.type==='mc'){
     var ch=(q.choices&&q.choices.length)?q.choices:[0,1,2,3];
     return '<div class="q pq" data-n="'+q.n+'">'+stem+'<ul class="choices">'+
-      ch.map(function(c,i){ return '<li><span class="cno">'+MC_MARK[i]+'</span>'+esc(c)+'</li>'; }).join('')+'</ul></div>';
+      ch.map(function(c,i){ return '<li><span class="cno">'+MC_MARK[i]+'</span>'+fmtMath(c)+'</li>'; }).join('')+'</ul></div>';
   }
   var math=examIsMathQ(exam, q);
   return '<div class="q pq pq-sh'+(math?' pq-math':'')+'" data-n="'+q.n+'">'+stem+
@@ -10896,27 +10922,27 @@ function solItemHtml(q, r, exam){
   var head='<div class="sol-head"><b>'+q.n+'번</b>'+lvl+'<span class="pill '+(q.type==='mc'?'blue':'teal')+'">'+(q.type==='mc'?'객관식':'주관식')+'</span>'+
     '<span class="tiny muted">'+esc(q.unitTitle)+'</span>'+
     (r?'<span class="pill '+(r.ok?'teal':'red')+'">'+(r.ok?'정답':'오답')+'</span>':'<span class="pill">미채점</span>')+'</div>';
-  var stem='<div class="sol-stem">'+esc(q.stem)+'</div>'+qFigHtml(q);
+  var stem='<div class="sol-stem">'+fmtMath(q.stem)+'</div>'+qFigHtml(q);
   var choices='';
   if(q.type==='mc'){
     choices='<ul class="choices">'+q.choices.map(function(c,i){
       var cl=i===q.ans?'correct':'';
       if(r && !r.ok && String(i+1)===String(r.mine)) cl+=' mine-wrong';
-      return '<li class="'+cl+'">'+MC_MARK[i]+' '+esc(c)+(i===q.ans?' ✔':'')+'</li>';
+      return '<li class="'+cl+'">'+MC_MARK[i]+' '+fmtMath(c)+(i===q.ans?' ✔':'')+'</li>';
     }).join('')+'</ul>';
   }
   var ansLine;
   if(q.type==='mc'){
     ansLine='<div class="ans-line"><span>정답 <b>'+MC_MARK[q.ans]+'</b></span>'+(r?'<span>내 답 <span class="'+(r.ok?'':'myd')+'">'+(r.mine?MC_MARK[(+r.mine)-1]||r.mine:'(무응답)')+'</span></span>':'')+'</div>';
   } else {
-    ansLine='<div class="ans-line"><span>모범 답안 <b>'+esc((q.answers||[])[0]||'')+'</b></span>'+(r?'<span>내 답 <span class="'+(r.ok?'':'myd')+'">'+esc(r.mine||'(무응답)')+'</span></span>':'')+'</div>';
+    ansLine='<div class="ans-line"><span>모범 답안 <b>'+fmtMath((q.answers||[])[0]||'')+'</b></span>'+(r?'<span>내 답 <span class="'+(r.ok?'':'myd')+'">'+esc(r.mine||'(무응답)')+'</span></span>':'')+'</div>';
   }
   var detail='<div class="sol-detail">'+
-    '<div class="sol-block"><div class="sb-h">① 핵심 개념 한눈에</div><ul class="sb-list">'+s.concept.map(function(c){return '<li>'+esc(c)+'</li>';}).join('')+'</ul></div>'+
-    '<div class="sol-block"><div class="sb-h">② 단계별 풀이 과정</div><ol class="sol-steps">'+s.steps.map(function(x){return '<li>'+esc(stepNo(x))+'</li>';}).join('')+'</ol></div>'+
+    '<div class="sol-block"><div class="sb-h">① 핵심 개념 한눈에</div><ul class="sb-list">'+s.concept.map(function(c){return '<li>'+fmtMath(c)+'</li>';}).join('')+'</ul></div>'+
+    '<div class="sol-block"><div class="sb-h">② 단계별 풀이 과정</div><ol class="sol-steps">'+s.steps.map(function(x){return '<li>'+fmtMath(stepNo(x))+'</li>';}).join('')+'</ol></div>'+
     '<div class="sol-block"><div class="sb-h">③ '+(q.type==='mc'?'오답 선지가 틀린 이유':'채점 기준과 실수 포인트')+'</div>'+
-      (s.wrongs.length?'<ul class="sb-wrongs">'+s.wrongs.map(function(w){return '<li><b>✗ '+esc(w.c)+'</b> — '+esc(w.why)+'</li>';}).join('')+'</ul>':'')+
-      '<div class="sol-trap">⚠️ '+esc(s.trap)+'</div></div>'+
+      (s.wrongs.length?'<ul class="sb-wrongs">'+s.wrongs.map(function(w){return '<li><b>✗ '+fmtMath(w.c)+'</b> — '+fmtMath(w.why)+'</li>';}).join('')+'</ul>':'')+
+      '<div class="sol-trap">⚠️ '+fmtMath(s.trap)+'</div></div>'+
     (s.hasFig?'<div class="sol-block"><div class="sb-h">④ 자료 활용</div><div class="sol-fig-note">[자료]의 '+(q.figTable?'표':'그림')+'에서 확인한 값을 문제의 조건과 연결해 읽습니다. 자료의 라벨·단위·눈금을 먼저 확인하고, 문제에서 묻는 값이 자료의 어느 부분인지 표시하면서 풀면 실수가 줄어듭니다.</div></div>':'')+
     '</div>';
   return '<div class="sol-item '+((r?(r.ok?'ok':'no'):''))+' print-keep" data-sol="'+q.n+'">'+head+stem+choices+ansLine+detail+'</div>';
@@ -11099,7 +11125,7 @@ function renderWrong(body){
     '<button type="button" class="btn sm" id="btnWrongSheetAll">전체 오답으로 시험지</button></div>'+
     (dueList.length ? dueList.slice(0,6).map(function(w){
       var dd=daysBetweenISO(kstDateStr(), w.reviewDue);
-      return '<div class="b7-due-item"><div><b>'+esc(w.subjectName||'')+'</b> · '+esc(w.unitTitle||'')+' — '+esc(String(w.stem||'').slice(0,72))+'</div>'+
+      return '<div class="b7-due-item"><div><b>'+esc(w.subjectName||'')+'</b> · '+esc(w.unitTitle||'')+' — '+fmtMath(String(w.stem||'').slice(0,72))+'</div>'+
         '<span class="b7-due-tag'+(dd<0?' over':'')+'">'+(dd<0?(-dd)+'일 지남 · 복습!':(dd===0?'오늘 복습!':'복습 예정'))+'</span></div>';
     }).join('') + (dueList.length>6?'<div class="b7-due-item"><span class="tiny muted">… 외 '+(dueList.length-6)+'문제 더 있어요</span></div>':'') : '')+
     '</div>';
@@ -11150,7 +11176,7 @@ function renderWrong(body){
         '<span class="pill '+(w.type==='mc'?'blue':'teal')+'">'+(w.type==='mc'?'객관식':'주관식')+'</span>'+
         '<span class="pill amber">'+fmtDate(w.lastWrong)+'</span>'+
         (w.reviewDue?'<span class="pill b7-pill-due">'+esc(reviewDueLabel(w))+'</span>':'')+'</div>'+
-        '<div class="wi-stem">'+esc(w.stem)+'</div>'+qFigHtml(w)+
+        '<div class="wi-stem">'+fmtMath(w.stem)+'</div>'+qFigHtml(w)+
         '<div class="tiny muted">내 답: '+esc(mine)+'</div>'+
         (w.whyMemo?'<div class="tiny muted" style="margin-top:3px">🤔 '+(w.whyMemo.reason?esc(w.whyMemo.reason):'이유 메모')+(w.whyMemo.memo?' — '+esc(w.whyMemo.memo):'')+'</div>':'')+'</div>'+
       '<div style="text-align:center;flex:0 0 auto"><div class="badge-count" title="누적 오답 횟수">'+w.count+'</div><div class="tiny muted" style="margin-top:2px">회 오답</div></div>'+
@@ -11181,7 +11207,7 @@ function openRetry(id){
   var input='';
   if(w.type==='mc'){
     input='<div style="display:grid;gap:6px;margin:10px 0">'+(w.choices||[]).map(function(c,i){
-      return '<label class="check-item"><input type="radio" name="retry" value="'+(i+1)+'"><span>'+MC_MARK[i]+' '+esc(c)+'</span></label>';
+      return '<label class="check-item"><input type="radio" name="retry" value="'+(i+1)+'"><span>'+MC_MARK[i]+' '+fmtMath(c)+'</span></label>';
     }).join('')+'</div>';
   } else {
     input='<textarea id="retryText" rows="3" style="width:100%;margin:10px 0" placeholder="답을 적어 보세요"></textarea>';
@@ -11196,7 +11222,7 @@ function openRetry(id){
     '<div class="row" style="margin-top:6px"><button type="button" class="btn sm" id="btnWhySave">이유 저장하고 도장 받기</button><span id="whySaved" class="tiny muted"></span></div></div>';
   openModal('<div class="row" style="justify-content:space-between"><h3>↻ 오답 다시 풀기</h3><button type="button" class="modal-close" data-act="close-modal">✕</button></div>'+
     '<div class="m-sub">'+esc(w.subjectName||'')+' · '+esc(w.unitTitle||'')+' · 누적 '+w.count+'회 오답'+(w.reviewDue?' · 복습 예정 '+esc(w.reviewDue):'')+'</div>'+
-    '<div style="font-weight:600">'+esc(w.stem)+'</div>'+qFigHtml(w)+input+
+    '<div style="font-weight:600">'+fmtMath(w.stem)+'</div>'+qFigHtml(w)+input+
     '<div id="retryResult"></div>'+whyHtml+
     '<div class="m-foot"><button type="button" class="btn" data-act="close-modal">닫기</button>'+
     '<button type="button" class="btn primary" id="btnRetryCheck">정답 확인</button></div>', {noFocus:true});
@@ -11227,8 +11253,8 @@ function openRetry(id){
     var firstFix=ok && !(w.retryOk>0);
     var ansText=w.type==='mc'? (MC_MARK[w.ans]||'') : ((w.answers||[])[0]||'');
     $('#retryResult').innerHTML='<div class="hint" style="border-style:solid;background:'+(ok?'#e6f7f1':'#fff0f0')+';border-color:'+(ok?'#a9dfcd':'#ffc9c9')+';margin-top:6px">'+
-      '<b>'+(ok?'✅ 정답입니다!':'❌ 다시 확인해 보세요.')+'</b><div class="small">정답: '+esc(ansText)+'</div>'+
-      (w.explain?'<div class="tiny muted" style="margin-top:3px">'+esc(w.explain)+'</div>':'')+'</div>';
+      '<b>'+(ok?'✅ 정답입니다!':'❌ 다시 확인해 보세요.')+'</b><div class="small">정답: '+fmtMath(ansText)+'</div>'+
+      (w.explain?'<div class="tiny muted" style="margin-top:3px">'+fmtMath(w.explain)+'</div>':'')+'</div>';
     try{ careAnswer(ok, {fix:firstFix, where:'retry'}); }catch(e){ console.error(e); }
     if(ok){ w.lastCorrect=nowStr(); w.retryOk=(w.retryOk||0)+1; save();
       try{
@@ -12297,13 +12323,13 @@ function cardsKoreanHtml(kp, v){
     qz.forEach(function(q,i){
       var pick=(v.quiz||{})[i];
       var done=pick!=null;
-      html+='<div class="cp-sub"><div style="font-weight:700;font-size:13.5px">Q'+(i+1)+'. '+esc(q.q)+'</div>'+
+      html+='<div class="cp-sub"><div style="font-weight:700;font-size:13.5px">Q'+(i+1)+'. '+fmtMath(q.q)+'</div>'+
         q.options.map(function(o,j){
           var cls='cp-quiz-opt';
           if(done){ if(j===q.answer) cls+=' right'; else if(j===pick) cls+=' wrong'; }
-          return '<button type="button" class="'+cls+'" data-kq-i="'+i+'" data-kq-j="'+j+'"'+(done?' disabled':'')+'>'+esc(o)+'</button>';
+          return '<button type="button" class="'+cls+'" data-kq-i="'+i+'" data-kq-j="'+j+'"'+(done?' disabled':'')+'>'+fmtMath(o)+'</button>';
         }).join('')+
-        (done?'<div class="cp-quiz-ex">'+(pick===q.answer?'⭕ 정답! ':'❌ 아쉬워요. 정답은 '+esc(q.options[q.answer])+'. ')+esc(q.explain)+'</div>':'')+
+        (done?'<div class="cp-quiz-ex">'+(pick===q.answer?'⭕ 정답! ':'❌ 아쉬워요. 정답은 '+fmtMath(q.options[q.answer])+'. ')+fmtMath(q.explain)+'</div>':'')+
       '</div>';
     });
     html+='</div>';
