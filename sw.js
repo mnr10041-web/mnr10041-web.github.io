@@ -1148,7 +1148,15 @@
  *   · 게임 랜드 한자 급수 첫 선택 기본값: '전체' 대신 학년 권장 급수(초1~2 h8 · 초3~4 h6 · 초5~6 h5 · 중1~3 h4 · 고1~3 h3). 이미 저장된 사용자 선택값(h4 등)은 보존.
  *   · PRECACHE 목록 변경 없음. study.html·planner.html 등 다른 파일 변경 없음.
  */
-const VERSION = 'v-20261225-1825';
+/* 2026-12-25 18:40 (assets/videos/sci_bio.json · sci_nat.json — 초4~6 과학 생물 2차 싱크 자막 10편) — sw v-20261225-1840
+ *   · 초4~6 과학 생물(sci_bio.json) 중 자막 없던 9편 + 과학 자연(sci_nat.json) 1편에 한 문장씩 영어·한글 싱크 자막(cues_en·cues_ko) 적용.
+ *     - sci_bio: 0kIt7oaDOzQ(뼈의 비밀) · E4dPOn96LPI(식충식물) · ajRu2rNg1JU(여름철 생물) · d6dMDbKl7s4(돌고래) · ReIWdvR-TVk(꿀벌) · 1sN1BdinPXk(KBS 진짜?가짜? 수사대) · wTaDoaDDo8w(황새) · VoTpdKXVIO4(사막여우) · TBCqUhSTYhE(순수한 물 실험)
+ *     - sci_nat: i2LaI7_PKvY(국립과천과학관 공룡병원)
+ *   · YouTube 시청 페이지에서 실제로 재생 중 화면에 표시되는 자막과 '스크립트' 패널의 실제 문장·타임스탬프를 초 단위로 확인해 만든 문장 단위 싱크 자막(가짜 타임스탬프 없음). cueSrc·cueNote 기록, 기존 자막 영상은 그대로.
+ *   · 초4~6 과학 생물 20편 배치 중 남은 10편은 브라우저 사용량 크레딧 소진으로 보류(다음 작업에서 이어서 수집).
+ *   · PRECACHE 목록 변경 없음. study.html·study-videos.js·game.html 다른 파일 변경 없음.
+ */
+const VERSION = 'v-20261225-1840';
 /* 2026-12-24 09:55 — ⑨ 문제은행 장기 확장 2차: 초4 과학(e4_sci) exam·good 142문항 추가 (sw v-20261224-0955)
  *   · e4_sci 240 → 382문항: exam 40→142 · good 25→65 · basic 175 그대로(기존 c001·r002·r003·ebs01 원문 바이트 보존), 새 청크 exp01.json 추가.
  *   · 자료 묶음형 102(표 19종·실험·관찰 기록 11종) + basic 파생 실전형 40. 2022 개정 초4 과학 단원(물의 상태 변화·여러 가지 기체·다양한 생물과 우리 생활·생물과 환경·자석의 이용·소리·땅의 변화·밤하늘 관찰·기후변화)에 맞춰 배분.
