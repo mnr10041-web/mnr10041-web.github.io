@@ -128,6 +128,64 @@
 })();
 </script>
 <script>
+/* ══════════════ 🎁 오늘의 추가 미션 보상 — 게임 랜드 공용 리더 (pk.dailyBonus.v1) ══════════════
+   공부 아지트·스케줄러에서 오늘의 추가 미션(단어장 5단어 · 동영상 1편 · 독서·논술 1편 중 1개)을
+   마치고 4게임 보상 중 하나를 고르면 pk.dailyBonus.v1 에 남습니다. 게임 랜드는 그 기록을 읽어
+     · 바이올렛      — 코인 +100개 (영구 · appliedAt 으로 딱 한 번만 지급)
+     · 포코피아      — 히든 레시피 1개 해금 (영구 · 딱 한 번만)
+     · 뿌요&테트리스 — AI 실수 유발 UP (오늘 하루)
+     · 마리오 별빛왕국 — 공격력 UP +30% (오늘 하루)
+   를 적용합니다. 마스터 저장은 'master:' 이름공간(이 페이지의 localStorage 분리)을 쓰므로
+   이 기록을 읽지도, 소모하지도 않습니다 — 재민이 보상은 재민이 저장에만 적용돼요. */
+(function () {
+  'use strict';
+  var KEY = 'pk.dailyBonus.v1';
+  function todayKST() { try { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); } catch (e) { return '1970-01-01'; } }
+  function read() {
+    try {
+      var o = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!o || typeof o !== 'object' || o.date !== todayKST()) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function write(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { } return o; }
+  function claimedFor(game) {
+    var b = read();
+    if (!b || !b.claimed || b.game !== game) return null;
+    return b;
+  }
+  /* 영구 보상(바이올렛 코인·포코피아 히든 레시피) — 아직 적용 전이면 그 기록을 준다 */
+  function pending(game) {
+    var b = claimedFor(game);
+    if (!b || b.appliedAt) return null;
+    return b;
+  }
+  /* 당일 보상(뿌요테트 AI 실수 UP·마리오 공격력 UP) — 날짜가 오늘일 때만 읽힌다(내일 자동 해제) */
+  function isActive(game) {
+    return claimedFor(game);
+  }
+  function markApplied(patch) {
+    var b = read(); if (!b) return null;
+    b.appliedAt = new Date().toISOString();
+    if (patch && typeof patch === 'object') {
+      b.detail = (b.detail && typeof b.detail === 'object') ? b.detail : {};
+      Object.keys(patch).forEach(function (k) { b.detail[k] = patch[k]; });
+    }
+    write(b);
+    return b;
+  }
+  function marioInfo() {
+    var b = read();
+    var on = !!(b && b.claimed && b.rewardType === 'marioAtk' && b.date === todayKST());
+    return { active: on, pct: 30, label: on ? (b.rewardLabel || '🍄 마리오 별빛왕국 · 공격력 UP +30%') : '', date: todayKST() };
+  }
+  window.DAILY_BONUS = {
+    KEY: KEY, todayKST: todayKST, read: read, write: write, claimedFor: claimedFor,
+    pending: pending, isActive: isActive, markApplied: markApplied, marioInfo: marioInfo
+  };
+})();
+</script>
+<script>
 /* 36차 — 새 버전(서비스 워커) 감지:
    폰에 예전 화면이 캐시로 남아 '고쳤는데 그대로'로 보이는 일을 막는다.
    · 이 페이지도 sw.js 를 직접 등록하고, 새 워커가 활성화되면 한 번만 새로고침한다.
@@ -2660,6 +2718,7 @@ body {
 .pz-chip.rule-skill { background: linear-gradient(90deg, rgba(190,120,255,.9), rgba(120,60,220,.9)); border-color: #E8D0FF; }
 .pz-chip.rule-party { background: linear-gradient(90deg, rgba(255,210,80,.95), rgba(255,140,60,.95)); color: #3A1E00; border-color: #FFF0B0; }
 .pz-chip.sw { background: rgba(10,18,42,.7); color: #9FF6FF; border-color: #6CF4FF; }
+.pz-chip.bonus { background: linear-gradient(90deg, rgba(255,150,60,.95), rgba(230,80,40,.95)); color: #FFF6E0; border-color: #FFE0A8; }
 
 .pz2-hpbars { position: relative; z-index: 2; display: flex; gap: 7px; padding: 0 12px 2px; }
 .pz2-hpbars .hp { flex: 1; position: relative; height: 15px; border-radius: 8px; overflow: hidden;
@@ -13704,6 +13763,13 @@ function sha256Hex(str){
         '<span class="lm">' + (over('mario') ? '⏳ 오늘 1시간 사용 완료' : '오늘 ' + fmtS(G ? G.ms('mario') : 0) + ' / 1시간') + '</span></span>' +
         '<span class="go2">' + (over('mario') ? '내일 또' : '▶ 열기') + '</span></button>';
       html += '</div>';
+      try {
+        const db = (window.DAILY_BONUS && DAILY_BONUS.read) ? DAILY_BONUS.read() : null;
+        if (db && db.claimed) {
+          html += '<div id="landDailyBonus" style="margin:8px 0 2px;padding:9px 12px;border-radius:12px;border:1.5px solid #ffd98a;background:linear-gradient(135deg,#fff8e1,#fff);font-size:12px;font-weight:800;color:#8a5a06;line-height:1.5">🎁 오늘의 추가 미션 보상 · ' + esc(db.rewardLabel || '') +
+            (db.appliedAt ? ' <b style="color:#0b7a5c">적용 완료 ✅</b>' : (db.rewardType === 'pzAiMistake' || db.rewardType === 'marioAtk' ? ' <b>오늘 하루 적용 중!</b>' : ' <b>게임에 들어가면 바로 받아요!</b>')) + '</div>';
+        }
+      } catch (eDBL) { }
       html += '<div class="land-foot">입장 코드는 게임 랜드에서 한 번만 넣어요 — 고른 게임은 코드를 다시 묻지 않아요.<br>오늘의 공부 미션을 마치면 나오는 입장 코드로 4개 게임이 모두 열려요.</div>';
       html += '</div>';
       $('#scr-land').innerHTML = html;
@@ -13878,6 +13944,11 @@ function sha256Hex(str){
             const cfg = (window.QUIZ && QUIZ.qcfgNow) ? QUIZ.qcfgNow() : null;
             if (cfg && fr.contentWindow) fr.contentWindow.postMessage({ type: 'pk-qcfg', cfg: cfg }, '*');
           } catch (eQC2) { }
+          /* 🎁 오늘의 추가 미션 보상(마리오 공격력 UP)을 마리오 화면에도 알려 준다 */
+          try {
+            const bi = (window.DAILY_BONUS && DAILY_BONUS.marioInfo) ? DAILY_BONUS.marioInfo() : { active: false };
+            if (fr.contentWindow) fr.contentWindow.postMessage({ type: 'pk-daily-bonus', bonus: bi }, '*');
+          } catch (eDBM) { }
         });
       };
       if (window.__MARIO_DOC) { mount(true); return; }
@@ -26703,6 +26774,21 @@ window.HERO3D = (function () {
     return id;
   }
 
+  /* 🎁 오늘의 추가 미션 보상 — 바이올렛 코인 +100개 (1일 1회 · appliedAt 으로 딱 한 번만 · 영구 유지) */
+  function applyDailyBonusCoin() {
+    if (!window.DAILY_BONUS) return false;
+    const b = DAILY_BONUS.pending('violet');
+    if (!b) return false;
+    const add = 100;
+    PS.coins = (PS.coins || 0) + add;
+    try { commit(); } catch (e) { }
+    try { if (window.CLOUD && CLOUD.push) CLOUD.push(); } catch (e) { }
+    try { DAILY_BONUS.markApplied({ coins: add }); } catch (e) { }
+    try { updateHUD(); } catch (e) { }
+    try { setTimeout(function () { try { toast('🎁 추가 미션 보상! 바이올렛 코인 +100개 획득!', 3600); } catch (e) { } }, 800); } catch (e) { }
+    return true;
+  }
+
   /* ── 시작 ── */
   function start(sid) {
     if (!S.gateUnlocked()) { UI.showGate(); try { UI.ldDone && UI.ldDone(true); } catch (eLd0) { } return; }   // 입장 코드 게이트
@@ -26715,6 +26801,7 @@ window.HERO3D = (function () {
     let sameAfterLoad = false;
     if (wasDirty && prevStr != null) { try { sameAfterLoad = (JSON.stringify(PS) === prevStr); } catch (ePS1) { sameAfterLoad = false; } }
     ensureMon();
+    try { applyDailyBonusCoin(); } catch (eDBV) { }
     if (!W.ready) { genWorld(); W.ready = true; }
     ensureWeather();
     const scr = $('#scr-battle');
@@ -30391,6 +30478,8 @@ window.HERO3D = (function () {
         },
         pending: 0
       };
+      /* 🎁 오늘의 추가 미션 보상 'AI 실수 유발 UP' — 당일 하루(오늘 날짜)만 상대 AI가 실수를 더 많이 한다 */
+      try { this.st.aiBonus = !!(this.st.mode === 'ai' && window.DAILY_BONUS && window.DAILY_BONUS.isActive('pz')); } catch (eDBz) { this.st.aiBonus = false; }
       /* 1:1 대전을 없앴으므로 친구 방이 열려 있어도 혼자(AI) 플레이한다. */
       this.st.items = Q.many(subject, 40, { tier: tier, tiers: tiers, hard: this.st.hard, hanjaLevel: S.state.hanjaLevel, gameId: 'puzzle' });
       this.st.next = this.makePiece(1);
@@ -30409,6 +30498,7 @@ window.HERO3D = (function () {
       this.nextItem();
       this.spawn();
       UI.go('puzzle');
+      if (this.st.aiBonus) { try { UI.toast('🎁 오늘의 보상 — AI 실수 유발 UP! 오늘 하루 상대 AI가 실수를 더 많이 해요', 3600); } catch (eDBt) { } }
       this.render();
       const self = this;
       /* 스토리: 층 시작 전 만담 컷신 → (건너뛰기 가능) → 배틀 */
@@ -31076,6 +31166,50 @@ window.HERO3D = (function () {
       if (ai.board.slice(0, COLS).some(function (v) { return v >= 0; })) this.gameOver('me');
     },
 
+    /* 🎁 당일 보상 'AI 실수 유발 UP' 수치 — 실수 확률 45% · 고르기 잡음 3배 · 머뭇거림 20% */
+    AI_BONUS: { mistakeRate: 0.45, noiseMul: 3, hesitate: 0.2 },
+    /* AI가 놓을 열 고르기 — 평소와 똑같은 점수 계산에, 보상이 켜진 날에는 실수(엉뚱한 열)와 큰 잡음을 더한다 */
+    aiPickX: function (heights, piece, smart, bonusAi) {
+      const aiBoard = (this.st && this.st.ai) ? this.st.ai.board : null;
+      const maxX = COLS - (piece.kind === 'tetro' ? 2 : 0);
+      if (bonusAi && Math.random() < this.AI_BONUS.mistakeRate) {
+        /* 실수 — 가장 높이 쌓인 곳 옆(1~2칸)에 엉뚱하게 떨어뜨린다 */
+        let worst = 0, wh = -1;
+        for (let x = 0; x < maxX; x++) if (heights[x] > wh) { wh = heights[x]; worst = x; }
+        const off = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+        return Math.max(0, Math.min(maxX - 1, worst + off));
+      }
+      let bestX = 2, bestScore = -1e9;
+      const noiseMul = bonusAi ? this.AI_BONUS.noiseMul : 1;
+      for (let x = 0; x < maxX; x++) {
+        let sc = -heights[x] * 1.2 + Math.random() * (smart === 0 ? 5 : smart === 1 ? 2 : .4) * noiseMul;
+        // 같은 색 이웃 보너스
+        if (piece.kind === 'puyo' && aiBoard) {
+          const bx = x, by = Math.min(ROWS - 1, heights[x] ? ROWS - heights[x] - 1 : ROWS - 1);
+          [[1, 0], [-1, 0], [0, 1]].forEach(function (d) {
+            const nx = bx + d[0], ny = by + d[1];
+            if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
+              const v = aiBoard[ny * COLS + nx];
+              if (v === piece.a || v === piece.b) sc += 1.6;
+            }
+          });
+        }
+        if (sc > bestScore) { bestScore = sc; bestX = x; }
+      }
+      return Math.max(0, Math.min(maxX - 1, bestX));
+    },
+    /* 검증용 — 보상 켬/끔에 따라 AI가 고른 열의 분포(높은 열을 고르는 비율)를 잰다 */
+    dailyBuffTest: function (bonusAi, heights, samples) {
+      const hs = heights || [0, 0, 0, 0, 5, 5];
+      const piece = { kind: 'puyo', a: 0, b: 1 };
+      const out = { bonusAi: !!bonusAi, samples: samples || 80, bad: 0, picks: [] };
+      let sum = 0;
+      for (let i = 0; i < out.samples; i++) { const x = this.aiPickX(hs, piece, 1, !!bonusAi); out.picks.push(x); sum += hs[x]; if (hs[x] >= 5) out.bad++; }
+      out.avgHeight = +(sum / out.samples).toFixed(2);
+      out.badRate = +(out.bad / out.samples).toFixed(2);
+      return out;
+    },
+
     /* ── AI 시뮬레이션 ───────────────────────────────── */
     aiStep: function () {
       const st = this.st;
@@ -31096,23 +31230,12 @@ window.HERO3D = (function () {
         for (let y = 0; y < ROWS; y++) if (ai.board[y * COLS + x] >= 0) { h = ROWS - y; break; }
         heights.push(h);
       }
-      let bestX = 2, bestScore = -1e9;
       const smart = DIFFS[st.diff].id;
-      for (let x = 0; x < COLS - (piece.kind === 'tetro' ? 2 : 0); x++) {
-        let sc = -heights[x] * 1.2 + Math.random() * (smart === 0 ? 5 : smart === 1 ? 2 : .4);
-        // 같은 색 이웃 보너스
-        if (piece.kind === 'puyo') {
-          const bx = x, by = Math.min(ROWS - 1, heights[x] ? ROWS - heights[x] - 1 : ROWS - 1);
-          [[1, 0], [-1, 0], [0, 1]].forEach(function (d) {
-            const nx = bx + d[0], ny = by + d[1] + (d[1] === 0 && heights[x] ? 0 : 0);
-            if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
-              const v = ai.board[ny * COLS + nx];
-              if (v === piece.a || v === piece.b) sc += 1.6;
-            }
-          });
-        }
-        if (sc > bestScore) { bestScore = sc; bestX = x; }
-      }
+      /* 🎁 추가 미션 보상 'AI 실수 유발 UP'(당일 하루): 가끔 머뭇거리고(다음 차례에 두기) 엉뚱한 열에 둔다 */
+      let bonusAi = false;
+      try { bonusAi = !!(st.aiBonus && window.DAILY_BONUS && window.DAILY_BONUS.isActive('pz')); } catch (eDBx) { bonusAi = false; }
+      if (bonusAi && Math.random() < this.AI_BONUS.hesitate) { st.ai.exprTimer = 500; st.msg = st.oppName + '이(가) 머뭇거려요…'; try { this.renderHud(); } catch (eDBh) { } return; }
+      const bestX = this.aiPickX(heights, piece, smart, bonusAi);
       piece.x = bestX; piece.y = piece.kind === 'tetro' ? 0 : 0;
       let g = 0;
       while (g++ < ROWS * 2) {
@@ -31193,6 +31316,8 @@ window.HERO3D = (function () {
         if (st.partyLeft <= 0) { st.partyLeft = 8000; this.spawnPartyItem(); }
       }
       st.smp = Math.min(st.smpMax, (st.smp || 0) + 0.35);
+      /* 🎁 AI 실수 유발 UP 은 당일 보상 — 날짜가 바뀌면 이 판에서도 저절로 꺼진다 */
+      if (st.mode === 'ai') { try { const _ab = !!(window.DAILY_BONUS && window.DAILY_BONUS.isActive('pz')); if (st.aiBonus !== _ab) st.aiBonus = _ab; } catch (eDBk) { } }
       this.render();
     },
 
@@ -31550,6 +31675,7 @@ window.HERO3D = (function () {
         '</div>' +
         '<div class="pz2-chips">' +
         '<span class="pz-chip rule-' + st.rule + '">' + esc(ruleInfo.full || ruleInfo.name) + '</span>' +
+        (st.aiBonus ? '<span class="pz-chip bonus">🎁 AI 실수 유발 UP</span>' : '') +
         (st.rule === 'swap' ? '<span class="pz-chip sw">' + (st.swapPhase === 'tetro' ? '◆ 테트리스 판' : '● 뿌요 판') + ' · ' + swapLeft + '초</span>' : '') +
         (st.rule === 'skill' ? '<span class="pz-chip">🛡️ 실드 ' + (st.shield || 0) + '</span>' : '') +
         (st.rule === 'party' ? '<span class="pz-chip">⭐ 보너스 · 💣 폭발 · 🪞 반사 · ⏩ 가속</span>' : '') +
@@ -70549,6 +70675,38 @@ window.ITEMART = (function () {
     } catch (e) { return ''; }
   }
 
+  /* 🎁 오늘의 추가 미션 보상 — 히든 레시피 1개 해금 (1일 1회 · appliedAt 으로 딱 한 번만 · 영구 유지)
+     아직 안 연 히든 레시피(요리 4×10 · 제작 11×10) 중 하나를 무작위로 엽니다.
+     이미 히든 레시피를 모두 모았으면 코인 +300 · 별조각 ×3 으로 대신해요. */
+  function applyDailyBonusRecipe() {
+    if (!window.DAILY_BONUS) return false;
+    const b = DAILY_BONUS.pending('poko');
+    if (!b) return false;
+    const pool = [];
+    try {
+      CAT.cookCats.forEach(function (c) { (CAT.cookHidden[c] || []).forEach(function (it) { if (!recipeOpen(it)) pool.push(it); }); });
+      CAT.craftCats.forEach(function (c) { (CAT.craftHidden[c] || []).forEach(function (it) { if (!recipeOpen(it)) pool.push(it); }); });
+    } catch (ePool) { }
+    if (pool.length) {
+      const it = pool[Math.floor(Math.random() * pool.length)];
+      hidRecipes().push(it.id);
+      saveState(); commitState();
+      try { if (window.CLOUD && CLOUD.push) CLOUD.push(); } catch (eC) { }
+      try { DAILY_BONUS.markApplied({ recipeId: it.id, recipeName: it.name, recipeIcon: it.icon || '✨', hidden: true }); } catch (eM) { }
+      try { updateHUD(); } catch (eH) { }
+      try { setTimeout(function () { try { toast('🎁 추가 미션 보상! 히든 레시피 「' + it.name + '」 해금!', 4200); } catch (e) { } }, 800); } catch (eT) { }
+      return true;
+    }
+    PS.coins = (PS.coins || 0) + 300;
+    try { addItem('별조각', '⭐', 3, { cat: '재료' }); } catch (eI) { }
+    saveState(); commitState();
+    try { if (window.CLOUD && CLOUD.push) CLOUD.push(); } catch (eC2) { }
+    try { DAILY_BONUS.markApplied({ fallback: true, coins: 300, items: '별조각×3' }); } catch (eM2) { }
+    try { updateHUD(); } catch (eH2) { }
+    try { setTimeout(function () { try { toast('🎁 추가 미션 보상! 히든 레시피를 모두 모았어요 — 대신 코인 +300 · 별조각 ×3!', 4200); } catch (e) { } }, 800); } catch (eT2) { }
+    return true;
+  }
+
   function open(sid) {
     /* 22차 — 저장하지 않고 나갔다가 다시 시작하면 직전 저장 파일 상태로 돌아간다.
        세계에 영향을 준 변경(다리·밭·놓은 물건·주민·채집 등)이 저장본과 다를 때만
@@ -70568,6 +70726,7 @@ window.ITEMART = (function () {
     if (window.STORE && !window.STORE.gateUnlocked()) { UI.showGate(); try { UI.ldDone && UI.ldDone(true); } catch (eLd0) { } return; }
     // 오늘 2시간을 다 썼으면 들어갈 수 없다(마스터 코드만 연장)
     if (window.STORE && window.STORE.timeUp()) { UI.showLocked(); try { UI.ldDone && UI.ldDone(true); } catch (eLd0) { } return; }
+    try { applyDailyBonusRecipe(); } catch (eDBP) { }
     if (!W.ready) { genWorld(); W.ready = true; applyTilled(); }
     ensureDaily();
     // 화면 전환

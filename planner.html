@@ -883,6 +883,46 @@ body.gate-open{overflow:hidden}
 .priority-note{border:1px dashed var(--brand-line);background:var(--brand-soft);border-radius:14px;padding:10px 13px;font-size:12px;font-weight:700;color:var(--ink-2);line-height:1.7;margin-bottom:12px}
 @media(max-width:760px){.period-grid{grid-template-columns:1fr}.period-form,.period-form.exam-form{grid-template-columns:1fr}}
 
+/* ═══════════ 🎁 오늘의 추가 미션 · 4게임 보상 (1일 1회) ═══════════ */
+.db-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1.5px dashed #ffcf70;background:linear-gradient(135deg,#fffaf0,#fff);border-radius:14px;padding:9px 12px;margin:8px 0;font-size:12.5px;font-weight:800;color:#7a5a12;line-height:1.5}
+.db-banner.claimed{border-style:solid;border-color:#bfe8d4;background:linear-gradient(135deg,#f0fcf7,#fff);color:#0b7a5c}
+.db-banner .db-open-btn{margin-left:auto;border:0;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:800;background:#f08c00;color:#fff;cursor:pointer;white-space:nowrap}
+.db-banner.claimed .db-open-btn{background:#0ca678}
+body.db-open{overflow:hidden}
+.db-pop{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(26,24,50,.56);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);overflow:auto}
+.db-pop[hidden]{display:none!important}
+.db-card{position:relative;width:min(440px,100%);max-height:calc(100dvh - 24px);overflow:auto;border-radius:24px;padding:22px 16px 16px;text-align:center;background:linear-gradient(165deg,#fffdf6,#f1fbf6 56%,#edf5ff);border:1.5px solid #ffe2a0;box-shadow:0 18px 50px -12px rgba(40,30,80,.45)}
+.db-close{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #e6dcc2;font-size:15px;font-weight:900;color:#8a7a5e;cursor:pointer;line-height:1}
+.db-ico{font-size:40px;line-height:1}
+.db-card h2{margin:6px 0 4px;font-size:20px;letter-spacing:-.02em;color:#1c2532}
+.db-sub{margin:0 0 12px;font-size:12.5px;font-weight:700;color:#6b7a8c;line-height:1.6}
+.db-missions{display:grid;gap:8px;text-align:left;margin-bottom:12px}
+.db-mis{display:flex;align-items:center;gap:9px;border:1.5px solid #e6e0f5;background:#fff;border-radius:14px;padding:9px 10px}
+.db-mis.done{border-color:#8fd6bf;background:#ecfaf4}
+.db-mis .em{font-size:22px;flex:0 0 auto}
+.db-mis .tx{flex:1;min-width:0}
+.db-mis .tx b{display:block;font-size:13.5px;color:#26324a}
+.db-mis .tx small{display:block;font-size:11.5px;font-weight:700;color:#74839a}
+.db-mis .go{border:0;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:800;background:#3b5bdb;color:#fff;cursor:pointer;white-space:nowrap}
+.db-mis.done .go{background:#0ca678}
+.db-rewards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.db-rw{display:flex;flex-direction:column;align-items:center;gap:4px;border:1.5px solid #e6dcf5;background:#fff;border-radius:16px;padding:12px 6px;cursor:pointer;text-align:center;box-shadow:0 3px 0 #ece6d8;transition:transform .1s,border-color .1s}
+.db-rw:hover{border-color:#7b6cf0;transform:translateY(-1px)}
+.db-rw:active{transform:translateY(2px);box-shadow:none}
+.db-rw .em{font-size:26px;line-height:1.1}
+.db-rw b{font-size:13.5px;color:#26324a}
+.db-rw .rw{font-size:12px;font-weight:800;color:#5f3dc4;line-height:1.35}
+.db-rw .kp{font-size:10.5px;font-weight:800;color:#9a7b2e;background:#fff5d9;border-radius:99px;padding:2px 8px}
+.db-rw .kp.one{color:#0b7a5c;background:#e3f9f1}
+.db-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.db-btn{border:1px solid #dcd5ea;background:#fff;color:#26324a;border-radius:12px;padding:10px 15px;font-size:13.5px;font-weight:800;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.db-btn.primary{background:#3b5bdb;border-color:#3b5bdb;color:#fff}
+.db-done-box{border:1.5px solid #ffe0a1;background:#fffaf0;border-radius:16px;padding:14px 12px;margin-bottom:12px}
+.db-done-box .rw{font-size:14.5px;font-weight:900;color:#5f3dc4;line-height:1.45}
+.db-done-box .ds{font-size:12.5px;font-weight:700;color:#6b7a8c;margin-top:5px;line-height:1.6}
+@media(max-width:360px){ .db-card{padding:20px 12px 14px} .db-rw b{font-size:12.5px} }
+@media print{ .db-banner,#dayBonus,.db-pop{display:none!important} }
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#eef4ff">
@@ -1019,6 +1059,7 @@ body.gate-open{overflow:hidden}
       </div>
       <div id="dayHeader"></div>
       <div id="gameGate" class="no-print"></div>
+      <div id="dayBonus" class="no-print"></div>
       <div id="dayTasks"></div>
       <div class="panel no-print" id="dayTimer"></div>
       <div class="memo-box">
@@ -1223,6 +1264,7 @@ body.gate-open{overflow:hidden}
     </div>
   </div>
 </div>
+<div id="dbPop" class="db-pop" role="dialog" aria-modal="true" aria-labelledby="dbPopTitle" hidden><div class="db-card" id="dbCard"></div></div>
 <div id="infoPopup" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
   <div class="ip-card">
     <button type="button" class="ip-close" data-act="close-info" aria-label="닫기">✕</button>
@@ -2799,6 +2841,7 @@ function syncStudyMissions(opts){
   });
   const joined = map.size > 0 || flags.essay || flags.phone || flags.videoCount > 0;
   const complete = (() => { const st = dayStats(plan, today); return !!(st.total && st.pct >= 100); })();
+  try { dailyBonusAfterChange({ noAuto:true }); } catch(e) {}
   if (!newly.length) return { checked:0, complete, joined };
   try{ refreshWeakAutoTasks(); }catch(e){}
   save();
@@ -2807,7 +2850,11 @@ function syncStudyMissions(opts){
     const names = [...new Set(newly.map(t => t.subject))];
     toast(`공부 아지트 기록으로 오늘 미션 ${newly.length}개(${names.join('·')})를 자동으로 체크했어요! ✅`, 'ok');
   }
-  if (complete){ celebrateDay(); showGatePopup({ auto:true }); }
+  if (complete){
+    celebrateDay();
+    const gshown = showGatePopup({ auto:true });
+    if (!gshown) setTimeout(function(){ try{ dailyBonusAutoShow(); }catch(e){} }, 600);
+  }
   return { checked:newly.length, complete, joined };
 }
 function scheduleSyncStudyMissions(opts){
@@ -2853,7 +2900,231 @@ function hideGatePopup(){
   if (pop) pop.classList.remove('show');
   document.body.classList.remove('gate-open');
   gatePopupDismissed = true;
+  /* 입장 코드 팝업을 닫으면 오늘의 추가 미션 팝업을 이어서 보여 줍니다(하루 한 번). */
+  setTimeout(function(){ try{ dailyBonusAutoShow(); }catch(e){} }, 260);
 }
+
+/* ═══════════════ 🎁 오늘의 추가 미션 · 4게임 보상 (1일 1회) ═══════════════
+   · 오늘의 필수 미션(100%)을 마치면 게임 입장 코드는 그대로 열립니다. 그와 별개로
+     '오늘의 추가 미션'(단어장 5단어 · 동영상 1편 · 독서·논술 1편 중 1개)을 하면
+     바이올렛 · 포코피아 · 뿌요&테트리스 · 마리오 별빛왕국 중 원하는 보상 1개를
+     고를 수 있어요(하루 1회 · 다음 날 새로 시작).
+   · 저장: pk.dailyBonus.v1 — 같은 사이트 공용 localStorage(공부 아지트·게임 랜드가 함께 읽음). */
+var DB_KEY = 'pk.dailyBonus.v1';
+var DB_GAMES = [
+  { id:'violet', icon:'⚡', name:'바이올렛', reward:'코인 +100개 추가', keep:'영구 보관', type:'violetCoin',
+    label:'⚡ 바이올렛 · 코인 +100개 추가', desc:'바이올렛에 들어가면 코인 100개가 바로 들어가요!' },
+  { id:'poko', icon:'🌴', name:'포코피아', reward:'히든 레시피 1개 해금', keep:'영구 보관', type:'pokoRecipe',
+    label:'🌴 포코피아 · 히든 레시피 1개 해금', desc:'포코피아에 들어가면 히든 레시피 1개가 열려요!' },
+  { id:'pz', icon:'🧩', name:'뿌요&테트리스', reward:'AI 실수 유발 UP', keep:'오늘 하루', type:'pzAiMistake',
+    label:'🧩 뿌요&테트리스 · AI 실수 유발 UP', desc:'오늘 하루 뿌요&테트리스 AI가 실수를 더 많이 해요!' },
+  { id:'mario', icon:'🍄', name:'마리오 별빛왕국', reward:'공격력 UP +30%', keep:'오늘 하루', type:'marioAtk',
+    label:'🍄 마리오 별빛왕국 · 공격력 UP +30%', desc:'오늘 하루 마리오의 공격 피해가 30% 올라가요!' }
+];
+var DB_MISSIONS = [
+  { id:'words', icon:'📘', name:'단어장(영어)', goal:'오늘 5단어 완성', doneLabel:'📘 단어장(영어) 오늘 5단어 완성!', btn:'단어장 가기', tab:'words' },
+  { id:'videos', icon:'📺', name:'동영상 1편', goal:'끝까지 시청', doneLabel:'📺 동영상 1편 시청 완료!', btn:'동영상 보기', tab:'videos' },
+  { id:'essay', icon:'✍️', name:'독서·논술', goal:'1편 완성', doneLabel:'✍️ 독서·논술 1편 완료!', btn:'독서·논술', tab:'reading' }
+];
+function dbTodayKST(){ try{ return new Date(Date.now()+9*3600*1000).toISOString().slice(0,10); }catch(e){ return todayISO(); } }
+function dbNowIso(){ try{ return new Date().toISOString(); }catch(e){ return ''; } }
+function dbGameById(id){ for(var i=0;i<DB_GAMES.length;i++){ if(DB_GAMES[i].id===id) return DB_GAMES[i]; } return null; }
+function dbMissionById(id){ for(var i=0;i<DB_MISSIONS.length;i++){ if(DB_MISSIONS[i].id===id) return DB_MISSIONS[i]; } return null; }
+function dbBlank(day){ return { v:1, date:day, missionDone:false, missionKind:'', missionAt:'', missionLabel:'', claimed:false, game:'', rewardType:'', rewardLabel:'', claimedAt:'', appliedAt:'', detail:{}, introAutoAt:'', rewardAutoAt:'', dismissedAt:'' }; }
+function dbRead(){
+  var day=dbTodayKST(), o=null;
+  try{ o=JSON.parse(localStorage.getItem(DB_KEY)||'null'); }catch(e){ o=null; }
+  if(!o || typeof o!=='object' || o.date!==day) return dbBlank(day);
+  if(!o.detail || typeof o.detail!=='object') o.detail={};
+  return o;
+}
+function dbWrite(o){ try{ localStorage.setItem(DB_KEY, JSON.stringify(o)); }catch(e){} return o; }
+function dbShareToday(){
+  try{ var db=readStudyShare(); var arr=db.days[dbTodayKST()]; return Array.isArray(arr)?arr:[]; }catch(e){ return []; }
+}
+function dbWordsStatus(){
+  var day=dbTodayKST(), o=null, out={done:false, cur:0, total:5};
+  try{ o=JSON.parse(localStorage.getItem('studykr.wordsDaily.v1')||'null'); }catch(e){ o=null; }
+  if(!o || typeof o!=='object' || o.day!==day || !Array.isArray(o.sets) || !o.sets.length) return out;
+  var best=0, total=5;
+  o.sets.forEach(function(set){
+    if(!set || !Array.isArray(set.words) || !set.words.length) return;
+    var prog=set.prog||{}, done=0;
+    set.words.forEach(function(it){
+      var k=String(it.w||'').toLowerCase(), p=prog[k];
+      if(!p) return;
+      var wr=Array.isArray(p.w) && p.w.length>=5 && p.w[0] && p.w[1] && p.w[2] && p.w[3] && p.w[4];
+      if(wr && p.s && p.m) done++;
+    });
+    total=set.words.length;
+    if(done>=total) out.done=true;
+    if(done>best) best=done;
+  });
+  out.total=total; out.cur=out.done?total:best;
+  return out;
+}
+function dbExtraStatus(){
+  var arr=dbShareToday(), vid={}, vn=0, essay=false;
+  arr.forEach(function(c){
+    if(!c) return;
+    if(c.kind==='video'){ var k=String(c.label||c.id||'video'); if(!vid[k]){ vid[k]=1; vn++; } }
+    if(c.kind==='essay') essay=true;
+  });
+  return { words:dbWordsStatus(), videos:{done:vn>=1, n:vn}, essay:{done:essay} };
+}
+function dbFirstDoneKind(st){
+  if(st.words && st.words.done) return 'words';
+  if(st.videos && st.videos.done) return 'videos';
+  if(st.essay && st.essay.done) return 'essay';
+  return '';
+}
+function dbRequiredDone(){
+  try{ return !!todayGateStats().complete; }catch(e){ return false; }
+}
+function dbMissionProgText(m, st){
+  var s=(st||{})[m.id]||{};
+  if(s.done) return '✅ 완료! 이제 보상을 골라요';
+  if(m.id==='words') return '진행 '+(s.cur||0)+'/'+(s.total||5)+'단어';
+  if(m.id==='videos') return '진행 '+(s.n||0)+'/1편';
+  return '아직 완료 전';
+}
+function dbBannerHtml(){
+  var b=dbRead(), st=dbExtraStatus();
+  if(b.claimed){
+    var g=dbGameById(b.game);
+    return '<div class="db-banner claimed" id="dbBanner"><span>🎁 오늘의 보상 수령 완료 · '+esc(g?g.label:b.rewardLabel||'오늘의 보상')+'</span><button type="button" class="db-open-btn" data-db="open">보기</button></div>';
+  }
+  if(b.missionDone){
+    return '<div class="db-banner" id="dbBanner"><span>🎁 추가 미션 완료! 원하는 보상 1개를 골라 주세요</span><button type="button" class="db-open-btn" data-db="open">보상 고르기</button></div>';
+  }
+  if(!dbRequiredDone()) return '';
+  return '<div class="db-banner" id="dbBanner"><span>🎁 오늘의 추가 미션 도전? 단어장 5단어 · 동영상 1편 · 독서·논술 중 1개만 하면 4게임 보상!</span><button type="button" class="db-open-btn" data-db="open">도전하기</button></div>';
+}
+function dailyBonusRenderDaySlot(){
+  var el=document.getElementById('dayBonus'); if(!el) return;
+  var h=dbBannerHtml(); el.innerHTML=h; el.hidden=!h;
+}
+function dailyBonusRenderBanner(){
+  dailyBonusRenderDaySlot();
+  try{ renderGameBanners(); }catch(e){}
+}
+function dbRenderPop(){
+  var card=$('#dbCard'); if(!card) return;
+  var b=dbRead(), st=dbExtraStatus(), html='';
+  var closeBtn='<button type="button" class="db-close" data-db="close" aria-label="닫기">✕</button>';
+  if(b.claimed){
+    var g=dbGameById(b.game);
+    html+=closeBtn+'<div class="db-ico" aria-hidden="true">🎁</div>'+
+      '<h2 id="dbPopTitle">오늘의 보상 수령 완료!</h2>'+
+      '<p class="db-sub">오늘의 추가 미션 보상은 하루에 한 번이에요.<br>내일 또 도전해서 새 보상을 받아요!</p>'+
+      '<div class="db-done-box"><div class="rw">'+esc(g?g.label:b.rewardLabel||'오늘의 보상')+'</div>'+
+      '<div class="ds">'+esc(g?g.desc:'')+'<br>'+(b.appliedAt?'✅ 게임에 적용됐어요!':'게임에 들어가면 바로 적용돼요.')+'</div></div>'+
+      '<div class="db-acts"><a class="db-btn primary" href="./game.html">🎮 게임 열기</a><button type="button" class="db-btn" data-db="close">닫기</button></div>';
+  } else if(b.missionDone){
+    html+=closeBtn+'<div class="db-ico" aria-hidden="true">🎉</div>'+
+      '<h2 id="dbPopTitle">추가 미션 완료!</h2>'+
+      '<p class="db-sub">'+esc(b.missionLabel||'추가 미션 완료!')+'<br>원하는 보상 <b>1개</b>를 골라요! (오늘 하루 한 번)</p>'+
+      '<div class="db-rewards">';
+    DB_GAMES.forEach(function(g){
+      html+='<button type="button" class="db-rw" data-db="claim" data-game="'+g.id+'">'+
+        '<span class="em" aria-hidden="true">'+g.icon+'</span><b>'+esc(g.name)+'</b>'+
+        '<span class="rw">'+esc(g.reward)+'</span><span class="kp'+(g.keep==='영구 보관'?'':' one')+'">'+esc(g.keep)+'</span></button>';
+    });
+    html+='</div><div class="db-acts"><button type="button" class="db-btn" data-db="close">나중에 고를게요</button></div>';
+  } else {
+    html+=closeBtn+'<div class="db-ico" aria-hidden="true">🎁</div>'+
+      '<h2 id="dbPopTitle">오늘의 추가 미션 도전?</h2>'+
+      '<p class="db-sub">오늘 필수 학습은 모두 끝났어요! 아래 추가 미션 중 <b>1개</b>만 하면<br>4게임 중 원하는 보상 <b>1개</b>를 받아요.</p>'+
+      '<div class="db-missions">';
+    DB_MISSIONS.forEach(function(m){
+      var done=!!((st[m.id]||{}).done);
+      html+='<div class="db-mis'+(done?' done':'')+'"><span class="em" aria-hidden="true">'+m.icon+'</span>'+
+        '<div class="tx"><b>'+esc(m.name)+'</b><small>'+esc(m.goal)+' · '+esc(dbMissionProgText(m, st))+'</small></div>'+
+        '<button type="button" class="go" data-db="go" data-tab="'+m.tab+'">'+esc(m.btn)+'</button></div>';
+    });
+    html+='</div><div class="db-acts"><button type="button" class="db-btn" data-db="close">다음에 할게요</button>'+
+      '<a class="db-btn primary" href="./game.html">🎮 게임 열기</a></div>';
+  }
+  card.innerHTML=html;
+}
+function dbOpen(){
+  var pop=$('#dbPop'); if(!pop) return;
+  dbRenderPop();
+  pop.hidden=false;
+  try{ document.body.classList.add('db-open'); }catch(e){}
+  var b=dbRead();
+  if(!b.claimed && b.missionDone && !b.rewardAutoAt){ b.rewardAutoAt=dbNowIso(); dbWrite(b); }
+}
+function dbClose(){
+  var pop=$('#dbPop'); if(!pop) return;
+  pop.hidden=true;
+  try{ document.body.classList.remove('db-open'); }catch(e){}
+  dailyBonusRenderBanner();
+}
+function dbClaim(gameId){
+  var b=dbRead(), g=dbGameById(gameId);
+  if(!g || b.claimed) return false;
+  if(!b.missionDone){
+    var st=dbExtraStatus(), kind=dbFirstDoneKind(st);
+    if(!kind) return false;
+    var mm=dbMissionById(kind);
+    b.missionDone=true; b.missionKind=kind; b.missionAt=dbNowIso(); b.missionLabel=mm?mm.doneLabel:'';
+  }
+  b.claimed=true; b.game=g.id; b.rewardType=g.type; b.rewardLabel=g.label;
+  b.claimedAt=dbNowIso(); b.appliedAt=''; b.detail={};
+  dbWrite(b);
+  dbRenderPop();
+  dailyBonusRenderBanner();
+  try{ toast('🎁 '+g.reward+' 보상 선택 완료! '+(g.keep==='영구 보관'?'게임에 들어가면 바로 받아요.':'오늘 하루 적용돼요.'), 'ok'); }catch(e){}
+  try{ if(window.STUDY_SYNC && STUDY_SYNC.requestPush) STUDY_SYNC.requestPush({source:'dailyBonus', reason:'claim', weeklyFn:(typeof weeklyForSync==='function'?weeklyForSync:null)}); }catch(e){}
+  return true;
+}
+function dailyBonusAutoShow(){
+  var b=dbRead();
+  if(b.claimed) return false;
+  if(b.missionDone){
+    if(b.rewardAutoAt) return false;
+    b.rewardAutoAt=dbNowIso(); dbWrite(b); dbOpen(); return true;
+  }
+  if(!dbRequiredDone()) return false;
+  if(b.introAutoAt) return false;
+  b.introAutoAt=dbNowIso(); dbWrite(b); dbOpen(); return true;
+}
+function dailyBonusAfterChange(opts){
+  opts=opts||{};
+  var b=dbRead(), st=dbExtraStatus(), changed=false;
+  if(!b.missionDone){
+    var kind=dbFirstDoneKind(st);
+    if(kind){
+      var mm=dbMissionById(kind);
+      b.missionDone=true; b.missionKind=kind; b.missionAt=dbNowIso(); b.missionLabel=mm?mm.doneLabel:'';
+      dbWrite(b); changed=true;
+    }
+  }
+  dailyBonusRenderBanner();
+  if(opts.noAuto) return changed;
+  if(!b.claimed){
+    if(b.missionDone){
+      if(!b.rewardAutoAt){ b.rewardAutoAt=dbNowIso(); dbWrite(b); dbOpen(); }
+    } else if(dbRequiredDone()){
+      if(!b.introAutoAt){ b.introAutoAt=dbNowIso(); dbWrite(b); dbOpen(); }
+    }
+  }
+  return changed;
+}
+function dailyBonusAct(el){
+  if(!el) return;
+  var act=el.getAttribute('data-db');
+  if(act==='open'){ dbOpen(); }
+  else if(act==='close'){ dbClose(); }
+  else if(act==='claim'){ dbClaim(el.getAttribute('data-game')); }
+  else if(act==='go'){
+    var tab=el.getAttribute('data-tab')||'';
+    dbClose();
+    if(tab) location.href='./study.html?tab='+encodeURIComponent(tab);
+  }
+}
+window.DAILY_BONUS_UI = { read:dbRead, claim:dbClaim, extra:dbExtraStatus, requiredDone:dbRequiredDone, open:dbOpen, close:dbClose, afterChange:dailyBonusAfterChange, autoShow:dailyBonusAutoShow };
 
 /* =========================================================================
    5. 렌더링
@@ -4209,6 +4480,7 @@ function renderDay(keepMemo){
   try{ const eb=examBannerHtml(); if(eb) $('#dayHeader').insertAdjacentHTML('beforeend', eb); }catch(e){}
   $('#dayTasks').innerHTML = taskListHtml(st.tasks, plan, { emptyText: '오늘은 미션이 없어요 🌤️' }) + (date === todayISO() ? studyLinkHintHtml() : '');
   renderGameGate(date, st);
+  try{ dailyBonusRenderDaySlot(); }catch(e){}
   if (keepMemo !== false){
     $('#memoInput').value = state.memos[date] || '';
   }
@@ -4294,7 +4566,8 @@ function renderGameBanners(){
     title:`오늘(${fmtShort(tg.today)}) 미션 100% 완료! 게임 입장 코드:`,
     sub:'‘재민이와 리코와 로드의 모험’을 열 때 이 코드를 넣어 주세요.'
   }) : '';
-  $$('#gameBannerMonth, #gameBannerWeek').forEach(slot => { slot.innerHTML = html; });
+  const dbHtml = (function(){ try{ return dbBannerHtml(); }catch(e){ return ''; } })();
+  $$('#gameBannerMonth, #gameBannerWeek').forEach(slot => { slot.innerHTML = html + dbHtml; });
 }
 function copyGameCode(code){
   const done = () => toast('게임 입장 코드를 복사했어요 🎮', 'ok');
@@ -5494,6 +5767,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('#modal').classList.contains('show')) closeModal(false);
   if (e.key === 'Escape' && $('#gatePopup') && $('#gatePopup').classList.contains('show')) hideGatePopup();
   if (e.key === 'Escape' && $('#infoPopup') && $('#infoPopup').classList.contains('show')) closeInfo();
+  if (e.key === 'Escape' && $('#dbPop') && !$('#dbPop').hidden) dbClose();
   if (e.key === 'Enter' && e.target && e.target.id === 'couponLabel'){
     e.preventDefault();
     const v = e.target.value;
@@ -5547,9 +5821,20 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', () => scheduleSyncStudyMissions({ toast:false }));
 window.addEventListener('storage', (e) => {
   if (e.key === 'studykr_v2'){ if (refreshWeakAutoTasks()){ save(); refreshStudyViews(); } return; }
+  if (e.key === DB_KEY || e.key === 'studykr.wordsDaily.v1'){ try{ dailyBonusRenderBanner(); }catch(e2){} return; }
   if (e.key !== STUDY_SHARE_KEY) return;
   scheduleSyncStudyMissions({ toast:true });
 });
+
+document.addEventListener('click', (e) => {
+  const dbEl = e.target.closest('[data-db]');
+  if (dbEl) dailyBonusAct(dbEl);
+});
+(function(){
+  const pop = document.getElementById('dbPop');
+  if (!pop) return;
+  pop.addEventListener('click', (e) => { if (e.target === pop) dbClose(); });
+})();
 
 /* 팝업 바깥을 누르면 닫기 */
 (function(){
@@ -5598,7 +5883,10 @@ function init(){
   else if (dayWasStale) toast(`오늘(${fmtShort(todayISO())}) 날짜로 맞췄어요. 오늘 미션을 확인해 보세요!`, 'ok');
   else if (!synced.checked) toast('안녕하세요! 학년·학기·월을 고르면 오늘의 미션이 준비돼요 🦉', 'ok');
   /* 오늘 미션을 100% 마쳤다면 게임 입장 코드 팝업을 바로 보여 줍니다. */
-  if (todayGateStats().complete) setTimeout(() => showGatePopup(), 450);
+  try{ dailyBonusAfterChange({noAuto:true}); }catch(e){}
+  if (todayGateStats().complete) setTimeout(() => { const sh = showGatePopup(); if (!sh) setTimeout(() => { try{ dailyBonusAutoShow(); }catch(e){} }, 500); }, 450);
+  else setTimeout(() => { try{ dailyBonusAutoShow(); }catch(e){} }, 800);
+  try{ dailyBonusRenderBanner(); }catch(e){}
 }
 init();
 </script>
