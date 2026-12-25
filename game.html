@@ -4889,6 +4889,29 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
   .pzsubj-card{height:100%;box-sizing:border-box}
   .sw-grid.subj-grid{grid-auto-rows:1fr}
   .sw-grid.subj-grid .sw-tile{height:100%}
+  /* 2026-12-25 — 리코와 로드 홈 과목 선택(전과목 섞기 + 7과목 = 8개): 가로·세로 어느 화면에서도 4개 × 2줄 고정 */
+  .sw-grid.subj-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;grid-auto-rows:1fr}
+  .sw-grid.subj-grid .sw-tile{min-width:0;width:100%;min-height:112px;height:100%;box-sizing:border-box;padding:9px 8px 8px;border-radius:16px}
+  .sw-grid.subj-grid .sw-tile .em{margin-bottom:auto;font-size:22px}
+  .sw-grid.subj-grid .sw-tile .sx{gap:3px}
+  .sw-grid.subj-grid .sw-tile .sx .c{width:26px;height:26px;border-radius:9px;font-size:13px;letter-spacing:-.3px}
+  .sw-grid.subj-grid .sw-tile .sx.g3{grid-template-columns:repeat(3,auto);gap:2px}
+  .sw-grid.subj-grid .sw-tile .sx.g3 .c{width:13px;height:13px;border-radius:4px;font-size:8px}
+  .sw-grid.subj-grid .sw-tile .nm{font-size:12.5px;line-height:1.15;letter-spacing:-.5px;word-break:keep-all}
+  .sw-grid.subj-grid .sw-tile .mt{font-size:9px;line-height:1.25;word-break:keep-all}
+  .sw-grid.subj-grid .sw-tile .best{font-size:8.5px;padding:2px 5px;margin-top:4px;white-space:nowrap}
+  @media (min-width:600px){
+    .sw-grid.subj-grid{gap:10px}
+    .sw-grid.subj-grid .sw-tile{min-height:148px;padding:11px 10px 10px;border-radius:20px}
+    .sw-grid.subj-grid .sw-tile .em{font-size:26px}
+    .sw-grid.subj-grid .sw-tile .sx{gap:4px}
+    .sw-grid.subj-grid .sw-tile .sx .c{width:30px;height:30px;font-size:15px}
+    .sw-grid.subj-grid .sw-tile .sx.g3{gap:2px}
+    .sw-grid.subj-grid .sw-tile .sx.g3 .c{width:15px;height:15px;font-size:9px}
+    .sw-grid.subj-grid .sw-tile .nm{font-size:15px;letter-spacing:-.4px}
+    .sw-grid.subj-grid .sw-tile .mt{font-size:10.5px}
+    .sw-grid.subj-grid .sw-tile .best{font-size:9.5px;padding:2px 7px}
+  }
   .sw-tile.mix{background:linear-gradient(135deg,#A96BFF 0%,#6B5CFF 38%,#3B5FD9 70%,#1E4E9E 100%)}
   .sw-tile.soc{background:linear-gradient(135deg,#8C9CF0,#5A6CC4 55%,#3A4690)}
   .home-hl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -43013,6 +43036,37 @@ window.GLBCHAR = (function () {
     } catch (e2) { }
     return null;
   }
+  /* 2026-12-25 — 막힌 개체의 중심·겹침 한계거리(lim)를 함께 돌려준다.
+     주인공이 포켓몬과 겹쳤을 때 '빠져나갈 방향'을 계산하는 데 쓴다. */
+  function pokoEntHit(x, z, skip, moverR) {
+    const MR = (moverR != null && moverR > 0) ? moverR : PLAYER_R;
+    let best = null, bd = 1e9;
+    function test(rec, px, pz, r) {
+      const ddx = x - px, ddz = z - pz, d = Math.hypot(ddx, ddz), lim = MR + r;
+      if (d < lim && d < bd) { bd = d; best = { rec: rec, x: px, z: pz, d: d, lim: lim, r: r, dx: ddx, dz: ddz }; }
+    }
+    try {
+      for (let i = 0; i < npcObjs.length; i++) {
+        const n = npcObjs[i];
+        if (!n || !n.obj || n === skip) continue;
+        if (n.kind === 'villager') { try { if (buddyOn(n)) continue; } catch (eB) { } }
+        const o = n.obj.position;
+        test(n, o.x, o.z, pokoEntRadius(n.obj));
+      }
+    } catch (e1) { }
+    try {
+      for (let i = 0; i < wilds.length; i++) {
+        const w = wilds[i];
+        if (!w || w === skip) continue;
+        if (skip && skip.wild === w) continue;
+        if (w.obj && w.obj.visible === false) continue;
+        if (w.resident && w.ref && skip && w.ref === skip) continue;
+        const px = (w.obj ? w.obj.position.x : w.pos.x), pz = (w.obj ? w.obj.position.z : w.pos.z);
+        test(w, px, pz, pokoEntRadius(w.obj));
+      }
+    } catch (e2) { }
+    return best;
+  }
   /* ══════════ 93차 — 메인섬·서브섬 모든 자연물(나무·바위·서브섬 자연물) 충돌 ══════════
      공간 해시(8칸 격자)로 가까운 것만 검사한다. 채집으로 숨겨지면(gone 상태) 즉시 통과 가능. */
   let POKO_NAT = { t: 0, sig: '', grid: new Map(), count: 0, lens: null };
@@ -43080,6 +43134,21 @@ window.GLBCHAR = (function () {
   function pokoEntBlockStep(w, nx, nz) {
     /* 94차 — 움직이는 포켓몬 자신의 몸집(이미지 크기 비례 반지름)으로 부딪힘을 잰다 */
     const mr = pokoEntRadius(w && w.obj);
+    /* 2026-12-25 — 움직이는 포켓몬·NPC·일꾼은 주인공에게 걸어 들어오지 못한다.
+       (전에는 주인공만 포켓몬에게 막히고 포켓몬은 주인공을 그냥 통과해 겹칠 수 있었고,
+        겹친 뒤에는 주인공이 어느 방향으로도 못 움직여 그 자리에 멈췄다.)
+       이미 겹쳐 있으면 멀어지는 방향으로만 움직일 수 있게 해 준다. */
+    try {
+      if (typeof P !== 'undefined' && P && P.pos && !(typeof VOYAGING !== 'undefined' && VOYAGING && VOYAGING.on)) {
+        const oPos = (w && w.obj && w.obj.position) ? w.obj.position : null;
+        const fx0 = oPos ? oPos.x : ((w && w.pos && w.pos.x != null) ? w.pos.x : P.pos.x);
+        const fz0 = oPos ? oPos.z : ((w && w.pos && w.pos.z != null) ? w.pos.z : P.pos.z);
+        const limP = mr + PLAYER_R + 0.04;
+        const dNew = Math.hypot(nx - P.pos.x, nz - P.pos.z);
+        const dCur = Math.hypot(fx0 - P.pos.x, fz0 - P.pos.z);
+        if (dNew < limP && dNew <= dCur + 0.001) return true;
+      }
+    } catch (eP25) { }
     if (!pokoEntBlocked(nx, nz, w, mr)) return false;
     try {
       const fx = (w && w.pos && w.pos.x != null) ? w.pos.x : (w && w.obj ? w.obj.position.x : null);
@@ -43183,11 +43252,81 @@ window.GLBCHAR = (function () {
     }
     return { x: x, z: z };
   }
+  /* 2026-12-25 — 설 자리가 벽·물·포켓몬 어디에도 막히지 않았는지(끼임 탈출 지점 찾기용) */
+  function pokoSpotFree(x, z) {
+    if (wallNear(x, z)) return false;
+    if (!dryGround(x, z)) return false;
+    if (pokoEntBlocked(x, z, null)) return false;
+    return true;
+  }
+  /* 2026-12-25 — (x,z)를 막고 있는 원형 장애물(포켓몬·NPC·나무·바위·가구·분수대·석판)의 중심 */
+  function pokoCircleBlock(x, z) {
+    try { const e = pokoEntHit(x, z, null); if (e) return { x: e.x, z: e.z, r: e.lim, kind: 'ent' }; } catch (e0) { }
+    try { const nh = pokoNatHit(x, z); if (nh) return { x: nh.x, z: nh.z, r: nh.r, kind: 'nat' }; } catch (e1) { }
+    try {
+      const pc = pokoPlaceCols();
+      for (let i = 0; i < pc.length; i++) { const c = pc[i]; if (Math.hypot(x - c.x, z - c.z) < c.r) return { x: c.x, z: c.z, r: c.r, kind: 'placed' }; }
+    } catch (e2) { }
+    try {
+      if (W.circles) for (let i = 0; i < W.circles.length; i++) { const c = W.circles[i]; if (Math.hypot(x - c.x, z - c.z) < c.r + 0.22) return { x: c.x, z: c.z, r: c.r, kind: 'circle' }; }
+    } catch (e3) { }
+    try {
+      if (typeof SLABS !== 'undefined' && SLABS && SLABS.length) for (let i = 0; i < SLABS.length; i++) { const sl = SLABS[i]; if (sl && Math.hypot(x - sl.x, z - sl.z) < 0.88) return { x: sl.x, z: sl.z, r: 0.88, kind: 'slab' }; }
+    } catch (e4) { }
+    return null;
+  }
+  /* 2026-12-25 — 벽이나 포켓몬에게 완전히 끼여 어느 방향도 못 갈 때 가장 가까운 빈 곳으로 꺼낸다(안전장치) */
+  function pokoUnwedge() {
+    if (INT.open || VOYAGING.on || P.sitOn) return false;
+    if (!wallNear(P.pos.x, P.pos.z) && !pokoEntBlocked(P.pos.x, P.pos.z, null)) return false;
+    /* canWalk 기준으로 16방향(0.25칸·0.5칸) 중 한 곳이라도 갈 수 있으면 끼인 게 아니다(입력·미끄러짐으로 빠져나갈 수 있음) */
+    const steps0 = [0.25, 0.5];
+    for (let si = 0; si < steps0.length; si++) {
+      for (let k = 0; k < 16; k++) {
+        const ang = k / 16 * Math.PI * 2;
+        const tx = P.pos.x + Math.cos(ang) * steps0[si], tz = P.pos.z + Math.sin(ang) * steps0[si];
+        if (canWalk(P.pos.x, P.pos.z, tx, tz)) return false;
+      }
+    }
+    const h0 = W.hAt(P.pos.x, P.pos.z);
+    for (let r = 0.6; r <= 10; r += 0.4) {
+      for (let a = 0; a < 16; a++) {
+        const ang = a / 16 * Math.PI * 2;
+        const nx = P.pos.x + Math.cos(ang) * r, nz = P.pos.z + Math.sin(ang) * r;
+        if (pokoSpotFree(nx, nz) && Math.abs(W.hAt(nx, nz) - h0) <= 0.9) {
+          P.pos.x = nx; P.pos.z = nz; P.vx = 0; P.vz = 0; P.target = null;
+          try { camPos.x = nx; camPos.z = nz; } catch (eC) { }
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  /* 2026-12-25 — 겹침 해소(separation): 포켓몬·NPC 원 안에 들어가 있으면 가장 가까운 원 바깥으로 부드럽게 밀려난다 */
+  function pokoSepTick(dt) {
+    if (INT.open || VOYAGING.on || P.sitOn) return;
+    /* 직접 이동 중에는 밀려남을 멈춘다 — 입력한 방향으로 그대로 빠져나가게(canWalk 탈출 허용이 맡는다) */
+    if (Math.hypot(P.vx || 0, P.vz || 0) > 0.25) return;
+    const hit = pokoEntHit(P.pos.x, P.pos.z, null);
+    if (!hit) return;
+    const d = hit.d;
+    let ux, uz;
+    if (d > 0.001) { ux = hit.dx / d; uz = hit.dz / d; }
+    else { ux = -(P.dir.x || 1); uz = -(P.dir.z || 0); const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
+    const need = hit.lim - d;
+    const step = Math.min(need + 0.02, Math.max(2.4, need * 6) * dt);
+    const tx = P.pos.x + ux * step, tz = P.pos.z + uz * step;
+    if (!wallNear(tx, tz)) { P.pos.x = tx; P.pos.z = tz; }
+  }
   function unstick() {
     if (INT.open) return;
-    if (!wallNear(P.pos.x, P.pos.z)) return;
-    const s = freeSpot(P.pos.x, P.pos.z);
-    P.pos.x = s.x; P.pos.z = s.z; P.vx = 0; P.vz = 0; P.target = null;
+    if (wallNear(P.pos.x, P.pos.z)) {
+      const s = freeSpot(P.pos.x, P.pos.z);
+      P.pos.x = s.x; P.pos.z = s.z; P.vx = 0; P.vz = 0; P.target = null;
+      return;
+    }
+    /* 2026-12-25 — 포켓몬·NPC와 겹쳐 끼인 경우에도 안전하게 빠져나온다 */
+    if (pokoEntBlocked(P.pos.x, P.pos.z, null)) pokoUnwedge();
   }
   /* 벽(건물)은 두께가 있으므로 몸 반지름만큼 미리 막는다 — 옹면으로 비집고 들어가기 방지 */
   function wallNear(x, z, r) {
@@ -43270,7 +43409,11 @@ window.GLBCHAR = (function () {
       return false;
     }
     /* 92차 — 야외 NPC·포켓몬도 몸으로 통과하지 못한다(따라다니는 단짝은 제외) */
-    if (pokoEntBlocked(nx, nz, null)) return false;
+    if (pokoEntBlocked(nx, nz, null)) {
+      /* 2026-12-25 — 이미 포켓몬·NPC와 겹쳐 있으면(놀라서·대화 중 걸어 들어온 경우 등) 벽과 같은 원칙으로
+         빠져나올 수 있게 허용한다. 겹침이 풀리면 다시 막는다. */
+      if (!pokoEntBlocked(P.pos.x, P.pos.z, null)) return false;
+    }
     /* ── 물·강·바다·서브섬 이동 규칙 ──
        · 윗 호수·폭포·강(바다와 맞닿는 경계까지): 입수 불가 — 걸어 들어가기·수영·수상이동·잠수 모두 차단, 낚시만.
          (폭포오르기 기술로만 폭포를 거슬러 오르내릴 수 있다)
@@ -43363,15 +43506,21 @@ window.GLBCHAR = (function () {
     /* 40차 — 가구 위에 앉아/누워 있는 동안에는 밀려나지 않는다(가구 타일이 막혀 있어도) */
     if (!P.sitOn) unstick();
     if (P.actionCd > 0) P.actionCd -= dt;
+    /* 2026-12-25 — 포켓몬과 겹쳐 버린 경우 조용히 밀려나 겹침을 푼다 */
+    if (!P.sitOn) { try { pokoSepTick(dt); } catch (eSep) { } }
+    /* 2026-12-25 — 대화창이 떠 있는 동안에는 이동 입력을 받지 않는다(대화창 뒤에서 주인공이 미끄러져
+       엉뚱한 곳으로 가거나 포켓몬과 겹치던 문제). 닫히는 즉시 다음 프레임부터 바로 움직인다. */
+    const dlgOpen = !!dlgEl;
     /* 조이스틱 > 키보드 > 화면 탭 순서(카메라가 보는 방향 기준) */
-    let jx = JOY ? JOY.x : 0, jy = JOY ? JOY.y : 0;
-    const kx = (KEYS.right ? 1 : 0) - (KEYS.left ? 1 : 0);
-    const kz = (KEYS.down ? 1 : 0) - (KEYS.up ? 1 : 0);
+    let jx = (JOY && !dlgOpen) ? JOY.x : 0, jy = (JOY && !dlgOpen) ? JOY.y : 0;
+    const kx = dlgOpen ? 0 : ((KEYS.right ? 1 : 0) - (KEYS.left ? 1 : 0));
+    const kz = dlgOpen ? 0 : ((KEYS.down ? 1 : 0) - (KEYS.up ? 1 : 0));
     if (kx || kz) { jx = kx; jy = kz; }
     let mag = Math.min(1, Math.hypot(jx, jy));
     let dirX = 0, dirZ = 0;
     if (mag > 0.07) {
       P.target = null;
+      P.talkPending = null;   /* 2026-12-25 — 직접 이동을 시작하면 '다가가서 말 걸기' 예약은 취소(엉뚱한 자동 대화 방지) */
       const yaw = LOOK.yaw;
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
       const rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -43403,11 +43552,28 @@ window.GLBCHAR = (function () {
       const dx = nx - P.pos.x, dz = nz - P.pos.z;
       const dist = Math.hypot(dx, dz);
       const steps = Math.min(14, Math.max(1, Math.ceil(dist / 0.12)));
+      const oneStep = dist / steps;
       for (let i = 0; i < steps; i++) {
         const tx = P.pos.x + dx / steps, tz = P.pos.z + dz / steps;
         if (canWalk(P.pos.x, P.pos.z, tx, tz)) { P.pos.x = tx; P.pos.z = tz; continue; }
         if (canWalk(P.pos.x, P.pos.z, tx, P.pos.z)) { P.pos.x = tx; P.vz = 0; continue; }
         if (canWalk(P.pos.x, P.pos.z, P.pos.x, tz)) { P.pos.z = tz; P.vx = 0; continue; }
+        /* 2026-12-25 — 원형 장애물(포켓몬·NPC·나무·가구)에 비스듬히 막히면 접선 방향으로 미끄러진다.
+           (x·z 축만 보고 멈추면 대각선으로 다가간 주인공이 그 자리에 딱 붙어 멈춘 것처럼 느껴졌다) */
+        const circ = pokoCircleBlock(tx, tz);
+        if (circ) {
+          let ux = tx - circ.x, uz = tz - circ.z; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+          let tanx = -uz, tanz = ux;
+          if (tanx * dx + tanz * dz < 0) { tanx = -tanx; tanz = -tanz; }
+          const sl = Math.max(oneStep, 0.04);
+          const sx = P.pos.x + tanx * sl, sz = P.pos.z + tanz * sl;
+          if (canWalk(P.pos.x, P.pos.z, sx, sz)) {
+            P.pos.x = sx; P.pos.z = sz;
+            const into = P.vx * ux + P.vz * uz;
+            if (into < 0) { P.vx -= into * ux; P.vz -= into * uz; }
+            continue;
+          }
+        }
         P.vx = 0; P.vz = 0; P.target = null;
         break;
       }
@@ -70533,6 +70699,10 @@ window.ITEMART = (function () {
   }
   function showDialog(title, bodyHtml, actions) {
     if (dlgEl) { closeDialog(true); if (window.NAV) window.NAV.popView(true); }
+    /* 2026-12-25 — 대화가 열리면 조이스틱·이동키를 안전하게 놓는다(대화 뒤에서 계속 걷거나
+       터치가 남아 닫은 뒤 먹통처럼 보이던 문제 방지) */
+    try { if (JOY && JOY.reset) JOY.reset(); } catch (eJ1) { }
+    try { KEYS.up = 0; KEYS.down = 0; KEYS.left = 0; KEYS.right = 0; } catch (eK1) { }
     dlgEl = el('div', 'p3-dialog');
     dlgEl.innerHTML = '<div class="dlg-card"><h3>' + title + '</h3><div class="dlg-body">' + bodyHtml + '</div><div class="dlg-acts"></div></div>';
     dlgEl.userData = { openedAt: Date.now() };
@@ -70557,6 +70727,9 @@ window.ITEMART = (function () {
     try { if (window.CRY) CRY.talkStop(); } catch (e) { }
     if (dlgEl && dlgEl.parentNode) dlgEl.parentNode.removeChild(dlgEl);
     dlgEl = null;
+    /* 2026-12-25 — 닫는 순간 남아 있을 수 있는 이동 입력을 한 번 더 정리해 바로 걸을 수 있게 */
+    try { if (JOY && JOY.reset) JOY.reset(); } catch (eJ2) { }
+    try { KEYS.up = 0; KEYS.down = 0; KEYS.left = 0; KEYS.right = 0; } catch (eK2) { }
     if (!quiet && window.NAV) window.NAV.popView();
   }
 
