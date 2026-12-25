@@ -1677,6 +1677,17 @@ body.sv-fs-lock{overflow:hidden}
 .vw-write-row.bad .vw-write-in{border-color:#ff9b9b;color:#c92a2a}
 .vw-write-in[readonly]{background:transparent;border-color:transparent;box-shadow:none}
 .vw-mark{flex:0 0 auto;width:22px;text-align:center;font-size:18px;font-weight:900;color:#0ca678}
+.vw-write-row.lock .vw-write-n{background:#f0eef8;color:#a8a4bd}
+.vw-write-row.lock .vw-write-in{background:#f7f6fb;border-color:#e6e2f4;color:#a8a4bd;cursor:not-allowed}
+.vw-write-row.lock .vw-write-in::placeholder{color:#b3afc7}
+.vw-write-row.lock .vw-mark{font-size:13px;color:#b3afc7}
+.vw-speak-status{display:none;margin-top:10px;font-size:13.5px;font-weight:800;padding:9px 11px;border-radius:11px;text-align:center;line-height:1.4}
+.vw-speak-status.playing,.vw-speak-status.talk{display:block}
+.vw-speak-status.playing{background:#eef2ff;color:#364fc7;border:1px solid #c7d2fe}
+.vw-speak-status.talk{background:#e9f9f2;color:#077a58;border:1px solid #bfe8da}
+.vw-follow-tip{margin-top:8px;text-align:center;font-size:13px;font-weight:800;color:#5f3dc4;background:#f6f3ff;border:1px dashed #cfc6f5;border-radius:11px;padding:8px 10px}
+.vw-words-hidden{display:flex;justify-content:center;align-items:center;gap:5px;font-size:12.5px;font-weight:800;color:#6b5fb5;background:#f6f3ff;border:1px dashed #cfc6f5;border-radius:11px;padding:7px 10px;margin-bottom:10px}
+.vw-words-hidden b{color:#5f3dc4}
 .vw-feedback{margin-top:10px;font-size:13px;font-weight:700;padding:8px 10px;border-radius:10px}
 .vw-feedback.ok{background:#e6f7f1;color:#077a58;border:1px solid #bfe8da}
 .vw-feedback.bad{background:#fff0f0;color:#b02525;border:1px solid #ffc9c9}
@@ -3747,12 +3758,12 @@ function closeModal(){
 var TABS=[
   {id:'summary', name:'단원별 핵심요약', icon:'📖'},
   {id:'video',   name:'강의',             icon:'🎬'},
-  {id:'words',   name:'단어장(영어)',     icon:'📘'},
   {id:'exam',    name:'시험',             icon:'📝'},
   {id:'wrong',   name:'오답노트',         icon:'📌'},
   {id:'reading', name:'독서&사설&논술',   icon:'✍️'},
   {id:'phone',   name:'영어전화',         icon:'📞'},
   {id:'videos',  name:'동영상',           icon:'📺'},
+  {id:'words',   name:'단어장(영어)',     icon:'📘'},
   {id:'dict',    name:'사전',             icon:'🔍'},
   {id:'cards',   name:'배움카드',         icon:'🎒'},
   {id:'solution',name:'풀이해설',         icon:'✅'}
@@ -3761,7 +3772,7 @@ var TABS=[
 var TAB_ALIAS={lecture:'video', read:'reading', call:'phone', sol:'solution'};
 function normalizeTabId(id){ id=String(id||''); return TAB_ALIAS[id]||id; }
 /* ── 탭 메뉴(3줄 · 5칸씩) 접기/펼치기 ──────────
-   접었을 때는 1~5번(단원별 핵심요약·강의·단어장(영어)·시험·오답노트)만,
+   접었을 때는 1~5번(단원별 핵심요약·강의·시험·오답노트·독서&사설&논술)만,
    펼치면 6~11번까지 2줄을 더해 3줄로 보인다. 선택은 브라우저에 기억해 둔다. */
 var TABS_OPEN=false;
 var TABS_FOLD_KEY='studykr_tabs_fold';
@@ -3852,7 +3863,7 @@ function renderTabs(){
   if(tg){
     tg.setAttribute('aria-expanded', TABS_OPEN?'true':'false');
     tg.setAttribute('aria-controls','tabRowB tabRowC');
-    tg.setAttribute('title', TABS_OPEN?'6~11번 탭까지 모두 접어요':'6번 독서&사설&논술~11번 풀이해설까지 펼쳐요');
+    tg.setAttribute('title', TABS_OPEN?'6~11번 탭까지 모두 접어요':'6번 영어전화~11번 풀이해설까지 펼쳐요');
     tg.innerHTML=TABS_OPEN?'▴ 탭 메뉴 접기':'▾ 탭 메뉴 펼치기 <span class="tiny">· 6개 더</span>';
   }
 }
@@ -4718,12 +4729,12 @@ function openGuideModal(){
   var rows = [
     ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. <b>60초 이상 보면서 끝까지 스크롤</b>하고 <b>미니 확인 퀴즈</b>까지 통과하면 「✅ 이 단원 요약 마쳤어요」가 켜져요.'],
     ['🎬 ② 강의', 'AI 선생님의 칠판 강의를 <b>도입 → 핵심 원리 → 단계별 예제 → 확인 퀴즈 → 음성 해설</b> 5단계로 들어요. <b>1.0배속 이하로 끝까지 듣고 확인 퀴즈</b>를 풀어야 완료돼요. 진행바에서 이전·재생·다음·음소거·속도를 조절할 수 있어요.'],
-    ['📘 ③ 단어장(영어)', '하루 5단어를 골라 <b>① 단어 카드·발음 → ② 5번 쓰기 → ③ 철자 순서 → ④ 뜻 맞추기</b>로 연습해요. 영어 오답노트에서 틀린 낱말을 먼저 고르고, 모자라면 지금 학년 영어 어휘에서 채워요.'],
-    ['📝 ④ 시험', '과목·범위·난이도와 <b>시험 모드</b>를 고르고 「시험지 만들기」를 누르세요. <b>일반 모드</b>는 시간 제한이 없고 빈칸이 있으면 제출되지 않아요. <b>제한시간 모드</b>는 학년별 시간이 흐르고 00:00이 되면 자동 마감돼요. 같은 문제는 14일간 다시 나오지 않아요.'],
-    ['📌 ⑤ 오답노트', '틀린 문제를 모아 7일 뒤 다시 풀고, 「오늘의 오답 시험지 만들기」·「전체 오답으로 시험지」로 오답 시험지를 만들 수 있어요.'],
-    ['✍️ ⑥ 독서&사설&논술', '<b>사설·기사 읽기</b>와 <b>무료 e북</b>에서 읽고, 논술을 쓰면 첨삭을 받아요.'],
-    ['📞 ⑦ 영어전화', '학년별 회화 시나리오를 골라 전화 통화처럼 연습해요. 상대 이름·말하기 속도·한국어 해석을 정할 수 있어요.'],
-    ['📺 ⑧ 동영상', '학년과 주제로 골라 영상을 봐요. 영어 음성 영상은 영상 아래에서 <b>한글 자막과 핵심 요약</b>을 바로 볼 수 있어요.'],
+    ['📝 ③ 시험', '과목·범위·난이도와 <b>시험 모드</b>를 고르고 「시험지 만들기」를 누르세요. <b>일반 모드</b>는 시간 제한이 없고 빈칸이 있으면 제출되지 않아요. <b>제한시간 모드</b>는 학년별 시간이 흐르고 00:00이 되면 자동 마감돼요. 같은 문제는 14일간 다시 나오지 않아요.'],
+    ['📌 ④ 오답노트', '틀린 문제를 모아 7일 뒤 다시 풀고, 「오늘의 오답 시험지 만들기」·「전체 오답으로 시험지」로 오답 시험지를 만들 수 있어요.'],
+    ['✍️ ⑤ 독서&사설&논술', '<b>사설·기사 읽기</b>와 <b>무료 e북</b>에서 읽고, 논술을 쓰면 첨삭을 받아요.'],
+    ['📞 ⑥ 영어전화', '학년별 회화 시나리오를 골라 전화 통화처럼 연습해요. 상대 이름·말하기 속도·한국어 해석을 정할 수 있어요.'],
+    ['📺 ⑦ 동영상', '학년과 주제로 골라 영상을 봐요. 영어 음성 영상은 영상 아래에서 <b>한글 자막과 핵심 요약</b>을 바로 볼 수 있어요.'],
+    ['📘 ⑧ 단어장(영어)', '하루 5단어를 골라 <b>① 단어 카드·발음 → ② 5번 쓰기 → ③ 철자 순서 → ④ 뜻 맞추기</b>로 연습해요. 영어 오답노트에서 틀린 낱말을 먼저 고르고, 모자라면 지금 학년 영어 어휘에서 채워요.'],
     ['🔍 ⑨ 사전', '국어·영어·한자·외국어·줄임말을 찾고 예문 해석과 발음 듣기, 관련어를 봐요. 사진으로 단어 찾기와 단어 추가도 있어요.'],
     ['🎒 ⑩ 배움카드', '역사·과학·수학·우리말·영어를 카드로 정리해 두었어요.'],
     ['✅ ⑪ 풀이해설', '<b>마스터 코드</b>를 넣으면 열리는 잠금 탭이에요. 문항별 핵심 개념·단계별 풀이·오답 선지 이유를 볼 수 있어요.']
@@ -12818,7 +12829,7 @@ function startPhoneMic(v, sc, target){
   }catch(e){ toast('마이크를 시작하지 못했어요. 입력창으로 연습해 주세요.'); }
 }
 
-/* ═══════════════ 탭 3. 단어장(영어) ═══════════════
+/* ═══════════════ 탭 8. 단어장(영어) ═══════════════
    · 하루 5단어: 영어 오답노트에서 틀린 낱말을 먼저 고르고(최근·반복 오답 가중),
      모자라면 지금 학년 영어 어휘(문제은행)에서 중복 없이 채운다.
    · 저장: localStorage[lsGet('studykr.wordsDaily.v1')] — 날짜(KST)·학년이 바뀌면 새로 시작.
@@ -13208,15 +13219,21 @@ function renderWords(body) {
       '<span class="vw-mini-pill' + (cnt.meaning >= cnt.total ? ' on' : '') + '" id="vwMiniMeaning">✅ 뜻 맞추기 ' + cnt.meaning + '/' + cnt.total + '</span>' +
     '</div></div>';
 
-  html += '<div class="vw-words no-print" role="tablist" aria-label="오늘의 5단어 목록">';
-  set.words.forEach(function (x, idx) {
-    var d = vwWordDone(vwProgOf(set, x.w));
-    html += '<button type="button" class="vw-word' + (idx === v.i ? ' on' : '') + (d ? ' done' : '') + '" data-vw-i="' + idx + '" aria-pressed="' + (idx === v.i ? 'true' : 'false') + '">' +
-      '<span class="vw-word-no">' + (idx + 1) + '</span><span class="vw-word-w" lang="en">' + esc(x.w) + '</span>' +
-      '<span class="vw-word-b ' + (x.src === 'wrong' ? 'wrong' : 'grade') + '">' + (x.src === 'wrong' ? '📌 오답 복습' : '학년 어휘') + '</span>' +
-      (d ? '<span class="vw-word-ok">✓</span>' : '') + '</button>';
-  });
-  html += '</div>';
+  if (v.step !== 2) {
+    html += '<div class="vw-words no-print" role="tablist" aria-label="오늘의 5단어 목록">';
+    set.words.forEach(function (x, idx) {
+      var d = vwWordDone(vwProgOf(set, x.w));
+      html += '<button type="button" class="vw-word' + (idx === v.i ? ' on' : '') + (d ? ' done' : '') + '" data-vw-i="' + idx + '" aria-pressed="' + (idx === v.i ? 'true' : 'false') + '">' +
+        '<span class="vw-word-no">' + (idx + 1) + '</span><span class="vw-word-w" lang="en">' + esc(x.w) + '</span>' +
+        '<span class="vw-word-b ' + (x.src === 'wrong' ? 'wrong' : 'grade') + '">' + (x.src === 'wrong' ? '📌 오답 복습' : '학년 어휘') + '</span>' +
+        (d ? '<span class="vw-word-ok">✓</span>' : '') + '</button>';
+    });
+    html += '</div>';
+  } else {
+    /* ③ 철자 순서 단계: 위쪽 5단어 목록의 정답 철자가 보이지 않게 목록을 숨기고 몇 번째 단어인지만 보여 준다 */
+    html += '<div class="vw-words-hidden no-print" role="status" aria-label="철자 순서 단계 · ' + (v.i + 1) + ' / ' + set.words.length + '번째 단어">' +
+      '<span aria-hidden="true">🙈</span><span>철자 순서 단계 · <b>' + (v.i + 1) + '</b> / ' + set.words.length + '번째 단어</span></div>';
+  }
 
   var stepNames = ['① 단어 카드', '② 5번 쓰기', '③ 철자 순서', '④ 뜻 맞추기'];
   var stepDone = [false, vwWriteDone(prog), !!prog.s, !!prog.m];
@@ -13235,22 +13252,27 @@ function renderWords(body) {
       '<div class="vw-meaning">' + esc(it.m) + '</div>' +
       (it.ex ? '<div class="vw-ex">📝 예문: ' + esc(it.ex) + '</div>' : '<div class="vw-ex">🔤 글자 수: ' + it.w.length + '글자</div>') +
       '<div class="row vw-actions"><button type="button" class="btn primary" id="btnVwSpeak">🔊 발음 듣기</button></div>' +
+      '<div class="vw-follow-tip">🗣️ 소리를 듣고 큰 소리로 따라 말해 보세요!</div>' +
       '<div class="vw-tip small muted">발음을 듣고 ② 5번 쓰기 → ③ 철자 순서 → ④ 뜻 맞추기 순서로 연습해요.</div>' +
       '</div>';
   } else if (v.step === 1) {
     var drafts = v.write[it.w] || [];
+    var curK = 0; while (curK < VW_WRITE_N && prog.w[curK]) curK++;
     html += '<div class="vw-panel">' +
       '<div class="vw-panel-title">✍️ <b lang="en">' + esc(it.w) + '</b> 5번 쓰기</div>' +
-      '<div class="vw-panel-sub small muted">뜻: ' + esc(it.m) + ' · 대소문자는 상관없어요 · 한 칸씩 직접 써 보세요.</div>' +
+      '<div class="vw-panel-sub small muted">뜻: ' + esc(it.m) + ' · 한 칸 맞게 쓸 때마다 발음을 한 번 들려줘요 · 큰 소리로 따라 말하며 써 보세요.</div>' +
       '<div class="vw-write-rows">';
     for (k = 0; k < VW_WRITE_N; k++) {
       var wok = !!prog.w[k];
-      html += '<div class="vw-write-row' + (wok ? ' ok' : '') + '" data-vw-row="' + k + '">' +
+      var wlock = !wok && k > curK;
+      html += '<div class="vw-write-row' + (wok ? ' ok' : '') + (wlock ? ' lock' : '') + '" data-vw-row="' + k + '">' +
         '<span class="vw-write-n">' + (k + 1) + '</span>' +
-        '<input type="text" class="vw-write-in" data-vw-write="' + k + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="여기에 써 보세요" aria-label="' + (k + 1) + '번째 쓰기" value="' + esc(wok ? it.w : (drafts[k] || '')) + '"' + (wok ? ' readonly' : '') + '>' +
-        '<span class="vw-mark" aria-hidden="true">' + (wok ? '✓' : '') + '</span></div>';
+        '<input type="text" class="vw-write-in" data-vw-write="' + k + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' + (wlock ? '앞 칸을 먼저 써 보세요' : '여기에 써 보세요') + '" aria-label="' + (k + 1) + '번째 쓰기" value="' + esc(wok ? it.w : (drafts[k] || '')) + '"' + (wok ? ' readonly' : '') + (wlock ? ' disabled' : '') + '>' +
+        '<span class="vw-mark" aria-hidden="true">' + (wok ? '✓' : (wlock ? '🔒' : '')) + '</span></div>';
     }
-    html += '</div><div class="vw-feedback' + (vwWriteDone(prog) ? ' ok' : '') + '" id="vwWriteMsg">' + (vwWriteDone(prog) ? '✓ 5번 모두 맞게 썼어요! 이제 ③ 철자 순서로 가 볼까요?' : '') + '</div></div>';
+    html += '</div>' +
+      '<div class="vw-speak-status" id="vwSpeakStatus" aria-live="polite"></div>' +
+      '<div class="vw-feedback' + (vwWriteDone(prog) ? ' ok' : '') + '" id="vwWriteMsg">' + (vwWriteDone(prog) ? '✓ 5번 모두 맞게 썼어요! 이제 ③ 철자 순서로 가 볼까요?' : '') + '</div></div>';
   } else if (v.step === 2) {
     var sp = v.spell[it.w] || (v.spell[it.w] = { placed: [], res: '' });
     if (!Array.isArray(sp.placed)) sp.placed = [];
@@ -13258,7 +13280,7 @@ function renderWords(body) {
     var joined = placed.map(function (x) { return it.tiles[x]; }).join('');
     var scls = (placed.length >= L ? (joined === it.w ? ' ok' : ' bad') : '');
     html += '<div class="vw-panel">' +
-      '<div class="vw-panel-title">🔤 <b lang="en">' + esc(it.w) + '</b> 철자 순서 맞추기</div>' +
+      '<div class="vw-panel-title">🔤 철자 순서 맞추기</div>' +
       '<div class="vw-panel-sub small muted">알파벳 타일을 차례대로 눌러 낱말을 완성해요 · 뜻: ' + esc(it.m) + '</div>' +
       '<div class="vw-slots' + scls + '" aria-label="완성한 철자">';
     for (k = 0; k < L; k++) html += '<span class="vw-slot' + (placed[k] != null ? ' filled' : '') + '">' + (placed[k] != null ? esc(it.tiles[placed[k]]) : '') + '</span>';
@@ -13268,7 +13290,7 @@ function renderWords(body) {
       html += '<button type="button" class="vw-tile' + (used ? ' used' : '') + '" data-vw-tile="' + ti + '"' + (used || prog.s ? ' disabled' : '') + ' aria-label="알파벳 ' + esc(ch) + '">' + esc(ch) + '</button>';
     });
     html += '</div>';
-    if (prog.s || (placed.length >= L && joined === it.w)) html += '<div class="vw-feedback ok" id="vwSpellMsg">✅ 정답! <b lang="en">' + esc(it.w) + '</b> 철자를 완성했어요.</div>';
+    if (prog.s || (placed.length >= L && joined === it.w)) html += '<div class="vw-feedback ok" id="vwSpellMsg">✅ 정답! 철자를 완성했어요.</div>';
     else if (placed.length >= L) html += '<div class="vw-feedback bad" id="vwSpellMsg">❌ 순서가 달라요. ⌫ 하나 지우기로 지우고 다시 놓아 보세요.</div>';
     html += '<div class="vw-spell-tools no-print">' +
       '<button type="button" class="btn sm" id="btnVwUndo"' + (placed.length && !prog.s ? '' : ' disabled') + '>⌫ 하나 지우기</button>' +
@@ -13315,6 +13337,58 @@ function renderWords(body) {
 
   body.innerHTML = html;
   vwBind(body, v, store, set, it, prog);
+}
+
+/* ② 5번 쓰기 — 칸을 맞게 쓸 때마다 그 낱말 발음을 한 번 들려주고, 발음이 끝나면 다음 칸을 연다.
+   TTS 미지원·오류는 500ms, onend 가 오지 않는 기기(안드로이드·웹뷰)는 2000ms 뒤 다음 칸을 연다 — 절대 막히지 않게. */
+var VW_WRITE_TTS_TIMEOUT = 2000;
+var VW_WRITE_TTS_FAILWAIT = 500;
+var VW_SPEAK_GATE = { token: 0, timer: null, followTimer: null };
+function vwWriteSpeakGate(body, v, store, set, it, prog, n, onAllDone) {
+  var token = ++VW_SPEAK_GATE.token;
+  if (VW_SPEAK_GATE.timer) { clearTimeout(VW_SPEAK_GATE.timer); VW_SPEAK_GATE.timer = null; }
+  if (VW_SPEAK_GATE.followTimer) { clearTimeout(VW_SPEAK_GATE.followTimer); VW_SPEAK_GATE.followTimer = null; }
+  var panel = body.querySelector('.vw-panel');
+  var status = $('#vwSpeakStatus', body);
+  var done = false;
+  function finish() {
+    if (done || token !== VW_SPEAK_GATE.token) return;
+    done = true;
+    if (VW_SPEAK_GATE.timer) { clearTimeout(VW_SPEAK_GATE.timer); VW_SPEAK_GATE.timer = null; }
+    if (!panel || !panel.isConnected) return;   /* 화면을 옮겨 갔으면 이전 화면은 건드리지 않는다 */
+    if (n >= VW_WRITE_N - 1) {
+      if (status) { status.className = 'vw-speak-status'; status.textContent = ''; }
+      if (typeof onAllDone === 'function') { try { onAllDone(); } catch (e) { } }
+      return;
+    }
+    var nx = panel.querySelector('[data-vw-write="' + (n + 1) + '"]');
+    if (nx) {
+      nx.disabled = false;
+      var rw = nx.closest('.vw-write-row'); if (rw) rw.classList.remove('lock');
+      var pm = nx.parentNode ? nx.parentNode.querySelector('.vw-mark') : null; if (pm) pm.textContent = '';
+      try { nx.focus(); } catch (e) { }
+    }
+    if (status) { status.className = 'vw-speak-status talk'; status.textContent = '🗣️ 방금 따라 말했나요? 다음 칸에 써 보세요!'; }
+    VW_SPEAK_GATE.followTimer = setTimeout(function () {
+      VW_SPEAK_GATE.followTimer = null;
+      if (token !== VW_SPEAK_GATE.token || !panel || !panel.isConnected) return;
+      var st = $('#vwSpeakStatus', body);
+      if (st && st.className.indexOf('talk') >= 0) { st.className = 'vw-speak-status'; st.textContent = ''; }
+    }, 4000);
+  }
+  if (status) { status.className = 'vw-speak-status playing'; status.textContent = '🔊 발음을 들으며 큰 소리로 따라 말해 보세요!'; }
+  var began = false;
+  try {
+    began = safeSpeak(it.w, {
+      lang: 'en-US', rate: 0.9, pitch: 1.0, report: false,
+      onend: function () { finish(); },
+      onfail: function () { finish(); }
+    });
+  } catch (e) { began = false; }
+  VW_SPEAK_GATE.timer = setTimeout(function () {
+    VW_SPEAK_GATE.timer = null;
+    finish();
+  }, began ? VW_WRITE_TTS_TIMEOUT : VW_WRITE_TTS_FAILWAIT);
 }
 
 function vwSpellPlace(body, v, store, set, it, prog, sp, ti) {
@@ -13370,17 +13444,15 @@ function vwBind(body, v, store, set, it, prog) {
         inp.readOnly = true;
         if (row) { row.classList.add('ok'); row.classList.remove('bad'); var mk = row.querySelector('.vw-mark'); if (mk) mk.textContent = '✓'; }
         vwSyncProgressDom(store, set, v.i, prog);
-        if (vwWriteDone(prog)) {
-          v.write[it.w] = [];
-          vwSave(store);
+        var wAll = vwWriteDone(prog);
+        if (wAll) v.write[it.w] = [];
+        vwSave(store);
+        if (msg) { msg.className = 'vw-feedback ok'; msg.textContent = '✓ ' + inp.value.trim() + ' 맞아요! (' + vwWriteCount(prog) + '/5)'; }
+        /* 이 칸을 맞게 쓴 낱말의 발음을 한 번 들려주고, 발음이 끝나면 다음 칸을 연다 */
+        vwWriteSpeakGate(body, v, store, set, it, prog, n, wAll ? function () {
           try { toast('✍️ 5번 쓰기 완료!', 1800); } catch (e) { }
           vwAfterMark(store, set, v);
-        } else {
-          vwSave(store);
-          if (msg) { msg.className = 'vw-feedback ok'; msg.textContent = '✓ ' + inp.value.trim() + ' 맞아요! (' + vwWriteCount(prog) + '/5)'; }
-          var next = wi[n + 1];
-          if (next && !next.readOnly) { try { next.focus(); } catch (e) { } }
-        }
+        } : null);
       } else {
         var full = inp.value.trim().length >= it.w.length;
         if (row) { row.classList.toggle('bad', full); row.classList.remove('ok'); var mk2 = row.querySelector('.vw-mark'); if (mk2) mk2.textContent = ''; }
