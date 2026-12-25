@@ -2795,27 +2795,39 @@ body {
 .pz-floor.done { border-color: rgba(120,240,170,.45); }
 .pz-floor.locked { opacity: .45; }
 
-/* 만담 컷신 */
+/* 만담 컷신 — 2026-12-25: 폰·태블릿(세로/가로)에서 배경과 캐릭터가 잘리지 않게
+   · 배경은 430×932 그림 전체를 contain 으로 다 보여 주고, 남는 양옆은 같은 그림을 흐리게 깔아 채운다
+   · 캐릭터는 전신 그림을 contain(밑변 정렬)으로 온전히 보여 주고, 말할 때만 살짝 키운다
+   · 대화창은 화면 아래에 흐름 배치 → 캐릭터는 그 위 무대 안에서만 그려져 얼굴·몸이 가려지지 않는다 */
 .pz2-cine { position: absolute; inset: 0; z-index: 60; max-width: 430px; margin: 0 auto; overflow: hidden;
+  display: flex; flex-direction: column; background: #0A1024;
   animation: cineIn .28s ease-out; }
 .pz2-cine.out { animation: cineOut .22s ease-in forwards; }
 @keyframes cineIn { 0% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes cineOut { 0% { opacity: 1; } 100% { opacity: 0; } }
-.cine-bg { position: absolute; inset: 0; background-size: cover; background-position: 50% 40%; }
-.cine-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4,8,22,.40), rgba(4,8,22,.15) 45%, rgba(4,8,22,.92)); }
-.cine-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 12px; }
+.cine-amb { position: absolute; inset: -8%; background-size: cover; background-position: 50% 40%;
+  filter: blur(18px) brightness(.5) saturate(1.15); transform: scale(1.06); pointer-events: none; }
+.cine-bg { position: absolute; inset: 0; background-size: contain; background-repeat: no-repeat; background-position: 50% 100%;
+  pointer-events: none; }
+.cine-shade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(4,8,22,.40), rgba(4,8,22,0) 24%, rgba(4,8,22,.08) 56%, rgba(4,8,22,.78) 88%, rgba(4,8,22,.94)); }
+.cine-top { position: relative; z-index: 3; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 12px 12px 0; }
 .cine-top .tag { padding: 4px 10px; border-radius: 99px; font-size: 10px; font-weight: 900; }
 .cine-top .skip { margin-left: auto; padding: 6px 12px; border-radius: 99px; font-size: 10.5px; font-weight: 900;
   color: #EAF6FF; background: rgba(8,14,30,.72); border: 1px solid rgba(255,255,255,.35); }
-.cine-cast { position: absolute; left: 0; right: 0; bottom: 168px; display: flex; justify-content: space-around; padding: 0 14px; align-items: flex-end; }
-.cine-cast .who { width: 44%; text-align: center; transition: transform .22s ease, opacity .22s ease; }
-.cine-cast .who .pic { display: block; width: 100%; height: 190px; background-size: cover; background-position: 50% 6%;
+.cine-stage { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; }
+.cine-cast { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%);
+  width: min(100%, 760px); height: 93%; display: flex; justify-content: center; align-items: flex-end;
+  gap: clamp(4px, 5vw, 44px); padding: 0 10px; pointer-events: none; }
+.cine-cast .who { flex: 0 1 46%; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  text-align: center; transform-origin: 50% 100%; transition: transform .22s ease, opacity .22s ease; }
+.cine-cast .who .pic { flex: 1 1 auto; min-height: 0; width: 100%; background-size: contain; background-repeat: no-repeat; background-position: 50% 100%;
   filter: drop-shadow(0 10px 18px rgba(0,0,0,.55)); }
-.cine-cast .who b { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 99px;
+.cine-cast .who b { flex: 0 0 auto; display: inline-block; margin-top: 3px; padding: 2px 10px; border-radius: 99px;
   font-size: 11px; font-weight: 900; color: #08131C; background: #8FD8FF; }
-.cine-cast .who.dim { opacity: .48; transform: scale(.9) translateY(6px); }
-.cine-cast .who.on { transform: scale(1.06) translateY(-4px); }
-.cine-box { position: absolute; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom));
+.cine-cast .who.dim { opacity: .5; transform: scale(.93); }
+.cine-cast .who.on { transform: scale(1.04); }
+.cine-box { position: relative; z-index: 3; flex: 0 0 auto; margin: 0 10px calc(12px + env(safe-area-inset-bottom));
   min-height: 120px; padding: 12px 14px; border-radius: 18px;
   background: linear-gradient(180deg, rgba(255,255,255,.97), rgba(232,244,255,.97));
   border: 2px solid rgba(108,244,255,.75); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
@@ -2824,10 +2836,29 @@ body {
 .cine-box .tx { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.55; color: #1B2A44; min-height: 44px; }
 .cine-box .hint { display: block; margin-top: 6px; text-align: right; font-size: 9px; font-weight: 800; color: #6A80A0; }
 .cine-box .hint b { color: #2A6BD8; }
+/* 컷신이 떠 있는 동안에는 홈 버튼이 대화 화면을 가리지 않게 */
+body:has(.pz2-cine) .game-home-btn.pz-home { display: none; }
 
-@media (max-height: 720px) {
-  .cine-cast { bottom: 150px; }
-  .cine-cast .who .pic { height: 150px; }
+@media (min-width: 600px) {
+  .cine-top { padding: 16px 18px 0; }
+  .cine-top .tag { font-size: 12px; padding: 5px 13px; }
+  .cine-top .skip { font-size: 12px; padding: 8px 15px; }
+  .cine-box { margin: 0 16px calc(14px + env(safe-area-inset-bottom)); padding: 15px 18px 14px; border-radius: 22px; }
+  .cine-box .nm { font-size: 14px; padding: 4px 14px; }
+  .cine-box .tx { font-size: 17px; line-height: 1.6; min-height: 52px; }
+  .cine-box .hint { font-size: 11px; }
+  .cine-cast .who b { font-size: 13px; padding: 3px 12px; }
+}
+@media (min-width: 600px) and (orientation: landscape) {
+  .cine-box { min-height: 104px; max-width: 720px; margin-left: auto; margin-right: auto; width: calc(100% - 32px); }
+  .cine-box .tx { min-height: 40px; }
+  .cine-cast { width: min(100%, 860px); }
+}
+@media (max-height: 520px) {
+  .cine-box { min-height: 84px; padding: 9px 14px 8px; }
+  .cine-box .tx { min-height: 32px; font-size: 13.5px; }
+  .cine-box .hint { margin-top: 3px; }
+  .cine-top { padding-top: 6px; }
 }
 
 /* 첫 화면 3인방 (사람 + 포켓몬 짝) */
@@ -30218,9 +30249,9 @@ window.HERO3D = (function () {
     /* 낙하 간격(ms) — 아래 학습문제를 읽고 풀 수 있도록 예전보다 30~40% 느리게 잡았다 */
     /* 26차 — 전체 난이도를 한 단계씩 완만하게: 예전 '쉬움'=지금 '보통',
        새 '쉬움'은 더 느리게, '어려움'은 예전 '보통' 속도로 내렸다. */
-    { id: 0, name: '쉬움', drop: 1750, ai: 2100, garbage: 1, desc: '아주 느린 낙하 · AI 실수 많음' },
-    { id: 1, name: '보통', drop: 1250, ai: 1500, garbage: 2, desc: '느긋한 낙하 · AI 견제' },
-    { id: 2, name: '어려움', drop: 900, ai: 1000, garbage: 3, desc: '기본 속도 · AI 맹공' }
+    { id: 0, name: '쉬움', drop: 1750, ai: 4600, garbage: 1, desc: '아주 느린 낙하 · AI 실수 많음' },
+    { id: 1, name: '보통', drop: 1250, ai: 3400, garbage: 2, desc: '느긋한 낙하 · AI 견제' },
+    { id: 2, name: '어려움', drop: 900, ai: 2400, garbage: 3, desc: '기본 속도 · AI 맹공' }
   ];
   /* 플레이 종류 — 뿌요뿌요만 / 테트리스만 / 섞어서 */
   const KINDS = [
@@ -30522,6 +30553,9 @@ window.HERO3D = (function () {
       const tierInfo = tierOf(floorNo);
       this.sid = subject;
       this.stopAll();
+      this._helpResume = false;
+      const staleCine = document.querySelector('#scr-puzzle .pz2-cine'); if (staleCine) staleCine.remove();
+      const staleHelp = document.querySelector('#scr-puzzle .pz2-help'); if (staleHelp) staleHelp.remove();
       writeResume(null);   /* 새 판을 시작하면 저장해 둔 판은 지운다 */
       this.best = readBest();
       writePref({ mode: cfg.mode, diff: cfg.diff, opp: cfg.opp, kind: kind, rule: rule, chara: charaId, storyRound: storyRound, storyOpp: cfg.storyOpp || null });
@@ -30811,16 +30845,29 @@ window.HERO3D = (function () {
     },
 
     /* ── 공용 보드 판정 (내 보드 / AI 보드) ─────────── */
-    resolveBoard: function (board, fever, puyoOn, aux) {
-      if (puyoOn == null) puyoOn = this.activeKind() !== 'tetro';
-      let total = 0, chain = 0, rows = 0, guard = 0, items = [], iceBroken = 0, bombsDefused = 0;
+    resolveBoard: function (board, fever, puyoOn, aux, rowOn) {
+      const kindNow = this.activeKind();
+      if (puyoOn == null) puyoOn = kindNow !== 'tetro';
+      /* 2026-12-25 — 가로 한 줄 지우기는 테트리스 블록이 나오는 판에서만.
+         순수 뿌요 판에서 뿌요가 우연히 한 줄을 채워 지워지고 그것이 공격 줄로 계산되던 문제를 고친다 */
+      if (rowOn == null) rowOn = kindNow !== 'puyo';
+      let total = 0, chain = 0, rows = 0, cleanRows = 0, guard = 0, items = [], iceBroken = 0, bombsDefused = 0;
       const cell = function (x, y) { return board[y * COLS + x]; };
       while (guard++ < 30) {
         let cleared = [];
-        for (let y = 0; y < ROWS; y++) {
-          let full = true;
-          for (let x = 0; x < COLS; x++) if (cell(x, y) < 0) { full = false; break; }
-          if (full) { rows++; for (let x = 0; x < COLS; x++) cleared.push(y * COLS + x); }
+        if (rowOn) for (let y = 0; y < ROWS; y++) {
+          let full = true, garbageCells = 0;
+          for (let x = 0; x < COLS; x++) {
+            const v = cell(x, y);
+            if (v < 0) { full = false; break; }
+            if (v === 5) garbageCells++;
+          }
+          if (full) {
+            rows++;
+            /* 2026-12-25 — 방해(쓰레기) 블록이 섞인 줄은 지워도 상대 공격 줄로는 세지 않는다(상대의 방해를 치우는 것은 공격이 아님) */
+            if (!garbageCells) cleanRows++;
+            for (let x = 0; x < COLS; x++) cleared.push(y * COLS + x);
+          }
         }
         const seen = {};
         const connected = function (x, y, color) {
@@ -30897,7 +30944,7 @@ window.HERO3D = (function () {
           for (let y = ROWS - 1, i = 0; y >= 0; y--, i++) board[y * COLS + x] = i < col.length ? col[i] : -1;
         }
       }
-      return { chain: chain, gain: total, rows: rows, items: items, iceBroken: iceBroken, bombsDefused: bombsDefused };
+      return { chain: chain, gain: total, rows: rows, cleanRows: cleanRows, items: items, iceBroken: iceBroken, bombsDefused: bombsDefused };
     },
 
     /* 3개 이상 연결 그룹 (터지기 직전 표정) */
@@ -30945,13 +30992,34 @@ window.HERO3D = (function () {
         S.addExp(Math.max(1, Math.round(r.gain / 80)));
         if (r.items && r.items.length) this.partyEffect(r.items);
         if (st.mode === 'ai') {
-          const rows = Math.max(1, (r.chain - 1) + r.rows);
-          if (r.chain > 1 || r.rows > 0) {
+          /* 2026-12-25 — 내 공격 줄 계산: 2연쇄 이상의 연쇄(연쇄-1) + 방해 없이 지운 줄(cleanRows).
+             · 1개만 터진 경우(1연쇄)·방해만 지운 경우는 공격이 아니다 */
+          const rows = this.attackRowsOf(r);
+          if (rows > 0) {
+            /* 먼저 들어오던 상대의 방해를 내 공격으로 상쇄한다 */
+            let send = rows, canceled = 0;
+            if ((st.pending || 0) > 0) {
+              canceled = Math.min(st.pending, send);
+              st.pending -= canceled; send -= canceled;
+              this.feverAdd(6 * canceled);
+            }
+            if (canceled > 0) st.msg = '🛡️ 상쇄! 방해 ' + canceled + '줄을 막았어요' + (send > 0 ? ' · 상대에게 ' + send + '줄!' : '');
             if (st.rule === 'skill') this.skillHit(rows, false);
-            this.attackAI(rows);
+            if (send > 0) this.attackAI(send);
           }
         }
       }
+    },
+
+    /* 2026-12-25 — 한 번의 정리 결과로 상대에게 보낼 공격 줄 수 (플레이어·AI 공용 규칙)
+       · 2연쇄 이상: 연쇄 - 1 · 방해(쓰레기) 블록이 없는 깔끔한 줄 지우기: 지운 줄 수
+       · 연쇄 1회짜리 한 번 터짐·순수 방해 치우기는 0줄 */
+    attackRowsOf: function (r) {
+      if (!r) return 0;
+      const chainPart = r.chain > 1 ? r.chain - 1 : 0;
+      const linePart = (r.cleanRows == null ? r.rows : r.cleanRows) || 0;
+      if (!chainPart && !linePart) return 0;
+      return chainPart + linePart;
     },
 
     /* ══════════ 41차 — 피버(FEVER) 모드 ══════════
@@ -31062,11 +31130,11 @@ window.HERO3D = (function () {
       }
     },
 
-    /* 스킬 배틀 — HP를 깎는 공격 */
+    /* 스킬 배틀 — HP를 깎는 공격 (2026-12-25: 연쇄·줄 수에 따른 피해를 조금 완만하게: 8 ~ 30) */
     skillHit: function (n, toPlayer) {
       const st = this.st;
       if (!st || st.rule !== 'skill' || st.over) return;
-      const dmg = Math.min(34, 6 + n * 6);
+      const dmg = Math.min(30, 4 + n * 4);
       if (toPlayer) {
         if (st.shield > 0) { st.shield--; st.msg = '🪞 실드가 공격을 막았어요!'; return; }
         st.hp = Math.max(0, st.hp - dmg);
@@ -31245,7 +31313,12 @@ window.HERO3D = (function () {
         const hole = rnd(COLS);
         for (let x = 0; x < COLS; x++) ai.board[(ROWS - 1) * COLS + x] = x === hole ? -1 : 5;
       }
-      if (ai.board.slice(0, COLS).some(function (v) { return v >= 0; })) this.gameOver('me');
+      /* 2026-12-25 — 여기서는 '나(플레이어)'의 패배가 아니라 **AI의 패배**다.
+         (예전에는 내가 보낸 방해로 상대 보드가 넘치면 gameOver('me')가 불려 플레이어가 지는 버그가 있었다) */
+      if (ai.board.slice(0, COLS).some(function (v) { return v >= 0; })) {
+        ai.alive = false;
+        this.gameOver('win');
+      }
     },
 
     /* 🎁 당일 보상 'AI 실수 유발 UP' 수치 — 실수 확률 45% · 고르기 잡음 3배 · 머뭇거림 20% */
@@ -31300,8 +31373,6 @@ window.HERO3D = (function () {
       if (st.aiFreeze > 0) return;
       const ai = st.ai;
       if (!ai.alive) return;
-      this.applyGarbageToAI();
-      if (st.over) return;
       let piece = this.makePiece(ai.pieces + 1);
       ai.pieces++;
       if (ai.piece) { /* 이전 조각은 이미 정착 */ }
@@ -31334,17 +31405,29 @@ window.HERO3D = (function () {
         ai.score += r.gain;
         ai.exprTimer = 1200;
         ai.shake = 300;
-        const rowsToSend = Math.max(1, (r.chain - 1) + r.rows) * (st.diff === 2 ? 2 : 1);
-        if (r.chain > 1 || r.rows > 0) {
+        /* 2026-12-25 — AI도 플레이어와 같은 공격 규칙: 2연쇄 이상·방해 없는 줄 지우기만 공격한다.
+           (예전에는 1개 터짐에도 max(1,..)로 방해를 보내고, 받은 방해 줄을 지운 것까지 공격 줄로 세어
+            되돌려 보내는 바람에 상대가 한 것이 없는데도 공격이 쏟아졌다) */
+        let rowsToSend = this.attackRowsOf(r) * (st.diff === 2 ? 2 : 1);
+        /* 내가 보낸 방해가 아직 남아 있으면 AI의 공격으로 상쇄한다 */
+        if (rowsToSend > 0 && (ai.pending || 0) > 0) {
+          const canceled = Math.min(ai.pending, rowsToSend);
+          ai.pending -= canceled; rowsToSend -= canceled;
+          if (canceled > 0) st.msg = st.oppName + '이(가) 방해 ' + canceled + '줄을 상쇄했어요!';
+        }
+        if (rowsToSend > 0) {
           if (st.rule === 'skill') this.skillHit(rowsToSend, true);
           else {
             st.pending = (st.pending || 0) + rowsToSend;
             st.attackFx = 900;
-            st.msg = st.oppName + '의 공격! 방해 블록 ' + rowsToSend + '줄이 온다!';
+            st.msg = st.oppName + '의 공격! 방해 블록 ' + rowsToSend + '줄이 온다! 문제를 맞히거나 연쇄로 상쇄하세요!';
             st.shake = 500;
           }
         }
+        if (st.over) return;
       }
+      /* 이번 차례에 받은 방해를 AI 보드에 올린다(상쇄되고 남은 줄만) */
+      this.applyGarbageToAI();
       if (st.over) return;
       if (ai.board.slice(0, COLS).some(function (v) { return v >= 0; })) {
         ai.alive = false;
@@ -31597,21 +31680,24 @@ window.HERO3D = (function () {
       const other = charaOf(otherId);
       const node = document.createElement('div');
       node.className = 'pz2-cine';
+      const bgUri = String(bgOf(tier.id) || '').replace(/'/g, '%27');
       node.innerHTML =
-        '<div class="cine-bg" style="background-image:url(\'' + bgOf(tier.id) + '\')"></div>' +
+        '<div class="cine-amb" style="background-image:url(\'' + bgUri + '\')"></div>' +
+        '<div class="cine-bg" style="background-image:url(\'' + bgUri + '\')"></div>' +
         '<div class="cine-shade"></div>' +
         '<div class="cine-top"><span class="tag" style="background:' + tier.tone + ';color:' + tier.ink + '">🎬 ' + esc(tier.name) + ' · ' + (st.floor || 1) + '층</span>' +
         '<button class="skip" id="cineSkip">건너뛰기 ▶</button></div>' +
-        '<div class="cine-cast">' +
+        '<div class="cine-stage"><div class="cine-cast">' +
         '<div class="who me" data-who="' + me.id + '"><span class="pic" style="background-image:url(\'' + picFullOf(me.id) + '\')"></span><b>' + esc(me.name) + '</b></div>' +
         '<div class="who foe" data-who="' + other.id + '"><span class="pic" style="background-image:url(\'' + picFullOf(other.id) + '\')"></span><b>' + esc(other.name) + '</b></div>' +
-        '</div>' +
+        '</div></div>' +
         '<div class="cine-box"><b class="nm"></b><p class="tx"></p>' +
         '<span class="hint"><span class="pg"></span> · 화면을 누르면 계속 <b>▸</b></span></div>';
       const host = document.querySelector('.pz2-wrap') || document.body;
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       host.appendChild(node);
       let idx = 0;
+      let finished = false;
       const self = this;
       function paint() {
         const ln = lines[idx] || ['narr', ''];
@@ -31629,11 +31715,14 @@ window.HERO3D = (function () {
         });
       }
       function finish() {
+        if (finished) return;
+        finished = true;
         node.classList.add('out');
         setTimeout(function () { node.remove(); }, 220);
         if (done) done();
       }
       function next() {
+        if (finished) return;
         idx++;
         if (idx >= lines.length) { finish(); return; }
         paint();
@@ -31699,6 +31788,12 @@ window.HERO3D = (function () {
     render: function () {
       const st = this.st;
       if (!st) return;
+      /* 2026-12-25 — 대화 컷신·도움말 창이 떠 있는 동안 화면을 다시 그려도(화면 회전·resize·타이머) 그 창을 지우지 않는다.
+         (예전에는 컷신 중 화면을 돌리면 render 가 컷신을 통째로 지워 → 배틀이 시작되지 않은 채 멈췄다) */
+      const keepCine = document.querySelector('#scr-puzzle .pz2-cine');
+      const keepHelp = document.querySelector('#scr-puzzle .pz2-help');
+      if (keepCine) keepCine.remove();
+      if (keepHelp) keepHelp.remove();
       const cell = this.cellPx();
       const it = st.item;
       const isAi = st.mode === 'ai';
@@ -31763,6 +31858,7 @@ window.HERO3D = (function () {
         (st.rule === 'party' ? '<span class="pz-chip">⭐ 보너스 · 💣 폭발 · 🪞 반사 · ⏩ 가속</span>' : '') +
         (st.timeMode ? '<span class="pz-chip">⏱️ ' + Math.ceil(st.taLeft / 1000) + '초 · 목표 ' + st.taGoal + '점</span>' : '') +
         (st.boss ? '<span class="pz-chip">👑 BOSS · ❄️얼음(2회) 💣폭탄</span>' : '') +
+        ((st.pending || 0) > 0 ? '<span class="pz-chip" style="background:linear-gradient(90deg,rgba(255,90,90,.92),rgba(220,60,120,.92));border-color:#FFD0D0">⚠️ 방해 예고 ' + st.pending + '줄 — 문제 정답·연쇄로 상쇄!</span>' : '') +
         (st.fever > 0 ? '<span class="pz-chip">🔥 FEVER ' + Math.ceil(st.fever / 1000) + '초' + (st.piece && st.piece.seed ? ' · 🌱씨앗' : '') + '</span>' : '') +
         '</div>' +
         (st.rule === 'skill' ?
@@ -31819,6 +31915,11 @@ window.HERO3D = (function () {
       /* 화면에 그려진 뒤의 실제 무대 크기로 다시 계산해 보드를 꽉 채운다 */
       this.drawBoard(this.cellPx() || cell);
       if (isAi) this.renderAiBoard();
+      /* 다시 그린 무대 위에 컷신·도움말 창을 그대로 되돌려 놓는다 */
+      if (keepCine || keepHelp) {
+        const nw = $('#scr-puzzle .pz2-wrap') || $('#scr-puzzle');
+        if (nw) { if (keepCine) nw.appendChild(keepCine); if (keepHelp) nw.appendChild(keepHelp); }
+      }
       this.bindGame();
       /* 49차 — 일시정지 중 화면을 다시 그렸으면 일시정지 막을 다시 올린다 */
       if (this._paused) { try { this.showPause(); } catch (e) { } }
@@ -31831,6 +31932,11 @@ window.HERO3D = (function () {
     showHelp: function () {
       const old = document.querySelector('.pz2-help');
       if (old) old.remove();
+      /* 2026-12-25 — 도움말을 읽는 동안에는 낙하·AI 타이머를 멈춘다(읽는 사이에 공격받아 지지 않게). 닫으면 이어서 진행 */
+      if (this.st && !this.st.over && this.st.running) {
+        this._helpResume = true;
+        try { this.stopAll(); } catch (e) { }
+      }
       const me = charaOf((this.st && this.st.chara) || (this.setup && this.setup.chara) || 'ringo');
       const skills = (me.skills || []).map(function (k) { return '<li><b>' + esc(k.name) + '</b> — ' + esc(k.desc) + ' <small>(게이지 ' + k.cost + ')</small></li>'; }).join('');
       const box = document.createElement('div');
@@ -31840,7 +31946,7 @@ window.HERO3D = (function () {
         '<div class="hp-top"><b>❓ 게임 방법 · 설명</b><button class="hp-x" id="pzHelpX">닫기 ✕</button></div>' +
         '<div class="hp-body">' +
         '<h4>🎮 조작법</h4><p>◀ ▼ ▶ 이동 · <b>⤓</b> 즉시 낙하 · <b>↻</b> 회전 · <b>▣</b> 홀드(조각 바꾸기)<br>키보드 ← → ↓ · Space(즉시) · Z(회전) · C(홀드)</p>' +
-        '<h4>🧩 기본 규칙</h4><p>뿌요는 같은 색 <b>3개 이상</b> 붙이면 터지고, 테트리스는 가로 한 줄을 채우면 지워져요. 한 번에 여러 번 터지면 <b>연쇄</b>가 되어 상대에게 방해 블록을 보내요.</p>' +
+        '<h4>🧩 기본 규칙</h4><p>뿌요는 같은 색 <b>3개 이상</b> 붙이면 터지고, 테트리스는 가로 한 줄을 채우면 지워져요. 한 번에 여러 번 터지면 <b>연쇄</b>가 되어 상대에게 방해 블록을 보내요. <b>2연쇄 이상</b>이나 <b>방해 블록이 없는 줄</b>을 지우면 상대에게 방해 블록이 가고, 상대의 <b>⚠️ 방해 예고</b>가 뜬 동안 문제를 맞히거나 연쇄·줄 지우기로 공격하면 그만큼 <b>상쇄</b>돼요.</p>' +
         '<h4>📚 과목 선택 · 학습 문제</h4><p>게임 랜드에서 <b>뿌요&amp;테트리스</b>를 고르면 <b>국어·영어·수학·사회·과학·역사·한자</b> 7과목 중 하나를 골라 시작해요(한자는 급수 선택). 고른 과목 문제가 학년·난이도에 맞춰 나오고, <b>같은 문제는 그날 다른 게임에서도 다시 나오지 않아요</b>(4게임 공용 · 14일 비중복). 아래 문제를 맞히면 상대를 공격하고 필살기 게이지가 올라요. 틀리면 방해 블록이 한 줄 올라옵니다.</p>' +
         '<h4>🔥 피버(FEVER) 타임</h4><p>연쇄·상쇄·정답으로 게이지가 <b>100%</b> 차면 <b>15초 피버</b>가 시작돼요. 점수 2배에 낙하도 빨라지고, 두 번째 조각마다 <b>🌱 씨앗 조각</b>이 내려와 놓으면 <b>3~5연쇄 계단</b>이 한 번에 터져 한 방 역전이 가능해요.</p>' +
         '<h4>✨ 캐릭터 필살기</h4><p>정답·연쇄로 <b>SKILL 게이지</b>가 차면 아래 필살기 버튼을 눌러 발동해요. 방해 블록 정화 · 아래 두 줄 지우기 · 상대 5초 정지 등 캐릭터마다 달라요.</p>' +
@@ -31854,8 +31960,15 @@ window.HERO3D = (function () {
         '<h4>🎖️ 모드</h4><p><b>자유 대전</b>은 캐릭터 AI와 방해 블록 공방, <b>1인 기록</b>은 최고 점수 도전, <b>2분 타임어택</b>은 제한 시간 점수전, <b>20층 스토리</b>는 층마다 다른 룰과 이야기가 있어요.</p>' +
         '</div></div>';
       (document.querySelector('.pz2-wrap') || document.body).appendChild(box);
+      const closeHelp = function () {
+        const b2 = document.querySelector('.pz2-help'); if (b2) b2.remove();
+        if (PUZ._helpResume) {
+          PUZ._helpResume = false;
+          if (PUZ.st && !PUZ.st.over && !PUZ._paused) { try { PUZ.loop(); if (window.TK) TK.start(); } catch (e) { } }
+        }
+      };
       box.addEventListener('click', function (e) {
-        if (e.target === box || (e.target.closest && e.target.closest('#pzHelpX'))) box.remove();
+        if (e.target === box || (e.target.closest && e.target.closest('#pzHelpX'))) closeHelp();
       });
       if (window.SND) SND.ok && SND.ok();
     },
@@ -32611,9 +32724,11 @@ window.HERO3D = (function () {
       this.stopAll();
       this.st = null;
       this._paused = false;
+      this._helpResume = false;
       const ov = document.getElementById('pz-pause'); if (ov) ov.remove();
       const cine = document.querySelector('.pz2-cine');
       if (cine) cine.remove();
+      const hl = document.querySelector('.pz2-help'); if (hl) hl.remove();
       if (window.TK) TK.stop();
       /* 25차: 진행 중 '나가기'는 게임 선택·앱 홈이 아니라
          뿌요&테트리스 자체 메인 화면(모드/룰 선택)으로 돌아간다. */
@@ -32690,7 +32805,8 @@ window.HERO3D = (function () {
   document.addEventListener('keydown', function (e) { PUZ.keys(e); });
   document.addEventListener('keyup', function (e) { PUZ.keyUp(e); });
   window.addEventListener('blur', function () { PUZ.stopRepeat(); });
-  /* 화면 회전·창 크기 변경 — 보드 칸을 다시 계산해 화면에 꽉 맞춘다 */
+  /* 화면 회전·창 크기 변경 — 보드 칸을 다시 계산해 화면에 꽉 맞춘다
+     2026-12-25 — 컷신·도움말이 떠 있어도 render 가 그 창을 그대로 되돌려 놓으므로 지워지지 않는다 */
   let _rzTimer = 0;
   window.addEventListener('resize', function () {
     clearTimeout(_rzTimer);
@@ -32699,6 +32815,20 @@ window.HERO3D = (function () {
         try { PUZ.render(); } catch (e) { }
       }
     }, 220);
+  });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(_rzTimer);
+    _rzTimer = setTimeout(function () {
+      if (PUZ.st && PUZ.st.running && !PUZ.st.over) { try { PUZ.render(); } catch (e) { } }
+    }, 320);
+  });
+  /* 2026-12-25 — 태블릿에서 다른 앱으로 잠깐 나갔다 오면 AI만 계속 공격해 지는 일이 없도록,
+     화면이 가려지면 자동으로 일시정지한다(돌아와서 ▶ 계속하기를 누르면 이어서 진행) */
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) return;
+    if (!PUZ.st || PUZ.st.over || !PUZ.st.running || PUZ._paused) return;
+    if (document.querySelector('.pz2-cine')) return;   /* 컷신 중에는 아직 타이머 전 */
+    try { if (PUZ.pause) PUZ.pause(); } catch (e) { }
   });
   /* ══════════ 5단계 — 뿌요&테트리스: 7단계 티어·승급전 · 모드별 TOP10 랭킹 · AI 라이벌 10명 · 페이스 바 · 스킨 · 오늘의 특수 룰 ══════════ */
   const PZ5_KEYS = { tier: 'pokestudy.pztier.v1', rank: 'pokestudy.pzrank.v1', rivals: 'pokestudy.pzrivals.v1', skin: 'pokestudy.pzskin.v1', daily: 'pokestudy.pzdaily.v1' };
