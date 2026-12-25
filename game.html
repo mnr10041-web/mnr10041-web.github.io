@@ -11094,6 +11094,12 @@ function sha256Hex(str){
       const f = L.find(function (x) { return x.id === id; });
       return f ? f.name : '급수 미선택';
     },
+    /* 2026-12-25 — 한자 급수 첫 선택 기본값(학년 권장). 이미 저장된 값(h4 등 사용자가 고른 급수)은 그대로 둔다. */
+    HANJA_DEFAULT: { e1: 'h8', e2: 'h8', e3: 'h6', e4: 'h6', e5: 'h5', e6: 'h5', m1: 'h4', m2: 'h4', m3: 'h4', h1: 'h3', h2: 'h3', h3: 'h3' },
+    hanjaDefault: function () {
+      const id = (this.state && this.state.level && this.state.level.id) || 'e4';
+      return this.HANJA_DEFAULT[id] || 'h8';
+    },
 
     /* ── 파트너 ── */
     /* 기본 파트너는 로드 & 뜨아거(twater). 저장값이 비어 있거나 알 수 없는 값이면 로드로 본다. */
@@ -14108,7 +14114,7 @@ function sha256Hex(str){
         ['hist', '역사', '🏛️', '#B8860B', '#FFF6DF', '연표·인물·사건'],
         ['hanja', '한자', '🈚', '#2F6FA0', '#EAF6FD', '급수별 한자·사자성어']
       ];
-      const hl = st.hanjaLevel || 'all';
+      const hl = st.hanjaLevel || S.hanjaDefault();
       let html = '<div class="land-wrap pzsubj-wrap">' +
         '<div class="pzsubj-top"><button type="button" class="pzsubj-back" id="pzSubjBack">‹ 게임 랜드</button></div>' +
         '<div class="land-head">' +
@@ -14138,12 +14144,12 @@ function sha256Hex(str){
       const bk = $('#pzSubjBack');
       if (bk) bk.addEventListener('click', function () { SND.tap(); UI.go('land'); });
       $$('#scr-pzsubj [data-pzhl]').forEach(function (b) {
-        b.addEventListener('click', function () { SND.tap(); st.hanjaLevel = b.dataset.pzhl; S.save(); UI.renderPzSubj(); });
+        b.addEventListener('click', function () { SND.tap(); st.hanjaLevel = b.dataset.pzhl; S.save(); try { if (window.QUIZ && QUIZ.publishQcfg) QUIZ.publishQcfg(true); } catch (eQC) { } UI.renderPzSubj(); });
       });
       $$('#scr-pzsubj [data-pzs]').forEach(function (b) {
         b.addEventListener('click', function () {
           const sid = b.dataset.pzs;
-          if (sid === 'hanja' && !st.hanjaLevel) { st.hanjaLevel = 'all'; }
+          if (sid === 'hanja' && !st.hanjaLevel) { st.hanjaLevel = S.hanjaDefault(); }
           if (window.GAMETIME && GAMETIME.overTotal()) { UI.showLocked('total'); return; }
           st.lastSubject = sid;
           S.save();
@@ -14541,7 +14547,7 @@ function sha256Hex(str){
       html += '</div>';
       html += '<div class="sw-sec" style="margin-top:14px"><b>한자 급수</b><span class="line"></span></div>';
       html += '<div class="home-hl">';
-      const hlHome = st.hanjaLevel || 'all';
+      const hlHome = st.hanjaLevel || S.hanjaDefault();
       (window.DATA.hanja.levels || []).forEach(function (lv) {
         html += '<button type="button" class="sw-chip' + (hlHome === lv.id ? ' on' : '') + '" data-homehl="' + lv.id + '">' + lv.name + '</button>';
       });
@@ -14569,12 +14575,12 @@ function sha256Hex(str){
         else { SND.wrong(); UI.toast('코인이 부족해요 (60개 필요)'); }
       });
       $$('#scr-home [data-homehl]').forEach(function (b) {
-        b.addEventListener('click', function () { SND.tap(); st.hanjaLevel = b.dataset.homehl; S.save(); UI.renderHome(); });
+        b.addEventListener('click', function () { SND.tap(); st.hanjaLevel = b.dataset.homehl; S.save(); try { if (window.QUIZ && QUIZ.publishQcfg) QUIZ.publishQcfg(true); } catch (eQC) { } UI.renderHome(); });
       });
       $$('#scr-home .subj, #scr-home .mix-card').forEach(function (b) {
         b.addEventListener('click', function () {
           const sidH = b.dataset.sub;
-          if (sidH === 'hanja' && !st.hanjaLevel) { st.hanjaLevel = 'all'; }
+          if (sidH === 'hanja' && !st.hanjaLevel) { st.hanjaLevel = S.hanjaDefault(); }
           SND.tap();
           UI.openSubject(sidH);
         });
@@ -14656,7 +14662,7 @@ function sha256Hex(str){
       const modes = s.modes.filter(function (m) { return m.kind === 'tera' || m.kind === 'poko'; });
       /* 2026-12-25 — 한자 급수 선택은 뿌요&테트리스처럼 과목 선택(홈) 화면에만 둔다.
          여기(모드 선택)에 중복으로 있던 급수 칩을 없앴고, 급수가 비어 있으면 전체 급수로 시작한다. */
-      if (s.hanja && !st.hanjaLevel) { st.hanjaLevel = 'all'; S.save(); }
+      if (s.hanja && !st.hanjaLevel) { st.hanjaLevel = S.hanjaDefault(); S.save(); }
       const hanjaGradeTxt = s.hanja ? (st.hanjaLevel === 'all' ? '전체 급수' : S.hanjaLevelName(st.hanjaLevel)) : '';
 
       let html = '<div class="sw-modes">';
@@ -16748,22 +16754,32 @@ window.SEEN_TODAY = (function () {
   }
 
   function pools(sid, tier, hard) {
-    const out = [];
     if (sid === 'hanja') return null;
     const B = window.DATA.bank[sid];
-    if (!B) return out;
-    Object.keys(B).forEach(function (mk) {
-      const byT = B[mk];
-      if (!byT || typeof byT !== 'object') return;
-      const arr = byT[String(tier)];
-      if (!Array.isArray(arr)) return;
-      arr.forEach(function (it) {
-        if (['mc', 'bl', 'ox'].indexOf(it.k) < 0) return;
-        if (!it.opts || it.opts.length < 2) return;
-        out.push(it);
+    if (!B) return [];
+    /* 2026-12-25 — 내장 폴백 학년 안전 가드
+       내장 은행은 bank[과목][m1|m2|m3][tier] 구조라 m1·m2·m3 를 합치면 초4 기본에도 m3(고난도 어휘·고등 문항)이 섞였다.
+       초등(초1~6) 폴백에서는 m3 를 빼고 m1·m2 만 쓴다. 학년 필터로 후보가 비면 전체로 되돌린다(멈추지 않게). */
+    let allow = null;
+    try { if (/^e/.test(curGradeId(tier))) allow = ['m1', 'm2']; } catch (e) { allow = null; }
+    const collect = function (keys) {
+      const out = [];
+      keys.forEach(function (mk) {
+        const byT = B[mk];
+        if (!byT || typeof byT !== 'object') return;
+        const arr = byT[String(tier)];
+        if (!Array.isArray(arr)) return;
+        arr.forEach(function (it) {
+          if (['mc', 'bl', 'ox'].indexOf(it.k) < 0) return;
+          if (!it.opts || it.opts.length < 2) return;
+          out.push(it);
+        });
       });
-    });
-    if (!out.length) return pools(sid, tier, false);
+      return out;
+    };
+    const all = Object.keys(B);
+    let out = collect(allow ? all.filter(function (mk) { return allow.indexOf(mk) >= 0; }) : all);
+    if (!out.length && allow) out = collect(all);
     return out;
   }
 
@@ -16880,6 +16896,7 @@ window.SEEN_TODAY = (function () {
       const diffs = (STORE.diffs ? STORE.diffs() : ['basic']).slice();
       return {
         v: 1, grade: gid, diffs: diffs,
+        hanjaLevel: (st.hanjaLevel || ''),
         levelId: st.level ? st.level.id : gid, levelMode: st.level ? st.level.mode : 'grade',
         levelLabel: STORE.levelLabel ? STORE.levelLabel() : '', diffLabel: STORE.diffLabel ? STORE.diffLabel() : '',
         ts: Date.now()
@@ -16889,7 +16906,7 @@ window.SEEN_TODAY = (function () {
       let cfg = null;
       try { cfg = QUIZ.qcfgNow(); } catch (e) { return null; }
       if (!cfg) return null;
-      const sig = [cfg.grade, cfg.diffs.join(','), cfg.levelLabel, cfg.diffLabel].join('|');
+      const sig = [cfg.grade, cfg.diffs.join(','), cfg.hanjaLevel || '', cfg.levelLabel, cfg.diffLabel].join('|');
       if (!force && sig === QUIZ._qcfgSig) return cfg;
       QUIZ._qcfgSig = sig;
       try { localStorage.setItem(QUIZ.QCFG_KEY, JSON.stringify(cfg)); } catch (e2) { }
@@ -16975,25 +16992,29 @@ window.SEEN_TODAY = (function () {
           : ((window.STORE && window.STORE.state && window.STORE.state.hanjaLevel) || 'h8');
         const hj = shuffleOpts(hanjaItem(hl, gameId)); hj.subject = sid; return markToday(sid, hj);
       }
+      /* 2026-12-25 — 내장 폴백(문제은행을 못 불러왔을 때)은 난이도로 학년 tier 를 올리지 않는다.
+         tier(= baseTier + 도전1·심화2)를 그대로 쓰면 초4 기본(tier1)에 심화를 켰을 때 tier3(중1 일차방정식·등차수열·옴의 법칙)이 나온다.
+         폴백은 학년의 기본 tier(tierForGrade)만 쓴다 — 문제은행 경로는 학년·lv 로 이미 거른다. */
+      const fbT = tierForGrade;
       if (sid === 'math' && (opt.calc || Math.random() < 0.55)) {
         let c = null;
-        for (let tN = 0; tN < 6; tN++) { c = calc(tier, rnd(30)); c.tier = tier; c.subject = sid; shuffleOpts(c); if (!seenToday(sid, c)) break; }
+        for (let tN = 0; tN < 6; tN++) { c = calc(fbT, rnd(30)); c.tier = fbT; c.subject = sid; shuffleOpts(c); if (!seenToday(sid, c)) break; }
         return markToday(sid, c);
       }
       /* 사회는 내장 문제가 따로 없다 — 은행을 못 불러왔을 때는 역사 문제로 대신한다(멈추지 않게) */
-      let p = pools(sid === 'soc' ? 'hist' : sid, tier, hard);
-      if (!p || !p.length) { const c3 = calc(tier, rnd(30)); c3.tier = tier; c3.subject = sid; return markToday(sid, shuffleOpts(c3)); }
+      let p = pools(sid === 'soc' ? 'hist' : sid, fbT, hard);
+      if (!p || !p.length) { const c3 = calc(fbT, rnd(30)); c3.tier = fbT; c3.subject = sid; return markToday(sid, shuffleOpts(c3)); }
       const hardOnes = p.filter(x => x.lv === 2);
       if (dkey === 'deep' && hardOnes.length >= 1) p = hardOnes;
       else if (dkey === 'basic' && hardOnes.length && p.length - hardOnes.length >= 4) p = p.filter(x => x.lv !== 2);
       else if (dkey === 'challenge' && hardOnes.length && Math.random() < 0.5) p = hardOnes;
       else if (hard && hardOnes.length >= 2) p = hardOnes;
-      const it = normalize(pick(p, sid + ':' + tier + ':' + (hard ? 'h' : 'n'), gameId, pools(sid, tier, false)));
+      const it = normalize(pick(p, sid + ':' + fbT + ':' + (hard ? 'h' : 'n'), gameId, pools(sid === 'soc' ? 'hist' : sid, fbT, false)));
       /* 35차 — 보기가 2개 미만이거나 정답 번호가 어긋난 문항은 내보내지 않는다(연산 문제로 대신) */
       if (!it || !Array.isArray(it.opts) || it.opts.length < 2 || !(it.a >= 0 && it.a < it.opts.length)) {
-        const c2 = calc(tier, rnd(30)); c2.tier = tier; c2.subject = sid; return markToday(sid, shuffleOpts(c2));
+        const c2 = calc(fbT, rnd(30)); c2.tier = fbT; c2.subject = sid; return markToday(sid, shuffleOpts(c2));
       }
-      it.tier = tier;
+      it.tier = fbT;
       it.subject = it.subject || sid;
       return markToday(sid, shuffleOpts(it));
     },
