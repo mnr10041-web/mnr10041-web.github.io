@@ -4962,6 +4962,200 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
     .pz2-stage-duo .pz2-side .pz2-box .mini{min-height:24px}
   }
 </style>
+<style id="pzfit-css">
+/* ══════════════════════════════════════════════════════════
+   2026-12-25 — 뿌요&테트리스 플레이 화면 배치 정리
+   · 세로: 상단바 → 게임칸 → 필살기 → 방향키 → 학습문제(한눈에, 내부 스크롤 0)
+   · 가로: 학습문제가 위, 방향키가 아래. 문제칸을 오른쪽 패널 가득 넓게.
+   ══════════════════════════════════════════════════════════ */
+.pz2-wrap:not(.pz2-setup-wrap) .pz2-top { flex: 0 0 auto; }
+.pz2-wrap:not(.pz2-setup-wrap) .pz2-chips,
+.pz2-wrap:not(.pz2-setup-wrap) .pz5-pace,
+.pz2-wrap:not(.pz2-setup-wrap) .pz2-hpbars { flex: 0 0 auto; }
+.pz2-wrap:not(.pz2-setup-wrap) .pz2-stage { flex: 1 1 auto; min-height: 0; }
+.pz2-wrap:not(.pz2-setup-wrap) .pz2-bottom { flex: 0 0 auto; }
+
+/* 최고 기록 배너(pz5-pace) — 한 줄 낮게 */
+.pz2-wrap .pz5-pace { margin: 2px 10px 0; padding: 3px 9px; font-size: 10px; }
+.pz2-wrap .pz5-pace .trk { margin-top: 2px; height: 4px; }
+
+/* ── 폰 세로(≤599px) ─────────────────────────────────── */
+@media (max-width: 599px) {
+  #scr-puzzle .pz2-top { padding: 10px 12px calc(28px + env(safe-area-inset-top, 0px)); }
+  .game-home-btn.pz-home { top: calc(48px + env(safe-area-inset-top, 0px)); padding: 3px 9px; font-size: 11px; }
+
+  .pz2-skills { margin-bottom: 4px; }
+  .pz-skill { padding: 5px 8px; }
+  .pz-skill b { font-size: 11.5px; }
+  .pz-skill small { font-size: 7.5px; }
+  .pz2-ctrls button { min-height: 44px; padding: 8px 0 7px; font-size: 15px; }
+
+  /* 옆 패널(HOLD·NEXT·전황·상대 보드)을 조금 더 조여 무대 높이 안에 */
+  .pz2-stage-duo { gap: 5px; }
+  .pz2-stage-duo .pz2-side { gap: 3px; width: 96px; flex-basis: 96px; }
+  .pz2-stage-duo .pz2-side .pz2-box { padding: 2px 3px; }
+  .pz2-stage-duo .pz2-side .pz2-box .lbl { font-size: 6.5px; }
+  .pz2-stage-duo .pz2-side .pz2-box .mini { min-height: 18px; }
+  .pz2-box .mini .pyd { width: 12px; height: 12px; }
+  .pz2-box .mini .tqd { width: 11px; height: 11px; }
+  .pz2-stat { padding: 2px 4px; }
+  .pz2-stat span { font-size: 6.5px; }
+  .pz2-stat .pz2-fever { height: 3px; margin-top: 1px; }
+  .pz2-ai { width: 96px; padding: 2px; }
+  .pz2-ai .ai-head .pic, .pz2-ai .ai-head .mon { width: 22px; height: 22px; }
+  .pz2-ai .ai-nm { font-size: 6.5px; margin-top: 0; }
+  .pz2-ai .ai-hp { margin: 1px 1px 1px; }
+  .pz2-ai .ai-foot { font-size: 6px; margin-top: 0; }
+
+  /* 학습문제 카드 — 3~4줄 문항·긴 보기(한 줄에 하나)까지 내부 스크롤 없이 */
+  .pz2-quiz {
+    height: 260px; display: flex; flex-direction: column;
+    padding: 9px 11px 10px; margin-top: 4px;
+  }
+  .pz2-quiz .qh { flex: 0 0 auto; max-height: 84px; overflow-y: auto; margin-bottom: 6px; }
+  .pz2-quiz .qh span { font-size: 15px; line-height: 1.3; }
+  .pz2-quiz .bq-opts { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .pz2-quiz .bq-opt { min-height: 0; padding: 5px 10px; }
+  .pz2-quiz .bq-opts.long { display: flex; flex-direction: column; overflow-y: auto; gap: 5px; }
+  .pz2-quiz .bq-opts.long .bq-opt { flex: 0 0 auto; display: flex; align-items: center; min-height: 0;
+    font-size: 12px; line-height: 1.18; padding: 3px 8px; }
+  .pz2-quiz .bq-opts.q5 { display: flex; flex-direction: column; overflow-y: auto; gap: 4px; }
+}
+/* 아주 좁은 폰(≤380px) — 옆 패널을 더 조여 무대 높이 안에 */
+@media (max-width: 380px) {
+  .pz2-stage-duo .pz2-side { gap: 2px; width: 92px; flex-basis: 92px; }
+  .pz2-ai { width: 92px; padding: 1px 2px; }
+  .pz2-ai .ai-head .pic, .pz2-ai .ai-head .mon { width: 16px; height: 16px; }
+  .pz2-ai .ai-foot { display: none; }
+  .pz2-side .pz2-box .mini { min-height: 14px; }
+  .pz2-stat { padding: 1px 3px; }
+  .pz2-stat span { font-size: 6px; }
+}
+
+/* ── 태블릿 세로(≥600px, 세로) ─────────────────────────── */
+@media (min-width: 600px) and (orientation: portrait) {
+  #scr-puzzle .pz2-top { padding: 12px 20px calc(26px + env(safe-area-inset-top, 0px)); }
+  .game-home-btn.pz-home { top: calc(52px + env(safe-area-inset-top, 0px)); padding: 4px 11px; font-size: 12px; }
+  .pz2-wrap .pz5-pace { margin: 3px 20px 0; padding: 4px 11px; font-size: 11px; }
+
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-stage { padding: 4px 20px 4px; }
+
+  /* 하단: 문제 카드(왼쪽, 크게) + 필살기(위)·방향키(아래) 오른쪽 기둥 */
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-bottom.has-q {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+    grid-template-rows: auto 1fr; gap: 6px 14px; align-items: stretch;
+  }
+  .pz2-bottom.has-q .pz2-quiz { grid-column: 1; grid-row: 1 / span 2; margin-top: 0; height: 304px; padding: 12px 14px 13px; }
+  .pz2-bottom.has-q .pz2-quiz .qh { max-height: 114px; margin-bottom: 8px; }
+  .pz2-bottom.has-q .pz2-quiz .qh span { font-size: 17px; line-height: 1.33; }
+  .pz2-bottom.has-q .pz2-quiz .bq-opt { padding: 6px 12px; font-size: 15.5px; }
+  .pz2-bottom.has-q .pz2-quiz .bq-opts.long .bq-opt { padding: 2px 10px; }
+  .pz2-bottom.has-q .pz2-skills { grid-column: 2; grid-row: 1; margin-bottom: 0; align-self: start; }
+  .pz2-bottom.has-q .pz2-ctrls { grid-column: 2; grid-row: 2; align-self: end; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .pz2-bottom.has-q .pz2-ctrls button { min-height: 58px; font-size: 24px; }
+  .pz2-bottom.has-q .pz2-partylog { grid-column: 1 / -1; }
+
+  /* 옆 패널(HOLD·NEXT·전황·상대 보드)이 무대 높이를 넘지 않게 조금 조임 */
+  .pz2-stage-duo { gap: 14px; }
+  .pz2-side { gap: 5px; }
+  .pz2-side .pz2-box { padding: 5px 6px; }
+  .pz2-side .pz2-box .mini { min-height: 28px; }
+  .pz2-side .pz2-box .mini .pyd { width: 22px; height: 22px; }
+  .pz2-side .pz2-box .mini .tqd { width: 19px; height: 19px; }
+  .pz2-stat { padding: 5px 8px; }
+  .pz2-stat span { font-size: 10px; }
+  .pz2-stat .pz2-fever { height: 6px; margin-top: 2px; }
+  .pz2-ai { padding: 5px 6px 4px; }
+  .pz2-ai .ai-head .pic, .pz2-ai .ai-head .mon { width: 44px; height: 44px; }
+  .pz2-ai .ai-nm { font-size: 10px; margin-top: 0; }
+  .pz2-ai .ai-hp { height: 4px; margin: 2px 1px 2px; }
+  .pz2-ai .ai-foot { font-size: 8.5px; margin-top: 1px; }
+}
+
+/* ── 가로(태블릿 가로·폰 가로) — 문제가 위, 방향키가 아래 ── */
+@media (orientation: landscape) {
+  .pz2-wrap:not(.pz2-setup-wrap) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 48%);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-top { grid-column: 1; grid-row: 1; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-chips { grid-column: 1; grid-row: 2; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-hpbars { grid-column: 1; grid-row: 3; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-stage { grid-column: 1; grid-row: 4; align-items: flex-start; padding-top: 12px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-me { display: none; }   /* 가로에서는 보드 왼쪽 모서리를 가리지 않게(이름은 보드 아래 표시) */
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-frameglow { inset: -6px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-frame { inset: -3px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz5-pace { grid-column: 1; grid-row: 5; margin-bottom: 4px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-bottom {
+    grid-column: 2; grid-row: 1 / 6;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 14px 18px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(8,14,34,.55), rgba(8,14,34,.78));
+    border-left: 1px solid rgba(108,244,255,.16);
+  }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-bottom.has-q { justify-content: space-between; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-quiz { order: 1; margin: 0; flex: 0 0 auto; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-partylog { order: 2; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-skills { order: 3; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-ctrls { order: 4; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-ctrls button { min-height: 56px; font-size: 24px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-side { width: 170px; flex-basis: 170px; }
+}
+@media (min-width: 820px) and (orientation: landscape) {
+  .pz2-wrap:not(.pz2-setup-wrap) { grid-template-columns: minmax(0, 1fr) minmax(360px, 48%); }
+  #scr-puzzle .pz2-top { padding: 12px 20px calc(30px + env(safe-area-inset-top, 0px)); }
+  .game-home-btn.pz-home { top: calc(56px + env(safe-area-inset-top, 0px)); padding: 4px 11px; font-size: 12px; }
+}
+
+/* ── 폰 가로(낮은 가로 화면, 높이 ≤520px) ─────────────── */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pz2-wrap:not(.pz2-setup-wrap) { grid-template-columns: minmax(0, 1fr) minmax(300px, 48%); }
+  #scr-puzzle .pz2-top { padding: 6px 12px calc(22px + env(safe-area-inset-top, 0px)); gap: 6px; }
+  .pz2-back { width: 34px; height: 34px; flex-basis: 34px; font-size: 18px; }
+  .pz2-title b { font-size: 14px; }
+  .pz2-title small { font-size: 9.5px; }
+  .pz2-score { font-size: 17px; }
+  .pz2-score small { font-size: 8.5px; }
+  .game-home-btn.pz-home { top: calc(40px + env(safe-area-inset-top, 0px)); padding: 2px 8px; font-size: 10.5px; }
+  .pz2-chips { gap: 4px; padding: 0 10px 3px; }
+  .pz-chip { font-size: 8.5px; padding: 2px 7px; }
+  .pz2-wrap .pz5-pace { display: none; }
+
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-stage { gap: 6px; padding: 10px 6px 2px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-stage-duo .pz2-side { display: grid; grid-template-columns: 1fr 1fr; width: 230px; flex-basis: 230px;
+    gap: 4px 5px; align-content: center; }
+  .pz2-stage-duo .pz2-side .pz2-box { padding: 2px 3px; }
+  .pz2-stage-duo .pz2-side .pz2-box .lbl { font-size: 6.5px; letter-spacing: .4px; }
+  .pz2-side .pz2-box .mini { min-height: 20px; }
+  .pz2-box .mini .pyd { width: 13px; height: 13px; }
+  .pz2-box .mini .tqd { width: 12px; height: 12px; }
+  .pz2-stat { padding: 3px 5px; }
+  .pz2-stat span { font-size: 7.5px; }
+  .pz2-ai { padding: 3px; }
+  .pz2-ai .ai-head .pic, .pz2-ai .ai-head .mon { width: 24px; height: 24px; }
+  .pz2-ai .ai-nm { font-size: 7px; margin-top: 0; }
+  .pz2-ai .ai-hp { margin: 1px 1px 1px; }
+  .pz2-ai .ai-foot { font-size: 7px; margin-top: 0; }
+  .pz2-name { bottom: -6px; font-size: 9px; }
+
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-bottom { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); gap: 5px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-bottom.has-q .pz2-quiz { display: flex; flex-direction: column; overflow: hidden;
+    max-height: calc(100dvh - 136px); padding: 8px 10px 9px; border-radius: 14px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-quiz .qh { flex: 0 0 auto; max-height: 68px; overflow-y: auto; margin-bottom: 5px; gap: 6px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-quiz .qh b { font-size: 10.5px; padding: 2px 8px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-quiz .qh span { font-size: 12.5px; line-height: 1.3; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-quiz .bq-opts { flex: 0 1 auto; min-height: 0; overflow-y: auto; gap: 5px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-quiz .bq-opt { font-size: 12px; padding: 5px 8px; min-height: 0;
+    line-height: 1.25; border-radius: 10px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-skills { gap: 6px; margin-bottom: 0; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz-skill { padding: 4px 8px; border-radius: 10px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz-skill b { font-size: 11px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz-skill small { font-size: 7.5px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-ctrls { gap: 5px; }
+  .pz2-wrap:not(.pz2-setup-wrap) .pz2-ctrls button { min-height: 42px; font-size: 18px; border-radius: 12px; padding: 7px 0; }
+}
+</style>
 </head>
 <body>
 <div id="app">
@@ -31756,18 +31950,20 @@ window.HERO3D = (function () {
         const availW = stage.clientWidth - padX - sideW - gap;
         const availH = stage.clientHeight - padY - 18;
         const c = Math.floor(Math.min(availW / COLS, availH / ROWS));
-        if (c >= 18) return Math.min(96, c);
+        /* 가로(낮은 화면)는 12칸까지 허용 — 방해 예고 칩이 두 줄이 돼도 보드가 무대 밖으로 나가지 않게 */
+        if (c >= (window.innerWidth > window.innerHeight ? 12 : 18)) return Math.min(96, c);
       }
       if (wide) {
-        /* 첫 렌더 어림 — top/chips/bottom 이 차지하는 높이를 대충 빼 둔다 */
+        /* 첫 렌더 어림 — 2026-12-25 배치(가로: 오른쪽 문제 기둥 48% · 세로: 아래 문제 카드)에 맞춰 */
         const land = window.innerWidth > window.innerHeight;
-        const sideW = Math.min(220, Math.max(160, Math.round(window.innerWidth * 0.22)));
-        const bottom = land ? 0 : 250;
-        const col2 = land && window.innerWidth >= 820 ? 360 : 0;
-        const availH = window.innerHeight - 130 - bottom;
-        const availW = window.innerWidth - col2 - sideW - 64;
+        const col2 = land ? Math.round(window.innerWidth * 0.48) : 0;
+        const sideW = land ? (window.innerHeight <= 520 ? 230 : 170) : Math.min(220, Math.max(160, Math.round(window.innerWidth * 0.22)));
+        const topH = land ? (window.innerHeight <= 520 ? 66 : 96) : 90;
+        const bottom = land ? 0 : 330;
+        const availH = window.innerHeight - topH - bottom;
+        const availW = window.innerWidth - col2 - sideW - (land ? 50 : 64);
         const c = Math.floor(Math.min(availW / COLS, availH / ROWS));
-        if (c >= 18) return Math.min(96, c);
+        if (c >= 12) return Math.min(96, c);
       }
       const vw = Math.min(window.innerWidth || 390, 430);
       const side = 104;
@@ -32133,7 +32329,8 @@ window.HERO3D = (function () {
       if (!cv || !st || !st.ai) return;
       /* 2026-12-24 — 문제 카드를 키운 만큼 상대 보드 미리보기를 조금 줄여 무대 안에 맞춤(폰 10px · 태블릿 세로 12px · 가로 22px) */
       const wWide = window.matchMedia('(min-width: 600px)').matches;
-      const aiMax = wWide ? (window.innerWidth > window.innerHeight ? 22 : 12) : 10;
+      /* 2026-12-25 — 무대 안에 옆 패널이 넘치지 않게 상대 보드 칸을 조금 더 줄임(세로 9 · 가로 15 · 폰 가로 10 · 폰 세로 8) */
+      const aiMax = wWide ? (window.innerWidth > window.innerHeight ? (window.innerHeight <= 520 ? 7 : 15) : 8) : 7;
       const cell = Math.max(7, Math.min(aiMax, Math.round((cv.parentNode.clientWidth - 10) / COLS)));
       const dpr = boardDpr();
       const W = COLS * cell, H = ROWS * cell;
