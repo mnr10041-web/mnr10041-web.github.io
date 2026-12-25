@@ -1299,7 +1299,7 @@ const SUBJECT_COLORS = {
   '음악':'#c026d3', '미술':'#ea580c', '체육':'#16a34a',
   '한문':'#78716c', '독서':'#4f46e5', '통합교과(봄·여름)':'#f59e0b',
   '통합교과(가을·겨울)':'#d97706', '창의놀이':'#f472b6', '자기주도':'#64748b',
-  '취약 보완':'#64748b', '독서·논술':'#4f46e5', '영어 리딩':'#0d9488', '영어 통화':'#0f766e', '동영상 3개':'#2563eb',
+  '취약 보완':'#64748b', '독서·논술':'#4f46e5', '영어 리딩':'#0d9488', '단어장(영어)':'#0f766e', '동영상 3개':'#2563eb',
   '진로':'#0ea5e9', '제2외국어':'#8b5cf6'
 };
 /* 5대 주요 과목(국·영·수·사·과) — 자동 진도 배분의 기준 */
@@ -1311,7 +1311,7 @@ const CORE_SUBJECTS = [
   '과학','통합과학','과학탐구실험','물리학Ⅰ','물리학Ⅱ','화학Ⅰ','화학Ⅱ','생명과학Ⅰ','생명과학Ⅱ','지구과학Ⅰ','지구과학Ⅱ'
 ];
 const CORE_SET = new Set(CORE_SUBJECTS);
-const NON_CORE_NAMES = ['자기주도','취약 보완','독서·논술','영어 리딩','영어 통화','동영상 3개','진로'];
+const NON_CORE_NAMES = ['자기주도','취약 보완','독서·논술','영어 리딩','단어장(영어)','동영상 3개','진로'];
 const CORE_NAME_RE = /(국어|수학|영어|대수|미적분|기하|확률과 통계|독서|문학|화법|매체|사회|지리|세계사|동아시아사|경제|정치|역사|한국사|과학|물리학|화학|생명과학|지구과학)/;
 function isCoreSubject(name){
   const n = String(name == null ? '' : name);
@@ -1618,16 +1618,16 @@ function defaultGrade(year){
 }
 /* ── 학교급별 추천 스케줄 기준 (초등 / 중등 / 고등) ────────────
    주중(월~금): 2과목 — ① 영어↔수학 격일 ② 국어→사회→과학 순환
-   주말·휴일(토·일·공휴일): 서로 다른 3과목(기본 2과목 + 취약 1과목) + 독서·사설·논술 + 📞 영어 통화
-   방학 주중: 주중 스케줄 2과목 + 독서·사설·논술 + 📞 영어 통화 (4항목)
-   방학 주말·휴일: 주말 스케줄 3과목 + 독서·사설·논술 + 📞 영어 통화 + 🎬 동영상 3개 (6항목)
+   주말·휴일(토·일·공휴일): 서로 다른 3과목(기본 2과목 + 취약 1과목) + 독서·사설·논술 + 📘 단어장(영어)
+   방학 주중: 주중 스케줄 2과목 + 독서·사설·논술 + 📘 단어장(영어) (4항목)
+   방학 주말·휴일: 주말 스케줄 3과목 + 독서·사설·논술 + 📘 단어장(영어) + 🎬 동영상 3개 (6항목)
    시험 기간(등록): 📝 시험 대비 D-N (공부 아지트 연동) */
 function gradeLevel(grade){ const g = String(grade || ''); return g.startsWith('초') ? 'elem' : g.startsWith('중') ? 'mid' : 'high'; }
 function isElemGrade(grade){ return gradeLevel(grade) === 'elem'; }
 const LEVEL_PRESET = {
-  elem: { label:'초등', weekdayMinutes:60,  restMinutes:150, readingMinutes:45, vacationMinutes:90,  restPhoneMinutes:10 },
-  mid:  { label:'중등', weekdayMinutes:105, restMinutes:210, readingMinutes:60, vacationMinutes:150, restPhoneMinutes:15 },
-  high: { label:'고등', weekdayMinutes:165, restMinutes:270, readingMinutes:70, vacationMinutes:210, restPhoneMinutes:15 }
+  elem: { label:'초등', weekdayMinutes:60,  restMinutes:150, readingMinutes:45, vacationMinutes:90,  restWordsMinutes:10 },
+  mid:  { label:'중등', weekdayMinutes:105, restMinutes:210, readingMinutes:60, vacationMinutes:150, restWordsMinutes:15 },
+  high: { label:'고등', weekdayMinutes:165, restMinutes:270, readingMinutes:70, vacationMinutes:210, restWordsMinutes:15 }
 };
 function presetFor(grade){ return LEVEL_PRESET[gradeLevel(grade)] || LEVEL_PRESET.elem; }
 function presetLine(P){ return `평일 ${fmtMin(P.weekdayMinutes)} · 주말·휴일 ${fmtMin(P.restMinutes)}`; }
@@ -1746,6 +1746,49 @@ if (state.prefs.day !== todayISO()){
   state.prefs.weekStart = mondayOf(state.prefs.day);
 }
 
+/* 2026-12-26 — 스케줄러의 ‘영어 통화(phone)’ 미션을 ‘단어장(영어)(words)’으로 교체.
+   이전 저장본의 계획 항목·완료 표시(id)는 그대로 둔 채 종류와 이름만 안전하게 바꿉니다. */
+const VOCAB_SUBJECT = '단어장(영어)';
+function vocabUnitFixed(wkNo){ return `${wkNo}주차 📘 단어장(영어) — 공부 아지트 「단어장(영어)」 오늘의 5단어`; }
+function vocabAmountText(){ return '📘 공부 아지트 「단어장(영어)」에서 오늘의 5단어 완성하기 (5번 쓰기·철자 순서·뜻 맞추기)'; }
+function migrateVocabText(s){
+  return String(s == null ? '' : s).replace(/📞/g,'📘').replace(/영어\s*통화/g,'단어장(영어)').replace(/영어전화/g,'단어장(영어)').replace(/상황극 1회 통화하기/g,'오늘의 5단어 완성하기').replace(/ 1회$/,' 오늘의 5단어');
+}
+function migrateLegacyPhoneTasks(){
+  let changed = false;
+  const fix = t => {
+    if (!t || typeof t !== 'object') return;
+    if (!(t.kind === 'phone' || t.subject === '영어 통화' || t.subject === '영어통화')) return;
+    t.kind = 'words';
+    if (t.subject === '영어 통화' || t.subject === '영어통화') t.subject = VOCAB_SUBJECT;
+    if (typeof t.unit === 'string'){
+      const m = t.unit.match(/^(\d+주차)/);
+      t.unit = m ? vocabUnitFixed(m[1]) : migrateVocabText(t.unit);
+    }
+    if (typeof t.amount === 'string'){
+      t.amount = migrateVocabText(t.amount).replace(/에서 상황극 1회 통화하기/g,'에서 오늘의 5단어 완성하기 (5번 쓰기·철자 순서·뜻 맞추기)');
+    }
+    changed = true;
+  };
+  Object.keys(state.plans || {}).forEach(k => {
+    const pl = state.plans[k]; if (!pl || typeof pl !== 'object') return;
+    if (Array.isArray(pl.auto)) pl.auto.forEach(fix);
+    if (Array.isArray(pl.examTasks)) pl.examTasks.forEach(fix);
+    if (Array.isArray(pl.groups)) pl.groups.forEach(g => {
+      if (!g || typeof g !== 'object') return;
+      const legacy = g.subject === '영어 통화' || g.subject === '영어통화' || /영어\s*통화|영어전화|📞/.test(String(g.unit || '') + String(g.amount || ''));
+      if (!legacy) return;
+      if (g.subject === '영어 통화' || g.subject === '영어통화') g.subject = VOCAB_SUBJECT;
+      if (typeof g.unit === 'string') g.unit = migrateVocabText(g.unit);
+      if (typeof g.amount === 'string') g.amount = migrateVocabText(g.amount).replace(/에서 상황극 1회 통화하기/g,'에서 오늘의 5단어 완성하기 (5번 쓰기·철자 순서·뜻 맞추기)');
+      changed = true;
+    });
+  });
+  return changed;
+}
+/* 이전 저장본의 영어 통화 계획을 단어장(영어)으로 한 번에 전환 */
+if (migrateLegacyPhoneTasks()) save();
+
 /* ── 교육과정 접근 ────────────────────────────────────────── */
 function curriculum(){ return (state.currOverride && state.currOverride.grades) ? state.currOverride : CURRICULUM; }
 function gradeInfo(grade){ const g = curriculum().grades[grade]; return g || curriculum().grades['초4'] || { stage:'초등', label:grade, subjects:[] }; }
@@ -1760,7 +1803,7 @@ const SUBJECT_ICONS = {
   '도덕':'💛','생활과 윤리':'💛','윤리와 사상':'🕊️',
   '기술·가정':'🛠️','실과':'🧵','정보':'💻','음악':'🎵','미술':'🎨','체육':'⚽','한문':'🖌️',
   '통합교과(봄·여름)':'🌸','통합교과(가을·겨울)':'🍁','창의놀이':'🎲',
-  '자기주도':'🌟','취약 보완':'🩹','독서·논술':'✍️','영어 리딩':'🔠','영어 통화':'📞','동영상 3개':'🎬','진로':'🧭','제2외국어':'🌐'
+  '자기주도':'🌟','취약 보완':'🩹','독서·논술':'✍️','영어 리딩':'🔠','단어장(영어)':'📘','동영상 3개':'🎬','진로':'🧭','제2외국어':'🌐'
 };
 function subjectIcon(name){ return SUBJECT_ICONS[name] || '📘'; }
 function subjectsFor(grade, sem){
@@ -1788,7 +1831,7 @@ function coreFamilyOf(name){
 function allSubjectNames(grade){
   const set = [];
   gradeInfo(grade).subjects.forEach(s => { if (!set.includes(s.name)) set.push(s.name); });
-  ['자기주도','취약 보완','독서·논술','영어 리딩','영어 통화','동영상 3개'].forEach(n => { if (!set.includes(n)) set.push(n); });
+  ['자기주도','취약 보완','독서·논술','영어 리딩','단어장(영어)','동영상 3개'].forEach(n => { if (!set.includes(n)) set.push(n); });
   return set;
 }
 function isVacation(term){ return term === '여름방학' || term === '겨울방학'; }
@@ -2009,9 +2052,9 @@ function restReadingAmount(lvl){
    3-1. 2026-12-22 스케줄 배분 엔진 (학기·방학 공통 단일 엔진)
    · 주중(월~금): 2과목 — ① 영어↔수학 격일  ② 국어→사회→과학 순환
    · 주말·휴일(토·일·공휴일): 서로 다른 3과목(기본 2과목 + 그 주 취약 1과목)
-                              + 독서·사설·논술 + 📞 영어 통화 (5항목)
-   · 방학 주중(등록한 방학 기간 안의 날만): 주중 스케줄 2과목 + 독서·사설·논술 + 📞 영어 통화 (4항목)
-   · 방학 주말·휴일(등록한 방학 기간 안의 날만): 주말 스케줄 3과목 + 독서·사설·논술 + 📞 영어 통화 + 🎬 동영상 3개 (6항목) — 하루 분량은 등록한 vacMinutes
+                              + 독서·사설·논술 + 📘 단어장(영어) (5항목)
+   · 방학 주중(등록한 방학 기간 안의 날만): 주중 스케줄 2과목 + 독서·사설·논술 + 📘 단어장(영어) (4항목)
+   · 방학 주말·휴일(등록한 방학 기간 안의 날만): 주말 스케줄 3과목 + 독서·사설·논술 + 📘 단어장(영어) + 🎬 동영상 3개 (6항목) — 하루 분량은 등록한 vacMinutes
    · 시험 기간(대비 시작일 ~ 마지막 시험일 전날, 일자별 과목): 📝 시험 대비 스케줄 D-N (공부 아지트 연동)
    우선순위: 시험 대비 기간(대비 시작일~마지막 시험일 전날) > 등록한 방학 기간 > 휴일·주말 > 일반 주중
    ========================================================================= */
@@ -2164,7 +2207,7 @@ function weeklyWeakInfo(dateISO, grade, sem, excludeNames){
     pl.auto.forEach(t => {
       if (!t || t.date < ws || t.date > we) return;
       if (t.date >= today) return;
-      if (t.kind === 'reading' || t.kind === 'phone' || t.kind === 'exam' || t.kind === 'exam-review' || t.kind === 'exam-done') return;
+      if (t.kind === 'reading' || t.kind === 'words' || t.kind === 'phone' || t.kind === 'exam' || t.kind === 'exam-review' || t.kind === 'exam-done') return;
       const fam = subjectFamily(t.subject);
       if (!stat[fam]) return;
       if (!(pl.done && pl.done[t.id])) stat[fam].missed++;
@@ -2293,24 +2336,24 @@ function buildRuleDayItems(date, grade, sem, P, opt){
   if (normSubjectName(s2.name) !== normSubjectName(s1.name)) used.push(s2.name);
 
   const subjCount = rest ? 3 : 2;
-  let totalMin, readingMin, phoneMin, videoMin = 0, subjMins;
+  let totalMin, readingMin, wordsMin, videoMin = 0, subjMins;
   if (isVac){
-    /* 방학: 등록한 하루 분량(vacMinutes) 안에서 과목·독서·영어통화(+주말 동영상)로 자연스럽게 분배 */
+    /* 방학: 등록한 하루 분량(vacMinutes) 안에서 과목·독서·단어장(+주말 동영상)로 자연스럽게 분배 */
     totalMin = Math.max(30, Number(opt.vacMinutes) || P.vacationMinutes);
     readingMin = Math.max(10, Math.min(60, Math.round(totalMin * 0.25 / 5) * 5));
-    phoneMin = Math.max(10, Math.min(15, Math.round(totalMin * 0.08 / 5) * 5));
+    wordsMin = Math.max(10, Math.min(15, Math.round(totalMin * 0.08 / 5) * 5));
     if (rest) videoMin = Math.max(5, Math.min(30, Math.round(totalMin * 0.15 / 5) * 5));
-    let deficit = 10 * subjCount - (totalMin - readingMin - phoneMin - videoMin);
+    let deficit = 10 * subjCount - (totalMin - readingMin - wordsMin - videoMin);
     while (deficit > 0 && readingMin > 5){ readingMin -= 5; deficit -= 5; }
     while (deficit > 0 && videoMin > 5){ videoMin -= 5; deficit -= 5; }
-    while (deficit > 0 && phoneMin > 5){ phoneMin -= 5; deficit -= 5; }
-    const remain = Math.max(5 * subjCount, totalMin - readingMin - phoneMin - videoMin);
+    while (deficit > 0 && wordsMin > 5){ wordsMin -= 5; deficit -= 5; }
+    const remain = Math.max(5 * subjCount, totalMin - readingMin - wordsMin - videoMin);
     subjMins = evenMinutes(remain, subjCount);
   } else {
     totalMin = rest ? P.restMinutes : P.weekdayMinutes;
     readingMin = rest ? P.readingMinutes : 0;
-    phoneMin = rest ? (P.restPhoneMinutes || 15) : 0;
-    subjMins = evenMinutes(Math.max(10 * subjCount, totalMin - readingMin - phoneMin), subjCount);
+    wordsMin = rest ? (P.restWordsMinutes || 15) : 0;
+    subjMins = evenMinutes(Math.max(10 * subjCount, totalMin - readingMin - wordsMin), subjCount);
   }
 
   const firstKind = rest ? 'review' : (isVac ? 'vacation' : 'new');
@@ -2342,9 +2385,9 @@ function buildRuleDayItems(date, grade, sem, P, opt){
   }
   if (rest || isVac){
     items.push({
-      subject:'영어 통화', kind:'phone', usesUnit:false, minutes: phoneMin,
-      unitFixed:`${wkNo}주차 📞 영어 통화 — 공부 아지트 「영어전화」 1회`,
-      amount:'📞 공부 아지트 「영어전화」에서 상황극 1회 통화하기'
+      subject:VOCAB_SUBJECT, kind:'words', usesUnit:false, minutes: wordsMin,
+      unitFixed:vocabUnitFixed(wkNo),
+      amount:vocabAmountText()
     });
   }
   if (rest && isVac){
@@ -2540,7 +2583,7 @@ function refreshWeakAutoTasks(){
     plan.auto.forEach(t => {
       if (!t || t.kind !== 'drill' || !t.weakInfo) return;
       if (t.date < curWeekStart) return;
-      const others = plan.auto.filter(x => x && x.date === t.date && x.id !== t.id && x.kind !== 'drill' && x.kind !== 'reading' && x.kind !== 'phone' && x.kind !== 'exam' && x.kind !== 'exam-review' && x.kind !== 'exam-done').map(x => x.subject);
+      const others = plan.auto.filter(x => x && x.date === t.date && x.id !== t.id && x.kind !== 'drill' && x.kind !== 'reading' && x.kind !== 'words' && x.kind !== 'phone' && x.kind !== 'exam' && x.kind !== 'exam-review' && x.kind !== 'exam-done').map(x => x.subject);
       const weak = weeklyWeakInfo(t.date, plan.grade, sem, others);
       const wkNo = weekNoOf(parseISO(t.date).getDate(), firstDow);
       const amt = `취약 보강: ${weak.name} (${weak.why})`;
@@ -2740,9 +2783,9 @@ function subjectSummary(tasks){
 /* =========================================================================
    4-2. 공부 아지트(studykr) → 오늘 미션 자동 체크
    -------------------------------------------------------------------------
-   ‘재민이의 공부 아지트’가 오늘 마친 과목 4단계(unit4)·독서&논술(essay)·영어전화(phone)를
+   ‘재민이의 공부 아지트’가 오늘 마친 과목 4단계(unit4)·독서&논술(essay)·단어장(영어)(words)·동영상(video)을
    localStorage(jaemin_study_completions_v1)에 남기면, 이 앱이 같은 사이트의 저장소에서
-   그 기록을 읽어 오늘 미션(교과·취약 보강·독서·논술·영어 통화)을 1:1로 자동 체크합니다.
+   그 기록을 읽어 오늘 미션(교과·취약 보강·독서·논술·단어장·동영상)을 1:1로 자동 체크합니다.
    수동 체크는 막고, 100%가 되면 게임 입장 코드 팝업을 띄웁니다.
    ========================================================================= */
 const STUDY_SHARE_KEY = 'jaemin_study_completions_v1';
@@ -2771,21 +2814,27 @@ function subjectFamily(name){
 function isAizitSubject(name){
   return Object.keys(SUBJECT_FAMILY).includes(subjectFamily(name));
 }
-/* 공부 아지트 기록으로 자동 체크되는 오늘 미션인지 (교과 4단계 + 독서·논술 + 📞 영어 통화 + 🎬 동영상 3개) */
+/* 공부 아지트 기록으로 자동 체크되는 오늘 미션인지 (교과 4단계 + 독서·논술 + 📘 단어장(영어) + 🎬 동영상 3개) */
 function isAutoLinkedTask(t){
   if (!t) return false;
-  if (t.kind === 'reading' || t.kind === 'phone' || t.kind === 'video') return true;
+  if (t.kind === 'reading' || t.kind === 'words' || t.kind === 'phone' || t.kind === 'video') return true;
+  if (t.subject === VOCAB_SUBJECT) return true;
   return isAizitSubject(t.subject);
 }
-/* 공부 아지트가 남긴 완료 기록 종류 — 교과 4단계(unit4)·독서&논술(essay)·영어전화(phone)·동영상 시청(video) */
+/* 공부 아지트가 남긴 완료 기록 종류 — 교과 4단계(unit4)·독서&논술(essay)·단어장(영어)(words)·동영상 시청(video) */
 function studyCompletionFlagsFor(dateISO){
-  const flags = { essay:false, phone:false, videoCount:0 };
+  const flags = { essay:false, words:false, phone:false, videoCount:0 };
   const vids = new Set();
   studyCompletionsFor(dateISO).forEach(c => {
     if (c.kind === 'essay') flags.essay = true;
+    if (c.kind === 'words') flags.words = true;
     if (c.kind === 'phone') flags.phone = true;
     if (c.kind === 'video') vids.add(String(c.label || c.id || c.subject || 'video'));
   });
+  /* 오늘의 5단어 저장본(studykr.wordsDaily.v1)이 완료 상태면 같이 인정 — 공유 기록이 늦게 쓰여도 놓치지 않음 */
+  if (!flags.words && dateISO === todayISO()){
+    try{ if (typeof dbWordsStatus === 'function' && dbWordsStatus().done) flags.words = true; }catch(e){}
+  }
   flags.videoCount = vids.size;
   return flags;
 }
@@ -2805,7 +2854,7 @@ function studyCompletionsFor(dateISO){
   const arr = db.days[dateISO];
   return Array.isArray(arr) ? arr.filter(c => c && c.subject) : [];
 }
-/* 과목 묶음별로 오늘 기록을 모읍니다. (교과 4단계 완료 기록만 — 독서·영어 통화는 종류별 플래그로 따로 처리) */
+/* 과목 묶음별로 오늘 기록을 모읍니다. (교과 4단계 완료 기록만 — 독서·단어장·동영상은 종류별 플래그로 따로 처리) */
 function studySubjectMap(dateISO){
   const map = new Map();
   studyCompletionsFor(dateISO).forEach(c => {
@@ -2834,12 +2883,13 @@ function syncStudyMissions(opts){
     if (t.done) return;
     let hit = false;
     if (t.kind === 'reading') hit = flags.essay;
+    else if (t.kind === 'words' || t.subject === VOCAB_SUBJECT) hit = flags.words;
     else if (t.kind === 'phone') hit = flags.phone;
     else if (t.kind === 'video') hit = flags.videoCount >= 3;
     else if (map.has(subjectFamily(t.subject))) hit = true;
     if (hit){ plan.done[t.id] = true; newly.push(t); }
   });
-  const joined = map.size > 0 || flags.essay || flags.phone || flags.videoCount > 0;
+  const joined = map.size > 0 || flags.essay || flags.words || flags.phone || flags.videoCount > 0;
   const complete = (() => { const st = dayStats(plan, today); return !!(st.total && st.pct >= 100); })();
   try { dailyBonusAfterChange({ noAuto:true }); } catch(e) {}
   if (!newly.length) return { checked:0, complete, joined };
@@ -2869,9 +2919,9 @@ function studyLinkHintHtml(){
   const flags = studyCompletionFlagsFor(today);
   const names = [...map.values()].map(v => esc(v.subject));
   if (flags.essay) names.push('독서·논술');
-  if (flags.phone) names.push('📞 영어 통화');
+  if (flags.words) names.push('📘 단어장(영어)');
   if (flags.videoCount) names.push(`🎬 동영상 ${flags.videoCount}편`);
-  return `<div class="sync-hint no-print">🔗 오늘 미션은 <b>공부 아지트</b>에서 과목 4단계(요약→강의→시험→오답)·독서&사설&논술·영어전화·동영상 3편을 마치면 자동으로 체크돼요.` +
+  return `<div class="sync-hint no-print">🔗 오늘 미션은 <b>공부 아지트</b>에서 과목 4단계(요약→강의→시험→오답)·독서&사설&논술·단어장(영어)·동영상 3편을 마치면 자동으로 체크돼요.` +
     (names.length ? ` 오늘 기록: <b>${names.join(' · ')}</b>` : '') + `</div>`;
 }
 
@@ -2964,13 +3014,16 @@ function dbWordsStatus(){
   return out;
 }
 function dbExtraStatus(){
-  var arr=dbShareToday(), vid={}, vn=0, essay=false;
+  var arr=dbShareToday(), vid={}, vn=0, essay=false, wordsFromShare=false;
   arr.forEach(function(c){
     if(!c) return;
     if(c.kind==='video'){ var k=String(c.label||c.id||'video'); if(!vid[k]){ vid[k]=1; vn++; } }
     if(c.kind==='essay') essay=true;
+    if(c.kind==='words') wordsFromShare=true;
   });
-  return { words:dbWordsStatus(), videos:{done:vn>=1, n:vn}, essay:{done:essay} };
+  var words=dbWordsStatus();
+  if(wordsFromShare) words.done=true;
+  return { words:words, videos:{done:vn>=1, n:vn}, essay:{done:essay} };
 }
 function dbFirstDoneKind(st){
   if(st.words && st.words.done) return 'words';
@@ -4079,9 +4132,9 @@ function openGuide(){
       <b>② 스스로 짜기</b><div>과목·단원·반복 요일을 직접 정해 체크리스트를 만들어요.</div></div></div>
     <div class="ip-sec"><h4>3. 공부 배분</h4><div class="ip-row">
       <b>주중</b><div>2과목 — <b>영어 ↔ 수학 격일</b>, <b>국어 → 사회 → 과학 순환</b></div>
-      <b>주말 · 휴일</b><div>서로 다른 <b>3과목</b>(기본 2과목 + 이번 주 <b>취약 1과목</b>) + <b>독서·사설·논술</b> + <b>📞 영어 통화</b></div>
-      <b>방학 주중</b><div>주중 스케줄 2과목 + <b>독서·사설·논술</b> + <b>📞 영어 통화</b> (4항목)</div>
-      <b>방학 주말 · 휴일</b><div>주말 스케줄 3과목 + <b>독서·사설·논술</b> + <b>📞 영어 통화</b> + <b>🎬 동영상 3개</b> (6항목)</div>
+      <b>주말 · 휴일</b><div>서로 다른 <b>3과목</b>(기본 2과목 + 이번 주 <b>취약 1과목</b>) + <b>독서·사설·논술</b> + <b>📘 단어장(영어)</b></div>
+      <b>방학 주중</b><div>주중 스케줄 2과목 + <b>독서·사설·논술</b> + <b>📘 단어장(영어)</b> (4항목)</div>
+      <b>방학 주말 · 휴일</b><div>주말 스케줄 3과목 + <b>독서·사설·논술</b> + <b>📘 단어장(영어)</b> + <b>🎬 동영상 3개</b> (6항목)</div>
       <b>초등</b><div>평일 <b>1시간</b> · 주말·휴일 <b>2시간 30분</b></div>
       <b>중등</b><div>평일 <b>1시간 45분</b> · 주말·휴일 <b>3시간 30분</b></div>
       <b>고등</b><div>평일 <b>2시간 45분</b> · 주말·휴일 <b>4시간 30분</b></div>
@@ -4090,7 +4143,7 @@ function openGuide(){
     <div class="ip-sec"><h4>5. 오늘의 미션 · 게임 입장 코드</h4><p><b>오늘의 미션</b>은 공부 아지트 기록으로 자동 체크돼요. 오늘 미션을 <b>100%</b> 채우면 오늘의 <b>게임 입장 코드</b>(JM-MMDD-XXXX)가 열려요.</p></div>
     <div class="ip-sec"><h4>6. 주간 체크 · 보상 쿠폰</h4><p>이번 주 미션을 <b>80%·8개</b> 넘게 마치면 보상 쿠폰을 받을 수 있어요. 받은 쿠폰은 보상을 줬을 때 <b>사용</b>을 눌러요.</p></div>
     <div class="ip-sec"><h4>7. 집중 타이머</h4><p><b>오늘의 미션</b> 화면에서 <b>20분·25분</b>을 골라 시작해요. 미션 옆 <b>⏱</b>을 누르면 바로 시작되고 공부 아지트로 이어져요.</p></div>
-    <div class="ip-sec"><h4>8. 공부 아지트 연동</h4><p>공부 아지트에서 <b>과목 4단계(요약 → 강의 → 시험 → 오답)</b>를 마치면 그 과목 미션이, <b>독서&사설&논술</b>을 저장하면 독서·논술 미션이, <b>영어전화</b> 통화를 마치면 📞 영어 통화 미션이, <b>동영상</b>을 3편 끝까지 보면 🎬 동영상 3개 미션이 자동으로 체크돼요. 오늘 미션을 모두 마치면 게임 입장 코드가 열려요.</p></div>
+    <div class="ip-sec"><h4>8. 공부 아지트 연동</h4><p>공부 아지트에서 <b>과목 4단계(요약 → 강의 → 시험 → 오답)</b>를 마치면 그 과목 미션이, <b>독서&사설&논술</b>을 저장하면 독서·논술 미션이, <b>단어장(영어)</b>에서 오늘의 5단어를 마치면 📘 단어장(영어) 미션이, <b>동영상</b>을 3편 끝까지 보면 🎬 동영상 3개 미션이 자동으로 체크돼요. 오늘 미션을 모두 마치면 게임 입장 코드가 열려요.</p></div>
     <div class="ip-sec"><h4>9. 주간 리포트 · 시험 D-day</h4><p><b>📊 주간 리포트</b>에서 과목별 달성률과 공부·게임 시간 균형을 볼 수 있어요. <b>시험·단원평가 D-day</b>에 날짜와 범위를 넣으면 하루 공부량을 나눠 주고, 전날에는 <b>10분 요약 카드</b>가 열려요.</p></div>
     <div class="ip-sec"><h4>10. 엄마용 「주간 약점 · 칭찬판」</h4><p><b>마스터 코드</b>를 넣으면 이번 주 많이 틀린 유형과 재민이에게 건네면 좋은 <b>칭찬 한 줄</b>을 볼 수 있어요.</p></div>
 `;
@@ -4412,7 +4465,7 @@ function subjectProgressHtml(plan){
       const units = [...new Set(inWeek.map(t=>shortUnit(t.unit)))];
       html += `<td class="unit">${units.length ? units.map(u=>esc(u)).join('<br>') : '<span style="color:#c3dddd">·</span>'}</td>`;
     }
-    const allUnits = [...new Set(st.filter(t=> !['review','drill','reading','phone','video','exam','exam-review','exam-done'].includes(t.kind)).map(t=>shortUnit(t.unit)))];
+    const allUnits = [...new Set(st.filter(t=> !['review','drill','reading','words','phone','video','exam','exam-review','exam-done'].includes(t.kind)).map(t=>shortUnit(t.unit)))];
     html += `<td class="unit">${allUnits.length ? `<b>${allUnits.length}개 단원</b><em>${esc(allUnits.slice(0,2).join(' / '))}${allUnits.length>2?' …':''}</em>` : `<b>${st.length}회 복습</b><em>${esc([...new Set(st.map(t=>shortUnit(t.unit)))].slice(0,2).join(' / '))}</em>`}</td></tr>`;
   });
   html += '</tbody></table>';
@@ -4652,19 +4705,21 @@ function taskListHtml(tasks, plan, opts){
       if (t.kind === 'exam-done') extra.push('<span>✅ 시험 완료</span>');
       if (t.kind === 'vacation') extra.push('<span>🏖 방학 스케줄</span>');
       if (t.kind === 'reading') extra.push('<span>📚 독서·사설·논술</span>');
-      if (t.kind === 'phone') extra.push('<span>📞 영어 통화</span>');
+      if (t.kind === 'words' || t.subject === VOCAB_SUBJECT) extra.push('<span>📘 단어장(영어)</span>');
       if (t.kind === 'video') extra.push('<span>🎬 동영상 3개</span>');
       if (t.weakInfo) extra.push('<span>🩹 취약 보강</span>');
       const tfocus = state.timer && state.timer.focus && state.timer.focus.taskId === t.id && state.timer.focus.day === todayISO();
       const focusOn = !!(tfocus && state.timer.running);
       const canStudy = isAizitSubject(t.subject);
+      const isVocab = t.kind === 'words' || t.subject === VOCAB_SUBJECT;
       const studyHref = './study.html?subject=' + encodeURIComponent(subjectFamily(t.subject));
       return `<div class="task ${t.done?'done':''}${tfocus?' focusing':''}">
         <input type="checkbox" class="task-check" data-act="toggle" data-id="${esc(t.id)}" data-date="${t.date}" ${t.done?'checked':''} aria-label="${esc(t.unit)} 완료">
-        <div class="t-main"><div class="t-title">${esc(t.unit)}</div><div class="t-sub">${extra.join('')}</div></div>
+        <div class="t-main"><div class="t-title">${isVocab ? `<a href="./study.html?tab=words" style="color:inherit;text-decoration:none">${esc(t.unit)}</a>` : esc(t.unit)}</div><div class="t-sub">${extra.join('')}</div></div>
         <div class="t-act no-print">
           <button type="button" class="mini tm-btn${focusOn?' on':''}" data-act="task-focus" data-id="${esc(t.id)}" data-subject="${esc(t.subject)}" data-unit="${esc(t.unit)}" title="${focusOn?'집중 타이머 일시정지':'25분 집중 타이머 바로 시작'}">${focusOn?'⏸':'⏱'}</button>
           <button type="button" class="mini" data-act="task-focus-reset" data-id="${esc(t.id)}" title="타이머 초기화">↺</button>
+          ${isVocab ? `<a class="mini link" href="./study.html?tab=words" title="공부 아지트 단어장(영어) 바로가기" aria-label="단어장(영어) 열기">📘</a>` : ''}
           ${canStudy ? `<a class="mini link" href="${studyHref}" title="공부 아지트 ${esc(subjectFamily(t.subject))} 바로가기">📚</a>` : ''}
           ${editable && t.gid ? `<button type="button" class="mini" data-act="edit-group" data-gid="${t.gid}" title="수정">✏️</button>
           <button type="button" class="mini del" data-act="del-group" data-gid="${t.gid}" title="삭제">🗑</button>` : ''}
@@ -4898,7 +4953,7 @@ function renderVacation(){
     el.innerHTML = `<div class="vac-hero">
         <h2>🏖️ 방학 집중 공부 계획</h2>
         <p><b>직접 등록한 방학 기간</b> 안의 날에만 방학 분량의 집중 루틴과 시간표가 만들어집니다.</p>
-        <div class="hero-tags"><span>주중 영·수 격일 + 국·사·과 순환</span><span>주말·휴일 3과목 + 독서논술 + 📞 영어 통화</span><span>방학 주중 4항목 · 방학 주말·휴일 6항목(🎬 동영상 3개)</span></div>
+        <div class="hero-tags"><span>주중 영·수 격일 + 국·사·과 순환</span><span>주말·휴일 3과목 + 독서논술 + 📘 단어장(영어)</span><span>방학 주중 4항목 · 방학 주말·휴일 6항목(🎬 동영상 3개)</span></div>
       </div>
       <div class="panel"><div class="empty"><span class="big">☀️</span><h3>아직 등록한 방학 기간이 없어요</h3>
         <p><b>🗓️ 방학·시험 기간</b> 탭에서 방학 이름·기간·하루 공부 시간을 넣으면 <b>그 기간 동안에만</b> 방학 스케줄로 공부해요. 등록한 기간이 아닌 날은 평소 학기 스케줄(주중·주말·휴일)로 진행돼요.</p>
@@ -4939,8 +4994,8 @@ function renderVacation(){
         ? `${esc(focusVac.name)} · ${fmtDateKo(focusStart, true)} ~ ${fmtDateKo(focusEnd, true)} · <b>하루 ${fmtMin(focusMin)} (${focusMin}분)</b>`
         : `${esc(focusVac.name)} · ${samplePlan.year}년 ${samplePlan.month}월 · 하루 ${fmtMin(focusMin)} (${focusMin}분)`}${running ? ' · 🔥 진행 중' : ''}</p>
     <div class="hero-tags">
-      <span>방학 주중 2과목 + 독서·논술 + 📞 영어 통화 (4항목)</span>
-      <span>방학 주말·휴일 3과목 + 독서·논술 + 📞 영어 통화 + 🎬 동영상 3개 (6항목)</span>
+      <span>방학 주중 2과목 + 독서·논술 + 📘 단어장(영어) (4항목)</span>
+      <span>방학 주말·휴일 3과목 + 독서·논술 + 📘 단어장(영어) + 🎬 동영상 3개 (6항목)</span>
       <span>방학 하루 ${fmtMin(focusMin)} (${focusMin}분)</span>
       <span>${samplePlan.year}년 ${samplePlan.month}월 항목 ${sampleStats.total}개 · 달성 ${sampleStats.pct}%</span>
     </div>
@@ -4957,7 +5012,7 @@ function renderVacation(){
 
   <div class="panel no-print">
     <div class="panel-head" style="margin-bottom:0">
-      <div><h2>⚙️ 방학 스케줄</h2><p class="hint">주중은 주중 스케줄(영·수 격일 + 국·사·과 순환) 2과목 + 독서·논술 + 📞 영어 통화, 주말·휴일은 주말 스케줄 3과목 + 독서·논술 + 📞 영어 통화 + 🎬 동영상 3개예요.</p></div>
+      <div><h2>⚙️ 방학 스케줄</h2><p class="hint">주중은 주중 스케줄(영·수 격일 + 국·사·과 순환) 2과목 + 독서·논술 + 📘 단어장(영어), 주말·휴일은 주말 스케줄 3과목 + 독서·논술 + 📘 단어장(영어) + 🎬 동영상 3개예요.</p></div>
       <div class="panel-tools">
         <button type="button" class="btn sm primary" data-act="gen-auto">🔄 다시 생성</button>
         <button type="button" class="btn sm" data-act="print">🖨 인쇄</button>
@@ -5373,9 +5428,10 @@ function toggleTask(id, dateISO, val, x, y){
   /* 오늘 미션은 공부 아지트 기록으로만 체크됩니다. */
   const task = tasksFor(plan, dateISO).find(t => t.id === id);
   if (task && dateISO === todayISO() && isAutoLinkedTask(task)){
+    /* 단어장(영어) 미션을 누르면 공부 아지트의 단어장(영어) 탭을 바로 열어요 */
+    if (task.kind === 'words' || task.subject === VOCAB_SUBJECT){ location.href = './study.html?tab=words'; return; }
     refreshStudyViews();
     const how = task.kind === 'reading' ? '공부 아지트 「독서&사설&논술」을 저장하면'
-      : task.kind === 'phone' ? '공부 아지트 「영어전화」 통화를 마치면'
       : task.kind === 'video' ? '공부 아지트 「동영상」에서 영상 3편을 끝까지 보면'
       : `공부 아지트에서 ${task.subject} 4단계를 마치면`;
     toast(`${how} 자동으로 체크돼요! ⚡`, 'warn');
@@ -5401,7 +5457,7 @@ function toggleAllDay(){
   const isToday = date === todayISO();
   const target = isToday ? tasks.filter(t => !isAutoLinkedTask(t)) : tasks;
   if (!target.length){
-    toast('오늘 미션은 공부 아지트에서 학습·독서&논술·영어전화를 마치면 자동으로 체크돼요! ⚡', 'warn');
+    toast('오늘 미션은 공부 아지트에서 학습·독서&논술·단어장(영어)을 마치면 자동으로 체크돼요! ⚡', 'warn');
     return;
   }
   const allDone = target.every(t=>t.done);
@@ -5821,7 +5877,8 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', () => scheduleSyncStudyMissions({ toast:false }));
 window.addEventListener('storage', (e) => {
   if (e.key === 'studykr_v2'){ if (refreshWeakAutoTasks()){ save(); refreshStudyViews(); } return; }
-  if (e.key === DB_KEY || e.key === 'studykr.wordsDaily.v1'){ try{ dailyBonusRenderBanner(); }catch(e2){} return; }
+  if (e.key === 'studykr.wordsDaily.v1'){ try{ dailyBonusRenderBanner(); }catch(e2){} scheduleSyncStudyMissions({ toast:true }); return; }
+  if (e.key === DB_KEY){ try{ dailyBonusRenderBanner(); }catch(e2){} return; }
   if (e.key !== STUDY_SHARE_KEY) return;
   scheduleSyncStudyMissions({ toast:true });
 });

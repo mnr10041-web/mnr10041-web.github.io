@@ -3051,13 +3051,16 @@ function dbWordsStatus(){
   return out;
 }
 function dbExtraStatus(){
-  var arr=dbShareToday(), vid={}, vn=0, essay=false;
+  var arr=dbShareToday(), vid={}, vn=0, essay=false, wordsFromShare=false;
   arr.forEach(function(c){
     if(!c) return;
     if(c.kind==='video'){ var k=String(c.label||c.id||'video'); if(!vid[k]){ vid[k]=1; vn++; } }
     if(c.kind==='essay') essay=true;
+    if(c.kind==='words') wordsFromShare=true;
   });
-  return { words:dbWordsStatus(), videos:{done:vn>=1, n:vn}, essay:{done:essay} };
+  var words=dbWordsStatus();
+  if(wordsFromShare) words.done=true;
+  return { words:words, videos:{done:vn>=1, n:vn}, essay:{done:essay} };
 }
 function dbFirstDoneKind(st){
   if(st.words && st.words.done) return 'words';
@@ -3225,9 +3228,9 @@ window.DAILY_BONUS_UI = { read:dbRead, claim:dbClaim, extra:dbExtraStatus, requi
    오늘 스케줄 스냅샷(jaemin_schedule_today_v1)을 읽어, 상단 배지·오늘 학습 카드·
    시험 탭 안내를 스케줄러의 오늘 미션과 똑같이 보여 줍니다.
    · 주중(월~금): 영어↔수학 격일 + 국어→사회→과학 순환 2과목
-   · 주말·휴일: 서로 다른 3과목 + 독서·사설·논술 + 📞 영어 통화 (5항목)
-   · 방학 주중: 주중 스케줄 2과목 + 독서·사설·논술 + 📞 영어 통화 (4항목)
-   · 방학 주말·휴일: 주말 스케줄 3과목 + 독서·사설·논술 + 📞 영어 통화 + 🎬 동영상 3개 (6항목)
+   · 주말·휴일: 서로 다른 3과목 + 독서·사설·논술 + 📘 단어장(영어) (5항목)
+   · 방학 주중: 주중 스케줄 2과목 + 독서·사설·논술 + 📘 단어장(영어) (4항목)
+   · 방학 주말·휴일: 주말 스케줄 3과목 + 독서·사설·논술 + 📘 단어장(영어) + 🎬 동영상 3개 (6항목)
    · 방학 기간·시험 기간을 등록하면 그 기간은 해당 스케줄로 진행되고,
      오늘 미션을 100% 마치면 스케줄러·게임과 같은 입장 코드(JM-MMDD-XXXX)가 열립니다. */
 var PLANNER_KEY='study-scheduler.state.v1';
@@ -3288,15 +3291,33 @@ function dayOfLocalIso(iso){
   var d=new Date(iso); if(isNaN(d.getTime())) return String(iso).slice(0,10);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+/* 2026-12-26 — 이전 스케줄러 저장본의 ‘영어 통화(phone)’ 미션을 ‘단어장(영어)(words)’으로 안전하게 맞춰 보여 줍니다.
+   (스케줄러가 아직 열리지 않아 저장본이 예전 그대로일 때도 오늘 카드·미션이 단어장으로 통일됨) */
+function normalizeSchedTask(t){
+  if(!t) return t;
+  var o=Object.assign({},t);
+  if(o.kind==='phone' || String(o.subject||'')==='영어 통화' || String(o.subject||'')==='영어통화'){
+    var wk=(String(o.unit||'').match(/^(\d+주차)/)||[])[1];
+    o.kind='words'; o.subject='단어장(영어)';
+    if(wk) o.unit=wk+'주차 📘 단어장(영어) — 공부 아지트 「단어장(영어)」 오늘의 5단어';
+    else o.unit=String(o.unit||'').replace(/📞/g,'📘').replace(/영어\s*통화/g,'단어장(영어)').replace(/영어전화/g,'단어장(영어)').replace(/상황극 1회 통화하기/g,'오늘의 5단어 완성하기').replace(/ 1회$/,' 오늘의 5단어');
+    o.amount=String(o.amount||'').replace(/📞/g,'📘').replace(/영어전화/g,'단어장(영어)').replace(/영어\s*통화/g,'단어장(영어)').replace(/에서 상황극 1회 통화하기/g,'에서 오늘의 5단어 완성하기 (5번 쓰기·철자 순서·뜻 맞추기)');
+  }
+  if(String(o.subject||'')==='단어장(영어)') o.kind='words';
+  return o;
+}
 function mergeTodayCompletions(tasks, dateISO){
   if(!tasks || !tasks.length) return;
   var db=readStudyShare();
   var all=Array.isArray(db.days[dateISO]) ? db.days[dateISO] : [];
-  if(!all.length) return;
+  var wordsStoreDone=false;
+  if(dateISO===todayStr()){ try{ wordsStoreDone=!!(typeof dbWordsStatus==='function' && dbWordsStatus().done); }catch(e){} }
+  if(!all.length){ if(wordsStoreDone) tasks.forEach(function(t){ if(!t.done && t.kind==='words') t.done=true; }); return; }
   var arr=all.filter(function(c){ return c && c.kind==='unit4'; });
   var doneFams={};
   arr.forEach(function(c){ var f=subjectFamilyName(c.subject)||subjectFamilyName(c.subjectName||''); if(f) doneFams[f]=true; });
   var hasEssay=all.some(function(c){ return c && c.kind==='essay'; });
+  var hasWords=wordsStoreDone || all.some(function(c){ return c && c.kind==='words'; });
   var hasPhone=all.some(function(c){ return c && c.kind==='phone'; });
   var vidSet={};
   all.forEach(function(c){ if(c && c.kind==='video'){ vidSet[String(c.label||c.id||c.subject||'video')]=true; } });
@@ -3304,6 +3325,7 @@ function mergeTodayCompletions(tasks, dateISO){
   tasks.forEach(function(t){
     if(t.done) return;
     if(t.kind==='reading'){ if(hasEssay) t.done=true; return; }
+    if(t.kind==='words'){ if(hasWords) t.done=true; return; }
     if(t.kind==='phone'){ if(hasPhone) t.done=true; return; }
     if(t.kind==='video'){ if(videoCount>=3) t.done=true; return; }
     if(t.kind!=='exam-done' && doneFams[subjectFamilyName(t.subject)]) t.done=true;
@@ -3321,7 +3343,7 @@ function studyPlannerContext(dateISO){
       out.dday=(snap.dday==null?null:snap.dday);
       out.isExamDay=!!snap.isExamDay; out.isLastExamDay=!!snap.isLastExamDay;
       out.examDays=snap.examDays||null; out.focusSubjects=snap.focusSubjects||[];
-      out.tasks=snap.tasks.map(function(t){ return Object.assign({},t); });
+      out.tasks=snap.tasks.map(function(t){ return Object.assign({},normalizeSchedTask(t)); });
       out.source='snapshot'; out.grade=snap.grade||''; out.term=snap.term||'';
       mergeTodayCompletions(out.tasks, dateISO);
       return out;
@@ -3334,7 +3356,7 @@ function studyPlannerContext(dateISO){
   var tday=dateISO, exam=null;
   (st.examPeriods||[]).forEach(function(ep){
     if(!ep || !ep.prepStart || !ep.endDate || !Array.isArray(ep.days)) return;
-    if(tday<ep.prepStart || tday>ep.endDate) return;
+    if(tday<ep.prepStart || tday>=ep.endDate) return;
     var days=ep.days.filter(function(d){ return d && /^\d{4}-\d{2}-\d{2}$/.test(d.date||''); }).slice().sort(function(a,b){ return a.date.localeCompare(b.date); });
     if(!days.length) return;
     var examDay=days.filter(function(d){ return d.date===tday; })[0]||null;
@@ -3350,7 +3372,7 @@ function studyPlannerContext(dateISO){
     var done=plan.done||{};
     var arr=(plan.auto||[]).filter(function(t){ return t && t.date===tday; }).concat((plan.examTasks||[]).filter(function(t){ return t && t.date===tday; }));
     arr.sort(function(a,b){ return (a.order||0)-(b.order||0); });
-    out.tasks=arr.map(function(t){ return {id:t.id, subject:t.subject, unit:t.unit, amount:t.amount||'', minutes:Number(t.minutes)||0, kind:t.kind||'new', priority:t.priority||'', done:!!done[t.id], weakInfo:t.weakInfo||null}; });
+    out.tasks=arr.map(function(t){ t=normalizeSchedTask(t); return {id:t.id, subject:t.subject, unit:t.unit, amount:t.amount||'', minutes:Number(t.minutes)||0, kind:t.kind||'new', priority:t.priority||'', done:!!done[t.id], weakInfo:t.weakInfo||null}; });
     out.source='state';
   }
   if(exam){
@@ -3361,7 +3383,6 @@ function studyPlannerContext(dateISO){
     var vac=null;
     (st.vacations||[]).forEach(function(v){ if(v && v.start<=tday && tday<=v.end && !vac) vac=v; });
     if(vac){ out.mode='vacation'; out.name=vac.name; out.badge='🏖 방학 스케줄 · '+vac.name; }
-    else if(term==='여름방학' || term==='겨울방학'){ out.mode='vacation'; out.name=term; out.badge='🏖 방학 스케줄 · '+term; }
     else if(isoWeekdayOf(tday)===0 || isoWeekdayOf(tday)===6 || studyHolidayName(tday)){
       var hn=studyHolidayName(tday);
       out.mode='rest'; out.badge='🌤 '+(hn?('휴일('+hn+')'):'주말')+' 스케줄';
@@ -3414,7 +3435,9 @@ function todayScheduleCardHtml(){
   var subs=curSubjects();
   var rows=(ctx.tasks||[]).map(function(t){
     var act='';
-    if(t.kind==='phone'){
+    if(t.kind==='words'){
+      act='<button type="button" class="btn sm ss-go" data-sched-tab="words">📘 단어장</button>';
+    } else if(t.kind==='phone'){
       act='<button type="button" class="btn sm ss-go" data-sched-tab="phone">📞 전화하기</button>';
     } else if(t.kind==='reading'){
       act='<button type="button" class="btn sm ss-go" data-sched-tab="reading">✍️ 독서·논술</button>';
@@ -4016,6 +4039,20 @@ function vwTestClear(){
   if(!masterTestActive()) return false;   /* 안전장치 — 테스트 모드가 아니면 아무것도 지우지 않는다 */
   /* ① 오늘의 5단어 진행(5번 쓰기·철자 순서·뜻 맞추기 상태 포함) — test:studykr.wordsDaily.v1 */
   try{ localStorage.removeItem(MASTER_TEST_PREFIX + VW_KEY); }catch(e){}
+  /* ②-1 테스트 공유 기록(test:jaemin_study_completions_v1) 안의 단어장(words) 항목만 비운다 — 재민이 공유 기록은 건드리지 않는다 */
+  try{
+    var shareRaw=localStorage.getItem(MASTER_TEST_PREFIX+STUDY_SHARE_KEY), shareDb=shareRaw?JSON.parse(shareRaw):null;
+    if(shareDb && shareDb.days && typeof shareDb.days==='object'){
+      var shareChanged=false;
+      Object.keys(shareDb.days).forEach(function(d){
+        if(!Array.isArray(shareDb.days[d])) return;
+        var before=shareDb.days[d].length;
+        shareDb.days[d]=shareDb.days[d].filter(function(c){ return !(c && c.kind==='words'); });
+        if(shareDb.days[d].length!==before) shareChanged=true;
+      });
+      if(shareChanged) localStorage.setItem(MASTER_TEST_PREFIX+STUDY_SHARE_KEY, JSON.stringify(shareDb));
+    }
+  }catch(e){}
   /* ② test:studykr_v2 안의 단어장 화면 상태(view.words)만 비운다 — 시험·오답 등 다른 테스트 기록은 유지 */
   try{
     var raw=localStorage.getItem(MASTER_TEST_PREFIX + DATA_KEY), o=raw?JSON.parse(raw):null;
@@ -5095,7 +5132,7 @@ function openGuideModal(){
       '<p>탭은 위 줄 <b>1~5번</b>·가운데 줄 <b>6~10번</b>·아래 줄 <b>11번</b> 세 줄이에요. <b>▾ 탭 메뉴 펼치기</b>를 누르면 6~11번 탭이 열려요.</p>' +
       '<div class="guide-tab">' + guideTabs + '</div></div>' +
     '<div class="guide-sec"><h4>3. 오늘의 4단계</h4>' +
-      '<p><b>① 단원 요약 → ② 강의 끝까지 → ③ 시험 채점 → ④ 오늘 오답 해결</b> 네 단계를 모두 마치면 그 과목 미션이 완료돼요. <b>독서&사설&논술</b> 저장 → 독서·논술, <b>영어전화</b> 통화 → 📞 영어 통화, <b>동영상</b> 3편 시청 → 🎬 동영상 3개 미션이 자동 체크되고, 오늘 미션을 100% 마치면 게임 입장 코드가 열려요. <b>🗓️ 방학·시험 기간</b>에 등록한 기간에는 같은 스케줄로 공부해요.</p></div>' +
+      '<p><b>① 단원 요약 → ② 강의 끝까지 → ③ 시험 채점 → ④ 오늘 오답 해결</b> 네 단계를 모두 마치면 그 과목 미션이 완료돼요. <b>독서&사설&논술</b> 저장 → 독서·논술, <b>단어장(영어)</b>에서 오늘의 5단어 완성 → 📘 단어장(영어), <b>동영상</b> 3편 시청 → 🎬 동영상 3개 미션이 자동 체크되고, 오늘 미션을 100% 마치면 게임 입장 코드가 열려요. <b>🗓️ 방학·시험 기간</b>에 등록한 기간에는 같은 스케줄로 공부해요.</p></div>' +
     '<div class="guide-sec"><h4>4. 공부 파트너 · 콤보</h4>' +
       '<ol><li>문제를 맞히면 <b>콤보</b>가 쌓이고, 정답과 오답 해결로 머리 위 <b>파트너</b>(알 → 새싹 → 성장 → 완성)가 자라요.</li>' +
       '<li>하루 목표 정답 수를 채우면 출석 달력에 <b>불꽃</b>이 켜져요.</li></ol></div>' +
@@ -6183,7 +6220,7 @@ function renderSummary(body){
     }); });
     $$('[data-sched-tab]', root).forEach(function(b){ b.addEventListener('click', function(){
       var tid=b.getAttribute('data-sched-tab');
-      if(tid==='phone' || tid==='reading' || tid==='videos') setTab(tid);
+      if(tid==='phone' || tid==='reading' || tid==='videos' || tid==='words') setTab(tid);
     }); });
     $$('[data-s-sem]', root).forEach(function(b){ b.addEventListener('click', function(){ v.sem=b.getAttribute('data-s-sem'); v.unit=null; renderTab(); }); });
     $$('[data-s-unit]', root).forEach(function(b){ b.addEventListener('click', function(){ v.unit=b.getAttribute('data-s-unit'); renderTab(); }); });
@@ -13585,6 +13622,9 @@ function vwAfterMark(store, set, v) {
   var c = vwCounts(set);
   if (c.total > 0 && c.done >= c.total) {
     var key = set.id + ':' + c.done;
+    /* 오늘의 5단어 완성 → 스케줄러 공유 기록(kind:'words')에도 남겨 단어장(영어) 미션이 자동 체크되게 한다.
+       마스터 테스트 모드에서는 lsGet/lsSet 이 'test:' 칸에만 쓰므로 재민이 기록과 섞이지 않는다. */
+    try { recordStudyCompletion('영어', 'words', '오늘의 5단어 ' + (set.id || 1) + '세트'); } catch (e) { }
     if (v._celebrate !== key) { v._celebrate = key; try { toast('🎉 오늘 5단어 완료! 정말 잘했어요!', 3200); } catch (e) { } }
     try { dailyBonusAfterChange(); } catch (e) { }
   }
