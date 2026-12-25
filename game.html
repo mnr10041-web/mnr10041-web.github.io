@@ -4059,6 +4059,10 @@ body.in-battle .game-home-btn { display: inline-flex !important; }
 .qz-fig-table caption { caption-side: top; text-align: left; font-size: 11.5px; color: #5E6C80; padding-bottom: 3px; }
 .qz-fig-table th, .qz-fig-table td { border: 1px solid #DCD3EC; padding: 5px 7px; vertical-align: top; }
 .qz-fig-table th { background: #F2EDFF; width: 32%; font-size: 12px; }
+.qz-fig-table thead th { width: auto; font-size: 11px; background: #EAF1FB; }
+.qz-fig-table.qft-grid table { font-size: 11px; }
+.qz-fig-table.qft-grid th, .qz-fig-table.qft-grid td { padding: 3px 4px; width: auto; }
+.qz-fig-table.qft-grid thead th { font-size: 10.5px; white-space: nowrap; }
 /* 35차 — 카드 전체가 아니라 문제·자료 영역만 스크롤한다(위 .qz-scroll). */
 @media (max-width: 420px) {
   /* 그림은 .qz-scroll 안에서 스크롤되므로 높이를 자르지 않는다(잘림 방지) */
@@ -16908,8 +16912,13 @@ window.SEEN_TODAY = (function () {
     for (i = 0; i < ptsN.length; i++) {
       var p = ptsN[i], pv = nn(p.v, 0), pxx = x0 + (x1 - x0) * (pv - na) / (nb - na);
       if (pxx < x0 - 4 || pxx > x1 + 4) continue;
-      o4 += '<circle cx="' + f1(pxx) + '" cy="' + yl + '" r="4.4" fill="' + WARM + '"/>';
-      if (p.l != null && p.l !== '') o4 += T(pxx, yl - 9, p.l, { fs: 9.5, c: WARM, b: true });
+      /* 같은 자리에 찍히는 점(50과 50 비교 등)은 양옆으로 비켜 겹치지 않게 */
+      var oc2 = 0, tot2 = 0, kx2, qx2;
+      for (kx2 = 0; kx2 < ptsN.length; kx2++) { qx2 = x0 + (x1 - x0) * (nn(ptsN[kx2].v, 0) - na) / (nb - na); if (Math.abs(qx2 - pxx) < 1.5) { tot2++; if (kx2 < i) oc2++; } }
+      var ox2 = 0, oa2 = 'middle';
+      if (tot2 > 1) { ox2 = (oc2 % 2 === 0 ? -3.4 : 3.4); oa2 = (ox2 < 0 ? 'end' : 'start'); }
+      o4 += '<circle cx="' + f1(pxx + ox2) + '" cy="' + yl + '" r="4.4" fill="' + WARM + '"/>';
+      if (p.l != null && p.l !== '') o4 += T(pxx + ox2 + (ox2 < 0 ? -2 : 2), yl - 9, p.l, { fs: 9.5, c: WARM, b: true, a: oa2 });
     }
     if (f.arc) { /* 구간 표시 */ }
     return o4 + '</svg>';
@@ -16926,12 +16935,12 @@ window.SEEN_TODAY = (function () {
     }
     for (i = 1; i <= 12; i++) {
       var an = i * 30 * Math.PI / 180;
-      o5 += T(cx + Math.sin(an) * (R - 19), cy - Math.cos(an) * (R - 19) + 4, String(i), { fs: 10.5, c: INK });
+      o5 += T(cx + Math.sin(an) * (R - 18), cy - Math.cos(an) * (R - 18) + 4, String(i), { fs: 10.5, c: INK });
     }
     var ha = ((hh % 12) + mm / 60) * 30 * Math.PI / 180, ma = mm * 6 * Math.PI / 180;
     if (f.sh != null) { var sa = nn(f.sh, 0) * 6 * Math.PI / 180; o5 += LN2(cx, cy, cx + Math.sin(sa) * (R - 10), cy - Math.cos(sa) * (R - 10), { c: WARM, w: 1.2 }); }
     o5 += LN2(cx, cy, cx + Math.sin(ha) * (R * 0.52), cy - Math.cos(ha) * (R * 0.52), { c: INK, w: 4.2, cap: 1 });
-    o5 += LN2(cx, cy, cx + Math.sin(ma) * (R * 0.78), cy - Math.cos(ma) * (R * 0.78), { c: LN, w: 2.4, cap: 1 });
+    o5 += LN2(cx, cy, cx + Math.sin(ma) * (R * 0.58), cy - Math.cos(ma) * (R * 0.58), { c: LN, w: 2.4, cap: 1 });
     o5 += DOT(cx, cy, { r: 3 });
     return o5 + '</svg>';
   }
@@ -17030,16 +17039,16 @@ window.SEEN_TODAY = (function () {
     var lo = SVOPEN(280, 180), lcx = 140, lcy = 88, LR = 66;
     var names = f.names || ['지각', '맨틀', '외핵', '내핵'];
     var radii = [1, 0.86, 0.56, 0.3], cols = ['#d3f9d8', '#ffe3bf', '#ffd8a8', '#ffe066'];
-    for (i = names.length - 1; i >= 0; i--) {
+    /* 바깥층부터 그려야 안쪽 층이 위에 남는다 */
+    for (i = 0; i < names.length; i++) {
       lo += CI2(lcx, lcy, LR * radii[i], { f: cols[i], c: '#a35b00' });
     }
-    if (f.lbl) {
+    if (f.lbl !== 0) {
       for (i = 0; i < names.length; i++) {
-        var rr2 = LR * radii[i] - 7;
-        lo += T(lcx, lcy - rr2 + 11, names[i], { fs: 8.6, c: '#7a4a00' });
+        var rr2 = (i < names.length - 1 ? (radii[i] + radii[i + 1]) / 2 : radii[i] * 0.52) * LR;
+        lo += T(lcx, lcy - rr2 + 3, names[i], { fs: 8.6, c: '#7a4a00' });
       }
     }
-    lo += T(lcx, 168, '그림에서 가장 바깥층은 ?', { fs: 8.6, c: '#63717f' });
     return lo + '</svg>';
   }
 
@@ -17118,7 +17127,7 @@ window.SEEN_TODAY = (function () {
   /* 직사각형 */
   if (sh === 'rect') {
     var rwc = nn(f.w, 6), rhc = nn(f.h, 4), rp = [[0, 0], [rwc, 0], [rwc, rhc], [0, rhc]];
-    var Fq = FIT(rp, { x: 44, y: 30, x1: 236, y1: 138 });
+    var Fq = FIT(rp, { x: 60, y: 30, x1: 236, y1: 138 });
     var Q = [Fq.P(rp[0]), Fq.P(rp[1]), Fq.P(rp[2]), Fq.P(rp[3])];
     oS += PG(Q, { f: FILL, c: LN });
     oS += RA(Q[0][0], Q[0][1], 1, 0, 0, -1, 8) + RA(Q[1][0], Q[1][1], -1, 0, 0, -1, 8) +
@@ -17153,7 +17162,8 @@ window.SEEN_TODAY = (function () {
     oS += LN2(Pq[3][0], Pq[3][1], Pq[3][0], Pq[0][1], { c: FAINT, dash: '3 3', w: 1 });
     oS += RA(Pq[3][0], Pq[0][1], 1, 0, 0, -1, 7);
     oS += T((Pq[0][0] + Pq[1][0]) / 2, Pq[0][1] + 16, (unk === 'w' ? '?' : '밑변 ' + f.w + ucm), { fs: 9.5, c: unk === 'w' ? WARM : INK });
-    oS += T(Pq[3][0] - 6, (Pq[3][1] + Pq[0][1]) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + f.h + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'end' });
+    /* 높이 라벨 — 점선 높이 선의 오른쪽에 두어 비스듬한 왼쪽 변과 겹치지 않게 */
+    oS += T(Pq[3][0] + 6, (Pq[3][1] + Pq[0][1]) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + f.h + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'start' });
     return oS + '</svg>';
   }
   /* 마름모 */
@@ -17167,7 +17177,13 @@ window.SEEN_TODAY = (function () {
     oS += LN2(RQ[1][0], RQ[1][1], RQ[3][0], RQ[3][1], { c: FAINT, dash: '3 3', w: 1 });
     var rcx = (RQ[0][0] + RQ[2][0]) / 2, rcy = (RQ[0][1] + RQ[2][1]) / 2;
     oS += RA(rcx, rcy, 1, 0, 0, -1, 6);
-    oS += T(rcx, RQ[0][1] + 15, (unk === 'd1' ? '?' : '대각선 ' + f.d1 + ucm), { fs: 9, c: unk === 'd1' ? WARM : INK });
+    /* 두 대각선 길이 라벨 — 가로 대각선은 아래에(점선 위에 흰 바탕), 세로 대각선은 위 꼭짓점 위에 적는다 */
+    var dlTxt = (unk === 'd1' ? '?' : '대각선 ' + f.d1 + ucm), dlW = 0, dlK;
+    for (dlK = 0; dlK < dlTxt.length; dlK++) dlW += (dlTxt.charCodeAt(dlK) > 0x2e7f ? 1.0 : 0.57);
+    dlW = dlW * 9 + 8;
+    oS += '<rect x="' + f1(rcx - dlW / 2) + '" y="' + f1(RQ[0][1] + 4) + '" width="' + f1(dlW) + '" height="15" rx="3" fill="#ffffff" opacity="0.94"/>';
+    oS += T(rcx, RQ[0][1] + 15, dlTxt, { fs: 9, c: unk === 'd1' ? WARM : INK });
+    oS += T(rcx, RQ[1][1] - 6, (unk === 'd2' ? '?' : '대각선 ' + f.d2 + ucm), { fs: 9, c: unk === 'd2' ? WARM : INK });
     return oS + '</svg>';
   }
   /* 사다리꼴 */
@@ -17182,7 +17198,8 @@ window.SEEN_TODAY = (function () {
     oS += RA(TQ[3][0], TQ[0][1], 1, 0, 0, -1, 7);
     oS += T((TQ[0][0] + TQ[1][0]) / 2, TQ[0][1] + 16, (unk === 'w' ? '?' : '밑변 ' + f.w + ucm), { fs: 9.5, c: unk === 'w' ? WARM : INK });
     oS += T((TQ[3][0] + TQ[2][0]) / 2, TQ[3][1] - 8, (unk === 'top' ? '?' : '윗변 ' + f.top + ucm), { fs: 9.5, c: unk === 'top' ? WARM : INK });
-    oS += T(TQ[3][0] - 6, (TQ[3][1] + TQ[0][1]) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'end' });
+    /* 높이 라벨 — 점선 높이 선의 오른쪽에 두어 비스듬한 왼쪽 변과 겹치지 않게 */
+    oS += T(TQ[3][0] + 6, (TQ[3][1] + TQ[0][1]) / 2 + 3, (unk === 'h' ? '?' : '높이 ' + (f.h || f.hh) + ucm), { fs: 9.5, c: unk === 'h' ? WARM : INK, a: 'start' });
     return oS + '</svg>';
   }
   /* 여러 변으로 그린 다각형 — ㄱ자·ㄷ자·계단형, 마름모·평행사변형·사다리꼴의 둘레
@@ -17287,7 +17304,7 @@ window.SEEN_TODAY = (function () {
     var depthX = bdc * kx, depthY = bdc * ky;
     var bpts = [[0, 0], [bwc, 0], [bwc, bhc], [0, bhc]];
     var allP = bpts.concat([[depthX, depthY], [bwc + depthX, depthY], [bwc + depthX, bhc + depthY], [depthX, bhc + depthY]]);
-    var Fb = FIT(allP, { x: 52, y: 26, x1: 226, y1: 146 });
+    var Fb = FIT(allP, { x: 62, y: 26, x1: 226, y1: 146 });
     var A0 = Fb.P([0, 0]), A1 = Fb.P([bwc, 0]), A2 = Fb.P([bwc, bhc]), A3 = Fb.P([0, bhc]);
     var B0 = Fb.P([depthX, depthY]), B1 = Fb.P([bwc + depthX, depthY]), B2 = Fb.P([bwc + depthX, bhc + depthY]), B3 = Fb.P([depthX, bhc + depthY]);
     /* 뒤면(보이지 않는 모서리는 점선) */
@@ -17300,7 +17317,7 @@ window.SEEN_TODAY = (function () {
     oS += PG([A0, A1, A2, A3], { f: '#eef3fd', c: LN, w: 1.6 });
     oS += T((A0[0] + A1[0]) / 2, A0[1] + 16, (unk === 'w' ? '?' : '가로 ' + bwc + ucm), { fs: 9.3, c: unk === 'w' ? WARM : INK });
     oS += T(A3[0] - 6, (A3[1] + A0[1]) / 2 + 3, (unk === 'h' ? '?' : '세로 ' + bhc + ucm), { fs: 9.3, c: unk === 'h' ? WARM : INK, a: 'end' });
-    oS += T((A3[0] + B3[0]) / 2 - 2, (A3[1] + B3[1]) / 2 - 6, (unk === 'd' ? '?' : '높이 ' + bdc + ucm), { fs: 9.3, c: unk === 'd' ? WARM : INK });
+    oS += T(A3[0] - 6, (A3[1] + B3[1]) / 2 - 2, (unk === 'd' ? '?' : '높이 ' + bdc + ucm), { fs: 9.3, c: unk === 'd' ? WARM : INK, a: 'end' });
     if (sh === 'cube') oS += TICK(A0[0], A0[1], A1[0], A1[1], 1) + TICK(A1[0], A1[1], A2[0], A2[1], 1) + TICK(A0[0], A0[1], A3[0], A3[1], 1);
     return oS + '</svg>';
   }
@@ -17389,9 +17406,17 @@ window.SEEN_TODAY = (function () {
     figHtml: function (q) {
       var esc2 = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
       if (q.figTable) {
-        var t = q.figTable;
-        return '<div class="qz-fig qz-fig-table"><div class="qz-fig-label">[자료]</div><table><caption>' + esc2(t.cap || '자료') + '</caption><tbody>' +
-          (t.r || []).map(function (r) { return '<tr><th>' + esc2(r[0]) + '</th><td>' + esc2(r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        var t = q.figTable, hd = t.h || [], rows = t.r || [], cols = hd.length, ri;
+        for (ri = 0; ri < rows.length; ri++) if (rows[ri].length > cols) cols = rows[ri].length;
+        var gcap = '<caption>' + esc2(t.cap || '자료') + '</caption>';
+        if (cols <= 2) {
+          var ghd = (hd.length === 2) ? '<thead><tr><th>' + esc2(hd[0]) + '</th><th>' + esc2(hd[1]) + '</th></tr></thead>' : '';
+          return '<div class="qz-fig qz-fig-table"><div class="qz-fig-label">[자료]</div><table>' + gcap + ghd + '<tbody>' +
+            rows.map(function (r) { return '<tr><th>' + esc2(r[0]) + '</th><td>' + esc2(r[1] == null ? '' : r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        }
+        var ghd2 = hd.length ? ('<thead><tr>' + hd.map(function (c) { return '<th>' + esc2(c) + '</th>'; }).join('') + '</tr></thead>') : '';
+        return '<div class="qz-fig qz-fig-table qft-grid"><div class="qz-fig-label">[자료]</div><table>' + gcap + ghd2 + '<tbody>' +
+          rows.map(function (r) { var cs = '', ci; for (ci = 0; ci < cols; ci++) cs += '<td>' + esc2(r[ci] == null ? '' : r[ci]) + '</td>'; return '<tr>' + cs + '</tr>'; }).join('') + '</tbody></table></div>';
       }
       if (q.fig) {
         var svg = this.figSvg(q.fig);
