@@ -1219,7 +1219,16 @@
  *   · 브라더스 합동 필살기 확률 60% → 35%·위력 (공격력합×0.95+8+Lv×1.5), 브라더스 어택 위력 (공격력합×1.62+6+Lv×1). +30% 버프(atkBuffMul)는 그대로 곱해짐.
  *   · 보스 러시 14연전: 보스마다 두 형제 HP·BP 가득 회복. 구역 추천 레벨 표기(rec)를 실제 도달 레벨 범위로 갱신. 저장 데이터·학습문제·한자 급수·입장 코드·보스 그래픽 변경 없음.
  */
-const VERSION = 'v-20261226-1145';
+/* 2026-12-26 11:55 (게임 파일 분리 3단계 — 포코피아 → assets/poko-game.js) — sw v-20261226-1155
+ *   · game.html 뒤쪽 <script> 안에 있던 포코피아(포코피아 3D — 200×200 오픈월드 생활 게임) IIFE 한 덩어리를 원본 그대로 잘라내어
+ *     새 파일 assets/poko-game.js 로 옮겼습니다(내용 1바이트 변경 없음 — 줄·바이트 SHA-256 일치 검증).
+ *   · game.html: <script>(GLBCHAR) → <script src=\"assets/poko-game.js?v=v95\"></script> → <script>(문제 출제·셸·시작점·내보내기·클라우드·새 버전 받기)
+ *     순서로 실행 순서를 그대로 유지(앞 스크립트: three.js·자료·STORE·UI·QUIZ·E3D·HERO3D 까지 / 외부: assets/vio-game.js → assets/puzzle-game.js).
+ *     GAME_VERSION v94 → v95.
+ *   · PRECACHE 에 ./assets/poko-game.js 추가(오프라인 실행 유지). 다른 게임(바이올렛·뿌요&테트리스·마리오)·허브·입장 코드·
+ *     클라우드·pk.dailyBonus.v1 · 마스터/재민이 저장 분리 · 자동 잠금 3분 유예는 변경 없음.
+ */
+const VERSION = 'v-20261226-1155';
 /* 2026-12-24 09:55 — ⑨ 문제은행 장기 확장 2차: 초4 과학(e4_sci) exam·good 142문항 추가 (sw v-20261224-0955)
  *   · e4_sci 240 → 382문항: exam 40→142 · good 25→65 · basic 175 그대로(기존 c001·r002·r003·ebs01 원문 바이트 보존), 새 청크 exp01.json 추가.
  *   · 자료 묶음형 102(표 19종·실험·관찰 기록 11종) + basic 파생 실전형 40. 2022 개정 초4 과학 단원(물의 상태 변화·여러 가지 기체·다양한 생물과 우리 생활·생물과 환경·자석의 이용·소리·땅의 변화·밤하늘 관찰·기후변화)에 맞춰 배분.
@@ -1316,6 +1325,7 @@ const PRECACHE = [
   './assets/mario-game.js',
   './assets/puzzle-game.js',
   './assets/vio-game.js',
+  './assets/poko-game.js',
   './assets/study-sync.js',
   './assets/study-content-pack.js',
   './assets/study-videos.js',
