@@ -672,6 +672,17 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .lec-step.bad:not(.on){background:#fff7ed;border-color:#fed7aa;color:#b45309}
 .lec-gate-done{margin:-4px 0 12px;padding:8px 12px;border-radius:11px;background:#eefcf3;border:1px solid #bcebd3;color:#0b7a5a;font-size:12.5px;font-weight:700;line-height:1.55}
 .lec-gate-warn{margin:-4px 0 12px;padding:8px 12px;border-radius:11px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12.5px;font-weight:800;line-height:1.55}
+.lec-prog-check{margin:8px 0 2px;padding:8px 11px;border-radius:12px;background:#f7faff;border:1px solid #dbe5ff;font-size:12px;line-height:1.5}
+.lec-prog-check .lpc-main{display:flex;flex-wrap:wrap;align-items:center;gap:5px 5px}
+.lec-prog-check .lpc-title{font-size:12px;font-weight:800;color:#2b4bb5;margin-right:2px}
+.lec-prog-check .lpc-chip{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 7px;font-size:11.5px;font-weight:700;color:#54637a;white-space:nowrap}
+.lec-prog-check .lpc-chip.done{background:#eefcf3;border-color:#a9dfcd;color:#077a58}
+.lec-prog-check .lpc-chip.bad{background:#fff7ed;border-color:#fed7aa;color:#b45309}
+.lec-prog-check .lpc-quiz{font-weight:800}
+.lec-prog-check .lpc-dot{color:#a3adbb;font-weight:800}
+.lec-prog-check .lpc-note{margin-top:5px;font-size:12.5px;font-weight:800;color:#243b6b}
+.lec-prog-check .lpc-note.ok{color:#0b7a5a}
+.lec-prog-check .lpc-note.bad{color:#9a3412}
 .lec-kicker{font-size:11.5px;font-weight:800;color:var(--brand);letter-spacing:.03em;margin-bottom:4px}
 .lec-sec h3{font-size:20px;margin:0 0 8px}
 .lec-lead{font-size:15px;color:var(--ink2);line-height:1.7;margin:0 0 10px}
@@ -1453,6 +1464,16 @@ body.sv-fs-lock{overflow:hidden}
 @media print{.sched-strip-wrap,.today-sched,.exam-sched-note{display:none !important}}
 .sched-complete{margin-top:10px;padding:9px 12px;border-radius:12px;background:#eafaf3;border:1px solid #b7ebd4;color:#0a6b53;font-weight:800}
 .sched-complete b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em;color:#0b3d2e}
+.daypass-wrap{margin-bottom:10px}
+.daypass{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;border:2px dashed #f08c00;background:linear-gradient(135deg,#fff7e0,#fff1f5 55%,#eef8ff);color:#2b2f45}
+.daypass .dp-ico{font-size:26px;line-height:1}
+.daypass .dp-body{flex:1 1 220px;min-width:0}
+.daypass .dp-body b{display:block;font-size:14px;font-weight:900;line-height:1.45;color:#1f2540}
+.daypass .dp-sub{font-size:12px;font-weight:700;color:#6b5a3a;margin-top:3px;line-height:1.5}
+.daypass .dp-code{font-size:13px;font-weight:800;color:#5b3ef0;background:#f3eeff;border:1.5px dashed #c9b8ff;border-radius:10px;padding:5px 10px;white-space:nowrap}
+.daypass .dp-code b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;font-weight:900;letter-spacing:.05em}
+.daypass .dp-btns{display:flex;gap:6px;flex-wrap:wrap}
+@media print{.daypass-wrap{display:none !important}}
 .ss-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em}
 /* ════════════════════════════════════════════════════════════════
    2026-12-24 — 시험지 개편
@@ -1834,6 +1855,7 @@ body.db-open{overflow:hidden}
 
 <main class="app-main">
   <div class="sched-strip-wrap no-print" id="studySchedBanner" hidden></div>
+  <div class="daypass-wrap no-print" id="studyDayPassBanner" hidden></div>
   <div class="db-banner-wrap no-print" id="studyBonusBanner" hidden></div>
   <div class="print-only print-brand">재민이의 공부 아지트</div>
   <div id="tabBody" role="tabpanel" tabindex="-1"></div>
@@ -3308,8 +3330,113 @@ function normalizeSchedTask(t){
   if(String(o.subject||'')==='단어장(영어)') o.kind='words';
   return o;
 }
+/* ── 2026-12-26 하루 한정 예외 ─────────────────────────────────────────
+   오늘 오류로 미션 완료가 뜨지 않아, 한국시간 2026-12-26 하루만 오늘의 미션을 완료로 인정하고
+   게임 입장 코드(JM-1226-XXXX)를 열어 줍니다. 2026-12-27 0시부터는 studyDayPassActive() 가
+   거짓이 되어 이 배너와 예외가 자동으로 완전히 사라집니다. (기록·오답·통계는 건드리지 않음) */
+var STUDY_DAY_PASS_DATE = '2026-12-26';
+function studyKstToday(){
+  try{ return new Date(Date.now()+9*3600*1000).toISOString().slice(0,10); }catch(e){ return todayStr(); }
+}
+function studyDayPassActive(){ return studyKstToday() === STUDY_DAY_PASS_DATE; }
+function studyDayPassShareDone(tasks, arr){
+  if(!tasks || !tasks.length) return false;
+  var has={essay:false, words:false, phone:false}, vid={}, vn=0, unit4=[];
+  (arr||[]).forEach(function(c){
+    if(!c) return;
+    if(c.kind==='essay') has.essay=true;
+    if(c.kind==='words') has.words=true;
+    if(c.kind==='phone') has.phone=true;
+    if(c.kind==='video'){ var k=String(c.label||c.id||'video'); if(!vid[k]){ vid[k]=1; vn++; } }
+    if(c.kind==='unit4') unit4.push(c);
+  });
+  return tasks.every(function(t){
+    if(!t) return true;
+    if(t.kind==='reading') return has.essay;
+    if(t.kind==='words' || String(t.subject||'')==='단어장(영어)') return has.words;
+    if(t.kind==='phone') return has.phone;
+    if(t.kind==='video') return vn>=3;
+    var fam=subjectFamilyName(t.subject)||String(t.subject||'');
+    return unit4.some(function(c){ return (subjectFamilyName(c.subject)||String(c.subject||''))===fam; });
+  });
+}
+function studyDayPassApplied(){
+  if(!studyDayPassActive()) return false;
+  var day=todayStr(), arr=readStudyShare().days[day]||[];
+  var ctx=studyPlannerContext(day), tasks=ctx.tasks||[];
+  if(!tasks.length) return arr.some(function(c){ return c && c.kind==='daypass'; });
+  return studyDayPassShareDone(tasks, arr);
+}
+function studyDayPassHtml(){
+  if(!studyDayPassActive()) return '';
+  var day=todayStr(), code=studyEntryCode(day), applied=studyDayPassApplied();
+  var md=day.slice(5,7).replace(/^0/,'')+'/'+day.slice(8,10).replace(/^0/,'');
+  return '<div class="daypass" id="studyDayPass" data-day="'+esc(day)+'" data-code="'+esc(code)+'">'+
+    '<div class="dp-ico" aria-hidden="true">🎁</div>'+
+    '<div class="dp-body"><b>오늘('+esc(md)+')은 특별히! 공부 오류 때문에 미션 완료가 안 떠도 게임 입장 코드를 받을 수 있어요</b>'+
+    '<div class="dp-sub">'+(applied
+      ? '✅ 오늘 학습 완료 처리됐어요! 아래 입장 코드를 게임 랜드에 넣어 주세요. (오늘 '+esc(md)+' 하루만 · 내일은 자동으로 사라져요)'
+      : '아래 버튼을 누르면 오늘 학습을 완료로 처리하고 입장 코드를 열어 드려요. (오늘 '+esc(md)+' 하루만 · 내일은 자동으로 사라져요)')+'</div></div>'+
+    '<div class="dp-code" id="studyDayPassCode">🎮 입장 코드 <b>'+esc(code)+'</b></div>'+
+    '<div class="dp-btns">'+
+      '<button type="button" class="btn primary sm" id="studyDayPassBtn" data-act="study-day-pass">'+(applied?'✅ 오늘 학습 완료 처리됨':'🎁 오늘('+esc(md)+') 학습 완료 처리 & 게임 입장 코드 받기')+'</button>'+
+      '<button type="button" class="btn sm" id="studyDayPassCopy" data-act="study-day-pass-copy">📋 코드 복사</button>'+
+    '</div></div>';
+}
+function renderStudyDayPassBanner(){
+  var el=$('#studyDayPassBanner'); if(!el) return;
+  var h=studyDayPassHtml();
+  el.innerHTML=h; el.hidden=!h;
+}
+function copyStudyDayPassCode(){
+  var code=studyEntryCode(todayStr());
+  function done(ok){ try{ toast(ok?'🎮 게임 입장 코드를 복사했어요: '+code:'코드를 직접 적어 주세요: '+code, 3200); }catch(e){} }
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(function(){ done(true); }, function(){ done(false); });
+      return;
+    }
+  }catch(e){}
+  done(false);
+}
+/* 오늘(12/26) 하루만: 오늘 미션 항목을 공부 기록 공유칸(jaemin_study_completions_v1)에 오늘 날짜로 남겨
+   스케줄러(planner.html)도 100% 완료로 인식하고 입장 코드 팝업을 띄우게 합니다. */
+function applyStudyDayPass(){
+  if(!studyDayPassActive()) return false;
+  var day=todayStr(), ctx=studyPlannerContext(day), tasks=ctx.tasks||[], wrote=0;
+  if(!tasks.length){ if(recordStudyCompletion('오늘의 학습','daypass','오늘 학습 완료')) wrote++; }
+  tasks.forEach(function(t){
+    if(!t) return;
+    var ok=false, subj=String(t.subject||'');
+    if(t.kind==='reading') ok=recordStudyCompletion('독서·논술','essay','오늘의 독서·논술');
+    else if(t.kind==='words' || subj==='단어장(영어)') ok=recordStudyCompletion('단어장(영어)','words','오늘의 5단어');
+    else if(t.kind==='phone') ok=recordStudyCompletion('영어 통화','phone','오늘의 영어 통화');
+    else if(t.kind==='video'){
+      var vids={}, have=0;
+      (readStudyShare().days[day]||[]).forEach(function(c){ if(c && c.kind==='video'){ var k=String(c.label||c.id||'video'); if(!vids[k]){ vids[k]=1; have++; } } });
+      var n=0;
+      while(have<3 && n<20){ n++; var lb='오늘의 동영상 '+n; if(vids[lb]) continue; if(recordStudyCompletion('동영상','video',lb)){ vids[lb]=1; have++; wrote++; } }
+      ok=true;
+    } else {
+      var nm=subjectFamilyName(subj)||subj||'오늘의 학습';
+      ok=recordStudyCompletion(nm,'unit4', t.unit||'오늘의 학습');
+    }
+    if(ok) wrote++;
+  });
+  try{ renderSchedBanner(); }catch(e){}
+  try{ if(S.tab==='summary' || S.tab==='video') renderTab(); }catch(e){}
+  try{ renderStudyDayPassBanner(); }catch(e){}
+  var code=studyEntryCode(day);
+  try{ toast((wrote?'🎁 오늘 학습 완료 처리 완료! ':'')+'게임 입장 코드 '+code, 4200); }catch(e){}
+  return true;
+}
 function mergeTodayCompletions(tasks, dateISO){
   if(!tasks || !tasks.length) return;
+  /* 2026-12-26 하루 한정: 오늘 미션은 오류와 상관없이 완료로 인정 */
+  if(dateISO===todayStr() && studyDayPassActive()){
+    tasks.forEach(function(t){ if(t) t.done=true; });
+    return;
+  }
   var db=readStudyShare();
   var all=Array.isArray(db.days[dateISO]) ? db.days[dateISO] : [];
   var wordsStoreDone=false;
@@ -3428,6 +3555,7 @@ function renderSchedBanner(){
     else pill.hidden=true;
   }
   try{ dailyBonusRenderBanner(); }catch(e){}
+  try{ renderStudyDayPassBanner(); }catch(e){}
 }
 function todayScheduleCardHtml(){
   var ctx=studyPlannerContext(todayStr());
@@ -4695,6 +4823,8 @@ function bindGlobal(){
     else if(act==='master-test-exit') exitMasterTestMode();
     else if(act==='vw-test-clear') confirmVwTestClear();
     else if(act==='vw-test-clear-confirm') doVwTestClear();
+    else if(act==='study-day-pass') applyStudyDayPass();
+    else if(act==='study-day-pass-copy') copyStudyDayPassCode();
     else if(act==='pack-reset-confirm'){
       /* 영어 전화 상대 이름은 학습 기록이 아니라 설정이므로 초기화해도 남긴다 */
       var keepPartner=(S.progress.meta||{}).phonePartner;
@@ -5118,7 +5248,7 @@ function setCareTitle(id){
 /* ═══════════════ 사용법 안내 ═══════════════ */
 function openGuideModal(){
   var rows = [
-    ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. <b>60초 이상 보면서 끝까지 스크롤</b>하고 <b>미니 확인 퀴즈</b>까지 통과하면 「✅ 이 단원 요약 마쳤어요」가 켜져요.'],
+    ['📖 ① 단원별 핵심요약', '단원을 고르면 핵심 요약·개념 도해·심화 설명을 봅니다. <b>40초 이상 보면서 끝까지 스크롤</b>하고 <b>미니 확인 퀴즈</b>까지 통과하면 「✅ 이 단원 요약 마쳤어요」가 켜져요.'],
     ['🎬 ② 강의', 'AI 선생님의 칠판 강의를 <b>도입 → 핵심 원리 → 단계별 예제 → 확인 퀴즈 → 음성 해설</b> 5단계로 들어요. <b>1.0배속 이하로 끝까지 듣고 확인 퀴즈</b>를 풀어야 완료돼요. 진행바에서 이전·재생·다음·음소거·속도를 조절할 수 있어요.'],
     ['📝 ③ 시험', '과목·범위·난이도와 <b>시험 모드</b>를 고르고 「시험지 만들기」를 누르세요. <b>일반 모드</b>는 시간 제한이 없고 빈칸이 있으면 제출되지 않아요. <b>제한시간 모드</b>는 학년별 시간이 흐르고 00:00이 되면 자동 마감돼요. 같은 문제는 14일간 다시 나오지 않아요.'],
     ['📌 ④ 오답노트', '틀린 문제를 모아 7일 뒤 다시 풀고, 「오늘의 오답 시험지 만들기」·「전체 오답으로 시험지」로 오답 시험지를 만들 수 있어요.'],
@@ -5808,8 +5938,9 @@ function lectureStageHtml(unit, subj, grade){
   lecProgInit(unit, subj);
   var gateProg=lecProgOf(unit.id);
   var nav=lecStepNavHtml(unit.id, step);
+  var checkHtml=lecGateCheckHtml(unit.id);
   var gateHtml='<div class="lec-gate-done no-print" id="lecGateDone"'+(gateProg.completed?'':' hidden')+'>✅ 이 단원 강의 완료 — 1~5단계를 1.0배속으로 끝까지 듣고 확인 퀴즈까지 풀었어요.</div>'+
-    '<div class="lec-gate-warn no-print" id="lecGateWarn" role="status"'+(gateProg.warn?'':' hidden')+'>'+esc(gateProg.warn&&gateProg.warnMsg?gateProg.warnMsg:LEC_GATE_WARN)+'</div>';
+    '<div class="lec-gate-warn no-print" id="lecGateWarn" role="status"'+(gateProg.warn?'':' hidden')+'>'+esc(lecGateWarnText(gateProg))+'</div>';
   var kwChips=(unit.kw||[]).map(function(k){return '<span data-s-word="'+esc(k)+'" title="사전에서 보기">🔍 '+esc(k)+'</span>';}).join('');
   var bodyHtml='';
   if(step===0){
@@ -5858,7 +5989,7 @@ function lectureStageHtml(unit, subj, grade){
       '<button type="button" class="btn sm no-print" id="lecEbsCopy" data-copy-text="'+esc(ebsQ)+'">📋 검색어 복사</button>'+
       '<button type="button" class="btn sm btn-print no-print" data-print-tab="video">🖨️ 강의 노트 인쇄</button>'+
     '</div>'+
-    nav+gateHtml+
+    checkHtml+nav+gateHtml+
     lectureRoomHtml(unit, subj, grade, d, step)+
     bodyHtml+
     '<div class="lec-foot no-print">'+
@@ -5880,6 +6011,11 @@ function bindLecture(unit, subj, grade, d){
   $$('[data-s-word]').forEach(function(b){ b.addEventListener('click', function(){ openDict(b.getAttribute('data-s-word')); }); });
 
   var quizAnswered=0, quizRight=0, answered={};
+  /* 이미 확인 퀴즈를 마친 단원(새로고침·다시 열기)은 완료 표시를 그대로 되살린다 */
+  if(lecProgOf(unit.id).quizSolved){
+    var sc0=$('#lecScore'); if(sc0) sc0.innerHTML='확인 퀴즈 완료 ✅ <span class="tiny muted">— 보기를 다시 눌러 복습해도 돼요</span>';
+    var c0=$('#lecQuizCont'); if(c0) c0.classList.add('on','glow');
+  }
   $$('.lq-opt').forEach(function(b){
     b.addEventListener('click', function(){
       var qi=b.getAttribute('data-qi'), ci=+b.getAttribute('data-ci'), ans=+b.getAttribute('data-ans');
@@ -5901,6 +6037,7 @@ function bindLecture(unit, subj, grade, d){
         try{
           var lp=lecProgOf(unit.id);
           lp.quizSolved=true;
+          lecProgSaved(unit.id);
           if(!lp.completed) lecGateTryComplete(unit.id);
           lecGatePaintTabs(unit.id);
         }catch(e){}
@@ -5943,8 +6080,9 @@ function deepTableHtml(d){
 }
 /* 이 단원을 어디까지 했는지 알리는 자리 — 4단계(요약·강의·시험·오답)를 모두 마쳐야
    스케줄러의 오늘 미션이 자동으로 체크됩니다. */
-/* ═══════════ 단원 요약 완료 잠금 — 60초 읽기 + 끝까지 스크롤 + 미니 확인 퀴즈 ═══════════
+/* ═══════════ 단원 요약 완료 잠금 — 40초 읽기 + 끝까지 스크롤 + 미니 확인 퀴즈 ═══════════
    3조건이 모두 ✓일 때만 [✅ 이 단원 요약 마쳤어요] 버튼이 켜집니다. */
+var SUM_READ_SEC = 40;
 var SUMGATE = {unitId:null, subj:null, grade:null, sec:0, last:0, scrolled:false, quizSolved:false, quizWrong:false, quiz:null, timer:null, scrollCheckAt:0};
 function summaryMiniQuiz(unit, subj){
   var seen={}, pool=[];
@@ -5980,7 +6118,7 @@ function summaryMiniQuiz(unit, subj){
 function summaryGateHtml(unit, sq){
   return '<div class="done-ask sum-gate" style="margin-top:8px" data-sum-gate="'+esc(unit.id)+'">'+
     '<div class="sum-gate-checks" aria-live="polite">'+
-      '<span class="sg-chip" data-sg="time">⏱️ 읽기 시간 0/60초</span>'+
+      '<span class="sg-chip" data-sg="time">⏱️ 읽기 시간 0/'+SUM_READ_SEC+'초</span>'+
       '<span class="sg-chip" data-sg="scroll">📜 끝까지 내리기</span>'+
       '<span class="sg-chip" data-sg="quiz">🧠 확인 퀴즈 통과</span>'+
     '</div>'+
@@ -6040,12 +6178,12 @@ function sumgateCheckScroll(){
 }
 function sumgatePaint(){
   var gate=document.querySelector('[data-sum-gate]'); if(!gate) return;
-  var tOk=SUMGATE.sec>=60, sOk=!!SUMGATE.scrolled, qOk=!!SUMGATE.quizSolved;
+  var tOk=SUMGATE.sec>=SUM_READ_SEC, sOk=!!SUMGATE.scrolled, qOk=!!SUMGATE.quizSolved;
   var cells=gate.querySelectorAll('[data-sg]');
   for(var i=0;i<cells.length;i++){
     var el=cells[i], k=el.getAttribute('data-sg'), ok=(k==='time'?tOk:(k==='scroll'?sOk:qOk));
     el.classList.toggle('on', !!ok);
-    if(k==='time') el.textContent=(ok?'✓ ':'⏱️ ')+'읽기 시간 '+Math.min(60, Math.floor(SUMGATE.sec))+'/60초';
+    if(k==='time') el.textContent=(ok?'✓ ':'⏱️ ')+'읽기 시간 '+Math.min(SUM_READ_SEC, Math.floor(SUMGATE.sec))+'/'+SUM_READ_SEC+'초';
     else if(k==='scroll') el.textContent=(ok?'✓ ':'📜 ')+'끝까지 내리기';
     else el.textContent=(ok?'✓ ':'🧠 ')+'확인 퀴즈 통과';
   }
@@ -6244,7 +6382,7 @@ function renderSummary(body){
     }); });
     $$('[data-s-done]', root).forEach(function(b){ b.addEventListener('click', function(){
       if(b.disabled) return;
-      if(!(SUMGATE.unitId===cur.id && SUMGATE.sec>=60 && SUMGATE.scrolled && SUMGATE.quizSolved)) return;
+      if(!(SUMGATE.unitId===cur.id && SUMGATE.sec>=SUM_READ_SEC && SUMGATE.scrolled && SUMGATE.quizSolved)) return;
       markMissionStep(cur.id, 'summary');
       var done=missionTryComplete(subj.name, cur.id, cur.t, {say:''});
       sumgateLeave(); SUMGATE.unitId=null;
@@ -6401,30 +6539,94 @@ var CHALK_MARKS = '①②③④⑤⑥⑦⑧';
 
 /* ── 강의 완료 잠금 — 단원별 독립 진행(세션) ─────────────────
    1~5단계를 순서대로 1.0배속 이하로 처음부터 끝까지 듣고, 4단계 확인 퀴즈를 직접 풀어야만 완료. */
+/* 단원별 강의 진행은 study.lecprog.v1 에 즉시 저장하고 새로고침·탭 닫기 뒤에도 되살린다.
+   마스터 테스트 모드에서는 lsGet/lsSet 이 'test:' 를 붙여 재민이 저장본과 분리된다. */
 var LECPROG = {};
+var LECPROG_KEY = 'study.lecprog.v1';
+var LECPROG_LOADED = false;
+var LECPROG_LIMIT = 300;
 var LEC_GATE_WARN = '⚠️ 배속(>1.0x)이나 점프로 건너뛴 단계는 완료로 인정되지 않아요. 1.0배속으로 다시 끝까지 들어 주세요.';
 var LEC_GATE_ORDER = '⚠️ 단계는 순서대로 1.0배속으로 끝까지 들어야 완료로 인정돼요. 이전 단계부터 다시 들어 주세요.';
 var LEC_GATE_SEEK_WARN = '⚠️ 진행바로 건너뛴 부분은 완료로 인정되지 않아요. 1.0배속으로 처음부터 끝까지 다시 들어 주세요.';
+function lecProgBlank(){
+  return {steps:[{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false}], quizSolved:false, completed:false, ctx:null, warn:false, warnMsg:'', updatedAt:0};
+}
+function lecProgSanitize(raw){
+  var p=lecProgBlank(); if(!raw || typeof raw!=='object') return p;
+  var src=(raw.steps && raw.steps.length)?raw.steps:[], broken=false, i;
+  for(i=0;i<5;i++){
+    var st=String((src[i]||{}).state||'todo');
+    if(st!=='todo' && st!=='done' && st!=='bad') st='todo';
+    if(st==='done' && broken) st='todo';   /* 앞 단계가 완료가 아니면 완료로 인정하지 않는다 */
+    if(st!=='done') broken=true;
+    p.steps[i]={state:st, started:!!(src[i]&&src[i].started) || st==='done'};
+  }
+  p.quizSolved=!!raw.quizSolved;
+  p.completed=!!raw.completed;
+  if(p.completed){
+    p.quizSolved=true;
+    for(i=0;i<5;i++) p.steps[i]={state:'done',started:true};
+  }
+  if(raw.ctx && typeof raw.ctx==='object') p.ctx={subjName:String(raw.ctx.subjName||''), subjId:String(raw.ctx.subjId||''), unitTitle:String(raw.ctx.unitTitle||'')};
+  p.warn=!!raw.warn && !p.completed;
+  p.warnMsg=p.warn?String(raw.warnMsg||''):'';
+  p.updatedAt=Number(raw.updatedAt)||0;
+  return p;
+}
+function lecProgLoad(){
+  if(LECPROG_LOADED) return;
+  LECPROG_LOADED=true;
+  var raw=null;
+  try{ raw=JSON.parse(lsGet(LECPROG_KEY)||'null'); }catch(e){ raw=null; }
+  var units=(raw && raw.units && typeof raw.units==='object')?raw.units:null;
+  if(!units) return;
+  Object.keys(units).forEach(function(id){
+    try{ LECPROG[String(id)]=lecProgSanitize(units[id]); }catch(e){}
+  });
+}
+function lecProgSave(){
+  lecProgLoad();
+  try{
+    var ids=Object.keys(LECPROG);
+    if(ids.length>LECPROG_LIMIT){
+      ids.sort(function(a,b){ return (LECPROG[a].updatedAt||0)-(LECPROG[b].updatedAt||0); });
+      while(ids.length>LECPROG_LIMIT){ delete LECPROG[ids.shift()]; }
+    }
+    lsSet(LECPROG_KEY, JSON.stringify({v:1, units:LECPROG}));
+  }catch(e){}
+}
+function lecProgSaved(unitId){
+  var p=lecProgOf(unitId);
+  p.updatedAt=Date.now();
+  lecProgSave();
+  return p;
+}
 function lecProgOf(unitId){
+  lecProgLoad();
   var id=String(unitId||'');
-  if(!LECPROG[id]) LECPROG[id]={steps:[{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false}], quizSolved:false, completed:false, ctx:null, warn:false, warnMsg:''};
+  if(!LECPROG[id]) LECPROG[id]=lecProgBlank();
   return LECPROG[id];
 }
 function lecProgInit(unit, subj){
   if(!unit) return null;
-  var p=lecProgOf(unit.id);
-  p.ctx={subjName:(subj&&subj.name)||'', subjId:(subj&&subj.id)||'', unitTitle:unit.t||''};
+  var p=lecProgOf(unit.id), changed=false;
+  var ctx={subjName:(subj&&subj.name)||'', subjId:(subj&&subj.id)||'', unitTitle:unit.t||''};
+  if(!p.ctx || p.ctx.subjName!==ctx.subjName || p.ctx.subjId!==ctx.subjId || p.ctx.unitTitle!==ctx.unitTitle){ p.ctx=ctx; changed=true; }
   if(!p.completed && missionStepsOf(unit.id).lecture){
-    p.completed=true; p.quizSolved=true;
+    p.completed=true; p.quizSolved=true; p.warn=false; p.warnMsg='';
     p.steps.forEach(function(s){ s.state='done'; s.started=true; });
+    changed=true;
   }
+  if(changed) lecProgSaved(unit.id);
   return p;
 }
 function lecGateSetWarn(unitId, msg){
   if(!unitId) return;
   var p=lecProgOf(unitId);
   p.warn=true; p.warnMsg=msg||LEC_GATE_WARN;
-  var el=$('#lecGateWarn'); if(el){ el.hidden=false; el.textContent=p.warnMsg; }
+  lecProgSaved(unitId);
+  var el=$('#lecGateWarn'); if(el){ el.hidden=false; el.textContent=lecGateWarnText(p); }
+  lecGatePaintTabs(unitId);
   try{ toast(p.warnMsg, 4200); }catch(e){}
 }
 function lecGateMarkBad(unitId, step, msg){
@@ -6450,6 +6652,7 @@ function lecGateStepDone(unitId, step){
   var anyBad=false;
   for(i=0;i<5;i++){ if(p.steps[i].state==='bad') anyBad=true; }
   if(!anyBad) p.warn=false;
+  lecProgSaved(unitId);
   lecGatePaintTabs(unitId);
   lecGateTryComplete(unitId);
 }
@@ -6460,8 +6663,13 @@ function lecGateTryComplete(unitId){
   var all=true, i;
   for(i=0;i<5;i++){ if(p.steps[i].state!=='done'){ all=false; break; } }
   if(!all || !p.quizSolved) return false;
-  p.completed=true;
-  var ctx=p.ctx||{subjName:'', unitTitle:unitId};
+  p.completed=true; p.warn=false; p.warnMsg='';
+  lecProgSaved(unitId);
+  var ctx=p.ctx||{subjName:'', unitTitle:''};
+  if(!ctx.subjName || !ctx.unitTitle){
+    var fu=findUnitAnywhere(unitId);
+    if(fu) ctx={subjName:ctx.subjName||fu.subj.name||'', subjId:ctx.subjId||fu.subj.id||'', unitTitle:ctx.unitTitle||fu.unit.t||unitId};
+  }
   try{ markMissionStep(unitId, 'lecture'); }catch(e){}
   var done=false;
   try{ done=missionTryComplete(ctx.subjName||'', unitId, ctx.unitTitle||unitId, {say:''}); }catch(e){}
@@ -6481,6 +6689,53 @@ function lecStepNavHtml(unitId, step){
     return '<button type="button" class="lec-step'+(i===step?' on':'')+(st==='done'?' done':'')+(st==='bad'?' bad':'')+'" data-lec-step="'+i+'" data-lec-state="'+st+'" aria-label="'+esc((i+1)+'단계 '+s+' '+lb)+'" title="'+esc(s+' · '+lb)+'"><span class="n">'+(i+1)+'</span>'+esc(s)+'<span class="st '+(st==='done'?'ok':st==='bad'?'bad':'todo')+'">'+ic+'</span></button>';
   }).join('')+'</div>';
 }
+/* 강의 진행 체크리스트 — 빠진 단계·다시 들어야 할 단계를 한눈에 보여 준다 */
+function lecGateBadSteps(p){
+  var out=[], i;
+  for(i=0;i<5;i++){ if(p && p.steps[i] && p.steps[i].state==='bad') out.push(i); }
+  return out;
+}
+function lecGateBadText(p){
+  var bad=lecGateBadSteps(p);
+  if(!bad.length) return '';
+  return '⚠️ '+bad.map(function(i){ return (i+1)+'단계 「'+LEC_STEP_NAMES[i]+'」'; }).join(', ')+' 다시 듣기(1.0배속)';
+}
+function lecGateWarnText(p){
+  if(!p || !p.warn) return '';
+  var msg=String(p.warnMsg||'').replace(/^\s*⚠️\s*/,'').trim();
+  var bt=lecGateBadText(p);
+  if(bt && msg) return bt+' — '+msg;
+  return bt || ('⚠️ '+msg) || LEC_GATE_WARN;
+}
+function lecGateCheckInner(p){
+  var seq='①②③④⑤', parts=[], miss=[], i;
+  for(i=0;i<5;i++){
+    var st=(p.steps[i]||{}).state||'todo';
+    var ic=(st==='done'?'✅':(st==='bad'?'⚠️':'⬜'));
+    var quiz=(i===3)?('<span class="lpc-quiz">(퀴즈 '+(p.quizSolved?'✅':'⬜')+')</span>'):'';
+    parts.push('<span class="lpc-chip '+st+'" data-lpc-step="'+i+'">'+seq.charAt(i)+' '+esc(LEC_STEP_NAMES[i])+' '+ic+(quiz?' '+quiz:'')+'</span>');
+    if(st!=='done' || (i===3 && !p.quizSolved)) miss.push((i+1)+'단계 '+LEC_STEP_NAMES[i]);
+  }
+  var note, cls='';
+  if(p.completed){ note='🎉 이 단원 강의를 모두 마쳤어요!'; cls=' ok'; }
+  else {
+    var bt=lecGateBadText(p);
+    if(bt){ note=bt; cls=' bad'; }
+    else if(!miss.length){ note='✅ 모든 단계를 마쳤어요!'; cls=' ok'; }
+    else { note='남은 단계: '+miss.join(' · '); }
+  }
+  return '<div class="lpc-main"><b class="lpc-title">강의 진행</b>'+parts.join('<span class="lpc-dot" aria-hidden="true">·</span>')+'</div>'+
+    '<div class="lpc-note'+cls+'">'+esc(note)+'</div>';
+}
+function lecGateCheckHtml(unitId){
+  var p=lecProgOf(unitId);
+  return '<div class="lec-prog-check no-print" id="lecGateCheck" data-unit="'+esc(String(unitId||''))+'" role="status" aria-live="polite">'+lecGateCheckInner(p)+'</div>';
+}
+function lecGatePaintCheck(unitId){
+  var el=$('#lecGateCheck'); if(!el) return;
+  if(el.getAttribute('data-unit')!==String(unitId||'')) return;
+  el.innerHTML=lecGateCheckInner(lecProgOf(unitId));
+}
 function lecGatePaintTabs(unitId){
   var p=lecProgOf(unitId);
   $$('.lec-step[data-lec-step]').forEach(function(b){
@@ -6496,7 +6751,8 @@ function lecGatePaintTabs(unitId){
     }
   });
   var bn=$('#lecGateDone'); if(bn) bn.hidden=!p.completed;
-  var wn=$('#lecGateWarn'); if(wn){ if(p.warn){ wn.hidden=false; wn.textContent=p.warnMsg||LEC_GATE_WARN; } else wn.hidden=true; }
+  var wn=$('#lecGateWarn'); if(wn){ if(p.warn){ wn.hidden=false; wn.textContent=lecGateWarnText(p); } else wn.hidden=true; }
+  lecGatePaintCheck(unitId);
 }
 
 /* ── AI 쌤 캐릭터 (과목별 4명) ───────────────────
@@ -7007,6 +7263,7 @@ function chalkPlay(){
     CHALK.sessValid=(CHALK.rate<=1.0001);
     if(CHALK.unitId && lecProgOf(CHALK.unitId).steps[CHALK.step]){
       lecProgOf(CHALK.unitId).steps[CHALK.step].started=true;
+      lecProgSaved(CHALK.unitId);
       if(!CHALK.sessValid) lecGateMarkBad(CHALK.unitId, CHALK.step, LEC_GATE_WARN);
     }
   } else {
@@ -7123,6 +7380,7 @@ function chalkStop(){
     if(pst && pst.state!=='done' && !pg.completed && (pst.started || CHALK.idx>=0)){
       CHALK.sessValid=false; pst.state='bad';
       pg.warn=true; pg.warnMsg='⏹ 정지한 단계는 처음부터 1.0배속으로 다시 들어야 완료로 인정돼요.';
+      lecProgSaved(CHALK.unitId);
       lecGatePaintTabs(CHALK.unitId);
     }
   }
