@@ -2160,8 +2160,13 @@
     var ccKind = ccToggleKind(v);                 /* 'en' | 'ko' | null */
     var ccMode = ccKind === 'ko' ? 'ko' : 'off';  /* 자막 토글: 끔 → 영어 → 한글 → 끔 */
     var ccBtn = body.querySelector('#svCc');
-    var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false, cueIdx: -1 };
+    var st = { yt: null, ready: false, playing: false, dragging: false, destroyed: false, timer: null, dur: 0, t: 0, failed: false, ccApplied: false, cueIdx: -1, watched: 0, lastT: -1 };
     var videoReported = false;
+    /* 시청 인정 기준 — 실제로 재생된 누적 시간이 영상 길이의 85%(최대 90초) 이상이어야 시청 완료(M-5) */
+    function ytWatchEnough() {
+      if (!(st.dur > 0)) return false;
+      return st.watched >= Math.min(st.dur * 0.85, 90);
+    }
     /* 구간별 해석 자막(cues / cues_en·cues_ko) — 있는 영상만 활성, 없으면 아래 함수들이 전부 no-op */
     var cueLangs = cueLangsOf(v);                 /* {en:[...], ko:[...]} | null */
     var bilingual = !!(cueLangs && cueLangs.en && cueLangs.ko);  /* 끔/영어/한글 자체 자막 전환 */
@@ -2361,7 +2366,7 @@
               if (st.destroyed) return;
               st.playing = (ev.data === 1);
               try { if (ev.data === 5) { st.dur = ev.target.getDuration() || st.dur; } } catch (e) {}
-              if (ev.data === 0 && !videoReported) { videoReported = true; reportVideoWatched(v); }
+              if (ev.data === 0 && !videoReported && ytWatchEnough()) { videoReported = true; reportVideoWatched(v); }
               if (ev.data === 1 && !st.ccApplied) { st.ccApplied = true; if (!bilingual) applyCaptionMode(ev.target, ccKind ? ccMode : 'off'); syncSubBar(); }
               paint();
             },
@@ -2376,7 +2381,14 @@
           var d = st.yt.getDuration() || 0; if (d > 0) st.dur = d;
           var s = st.yt.getPlayerState();
           st.playing = (s === 1);
-          if (!videoReported && st.dur > 0 && st.t >= Math.max(3, st.dur - 1)) { videoReported = true; reportVideoWatched(v); }
+          /* 실제로 재생된 시간만 누적한다 — 진행바를 끝으로 끌었다고 시청 완료가 되지 않게(M-5).
+             재생 중 시각이 자연스럽게(0<dt<=1.5초) 흐른 경우만 더하고, 건너뛰기·드래그는 세지 않는다. */
+          if (st.playing && st.lastT >= 0) {
+            var dt = st.t - st.lastT;
+            if (dt > 0 && dt <= 1.5) st.watched += dt;
+          }
+          st.lastT = st.t;
+          if (!videoReported && st.dur > 0 && st.t >= Math.max(3, st.dur - 1) && ytWatchEnough()) { videoReported = true; reportVideoWatched(v); }
           if (cueList) paintCue(st.t);
           paint();
         } catch (e) {}

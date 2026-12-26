@@ -2898,10 +2898,25 @@ function scrollUnderHeader(el, extra){
 function blankProgress(){
   return {rounds:{}, exams:[], wrongs:[], essays:[], words:[], checks:{}, meta:{}};
 }
-function showStoreWarn(){
+function showStoreWarn(msg){
   var w=$('#storeWarn'); if(!w) return;
   w.hidden=false;
-  w.textContent='⚠️ 지금은 기록을 저장할 수 없어요. 화면을 끄면 이번 기록이 사라질 수 있어요.';
+  w.innerHTML='⚠️ '+(msg||'지금은 기록을 저장할 수 없어요. 화면을 끄면 이번 기록이 사라질 수 있어요.')+
+    ' <button type="button" class="btn xs" id="storeExportBtn" style="margin-left:6px">⬇️ 지금 내보내기(백업)</button>';
+  var b=$('#storeExportBtn');
+  if(b) b.addEventListener('click', function(){ exportStudyBackup(); });
+}
+/* 저장 공간이 부족해 실패했을 때: 화면에 남아 있는 기록(용량 초과 직전 원본 스냅샷 포함)을 파일로 내려받게 한다(M-4) */
+function exportStudyBackup(){
+  try{
+    var bk=window.__studyQuotaBackup, text;
+    if(bk && bk.body) text=bk.body;
+    else text=JSON.stringify({v:DATA.version, grade:S.grade, tab:S.tab, view:S.view, progress:S.progress});
+    var d=new Date(), stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+    var ok=downloadText('공부아지트_백업_'+stamp+'.json', text, 'application/json;charset=utf-8');
+    if(ok) try{ toast('백업 파일을 내려받았어요. 보호자에게 보관을 부탁해요.', 4200); }catch(e){}
+    return ok;
+  }catch(e){ return false; }
 }
 function loadState(){
   var raw=null;
@@ -2943,17 +2958,18 @@ function saveNow(){
   var body;
   try{ body=JSON.stringify({v:DATA.version, grade:S.grade, tab:S.tab, view:S.view, progress:S.progress}); }
   catch(e){ return; }
-  try{ lsSet(DATA_KEY, body); }
+  try{ lsSet(DATA_KEY, body); window.__studyQuotaBackup=null; }
   catch(e){
-    /* 5MB 한도 — 오래된 시험지·오답을 줄이고 다시 저장한다. */
+    /* 5MB 한도 — 줄이기 전 원본 스냅샷을 메모리에 보관해 두고(내보내기용), 오래된 시험지·오답을 줄여 다시 저장한다. */
+    try{ window.__studyQuotaBackup={at:nowStr(), body:body}; }catch(x){}
     var p=S.progress, cnt={};
     p.exams=(p.exams||[]).filter(function(ex){ var g=ex.grade||'?'; cnt[g]=(cnt[g]||0)+1; return cnt[g]<=5; });
     if((p.wrongs||[]).length>250) p.wrongs=p.wrongs.slice(0,250);
     try{ lsSet(DATA_KEY, JSON.stringify({v:DATA.version, grade:S.grade, tab:S.tab, view:S.view, progress:S.progress})); }
     catch(e2){
       storeOK=false;
-      try{ toast('기록이 너무 많아 오래된 기록을 정리했어요.'); }catch(x){}
-      showStoreWarn();
+      try{ toast('저장 공간이 부족해요. 「지금 내보내기(백업)」로 백업을 받아 두세요.', 6000); }catch(x){}
+      showStoreWarn('저장 공간이 부족해 기록을 더 저장할 수 없어요. 「지금 내보내기(백업)」로 지금 기록을 파일로 받아 두세요.');
     }
   }
 }
@@ -3054,22 +3070,34 @@ function dbShareToday(){
   try{ var db=readStudyShare(); var arr=db.days[dbTodayKST()]; return Array.isArray(arr)?arr:[]; }catch(e){ return []; }
 }
 function dbWordsStatus(){
-  var day=dbTodayKST(), o=null, out={done:false, cur:0, total:5};
-  try{ o=JSON.parse(lsGet('studykr.wordsDaily.v1')||'null'); }catch(e){ o=null; }
-  if(!o || typeof o!=='object' || o.day!==day || !Array.isArray(o.sets) || !o.sets.length) return out;
+  var day=dbTodayKST(), out={done:false, cur:0, total:5}, stores=[];
+  try{
+    var pre=(typeof MASTER_TEST!=='undefined' && MASTER_TEST) ? MASTER_TEST_PREFIX : '';
+    var base=VW_KEY, i, k;
+    for(i=0;i<localStorage.length;i++){
+      k=localStorage.key(i);
+      if(!k || k.indexOf(pre+base)!==0) continue;
+      if(k!==pre+base && k.indexOf(pre+base+'.')!==0) continue;
+      var o=null; try{ o=JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ o=null; }
+      if(o && typeof o==='object' && o.day===day && Array.isArray(o.sets) && o.sets.length) stores.push(o);
+    }
+  }catch(e){ stores=[]; }
+  if(!stores.length) return out;
   var best=0, total=5;
-  o.sets.forEach(function(set){
-    if(!set || !Array.isArray(set.words) || !set.words.length) return;
-    var prog=set.prog||{}, done=0;
-    set.words.forEach(function(it){
-      var k=String(it.w||'').toLowerCase(), p=prog[k];
-      if(!p) return;
-      var wr=Array.isArray(p.w) && p.w.length>=5 && p.w[0] && p.w[1] && p.w[2] && p.w[3] && p.w[4];
-      if(wr && p.s && p.m) done++;
+  stores.forEach(function(o){
+    o.sets.forEach(function(set){
+      if(!set || !Array.isArray(set.words) || !set.words.length) return;
+      var prog=set.prog||{}, done=0;
+      set.words.forEach(function(it){
+        var k=String(it.w||'').toLowerCase(), p=prog[k];
+        if(!p) return;
+        var wr=Array.isArray(p.w) && p.w.length>=5 && p.w[0] && p.w[1] && p.w[2] && p.w[3] && p.w[4];
+        if(wr && p.s && p.m) done++;
+      });
+      total=set.words.length;
+      if(done>=total) out.done=true;
+      if(done>best) best=done;
     });
-    total=set.words.length;
-    if(done>=total) out.done=true;
-    if(done>best) best=done;
   });
   out.total=total; out.cur=out.done?total:best;
   return out;
@@ -3321,13 +3349,16 @@ function normalizeSchedTask(t){
   if(!t) return t;
   var o=Object.assign({},t);
   if(o.kind==='phone' || String(o.subject||'')==='영어 통화' || String(o.subject||'')==='영어통화'){
-    var wk=(String(o.unit||'').match(/^(\d+주차)/)||[])[1];
+    var wk=(String(o.unit||'').match(/^(\d+)\s*주차/)||[])[1];
     o.kind='words'; o.subject='단어장(영어)';
     if(wk) o.unit=wk+'주차 📘 단어장(영어) — 공부 아지트 「단어장(영어)」 오늘의 5단어';
     else o.unit=String(o.unit||'').replace(/📞/g,'📘').replace(/영어\s*통화/g,'단어장(영어)').replace(/영어전화/g,'단어장(영어)').replace(/상황극 1회 통화하기/g,'오늘의 5단어 완성하기').replace(/ 1회$/,' 오늘의 5단어');
     o.amount=String(o.amount||'').replace(/📞/g,'📘').replace(/영어전화/g,'단어장(영어)').replace(/영어\s*통화/g,'단어장(영어)').replace(/에서 상황극 1회 통화하기/g,'에서 오늘의 5단어 완성하기 (5번 쓰기·철자 순서·뜻 맞추기)');
   }
   if(String(o.subject||'')==='단어장(영어)') o.kind='words';
+  /* 예전 저장본에 박힌 '4주차주차' 같은 겹친 주차 표기를 안전하게 바로잡는다(M-11) */
+  if(typeof o.unit==='string') o.unit=o.unit.replace(/주차\s*주차/g,'주차');
+  if(typeof o.amount==='string') o.amount=o.amount.replace(/주차\s*주차/g,'주차');
   return o;
 }
 /* ── 2026-12-26 하루 한정 예외 ─────────────────────────────────────────
@@ -3907,8 +3938,19 @@ function syncStatusLine(){
    일반 과목·단원 학습(국어·수학·영어·사회·과학)은 당일 그 단원에서
      ① 단원 요약  ② 강의 끝까지 보기  ③ 시험문제 채점  ④ 당일 오답노트 완료
    네 단계가 모두 끝났을 때만 스케줄러(jaemin_study_completions_v1)에 기록합니다.
-   (당일 시험을 100점 맞아 당일 오답이 0개이면 ④는 자동으로 충족됩니다.) */
+   (당일 시험을 맞혀 당일 오답이 0개이면 ④는 자동으로 충족됩니다 — 답안을 1개 이상 푼 시험에 한함.)
+   · '학습 하루'는 새벽 4시에 바뀝니다(missionDayStr). 자정 직전(23:50)에 요약·강의를 하고
+     00:10에 시험·오답을 해도 같은 날의 4단계로 이어서 인정됩니다(H-5). */
 var MISSION_KEY = 'studykr_mission_steps_v1';
+var MISSION_DAY_CUTOFF_HOUR = 4;
+function missionDayStrOf(d){
+  if(!d) return '';
+  var t=(d instanceof Date)?new Date(d.getTime()):new Date(d);
+  if(isNaN(t.getTime())) return String(d).slice(0,10);
+  t.setHours(t.getHours()-MISSION_DAY_CUTOFF_HOUR);
+  return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+}
+function missionDayStr(){ return missionDayStrOf(new Date()); }
 var MISSION_STEPS = [
   {k:'summary', name:'요약'},
   {k:'lecture', name:'강의'},
@@ -3918,8 +3960,9 @@ var MISSION_STEPS = [
 function missionStore(){
   var o=null;
   try{ o=JSON.parse(lsGet(MISSION_KEY)||'null'); }catch(e){ o=null; }
-  if(!o || typeof o!=='object' || o.date!==todayStr() || !o.units || typeof o.units!=='object'){
-    o={date:todayStr(), units:{}};
+  var md=missionDayStr();
+  if(!o || typeof o!=='object' || o.date!==md || !o.units || typeof o.units!=='object'){
+    o={date:md, units:{}};
   }
   return o;
 }
@@ -3942,23 +3985,40 @@ function clearMissionSteps(){
 }
 /* 오늘 틀린 문제를 단원별로 모아, 몇 개 중 몇 개를 오답노트에서 다시 풀었는지 셉니다. */
 function todayWrongStats(){
-  var today=todayStr(), map={};
+  var today=missionDayStr(), map={};
   (S.progress.wrongs||[]).forEach(function(w){
     if(!w.unitId) return;
-    var wrongToday=(w.history||[]).some(function(h){ return dayOfLocal(h.at)===today; });
+    var wrongToday=(w.history||[]).some(function(h){ return missionDayStrOf(h.at)===today; });
     if(!wrongToday) return;
-    var solved=!!(w.lastCorrect && dayOfLocal(w.lastCorrect)===today &&
+    var solved=!!(w.lastCorrect && missionDayStrOf(w.lastCorrect)===today &&
       (new Date(w.lastCorrect).getTime() >= new Date(w.lastWrong||w.firstWrong||0).getTime()));
     var m=map[w.unitId]||(map[w.unitId]={total:0, solved:0});
     m.total++; if(solved) m.solved++;
   });
   return map;
 }
+/* 오늘 이 단원을 다룬 시험 중 '실제로 답안을 1개 이상 푼 채점 완료 시험'이 있는지.
+   오답 0개 자동 충족(wrongOk)은 답안을 실제로 푼 시험에만 인정한다 — 빈 시험지 자동 마감으로 4단계가 찍히지 않게(C-2). */
+function unitExamAnsweredToday(unitId){
+  try{
+    var md=missionDayStr(), exams=S.progress.exams||[], i, j;
+    for(i=0;i<exams.length;i++){
+      var ex=exams[i]; if(!ex || !ex.graded) continue;
+      var at=ex.graded.at || ex.submittedAt || ex.createdAt;
+      if(at && missionDayStrOf(at)!==md) continue;
+      var hits=(ex.unitId===unitId);
+      if(!hits){ var qs=ex.questions||[]; for(j=0;j<qs.length;j++){ if(qs[j] && qs[j].unitId===unitId){ hits=true; break; } } }
+      if(!hits) continue;
+      if(examAnsweredCount(ex)>0) return true;
+    }
+  }catch(e){}
+  return false;
+}
 /* 그 단원의 오늘 4단계 상태 */
 function missionStepsOf(unitId){
   var st=missionStepTimes(unitId), w=todayWrongStats()[String(unitId)]||{total:0, solved:0};
   var examOk=!!st.exam;
-  var wrongOk=!!st.wrong || (examOk && (w.total===0 || w.solved>=w.total));
+  var wrongOk=!!st.wrong || (examOk && unitExamAnsweredToday(String(unitId)) && (w.total===0 || w.solved>=w.total));
   return {summary:!!st.summary, lecture:!!st.lecture, exam:examOk, wrong:wrongOk,
           wrongTotal:w.total, wrongLeft:Math.max(0, w.total-w.solved)};
 }
@@ -4140,7 +4200,7 @@ function enterMasterTestMode(){
 }
 function clearMasterTestData(){
   try{
-    /* 단어장(영어) 오늘의 5단어 테스트 기록(test:studykr.wordsDaily.v1)도 빠짐없이 — 아래 'test:' 전체 목록과 함께 지운다 */
+    /* 단어장(영어) 오늘의 5단어 테스트 기록(test:studykr.wordsDaily.v1.학년)도 빠짐없이 — 아래 'test:' 전체 목록과 함께 지운다 */
     var drop=[MASTER_TEST_PREFIX + VW_KEY], i, k;
     for(i=0;i<localStorage.length;i++){ k=localStorage.key(i); if(k && k.indexOf(MASTER_TEST_PREFIX)===0) drop.push(k); }
     drop.forEach(function(x){ try{ localStorage.removeItem(x); }catch(e){} });
@@ -4170,8 +4230,15 @@ function exitMasterTestMode(){
    재민이(일반 모드)의 단어장 기록·오답노트·pk.dailyBonus.v1 은 읽지도, 지우지도 않습니다. */
 function vwTestClear(){
   if(!masterTestActive()) return false;   /* 안전장치 — 테스트 모드가 아니면 아무것도 지우지 않는다 */
-  /* ① 오늘의 5단어 진행(5번 쓰기·철자 순서·뜻 맞추기 상태 포함) — test:studykr.wordsDaily.v1 */
-  try{ localStorage.removeItem(MASTER_TEST_PREFIX + VW_KEY); }catch(e){}
+  /* ① 오늘의 5단어 진행(5번 쓰기·철자 순서·뜻 맞추기 상태 포함) — test:studykr.wordsDaily.v1 · test:studykr.wordsDaily.v1.학년 */
+  try{
+    var vwDrop=[], vwBase=MASTER_TEST_PREFIX + VW_KEY, vi, vk;
+    for(vi=0;vi<localStorage.length;vi++){
+      vk=localStorage.key(vi);
+      if(vk && (vk===vwBase || vk.indexOf(vwBase+'.')===0)) vwDrop.push(vk);
+    }
+    vwDrop.forEach(function(x){ try{ localStorage.removeItem(x); }catch(e){} });
+  }catch(e){}
   /* ②-1 테스트 공유 기록(test:jaemin_study_completions_v1) 안의 단어장(words) 항목만 비운다 — 재민이 공유 기록은 건드리지 않는다 */
   try{
     var shareRaw=localStorage.getItem(MASTER_TEST_PREFIX+STUDY_SHARE_KEY), shareDb=shareRaw?JSON.parse(shareRaw):null;
@@ -6010,7 +6077,7 @@ function bindLecture(unit, subj, grade, d){
   if($('#lecNext')) $('#lecNext').addEventListener('click', function(){ go(Math.min(4,(v.lecStep||0)+1)); });
   $$('[data-s-word]').forEach(function(b){ b.addEventListener('click', function(){ openDict(b.getAttribute('data-s-word')); }); });
 
-  var quizAnswered=0, quizRight=0, answered={};
+  var quizTotal=lectureQuizItems(unit).length||3, quizRight=0, solved={}, lockUntil={};
   /* 이미 확인 퀴즈를 마친 단원(새로고침·다시 열기)은 완료 표시를 그대로 되살린다 */
   if(lecProgOf(unit.id).quizSolved){
     var sc0=$('#lecScore'); if(sc0) sc0.innerHTML='확인 퀴즈 완료 ✅ <span class="tiny muted">— 보기를 다시 눌러 복습해도 돼요</span>';
@@ -6019,21 +6086,38 @@ function bindLecture(unit, subj, grade, d){
   $$('.lq-opt').forEach(function(b){
     b.addEventListener('click', function(){
       var qi=b.getAttribute('data-qi'), ci=+b.getAttribute('data-ci'), ans=+b.getAttribute('data-ans');
-      if(answered[qi]) return;
-      answered[qi]=true;
-      var box=b.closest('.lec-q'), fb=box.querySelector('.lq-fb');
-      $$('.lq-opt', box).forEach(function(x){ x.disabled=true; });
+      if(solved[qi]) return;                                   /* 이미 맞힌 문항은 잠금 */
+      if(lockUntil[qi] && Date.now()<lockUntil[qi]) return;   /* 오답 직후 0.9초 동안은 다시 못 누름 */
+      var box=b.closest('.lec-q'), fb=box.querySelector('.lq-fb'), opts=$$('.lq-opt', box);
       var ok=(ci===ans);
+      var item=lectureQuizItems(unit)[+qi];
+      var ansText=String((opts[ans]&&opts[ans].textContent)||'').replace(/^[①②③④⑤]\s*/,'');
+      opts.forEach(function(x){ x.disabled=true; x.classList.remove('right','wrong'); });
       b.classList.add(ok?'right':'wrong');
-      $$('.lq-opt', box).forEach(function(x){ if(+x.getAttribute('data-ci')===ans) x.classList.add('right'); });
       fb.hidden=false;
       fb.className='lq-fb '+(ok?'ok':'no');
-      fb.textContent=(ok?'✅ 정답입니다! ':'❌ 아쉬워요. ')+ '정답은 '+(MC_MARK[ans]||'')+' '+box.querySelectorAll('.lq-opt')[ans].textContent.slice(2)+'.';
-      var item=lectureQuizItems(unit)[+qi];
+      if(ok){
+        solved[qi]=true; delete lockUntil[qi];
+        opts.forEach(function(x){ if(+x.getAttribute('data-ci')===ans) x.classList.add('right'); });
+        fb.textContent='✅ 정답입니다! 정답은 '+(MC_MARK[ans]||'')+' '+ansText+'.';
+      } else {
+        /* 틀린 문항은 0.9초 뒤 다시 고를 수 있게 풀어 둔다 — 정답 3/3 이 되어야 확인 퀴즈를 통과한다(H-1) */
+        lockUntil[qi]=Date.now()+900;
+        fb.textContent='❌ 아쉬워요. 정답은 '+(MC_MARK[ans]||'')+' '+ansText+'. 잠시 뒤 다시 골라 보세요.';
+        (function(qIdx, boxEl, fbEl, it){
+          setTimeout(function(){
+            if(!document.body.contains(boxEl)) return;
+            if(solved[qIdx] || (lockUntil[qIdx] && Date.now()<lockUntil[qIdx])) return;
+            $$('.lq-opt', boxEl).forEach(function(x){ x.classList.remove('wrong','right'); x.disabled=false; });
+            fbEl.className='lq-fb no';
+            fbEl.textContent='❌ 다시 골라 보세요.'+(it && it.e ? ' '+it.e : '');
+          }, 900);
+        })(qi, box, fb, item);
+      }
       if(item && item.e) fb.textContent+=' '+item.e;
-      quizAnswered++; if(ok) quizRight++;
-      var sc=$('#lecScore'); if(sc) sc.innerHTML='맞힌 문항 <b>'+quizRight+'</b> / '+lectureQuizItems(unit).length+(quizAnswered===3?(quizRight===3?' · 완벽해요! 🎉':' · 해설을 다시 읽어 보세요 🌱'):'');
-      if(quizAnswered>=3){
+      quizRight=Object.keys(solved).length;
+      var sc=$('#lecScore'); if(sc) sc.innerHTML='맞힌 문항 <b>'+quizRight+'</b> / '+quizTotal+(quizRight>=quizTotal?' · 완벽해요! 🎉':' · 정답을 모두 맞히면 확인 퀴즈 통과!');
+      if(ok && quizRight>=quizTotal){
         try{
           var lp=lecProgOf(unit.id);
           lp.quizSolved=true;
@@ -6041,7 +6125,7 @@ function bindLecture(unit, subj, grade, d){
           if(!lp.completed) lecGateTryComplete(unit.id);
           lecGatePaintTabs(unit.id);
         }catch(e){}
-        lecQuizDone(quizRight, 3);
+        lecQuizDone(quizRight, quizTotal);
       }
       try{ careAnswer(ok, {where:'lecture'}); }catch(e){ console.error(e); }
     });
@@ -6083,7 +6167,44 @@ function deepTableHtml(d){
 /* ═══════════ 단원 요약 완료 잠금 — 40초 읽기 + 끝까지 스크롤 + 미니 확인 퀴즈 ═══════════
    3조건이 모두 ✓일 때만 [✅ 이 단원 요약 마쳤어요] 버튼이 켜집니다. */
 var SUM_READ_SEC = 40;
-var SUMGATE = {unitId:null, subj:null, grade:null, sec:0, last:0, scrolled:false, quizSolved:false, quizWrong:false, quiz:null, timer:null, scrollCheckAt:0};
+var SUMGATE = {unitId:null, subj:null, grade:null, sec:0, last:0, scrolled:false, quizSolved:false, quizWrong:false, quiz:null, timer:null, scrollCheckAt:0, savedSig:''};
+/* 요약 읽기 진행(읽기 시간·끝까지 내리기·퀴즈 통과)을 단원별로 저장 — 새로고침·다른 단원 방문 뒤에도 0부터 다시 세지 않는다(M-1).
+   마스터 테스트 모드에서는 lsGet/lsSet 이 'test:' 를 붙여 재민이 기록과 분리된다. */
+var SUMGATE_KEY = 'study.sumgate.v1';
+var SUMGATE_STORE = null;
+function sumgateStoreLoad(){
+  if(SUMGATE_STORE) return SUMGATE_STORE;
+  SUMGATE_STORE={};
+  try{
+    var raw=JSON.parse(lsGet(SUMGATE_KEY)||'null');
+    if(raw && typeof raw==='object' && raw.units && typeof raw.units==='object') SUMGATE_STORE=raw.units;
+  }catch(e){ SUMGATE_STORE={}; }
+  return SUMGATE_STORE;
+}
+function sumgateStoreSave(){
+  try{
+    var store=sumgateStoreLoad(), ids=Object.keys(store);
+    if(ids.length>150){
+      ids.sort(function(a,b){ return (store[a].ts||0)-(store[b].ts||0); });
+      while(ids.length>150) delete store[ids.shift()];
+    }
+    lsSet(SUMGATE_KEY, JSON.stringify({v:1, units:store}));
+  }catch(e){}
+}
+function sumgatePersist(force){
+  if(!SUMGATE.unitId) return;
+  var md=missionDayStr();
+  var sig=SUMGATE.unitId+'|'+md+'|'+Math.floor(SUMGATE.sec)+'|'+(SUMGATE.scrolled?1:0)+'|'+(SUMGATE.quizSolved?1:0);
+  if(!force && sig===SUMGATE.savedSig) return;
+  SUMGATE.savedSig=sig;
+  var store=sumgateStoreLoad();
+  store[SUMGATE.unitId]={day:md, subj:SUMGATE.subj, grade:SUMGATE.grade, sec:Math.min(600, Math.round(SUMGATE.sec*10)/10), scrolled:!!SUMGATE.scrolled, quizSolved:!!SUMGATE.quizSolved, ts:Date.now()};
+  sumgateStoreSave();
+}
+function sumgateStoreForget(unitId){
+  var store=sumgateStoreLoad();
+  if(store[unitId]){ delete store[unitId]; sumgateStoreSave(); }
+}
 function summaryMiniQuiz(unit, subj){
   var seen={}, pool=[];
   function add(x){ x=String(x==null?'':x).trim(); if(!x || seen[x]) return; seen[x]=1; pool.push(x); }
@@ -6135,7 +6256,15 @@ function summaryGateHtml(unit, sq){
 function sumgateReset(subj, cur, sq){
   SUMGATE.unitId=cur.id; SUMGATE.subj=subj.id; SUMGATE.grade=S.grade;
   SUMGATE.sec=0; SUMGATE.last=0; SUMGATE.scrolled=false; SUMGATE.quizSolved=false; SUMGATE.quizWrong=false;
-  SUMGATE.quiz=sq||null; SUMGATE.scrollCheckAt=Date.now()+450;
+  SUMGATE.quiz=sq||null; SUMGATE.scrollCheckAt=Date.now()+450; SUMGATE.savedSig='';
+  /* 같은 학습일·같은 단원의 저장본이 있으면 이어서 — 새로고침해도 읽은 시간이 0으로 돌아가지 않는다 */
+  var sv=sumgateStoreLoad()[cur.id];
+  if(sv && sv.day===missionDayStr() && sv.subj===subj.id && sv.grade===S.grade){
+    SUMGATE.sec=Math.max(0, Math.min(600, Number(sv.sec)||0));
+    SUMGATE.scrolled=!!sv.scrolled;
+    SUMGATE.quizSolved=!!sv.quizSolved;
+    SUMGATE.savedSig=cur.id+'|'+sv.day+'|'+Math.floor(SUMGATE.sec)+'|'+(SUMGATE.scrolled?1:0)+'|'+(SUMGATE.quizSolved?1:0);
+  }
 }
 function sumgateOnRender(subj, cur, sq){
   if(SUMGATE.unitId!==cur.id || SUMGATE.subj!==subj.id || SUMGATE.grade!==S.grade){
@@ -6149,7 +6278,7 @@ function sumgateOnRender(subj, cur, sq){
 }
 function sumgateStartTimer(){ if(SUMGATE.timer) return; SUMGATE.timer=setInterval(sumgateTick, 250); }
 function sumgateStopTimer(){ if(SUMGATE.timer){ clearInterval(SUMGATE.timer); SUMGATE.timer=null; } }
-function sumgateLeave(){ sumgateStopTimer(); SUMGATE.last=0; }
+function sumgateLeave(){ sumgatePersist(true); sumgateStopTimer(); SUMGATE.last=0; }
 function sumgateActive(){
   return S.tab==='summary' && document.visibilityState==='visible' && !!document.querySelector('[data-sum-gate]');
 }
@@ -6164,6 +6293,7 @@ function sumgateTick(){
   SUMGATE.last=now;
   if(!sumgateActive()) return;
   if(!SUMGATE.scrolled) sumgateCheckScroll();
+  sumgatePersist();
   sumgatePaint();
 }
 function sumgateCheckScroll(){
@@ -6191,6 +6321,18 @@ function sumgatePaint(){
   var all=tOk && sOk && qOk;
   if(btn) btn.disabled=!all;
   gate.classList.toggle('ready', !!all);
+  /* 재렌더(화면 켜짐·저장 이벤트 등) 뒤에도 퀴즈를 맞힌 상태의 정답 표시·해설·보기 잠금을 그대로 되살린다(M-2) */
+  var mq=SUMGATE.quiz;
+  if(qOk && mq && gate.querySelector('.sum-mq-opt')){
+    var mopts=gate.querySelectorAll('.sum-mq-opt'), mfb=gate.querySelector('.sum-mq-fb');
+    for(var m=0;m<mopts.length;m++){
+      var mo=mopts[m], isAns=(+mo.getAttribute('data-sq-ci')===mq.a);
+      mo.classList.remove('wrong');
+      mo.classList.add(isAns?'right':'dim');
+      mo.disabled=true;
+    }
+    if(mfb){ mfb.hidden=false; mfb.className='sum-mq-fb ok'; mfb.textContent='✅ 정답이에요! '+mq.e; }
+  }
 }
 function summaryDoneHtml(subj, unit, sq){
   var st=missionStepsOf(unit.id);
@@ -6385,7 +6527,7 @@ function renderSummary(body){
       if(!(SUMGATE.unitId===cur.id && SUMGATE.sec>=SUM_READ_SEC && SUMGATE.scrolled && SUMGATE.quizSolved)) return;
       markMissionStep(cur.id, 'summary');
       var done=missionTryComplete(subj.name, cur.id, cur.t, {say:''});
-      sumgateLeave(); SUMGATE.unitId=null;
+      sumgateStoreForget(cur.id); SUMGATE.unitId=null; sumgateLeave();
       renderTab();
       toast(done ? '🎉 4단계 완료! 스케줄러의 오늘 '+subj.name+' 미션을 체크했어요.'
                  : '✅ 단원 요약 단계를 마쳤어요. 남은 단계: '+(missionMissing(cur.id).join(' · ')||'-'), 3200);
@@ -6404,6 +6546,7 @@ function renderSummary(body){
           x.disabled=true;
         });
         if(fb){ fb.hidden=false; fb.className='sum-mq-fb ok'; fb.textContent='✅ 정답이에요! '+q.e; }
+        sumgatePersist(true);
       } else {
         SUMGATE.quizWrong=true;
         $$('.sum-mq-opt', root).forEach(function(x){ x.classList.remove('wrong'); });
@@ -6533,7 +6676,7 @@ function renderVideos(body){
    · Web Speech API(한국어)로 줄마다 읽어 주며, 음성이 없거나
      막힌 환경에서도 타이머로 판서가 스스로 넘어간다.
    ═══════════════════════════════════════════════════════════════ */
-var CHALK = {state:'idle', idx:-1, total:0, rate:1, tok:0, timer:null, unitId:null, unitTitle:null, subjName:null, step:0, nextStep:null, teacher:null, subj:null, sessValid:false};
+var CHALK = {state:'idle', idx:-1, total:0, rate:1, tok:0, timer:null, unitId:null, unitTitle:null, subjName:null, step:0, nextStep:null, teacher:null, subj:null, sessValid:false, pausedByHidden:false};
 var CHALK_STEP_NAMES = ['도입', '핵심 원리', '단계별 예제', '확인 퀴즈', '음성 해설'];
 var CHALK_MARKS = '①②③④⑤⑥⑦⑧';
 
@@ -6549,10 +6692,18 @@ var LEC_GATE_WARN = '⚠️ 배속(>1.0x)이나 점프로 건너뛴 단계는 �
 var LEC_GATE_ORDER = '⚠️ 단계는 순서대로 1.0배속으로 끝까지 들어야 완료로 인정돼요. 이전 단계부터 다시 들어 주세요.';
 var LEC_GATE_SEEK_WARN = '⚠️ 진행바로 건너뛴 부분은 완료로 인정되지 않아요. 1.0배속으로 처음부터 끝까지 다시 들어 주세요.';
 function lecProgBlank(){
-  return {steps:[{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false}], quizSolved:false, completed:false, ctx:null, warn:false, warnMsg:'', updatedAt:0};
+  return {steps:[{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false},{state:'todo',started:false}], quizSolved:false, completed:false, completedDay:'', ctx:null, warn:false, warnMsg:'', updatedAt:0};
 }
 function lecProgSanitize(raw){
   var p=lecProgBlank(); if(!raw || typeof raw!=='object') return p;
+  var md=missionDayStr();
+  if(raw.ctx && typeof raw.ctx==='object') p.ctx={subjName:String(raw.ctx.subjName||''), subjId:String(raw.ctx.subjId||''), unitTitle:String(raw.ctx.unitTitle||'')};
+  p.updatedAt=Number(raw.updatedAt)||0;
+  /* 완료는 completedDay 가 오늘 학습일(새벽 4시 경계)과 같을 때만 인정한다.
+     어제 완료한 단원은 오늘 completed=false 로 열려 다시 들을 수 있다(C-1).
+     (오늘 이미 missionStore.lecture 가 켜져 있으면 lecProgInit 이 그 자리에서 다시 완료로 맞춰 준다) */
+  var rawDay=String(raw.completedDay||'');
+  if(raw.completed && rawDay!==md) return p;
   var src=(raw.steps && raw.steps.length)?raw.steps:[], broken=false, i;
   for(i=0;i<5;i++){
     var st=String((src[i]||{}).state||'todo');
@@ -6563,14 +6714,13 @@ function lecProgSanitize(raw){
   }
   p.quizSolved=!!raw.quizSolved;
   p.completed=!!raw.completed;
+  p.completedDay=p.completed?rawDay:'';
   if(p.completed){
     p.quizSolved=true;
     for(i=0;i<5;i++) p.steps[i]={state:'done',started:true};
   }
-  if(raw.ctx && typeof raw.ctx==='object') p.ctx={subjName:String(raw.ctx.subjName||''), subjId:String(raw.ctx.subjId||''), unitTitle:String(raw.ctx.unitTitle||'')};
   p.warn=!!raw.warn && !p.completed;
   p.warnMsg=p.warn?String(raw.warnMsg||''):'';
-  p.updatedAt=Number(raw.updatedAt)||0;
   return p;
 }
 function lecProgLoad(){
@@ -6601,11 +6751,20 @@ function lecProgSaved(unitId){
   lecProgSave();
   return p;
 }
+function lecProgResetForNewDay(p){
+  var b=lecProgBlank();
+  p.steps=b.steps; p.quizSolved=false; p.completed=false; p.completedDay=''; p.warn=false; p.warnMsg='';
+  p.updatedAt=Date.now();
+  return p;
+}
 function lecProgOf(unitId){
   lecProgLoad();
   var id=String(unitId||'');
   if(!LECPROG[id]) LECPROG[id]=lecProgBlank();
-  return LECPROG[id];
+  var p=LECPROG[id];
+  /* 학습일(새벽 4시 경계)이 바뀌면 어제의 완료는 오늘 완료로 치지 않는다 — 자정을 넘겨 앱을 켜 둔 경우 포함 */
+  if(p.completed && p.completedDay!==missionDayStr()) lecProgResetForNewDay(p);
+  return p;
 }
 function lecProgInit(unit, subj){
   if(!unit) return null;
@@ -6613,7 +6772,7 @@ function lecProgInit(unit, subj){
   var ctx={subjName:(subj&&subj.name)||'', subjId:(subj&&subj.id)||'', unitTitle:unit.t||''};
   if(!p.ctx || p.ctx.subjName!==ctx.subjName || p.ctx.subjId!==ctx.subjId || p.ctx.unitTitle!==ctx.unitTitle){ p.ctx=ctx; changed=true; }
   if(!p.completed && missionStepsOf(unit.id).lecture){
-    p.completed=true; p.quizSolved=true; p.warn=false; p.warnMsg='';
+    p.completed=true; p.completedDay=missionDayStr(); p.quizSolved=true; p.warn=false; p.warnMsg='';
     p.steps.forEach(function(s){ s.state='done'; s.started=true; });
     changed=true;
   }
@@ -6663,7 +6822,7 @@ function lecGateTryComplete(unitId){
   var all=true, i;
   for(i=0;i<5;i++){ if(p.steps[i].state!=='done'){ all=false; break; } }
   if(!all || !p.quizSolved) return false;
-  p.completed=true; p.warn=false; p.warnMsg='';
+  p.completed=true; p.completedDay=missionDayStr(); p.warn=false; p.warnMsg='';
   lecProgSaved(unitId);
   var ctx=p.ctx||{subjName:'', unitTitle:''};
   if(!ctx.subjName || !ctx.unitTitle){
@@ -7104,7 +7263,9 @@ function chalkSpeak(say, tok){
     },
     onend:function(){
       if(tok!==CHALK.tok || CHALK.state!=='playing') return;
-      chalkClearTimer(); chalkAdvance();
+      chalkClearTimer();
+      if(document.hidden || document.visibilityState==='hidden'){ chalkPauseByHidden(); return; }
+      chalkAdvance();
     },
     onfail:function(){
       if(tok!==CHALK.tok) return;
@@ -7188,15 +7349,19 @@ function chalkPlayCurrent(i){
   if(CHALK.state==='playing') chalkSpeakLine(say, tok);
   var tick=function(){
     if(tok!==CHALK.tok || CHALK.state!=='playing') return;
+    /* 화면이 꺼졌거나 다른 앱으로 가 있는 동안에는 판서가 넘어가지 않게 잠시 멈춘다(H-2) */
+    if(document.hidden || document.visibilityState==='hidden'){ chalkPauseByHidden(); return; }
     var still=false;
     try{ still = CHALK.started && !!(window.speechSynthesis && window.speechSynthesis.speaking); }catch(e){ still=false; }
     if(still && CHALK.ext<8){ CHALK.ext++; CHALK.timer=setTimeout(tick, dur); return; }
+    if(document.hidden || document.visibilityState==='hidden'){ chalkPauseByHidden(); return; }
     chalkAdvance();
   };
   CHALK.timer=setTimeout(tick, dur);
 }
 function chalkAdvance(){
   if(CHALK.state!=='playing') return;
+  if(document.hidden || document.visibilityState==='hidden'){ chalkPauseByHidden(); return; }
   var els=chalkEls();
   if(!els.length) return;
   if(CHALK.idx>=els.length-1){ chalkFinish(); return; }
@@ -7234,6 +7399,7 @@ function chalkPlay(){
   var els=chalkEls();
   if(!els.length) return;
   if(CHALK.state==='playing') return;
+  CHALK.pausedByHidden=false;
   /* 확인 퀴즈 대기 중 → ▶ 를 누르면 마지막 5단계(음성 해설)로 이어 간다 */
   if(CHALK.state==='quizwait'){
     if(typeof lecGoStep==='function') lecGoStep(4,{autoplay:true, auto:true});
@@ -7273,6 +7439,29 @@ function chalkPlay(){
   if(CHALK.idx<0) chalkSetStatus(chalkSoundOn()?'판서·음성 시작 · 0 / '+CHALK.total:'판서 시작(음소거) · 0 / '+CHALK.total);
   chalkAdvance();
 }
+/* 화면이 꺼지거나 앱이 가려진 사이에는 판서·음성이 진행되지 않게 잠시 멈춘다(H-2).
+   다시 보이면 멈춘 줄부터 자동으로 이어서 재생한다. */
+function chalkPauseByHidden(){
+  if(CHALK.state!=='playing') return;
+  chalkClearTimer(); chalkCancelSpeech();
+  CHALK.state='paused'; CHALK.pausedByHidden=true;
+  var room=$('.lecture-room'); if(room) room.classList.remove('talking');
+  chalkSetStatus('화면이 꺼져서 잠시 멈췄어요 · 돌아오면 이어서 재생할게요');
+}
+function chalkResumeFromHidden(){
+  if(!CHALK.pausedByHidden) return;
+  CHALK.pausedByHidden=false;
+  if(CHALK.state!=='paused') return;
+  if(document.hidden || document.visibilityState==='hidden') return;
+  chalkPlay();
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden || document.visibilityState==='hidden'){
+    if(typeof CHALK!=='undefined' && CHALK && CHALK.state==='playing') chalkPauseByHidden();
+  } else {
+    if(typeof CHALK!=='undefined' && CHALK && CHALK.pausedByHidden) chalkResumeFromHidden();
+  }
+});
 function chalkPause(){
   /* 다음 단계로 넘어가는 중에 누르면 자동 연결을 취소하고 여기서 멈춘다 */
   if(chalkAutoPending()){
@@ -7416,6 +7605,7 @@ function chalkSetRate(v){
 function bindChalkRoom(unit, subj, grade, d, step){
   chalkResetLines();
   CHALK.state='idle';
+  CHALK.pausedByHidden=false;
   CHALK.step=step;
   CHALK.nextStep=null;
   CHALK.unitId=unit?unit.id:null;
@@ -7438,6 +7628,9 @@ function bindChalkRoom(unit, subj, grade, d, step){
     CHALK.idx=all.length-1; chalkSetCount();
     chalkSetStatus('확인 퀴즈 · 아래 카드에서 보기를 눌러 바로 채점하세요');
     chalkBubble('칠판의 문제를 읽고 칠판 아래 카드에서 답을 골라 봐!');
+    /* 단계 탭·다음으로 바로 들어온 확인 퀴즈는 판서를 다 보여 준 것과 같으므로 4단계를 바로 완료로 기록.
+       (예전에는 ▶ 로 판서를 끝까지 재생해야만 4단계가 완료돼 퀴즈를 다 풀어도 다음으로 이어지지 않았다 — M-9) */
+    try{ if(unit && unit.id) lecGateStepDone(unit.id, 3); }catch(e){}
   } else if(step===3){
     chalkSetStatus('확인 퀴즈 · 칠판에 문제를 써 내려갑니다');
     chalkBubble('이제 확인 퀴즈야. 칠판에 문제를 써 줄게!');
@@ -9588,6 +9781,7 @@ function renderExam(body){
   if($('#btnExamWrong')) $('#btnExamWrong').addEventListener('click', function(){ setTab('wrong'); });
   if($('#btnExamGrade')) $('#btnExamGrade').addEventListener('click', function(){
     var ex=currentExam(); if(!ex) return;
+    if(ex.graded){ toast('이미 채점한 회차예요. 다시 채점해도 오답 횟수는 그대로예요. ('+ex.graded.score+'점)'); return; }
     var res=gradeExam(ex);
     if(!res) return;                       /* 5문제 미만이면 채점·완료하지 않는다 */
     renderTab();
@@ -9746,7 +9940,7 @@ function examSolverHtml(exam){
       '<span class="tiny muted">보기 번호를 눌러도, 아래 OMR 동그라미를 눌러도 같은 답이 체크돼요.</span>'+
       '<span class="spacer"></span>'+
       '<button type="button" class="btn sm" id="btnExamWrong" title="채점한 문제의 오답을 모아 보기">📌 오답노트</button>'+
-      '<button type="button" class="btn primary sm" id="btnExamGrade">✅ 자동채점 하기</button>'+
+      (exam.graded?'<button type="button" class="btn primary sm" id="btnExamGrade" disabled>✅ 채점 완료</button>':'<button type="button" class="btn primary sm" id="btnExamGrade">✅ 자동채점 하기</button>')+
     '</div>'+
   '</div>';
 }
@@ -10062,6 +10256,7 @@ function bindScanEvents(){
   var b=$('#btnScanGrade');
   if(b) b.addEventListener('click', function(){
     var ex=currentExam(); if(!ex) return;
+    if(ex.graded){ toast('이미 채점한 회차예요. ('+ex.graded.score+'점)'); return; }
     var res=gradeExam(ex);
     if(!res) return;                       /* 5문제 미만이면 채점·완료하지 않는다 */
     renderTab();
@@ -11294,6 +11489,8 @@ function checkShortAnswer(student, q){
 }
 function gradeExam(exam){
   if(!exam) return null;
+  /* 이미 채점한 시험지는 다시 채점하지 않는다 — 오답 횟수가 배로 누적되는 것을 막는다(H-4) */
+  if(exam.graded) return exam.graded;
   /* 빈 문제 게이트 — 일반 모드는 빈칸 1개부터, 제한시간 모드 수동 제출은 5개부터 차단한다.
      다만 제한시간 모드의 00:00 자동 마감(autoSubmitting)은 빈칸이 남아도 즉시 채점한다.
      (단원 완료·스케줄러 미션·게임 입장코드가 모두 이 채점에서만 이어집니다) */
@@ -11347,6 +11544,8 @@ function noteExamMissionSteps(exam){
   if(!exam) return;
   /* 빈 문제가 5개 이상이면 단원 완료로 넘기지 않는다 — 단, 시간 종료로 자동 채점된 회차는 예외 */
   if(!exam.autoSubmitted && examBlankCount(exam) >= examBlankLimit(exam)) return;
+  /* 답안을 하나도 쓰지 않은 시험은 제한시간 자동 마감이라도 시험·오답 단계를 완료로 인정하지 않는다(C-2) */
+  if(examAnsweredCount(exam)<=0) return;
   var units={};
   (exam.questions||[]).forEach(function(q){ if(q.unitId && units[q.unitId]===undefined) units[q.unitId]=q.unitTitle||''; });
   if(exam.unitId && units[exam.unitId]===undefined) units[exam.unitId]='';
@@ -11468,7 +11667,7 @@ function renderSolutions(body){
 
   html+='<div class="controls no-print">'+
     '<div class="field" style="flex:1 1 320px"><span class="lbl">회차 선택</span><select id="solExam">'+opts+'</select></div>'+
-    '<div class="row" style="margin-left:auto"><button type="button" class="btn primary" id="btnGradeExam">✅ 자동채점 하기</button>'+
+    '<div class="row" style="margin-left:auto"><button type="button" class="btn primary" id="btnGradeExam"'+(exam.graded?' disabled>✅ 채점 완료</button>':'>✅ 자동채점 하기</button>')+
     '<button type="button" class="btn sm" id="btnSolToExam">📝 시험지로 돌아가기</button></div></div>';
 
   var graded=exam.graded;
@@ -11533,6 +11732,7 @@ function bindSolutionEvents(body, exam){
   function doGrade(){
     var ex=exam||currentExam();
     if(!ex){ toast('먼저 시험지를 만들어 주세요.'); return; }
+    if(ex.graded){ toast('이미 채점한 회차예요. ('+ex.graded.score+'점)'); return; }
     var empty=Object.keys(ex.answers||{}).filter(function(k){ return String(ex.answers[k]).trim()!==''; }).length;
     var res=gradeExam(ex);
     if(!res) return;                       /* 빈 문제 5개 이상이면 채점하지 않는다 */
@@ -12487,7 +12687,9 @@ function renderEssayPane(host, v, art){
   $('#btnSaveEssayNote').addEventListener('click', function(){ saveEssay(src, d, null, false); toast('논술을 저장했습니다. (아래 내 논술 목록)'); });
   $('#btnFeedback').addEventListener('click', function(){
     var res=analyzeEssay(src, d);
-    v.result=res; saveEssay(src, d, res, false); renderTab(); toast('첨삭 결과를 만들었습니다. '+res.score+'점');
+    v.result=res; saveEssay(src, d, res, false); renderTab();
+    toast(essayDraftFilled(d) ? '첨삭 결과를 만들었습니다. '+res.score+'점'
+      : '첨삭 결과를 만들었습니다. '+res.score+'점 · 40자 이상 쓰고 첨삭을 받으면 오늘 독서·논술 미션이 완료돼요.');
   });
   updateCounters(v);
   bindEssayHints(host);
@@ -12700,10 +12902,19 @@ function saveEssay(art, draft, res, scanned, fileName){
   S.progress.essays=S.progress.essays.slice(0,60);
   save();
   if(res) bumpCombo('논술 첨삭 · '+art.title+' ('+res.score+'점)');
-  recordStudyCompletion('국어', 'essay', art.title);
-  var gotEssay=awardPraiseStamp('essay', '독서&논술 완료', e.id, {onceKey:'essay|'+e.id, silent:true});
-  if(gotEssay) toast('🌟 독서&논술 보너스 칭찬 도장 +1!');
+  /* 완료 기록·칭찬 도장은 '임시 저장'이 아니라 첨삭(제출)까지 마치고 실제 작성 내용 기준(40자 이상)을 넘겼을 때만 남긴다(H-3) */
+  if(res && essayDraftFilled(draft)){
+    recordStudyCompletion('국어', 'essay', art.title);
+    var gotEssay=awardPraiseStamp('essay', '독서&논술 완료', e.id, {onceKey:'essay|'+e.id, silent:true});
+    if(gotEssay) toast('🌟 독서&논술 보너스 칭찬 도장 +1!');
+  }
   return e;
+}
+/* 논술 완료 기준 — 서론·본론·결론을 합쳐 공백을 뺀 40자 이상(손글씨 첨삭 경로와 같은 최소 기준) */
+function essayDraftFilled(draft){
+  if(!draft) return false;
+  var body=[draft.intro||'', draft.body||'', draft.concl||''].join('').replace(/\s/g,'');
+  return body.length>=40;
 }
 
 /* ═══════════════ 탭 7. 사전 ═══════════════ */
@@ -13761,6 +13972,9 @@ function startPhoneMic(v, sc, target){
      마스터 테스트 모드에서는 lsGet/lsSet 이 'test:' 를 붙여 재민이 기록과 따로 저장된다.
    · 단어별 4단계: ① 단어 카드 & 발음  ② 5번 쓰기  ③ 철자 순서  ④ 뜻 맞추기 */
 var VW_KEY = 'studykr.wordsDaily.v1';
+/* 학년별로 따로 저장한다(예전에는 학년 1개분만 보관해 학년을 바꾸면 그날 5단어 진행이 초기화됐다 — M-6).
+   예전 단일 키(studykr.wordsDaily.v1)가 같은 날·같은 학년이면 처음 한 번 새 키로 옮겨 이어서 쓴다. */
+function vwKeyFor(gradeId){ return VW_KEY + '.' + String(gradeId || ''); }
 var VW_WRITE_N = 5;
 var VW_MEANING_WRONG_MS = 900;   /* ④ 뜻 맞추기 — 오답 표시를 잠깐(약 0.9초) 보여 준 뒤 자동으로 지우는 시간(ms) */
 var VW_CIRC = ['①', '②', '③', '④'];
@@ -13929,14 +14143,21 @@ function vwLoadPool(gradeId) {
 function vwDefaultStore(gradeId) { return { v: 1, day: kstDateStr(), grade: gradeId || '', sets: [], cur: 0 }; }
 function vwLoad(gradeId) {
   gradeId = gradeId || (curGrade() ? curGrade().id : '');
-  var day = kstDateStr(), o = null;
-  try { o = JSON.parse(lsGet(VW_KEY) || 'null'); } catch (e) { o = null; }
-  if (!o || typeof o !== 'object' || o.day !== day || o.grade !== gradeId || !Array.isArray(o.sets)) o = vwDefaultStore(gradeId);
+  var day = kstDateStr(), o = null, migrated = false;
+  try { o = JSON.parse(lsGet(vwKeyFor(gradeId)) || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || o.day !== day || o.grade !== gradeId || !Array.isArray(o.sets)) {
+    /* 예전 단일 키에 오늘·이 학년 기록이 남아 있으면 새 학년별 키로 옮겨 이어 쓴다 */
+    var legacy = null;
+    try { legacy = JSON.parse(lsGet(VW_KEY) || 'null'); } catch (e2) { legacy = null; }
+    if (legacy && typeof legacy === 'object' && legacy.day === day && legacy.grade === gradeId && Array.isArray(legacy.sets)) { o = legacy; migrated = true; }
+    else o = vwDefaultStore(gradeId);
+  }
   o.v = 1; o.day = day; o.grade = gradeId;
   if (typeof o.cur !== 'number' || !o.sets[o.cur]) o.cur = 0;
+  if (migrated) vwSave(o);
   return o;
 }
-function vwSave(store) { try { lsSet(VW_KEY, JSON.stringify(store)); } catch (e) { } }
+function vwSave(store) { try { lsSet(vwKeyFor(store && store.grade), JSON.stringify(store)); } catch (e) { } }
 function vwStoreAndSet(gradeId) {
   var store = vwLoad(gradeId);
   return { store: store, set: store.sets[store.cur] || null };
@@ -14612,7 +14833,7 @@ else boot();
       ].join(';'));
       b.onclick = function(){ location.reload(); };
       document.body.appendChild(b);
-      setTimeout(function(){ try{ b.remove(); shown = false; }catch(e){} }, 20000);
+      /* 20초 뒤 사라지지 않고 사용자가 새로고침을 누를 때까지 계속 보여 준다 — 새 배포가 열린 탭에도 반영되게(H-6) */
     }
     // 새 워커가 제어권을 넘겨받은 순간 알립니다(첫 설치 때는 안내하지 않음).
     navigator.serviceWorker.addEventListener('controllerchange', function(){
@@ -14691,6 +14912,22 @@ else boot();
     return false;
   }
   function cancelPending() { if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = 0; } }
+  /* 학습 중(강의 재생·일시정지·확인 퀴즈 대기 / 채점 전 시험 / 요약 게이트 진행 / 논술 작성)에는
+     3분 넘게 자리를 비워도 index.html 로 화면을 닫지 않고 이어서 할 수 있게 한다(H-2).
+     풀이해설 잠금은 그대로 다시 건다. */
+  function studyBusy() {
+    try {
+      if (typeof CHALK !== 'undefined' && CHALK && (CHALK.state === 'playing' || CHALK.state === 'paused' || CHALK.state === 'quizwait')) return true;
+      if (typeof S !== 'undefined' && S) {
+        if (S.tab === 'exam') { var ex = (typeof currentExam === 'function') ? currentExam() : null; if (ex && !ex.graded) return true; }
+        if (S.tab === 'summary' && typeof SUMGATE !== 'undefined' && SUMGATE && SUMGATE.unitId) {
+          if (typeof missionStepsOf === 'function' && !missionStepsOf(SUMGATE.unitId).summary) return true;
+        }
+        if (S.tab === 'reading') { var rv = S.view && S.view.reading; if (rv && (rv.writing || rv.draft)) return true; }
+      }
+    } catch (e) { }
+    return false;
+  }
   /* ③④ 실제 이탈 확정: 저장 → 풀이해설 잠금 → 맨 앞 화면 */
   function leaveNow() {
     hiddenAt = 0;
@@ -14743,6 +14980,7 @@ else boot();
     var elapsed = Date.now() - hiddenAt;
     if (elapsed < SHORT_GRACE_MS) { hiddenAt = 0; return; }                       /* ② 짧은 전환 → 그대로 계속 */
     if (elapsed < FOLD_GRACE_MS && foldSizeChanged()) { hiddenAt = 0; return; }  /* ① 폴드 접기/펴기 → 그대로 계속 */
+    if (studyBusy()) { hiddenAt = 0; lockNow(); relockUi(); return; }             /* 학습 중 → 화면을 닫지 않고 이어서 */
     judgeSoon();                                                                  /* ③④ 실제 이탈 → 저장·잠금 후 맨 앞 화면 */
   });
   window.addEventListener('pagehide', function () {
