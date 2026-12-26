@@ -8426,8 +8426,10 @@
     if (G && !G.fallback) {
       if (INT.open) {
         /* 39차 — 실내는 방 중앙을 비추고 방(층)이 화면을 꽉 채우는 거리로 본다 */
-        const Di = intCamDist();
-        const pitchI = Math.max(0.5, Math.min(1.2, LOOK.pitch || 0.8));
+        /* 100차 — 방꾸미기(모눈) 중에는 decoFitView가 계산한 '방 전체 맞춤' 카메라(거리·시선각·화면 이동)를 쓴다 */
+        const dcFit = (DC.on && DC.fit) ? DC.fit : null;
+        const Di = dcFit ? dcFit.D : intCamDist();
+        const pitchI = dcFit ? dcFit.pitch : Math.max(0.5, Math.min(1.2, LOOK.pitch || 0.8));
         const horizI = Math.max(Math.cos(pitchI), 0.035);
         /* 74차 — 1층 좌·우·뒤 방(윙)이 붙은 집은 방이 본채 밖에 따로 있어서,
            카메라가 방 중앙(0,0)에 고정되면 방에 들어가도 화면에 안 보인다.
@@ -8443,17 +8445,32 @@
         /* 77차 — 모눈 방꾸미기 중에는 꾸미는 방을 화면 가운데에 둔다 */
         if (DC.on) { fx = DC.cx || 0; fz = DC.cz || 0; }
         const horiz2 = Math.max(Math.cos(pitchI), 0.035);
-        const cxi = fx + Math.sin(LOOK.yaw) * horiz2 * Di;
+        const yawI = dcFit ? 0 : LOOK.yaw;
+        const cxi = fx + Math.sin(yawI) * horiz2 * Di;
         const cyi = Math.sin(pitchI) * Di + 0.4;
-        const czi = fz + Math.cos(LOOK.yaw) * horiz2 * Di;
+        const czi = fz + Math.cos(yawI) * horiz2 * Di;
         G.camera.position.set(cxi, cyi, czi);
         intHideWalls(cxi, czi);
         /* 80차 — 지금 들어와 있는 방 + 그 방으로 통하는 통로만 보이게 */
         try { intUpdateRoomVis(); } catch (e0) { }
         /* 81차 — 문짝이 스르르 열렸다 닫히는 모션 */
         try { intDoorTick(); } catch (eD81) { }
-        /* 60차 — 모눈 방꾸미기에서는 아래 조작 시트에 가리지 않게 방을 화면 위쪽에 모은다 */
-        G.camera.lookAt(fx, 0.75 + (DC.on ? (DC.lookDY || 0) : 0), fz + (DC.on ? (DC.lookDZ || 0) : 0));
+        if (dcFit) {
+          /* 100차 — 상단 바·조작 시트를 뺀 가용 영역 한가운데로 방이 오게 렌즈를 옮긴다(view offset) */
+          if (DC._projSig !== dcFit.sig && G.camera.setViewOffset) {
+            try { G.camera.setViewOffset(dcFit.vw, dcFit.vh, dcFit.offX, dcFit.offY, dcFit.vw, dcFit.vh); } catch (eVF) { }
+            try { G.camera.updateProjectionMatrix(); } catch (eVP) { }
+            DC._projSig = dcFit.sig;
+          }
+          G.camera.lookAt(fx, 0.75, fz);
+        } else {
+          if (DC._projSig) {
+            try { if (G.camera.clearViewOffset) G.camera.clearViewOffset(); G.camera.updateProjectionMatrix(); } catch (eVC) { }
+            DC._projSig = null;
+          }
+          /* 60차 — 모눈 방꾸미기에서는 아래 조작 시트에 가리지 않게 방을 화면 위쪽에 모은다 */
+          G.camera.lookAt(fx, 0.75 + (DC.on ? (DC.lookDY || 0) : 0), fz + (DC.on ? (DC.lookDZ || 0) : 0));
+        }
         if (G.sun) { G.sun.position.set(camTarget.x - 18, 34, camTarget.z + 12); G.sun.target.position.set(camTarget.x, 0, camTarget.z); G.sun.target.updateMatrixWorld(); }
         return;
       }
@@ -8741,10 +8758,19 @@
     }
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('keyup', onKeyUp);
-    window.addEventListener('resize', function () { if (G) { E3D.resize(G); fitLater(); } });
+    /* 100차 — 화면 회전·창 크기가 바뀌면 방꾸미기 모눈 맞춤도 즉시 다시 계산한다 */
+    const onViewResize = function () {
+      if (G) { E3D.resize(G); fitLater(); }
+      if (DC.on) {
+        try { decoFitView(); } catch (eDR) { }
+        try { setTimeout(function () { if (DC.on) { try { decoFitView(); } catch (eDR2) { } } }, 180); } catch (eDT) { }
+      }
+    };
+    window.addEventListener('resize', onViewResize);
+    window.addEventListener('orientationchange', onViewResize);
     if (window.ResizeObserver) {
       try {
-        const ro = new ResizeObserver(function () { if (G) { E3D.resize(G); fitLater(); } });
+        const ro = new ResizeObserver(onViewResize);
         if (box) ro.observe(box);
       } catch (e) { }
     }
@@ -25432,23 +25458,23 @@ window.ITEMART = (function () {
       '바꾼 순서는 <b>💾 저장하기</b>를 누르면 다음에도 그대로예요.');
   }
 
-  /* ══════════ 93차 → 94차 — 수납장·장비창 칸 「3초 롱프레스」 드래그 & 스크롤 우선 ══════════
-     · 가방·수납장(집·작업장 원재료 4 + 가공품 4·야외) 칸을 3초(3000ms) 이상 제자리로 길게 누르면
+  /* ══════════ 93차 → 94차 — 수납장·장비창 칸 「1.5초 롱프레스」 드래그 & 스크롤 우선 (100차: 3초 → 1.5초) ══════════
+     · 가방·수납장(집·작업장 원재료 4 + 가공품 4·야외) 칸을 1.5초(1500ms) 이상 제자리로 길게 누르면
        드래그 모드가 켜진다(살짝 커짐 + 보라/노란 테두리 + 진동 35ms + 고스트). 그때 다른 칸에 놓으면
        같은 물건은 합쳐지고, 다른 물건은 자리가 바뀐다(그 순서 그대로 저장).
      · 평소 슬롯은 touch-action: pan-y — 손가락 위아래 스와이프는 브라우저 기본 스크롤이 우선이다.
-     · 3초가 지나기 전에 10px 넘게 움직이거나 pointerup·pointercancel·scroll 이 나면 타이머를 즉시 취소.
+     · 1.5초가 지나기 전에 10px 넘게 움직이거나 pointerup·pointercancel·scroll 이 나면 타이머를 즉시 취소.
      · 짧은 탭(700ms 미만)은 기존처럼 사용·꺼내기·넣기, 슬롯 위 contextmenu(모바일 길게 누름 메뉴)는 억제. */
-  const DND = { drag: null, ghost: null, css: false, suppressClickUntil: 0, LONG_MS: 3000, MOVE_PX: 10, holdBound: false, touchGuard: false };
+  const DND = { drag: null, ghost: null, css: false, suppressClickUntil: 0, LONG_MS: 1500, MOVE_PX: 10, holdBound: false, touchGuard: false };
 
-  /* ── 96차(2026-12-24) — 안드로이드 크롬에서도 3초 롱프레스가 끊기지 않게 ──
+  /* ── 96차(2026-12-24) — 안드로이드 크롬에서도 롱프레스(1.5초)가 끊기지 않게 ──
      원인: 안드로이드 크롬은 손가락을 길게 누르면 ~0.5초에 contextmenu(기본 메뉴·선택)를 띄우며
            pointercancel 을 보낸다(손가락은 아직 화면에 붙어 있는데 pointer 스트림만 끊김).
-           기존 코드는 pointercancel 을 받는 즉시 3초 타이머를 취소해서 드래그 모드가 절대 켜지지 않았다.
+           기존 코드는 pointercancel 을 받는 즉시 롱프레스 타이머를 취소해서 드래그 모드가 절대 켜지지 않았다.
      해결: · 슬롯과 window(capture) 양쪽에서 contextmenu 기본동작을 막는다.
            · pointercancel 이 와도 터치(touchstart)가 살아 있으면 타이머를 취소하지 않고
              touchmove·touchend 로 계속 추적한다(손가락이 화면에서 떼졌을 때만 종료).
-           · 3초 동안 누르는 중에는 칸 아래 진행 막대가 차오르고(보라 테두리·맥박), 다 차면 드래그 ON.
+           · 누르는 동안(지금 1.5초)에는 칸 아래 진행 막대가 차오르고(보라 테두리·맥박), 다 차면 드래그 ON.
            · 드래그 ON 뒤에는 window capture 의 touchmove(preventDefault)로 스크롤 대신 드래그한다. */
   function dndBlockCtx(e) {
     if (!DND.drag) return;
@@ -25516,7 +25542,7 @@ window.ITEMART = (function () {
       st.textContent = [
         '.p3p-item.dnd-slot{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:pointer}',
         '.p3p-item.dnd-holding{border-color:#7C5CBF !important;background:#F6F0FF !important;animation:dndPulse .5s ease-in-out infinite alternate}',
-        '.p3p-item.dnd-holding::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:0;background:linear-gradient(90deg,#7C5CBF,#FFD54A);border-radius:0 3px 3px 0;animation:dndFill 3s linear forwards;pointer-events:none}',
+        '.p3p-item.dnd-holding::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:0;background:linear-gradient(90deg,#7C5CBF,#FFD54A);border-radius:0 3px 3px 0;animation:dndFill 1.5s linear forwards;pointer-events:none}',
         '@keyframes dndFill{from{width:0}to{width:100%}}',
         '@keyframes dndPulse{from{box-shadow:0 0 0 1px rgba(124,92,191,.35)}to{box-shadow:0 0 0 3px rgba(124,92,191,.6),0 0 12px rgba(255,213,74,.85)}}',
         '.p3p-item.dnd-armed{touch-action:none;position:relative;z-index:5;transform:scale(1.09);border-color:#7C5CBF !important;background:#F6F0FF !important;box-shadow:0 0 0 3px #FFD54A,0 10px 22px rgba(60,30,110,.38) !important;transition:transform .12s ease-out,box-shadow .12s ease-out}',
@@ -25590,7 +25616,7 @@ window.ITEMART = (function () {
     /* 빈 칸은 드롭 대상으로만 쓴다 */
     if (!item) return node;
 
-    /* 3초(3000ms) 이상 제자리로 누르고 있으면 드래그 모드 ON */
+    /* 1.5초(1500ms) 이상 제자리로 누르고 있으면 드래그 모드 ON */
     const arm = function (d) {
       if (DND.drag !== d || d.active) return;
       d.timer = null;
@@ -25662,7 +25688,7 @@ window.ITEMART = (function () {
       if (!d || d.id !== e.pointerId || d.node !== node) return;
       d.lx = e.clientX; d.ly = e.clientY;
       if (!d.active) {
-        /* 3초가 지나기 전에 10px 넘게 움직이면 롱프레스 취소 — 브라우저 기본 스크롤에 맡긴다 */
+        /* 1.5초가 지나기 전에 10px 넘게 움직이면 롱프레스 취소 — 브라우저 기본 스크롤에 맡긴다 */
         if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > DND.MOVE_PX) {
           DND.suppressClickUntil = performance.now() + 250;
           dndEndHold();
@@ -25726,7 +25752,7 @@ window.ITEMART = (function () {
       if (e.pointerType === 'touch' && d.touchAlive) { d.pointerDead = true; return; }
       finish(e, true);
     });
-    /* 모바일 길게 누름 기본 메뉴가 3초 롱프레스를 끊지 않게 억제 */
+    /* 모바일 길게 누름 기본 메뉴가 롱프레스를 끊지 않게 억제 */
     node.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
     node.addEventListener('click', function (e) {
       if (performance.now() < DND.suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
@@ -25766,8 +25792,8 @@ window.ITEMART = (function () {
     return true;
   }
   function dndHint() {
-    return el('div', 'p3p-note', '✋ 칸을 <b>3초 동안 꾹 누르고 있으면</b> 칸 아래 막대가 차오르며 드래그가 켜져요(살짝 커지고 보라 테두리 + 진동). 그때 다른 칸으로 끌어다 놓으면 순서가 바뀌고, 같은 물건은 합쳐져요. ' +
-      '수납장은 탭을 고른 뒤 그 탭 안에서 순서가 바뀌어요. 3초 전에 움직이면 그냥 위아래 <b>스크롤</b>, 짧게 <b>톡 누르면</b> 원래대로 사용·꺼내기·넣기예요.');
+    return el('div', 'p3p-note', '✋ 칸을 <b>1.5초 동안 꾹 누르고 있으면</b> 칸 아래 막대가 차오르며 드래그가 켜져요(살짝 커지고 보라 테두리 + 진동). 그때 다른 칸으로 끌어다 놓으면 순서가 바뀌고, 같은 물건은 합쳐져요. ' +
+      '수납장은 탭을 고른 뒤 그 탭 안에서 순서가 바뀌어요. 1.5초 전에 움직이면 그냥 위아래 <b>스크롤</b>, 짧게 <b>톡 누르면</b> 원래대로 사용·꺼내기·넣기예요.');
   }
 
   /* ── 가방 ── */
@@ -25780,7 +25806,7 @@ window.ITEMART = (function () {
     body.appendChild(info);
     body.querySelector('#p3p-expand').addEventListener('click', expandBag);
     body.querySelector('#p3p-storage').addEventListener('click', function () { openPanel('storage'); });
-    /* 94차 — 칸을 3초 롱프레스하면 드래그(탭·스크롤은 그대로) */
+    /* 94차 — 칸을 롱프레스(100차: 1.5초)하면 드래그(탭·스크롤은 그대로) */
     body.appendChild(dndHint());
     const grid = el('div', 'p3p-grid');
     grid.id = 'p3-bag-grid';
@@ -28800,7 +28826,7 @@ window.ITEMART = (function () {
       const onTab = tabBar.querySelector('.p3p-tab.on');
       if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ inline: 'center', block: 'nearest' });
     } catch (eSc) { }
-    /* 94차 — 수납장도 3초 롱프레스 드래그(탭·스크롤은 그대로) */
+    /* 94차 — 수납장도 롱프레스(100차: 1.5초) 드래그(탭·스크롤은 그대로) */
     body.appendChild(dndHint());
     const grid = el('div', 'p3p-grid');
     grid.id = 'p3-storage-grid';
@@ -31063,7 +31089,7 @@ window.ITEMART = (function () {
         '· <b>기숙사</b>는 <b>특기 · 속성 · 정원</b>을 정해 짓고, 정원만큼 <b>기본 침대</b>가 놓여요(기본 침대는 옮기기·돌리기만 되고 가방에 넣을 수 없어요). 조건이 맞는 채용 친구만 정원까지 배정되고, 밤이 되면 배정된 친구가 <b>실내 침대에서 쉬는 모습</b>이 보여요.<br>' +
         '· <b>작업장</b>은 <b>특기 · 속성</b>이 맞는 친구만 쓸 수 있고(🧺 <b>분류하기 작업장</b>은 분류·채집·제작·가공 친구가 함께 써요), 종류는 한 번 정해지면 바뀌지 않아요. 실내에 <b>제작대 4개</b>와 <b>수납장 8개(원재료 4 · 가공품 4)</b>가 있어요. 제작대를 더 놓거나 치우면 개수가 바로 바뀌어요.<br>' +
         '· <b>수납장</b>은 각각 열어 칸을 보고 재료를 넣거나 꺼낼 수 있어요(여는 동안 문·뚜껑이 열리고 닫으면 닫혀요). <b>분류하기</b>처럼 친구마다 <b>「가공 맡기기」</b>로 만들 것을 고르면 제작대에서 원재료를 가공해 <b>가공품 수납장</b>에 쌓여요. 제작대가 <b>4/4로 가득 차면</b> 더 맡길 수 없어요.<br>' +
-        '· 가방·수납장·작업장 수납장 칸은 <b>길게 눌러 끌어다 놓으면</b> 순서가 바뀌고(같은 물건은 합쳐져요), 짧게 누르면 원래 쓰던 기능이 열려요. 수납장은 탭을 고른 뒤 그 탭 안에서 순서가 바뀌어요.<br>' +
+        '· 가방·수납장·작업장 수납장 칸은 <b>1.5초 동안 길게 눌러</b> 끌어다 놓으면 순서가 바뀌고(같은 물건은 합쳐져요), 짧게 누르면 원래 쓰던 기능이 열려요. 수납장은 탭을 고른 뒤 그 탭 안에서 순서가 바뀌어요.<br>' +
         '· 건물·가구·수납장·제작대·침대·석판·나무·바위·포켓몬은 <b>몸으로 뚫고 지나갈 수 없어요</b>. 채집으로 나무·바위가 사라지면 그 자리를 바로 지나갈 수 있어요.<br><br>' +
         '<b>⑥ 친구가 모은 물건 꺼내기</b><br>' +
         '· 친구 창의 <b>📦 작업장·기숙사 보관함</b>에서 <b>「가져오기」</b>를 누르면 한꺼번에 가방에 들어와요. 🏭 <b>작업장 보관함은 60칸 · 같은 재료 1칸당 최대 99개</b>까지 쌓여요(예전 저장본의 재고는 99개씩 칸으로 나눠 손실 없이 자동 이전).<br>' +
@@ -36156,8 +36182,8 @@ window.ITEMART = (function () {
     const chk = decoCheck(it, it.x, it.z);
     if (!chk.ok) {
       toast('🚫 ' + chk.why + ' — 다른 칸으로 옮겨 보세요');
-      if (it._new) decoDropNew();
-      else if (decoRevertSel()) toast('↩️ ' + it.name + '을(를) 원래 자리로 돌려놨어요');
+      /* 100차 — 놓기가 실패하면 선택은 그대로 둔다(새 물건은 미리보기 유지, 놓인 물건은 원래 자리로) */
+      if (!it._new && decoRevertSel()) toast('↩️ ' + it.name + '을(를) 원래 자리로 돌려놨어요');
       decoRefresh();
       return;
     }
@@ -36198,8 +36224,11 @@ window.ITEMART = (function () {
     renderPanel();
     decoBuildFeetRefresh();
     toast('✅ ' + it.name + ' — ' + c.cw + '×' + c.cd + ' = ' + (c.cw * c.cd) + '칸에 놓았어요' + (onTop ? ' (가구 위)' : ''));
+    /* 100차 — 놓기가 끝나면 선택도 바로 해제한다(다음 물건을 고르기 편하게). 선택 해제 버튼은 그대로 따로 동작 */
     DC.top = null;
     DC.sel = it;
+    DC.orig = null;
+    decoDeselect();
     decoRefresh();
   }
   function decoBuildFeetRefresh() {
@@ -36355,7 +36384,9 @@ window.ITEMART = (function () {
       '#p3-deco .dc-acts{flex:1 1 auto;display:flex;gap:6px;flex-wrap:wrap;min-width:0}',
       '#p3-deco .dc-k.ok{background:linear-gradient(160deg,#FFE07A,#F5B93C);border-color:#E0A02A;color:#4A2A00}',
       '#p3-stage.dc-on .p3-hud .p3-top,#p3-stage.dc-on .p3-hud .p3-right,#p3-stage.dc-on .p3-hud .p3-left,#p3-stage.dc-on .g3d-joy{display:none !important}',
-      '@media (max-width:520px){#p3-deco .dc-k{padding:5px 7px;font-size:11px}#p3-deco .dc-chip{min-width:58px}}'
+      '@media (max-width:520px){#p3-deco .dc-k{padding:5px 7px;font-size:11px}#p3-deco .dc-chip{min-width:58px}}',
+      /* 100차 — 가로로 눕힌 짧은 화면(폰 가로 등)에서는 조작 시트를 오른쪽 기둥으로 옮겨 방이 보이는 영역을 넓힌다 */
+      '@media (orientation:landscape) and (max-height:560px){#p3-deco .dc-sheet{left:auto;right:0;top:0;bottom:auto;height:100dvh;width:clamp(230px,37vw,320px);max-height:100dvh;border-top:0;border-left:3px solid #BFD8F2;border-radius:18px 0 0 0;box-shadow:-6px 0 20px rgba(20,40,70,.18);padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}#p3-deco .dc-top{right:calc(clamp(230px,37vw,320px) + 8px)}#p3-deco .dc-keys{flex-direction:column;align-items:stretch}#p3-deco .dc-pad{grid-template-columns:repeat(3,1fr);width:100%}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -36381,30 +36412,94 @@ window.ITEMART = (function () {
       b.style.display = '';
     } catch (e) { }
   }
-  /* 방이 조작 시트에 가리지 않도록 — 방의 앞쪽 끝이 시트 위에 오게 시선을 맞춘다 */
-  function decoFitView() {
-    if (!DC.on || !G || G.fallback) return null;
+  /* 100차 — 방꾸미기 모눈 「화면 맞춤」:
+     상단 바와 조작 시트(세로 화면은 아래, 가로로 눕힌 짧은 화면은 오른쪽)를 뺀
+     실제 남는 가용 영역 안에 방(모눈) 전체 — 네 모서리·가장자리 칸·경계선까지 — 가
+     잘리지 않고 한눈에 다 들어오도록 카메라 거리·시선 각도·화면 이동(view offset)을 계산한다.
+     화면 회전·창 크기·시트 높이가 바뀔 때마다 다시 맞춘다. */
+  function decoAvailRect() {
     const r = stage.getBoundingClientRect();
-    const sheet = DC.ui ? DC.ui.querySelector('.dc-sheet') : null;
-    const sheetTop = sheet ? (r.top + r.height - sheet.offsetHeight) : (r.top + r.height * 0.68);
-    const want = sheetTop - 10;
-    const projZ = function (z) {
-      const v = new THREE.Vector3(DC.cx || 0, 0, z); v.project(G.camera);
-      return r.top + (1 - v.y) / 2 * r.height;
-    };
-    DC.lookDY = 0;
-    updateCamera(0, true);
-    const rzN = DC.cz + (DC.nz * DC.G) / 2, rzF = DC.cz - (DC.nz * DC.G) / 2;
-    let nearY = projZ(rzN), farY = projZ(rzF);
-    const worldPerPx = (2 * Math.tan((G.camera.fov || 52) * Math.PI / 360) * intCamDist()) / Math.max(1, r.height);
-    for (let i = 0; i < 5; i++) {
-      const diff = nearY - want;
-      if (Math.abs(diff) < 6) break;
-      DC.lookDY -= diff * worldPerPx;          /* 시선을 내리면 방이 위로 올라온다 */
-      updateCamera(0, true);
-      nearY = projZ(rzN); farY = projZ(rzF);
+    let l = r.left, rr = r.right, t = r.top, b = r.bottom;
+    if (DC.ui) {
+      const topEl = DC.ui.querySelector('.dc-top');
+      if (topEl) { const q = topEl.getBoundingClientRect(); if (q.height > 0) t = Math.max(t, q.bottom); }
+      const sh = DC.ui.querySelector('.dc-sheet');
+      if (sh) {
+        const q = sh.getBoundingClientRect();
+        if (q.width > 0 && q.height > 0) {
+          /* 시트가 화면 오른쪽 기둥이면 오른쪽을 잘라내고, 아래 시트면 아래를 잘라낸다 */
+          const side = q.left > r.left + r.width * 0.4 && q.height >= r.height * 0.75 && q.top <= r.top + r.height * 0.15;
+          if (side) rr = Math.min(rr, q.left); else b = Math.min(b, q.top);
+        }
+      }
     }
-    return { nearY: Math.round(nearY), farY: Math.round(farY), sheetTop: Math.round(sheetTop), dy: +DC.lookDY.toFixed(2) };
+    /* 보이는 화면(뷰포트) 밖으로 넘친 부분은 가용 영역에서 뺀다 */
+    try { l = Math.max(l, 0); t = Math.max(t, 0); rr = Math.min(rr, window.innerWidth || rr); b = Math.min(b, window.innerHeight || b); } catch (eVP0) { }
+    return { left: l, right: rr, top: t, bottom: b, w: Math.max(60, rr - l), h: Math.max(60, b - t), stage: r };
+  }
+  function decoFitView() {
+    if (!DC.on || !G || G.fallback || !G.camera || !stage) return null;
+    const r = stage.getBoundingClientRect();
+    if (r.width < 20 || r.height < 20) return null;
+    const av = decoAvailRect();
+    const pad = 8;
+    const availW = Math.max(40, av.w - pad * 2), availH = Math.max(40, av.h - pad * 2);
+    const cam = G.camera;
+    const fovD = cam.fov || 52;
+    const asp = Math.max(0.05, r.width / Math.max(1, r.height));
+    const mg = 0.32;                       /* 모눈 경계선·가장자리 칸이 딱 붙지 않게 여유 */
+    const rx0 = DC.ox - mg, rx1 = DC.ox + DC.nx * DC.G + mg;
+    const rz0 = DC.oz - mg, rz1 = DC.oz + DC.nz * DC.G + mg;
+    const A = availW / availH;
+    /* 화면 비율에 맞춰 시선 각도를 고른다 — 방 깊이는 sin(시선각)만큼 줄어 보인다 */
+    const sinWant = (rx1 - rx0) / Math.max(0.01, (rz1 - rz0) * A);
+    const pitch = Math.max(0.72, Math.min(1.05, Math.asin(Math.max(0.05, Math.min(1, sinWant)))));
+    const fcam = DC._fcam || (DC._fcam = new THREE.PerspectiveCamera());
+    fcam.fov = fovD; fcam.aspect = asp; fcam.near = cam.near; fcam.far = cam.far;
+    const corners = [[rx0, rz0], [rx1, rz0], [rx1, rz1], [rx0, rz1]];
+    /* 모눈 사각형 그대로(여유 없이) — 가용 영역 한가운데 정렬은 이 네 모서리 기준으로 한다 */
+    const roomC = [[DC.ox, DC.oz], [DC.ox + DC.nx * DC.G, DC.oz], [DC.ox + DC.nx * DC.G, DC.oz + DC.nz * DC.G], [DC.ox, DC.oz + DC.nz * DC.G]];
+    const bboxAt = function (D, offX, offY, apply, list) {
+      if (offX || offY || apply) fcam.setViewOffset(r.width, r.height, offX || 0, offY || 0, r.width, r.height);
+      else if (fcam.view && fcam.view.enabled) fcam.clearViewOffset();
+      fcam.updateProjectionMatrix();
+      fcam.position.set(DC.cx, Math.sin(pitch) * D + 0.4, DC.cz + Math.cos(pitch) * D);
+      fcam.lookAt(DC.cx, 0.75, DC.cz);
+      fcam.updateMatrixWorld(true);
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      const cs = list || corners;
+      for (let k = 0; k < cs.length; k++) {
+        const v = new THREE.Vector3(cs[k][0], 0, cs[k][1]).project(fcam);
+        const px = (v.x + 1) / 2 * r.width, py = (1 - v.y) / 2 * r.height;
+        if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      }
+      return { x0: x0, x1: x1, y0: y0, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    };
+    /* 거리 이분 탐색 — 네 모서리가 가용 영역 안에 다 들어오는 가장 가까운 거리 */
+    let lo = 2.5, hi = 80;
+    for (let it = 0; it < 26; it++) {
+      const mid = (lo + hi) / 2;
+      const bb = bboxAt(mid, 0, 0, false);
+      if (bb.w <= availW && bb.h <= availH) hi = mid; else lo = mid;
+    }
+    const D = hi;
+    const bb0 = bboxAt(D, 0, 0, false, roomC);
+    const wantCx = (av.left - r.left) + av.w / 2;
+    const wantCy = (av.top - r.top) + av.h / 2;
+    const offX = Math.round((bb0.cx - wantCx) * 100) / 100;
+    const offY = Math.round((bb0.cy - wantCy) * 100) / 100;
+    const bb = bboxAt(D, offX, offY, true);
+    const vw = Math.round(r.width), vh = Math.round(r.height);
+    DC.fit = { D: D, pitch: pitch, offX: offX, offY: offY, vw: vw, vh: vh,
+      sig: [D.toFixed(2), pitch.toFixed(3), offX.toFixed(1), offY.toFixed(1), vw, vh].join('|'),
+      avail: { left: Math.round(av.left - r.left + pad), top: Math.round(av.top - r.top + pad),
+        right: Math.round(av.right - r.left - pad), bottom: Math.round(av.bottom - r.top - pad) },
+      corners: { nw: [Math.round(bb.x0), Math.round(bb.y0)], ne: [Math.round(bb.x1), Math.round(bb.y0)],
+        sw: [Math.round(bb.x0), Math.round(bb.y1)], se: [Math.round(bb.x1), Math.round(bb.y1)] } };
+    DC.lookDY = 0; DC.lookDZ = 0;
+    updateCamera(0, true);
+    return { D: +D.toFixed(2), pitch: +pitch.toFixed(3), offX: offX, offY: offY,
+      avail: DC.fit.avail, corners: DC.fit.corners, w: Math.round(bb.w), h: Math.round(bb.h) };
   }
   function decoEnter() {
     if (DC.on) return true;
@@ -36418,6 +36513,7 @@ window.ITEMART = (function () {
     DC.on = true;
     try { stage.classList.add('dc-on'); } catch (e0) { }
     DC.sel = null; DC.top = null;
+    DC.fit = null; DC.uiSig = '';
     DC.camSave = { yaw: LOOK.yaw, pitch: LOOK.pitch };
     LOOK.yaw = 0; LOOK.pitch = 1.0;
     updateCamera(0, true);
@@ -36446,6 +36542,9 @@ window.ITEMART = (function () {
     if (DC.ui) { try { DC.ui.parentNode && DC.ui.parentNode.removeChild(DC.ui); } catch (e) { } DC.ui = null; }
     if (DC.camSave) { LOOK.yaw = DC.camSave.yaw; LOOK.pitch = DC.camSave.pitch; DC.camSave = null; }
     DC.lookDY = 0; DC.lookDZ = 0;
+    DC.fit = null; DC.uiSig = '';
+    try { if (G && G.camera && G.camera.clearViewOffset && DC._projSig) { G.camera.clearViewOffset(); G.camera.updateProjectionMatrix(); } } catch (eCV) { }
+    DC._projSig = null;
     updateCamera(0, true);
     saveState();
     try { commitState(); } catch (e) { }
@@ -36518,7 +36617,7 @@ window.ITEMART = (function () {
     const sel = DC.ui.querySelector('#dc-sel');
     const tray = DC.ui.querySelector('#dc-tray');
     const topBtn = DC.ui.querySelector('#dc-topbtn');
-    if (hint) hint.textContent = it ? (DC.top ? '상판 칸을 골라 올려요' : '칸을 누르거나 방향 버튼') : '가방 물건을 골라 칸에 놓아요';
+    if (hint) hint.textContent = it ? (DC.top ? '상판 칸을 골라 올려요' : '칸·방향 버튼으로 옮기고 ✅ 놓기 (놓으면 선택 해제)') : '가방 물건을 골라 칸에 놓아요';
     /* 선택한 물건 정보 */
     let html = '';
     if (it) {
@@ -36555,6 +36654,12 @@ window.ITEMART = (function () {
         b.addEventListener('click', function (e) { e.stopPropagation(); decoPickBag(b.getAttribute('data-bag')); });
       });
     }
+    /* 100차 — 선택 정보·가방 칩 줄 때문에 조작 시트 크기가 바뀌면 남는 가용 영역도 바뀐다 → 다시 맞춤 */
+    try {
+      const shEl = DC.ui.querySelector('.dc-sheet');
+      const sig = shEl ? (shEl.offsetWidth + 'x' + shEl.offsetHeight + '@' + shEl.offsetLeft + ',' + shEl.offsetTop) : '';
+      if (sig !== DC.uiSig) { DC.uiSig = sig; if (DC.on) decoFitView(); }
+    } catch (eF100) { }
   }
 
   function reenterInterior() {
