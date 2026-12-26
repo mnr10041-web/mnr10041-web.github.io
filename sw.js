@@ -1182,7 +1182,15 @@
  *   · 게임 로직·전투 밸런스·학습문제 연동·hanjaLevel·pk.dailyBonus.v1 공격력 +30% 버프·입장 코드·저장(mariorpg.v1 / master:)·
  *     다른 게임(포코피아·바이올렛·뿌요&테트리스)·허브는 변경 없음.
  */
-const VERSION = 'v-20261226-0947';
+/* 2026-12-26 10:00 (게임 파일 분리 2단계 — 바이올렛 → assets/vio-game.js) — sw v-20261226-1000
+ *   · game.html 안에 있던 바이올렛(팔데아 3D 모험 — 오픈월드·스토리·3D 배틀·진화 연출) IIFE 한 덩어리를 원본 그대로 잘라내어
+ *     새 파일 assets/vio-game.js 로 옮겼습니다(내용 1바이트 변경 없음 — 줄·바이트 SHA-256 일치 검증).
+ *   · game.html: 큰 <script> 안의 그 자리에 <script src=\"assets/vio-game.js?v=v94\"></script> 를 넣어 실행 순서를 그대로 유지
+ *     (앞 스크립트: three.js·자료·STORE·UI·QUIZ·E3D·HERO3D 까지 / 뒤 스크립트: <빈 줄> / 다음 외부 스크립트: assets/puzzle-game.js). GAME_VERSION v93 → v94.
+ *   · PRECACHE 에 ./assets/vio-game.js 추가(오프라인 실행 유지). 다른 게임(포코피아·뿌요&테트리스·마리오)·허브·입장 코드·
+ *     클라우드·pk.dailyBonus.v1 · 마스터/재민이 저장 분리 · 자동 잠금 3분 유예는 변경 없음.
+ */
+const VERSION = 'v-20261226-1000';
 /* 2026-12-24 09:55 — ⑨ 문제은행 장기 확장 2차: 초4 과학(e4_sci) exam·good 142문항 추가 (sw v-20261224-0955)
  *   · e4_sci 240 → 382문항: exam 40→142 · good 25→65 · basic 175 그대로(기존 c001·r002·r003·ebs01 원문 바이트 보존), 새 청크 exp01.json 추가.
  *   · 자료 묶음형 102(표 19종·실험·관찰 기록 11종) + basic 파생 실전형 40. 2022 개정 초4 과학 단원(물의 상태 변화·여러 가지 기체·다양한 생물과 우리 생활·생물과 환경·자석의 이용·소리·땅의 변화·밤하늘 관찰·기후변화)에 맞춰 배분.
@@ -1278,6 +1286,7 @@ const PRECACHE = [
   './game.html',
   './assets/mario-game.js',
   './assets/puzzle-game.js',
+  './assets/vio-game.js',
   './assets/study-sync.js',
   './assets/study-content-pack.js',
   './assets/study-videos.js',
