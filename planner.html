@@ -5988,16 +5988,33 @@ init();
       if (shown) return; shown = true;
       var b = document.createElement('button');
       b.type = 'button';
+      b.id = 'pwaUpdateBadge';
       b.textContent = '🔄 새로운 내용이 준비됐어요 · 새로고침';
+      /* 토스트(100)·모달(80~)·전체화면(9999+)보다 아래, 토스트 위쪽 자리 — z-index는 낮춰 본문/팝업을 가리지 않게(N-5) */
       b.setAttribute('style', [
-        'position:fixed','right:12px','bottom:calc(12px + env(safe-area-inset-bottom))',
-        'z-index:2147483000','border:0','border-radius:999px','padding:11px 15px',
+        'position:fixed','right:12px','bottom:calc(112px + env(safe-area-inset-bottom))',
+        'z-index:60','border:0','border-radius:999px','padding:11px 15px',
         'font:700 13px/1.2 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif',
         'color:#fff','background:#15203a','box-shadow:0 10px 24px rgba(15,25,50,.35)',
         'cursor:pointer','color-scheme:light only'
       ].join(';'));
       b.onclick = function(){ location.reload(); };
       document.body.appendChild(b);
+      /* 전체화면 강의·영상 재생 중에는 숨겨 하단 조작 버튼 5개를 가리지 않는다(N-5) */
+      var sync = function(){
+        var hide = false;
+        try {
+          if (document.fullscreenElement) hide = true;
+          var bc = document.body ? document.body.classList : null;
+          if (bc && (bc.contains('sv-fs-lock') || bc.contains('bb-fs-lock'))) hide = true;
+          if (document.querySelector('.lecture-room.bb-fullscreen, .vid-fs-scope.sv-fs-on')) hide = true;
+        } catch(e){}
+        b.style.display = hide ? 'none' : '';
+      };
+      sync();
+      setInterval(sync, 400);
+      document.addEventListener('fullscreenchange', sync);
+      document.addEventListener('click', function(){ setTimeout(sync, 0); }, true);
       /* 20초 뒤 사라지지 않고 사용자가 새로고침을 누를 때까지 계속 보여 준다 — 새 배포가 열린 탭에도 반영되게(H-6) */
     }
     // 새 워커가 제어권을 넘겨받은 순간 알립니다(첫 설치 때는 안내하지 않음).

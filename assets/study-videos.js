@@ -1981,7 +1981,7 @@
     var range = body.querySelector('#svRange'), timeEl = body.querySelector('#svTime'), cover = body.querySelector('#svCover');
     var bigPlay = body.querySelector('#svBigPlay');
     var total = v.dur;
-    var st = { t: 0, playing: false, sound: true, raf: null, last: 0, sceneIdx: -1, dragging: false, ended: false };
+    var st = { t: 0, playing: false, sound: true, raf: null, last: 0, sceneIdx: -1, dragging: false, ended: false, played: 0 };
     var videoReported = false;
     var audioCtx = null, nextBeat = 0;
 
@@ -2041,7 +2041,14 @@
       if (!st.playing) return;
       var dt = Math.min(0.1, (now - st.last) / 1000); st.last = now;
       st.t += dt;
-      if (st.t >= total) { st.t = total; st.playing = false; st.ended = true; paintTime(); draw(); paintButtons(); speakStop(); if (!videoReported) { videoReported = true; reportVideoWatched(v); } return; }
+      /* 실제로 재생된 누적 시간만 센다 — 진행바를 끝으로 끌면 이 값은 늘지 않는다(N-4) */
+      st.played = (st.played || 0) + dt;
+      if (st.t >= total) {
+        st.t = total; st.playing = false; st.ended = true; paintTime(); draw(); paintButtons(); speakStop();
+        /* 유튜브 임베드와 같은 기준 — 자연 재생 누적이 전체 길이의 85% 이상일 때만 시청 완료(M-5·N-4) */
+        if (!videoReported && (st.played || 0) >= total * 0.85) { videoReported = true; reportVideoWatched(v); }
+        return;
+      }
       var idx = draw();
       if (idx !== st.sceneIdx) { st.sceneIdx = idx; narrate(idx); }
       beat();
