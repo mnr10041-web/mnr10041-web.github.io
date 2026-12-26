@@ -1173,7 +1173,16 @@
  *   · PRECACHE 에 ./assets/puzzle-game.js 추가(오프라인 실행 유지). 다른 게임(포코피아·바이올렛·마리오)·허브·입장 코드·
  *     클라우드·pk.dailyBonus.v1 · 마스터/재민이 저장 분리 · 자동 잠금 3분 유예는 변경 없음.
  */
-const VERSION = 'v-20261226-0910';
+/* 2026-12-26 09:47 (마리오 14구역 보스 그래픽 고퀄 보완 — assets/mario-game.js · assets/mario/boss_*.webp) — sw v-20261226-0947
+ *   · 구역 1~14 보스 전용 고해상도 종이 일러스트 11종(boss_*.webp, 총 802KB)을 새로 넣고, 재색칠(tint)로 같은 그림을 돌려쓰던
+ *     구역 7~14 보스 8종과 저해상도였던 1~3구역 보스 3종을 전부 교체했습니다(4~6구역 쿠파 주니어·드라이 보운·쿠파는 원본 유지).
+ *   · 전투 연출: 보스별 크기·오라 후광·발밑 마법진·회전 빛살·테마 파티클, 2페이즈 분노 오라·약점 보호막 돔·보호막 구슬,
+ *     등장 착지 충격파, 돌진 잔상. 구역 13·14 보스 필살기 이펙트 추가.
+ *   · PRECACHE 에 새 보스 WebP 11개 추가(기존 pm2_*.webp 는 다른 캐릭터가 계속 사용 — 그대로 유지).
+ *   · 게임 로직·전투 밸런스·학습문제 연동·hanjaLevel·pk.dailyBonus.v1 공격력 +30% 버프·입장 코드·저장(mariorpg.v1 / master:)·
+ *     다른 게임(포코피아·바이올렛·뿌요&테트리스)·허브는 변경 없음.
+ */
+const VERSION = 'v-20261226-0947';
 /* 2026-12-24 09:55 — ⑨ 문제은행 장기 확장 2차: 초4 과학(e4_sci) exam·good 142문항 추가 (sw v-20261224-0955)
  *   · e4_sci 240 → 382문항: exam 40→142 · good 25→65 · basic 175 그대로(기존 c001·r002·r003·ebs01 원문 바이트 보존), 새 청크 exp01.json 추가.
  *   · 자료 묶음형 102(표 19종·실험·관찰 기록 11종) + basic 파생 실전형 40. 2022 개정 초4 과학 단원(물의 상태 변화·여러 가지 기체·다양한 생물과 우리 생활·생물과 환경·자석의 이용·소리·땅의 변화·밤하늘 관찰·기후변화)에 맞춰 배분.
@@ -1435,6 +1444,18 @@ const PRECACHE = [
   './assets/mario/pm2_bowserJr.webp',
   './assets/mario/pm2_dryBowser.webp',
   './assets/mario/pm2_bowser.webp',
+  /* 14구역 보스 고해상도 전용 일러스트(2026-12-26) — 11종 802KB (구역 7~14 재색칠 중복 8종 + 구역 1~3 저해상도 3종 교체) */
+  './assets/mario/boss_goombaKing.webp',
+  './assets/mario/boss_kingBoo.webp',
+  './assets/mario/boss_catherine.webp',
+  './assets/mario/boss_cloudQueen.webp',
+  './assets/mario/boss_frostBoo.webp',
+  './assets/mario/boss_ghostBowser.webp',
+  './assets/mario/boss_astroJr.webp',
+  './assets/mario/boss_magmaBowser.webp',
+  './assets/mario/boss_darkBowser.webp',
+  './assets/mario/boss_chronoWarden.webp',
+  './assets/mario/boss_inkBowser.webp',
   /* 마리오·루이지 종이 캐릭터 본체·몸 조각(2026-12-19 2단계 — mario.html이 실제로 쓰는데 빠져 있던 14개) */
   './assets/mario/mario.webp',
   './assets/mario/mario_idle.webp',
