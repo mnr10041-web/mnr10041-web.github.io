@@ -6725,11 +6725,12 @@
 
   /* ── 경험치·진화 ──
      레벨이 오를수록 다음 레벨까지 필요한 경험치가 가파르게 늘어난다
-     (예전 lv×20 직선 대비 Lv.10≈2.6배 · Lv.30≈4.7배 · Lv.50≈6.8배 · Lv.99≈12배) */
+     (2026-12-26 조정: 12-22 곡선 대비 Lv.10≈1.7배 · Lv.30≈1.8배 · Lv.50≈1.8배 · Lv.99≈1.8배)
+     · 첫날 1시간(야생 25~30판)에 Lv.4, 중반은 한 레벨에 여러 판, 후반은 오래 꾸준히 */
   const MAX_LEVEL = 100;
   function violetNeedExp(lv) {
     const L = Math.max(1, Math.min(MAX_LEVEL, lv | 0));
-    return Math.round(32 + L * 26 + L * L * 2.2);
+    return Math.round(64 + L * 42 + L * L * 4.0);
   }
   function gainExp(n) {
     const m = PS.mon;

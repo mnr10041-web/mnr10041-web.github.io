@@ -3472,14 +3472,15 @@
   /* ══════════ 5단계 — 뿌요&테트리스: 7단계 티어·승급전 · 모드별 TOP10 랭킹 · AI 라이벌 10명 · 페이스 바 · 스킨 · 오늘의 특수 룰 ══════════ */
   const PZ5_KEYS = { tier: 'pokestudy.pztier.v1', rank: 'pokestudy.pzrank.v1', rivals: 'pokestudy.pzrivals.v1', skin: 'pokestudy.pzskin.v1', daily: 'pokestudy.pzdaily.v1' };
   /* 티어 승급 LP — 위 티어로 갈수록 필요한 LP가 가파르게 늘어난다
-     (예전 100·160·220·300·400·520 대비 약 1.2배 → 3.5배) */
+     (2026-12-26 조정: 12-22 곡선 120·240·440·760·1200·1800 대비 약 2.0~2.5배 —
+      보통 한 판 LP(약 89) 기준 1시간(8판)에 첫 승급 1번, 그랜드마스터까지 약 14~15시간) */
   const PZ5_TIERS = [
-    { id: 'bronze', name: '브론즈', icon: '🥉', color: '#B87333', need: 120 },
-    { id: 'silver', name: '실버', icon: '🥈', color: '#8FA0B8', need: 240 },
-    { id: 'gold', name: '골드', icon: '🥇', color: '#D9A21B', need: 440 },
-    { id: 'platinum', name: '플래티넘', icon: '💠', color: '#36B5C8', need: 760 },
-    { id: 'diamond', name: '다이아', icon: '💎', color: '#5A8DFF', need: 1200 },
-    { id: 'master', name: '마스터', icon: '👑', color: '#A35AFF', need: 1800 },
+    { id: 'bronze', name: '브론즈', icon: '🥉', color: '#B87333', need: 300 },
+    { id: 'silver', name: '실버', icon: '🥈', color: '#8FA0B8', need: 600 },
+    { id: 'gold', name: '골드', icon: '🥇', color: '#D9A21B', need: 1050 },
+    { id: 'platinum', name: '플래티넘', icon: '💠', color: '#36B5C8', need: 1650 },
+    { id: 'diamond', name: '다이아', icon: '💎', color: '#5A8DFF', need: 2500 },
+    { id: 'master', name: '마스터', icon: '👑', color: '#A35AFF', need: 3600 },
     { id: 'grandmaster', name: '그랜드마스터', icon: '🏆', color: '#FF7A3C', need: 0 }
   ];
   const PZ5_RIVALS = [

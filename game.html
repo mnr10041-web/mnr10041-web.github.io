@@ -213,7 +213,7 @@
   /* 91차 — 폭포 5종 자연화(포코피아 15곳 · 수로·바위·물판·발치·상부 연못) + 토목·건축 패널 제목/홈으로 버튼 겹침 수정
      + 바이올렛 전국도감 카드 글씨 겹침 수정 + 리코와 로드 도감 연동(테라 배틀·포코피아 → 2D 도감·전국도감)
      + 게임 중 뒤로가기 가드(포코피아·테라 배틀·뿌요&테트리스·마리오: 게임 메인까지만) */
-  var V = 'v96';
+  var V = 'v97';
   window.GAME_VERSION = V;
   /* 화면 구석 버전 표기도 같은 값으로 — 배포할 때 이 한 곳만 올리면 된다 */
   try { window.addEventListener('DOMContentLoaded', function () { var e = document.getElementById('verTag'); if (e) e.textContent = V; }); } catch (e) { }
@@ -10468,26 +10468,31 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
   const CHOICES = [GROUPS[0], GROUPS[1], GROUPS[2], HANJA];
 
   /* ── 리코와 로드의 모험 — 레벨 경험치 누진 곡선 ──
-     예전에는 레벨과 상관없이 120 고정이었지만, 레벨이 오를수록 다음 레벨까지 필요한 경험치가
-     점점 무거워지도록 바꿨다 (예전 120 고정 대비 Lv.10≈2.0배 · Lv.30≈4.4배 · Lv.50≈7.0배 · Lv.99≈15배).
+     예전에는 레벨과 상관없이 120 고정이었고, 12-22 에 누진 곡선(120+12lv+0.05lv²)으로 바꿨다.
+     2026-12-26 에 한 번 더 늦춰 12-22 곡선 대비 Lv.10≈2.5배 · Lv.30≈5.4배 · Lv.50≈8.0배 · Lv.99≈13배.
      state.exp 는 예전처럼 '총 누적 경험치' 하나로 저장하고, 레벨은 그 누적값에서 계산한다. */
-  const RIKO_CURVE_V = 2;
+  const RIKO_CURVE_V = 3;
   const RIKO_LEGACY_EXP = 120;
   function rikoNeedExp(lv) {
     const L = Math.max(1, lv | 0);
+    return Math.round(130 + L * 26 + L * L * 2.3);
+  }
+  function rikoNeedExpV2(lv) {   /* 2026-12-22 ~ 12-26 저장본 이전용 옛 곡선 */
+    const L = Math.max(1, lv | 0);
     return Math.round(120 + L * 12 + L * L * 0.05);
   }
-  function rikoTotalExpForLevel(lv) {   /* Lv.1 에서 Lv.lv 가 될 때까지 쌓아야 하는 누적 경험치 */
+  function rikoTotalWith(fn, lv) {   /* Lv.1 에서 Lv.lv 가 될 때까지 쌓아야 하는 누적 경험치 */
     const L = Math.max(1, lv | 0);
     let s = 0;
-    for (let k = 1; k < L; k++) s += rikoNeedExp(k);
+    for (let k = 1; k < L; k++) s += fn(k);
     return s;
   }
-  function rikoExpProgress(totalExp) {  /* { lv, into, need, pct } — 지금 레벨과 칸 진행률 */
+  function rikoTotalExpForLevel(lv) { return rikoTotalWith(rikoNeedExp, lv); }
+  function rikoProgressWith(fn, totalExp) {  /* { lv, into, need, pct } — 지금 레벨과 칸 진행률 */
     let exp = Math.max(0, +totalExp || 0);
     let lv = 1, guard = 0;
     while (guard++ < 2000) {
-      const n = rikoNeedExp(lv);
+      const n = fn(lv);
       if (exp < n) {
         let pct = Math.round(exp / n * 100);
         pct = Math.max(0, Math.min(100, pct));
@@ -10495,17 +10500,26 @@ window.POKE_SPECIES = [{"id":"bulbasaur","name":"이상해씨","type":["풀","�
       }
       exp -= n; lv++;
     }
-    return { lv: lv, into: 0, need: rikoNeedExp(lv), pct: 0 };
+    return { lv: lv, into: 0, need: fn(lv), pct: 0 };
   }
+  function rikoExpProgress(totalExp) { return rikoProgressWith(rikoNeedExp, totalExp); }
   function rikoLevelFromExp(totalExp) { return rikoExpProgress(totalExp).lv; }
-  /* 예전 120 고정 곡선으로 저장된 누적 exp 를 새 곡선으로 옮긴다 —
+  /* 예전 120 고정 곡선(표식 없음)이나 12-22 곡선(rikoCurve 2)으로 저장된 누적 exp 를 지금 곡선으로 옮긴다 —
      레벨과 칸 진행률은 그대로 두고, 앞으로의 레벨업부터 새 곡선을 쓴다. (한 번만 실행) */
   function rikoMigrateExp(st) {
-    if (!st || typeof st !== 'object' || st.rikoCurve === RIKO_CURVE_V) return false;
+    if (!st || typeof st !== 'object') return false;
+    const v = +st.rikoCurve || 0;
+    if (v >= RIKO_CURVE_V) return false;
     const old = Math.max(0, +st.exp || 0);
-    const oldLv = 1 + Math.floor(old / RIKO_LEGACY_EXP);
-    const frac = (old % RIKO_LEGACY_EXP) / RIKO_LEGACY_EXP;
-    st.exp = Math.round(rikoTotalExpForLevel(oldLv) + frac * rikoNeedExp(oldLv));
+    let lv, frac;
+    if (v >= 2) {
+      const p = rikoProgressWith(rikoNeedExpV2, old);
+      lv = p.lv; frac = p.need > 0 ? p.into / p.need : 0;
+    } else {
+      lv = 1 + Math.floor(old / RIKO_LEGACY_EXP);
+      frac = (old % RIKO_LEGACY_EXP) / RIKO_LEGACY_EXP;
+    }
+    st.exp = Math.round(rikoTotalExpForLevel(lv) + frac * rikoNeedExp(lv));
     st.rikoCurve = RIKO_CURVE_V;
     return true;
   }
@@ -18720,11 +18734,11 @@ window.HERO3D = (function () {
 })();
 
 </script>
-<script src="assets/vio-game.js?v=v94"></script>
+<script src="assets/vio-game.js?v=v97"></script>
 <script>
 
 </script>
-<script src="assets/puzzle-game.js?v=v93"></script>
+<script src="assets/puzzle-game.js?v=v97"></script>
 <script>
 /* GLBCHAR — 리깅·애니메이션이 들어 있는 GLB(포코피아 주인공 25종)를 게임에 올리는 최소 로더.
    · three.js 코어만으로 glTF 2.0의 노드·스킨·애니메이션을 읽는다(GLTFLoader 없이).
@@ -19716,7 +19730,7 @@ window.GLBCHAR = (function () {
 })();
 
 </script>
-<script src="assets/poko-game.js?v=v96"></script>
+<script src="assets/poko-game.js?v=v97"></script>
 <script>
 
 /* 문제 출제와 18가지 미니게임 */

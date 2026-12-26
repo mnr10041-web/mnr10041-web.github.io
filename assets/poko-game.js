@@ -5532,11 +5532,12 @@
     PS.stamina = Math.max(0, PS.stamina - n); return true;
   }
   /* 레벨 1~100 — 다음 레벨까지 필요한 경험치
-     레벨이 오를수록 점점 무거워진다 (예전 18+lv×6 직선 대비 Lv.10≈2.6배 · Lv.30≈4.7배 · Lv.50≈7.1배 · Lv.99≈12.9배) */
+     레벨이 오를수록 점점 무거워진다 (2026-12-26 조정: 12-22 곡선 대비 Lv.10≈2.0배 · Lv.30≈2.6배 · Lv.50≈2.7배 · Lv.99≈2.9배)
+     · 첫날 1시간(약 600 경험치)에 Lv.4~5, 중반은 한 레벨에 30~120분, 후반은 더 오래 걸리는 완만한 곡선 */
   const MAX_LEVEL = 100;
   function needExp(lv) {
     const L = Math.max(1, Math.min(MAX_LEVEL, lv | 0));
-    return Math.round(48 + L * 8 + L * L * 0.72);
+    return Math.round(70 + L * 12 + L * L * 2.2);
   }
   function addExp(n) {
     /* 84차 — 석판 축복 버프 중에는 경험치 1.5배 */
