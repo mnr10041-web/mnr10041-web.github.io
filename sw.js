@@ -1165,7 +1165,15 @@
  *     마스터 테스트 모드(test:) 단어장 완료·초기화 완전 격리(드라이브 전송 0건).
  *   · 게임 입장 코드·4게임 보상·SEEN_TODAY·3분 유예는 그대로. PRECACHE 목록 변경 없음.
  */
-const VERSION = 'v-20261226-0855';
+/* 2026-12-26 09:10 (게임 파일 분리 1단계 — 뿌요&테트리스 → assets/puzzle-game.js) — sw v-20261226-0910
+ *   · game.html 안에 있던 뿌요&테트리스 코드(PT2S 설정 데이터·PUZZLE 네온 아케이드, 두 IIFE)를 원본 그대로 잘라내어
+ *     새 파일 assets/puzzle-game.js 로 옮겼습니다(내용 1바이트 변경 없음 — 줄·바이트 SHA-256 일치 검증).
+ *   · game.html: <script> 안의 그 자리에 <script src="assets/puzzle-game.js?v=v93"></script> 를 넣어 실행 순서를 그대로 유지
+ *     (앞 스크립트: 공용 유틸·STORE·UI·QUIZ·PT2S 앞까지 / 뒤 스크립트: GLBCHAR·포코피아·셸·클라우드·시작점 ~). GAME_VERSION v92 → v93.
+ *   · PRECACHE 에 ./assets/puzzle-game.js 추가(오프라인 실행 유지). 다른 게임(포코피아·바이올렛·마리오)·허브·입장 코드·
+ *     클라우드·pk.dailyBonus.v1 · 마스터/재민이 저장 분리 · 자동 잠금 3분 유예는 변경 없음.
+ */
+const VERSION = 'v-20261226-0910';
 /* 2026-12-24 09:55 — ⑨ 문제은행 장기 확장 2차: 초4 과학(e4_sci) exam·good 142문항 추가 (sw v-20261224-0955)
  *   · e4_sci 240 → 382문항: exam 40→142 · good 25→65 · basic 175 그대로(기존 c001·r002·r003·ebs01 원문 바이트 보존), 새 청크 exp01.json 추가.
  *   · 자료 묶음형 102(표 19종·실험·관찰 기록 11종) + basic 파생 실전형 40. 2022 개정 초4 과학 단원(물의 상태 변화·여러 가지 기체·다양한 생물과 우리 생활·생물과 환경·자석의 이용·소리·땅의 변화·밤하늘 관찰·기후변화)에 맞춰 배분.
@@ -1260,6 +1268,7 @@ const PRECACHE = [
   './planner.html',
   './game.html',
   './assets/mario-game.js',
+  './assets/puzzle-game.js',
   './assets/study-sync.js',
   './assets/study-content-pack.js',
   './assets/study-videos.js',
