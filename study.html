@@ -749,12 +749,13 @@ table.tbl th{background:#f3f7fd;font-weight:700;color:#33445c}
 .q-fig figcaption{font-size:10px;color:#6b7a8d;text-align:center;margin-top:1px}
 .q-fig-table table{width:100%;border-collapse:collapse;font-size:11px;margin:0}
 .q-fig-table caption{caption-side:top;font-size:10px;color:#6b7a8d;text-align:left;padding-bottom:2px}
-.q-fig-table th,.q-fig-table td{border:1px solid #dde5ee;padding:3px 5px;vertical-align:top}
+.q-fig-table{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.q-fig-table th,.q-fig-table td{border:1px solid #dde5ee;padding:3px 5px;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
 .q-fig-table th{background:#f2f6fc;width:30%;font-size:10.5px}
 .q-fig-table thead th{width:auto;font-size:10px;background:#eaf1fb}
 .q-fig-table.qft-grid table{font-size:10px}
 .q-fig-table.qft-grid th,.q-fig-table.qft-grid td{padding:2px 3px;width:auto}
-.q-fig-table.qft-grid thead th{background:#eaf1fb;font-size:9.5px;white-space:nowrap}
+.q-fig-table.qft-grid thead th{background:#eaf1fb;font-size:9.5px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 
 /* ═══════ 상세 풀이해설 ═══════ */
 .sol-tip{background:#f4f7ff;border:1px solid #dbe5ff;border-radius:10px;padding:9px 12px;font-size:12.5px;color:#33445c;margin:4px 0 12px}
@@ -1465,23 +1466,24 @@ body.sv-fs-lock{overflow:hidden}
 .es-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
 .es-top-range{font-weight:800;font-size:13px;color:var(--brand-d);background:var(--brand-l);border:1px solid #e2d9ff;border-radius:999px;padding:4px 11px}
 .es-top-hint{font-size:11.5px;color:var(--muted)}
-.es-view{overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;position:relative;border-radius:14px}
+.es-view{overflow:hidden;overflow-x:clip;overflow-y:visible;touch-action:pan-y;-webkit-user-select:none;user-select:none;position:relative;border-radius:14px}
 .es-track{display:flex;align-items:flex-start;transition:transform .28s cubic-bezier(.22,.7,.2,1);will-change:transform}
 .es-track.dragging{transition:none}
 /* 시험 페이지 고정 높이 — 학년별 최장 2문항 실측 기준(EXAM_PAGE_H). #examSolver 인라인 변수 --es-fh-m(폰)·--es-fh-t(태블릿)로 학년에 맞게 바뀐다 */
-.es-page{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:8px 2px;display:flex;flex-direction:column;gap:32px;height:var(--es-fh-m,2092px);min-height:var(--es-fh-m,2092px)}
+/* 2026-12-26 글씨 잘림 수정 — 고정 높이는 min-height 로만 두어 모든 쪽이 같은 높이를 유지하되, 내용이 그보다 크면 잘리지 않고 자연스럽게 늘어나게 한다(height:auto) */
+.es-page{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:8px 2px;display:flex;flex-direction:column;gap:32px;height:auto;min-height:var(--es-fh-m,2200px)}
 .es-page:not(.on){pointer-events:none}
-.es-page .q-card{background:#fff;border:1px solid #ece5ff;border-radius:16px;padding:13px 14px 12px;box-shadow:0 6px 18px -16px rgba(108,92,231,.45);margin:0;break-inside:auto}
+.es-page .q-card{background:#fff;border:1px solid #ece5ff;border-radius:16px;padding:13px 14px 12px;box-shadow:0 6px 18px -16px rgba(108,92,231,.45);margin:0;min-width:0;max-width:100%;box-sizing:border-box;break-inside:auto}
 .es-page .q-card .stem{font-size:14.5px;line-height:1.6;font-weight:600;color:var(--ink)}
 .es-page .q-card .q-fig{margin:10px 0 8px}
 .es-page .q-card .stem .no{font-size:15px}
-.es-page .q-card .stem .stem-t{white-space:pre-line;flex:1 1 auto}
-.qopts{display:grid;gap:8px;margin:10px 0 0}
+.es-page .q-card .stem .stem-t{white-space:pre-line;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.qopts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0 0}
 .qopt{display:flex;align-items:flex-start;gap:8px;border:1.5px solid #e9e3fa;background:#fbfaff;border-radius:11px;padding:8px 10px;cursor:pointer;font-size:13.5px;line-height:1.45;color:#3b3355;position:relative;transition:background .12s,border-color .12s,transform .08s;-webkit-tap-highlight-color:transparent}
 .qopt:active{transform:scale(.992)}
 .qopt input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 .qopt .cno{flex:0 0 auto;display:grid;place-items:center;width:23px;height:23px;border-radius:50%;border:1.5px solid #cfc4f5;background:#fff;color:#6c5ce7;font-weight:800;font-size:12.5px;line-height:1}
-.qopt .ctext{flex:1 1 auto;white-space:pre-line}
+.qopt .ctext{flex:1 1 auto;min-width:0;white-space:pre-line;overflow-wrap:anywhere}
 .qopt.sel{border-color:#7c6cf0;background:linear-gradient(135deg,#f1edff,#faf6ff);box-shadow:0 0 0 2px rgba(124,108,240,.14)}
 .qopt.sel .cno{background:var(--brand);border-color:var(--brand);color:#fff}
 .qopt.sel .ctext{font-weight:700;color:#3d3170}
@@ -1534,7 +1536,7 @@ body.sv-fs-lock{overflow:hidden}
 .es-ind-pg{font-size:10.5px;color:#7b7194;font-weight:700}
 .es-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 0}
 @media (min-width:701px){
-  .es-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;gap:40px 20px;align-items:start;align-content:start;height:var(--es-fh-t,1050px);min-height:var(--es-fh-t,1050px)}
+  .es-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;gap:40px 20px;align-items:start;align-content:start;height:auto;min-height:var(--es-fh-t,1140px)}
   .es-omr-page,.es-omr-all{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 
@@ -3688,10 +3690,13 @@ function ensureWrongReviewDue(){
   if(changed){ try{ save(); }catch(e){} }
   return changed;
 }
+/* 오답을 다시 풀어 맞힌(완료) 항목인지 — 맞힌 뒤 다시 틀리기 전까지는 당일·현재 오답 목록에서 사라지고,
+   누적 통계·히스토리에는 그대로 남는다. 기존 저장본에는 이 필드들이 없어도 그대로 동작한다. */
+function wrongIsSolved(w){ return !!(w && w.lastCorrect && (!w.lastWrong || String(w.lastCorrect)>=String(w.lastWrong))); }
 function dueWrongsFor(gradeId){
   ensureWrongReviewDue();
   var today=kstDateStr();
-  return (S.progress.wrongs||[]).filter(function(w){ return w && w.grade===gradeId && w.reviewDue && w.reviewDue<=today; })
+  return (S.progress.wrongs||[]).filter(function(w){ return w && w.grade===gradeId && w.reviewDue && w.reviewDue<=today && !wrongIsSolved(w); })
     .sort(function(a,b){ return String(a.reviewDue).localeCompare(String(b.reviewDue)); });
 }
 function reviewDueLabel(w){
@@ -4452,15 +4457,17 @@ var EXAM_PLANS={
 var EXAM_PLAN_DEFAULT={mc:12,sa:3,min:50};
 function examPlanFor(gradeId){ return EXAM_PLANS[gradeId]||EXAM_PLAN_DEFAULT; }
 function examLimitSecFor(gradeId){ return examPlanFor(gradeId).min*60; }
-/* 학년별 시험 페이지 고정 높이(px) — 전체 문제은행 15,076문항을 실제 폰·태블릿 화면에서 렌더해 측정한
-   '그 학년 최장 2문항' 높이로 계산한다(두 자리 문제 번호 기준).
-   · 폰(390×844): 한 쪽에 4문항이 세로로 들어가므로 최장 2문항 쌍 두 벌 → 2×(h1+h2) + 간격 3×32 + 상하 여백 16 + 안전 여유 8
-   · 태블릿(840×900): 2단×2행 → 한 줄에 최장 2문항이 위아래로 → h1+h2 + 행 간격 40 + 상하 여백 16 + 안전 여유 8
-   이 값은 .es-page 의 --es-fh-m(폰)·--es-fh-t(태블릿) 변수로 들어가 모든 페이지가 같은 높이로 고정된다. */
+/* 학년별 시험 페이지 기본 높이(px) — 전체 문제은행 15,372문항(12-26 e6_sci exp01 포함)을 실제 화면에서 렌더해 측정한
+   '그 학년에서 한 쪽에 들어올 수 있는 가장 큰 조합'으로 계산한다(두 자리 문제 번호 기준).
+   · 폰(360~390 폭): 한 쪽에 4문항이 세로로 → 가장 큰 4문항 합(h1+h2+h3+h4) + 간격 3×32 + 상하 여백 16 + 안전 여유 8
+   · 태블릿(701~1024 폭): 2단×2행 → 같은 단에 가장 큰 2문항이 위아래로 → h1+h2 + 행 간격 40 + 상하 여백 16 + 안전 여유 8
+     (701px처럼 단이 좁을 때가 가장 높다)
+   이 값은 .es-page 의 min-height(--es-fh-m(폰)·--es-fh-t(태블릿))로 들어가 모든 페이지가 같은 높이를 유지하고,
+   내용이 그보다 더 크면 height:auto 로 잘리지 않고 늘어난다. */
 var EXAM_PAGE_H={
-  e1:{m:2092,t:1050}, e2:{m:2092,t:1050}, e3:{m:2184,t:1073}, e4:{m:3317,t:1563}, e5:{m:4809,t:2254}, e6:{m:3391,t:1584},
-  m1:{m:5468,t:2524}, m2:{m:4774,t:2216}, m3:{m:8479,t:3868},
-  h1:{m:12811,t:5841}, h2:{m:15086,t:6843}, h3:{m:3004,t:1381}
+  e1:{m:2200,t:1140}, e2:{m:2290,t:1170}, e3:{m:2300,t:1210}, e4:{m:3560,t:1960}, e5:{m:4910,t:2830}, e6:{m:3440,t:2060},
+  m1:{m:5530,t:3300}, m2:{m:5200,t:2780}, m3:{m:8479,t:5290},
+  h1:{m:13390,t:7970}, h2:{m:15580,t:9470}, h3:{m:3490,t:1830}
 };
 function examPageGradeKeys(exam){
   var keys={}, add=function(k){ if(EXAM_PAGE_H[k]) keys[k]=1; };
@@ -8420,17 +8427,30 @@ function generateQuestions(o){
       var p1=pubTag(pubs,u.id,term,'def'), p2=pubTag(pubs,u.id,term,'term'), p3=pubTag(pubs,u.id,term,'pair'), p4=pubTag(pubs,u.id,term,'blank');
       addMc('‘'+term+'’에 대한 설명으로 가장 알맞은 것은?', '‘'+term+'’의 뜻으로 옳은 것은?', def, defOpts(def,u.id,3), u, '‘'+term+'’'+josaEun(term)+' '+def, p1);
       addMc('다음 설명에 해당하는 용어는? — '+def, '설명이 가리키는 말을 고르시오. — '+def, term, termOpts(term,u.id,3), u, '이 설명은 ‘'+term+'’에 대한 것입니다. '+def, p2);
-      var wrongPairs=[];
-      termOpts(term,u.id,4).forEach(function(other){
-        var od=allFacts.filter(function(x){return x.term===other;})[0];
-        if(od) wrongPairs.push(other+' — '+od.def);
-      });
-      addMc('용어와 그 뜻이 바르게 연결된 것은?', '다음 중 짝이 옳은 것은?', term+' — '+def, wrongPairs, u, '‘'+term+'’의 뜻은 '+def, p1);
+      /* 2026-12-26 수정 — ‘용어와 그 뜻’ 짝 문제가 4개 보기 전부 참이 되던 버그를 고친다.
+         · 바르게 연결된 것은? → 정답 1개(term—def)만 참, 나머지 3개는 반드시 틀린 짝(다른 용어에 엇갈린 뜻)
+         · 바르지 않은 것은? → 틀린 짝 1개(term—다른 뜻), 나머지 3개는 참인 짝
+         만들기 전에 실제 참 개수를 세어(참=1 / 참=3) 맞지 않으면 내보내지 않는다. */
+      var pairTrue=function(p){ var k=String(p).indexOf(' — '); if(k<0) return false; var tm=p.slice(0,k), df=p.slice(k+3); return allFacts.some(function(x){ return x.term===tm && x.def===df; }); };
+      var otherFacts=termOpts(term,u.id,8).map(function(t){ return allFacts.filter(function(x){ return x.term===t; })[0]; }).filter(function(x){ return x && x.term!==term && x.def && x.def!==def; });
+      var correctPair=term+' — '+def;
+      var wrongPairs=[], wi, pa, pb, pw;
+      for(wi=0; wi<otherFacts.length && wrongPairs.length<3; wi++){
+        pa=otherFacts[wi]; pb=otherFacts[(wi+1)%otherFacts.length];
+        if(pb && pb.def!==pa.def){ pw=pa.term+' — '+pb.def; if(pw!==correctPair && !pairTrue(pw) && wrongPairs.indexOf(pw)<0) wrongPairs.push(pw); }
+      }
+      for(wi=0; wi<otherFacts.length && wrongPairs.length<3; wi++){
+        pw=otherFacts[wi].term+' — '+def; if(pw!==correctPair && !pairTrue(pw) && wrongPairs.indexOf(pw)<0) wrongPairs.push(pw);
+      }
+      if(wrongPairs.length>=3 && pairTrue(correctPair) && wrongPairs.slice(0,3).every(function(p){ return p!==correctPair && !pairTrue(p); }))
+        addMc('용어와 그 뜻이 바르게 연결된 것은?', '다음 중 짝이 옳은 것은?', correctPair, wrongPairs, u, '‘'+term+'’의 뜻은 '+def, p1);
       var rightPairs=[];
-      shuffle(rng, allFacts.filter(function(x){return x.unitId===u.id && x.term!==term;})).slice(0,3).forEach(function(x){ rightPairs.push(x.term+' — '+x.def); });
-      if(rightPairs.length===3){
-        var badPair=(wrongPairs[0]||('다른 단원의 용어 — '+def));
-        addMc('용어와 그 뜻의 연결이 바르지 않은 것은?', '짝이 잘못된 것을 고르시오.', badPair, rightPairs, u, '‘'+badPair.split(' — ')[0]+'’의 설명이 바르지 않습니다. 바른 뜻: '+def, p3);
+      shuffle(rng, allFacts.filter(function(x){ return x.unitId===u.id && x.term!==term; })).slice(0,3).forEach(function(x){ var rp=x.term+' — '+x.def; if(rightPairs.indexOf(rp)<0 && pairTrue(rp)) rightPairs.push(rp); });
+      var badPair=null;
+      for(wi=0; wi<otherFacts.length && !badPair; wi++){ var bp=term+' — '+otherFacts[wi].def; if(!pairTrue(bp) && rightPairs.indexOf(bp)<0) badPair=bp; }
+      if(rightPairs.length===3 && badPair){
+        var trueCnt=rightPairs.filter(pairTrue).length + (pairTrue(badPair)?1:0);
+        if(trueCnt===3) addMc('용어와 그 뜻의 연결이 바르지 않은 것은?', '짝이 잘못된 것을 고르시오.', badPair, rightPairs, u, '‘'+term+'’의 설명이 바르지 않습니다. 바른 뜻: '+def, p3);
       }
       if(def.indexOf(term)>=0){
         var blank=def.split(term).join('( )');
@@ -8565,6 +8585,12 @@ function generateAdvancedQuestions(o){
   var pubs=subjectPublishers(subj);
 
   function pairText(a,b){ return a.term+' : '+a.def+' / '+b.term+' : '+b.def; }
+  /* 2026-12-26 — 짝 문제 참/거짓 검사: 실제 용어·뜻 목록(allFacts)으로 참인지 확인한다 */
+  function termPairTrue(p){ var k=String(p).indexOf(' : '); if(k<0) return false; var tm=p.slice(0,k), df=p.slice(k+3); return allFacts.some(function(x){ return x.term===tm && x.def===df; }); }
+  function twoPairTrue(s){
+    var parts=String(s).split(' / '); if(parts.length!==2) return false;
+    return parts.every(termPairTrue);
+  }
   function addMc(stem, alt, correct, ds, unit, explain){
     if(stems[stem] || !correct) return;
     var dd=[];
@@ -8591,19 +8617,35 @@ function generateAdvancedQuestions(o){
         if(ext.length) partners.push(ext[0]);
       }
       partners.forEach(function(p){
+        if(p.term===f.term || p.def===f.def) return;      /* 같은 용어·같은 뜻이면 짝 문제를 만들지 않는다 */
         var correct=f.term+' : '+f.def+' / '+p.term+' : '+p.def;
-        var x=uf[(fi+2)%uf.length]||f;
-        addMc('‘'+f.term+'’, ‘'+p.term+'’의 뜻을 바르게 연결한 것은?', '두 용어의 뜻이 옳게 짝지어진 것은?', correct,
-          [f.term+' : '+p.def+' / '+p.term+' : '+f.def,
-           f.term+' : '+x.def+' / '+p.term+' : '+p.def,
-           f.term+' : '+f.def+' / '+p.term+' : '+x.def],
-          u, correct);
+        if(!twoPairTrue(correct)) return;
+        /* 엇갈린 짝에 쓸 다른 뜻 — f·p의 뜻과 다른 것 */
+        var x=null, xi, cand;
+        for(xi=1; xi<uf.length && !x; xi++){ cand=uf[(fi+xi)%uf.length]; if(cand.term!==f.term && cand.term!==p.term && cand.def!==f.def && cand.def!==p.def) x=cand; }
+        if(!x){ var xa=allFacts.filter(function(z){ return z.term!==f.term && z.term!==p.term && z.def!==f.def && z.def!==p.def; }); if(xa.length) x=xa[0]; }
+        if(!x) return;
+        var wrongs=[f.term+' : '+p.def+' / '+p.term+' : '+f.def,
+                    f.term+' : '+x.def+' / '+p.term+' : '+p.def,
+                    f.term+' : '+f.def+' / '+p.term+' : '+x.def];
+        var uniq=[], okAdv=true;
+        wrongs.forEach(function(w){ if(w===correct || twoPairTrue(w) || uniq.indexOf(w)>=0) okAdv=false; else uniq.push(w); });
+        if(!okAdv || uniq.length<3) return;
+        addMc('‘'+f.term+'’, ‘'+p.term+'’의 뜻을 바르게 연결한 것은?', '두 용어의 뜻이 옳게 짝지어진 것은?', correct, uniq, u, correct);
       });
       var truePairs=[];
-      shuffle(rng, uf.filter(function(x){return x.term!==f.term;})).slice(0,3).forEach(function(x){ truePairs.push(x.term+' : '+x.def); });
+      shuffle(rng, uf.filter(function(x){return x.term!==f.term;})).slice(0,3).forEach(function(x){ var tp=x.term+' : '+x.def; if(truePairs.indexOf(tp)<0 && termPairTrue(tp)) truePairs.push(tp); });
       if(truePairs.length===3){
-        var bad=uf.length>1 ? (f.term+' : '+uf[(fi+1)%uf.length].def) : (f.term+' : 설명 없음');
-        addMc('용어와 설명의 연결이 옳지 않은 것은?', '짝이 잘못된 것을 고르시오.', bad, truePairs, u, '‘'+f.term+'’의 바른 뜻: '+f.def);
+        /* 틀린 짝 1개: 이 용어(f.term)에 ‘다른 용어의 뜻’을 붙인다 — 반드시 f.def와 다르고 실제로 참이 되는 짝이 없을 때만 */
+        var bad='';
+        var badPool=shuffle(rng, allFacts.filter(function(z){ return z.term!==f.term && z.def && z.def!==f.def; }));
+        for(var bi=0; bi<badPool.length && !bad; bi++){
+          var bp2=f.term+' : '+badPool[bi].def;
+          if(badPool[bi].def!==f.def && !termPairTrue(bp2) && truePairs.indexOf(bp2)<0) bad=bp2;
+        }
+        if(!bad) bad=f.term+' : 해당 없음';
+        if(truePairs.filter(termPairTrue).length===3 && !termPairTrue(bad))
+          addMc('용어와 설명의 연결이 옳지 않은 것은?', '짝이 잘못된 것을 고르시오.', bad, truePairs, u, '‘'+f.term+'’의 바른 뜻: '+f.def);
       }
       addSh('두 용어 ‘'+f.term+'’, ‘'+partners[0].term+'’의 차이를 근거와 함께 서술하시오.',
         [f.def+' / '+partners[0].def], u, '‘'+f.term+'’'+josaEun(f.term)+' '+f.def+', ‘'+partners[0].term+'’'+josaEun(partners[0].term)+' '+partners[0].def,
@@ -9559,7 +9601,7 @@ function bindExamSolver(exam){
   var curPage=examSolverPage(exam);
   function setTrackH(){
     var pg=track.querySelector('.es-page[data-p="'+curPage+'"]');
-    if(pg){ var h=pg.offsetHeight; if(h>0) track.style.height=h+'px'; }
+    if(pg){ var h=Math.max(pg.offsetHeight, pg.scrollHeight); if(h>0) track.style.height=h+'px'; }
   }
   function flashQuestion(n){
     var card=track.querySelector('.q-card[data-n="'+n+'"]');
@@ -9784,6 +9826,7 @@ function openGradeResult(exam, res, fromScan, auto){
       '<div class="sbar"><span>주관식</span><div class="track"><div class="fill" style="width:'+(sp.saFull?res.shScore/sp.saFull*100:0)+'%"></div></div><span class="val">'+res.shScore+' / '+sp.saFull+'</span></div>'+
     '</div></div>'+
     '<div class="small">틀린 <b>'+res.wrongCount+'문항</b>은 오답노트에 담았어요. '+(res.wrongCount?'걱정 말아요, 다시 보면 내 것이 돼요! 🌱':'완벽해요! 오늘 공부 끝! 🎉')+'</div>'+
+    (res.smartCount?'<div class="small" style="margin-top:4px;color:#0b7a58;font-weight:700">💡 주관식 '+res.smartCount+'문항은 표현이 달라도 핵심 내용이 일치해 정답으로 인정했어요.</div>':'')+
     ((exam.unitId && missionAllDone(exam.unitId))?'<div class="done-ok" style="margin-top:8px">✅ 이 단원 4단계를 모두 마쳐 스케줄러의 오늘 '+esc(exam.subjectName)+' 미션이 체크되었습니다.</div>':
       (exam.unitId?'<div class="mission-bar no-print" style="margin-top:8px"><div class="ms-note">4단계 중 남은 단계: <b>'+esc(missionMissing(exam.unitId).join(' · ')||'-')+'</b></div></div>':''))+
     '<div class="m-foot"><button type="button" class="btn" data-act="close-modal">닫기</button>'+
@@ -10756,11 +10799,13 @@ var KO_SYN=[
   ['뺄셈','빼','차감'],
   ['곱셈','곱하','곱한'],
   ['나눗셈','나누','분배'],
-  ['말','낱말','단어','용어']
+  ['말','낱말','단어','용어'],
+  ['없'], ['있'], ['아니']
 ];
 /* 답이 반대가 되는 낱말 짝 — 모범 답안과 반대되는 말이 들어 있으면 오답 */
 var KO_ANTONYM=[['맞','틀'],['있','없'],['늘','줄'],['덧셈','뺄셈'],['더하','빼'],['곱','나누'],['같','다르'],
-  ['두','세'],['사람','사물'],['왼','오른'],['위','아래'],['앞','뒤'],['고체','액체'],['액체','기체'],['크','작'],['많','적'],['길','짧'],['높','낮'],['안','밖'],['처음','끝']];
+  ['두','세'],['사람','사물'],['왼','오른'],['위','아래'],['앞','뒤'],['고체','액체'],['액체','기체'],['크','작'],['많','적'],['길','짧'],['높','낮'],['안','밖'],['처음','끝'],
+  ['반비례','비례'],['내놓','받아들'],['방출','흡수'],['양전하','음전하'],['산성','염기성'],['이상','이하'],['초과','미만'],['증가','감소'],['상승','하강'],['빠르','느리'],['무겁','가볍'],['두껍','얇'],['단단','무르'],['볼록','오목'],['평행','수직'],['직렬','병렬'],['끓','얼'],['녹','어']];
 function koTokens(text){ return String(text==null?'':text).match(/[가-힣a-zA-Z0-9]+/g)||[]; }
 function koTrimEnd(w){
   var guard=0, changed=true, i, e;
@@ -10864,21 +10909,130 @@ function shortAnswerScore(student, ref){
   if(cov>=0.6 && hit>=3 && sn.length>=rn.length*0.5) return 0.75;
   return cov*0.5;
 }
+/* ═══════════════ 2026-12-26 주관식 스마트 채점 ═══════════════
+   토씨 하나까지 똑같지 않아도 답의 값·뜻이 맞으면 정답으로 인정한다.
+   · 표기 차이(공백·구두점·따옴표·괄호·대소문자) · 조사/어미 차이
+   · 단위(12cm = 12센티미터 = 12, 50% = 50) · 시간(2시 30분 = 2:30) · 분수(2/4 = 1/2 = 0.5)
+   · 풀이가 함께 적힌 답(‘풀이: 3+4=7 따라서 답은 7’ → 7, ‘x=7’ → 7)
+   · 서술형은 핵심 낱말이 충분히 들어 있고 반대·부정 표현이 없으면 정답
+   · 실제로 다른 숫자·다른 낱말·반대/부정 표현은 오답으로 남긴다. */
+var SHORT_NEG_RE=/(아니(?:다|라|고|며|면|에요|야|님|한|할|했다|하다|지|었)|않(?:다|습니다|는다|아요|음|는|은|지|고|았|았습|을)|없(?:다|습니다|음|는|어요|었)|틀리(?:다|습니다|는|었|게|면)|틀린|틀림|못하(?:다|는|여|였|겠)|못함|불가능|불가|반대(?:다|로|의|로써|여부)?|아닌|아님|아녜요)/g;
+function shortNegCount(t){ var m=String(t==null?'':t).match(SHORT_NEG_RE); return m?m.length:0; }
+function shortNumberValue(t){
+  if(t==null) return null;
+  var s=String(t).replace(/,/g,'').replace(/−/g,'-').replace(/\u00a0/g,' ').trim();
+  if(!s) return null;
+  var m=s.match(/^(-?\d+)\s+(\d+)\s*\/\s*(\d+)\s*[A-Za-z가-힣%℃°²³\/]*\.?$/);                     /* 대분수 1 1/2 */
+  if(m && +m[3]) return (m[1].charAt(0)==='-'?-1:1)*(Math.abs(+m[1])+(+m[2])/(+m[3]));
+  m=s.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*[A-Za-z가-힣%℃°²³\/]*\.?$/);            /* 분수 2/4 */
+  if(m && +m[2]) return (+m[1])/(+m[2]);
+  m=s.match(/^(-?\d+(?:\.\d+)?)\s*[A-Za-z가-힣%℃°²³\/]*\.?$/);                                        /* 정수·소수(+단위) */
+  if(m) return +m[1];
+  return null;
+}
+function shortTimeValue(t){
+  var s=String(t==null?'':t).replace(/\s+/g,' ').trim();
+  var pm=/(오전|오후)?\s*(\d{1,2})\s*시(?:\s*(반|\d{1,2})\s*분)?(?:\s*(\d{1,2})\s*초)?/.exec(s);
+  if(pm){
+    var h=+pm[2];
+    if(h>=0 && h<=23){
+      if(pm[1]==='오후' && h<12) h+=12;
+      if(pm[1]==='오전' && h===12) h=0;
+      var mi=pm[3]==='반'?30:(pm[3]?+pm[3]:0);
+      return h*60+mi+(pm[4]?+pm[4]/60:0);
+    }
+  }
+  var cm=/(오전|오후)?\s*(\d{1,2})\s*:\s*(\d{2})/.exec(s);
+  if(cm){
+    var h2=+cm[2];
+    if(h2>=0 && h2<=23){ if(cm[1]==='오후' && h2<12) h2+=12; if(cm[1]==='오전' && h2===12) h2=0; return h2*60+(+cm[3]); }
+  }
+  return null;
+}
+function shortFirstNum(txt){
+  var m=String(txt||'').match(/-?\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?/);
+  return m ? shortNumberValue(m[0]) : null;
+}
+/* 답안에서 최종 답으로 볼 숫자 후보만 고른다.
+   ‘답은/정답’ 표시가 있으면 그 뒤 값만, 없으면 마지막 ‘=’ 뒤 결과(또는 ‘=’ 왼쪽의 단일 숫자)만,
+   그 밖에는 답안 안의 숫자들을 본다. 엉뚱한 중간 계산 숫자로 정답 처리되지 않게 하기 위해서다. */
+function shortNumCandidates(st){
+  var s=String(st==null?'':st).replace(/,/g,'').replace(/−/g,'-').replace(/\s+/g,' ').trim();
+  if(!s) return [];
+  var whole=shortNumberValue(s);
+  if(whole!=null) return [whole];
+  var cue=null, re=/(?:정\s*답|답)\s*(?:은|는|이|가|:|：|=|→)?\s*/g, mm;
+  while((mm=re.exec(s))){ cue=mm; }
+  if(cue){
+    var v=shortFirstNum(s.slice(cue.index+cue[0].length));
+    return v!=null?[v]:[];
+  }
+  var ei=s.lastIndexOf('=');
+  if(ei>=0){
+    var out=[], v1=shortFirstNum(s.slice(ei+1));
+    if(v1!=null) out.push(v1);
+    var ml=s.slice(0,ei).trim().match(/(-?\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)$/);
+    if(ml){ var v2=shortNumberValue(ml[1]); if(v2!=null) out.push(v2); }
+    return out;
+  }
+  var all=s.match(/-?\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?/g)||[], i, o=[];
+  for(i=0;i<all.length;i++){ var v=shortNumberValue(all[i]); if(v!=null) o.push(v); }
+  return o;
+}
+function shortNumEq(a, b){ return Math.abs(a-b) <= 1e-6*Math.max(1, Math.abs(b)); }
+/* 결과: {ok: 정답 여부, smart: 표기가 달라도 핵심 내용·값 일치로 인정한 경우 true} */
+function shortAnswerVerdict(student, q){
+  var st=String(student==null?'':student).trim();
+  if(!st) return {ok:false, smart:false};
+  var answers=(q&&q.answers)||[], i, ref;
+  var sn=normText(st);
+  /* 1) 정확 일치(공백·구두점·대소문자만 다른 경우 포함) — 단, 부호까지 다르면 숫자로 다시 본다 */
+  for(i=0;i<answers.length;i++){
+    ref=String(answers[i]==null?'':answers[i]).trim(); if(!ref) continue;
+    if(normText(ref)===sn){
+      var _rv=shortNumberValue(ref), _sv=shortNumberValue(st);
+      if(_rv!=null && _sv!=null && !shortNumEq(_sv,_rv)) continue;
+      return {ok:true, smart:false};
+    }
+  }
+  /* 2) 부정 표현(아니다·않다·없다·틀리다 …)의 유무가 정답과 다르면 오답 */
+  var sneg=shortNegCount(st)>0;
+  for(i=0;i<answers.length;i++){
+    ref=String(answers[i]==null?'':answers[i]).trim(); if(!ref) continue;
+    if((shortNegCount(ref)>0)!==sneg){ return {ok:false, smart:false}; }
+  }
+  /* 3) 숫자·분수·시간 답 — 값이 같으면 단위·표기·풀이 과정이 달라도 정답 */
+  var cands=null;
+  for(i=0;i<answers.length;i++){
+    ref=String(answers[i]==null?'':answers[i]).trim(); if(!ref) continue;
+    var rv=shortNumberValue(ref);
+    if(rv!=null){
+      if(cands==null) cands=shortNumCandidates(st);
+      for(var k=0;k<cands.length;k++){ if(shortNumEq(cands[k], rv)) return {ok:true, smart:true}; }
+      continue;
+    }
+    var rt=shortTimeValue(ref);
+    if(rt!=null){ var stt=shortTimeValue(st); if(stt!=null && Math.abs(rt-stt)<0.02) return {ok:true, smart:true}; }
+  }
+  /* 4) 서술형 — 어미·조사·동의어·핵심 낱말 비교 */
+  for(i=0;i<answers.length;i++){
+    ref=String(answers[i]==null?'':answers[i]).trim(); if(!ref) continue;
+    if(shortNumberValue(ref)!=null) continue;        /* 숫자 답은 위에서 값 비교로만 판정 */
+    if(shortTimeValue(ref)!=null && shortTimeValue(st)!=null) continue;
+    if(shortAnswerScore(st, ref)>=0.72) return {ok:true, smart:true};
+    if(similar(st, ref)>=0.66) return {ok:true, smart:true};
+  }
+  /* 5) 문항에 핵심 키가 있으면 60% 이상 들어 있을 때 정답 */
+  if(q && q.keys && q.keys.length){
+    var nq=normText(st), hit=0;
+    for(var j=0;j<q.keys.length;j++){ var nk=normText(q.keys[j]); if(nk && nq.indexOf(nk)>=0) hit++; }
+    if(hit/q.keys.length>=0.6) return {ok:true, smart:true};
+  }
+  return {ok:false, smart:false};
+}
 /* ═══════════════ 채점 ═══════════════ */
 function checkShortAnswer(student, q){
-  var st=String(student==null?'':student).trim();
-  if(!st) return false;
-  var answers=q.answers||[], i, k;
-  for(i=0;i<answers.length;i++){
-    if(shortAnswerScore(st, answers[i])>=0.72) return true;
-    if(similar(st, answers[i])>=0.66) return true;
-  }
-  if(q.keys && q.keys.length){
-    var nq=normText(st), hit=0;
-    for(k=0;k<q.keys.length;k++){ var nk=normText(q.keys[k]); if(nk && nq.indexOf(nk)>=0) hit++; }
-    if(hit/q.keys.length>=0.6) return true;
-  }
-  return false;
+  return shortAnswerVerdict(student, q).ok;
 }
 function gradeExam(exam){
   if(!exam) return null;
@@ -10893,13 +11047,14 @@ function gradeExam(exam){
   var sp=examScorePlan(exam), mcIdx=0, saIdx=0;
   (exam.questions||[]).forEach(function(q){
     var mine=exam.answers[q.n];
-    var ok;
+    var ok, smart=false;
     if(q.type==='mc'){ ok=String(mine)===String(q.ans+1); if(ok) mcScore+=(sp.mc[mcIdx]||0); mcIdx++; }
-    else{ ok=checkShortAnswer(mine, q); if(ok) shScore+=(sp.sa[saIdx]||0); saIdx++; }
-    per.push({n:q.n, ok:ok, mine:mine==null?'':String(mine), answer:q.type==='mc'?String(q.ans+1):((q.answers||[])[0]||''), type:q.type, level:q.level||'basic'});
+    else{ var sv=shortAnswerVerdict(mine, q); ok=sv.ok; smart=!!(ok&&sv.smart); if(ok) shScore+=(sp.sa[saIdx]||0); saIdx++; }
+    per.push({n:q.n, ok:ok, smart:smart, mine:mine==null?'':String(mine), answer:q.type==='mc'?String(q.ans+1):((q.answers||[])[0]||''), type:q.type, level:q.level||'basic'});
     if(!ok) wrongQs.push(q);
   });
-  var res={score:mcScore+shScore, mcScore:mcScore, shScore:shScore, wrongCount:wrongQs.length, per:per, at:nowStr()};
+  var smartCount=0; per.forEach(function(x){ if(x.smart) smartCount++; });
+  var res={score:mcScore+shScore, mcScore:mcScore, shScore:shScore, wrongCount:wrongQs.length, smartCount:smartCount, per:per, at:nowStr()};
   exam.graded=res;
   wrongQs.forEach(function(q){
     /* 자동 제출 때 아예 쓰지 않은 문항은 오답노트를 채우지 않는다 */
@@ -10914,8 +11069,10 @@ function gradeExam(exam){
       if(!w) return;
       var r=res.per.filter(function(x){return x.n===q.n;})[0];
       if(r && r.ok){
-        w.lastCorrect=nowStr(); w.retryOk=(w.retryOk||0)+1; w.reviewDone=nowStr();
-        w.reviewDue=addDaysISO(kstDateStr(), 14); w.reviewSetAt=nowStr();
+        var _nw=nowStr();
+        w.lastCorrect=_nw; w.retryOk=(w.retryOk||0)+1; w.reviewDone=_nw;
+        w.solvedAt=_nw; w.masteredAt=_nw; w.todaySolved=kstDateStr();
+        w.reviewDue=addDaysISO(kstDateStr(), 14); w.reviewSetAt=_nw;
       }
     });
   }catch(e){}
@@ -11000,7 +11157,7 @@ function solItemHtml(q, r, exam){
   var lvl=q.level==='adv'?'<span class="pill red">심화</span>':'<span class="pill">기본</span>';
   var head='<div class="sol-head"><b>'+q.n+'번</b>'+lvl+'<span class="pill '+(q.type==='mc'?'blue':'teal')+'">'+(q.type==='mc'?'객관식':'주관식')+'</span>'+
     '<span class="tiny muted">'+esc(q.unitTitle)+'</span>'+
-    (r?'<span class="pill '+(r.ok?'teal':'red')+'">'+(r.ok?'정답':'오답')+'</span>':'<span class="pill">미채점</span>')+'</div>';
+    (r?'<span class="pill '+(r.ok?'teal':'red')+'">'+(r.ok?(r.smart?'정답 · 핵심 내용 일치':'정답'):'오답')+'</span>':'<span class="pill">미채점</span>')+'</div>';
   var stem='<div class="sol-stem">'+fmtMath(q.stem)+'</div>'+qFigHtml(q);
   var choices='';
   if(q.type==='mc'){
@@ -11078,7 +11235,8 @@ function renderSolutions(body){
       '<div class="card pad" style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><b>정오표</b><span class="tiny muted">틀린 '+graded.wrongCount+'문항 → 오답노트에 담았어요</span></div>'+
       '<div class="chips" style="margin-top:8px">'+graded.per.map(function(r){
         return '<span class="chip" style="cursor:default;background:'+(r.ok?'#e6f7f1':'#fff0f0')+';border-color:'+(r.ok?'#a9dfcd':'#ffc9c9')+';color:'+(r.ok?'#077a58':'#b02525')+'">'+r.n+(r.level==='adv'?'★':'')+' '+(r.ok?'○':'×')+'</span>';
-      }).join('')+'</div></div>';
+      }).join('')+'</div>'+
+      (graded.smartCount?'<div class="tiny" style="margin-top:6px;color:#0b7a58;font-weight:700">💡 주관식 '+graded.smartCount+'문항은 표현이 달라도 핵심 내용이 일치해 정답으로 인정했어요.</div>':'')+'</div>';
   } else {
     html+='<div class="card pad" style="margin-bottom:14px"><div class="row"><b>아직 채점하지 않았습니다.</b>'+
       '<span class="spacer"></span><button type="button" class="btn primary sm" id="btnGradeExam2">✅ 자동채점 하기</button></div></div>';
@@ -11180,6 +11338,9 @@ function renderWrong(body){
   var list=all.filter(function(w){return v.subj==='all'||w.subject===v.subj;});
   var totalCount=list.reduce(function(a,w){return a+(w.count||1);},0);
   var repeat=list.filter(function(w){return (w.count||1)>=2;}).length;
+  /* 다시 풀어 맞힌 오답(완료)은 목록에서 사라지지만, 위 누적 통계·취약 분석에는 그대로 잡힌다 */
+  var pending=list.filter(function(w){ return !wrongIsSolved(w); });
+  var doneCount=list.length-pending.length;
 
   var html='<div class="section-head"><div class="grow"><h2>📌 오답노트</h2>'+
     '<div class="sub">'+esc(g.name)+' — 틀린 문제는 <b>7일 뒤</b> 다시 풉니다.</div></div>'+
@@ -11229,7 +11390,7 @@ function renderWrong(body){
   html+=dueHtml;
   html+='<div class="card pad" style="margin-bottom:14px">'+
     '<div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>📊 취약 분석 리포트</b>'+
-      '<div class="small muted" style="margin-top:2px">오답 '+list.length+'개 · 누적 '+totalCount+'회 · 반복 오답 '+repeat+'개</div></div>'+
+      '<div class="small muted" style="margin-top:2px">오답 '+list.length+'개 · 누적 '+totalCount+'회 · 반복 오답 '+repeat+'개'+(doneCount?' · 다시 풀어 맞힌 오답 '+doneCount+'개':'' )+'</div></div>'+
       '<button type="button" class="btn teal" id="btnBoost">🎯 취약 유형 집중 1회차 만들기</button></div>'+
     (report?'<div class="hint" style="margin-top:10px">'+report+'</div>':'')+
     '<div style="margin-top:10px">'+top.map(function(r){
@@ -11246,7 +11407,7 @@ function renderWrong(body){
 
   html+=missionTodayPanelHtml();
 
-  html+='<div>'+list.map(function(w){
+  html+='<div>'+(pending.length ? pending.map(function(w){
     var mine=w.mine? (w.type==='mc'? (MC_MARK[(+w.mine)-1]||w.mine) : w.mine) : '(무응답)';
     return '<div class="wrong-item" data-wrong="'+w.id+'">'+
       '<div class="wi-main"><div class="wi-meta">'+
@@ -11262,7 +11423,7 @@ function renderWrong(body){
       '<div class="row" style="flex:0 0 auto"><button type="button" class="btn sm" data-retry="'+w.id+'">↻ 다시 풀기</button>'+
       '<button type="button" class="btn xs" data-del="'+w.id+'">삭제</button></div>'+
     '</div>';
-  }).join('')+'</div>';
+  }).join('') : '<div class="card empty"><div style="font-size:30px">🎉</div><b>다시 풀 오답이 없어요!</b><div class="small muted" style="margin-top:4px">'+(doneCount?('다시 풀어서 맞힌 오답 '+doneCount+'개는 완료됐어요. 누적 기록은 위 리포트에 남아 있어요.'):'오늘 틀린 문제를 모두 다시 풀었어요.')+'</div></div>')+'</div>';
 
   body.innerHTML=html;
 
@@ -11328,19 +11489,29 @@ function openRetry(id){
     var mine='';
     if(w.type==='mc'){ var r=$('input[name="retry"]:checked'); mine=r?r.value:''; }
     else { mine=($('#retryText')||{}).value||''; }
-    var ok=w.type==='mc'? String(mine)===String((w.ans||0)+1) : checkShortAnswer(mine, w);
+    var ok, smart=false;
+    if(w.type==='mc'){ ok=String(mine)===String((w.ans||0)+1); }
+    else { var sv=shortAnswerVerdict(mine, w); ok=sv.ok; smart=!!(ok&&sv.smart); }
     var firstFix=ok && !(w.retryOk>0);
     var ansText=w.type==='mc'? (MC_MARK[w.ans]||'') : ((w.answers||[])[0]||'');
     $('#retryResult').innerHTML='<div class="hint" style="border-style:solid;background:'+(ok?'#e6f7f1':'#fff0f0')+';border-color:'+(ok?'#a9dfcd':'#ffc9c9')+';margin-top:6px">'+
-      '<b>'+(ok?'✅ 정답입니다!':'❌ 다시 확인해 보세요.')+'</b><div class="small">정답: '+fmtMath(ansText)+'</div>'+
+      '<b>'+(ok?'✅ 정답입니다!':'❌ 다시 확인해 보세요.')+'</b>'+
+      (smart?'<div class="tiny" style="margin-top:2px;color:#0b7a58;font-weight:700">💡 표현이 달라도 핵심 내용이 일치해 정답으로 인정했어요.</div>':'')+
+      '<div class="small">정답: '+fmtMath(ansText)+'</div>'+
       (w.explain?'<div class="tiny muted" style="margin-top:3px">'+fmtMath(w.explain)+'</div>':'')+'</div>';
     try{ careAnswer(ok, {fix:firstFix, where:'retry'}); }catch(e){ console.error(e); }
-    if(ok){ w.lastCorrect=nowStr(); w.retryOk=(w.retryOk||0)+1; save();
+    if(ok){
+      var _nw=nowStr();
+      w.lastCorrect=_nw; w.retryOk=(w.retryOk||0)+1;
+      /* 오늘의 오답은 맞은 것으로 완료 → 목록에서 사라지고 누적 기록에만 남는다 */
+      w.solvedAt=_nw; w.masteredAt=_nw; w.todaySolved=kstDateStr();
+      w.reviewDone=_nw; w.reviewDue=addDaysISO(kstDateStr(), 14); w.reviewSetAt=_nw;
+      save();
       try{
         var done=missionTryComplete(w.subjectName||(subjById(w.subject)||{}).name, w.unitId, w.unitTitle, {say:''});
         renderTab();
         toast(done ? '🎉 오답까지 다 풀어 4단계 완료! 스케줄러의 오늘 '+(w.subjectName||'')+' 미션을 체크했어요.'
-                   : '✅ 오답을 다시 풀었어요. 남은 단계: '+(missionMissing(w.unitId).join(' · ')||'-'), 3200);
+                   : '✅ 오답을 다시 풀었어요. 오늘 오답은 완료돼 목록에서 빠지고 누적 기록에는 남아요.'+(missionMissing(w.unitId).length?' 남은 단계: '+missionMissing(w.unitId).join(' · '):''), 3200);
       }catch(e){ console.error(e); }
     }
   });
